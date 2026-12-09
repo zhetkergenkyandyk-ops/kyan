@@ -36,7 +36,7 @@ local safe_open = false
 -- ===================================================================== геометрия
 local function build_exterior()
   -- земля в снегу и подъездная площадь
-  B.box { pos = Vector3(0, -0.15, 5), size = Vector3(160, 0.3, 150), mat = "sand", tint = Color(0.92, 0.94, 1.0), name = "Снег", map = false }
+  B.box { pos = Vector3(0, -0.19, 5), size = Vector3(160, 0.3, 150), mat = "snow_ground", name = "Снег", map = false }
   B.box { pos = Vector3(0, -0.02, 36), size = Vector3(26, 0.06, 32), mat = "cobble", name = "Площадь", map = false }
   B.box { pos = Vector3(0, -0.01, 62), size = Vector3(8, 0.05, 24), mat = "cobble", name = "Аллея", map = false }
   -- ограда и ворота
@@ -61,7 +61,7 @@ local function build_exterior()
   -- фонари
   for _, p in ipairs({ { -6, 24 }, { 6, 24 }, { -6, 48 }, { 6, 48 }, { -12, 34 }, { 12, 34 } }) do
     B.prop("street_lamp_01", Vector3(p[1], 0, p[2]), { col = Vector3(0.3, 3.8, 0.3) })
-    B.omni(Vector3(p[1], 3.6, p[2]), Color(1, 0.78, 0.5), 3.0, 11)
+    B.omni(Vector3(p[1], 3.7, p[2]), Color(1, 0.72, 0.42), 6.0, 15)
   end
   -- ели и кусты вокруг
   local trees = { { -28, 40 }, { -32, 18 }, { -30, -8 }, { -34, -34 }, { 28, 40 }, { 33, 20 }, { 31, -6 }, { 34, -36 },
@@ -93,21 +93,45 @@ local function build_mansion()
   B.box { pos = Vector3(0, 9.5, 20.4), size = Vector3(50.6, 0.6, 0.8), mat = "stucco", name = "Карниз", map = false }
   -- ступени крыльца
   B.stairs(Vector3(0, -0.6, 24), "-z", 0.6, 3, 8, "granite", 4)
-  -- крыша (плита)
-  B.box { pos = Vector3(0, 9.9, 0), size = Vector3(51, 0.4, 43), mat = "concrete_wall", tint = Color(0.35, 0.3, 0.3), name = "Крыша", map = false }
+  -- крыша (плита) и скатная кровля под снегом
+  B.box { pos = Vector3(0, 9.9, 0), size = Vector3(51, 0.4, 43), mat = "slate", name = "Крыша", map = false }
+  B.prism { pos = Vector3(0, 12.4, -1), size = Vector3(44, 4.6, 51.6), rot = Vector3(0, math.pi / 2, 0), mat = "roof_slate" }
+  B.prism { pos = Vector3(0, 12.47, -1), size = Vector3(43.4, 4.5, 51.9), rot = Vector3(0, math.pi / 2, 0), mat = "snow", shadow = false }
+  B.box { pos = Vector3(0, 9.75, 20.75), size = Vector3(51.4, 0.5, 1.0), mat = "stucco", name = "Карниз", map = false }
+  for _, x in ipairs({ -16, -6, 9, 19 }) do
+    B.box { pos = Vector3(x, 13.2, 4), size = Vector3(1.2, 3.2, 1.2), mat = "brick_dark", name = "Труба", map = false }
+    B.box { pos = Vector3(x, 14.85, 4), size = Vector3(1.5, 0.15, 1.5), mat = "snow", col = false }
+  end
+  -- портик: колонны, антаблемент, фронтон
+  for _, x in ipairs({ -4.6, -1.6, 1.6, 4.6 }) do
+    B.cylinder { pos = Vector3(x, 2.3, 23.0), r = 0.34, h = 4.6, mat = "marble" }
+    B.box { pos = Vector3(x, 0.15, 23.0), size = Vector3(0.95, 0.3, 0.95), mat = "granite", map = false }
+    B.box { pos = Vector3(x, 4.5, 23.0), size = Vector3(0.9, 0.2, 0.9), mat = "stucco", col = false }
+  end
+  B.box { pos = Vector3(0, 4.9, 21.9), size = Vector3(11.2, 0.6, 2.6), mat = "stucco", name = "Антаблемент", map = false }
+  B.prism { pos = Vector3(0, 6.1, 21.9), size = Vector3(11.4, 1.8, 2.5), mat = "stucco" }
+  B.prism { pos = Vector3(0, 6.2, 21.9), size = Vector3(11.8, 1.9, 2.3), mat = "snow", shadow = false }
+  B.omni(Vector3(0, 4.2, 22.6), Color(1, 0.78, 0.5), 3.5, 8)
 
   -- ВЕСТИБЮЛЬ (двойная высота)
-  B.room { name = "Вестибюль", x = -7, z = 6, w = 14, d = 14, h = 9, floor = "marble", wall = "plaster_pat", ceil = "stucco", trim = "gold",
+  B.room { name = "Вестибюль", x = -7, z = 6, w = 14, d = 14, h = 9, floor = "marble_polish", wall = "stucco_cream", ceil = "stucco", trim = "gold",
+    wainscot = { mat = "cherry", h = 1.2 }, coffer = 2.8,
     doors = { s = { { at = 7, w = 3.2, h = 3.6 } }, n = { { at = 7, w = 4, h = 4.2 } },
       w = { { at = 7, w = 1.6 }, { at = 2, w = 1.6, h = 2.4, sill = Y2 } }, e = { { at = 7, w = 1.6 }, { at = 2, w = 1.6, h = 2.4, sill = Y2 } } } }
   -- галерея второго этажа
   B.box { pos = Vector3(0, Y2 - 0.15, 8.0), size = Vector3(13.8, 0.3, 4.0), mat = "marble", name = "Галерея", map = false }
   B.box { pos = Vector3(0, Y2 + 0.5, 10.0), size = Vector3(6.6, 1.0, 0.12), mat = "gold", name = "Перила" }
   -- парадные лестницы вдоль стен
-  B.stairs(Vector3(-5.6, 0, 19.2), "-z", Y2, 9.0, 2.4, "marble", 26)
-  B.stairs(Vector3(5.6, 0, 19.2), "-z", Y2, 9.0, 2.4, "marble", 26)
-  B.box { pos = Vector3(-4.35, Y2 * 0.5 + 0.6, 14.7), size = Vector3(0.1, 1.0, 9.4), mat = "gold", rot = Vector3(-0.47, 0, 0), col = false }
-  B.box { pos = Vector3(4.35, Y2 * 0.5 + 0.6, 14.7), size = Vector3(0.1, 1.0, 9.4), mat = "gold", rot = Vector3(-0.47, 0, 0), col = false }
+  B.stairs(Vector3(-5.6, 0, 19.2), "-z", Y2, 9.0, 2.4, "marble_white", 26)
+  B.stairs(Vector3(5.6, 0, 19.2), "-z", Y2, 9.0, 2.4, "marble_white", 26)
+  for _, rx in ipairs({ -4.35, 4.35 }) do
+    B.box { pos = Vector3(rx, Y2 * 0.5 + 0.95, 14.7), size = Vector3(0.09, 0.09, 10.2), mat = "gold", rot = Vector3(0.47, 0, 0), col = false, name = "Поручень" }
+    for k = 0, 16 do
+      local zz = 19.0 - k * 0.53
+      local yy = Y2 * (19.2 - zz) / 9.0
+      B.cylinder { pos = Vector3(rx, yy + 0.47, zz), r = 0.035, h = 0.94, mat = "marble_white", col = false, seg = 8 }
+    end
+  end
   -- колонны и люстра
   for _, x in ipairs({ -3.2, 3.2 }) do
     B.cylinder { pos = Vector3(x, Y2 / 2, 10.3), r = 0.35, h = Y2, mat = "marble" }
@@ -132,7 +156,8 @@ local function build_mansion()
     { instinct = "портрет (подсказка)", on_read = function() G.player.known_combo = "12 — 17 — 84"; UI.notify("Возможная комбинация сейфа: 12-17-84") end })
 
   -- БАЛЬНЫЙ ЗАЛ
-  B.room { name = "Бальный зал", x = -11, z = -16, w = 22, d = 22, h = 9, floor = "parquet", wall = "plaster_pat", ceil = "stucco", trim = "gold",
+  B.room { name = "Бальный зал", x = -11, z = -16, w = 22, d = 22, h = 9, floor = "marble_polish", wall = "stucco_cream", ceil = "stucco", trim = "gold",
+    wainscot = { mat = "cherry", h = 1.3 }, coffer = 3.66,
     skip = { s = true },
     doors = { w = { { at = 11, w = 2.2, h = 3.2 } }, e = { { at = 11, w = 2.2, h = 3.2 } },
       n = { { at = 3, w = 1.2 } } } }
@@ -142,6 +167,30 @@ local function build_mansion()
     B.cylinder { pos = Vector3(-10.2, 4.5, z), r = 0.42, h = 9, mat = "marble" }
     B.cylinder { pos = Vector3(10.2, 4.5, z), r = 0.42, h = 9, mat = "marble" }
   end
+  -- зеркала в золочёных рамах между колоннами и бархатные портьеры за сценой
+  for _, side in ipairs({ -1, 1 }) do
+    local wx = side * 10.86
+    for _, mz in ipairs({ -10.8, -1.95, 2.45 }) do
+      B.box { pos = Vector3(wx, 3.8, mz), size = Vector3(0.04, 4.6, 1.7), mat = "mirror", col = false, shadow = false, name = "Зеркало" }
+      B.box { pos = Vector3(wx - side * 0.02, 3.8, mz), size = Vector3(0.06, 4.9, 2.0), mat = "gold", col = false, name = "Рама" }
+      B.box { pos = Vector3(wx - side * 0.05, 6.55, mz), size = Vector3(0.12, 0.5, 2.3), mat = "gold", col = false, name = "Картуш" }
+    end
+  end
+  for i = 0, 21 do
+    local x = -10.5 + i * 1.0
+    B.box { pos = Vector3(x, 4.6, -15.72 + (i % 2) * 0.12), size = Vector3(1.08, 9.0, 0.18), mat = "velvet_red", col = false, name = "Портьера" }
+  end
+  B.box { pos = Vector3(0, 8.6, -15.55), size = Vector3(22, 0.8, 0.3), mat = "gold", col = false, name = "Ламбрекен" }
+  -- настенные бра между зеркалами
+  for _, side in ipairs({ -1, 1 }) do
+    for _, bz in ipairs({ -13, -8.6, -0.2, 4.4 }) do
+      local bx = side * 10.6
+      B.box { pos = Vector3(bx, 3.6, bz + 0.7), size = Vector3(0.18, 0.32, 0.18), mat = "lamp", col = false, shadow = false }
+      B.box { pos = Vector3(bx, 3.6, bz - 0.7), size = Vector3(0.18, 0.32, 0.18), mat = "lamp", col = false, shadow = false }
+      B.omni(Vector3(bx - side * 0.5, 3.7, bz), Color(1, 0.72, 0.45), 1.3, 7)
+    end
+  end
+
   -- сцена оркестра
   B.box { pos = Vector3(0, 0.3, -14), size = Vector3(12, 0.6, 4), mat = "planks_dark", name = "Сцена" }
   B.stairs(Vector3(0, 0, -11.6), "-z", 0.6, 0.8, 3, "planks_dark", 3)
@@ -308,11 +357,39 @@ local function build_mansion()
   B.box { pos = Vector3(1.6, 10.0, -3), size = Vector3(0.8, 1.0, 0.8), mat = "rust", name = "Лебёдка" }
   B.omni(Vector3(0, 11, -3), Color(1, 0.75, 0.45), 0.7, 6)
 
-  -- окна фасада (светятся изнутри)
-  for _, x in ipairs({ -20, -15, 15, 20 }) do
-    B.box { pos = Vector3(x, 2.2, 20.12), size = Vector3(2.0, 2.6, 0.06), mat = "lamp", col = false }
-    B.box { pos = Vector3(x, Y2 + 1.6, 20.12), size = Vector3(2.0, 2.2, 0.06), mat = "lamp", col = false }
+  -- внешняя «кожа» фасада: штукатурка с оконными проёмами, рамы, тёплый свет изнутри
+  local wins = { -21.5, -17.5, -13.5, 13.5, 17.5, 21.5 }
+  local holes = { { at = 0, w = 3.2, h = 3.6 } }
+  for _, x in ipairs(wins) do holes[#holes + 1] = { at = x, w = 1.7, h = 2.5, sill = 0.9 } end
+  B.wall("x", 20.35, -25.3, 25.3, 0, Y2, 0.3, "stucco", holes)
+  local holes2 = {}
+  for _, x in ipairs(wins) do holes2[#holes2 + 1] = { at = x, w = 1.7, h = 2.2, sill = 0.7 } end
+  for _, x in ipairs({ -3.5, 3.5 }) do holes2[#holes2 + 1] = { at = x, w = 1.7, h = 3.4, sill = 0.5 } end
+  B.wall("x", 20.35, -25.3, 25.3, Y2, 9.6 - Y2, 0.3, "stucco", holes2)
+  B.box { pos = Vector3(0, Y2 - 0.1, 20.55), size = Vector3(50.6, 0.25, 0.5), mat = "stucco", name = "Пояс", map = false }
+  local function window(x, y, w, h)
+    B.box { pos = Vector3(x, y + h / 2, 20.14), size = Vector3(w, h, 0.04), mat = "window_warm", col = false, shadow = false }
+    B.box { pos = Vector3(x, y + h / 2, 20.3), size = Vector3(0.07, h, 0.07), mat = "cherry", col = false }
+    B.box { pos = Vector3(x, y + h * 0.62, 20.3), size = Vector3(w, 0.07, 0.07), mat = "cherry", col = false }
+    B.box { pos = Vector3(x, y - 0.06, 20.62), size = Vector3(w + 0.3, 0.12, 0.35), mat = "stucco", col = false }
+    B.box { pos = Vector3(x, y + h + 0.18, 20.55), size = Vector3(w + 0.4, 0.3, 0.25), mat = "stucco", col = false }
   end
+  for _, x in ipairs(wins) do
+    window(x, 0.9, 1.7, 2.5)
+    window(x, Y2 + 0.7, 1.7, 2.2)
+  end
+  for _, x in ipairs({ -3.5, 3.5 }) do window(x, Y2 + 0.5, 1.7, 3.4) end
+  -- тёплый свет из окон на снег
+  for _, x in ipairs({ -17.5, 17.5 }) do B.omni(Vector3(x, 1.8, 22), Color(1, 0.65, 0.35), 2.2, 7) end
+  -- архитектурная подсветка фасада снизу
+  for _, x in ipairs({ -23.5, -11, 11, 23.5 }) do
+    B.spot(Vector3(x, 0.2, 21.6), Vector3(1.3, 0, 0), Color(1, 0.82, 0.6), 9, 14, 38)
+  end
+  -- фонари у входа
+  for _, x in ipairs({ -2.4, 2.4 }) do
+    B.prop("street_lamp_02", Vector3(x, 0, 21.2), { scale = 0.7 })
+  end
+  B.omni(Vector3(0, 3.6, 22.4), Color(1, 0.75, 0.45), 4.0, 10)
   B.omni(Vector3(0, 4, 23), Color(1, 0.8, 0.55), 3.5, 10)
 end
 
@@ -697,11 +774,11 @@ function L.build(ctx)
   env.auto_exposure = false
   env.ambient_light_source = 2
   env.ambient_light_color = Color(0.32, 0.38, 0.55)
-  env.ambient_light_energy = 0.12
+  env.ambient_light_energy = 0.22
   env.reflected_light_energy = 0.6
   env.fog_enabled = true
-  env.fog_light_color = Color(0.03, 0.04, 0.07)
-  env.fog_density = 0.018
+  env.fog_light_color = Color(0.05, 0.065, 0.11)
+  env.fog_density = 0.0045
   env.fog_sun_scatter = 0.15
   env.tonemap_mode = 4
   env.tonemap_exposure = 1.25
@@ -716,10 +793,12 @@ function L.build(ctx)
   env.adjustment_saturation = 1.0
   env.vignette = 0.45
   sun.light_color = Color(0.5, 0.6, 1.0)
-  sun.light_energy = 0.28
+  sun.light_energy = 0.5
   sun.shadow_enabled = true
   sun.shadow_soft = true
   sun.rotation = Vector3(-0.75, 2.6, 0)
+  B.light_mul, B.range_mul, B.attenuation = 2.6, 1.15, 0.55
+  B.night_sky(Vector3(-0.45, 0.55, -0.7), 280)
   build_exterior()
   build_mansion()
   build_interactives()

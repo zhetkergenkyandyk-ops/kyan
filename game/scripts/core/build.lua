@@ -11,6 +11,8 @@ function B.begin(world)
   B.solids = {}
   B.floors = {}
   B.lights = 0
+  B.light_mul, B.range_mul, B.attenuation = 1, 1, 0.7
+  B.wainscot = nil
 end
 
 local function attach(n, parent)
@@ -47,6 +49,56 @@ function B.box(o)
     B.solids[#B.solids + 1] = { o.pos.x, o.pos.z, size.x, size.z, o.pos.y, o.rot and o.rot.y or 0 }
   end
   return n
+end
+
+-- треугольная призма: треугольник в плоскости XY, вытянут по Z (крыши, фронтоны)
+function B.prism(o)
+  local m = MeshInstance3D.new()
+  m.mesh = 6
+  m.size = o.size
+  M.apply(m, o.mat or "stucco", o.tint)
+  m.position = o.pos
+  if o.rot then m.rotation = o.rot end
+  if o.shadow == false then m.cast_shadow = false end
+  attach(m, o.parent)
+  return m
+end
+
+-- небо: луна и звёзды (эмиссия, без освещения)
+function B.night_sky(moon_dir, stars)
+  local md = moon_dir:normalized()
+  local moon = MeshInstance3D.new()
+  moon.mesh = 2
+  moon.radius = 6
+  moon.height = 12
+  moon.albedo_color = Color(0.85, 0.88, 1)
+  moon.emission = Color(0.8, 0.85, 1)
+  moon.emission_energy = 6
+  moon.shading_mode = 0
+  moon.cast_shadow = false
+  moon.position = md * 220
+  attach(moon)
+  math.randomseed(1784)
+  for i = 1, stars or 260 do
+    local a = math.random() * 6.283
+    local e = 0.12 + math.random() * 1.3
+    local dir = Vector3(math.cos(a) * math.cos(e), math.sin(e), math.sin(a) * math.cos(e))
+    local st = MeshInstance3D.new()
+    st.mesh = 2
+    local r = 0.18 + math.random() * 0.35
+    st.radius = r
+    st.height = r * 2
+    st.radial_segments = 6
+    st.rings = 3
+    st.albedo_color = Color(1, 1, 1)
+    st.emission = Color(0.85, 0.9, 1)
+    st.emission_energy = 3 + math.random() * 6
+    st.shading_mode = 0
+    st.cast_shadow = false
+    st.position = dir * 240
+    attach(st)
+  end
+  math.randomseed(os.time())
 end
 
 -- невидимый коллайдер
@@ -103,10 +155,23 @@ function B.wall(axis, c, a1, a2, y0, h, thick, mat, holes, tint)
     end
     B.box { pos = pos, size = size, mat = mat, tint = tint, name = "Стена", map = (yt - yb > 1.5) }
   end
+  local function wains(s1, s2)
+    local wc = B.wainscot
+    if not wc or s2 - s1 < 0.05 then return end
+    local mid, len = (s1 + s2) / 2, s2 - s1
+    local hh = wc.h or 1.1
+    local pos = axis == "x" and Vector3(mid, y0 + hh / 2, c) or Vector3(c, y0 + hh / 2, mid)
+    local size = axis == "x" and Vector3(len, hh, thick + 0.07) or Vector3(thick + 0.07, hh, len)
+    B.box { pos = pos, size = size, mat = wc.mat, col = false, name = "Панели" }
+    local rp = axis == "x" and Vector3(mid, y0 + hh + 0.03, c) or Vector3(c, y0 + hh + 0.03, mid)
+    local rs = axis == "x" and Vector3(len, 0.06, thick + 0.11) or Vector3(thick + 0.11, 0.06, len)
+    B.box { pos = rp, size = rs, mat = wc.rail or "gold", col = false, name = "Поручень" }
+  end
   local cur = a1
   for _, hl in ipairs(holes) do
     local h1, h2 = hl.at - hl.w / 2, hl.at + hl.w / 2
     piece(cur, h1, y0, y0 + h)
+    wains(cur, h1)
     local sill = hl.sill or 0
     piece(h1, h2, y0 + (hl.h or 2.3) + sill, y0 + h)    -- над проёмом
     if sill > 0 then piece(h1, h2, y0, y0 + sill) end    -- под окном
@@ -118,6 +183,7 @@ function B.wall(axis, c, a1, a2, y0, h, thick, mat, holes, tint)
     cur = h2
   end
   piece(cur, a2, y0, y0 + h)
+  wains(cur, a2)
 end
 
 -- комната: x,z — угол; w,d — размер; h — высота; y — уровень пола
@@ -148,10 +214,24 @@ function B.room(o)
     return r
   end
   local wm = o.wall or "plaster"
+  local prev_w = B.wainscot
+  if o.wainscot then B.wainscot = o.wainscot end
   if not (o.skip and o.skip.n) then B.wall("x", z, x - t / 2, x + w + t / 2, y, h, t, wm, shift(doors.n, x), o.tint) end
   if not (o.skip and o.skip.s) then B.wall("x", z + d, x - t / 2, x + w + t / 2, y, h, t, wm, shift(doors.s, x), o.tint) end
   if not (o.skip and o.skip.w) then B.wall("z", x, z + t / 2, z + d - t / 2, y, h, t, wm, shift(doors.w, z), o.tint) end
   if not (o.skip and o.skip.e) then B.wall("z", x + w, z + t / 2, z + d - t / 2, y, h, t, wm, shift(doors.e, z), o.tint) end
+  B.wainscot = prev_w
+  -- кессонный потолок
+  if o.coffer then
+    local step = o.coffer
+    local cy = y + h - 0.22
+    for xx = x + step, x + w - 0.1, step do
+      B.box { pos = Vector3(xx, cy, z + d / 2), size = Vector3(0.28, 0.44, d - 0.2), mat = o.coffer_mat or "stucco_cream", col = false, shadow = false }
+    end
+    for zz = z + step, z + d - 0.1, step do
+      B.box { pos = Vector3(x + w / 2, cy, zz), size = Vector3(w - 0.2, 0.44, 0.28), mat = o.coffer_mat or "stucco_cream", col = false, shadow = false }
+    end
+  end
   -- плинтус и карниз для «дорогих» интерьеров
   if o.trim then
     local tm = o.trim
@@ -192,8 +272,9 @@ function B.omni(pos, color, energy, range)
   local l = OmniLight3D.new()
   l.position = pos
   l.light_color = color or Color(1, 0.85, 0.65)
-  l.light_energy = energy or 1.5
-  l.omni_range = range or 8
+  l.light_energy = (energy or 1.5) * (B.light_mul or 1)
+  l.omni_range = (range or 8) * (B.range_mul or 1)
+  l.omni_attenuation = B.attenuation or 0.7
   attach(l)
   B.lights = B.lights + 1
   return l
@@ -204,7 +285,7 @@ function B.spot(pos, rot, color, energy, range, angle)
   l.position = pos
   l.rotation = rot
   l.light_color = color or Color(1, 1, 1)
-  l.light_energy = energy or 3
+  l.light_energy = (energy or 3) * (B.light_mul or 1)
   l.spot_range = range or 12
   l.spot_angle = angle or 30
   attach(l)
