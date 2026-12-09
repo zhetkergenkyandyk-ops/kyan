@@ -40,8 +40,8 @@ function P.spawn(world, pos, yaw, outfit)
   P.aiming = false
   P.busy = nil         -- активное действие (паркур, удушение, мини-игра)
   P.drag = nil         -- тело, которое тащим
-  P.inv = { "Руки", "Пистолет «Тишина»", "Монеты" }
-  P.inv_count = { ["Монеты"] = 6 }
+  P.inv = { "Руки", "Пистолет «Тишина»", "Карты", "Дымовая хлопушка" }
+  P.inv_count = { ["Карты"] = 8, ["Дымовая хлопушка"] = 2 }
   P.slot = 1
   P.ammo = 12
   P.items = {}         -- ключевые предметы: ключи, карты, коды
@@ -253,10 +253,11 @@ local function fire()
   end
 end
 
+-- фокус «Карта»: бросок игральной карты — отвлекает всех, кто слышит
 local function throw_coin()
-  local c = P.inv_count["Монеты"] or 0
-  if c <= 0 then UI.notify("Монеты закончились"); return end
-  P.inv_count["Монеты"] = c - 1
+  local c = P.inv_count["Карты"] or 0
+  if c <= 0 then UI.notify("Колода пуста"); return end
+  P.inv_count["Карты"] = c - 1
   local from = P.cam.global_position
   local dir = -P.cam.global_basis.z
   local hit = Physics.raycast(from, from + dir * 18, { P.body })
@@ -265,7 +266,80 @@ local function throw_coin()
   local down = Physics.raycast(at + Vector3(0, 0.3, 0), at + Vector3(0, -10, 0), { P.body })
   if down then at = down.position end
   G.noise(at, 8, "coin")
-  UI.notify("Монета брошена")
+  local card = MeshInstance3D.new()
+  card.size = Vector3(0.063, 0.002, 0.088)
+  card.albedo_color = Color(0.95, 0.93, 0.9)
+  card.position = at + Vector3(0, 0.01, 0)
+  card.rotation = Vector3(0, math.random() * 6.28, 0)
+  G.world:add_child(card)
+  UI.notify("Карта брошена: все смотрят туда")
+end
+
+-- фокус «Дым»: облако скрывает игрока, свидетели теряют его из виду
+G.smokes = G.smokes or {}
+local function smoke_bomb()
+  local c = P.inv_count["Дымовая хлопушка"] or 0
+  if c <= 0 then UI.notify("Хлопушек не осталось"); return end
+  P.inv_count["Дымовая хлопушка"] = c - 1
+  local at = P.body.position
+  local puff = {}
+  for i = 1, 7 do
+    local m = MeshInstance3D.new()
+    m.mesh = 2
+    local r = 0.9 + math.random() * 0.8
+    m.size = Vector3(r * 2, r * 2, r * 2)
+    m.albedo_color = Color(0.75, 0.75, 0.78)
+    m.roughness = 1
+    m.cast_shadow = false
+    m.position = at + Vector3(math.random() * 2.4 - 1.2, 0.6 + math.random() * 1.4, math.random() * 2.4 - 1.2)
+    G.world:add_child(m)
+    puff[#puff + 1] = m
+  end
+  G.smokes[#G.smokes + 1] = { pos = at + Vector3(0, 1, 0), r = 2.6, t = 9, nodes = puff }
+  G.noise(at, 10, "pop")
+  for _, n in ipairs(G.npcs) do
+    if not n.down and n:pos():distance_to(at) < 14 then
+      n.meter = 0
+      if n.state == "combat" or n.state == "search" then
+        n.last_seen = at
+        n.state = "search"
+        n.search_t = 12
+      end
+    end
+  end
+  P.illegal = 0
+  if P.compromised and P.disguise_role then P.compromised[P.disguise_role] = nil end
+  UI.notify("Пуф! — и Валета нет")
+end
+
+function P.update_smokes(dt)
+  for i = #G.smokes, 1, -1 do
+    local s = G.smokes[i]
+    s.t = s.t - dt
+    for _, m in ipairs(s.nodes) do
+      if is_instance_valid(m) then
+        m.position = m.position + Vector3(0, dt * 0.15, 0)
+        if s.t < 2 then m.scale = Vector3(1, 1, 1) * math.max(0.05, s.t / 2) end
+      end
+    end
+    if s.t <= 0 then
+      for _, m in ipairs(s.nodes) do if is_instance_valid(m) then m:queue_free() end end
+      table.remove(G.smokes, i)
+    end
+  end
+end
+
+-- дым на линии взгляда?
+function G.smoke_blocks(a, b)
+  for _, s in ipairs(G.smokes or {}) do
+    local ab = b - a
+    local L = ab:length()
+    if L > 0.01 then
+      local t = U.clamp((s.pos - a):dot(ab) / (L * L), 0, 1)
+      if (a + ab * t):distance_to(s.pos) < s.r then return true end
+    end
+  end
+  return false
 end
 
 function P.update(dt)
@@ -400,9 +474,11 @@ function P.update(dt)
   if cap and Input.is_action_just_pressed("fire") then
     local cur = P.cur_item()
     if cur == "Пистолет «Тишина»" and P.aiming then fire()
-    elseif cur == "Монеты" then throw_coin()
+    elseif cur == "Карты" then throw_coin()
+    elseif cur == "Дымовая хлопушка" then smoke_bomb()
     elseif P.item_use and P.item_use[cur] then P.item_use[cur]() end
   end
+  P.update_smokes(dt)
   P.instinct = Input.is_action_pressed("instinct")
   P.update_camera(dt)
   local cur = P.cur_item()
@@ -415,7 +491,7 @@ function P.update(dt)
   table.sort(keys)
   UI.items.text = (#keys > 0) and ("Предметы: " .. table.concat(keys, ", ")) or ""
   UI.hp.value = P.health
-  UI.cross.visible = P.aiming or cur == "Монеты"
+  UI.cross.visible = P.aiming or cur == "Карты"
 end
 
 function P.use(it)

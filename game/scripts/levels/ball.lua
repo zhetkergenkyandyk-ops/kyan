@@ -480,6 +480,7 @@ local function build_people()
     pos = Vector3(-2, 0, 17), yaw = math.pi, outfit_role = "staff", disguise = "Мажордом",
     routine = { { "wait", 40, "guard", look = "gate" }, { "go", "cloak" }, { "wait", 15, "idle" }, { "go", "hall_door" }, { "loop" } } }
   PR.loot(butler, "study_key", "ключ от кабинета барона")
+  PR.pickpocket(butler, "study_key", "ключ от кабинета", function() UI.say("Валет", "Ключ мажордома. Он даже не почувствовал.", 3) end)
   countess = npc { id = "countess", name = "Графиня Изабелла Морау", char = "countess", role = "vip", trait = "vazhny",
     pos = Vector3(21, 0, -1.5), yaw = 0,
     routine = { { "wait", 60, "drink" }, { "go", "garden_n" }, { "wait", 20, "idle" }, { "go", "garden" }, { "loop" } } }

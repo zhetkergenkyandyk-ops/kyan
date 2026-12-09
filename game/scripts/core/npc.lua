@@ -277,6 +277,7 @@ function NPC:can_see(point, range)
     -- центральное зрение 120°, периферия до 160° на близкой дистанции
     if cosang < 0.5 and not (d < 4 and cosang > -0.17) then return false end
   end
+  if G.smoke_blocks and G.smoke_blocks(eye, point) then return false end
   local ex = { self.body }
   if G.player and G.player.body then ex[#ex + 1] = G.player.body end
   if G.player and G.player.drag and G.player.drag.body then ex[#ex + 1] = G.player.drag.body end

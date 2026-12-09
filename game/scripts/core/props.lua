@@ -148,6 +148,33 @@ function PR.loot(npc, id, label, on_take)
   return it
 end
 
+-- фокус «Ловкость рук»: вытащить предмет из кармана, подойдя сзади
+function PR.pickpocket(npc, id, label, on_take)
+  local it
+  it = PR.add {
+    pos = npc:pos(), r = 1.3, text = "Ловкость рук: вытащить " .. label, time = 1.1, anim = "idle",
+    instinct = "в кармане: " .. label,
+    cond = function()
+      if npc.down or not G.player.body then return false end
+      it.pos = npc:pos() + Vector3(0, 1.0, 0)
+      if npc.state ~= "routine" then return false end
+      local to_p = U.flat(G.player.pos() - npc:pos())
+      if to_p:length() < 0.05 then return false end
+      -- только со спины или сбоку, пока цель отвлечена
+      return U.forward(npc.yaw):dot(to_p:normalized()) < 0.1
+    end,
+    act = function()
+      if npc.down or npc.state ~= "routine" then return end
+      G.player.give(id, label)
+      it.enabled = false
+      UI.notify("Ловкость рук: " .. label)
+      if on_take then on_take() end
+      G.emit("pickpocket", npc, id)
+    end,
+  }
+  return it
+end
+
 -- универсальное действие с удержанием
 function PR.action(pos, text, act, o)
   o = o or {}
