@@ -280,6 +280,28 @@ function B.omni(pos, color, energy, range)
   return l
 end
 
+-- заполняющий свет (имитация отражённого света): сетка слабых точечных источников
+function B.fill(x1, z1, x2, z2, y, step, color, energy, range)
+  step = step or 8
+  for x = x1 + step / 2, x2, step do
+    for z = z1 + step / 2, z2, step do
+      local l = OmniLight3D.new()
+      l.position = Vector3(x, y, z)
+      l.light_color = color or Color(1, 0.8, 0.6)
+      l.light_energy = energy or 0.35
+      l.omni_range = range or 12
+      l.omni_attenuation = 0.4
+      pcall(function() l.shadow_enabled = false end)
+      attach(l)
+    end
+  end
+end
+
+-- полоса снега на выступе (карниз, подоконник, бортик)
+function B.snow(pos, size)
+  return B.box { pos = pos + Vector3(0, size.y / 2, 0), size = size, mat = "snow", col = false, shadow = false, name = "Снег", map = false }
+end
+
 function B.spot(pos, rot, color, energy, range, angle)
   local l = SpotLight3D.new()
   l.position = pos

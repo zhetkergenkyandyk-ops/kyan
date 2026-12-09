@@ -7,7 +7,7 @@ local T = "res://assets/textures/"
 -- id текстуры, масштаб (повторов на метр), цвет-множитель, шероховатость, металл
 M.presets = {
   marble       = { tex = "marble_01", scale = 0.5 },
-  marble_polish= { tex = "marble_checker", scale = 0.42, rough = 1.0 },
+  marble_polish= { tex = "marble_checker", scale = 0.8, rough = 1.0 },
   marble_white = { tex = "marble_white", scale = 0.3, rough = 1.0 },
   marble_tiles = { tex = "marble_tiles", scale = 0.4 },
   roof_slate   = { tex = "roof_slates_02", scale = 0.35 },
@@ -18,7 +18,7 @@ M.presets = {
   planks_dark  = { tex = "dark_wooden_planks", scale = 0.4 },
   plaster      = { tex = "beige_wall_001", scale = 0.4 },
   stucco       = { tex = "white_stucco", scale = 0.4 },
-  stucco_cream = { tex = "white_stucco", scale = 0.4, tint = Color(0.95, 0.88, 0.76) },
+  stucco_cream = { tex = "white_stucco", scale = 0.4, tint = Color(0.86, 0.82, 0.74), rough = 0.85 },
   snow         = { tex = "snow_floor", scale = 0.3, tint = Color(1.3, 1.35, 1.45) },
   slate        = { tex = "concrete_wall_008", scale = 0.3, tint = Color(0.22, 0.24, 0.28) },
   plaster_pat  = { tex = "patterned_plaster_wall", scale = 0.5 },
@@ -34,7 +34,8 @@ M.presets = {
   terrazzo     = { tex = "terrazzo_tiles", scale = 0.4 },
   granite      = { tex = "granite_tile_03", scale = 0.4 },
   cartago      = { tex = "grey_cartago_01", scale = 0.4 },
-  cobble       = { tex = "cobblestone_floor_01", scale = 0.3 },
+  cobble       = { tex = "cobblestone_floor_01", scale = 0.55 },
+  cobble_wet   = { tex = "cobblestone_floor_01", scale = 0.55, rough = 0.45, tint = Color(0.8, 0.82, 0.88) },
   asphalt      = { tex = "asphalt_02", scale = 0.15 },
   grass        = { tex = "grass_path_2", scale = 0.15 },
   forest       = { tex = "forest_ground_04", scale = 0.2 },

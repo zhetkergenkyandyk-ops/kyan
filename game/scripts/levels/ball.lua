@@ -37,7 +37,7 @@ local safe_open = false
 local function build_exterior()
   -- земля в снегу и подъездная площадь
   B.box { pos = Vector3(0, -0.19, 5), size = Vector3(160, 0.3, 150), mat = "snow_ground", name = "Снег", map = false }
-  B.box { pos = Vector3(0, -0.02, 36), size = Vector3(26, 0.06, 32), mat = "cobble", name = "Площадь", map = false }
+  B.box { pos = Vector3(0, -0.02, 36), size = Vector3(26, 0.06, 32), mat = "cobble_wet", name = "Площадь", map = false }
   B.box { pos = Vector3(0, -0.01, 62), size = Vector3(8, 0.05, 24), mat = "cobble", name = "Аллея", map = false }
   -- ограда и ворота
   for _, x in ipairs({ -1, 1 }) do
@@ -137,7 +137,7 @@ local function build_mansion()
     B.cylinder { pos = Vector3(x, Y2 / 2, 10.3), r = 0.35, h = Y2, mat = "marble" }
   end
   B.prop("Chandelier_03", Vector3(0, 9, 14), { scale = 2.4 })
-  B.omni(Vector3(0, 6, 14), Color(1, 0.8, 0.55), 4, 16)
+  B.omni(Vector3(0, 7.2, 14), Color(1, 0.8, 0.55), 2.6, 14)
   B.omni(Vector3(0, 3, 17), Color(1, 0.82, 0.6), 2.0, 10)
   B.prop("ornate_mirror_01", Vector3(-6.85, 1.2, 4 + 13), { rot = math.pi / 2, scale = 1.4 })
   B.prop("vintage_grandfather_clock_01", Vector3(6.6, 0, 16), { rot = -math.pi / 2, col = Vector3(0.6, 2.2, 0.5) })
@@ -209,7 +209,7 @@ local function build_mansion()
   B.omni(Vector3(0, 6.2, -3), Color(1, 0.8, 0.55), 5, 18)
   B.omni(Vector3(-6, 6.8, -3), Color(1, 0.8, 0.55), 2.5, 11)
   B.omni(Vector3(6, 6.8, -3), Color(1, 0.8, 0.55), 2.5, 11)
-  B.omni(Vector3(0, 4, -13), Color(1, 0.75, 0.5), 2.5, 9)
+  B.omni(Vector3(0, 4.5, -10.5), Color(1, 0.75, 0.5), 1.4, 9)
   -- инструменты оркестра
   B.box { pos = Vector3(-3.5, 1.1, -14.5), size = Vector3(1.6, 1.0, 0.7), mat = "black_gloss", name = "Рояль" }
   B.box { pos = Vector3(-3.5, 0.75, -14.5), size = Vector3(0.2, 0.3, 0.2), mat = "black_gloss", col = false }
@@ -391,6 +391,31 @@ local function build_mansion()
   end
   B.omni(Vector3(0, 3.6, 22.4), Color(1, 0.75, 0.45), 4.0, 10)
   B.omni(Vector3(0, 4, 23), Color(1, 0.8, 0.55), 3.5, 10)
+  -- заполняющий свет интерьеров (вместо глобального освещения)
+  B.fill(-11, -16, 11, 6, 5.5, 7.3, Color(1, 0.78, 0.55), 0.3, 12)     -- бальный зал
+  B.fill(-7, 6, 7, 20, 5.0, 7, Color(1, 0.78, 0.55), 0.3, 11)          -- вестибюль
+  B.fill(-25, -16, -11, 20, 2.6, 9, Color(1, 0.8, 0.6), 0.25, 10)      -- столовая, кухня
+  B.fill(11, -16, 25, 20, 2.6, 9, Color(0.95, 0.85, 0.7), 0.25, 10)    -- сад, библиотека
+  -- холодный лунный заполняющий свет двора
+  B.fill(-24, 24, 24, 50, 7, 16, Color(0.45, 0.55, 0.85), 0.35, 22)
+  -- пилястры и руст фасада
+  for _, x in ipairs({ -24.9, -19.5, -15.5, -11.5, -7.6, 7.6, 11.5, 15.5, 19.5, 24.9 }) do
+    B.box { pos = Vector3(x, 4.8, 20.6), size = Vector3(0.6, 9.4, 0.22), mat = "stucco", col = false, name = "Пилястра" }
+  end
+  for k = 0, 7 do
+    B.box { pos = Vector3(0, 0.25 + k * 0.55, 20.52), size = Vector3(50.8, 0.05, 0.06), mat = "stucco", tint = Color(0.6, 0.6, 0.62), col = false, shadow = false }
+  end
+  -- снег: карнизы, подоконники, пояс, бортик фонтана, сугробы по краям двора
+  B.snow(Vector3(0, 10.0, 20.85), Vector3(51.2, 0.14, 0.75))
+  B.snow(Vector3(0, Y2 + 0.03, 20.7), Vector3(50.6, 0.08, 0.4))
+  for _, x in ipairs({ -21.5, -17.5, -13.5, 13.5, 17.5, 21.5 }) do
+    B.snow(Vector3(x, 0.9, 20.68), Vector3(1.95, 0.07, 0.3))
+    B.snow(Vector3(x, Y2 + 0.7, 20.68), Vector3(1.95, 0.07, 0.3))
+  end
+  B.snow(Vector3(0, 5.2, 21.9), Vector3(11.2, 0.1, 2.6))
+  for _, p in ipairs({ { -12.5, 36, 1.2, 30 }, { 12.5, 36, 1.2, 30 }, { -8, 51, 9, 1.0 }, { 8, 51, 9, 1.0 } }) do
+    B.box { pos = Vector3(p[1], 0.12, p[2]), size = Vector3(p[3], 0.3, p[4]), mat = "snow", col = false, shadow = false, map = false, name = "Сугроб" }
+  end
 end
 
 -- двери, предметы, возможности
@@ -781,7 +806,7 @@ function L.build(ctx)
   env.fog_density = 0.0045
   env.fog_sun_scatter = 0.15
   env.tonemap_mode = 4
-  env.tonemap_exposure = 1.25
+  env.tonemap_exposure = 1.65
   env.glow_enabled = true
   env.glow_intensity = 0.9
   env.glow_hdr_threshold = 0.9
@@ -789,7 +814,8 @@ function L.build(ctx)
   env.ssao_enabled = true
   env.ssao_intensity = 1.6
   env.adjustment_enabled = true
-  env.adjustment_contrast = 1.12
+  env.adjustment_contrast = 1.05
+  env.adjustment_brightness = 1.03
   env.adjustment_saturation = 1.0
   env.vignette = 0.45
   sun.light_color = Color(0.5, 0.6, 1.0)
