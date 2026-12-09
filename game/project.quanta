@@ -1,0 +1,40 @@
+; Проект Quanta Engine
+
+[application]
+config/name = "Иллюзия тени"
+config/description = "Стелс-экшен: иллюзионист «Валет» и его «Колода» против тайного Синода. 7 миссий, живые локации, маскировка, паркур, взлом, фокусы."
+run/main_scene = "res://main.tscn"
+
+[display]
+window/width = 1920
+window/height = 1080
+window/fullscreen = true
+window/vsync = true
+
+[physics]
+gravity = 9.8
+
+[rendering]
+clear_color = Color(0.02, 0.02, 0.03, 1.0)
+
+[input]
+ui_accept = ["Enter", "KpEnter", "Space", "Pad A"]
+ui_cancel = ["Escape", "Pad B"]
+ui_left = ["Left", "Pad Left", "Pad LX-"]
+ui_right = ["Right", "Pad Right", "Pad LX+"]
+ui_up = ["Up", "Pad Up", "Pad LY-"]
+ui_down = ["Down", "Pad Down", "Pad LY+"]
+move_left = ["A", "Left", "Pad LX-"]
+move_right = ["D", "Right", "Pad LX+"]
+move_forward = ["W", "Up", "Pad LY-"]
+move_back = ["S", "Down", "Pad LY+"]
+jump = ["Space", "Pad A"]
+sprint = ["Shift", "Pad LB"]
+crouch = ["C", "Pad B"]
+interact = ["E", "Pad X"]
+takedown = ["F", "Pad Y"]
+aim = ["Mouse Right", "Pad LT"]
+fire = ["Mouse Left", "Pad RT"]
+instinct = ["Tab", "V", "Pad RB"]
+next_item = ["Q", "Pad Right"]
+lethal = ["X", "Pad Left"]
