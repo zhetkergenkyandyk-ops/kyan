@@ -95,7 +95,10 @@ function NPC:say(text, dur, force)
   local p = G.player
   if not p or not p.body then return end
   local d = self:pos():distance_to(p.pos())
-  if force or d < 9 then UI.say(self.name, text, dur) end
+  if force or d < 9 then
+    UI.say(self.name, text, dur, false)
+    require("res://scripts/core/voice.lua").npc(self, text)
+  end
 end
 
 -- ===================================================================== движение

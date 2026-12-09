@@ -109,6 +109,9 @@ function G.briefing(i)
   mission_i = i
   local m = Story.missions[i]
   menu_bg(m.title, m.place .. "   •   " .. m.time)
+  local V = require("res://scripts/core/voice.lua")
+  V.stop("all")
+  V.play("vera", m.briefing, 1, "menu")
   UI.label(UI.menu, m.briefing, 21, Vector2(144, 280), Vector2(1450, 520), Color(1, 1, 1, 0.88))
   UI.button(UI.menu, "Начать операцию", Vector2(144, -180), nil, function() G.start(i) end, 6)
   UI.button(UI.menu, "Назад", Vector2(144, -110), nil, function() G.mission_select() end, 6)
@@ -131,6 +134,7 @@ local function reset_world()
 end
 
 function G.start(i)
+  require("res://scripts/core/voice.lua").stop("all")
   mission_i = i
   local m = Story.missions[i]
   UI.clear_menu()
@@ -217,6 +221,7 @@ function G.finish()
     "Несчастные случаи:  " .. st.accidents,
   }
   UI.label(UI.menu, table.concat(lines, "\n"), 22, Vector2(144, 400), Vector2(800, 400), Color(1, 1, 1, 0.85))
+  require("res://scripts/core/voice.lua").play("vera", m.outro or "", 1, "menu")
   UI.label(UI.menu, m.outro or "", 21, Vector2(760, 400), Vector2(900, 420), Color(1, 1, 1, 0.8))
   if mission_i < #Story.missions then
     UI.button(UI.menu, "Следующая миссия", Vector2(144, -180), nil, function() G.briefing(mission_i + 1) end, 6)
@@ -238,6 +243,7 @@ end
 
 function G.ending()
   menu_bg("ЭПИЛОГ", "")
+  require("res://scripts/core/voice.lua").play("valet", Story.ending, 1, "menu")
   UI.label(UI.menu, Story.ending, 22, Vector2(144, 280), Vector2(1450, 600), Color(1, 1, 1, 0.88))
   UI.button(UI.menu, "В меню", Vector2(144, -110), nil, function() G.main_menu() end, 6)
 end

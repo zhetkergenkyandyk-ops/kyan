@@ -687,27 +687,39 @@ function L.build(ctx)
   poisoned, chandelier_loose, chandelier_dropped, note_planted, safe_open = false, false, false, false, false
   L.anim, L.exit_shown = nil, nil
   for _, o in ipairs(L.objectives) do o.done = nil; o.hidden = o.start_hidden end
-  -- ночь, снег, луна
+  -- ночь, снег, луна: тёмное небо, холодный лунный свет, тёплые окна
   env.background_mode = 2
   env.sky_type = 0
-  env.sky_top_color = Color(0.01, 0.015, 0.035)
-  env.sky_horizon_color = Color(0.08, 0.09, 0.13)
-  env.ground_bottom_color = Color(0.02, 0.02, 0.03)
-  env.ground_horizon_color = Color(0.08, 0.09, 0.12)
+  env.sky_top_color = Color(0.004, 0.006, 0.016)
+  env.sky_horizon_color = Color(0.03, 0.035, 0.06)
+  env.ground_bottom_color = Color(0.01, 0.01, 0.015)
+  env.ground_horizon_color = Color(0.03, 0.035, 0.05)
+  env.auto_exposure = false
   env.ambient_light_source = 2
-  env.ambient_light_color = Color(0.35, 0.4, 0.55)
-  env.ambient_light_energy = 0.25
+  env.ambient_light_color = Color(0.32, 0.38, 0.55)
+  env.ambient_light_energy = 0.12
+  env.reflected_light_energy = 0.6
   env.fog_enabled = true
-  env.fog_light_color = Color(0.25, 0.28, 0.36)
-  env.fog_density = 0.012
-  env.tonemap_exposure = 1.1
+  env.fog_light_color = Color(0.03, 0.04, 0.07)
+  env.fog_density = 0.018
+  env.fog_sun_scatter = 0.15
+  env.tonemap_mode = 4
+  env.tonemap_exposure = 1.25
   env.glow_enabled = true
-  env.glow_intensity = 0.7
+  env.glow_intensity = 0.9
+  env.glow_hdr_threshold = 0.9
   env.ssr_enabled = true
   env.ssao_enabled = true
-  sun.light_color = Color(0.55, 0.65, 1.0)
-  sun.light_energy = 0.35
-  sun.rotation = Vector3(-0.7, 0.8, 0)
+  env.ssao_intensity = 1.6
+  env.adjustment_enabled = true
+  env.adjustment_contrast = 1.12
+  env.adjustment_saturation = 1.0
+  env.vignette = 0.45
+  sun.light_color = Color(0.5, 0.6, 1.0)
+  sun.light_energy = 0.28
+  sun.shadow_enabled = true
+  sun.shadow_soft = true
+  sun.rotation = Vector3(-0.75, 2.6, 0)
   build_exterior()
   build_mansion()
   build_interactives()

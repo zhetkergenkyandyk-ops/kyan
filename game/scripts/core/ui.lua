@@ -114,7 +114,12 @@ function UI.set_prompt(t)
 end
 
 -- субтитры: who — имя говорящего
-function UI.say(who, text, dur)
+function UI.say(who, text, dur, voice)
+  if voice ~= false then
+    local V = require("res://scripts/core/voice.lua")
+    local code = voice or V.NAME[who or ""]
+    if code then V.play(code, text, 1, "radio_" .. code) end
+  end
   UI.sub.text = who and (who .. ":  " .. text) or text
   UI.sub_t = dur or math.max(2.5, utf8.len(text) * 0.06)
 end
