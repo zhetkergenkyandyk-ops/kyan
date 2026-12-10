@@ -42,6 +42,7 @@ constexpr uint32_t UBO_SLOT = 2048;
 extern VkInstance inst; extern VkPhysicalDevice phys; extern VkDevice dev; extern VkQueue queue; extern uint32_t qfam;
 extern VkPhysicalDeviceProperties props;
 extern bool rtSupported;           // аппаратные лучи: ускоряющие структуры + ray query
+extern bool fragStores;            // запись в storage-картинки из фрагментного шейдера (вокселизация)
 extern std::string deviceName;
 
 struct Buffer { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize off = 0, size = 0; uint8_t* map = nullptr; VkDeviceAddress addr = 0; VkDeviceMemory own = VK_NULL_HANDLE; };
@@ -63,7 +64,7 @@ Buffer buffer(VkDeviceSize size, VkBufferUsageFlags usage, bool host, bool dedic
 void destroy(Buffer& b);
 Image image(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags usage, uint32_t mips = 1, uint32_t layers = 1, bool cube = false);
 void destroy(Image& im);
-Image image3D(uint32_t w, uint32_t h, uint32_t d, VkFormat fmt, VkImageUsageFlags usage);   // объёмная текстура (шум облаков)
+Image image3D(uint32_t w, uint32_t h, uint32_t d, VkFormat fmt, VkImageUsageFlags usage, uint32_t mips = 1);   // объёмная текстура; мипы > 1 — виды каждого мипа в layerViews
 uint32_t addTex(VkImageView view, Samp s);          // зарегистрировать в bindless, вернуть индекс
 void setTex(uint32_t idx, VkImageView view, Samp s);
 void freeTex(uint32_t idx);                         // вернуть индекс (станет белой)
@@ -107,7 +108,8 @@ void endPass(VkCommandBuffer c);
 void bindPipe(VkCommandBuffer c, VkPipeline p, bool compute = false);
 void push(VkCommandBuffer c, const void* data, uint32_t n);
 // push-дескрипторы набора 1: 0..19 — текстуры, 20..23 — storage-картинки, 24..27 и 29..31 — storage-буферы, 28 — ускоряющая структура
-struct Desc { int binding; Image* im = nullptr; Samp s = S_LINEAR_CLAMP; VkImageView view = VK_NULL_HANDLE; VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize off = 0, range = VK_WHOLE_SIZE; VkAccelerationStructureKHR as = VK_NULL_HANDLE; };
+// general — текстура читается в раскладке GENERAL (её же пишут вычислительные проходы: воксели GI)
+struct Desc { int binding; Image* im = nullptr; Samp s = S_LINEAR_CLAMP; VkImageView view = VK_NULL_HANDLE; VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize off = 0, range = VK_WHOLE_SIZE; VkAccelerationStructureKHR as = VK_NULL_HANDLE; bool general = false; };
 void bind(VkCommandBuffer c, const Desc* ds, size_t n, bool compute = false);
 inline void bind(VkCommandBuffer c, std::initializer_list<Desc> ds, bool compute = false) { bind(c, ds.begin(), ds.size(), compute); }
 void fullscreen(VkCommandBuffer c);

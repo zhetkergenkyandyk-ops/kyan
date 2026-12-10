@@ -8,7 +8,7 @@ struct Inst {
   vec4 emission;                     // rgb — свечение·энергия, w — сила карты нормалей
   vec4 rmac;                         // шероховатость, металл, порог альфы, сила карты AO
   vec4 uvXform;                      // масштаб, смещение UV
-  ivec4 flags;                       // x: 1 отсечение по альфе, 2 без освещения, 4 трипланар, 8 цвет вершин
+  ivec4 flags;                       // x: 1 отсечение по альфе, 2 без освещения, 4 трипланар, 8 цвет вершин, 16 смешивание, 32 ветер, 64 листва, 128 двусторонний
 };
 layout(std430, set = 1, binding = 24) readonly buffer Insts { Inst inst[]; };
 layout(std430, set = 1, binding = 25) readonly buffer Remap { uint remap[]; };

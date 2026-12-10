@@ -1,4 +1,4 @@
-// Сетки: экземпляры (матрица мира + прошлая) → GBuffer или карта теней
+// Сетки: экземпляры (матрица мира + прошлая) → GBuffer, карта теней или воксели GI (VOXEL)
 #include "common.glsl"
 #include "pc_mesh.glsl"
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aN; layout(location = 2) in vec2 aUV;
@@ -33,8 +33,8 @@ void main() {
   vec4 uvx = inst[id].uvXform; int fl = inst[id].flags.x;
   bool windy = (fl & 32) != 0;   // ветер: альфа цвета вершины — вес качания, не прозрачность
   vUV = aUV * uvx.xy + uvx.zw; vCol = (fl & 8) != 0 ? vec4(aC.rgb, windy ? 1.0 : aC.a) * inst[id].tint : inst[id].tint;
-#ifndef SHADOW
-  // тени не качаются: каскады кэшируются, а дрожь тени листвы почти незаметна
+#if !defined(SHADOW) && !defined(VOXEL)
+  // тени (и воксели GI) не качаются: каскады кэшируются, а дрожь тени листвы почти незаметна
   float wAmp = float(inst[id].flags.y) * 0.001;
   vec3 wOff = windy ? windAt(wp.xyz, aC.a, wAmp, uCamPos.w) : vec3(0);
   wp.xyz += wOff;
@@ -46,7 +46,11 @@ void main() {
   // нормали: присоединённая матрица (дешевле обратной), знак — по определителю (зеркальный масштаб)
   mat3 m = mat3(M); vec3 c0 = cross(m[1], m[2]), c1 = cross(m[2], m[0]), c2 = cross(m[0], m[1]);
   float det = dot(m[0], c0); vN = normalize(mat3(c0, c1, c2) * nrm) * (det < 0.0 ? -1.0 : 1.0);
+#ifdef VOXEL
+  gl_Position = pc.vp * wp; vCur = vec4(0); vPrev = vec4(0);   // проекция вдоль оси уровня вокселей
+#else
   vec4 pw = inst[id].P * vec4(ppos, 1.0); if (windy) pw.xyz += windAt(pw.xyz, aC.a, wAmp, uWind.w);
   gl_Position = uViewProj * wp; vCur = uViewProjNJ * wp; vPrev = uPrevViewProj * pw;
+#endif
 #endif
 }

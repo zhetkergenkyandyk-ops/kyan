@@ -10,6 +10,10 @@ layout(location = 8) flat in uint vI;
 layout(location = 0) out vec4 oCol;
 layout(set = 1, binding = 0) uniform sampler2D tScene; layout(set = 1, binding = 10) uniform samplerCube tEnv;
 #include "lighting.glsl"
+#elif defined(VOXEL)
+// вокселизация для GI: альбедо (a — занято), нормаль, свечение; уровень — в pc.lightPos.x
+layout(set = 1, binding = 20, rgba8) uniform writeonly image3D vxAlb; layout(set = 1, binding = 21, r32ui) uniform uimage3D vxMask;   // маска граней: куда смотрят поверхности
+layout(set = 1, binding = 22, rgba16f) uniform writeonly image3D vxEm;
 #elif !defined(SHADOW)
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec2 o2; layout(location = 3) out vec4 o3;
 #endif
@@ -101,6 +105,20 @@ void main() {
   if (uFogCol.w > 0.5) { vec3 c = res.rgb / max(res.a, 1e-3); res.rgb = applyFog(c, P, cam) * res.a; }
   if (uVolZ.w > 0.5) { vec4 vl = volAt(suv, vd); res.rgb = res.rgb * vl.a + vl.rgb * res.a; }
   oCol = res;
+#elif defined(VOXEL)
+  int lv = int(pc.lightPos.x + 0.5); vec4 L = uVxL[lv]; int R = int(uVx.x + 0.5);
+  ivec3 c = ivec3(floor((vWP - L.xyz) / L.w));
+  if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(R)))) return;
+  c.z += lv * R;   // уровни лежат друг над другом по Z
+  vec3 em = (tx.w != 0u ? samp(tx.w).rgb : vec3(1)) * inst[vI].emission.rgb;
+  float metal = saturate(samp(tx.z).b * rmac.y);
+  vec3 alb = a.rgb * (1.0 - 0.75 * metal);   // металл почти не рассеивает
+  if ((gFlags & 2) != 0) { em += a.rgb; alb = vec3(0); }   // без освещения — светится своим цветом
+  imageStore(vxAlb, c, vec4(alb, 1.0));
+  vec3 n = normalize(vN); uint bits = (n.x > 0.3 ? 1u : 0u) | (n.x < -0.3 ? 2u : 0u) | (n.y > 0.3 ? 4u : 0u) | (n.y < -0.3 ? 8u : 0u) | (n.z > 0.3 ? 16u : 0u) | (n.z < -0.3 ? 32u : 0u);
+  if ((gFlags & (64 | 128)) != 0) bits |= ((bits & 21u) << 1) | ((bits & 42u) >> 1);   // листва и двусторонние — светят в обе стороны
+  imageAtomicOr(vxMask, c, bits);
+  imageStore(vxEm, c, vec4(em, 1.0));
 #elif !defined(SHADOW)
   vec4 em4 = inst[vI].emission;
   vec3 N = normalize(vN); if (!gl_FrontFacing && (gFlags & 64) == 0) N = -N;   // листва: нормаль «объёма кроны» одна для обеих сторон

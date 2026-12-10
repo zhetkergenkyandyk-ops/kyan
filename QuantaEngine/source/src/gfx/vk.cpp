@@ -17,7 +17,7 @@ PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
 
 namespace gpu {
 VkInstance inst = VK_NULL_HANDLE; VkPhysicalDevice phys = VK_NULL_HANDLE; VkDevice dev = VK_NULL_HANDLE; VkQueue queue = VK_NULL_HANDLE; uint32_t qfam = 0;
-VkPhysicalDeviceProperties props{}; bool rtSupported = false; std::string deviceName;
+VkPhysicalDeviceProperties props{}; bool rtSupported = false, fragStores = false; std::string deviceName;
 VkSampler samplers[S_COUNT]{}; VkPipelineLayout layout = VK_NULL_HANDLE;
 static VkSurfaceKHR s_surf = VK_NULL_HANDLE; static GLFWwindow* s_win = nullptr; static bool s_vsync = true;
 static VkSwapchainKHR s_sc = VK_NULL_HANDLE; static std::vector<VkImage> s_scImg; static VkFormat s_scFmt; static VkExtent2D s_scExt; static bool s_scDirty = false;
@@ -89,15 +89,16 @@ Image image(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags usage, uint3
     for (uint32_t l = 0; l < layers; l++) { vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.subresourceRange = {vi.subresourceRange.aspectMask, 0, 1, l, 1}; VkImageView v; vkCreateImageView(dev, &vi, nullptr, &v); I.layerViews.push_back(v); }
   return I;
 }
-Image image3D(uint32_t w, uint32_t h, uint32_t d, VkFormat fmt, VkImageUsageFlags usage) {
-  Image I; I.w = w; I.h = h; I.d = d; I.fmt = fmt;
-  VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO}; ci.imageType = VK_IMAGE_TYPE_3D; ci.format = fmt; ci.extent = {w, h, d}; ci.mipLevels = 1; ci.arrayLayers = 1;
+Image image3D(uint32_t w, uint32_t h, uint32_t d, VkFormat fmt, VkImageUsageFlags usage, uint32_t mips) {
+  Image I; I.w = w; I.h = h; I.d = d; I.fmt = fmt; I.mips = std::max(mips, 1u);
+  VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO}; ci.imageType = VK_IMAGE_TYPE_3D; ci.format = fmt; ci.extent = {w, h, d}; ci.mipLevels = I.mips; ci.arrayLayers = 1;
   ci.samples = VK_SAMPLE_COUNT_1_BIT; ci.tiling = VK_IMAGE_TILING_OPTIMAL; ci.usage = usage; ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
   if (vkCreateImage(dev, &ci, nullptr, &I.img) != VK_SUCCESS) { logf("Vulkan: 3D-картинка не создана"); return I; }
   VkMemoryRequirements rq; vkGetImageMemoryRequirements(dev, I.img, &rq);
   VkDeviceMemory mem = rawAlloc(rq.size, memType(rq.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT), false); I.own = mem; vkBindImageMemory(dev, I.img, mem, 0);
-  VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO}; vi.image = I.img; vi.format = fmt; vi.viewType = VK_IMAGE_VIEW_TYPE_3D; vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+  VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO}; vi.image = I.img; vi.format = fmt; vi.viewType = VK_IMAGE_VIEW_TYPE_3D; vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, I.mips, 0, 1};
   vkCreateImageView(dev, &vi, nullptr, &I.view);
+  if (I.mips > 1) for (uint32_t m = 0; m < I.mips; m++) { vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, m, 1, 0, 1}; VkImageView v; vkCreateImageView(dev, &vi, nullptr, &v); I.layerViews.push_back(v); }
   return I;
 }
 void destroy(Image& im) { if (!im.img) return; s_dead.push_back({FRAMES + 1, VK_NULL_HANDLE, im.img, im.view, im.layerViews, im.own, VK_NULL_HANDLE}); im = Image(); }
@@ -346,6 +347,7 @@ bool init(GLFWwindow* win, bool vsync) {
   VkPhysicalDeviceFeatures2 e2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2}; e2.pNext = &e12;
   e2.features.samplerAnisotropy = f2.features.samplerAnisotropy; e2.features.shaderInt64 = f2.features.shaderInt64; e2.features.depthClamp = f2.features.depthClamp;
   e2.features.independentBlend = f2.features.independentBlend; e2.features.fragmentStoresAndAtomics = f2.features.fragmentStoresAndAtomics; e2.features.imageCubeArray = f2.features.imageCubeArray;
+  fragStores = f2.features.fragmentStoresAndAtomics == VK_TRUE;
   std::vector<const char*> dex{VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME};
   if (rtSupported) { dex.push_back(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME); dex.push_back(VK_KHR_RAY_QUERY_EXTENSION_NAME); dex.push_back(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME); }
   float prio = 1; VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}; qi.queueFamilyIndex = qfam; qi.queueCount = 1; qi.pQueuePriorities = &prio;
@@ -565,13 +567,13 @@ void bind(VkCommandBuffer c, const Desc* dp, size_t n, bool comp) {
   ii.reserve(n); bi.reserve(n); ai.reserve(n);
   for (size_t k = 0; k < n; k++) { const Desc& d = dp[k];
     VkWriteDescriptorSet x{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}; x.dstBinding = (uint32_t)d.binding; x.descriptorCount = 1;
-    if (d.binding < 20) { x.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; ii.push_back({samplers[d.s], d.view ? d.view : d.im->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}); x.pImageInfo = &ii.back(); }
+    if (d.binding < 20) { x.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; ii.push_back({samplers[d.s], d.view ? d.view : d.im->view, d.general ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}); x.pImageInfo = &ii.back(); }
     else if (d.binding < 24) { x.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE; if (comp && d.im) transition(c, *d.im, VK_IMAGE_LAYOUT_GENERAL); ii.push_back({VK_NULL_HANDLE, d.view ? d.view : d.im->view, VK_IMAGE_LAYOUT_GENERAL}); x.pImageInfo = &ii.back(); }
     else if (d.binding < 28 || d.binding >= 29) { x.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; bi.push_back({d.buf, d.off, d.range}); x.pBufferInfo = &bi.back(); }
     else { x.descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR; VkWriteDescriptorSetAccelerationStructureKHR a{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR}; a.accelerationStructureCount = 1; a.pAccelerationStructures = &d.as; ai.push_back(a); x.pNext = &ai.back(); }
     w.push_back(x);
   }
-  if (comp) for (size_t k = 0; k < n; k++) if (dp[k].binding < 20 && dp[k].im) transition(c, *dp[k].im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+  if (comp) for (size_t k = 0; k < n; k++) if (dp[k].binding < 20 && dp[k].im && !dp[k].general) transition(c, *dp[k].im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
   vkCmdPushDescriptorSetKHR(c, comp ? VK_PIPELINE_BIND_POINT_COMPUTE : VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 1, (uint32_t)w.size(), w.data());
 }
 void fullscreen(VkCommandBuffer c) { vkCmdDraw(c, 3, 1, 0, 0); }

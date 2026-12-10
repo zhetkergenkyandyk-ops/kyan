@@ -56,6 +56,7 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
   std::string fatal = sc ? "" : (cfg.mainScene.empty() ? "В проекте не выбрана главная сцена." : "Не удалось загрузить " + cfg.mainScene + ": " + err);
   if (sc) R->start(std::move(sc), cfg.mainScene);
   int f = 0; double last = app::time();
+  const bool passEnv = getenv("QUANTA_PASSES") != nullptr; std::vector<std::pair<std::string, double>> passes; int passCnt = 0; double gpuSum = 0;
   while (!app::shouldClose()) {
     app::poll(); if (app::minimized()) { app::waitEvents(.1); continue; }
     double now = app::time(); float dt = (float)std::min(now - last, .1); last = now; if (hidden) dt = 1 / 60.f;
@@ -71,8 +72,13 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
     } else { dl->AddRectFilled({0, 0}, sz, IM_COL32(20, 22, 28, 255)); dl->AddText({40, 40}, IM_COL32(255, 140, 140, 255), fatal.c_str()); }
     ui::render(c, uiImg, {0, 0, 0, 1});
     gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
+    if (passEnv && !shot.empty() && f >= frames / 2) {   // QUANTA_PASSES=1: время проходов GPU (вторая половина кадров)
+      for (auto& m : gpu::gpuMarks()) { bool found = false; for (auto& p : passes) if (p.first == m.first) { p.second += m.second; found = true; break; } if (!found) passes.push_back({m.first, m.second}); }
+      passCnt++; gpuSum += gpu::gpuMs();
+    }
     if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot); break; }
   }
+  if (passCnt) { printf("GPU: %.2f мс/кадр (%d кадров)\n", gpuSum / passCnt, passCnt); for (auto& p : passes) printf("  %-24s %8.2f мс\n", p.first.c_str(), p.second / passCnt); fflush(stdout); }
   gpu::waitIdle(); R.reset(); return 0;
 }
 

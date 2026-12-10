@@ -47,7 +47,8 @@ struct Env {
   bool contactShadows = true;                                                                                 // контактные тени солнца (по буферу глубины)
   float chromatic = 0, grain = 0;                                                                             // хроматическая аберрация, зерно плёнки
   bool clouds = false; float cloudCover = .45f, cloudDensity = 1, cloudHeight = 1500, cloudThick = 2200, cloudWind = 12, cloudWindDir = 30; bool cloudShadows = true;   // объёмные облака
-  bool ssil = false; float ssilIntensity = 1;                                                                 // непрямой свет в экранном пространстве (SSGI)
+  bool ssil = false; float ssilIntensity = 1;                                                                 // непрямой свет (отскоки)
+  int giMethod = 1; float giDistance = 50;                                                                    // 0 — по экрану (SSGI), 1 — объёмный (воксели вокруг камеры, дальность — м)
   float motionBlur = 0; bool dof = false; float dofFocus = 10, dofAperture = .5f;                             // размытие движения, глубина резкости
   bool autoExposure = false;
   bool adjust = false; float bright = 1, contrast = 1, satur = 1;
@@ -76,6 +77,6 @@ int viewQuality(View* v);             // отсечение объектов, з
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
             const Sun& sun, const Env& env, float time, float dt, const Overlay& ov);
 mat4 projection(const Camera& cam, float aspect);   // без дрожания, Y перевёрнут (Vulkan)
-struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0; };   // draws — вызовы (после объединения), objects — объекты
+struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0, giVoxelized = 0, giInjected = 0; };   // draws — вызовы (после объединения), objects — объекты
 Stats lastStats();
 }

@@ -179,8 +179,8 @@ void toolbarRow() {
     if (tbButton("timp", "Load", "Импортировать модели и текстуры…")) { auto r = pickExternalFile("Импорт в проект", "*.glb *.gltf *.png *.jpg *.jpeg *.tga *.bmp *.wav *.mp3 *.flac *.lua *.tscn"); if (!r.empty()) importExternal({r}, S.fsDir); }
     tbSep();
     // переключатели вида
-    const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Освещение", "AO"};
-    ImGui::SetNextItemWidth(130 * s); ImGui::Combo("##dmode", &S.debugMode, dm, 5); ui::tooltip("Режим отображения вьюпорта"); ImGui::SameLine(0, 4 * s);
+    const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Освещение", "AO", "Непрямой свет"};
+    ImGui::SetNextItemWidth(130 * s); ImGui::Combo("##dmode", &S.debugMode, dm, 6); ui::tooltip("Режим отображения вьюпорта"); ImGui::SameLine(0, 4 * s);
     if (tbButton("tgrid", "Grid", "Сетка", S.showGrid)) S.showGrid = !S.showGrid;
     if (tbButton("tgiz", "Visible", "Значки и формы", S.showGizmos)) S.showGizmos = !S.showGizmos;
     if (tbButton("tstat", "Ruler", "Статистика кадра", S.showStats)) S.showStats = !S.showStats;
@@ -514,8 +514,8 @@ void renderPanel() {
     ui::tooltip("Вьюпорт считает 3D в меньшем разрешении, а TAA восстанавливает полное — быстрее на слабой видеокарте"); }
   { const char* qn[] = {"Низкое", "Среднее", "Высокое (как в сцене)", "Ультра"}; lbl("Качество"); ImGui::Combo("##vq", &S.viewQuality, qn, 4);
     ui::tooltip("Низкое — без SSAO, отражений, тумана-лучей и облаков; среднее — без непрямого света и мягких теней;\nвысокое — как настроено в «Окружении»; ультра — карта теней 4096 и вдвое больше шагов отражений"); }
-  const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)"};
-  for (int i = 0; i < 5; i++) { if (ImGui::RadioButton(dm[i], S.debugMode == i)) S.debugMode = i; if (i % 2 == 0 && i < 4) ImGui::SameLine(170 * s); }
+  const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)"};
+  for (int i = 0; i < 6; i++) { if (ImGui::RadioButton(dm[i], S.debugMode == i)) S.debugMode = i; if (i % 2 == 0 && i < 5) ImGui::SameLine(170 * s); }
   ImGui::Checkbox("Сетка", &S.showGrid); ImGui::SameLine(170 * s); ImGui::Checkbox("Значки и формы", &S.showGizmos);
   ImGui::Checkbox("Статистика кадра", &S.showStats);
   ImGui::Spacing();

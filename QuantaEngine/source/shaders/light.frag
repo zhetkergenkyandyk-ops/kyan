@@ -107,15 +107,19 @@ void main() {
   float mips = uAtmo.w;
   vec3 irr; int ambMode = int(uAmb.w + 0.5);
   if (ambMode == 1) irr = uAmb.rgb; else if (ambMode == 2) irr = vec3(0); else irr = textureLod(tEnv, N, mips).rgb;
-  col += diffC * irr * uMisc.x * aoMB;
+  bool vx = uVx.w > 0.5; vec4 vg = vec4(0);
+  if (vx) { vg = upHalf(tGI, vUV, vd); col += diffC * vg.rgb * aoMB; }   // объёмный GI: отскоки и видимое небо (уже с энергией окружения)
+  else col += diffC * irr * uMisc.x * aoMB;
   if (uGI.x > 0.5) col += diffC * upHalf(tGI, vUV, vd).rgb * matAO;   // отсветы соседних поверхностей
   vec3 envS = textureLod(tEnv, R, sqrt(rough) * mips).rgb * uMisc.y;
+  if (vx) envS = mix(envS, vg.rgb * uMisc.y, saturate(1.0 - vg.a) * 0.85);   // в закрытом месте небо не отражается: вместо него — свет вокруг
   float specOcc = saturate(pow(nv + ao * matAO, exp2(-16.0 * rough - 1.0)) - 1.0 + ao * matAO);
   vec3 fss = f0 * ab.x + ab.y;
   if (uSSR.x > 0.5) { vec4 s = upHalf(tSSR, vUV, vd); envS = mix(envS, s.rgb, s.a * smoothstep(0.75, 0.35, rough)); }
   col += envS * fss * specOcc * (1.0 + f0 * (1.0 / max(ab.x + ab.y, 1e-3) - 1.0));   // многократное рассеяние (энергия не теряется на металлах)
   col += E.rgb;
   if (dbg == 4) { oCol = vec4(vec3(ao * matAO), 1); return; }
+  if (dbg == 5) { oCol = vec4(vx ? vg.rgb : irr * uMisc.x, 1); return; }   // непрямой свет
   col = applyFog(col, P, cam);
   if (uVolZ.w > 0.5) { vec4 vl = volAt(vUV, vd); col = col * vl.a + vl.rgb; }
   oCol = vec4(col, 1.0);

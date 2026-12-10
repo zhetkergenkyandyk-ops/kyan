@@ -260,7 +260,7 @@ rnd::Env envFrom(const Node* w) {
   e.volLength = w->f("volumetric_fog_length"); e.volIntensity = w->f("volumetric_fog_intensity");
   e.contactShadows = w->b("contact_shadows"); e.chromatic = w->f("chromatic_aberration"); e.grain = w->f("film_grain"); e.sharpen = w->f("sharpen");
   e.motionBlur = w->f("motion_blur"); e.dof = w->b("dof_enabled"); e.dofFocus = w->f("dof_focus_distance"); e.dofAperture = w->f("dof_blur_amount");
-  e.ssil = w->b("ssil_enabled"); e.ssilIntensity = w->f("ssil_intensity"); e.windDir = w->f("wind_direction"); e.windStrength = w->f("wind_strength"); e.windSpeed = w->f("wind_speed");
+  e.ssil = w->b("ssil_enabled"); e.ssilIntensity = w->f("ssil_intensity"); e.giMethod = w->i("gi_method"); e.giDistance = w->f("gi_distance"); e.windDir = w->f("wind_direction"); e.windStrength = w->f("wind_strength"); e.windSpeed = w->f("wind_speed");
   e.clouds = w->b("clouds_enabled"); e.cloudCover = w->f("clouds_coverage"); e.cloudDensity = w->f("clouds_density"); e.cloudHeight = w->f("clouds_height");
   e.cloudThick = w->f("clouds_thickness"); e.cloudWind = w->f("clouds_wind_speed"); e.cloudWindDir = w->f("clouds_wind_direction"); e.cloudShadows = w->b("clouds_shadows");
   return e;

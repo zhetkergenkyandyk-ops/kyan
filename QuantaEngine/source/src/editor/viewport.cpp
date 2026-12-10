@@ -243,8 +243,8 @@ static void toolbar(SceneTab* t) {
     if (ImGui::MenuItem("Сбросить камеру")) c = Cam();
     ImGui::Separator();
     ImGui::MenuItem("Сетка", nullptr, &S.showGrid); ImGui::MenuItem("Значки и формы", nullptr, &S.showGizmos); ImGui::MenuItem("Статистика кадра", nullptr, &S.showStats);
-    if (ImGui::BeginMenu("Режим отображения")) { const char* m[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)"};
-      for (int i = 0; i < 5; i++) if (ImGui::MenuItem(m[i], nullptr, S.debugMode == i)) S.debugMode = i; ImGui::EndMenu(); }
+    if (ImGui::BeginMenu("Режим отображения")) { const char* m[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)"};
+      for (int i = 0; i < 6; i++) if (ImGui::MenuItem(m[i], nullptr, S.debugMode == i)) S.debugMode = i; ImGui::EndMenu(); }
     ImGui::Separator(); ImGui::SetNextItemWidth(140 * s); ImGui::SliderFloat("Поле зрения", &c.fov, 20, 120, "%.0f°");
     ImGui::SetNextItemWidth(140 * s); ImGui::SliderFloat("Скорость полёта", &S.flySpeed, .2f, 100, "%.1f м/с", ImGuiSliderFlags_Logarithmic);
     ImGui::EndPopup();
