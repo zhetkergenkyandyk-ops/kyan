@@ -182,6 +182,9 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   if (id == "plane") { auto m = mesh("Плоскость", 5, {.62f, .66f, .7f, 1}, .9f); m->set("plane_size", Var::Vec2(10, 10)); return m; }
   if (id == "torus") { s_colorIdx++; auto m = mesh("Тор", 7, col, .3f); m->set("inner_radius", Var::Float(.3f)); m->set("outer_radius", Var::Float(.6f)); return m; }
   if (id == "prism") { s_colorIdx++; return mesh("Призма", 6, col); }
+  if (id == "rock") {   // процедурная скала: сотни тысяч треугольников, кластерная геометрия сама упрощает вдали
+    auto m = mesh("Скала", 10, {.53f, .5f, .46f, 1}, .88f); m->set("size", Var::Vec3({2.6f, 1.7f, 2.2f}));
+    m->set("rock_seed", Var::Int(1 + (s_colorIdx++ % 997) * 31)); m->set("vertex_color_use_as_albedo", Var::Bool(true)); m->set("uv1_triplanar", Var::Bool(true)); return m; }
   if (id == "glass") { auto m = mesh("Стекло", 1, {.82f, .92f, .97f, .12f}, .04f); m->set("size", Var::Vec3({2, 2, .04f})); m->set("transparency", Var::Int(2)); m->set("refraction", Var::Float(.35f)); return m; }
   if (id == "water") { auto m = mesh("Вода", 5, {.18f, .42f, .46f, .35f}, .03f); m->set("plane_size", Var::Vec2(8, 8)); m->set("transparency", Var::Int(2));
     m->set("refraction", Var::Float(.6f)); m->set("water", Var::Bool(true)); m->set("cast_shadow", Var::Bool(false)); return m; }
@@ -251,7 +254,7 @@ const std::vector<QuickItem>& quickItems() {
   static const std::vector<QuickItem> v = {
     {"cube", "PrimCube", "Куб", "Фигуры"}, {"sphere", "PrimSphere", "Сфера", "Фигуры"}, {"capsule", "PrimCapsule", "Капсула", "Фигуры"},
     {"cylinder", "PrimCylinder", "Цилиндр", "Фигуры"}, {"plane", "PrimPlane", "Плоскость", "Фигуры"}, {"torus", "PrimTorus", "Тор", "Фигуры"},
-    {"prism", "PrimPrism", "Призма", "Фигуры"}, {"glass", "PrimCube", "Стекло", "Фигуры"}, {"water", "PrimPlane", "Вода", "Фигуры"},
+    {"prism", "PrimPrism", "Призма", "Фигуры"}, {"glass", "PrimCube", "Стекло", "Фигуры"}, {"water", "PrimPlane", "Вода", "Фигуры"}, {"rock", "PrimRock", "Скала (детальная)", "Фигуры"},
     {"crate", "RigidBody3D", "Ящик (можно взять)", "Физика"}, {"ball", "PrimSphere", "Мяч (можно взять)", "Физика"},
     {"floor", "StaticBody3D", "Пол", "Физика"}, {"wall", "StaticBody3D", "Стена", "Физика"}, {"area", "Area3D", "Зона-триггер", "Физика"},
     {"player", "CharacterBody3D", "Игрок (управление + E)", "Игровые"}, {"lamp_switch", "Interact", "Лампа с выключателем", "Игровые"},

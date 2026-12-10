@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include "cluster.h"
 #include "../core/util.h"
 #include "cloudnoise.h"
 #include <cstring>
@@ -38,24 +39,28 @@ struct View {
   gpu::Image vol[2], volInt; int volCur = 0; bool volValid = false;   // объёмный туман: фроксели (2 кадра — для репроекции) и интеграл
   int cur = 0; bool reset = true; mat4 prevVP; bool hasPrev = false; uint32_t frame = 0;
   // отсечение невидимых: иерархическая глубина кадра → буфер процессора (читается через FRAMES кадров, когда GPU уже закончил)
-  gpu::Image hiz; gpu::Buffer hizBuf[gpu::FRAMES]; struct HizMeta { mat4 vp; int w = 0, h = 0, rw = 0, rh = 0; bool valid = false; } hizMeta[gpu::FRAMES];
+  gpu::Image hiz[2]; int hizCur = 0; bool hizPrevOK = false; int hizPW = 0, hizPH = 0; mat4 hizPrevVP; gpu::Buffer hizBuf[gpu::FRAMES];   // hiz: этот кадр и прошлый (проверка кластеров)
+  struct HizMeta { mat4 vp; int w = 0, h = 0, rw = 0, rh = 0; bool valid = false; } hizMeta[gpu::FRAMES];
   std::vector<float> hizCPU; HizMeta hizUse;
   // объёмный GI: уровни вокселей вокруг камеры стопкой по Z (альбедо, нормаль, свечение → излучение с мипами) и тень солнца на весь объём
   gpu::Image vxAlb, vxNrm, vxEm, vxRad, vxSh; vec3 vxOrg[4]; float vxVs0 = 0; uint64_t vxSig[4] = {}, vxShSig = 0; uint32_t vxDone[4] = {}, vxSeen = 0; int vxRR = 0; bool vxValid = false;
   // виртуальные тени: атлас страниц, запросы пикселей (GPU → процессор через FRAMES кадров), места атласа и таблица уровень → место
   gpu::Image vsmAtlas, vsmStage, vsmDyn; gpu::Buffer vsmReq, vsmHost[gpu::FRAMES]; VsmMeta vsmMeta[gpu::FRAMES];
   std::vector<VsmPage> vsmPh; std::vector<int> vsmSlot; uint64_t vsmG = 0; float vsmZN = 0, vsmZF = 0, vsmBias = 0; uint32_t vsmTick = 0;
+  // кластерная геометрия: команды рисования (два прохода) и счётчики видимых (читаются через FRAMES кадров)
+  gpu::Buffer cluCmd[gpu::FRAMES], cluStat[gpu::FRAMES]; bool cluStatOK[gpu::FRAMES] = {};
 };
 
-static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ, pVoxel, pVxClear, pVxInject, pVxMip, pVxGI, pVsmMark;
+static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ, pVoxel, pVxClear, pVxInject, pVxMip, pVxGI, pVsmMark, pCluCull;
 static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano, vsmDummy;
 static const int PSRES = 512, PSLOTS = 4;   // атлас теней ламп: 4 места по 6 граней
 static std::vector<VkImageView> envFaceViews;   // [mip*6 + face]
 static const int CUBE = 128; static int cubeMips = 1, envMips = 6;
 static int shadowRes = 2048;
 static uint64_t s_skyHash = 0, s_lutHash = 0; static bool s_inited = false;
-static Stats s_stats; static bool s_occlusion = true;
+static Stats s_stats; static bool s_occlusion = true, s_cluGPU = true;
 void setOcclusion(bool on) { s_occlusion = on; }
+void setClusterGPU(bool on) { s_cluGPU = on; }
 Stats lastStats() { return s_stats; }
 
 static uint64_t hashBytes(const void* p, size_t n, uint64_t h = 1469598103934665603ull) { const uint8_t* b = (const uint8_t*)p; for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 1099511628211ull; } return h; }
@@ -97,6 +102,7 @@ void init() {
   if (gpu::fragStores) { gpu::PipeDesc x; x.vs = "mesh_vx.vert"; x.fs = "mesh_vx.frag"; x.vl = gpu::VL_MODEL; x.cull = VK_CULL_MODE_NONE; pVoxel = gpu::graphics(x); }
   pVxClear = gpu::compute("vx_clear.comp"); pVxInject = gpu::compute("vx_inject.comp"); pVxMip = gpu::compute("vx_mip.comp"); pVxGI = fsPipe("vxgi.frag", F_HDR);
   pVsmMark = gpu::compute("vsm_mark.comp");
+  pCluCull = gpu::multiDraw ? gpu::compute("clu_cull.comp") : VK_NULL_HANDLE;
   vsmDummy = gpu::image(4, 4, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
   s_inited = true;
 }
@@ -108,7 +114,7 @@ static void allocView(View* v) {
   int w = v->rw, h = v->rh;
   for (gpu::Image* im : {&v->alb, &v->nrm, &v->vel, &v->em, &v->depth, &v->hdr, &v->ao[0], &v->ao[1], &v->gi[0], &v->gi[1], &v->ssr, &v->taa[0], &v->taa[1], &v->dofOut, &v->fwdCopy, &v->out, &v->lumLog, &v->lum[0], &v->lum[1]}) gpu::destroy(*im);
   for (auto& b : v->bloom) gpu::destroy(b);
-  for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt, &v->hiz}) gpu::destroy(*im); v->volValid = false;
+  for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt, &v->hiz[0], &v->hiz[1]}) gpu::destroy(*im); v->volValid = false; v->hizPrevOK = false;
   for (auto& m : v->hizMeta) m.valid = false; v->hizUse.valid = false;
   v->alb = gpu::image(w, h, F_ALB, U_RT); v->nrm = gpu::image(w, h, F_NRM, U_RT); v->vel = gpu::image(w, h, F_VEL, U_RT); v->em = gpu::image(w, h, F_EM, U_RT);
   v->depth = gpu::image(w, h, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
@@ -131,8 +137,9 @@ void freeView(View* v) {
   if (!v) return; gpu::waitIdle();
   for (gpu::Image* im : {&v->alb, &v->nrm, &v->vel, &v->em, &v->depth, &v->hdr, &v->ao[0], &v->ao[1], &v->gi[0], &v->gi[1], &v->ssr, &v->taa[0], &v->taa[1], &v->dofOut, &v->fwdCopy, &v->out, &v->lumLog, &v->lum[0], &v->lum[1]}) gpu::destroy(*im);
   for (auto& b : v->bloom) gpu::destroy(b);
-  for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt, &v->hiz}) gpu::destroy(*im);
+  for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt, &v->hiz[0], &v->hiz[1]}) gpu::destroy(*im);
   for (auto& b : v->hizBuf) gpu::destroy(b);
+  for (auto& b : v->cluCmd) gpu::destroy(b); for (auto& b : v->cluStat) gpu::destroy(b);
   for (gpu::Image* im : {&v->vxAlb, &v->vxNrm, &v->vxEm, &v->vxRad, &v->vxSh, &v->vsmAtlas, &v->vsmStage, &v->vsmDyn}) gpu::destroy(*im);
   gpu::destroy(v->vsmReq); for (auto& b : v->vsmHost) gpu::destroy(b);
   if (v->outTex) gpu::freeTex(v->outTex); delete v;
@@ -254,6 +261,8 @@ static mat4 perspZO(float fovy, float n, float f) {   // обычный Z (0 —
 }
 static std::vector<uint32_t> s_cnt;   // число индексов каждого объекта после прореживания (трава вдали)
 static const MeshRef& meshAt(size_t i, const Draw& d, int l, MeshRef& tmp) { if (l <= 0 || l > d.nLod) { tmp = {d.buf, d.vOff, d.iOff, s_cnt[i]}; return tmp; } return d.lod[l - 1]; }
+// кластерная сетка: самый грубый срез, ошибка которого в мире не больше tol (тени, воксели — по размеру их текселя)
+static int lodTol(const Draw& d, float tol) { return d.clu ? std::min(clu::cutFor(*d.clu, clu::maxScale(d.M), tol), d.nLod) : 0; }
 
 // отсечение невидимых по глубине прошлых кадров (матрица — та, с которой та глубина нарисована: для неподвижных объектов точно)
 static const int HIZ_B = 16;
@@ -414,6 +423,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   gpu::Slice inst = gpu::scratch(std::max<size_t>(nd, 1) * sizeof(Inst), 256);
   static std::vector<int> lodOf; static std::vector<uint64_t> dHash; lodOf.assign(nd, 0); dHash.assign(nd, 0); s_cnt.resize(nd);
   float pxScale = cam.ortho ? H / std::max(cam.size, 1e-3f) : H * .5f / std::tan(cam.fov * PI / 360.f);
+  const float cluTau = q >= 2 ? 1.f : q == 1 ? 2.f : 3.f;   // кластерная геометрия: допустимая ошибка на экране (пикселей)
   // кости скелетов: одна копия на скелет (части модели делят его), текущие и прошлого кадра подряд
   static std::unordered_map<const mat4*, std::pair<uint32_t, uint32_t>> boneOff; boneOff.clear(); uint32_t nBonesAll = 0;   // скелет → (смещение, число костей)
   for (size_t i = 0; i < nd; i++) if (draws[i].bones && draws[i].nBones > 0 && !boneOff.count(draws[i].bones)) { boneOff[draws[i].bones] = {nBonesAll, (uint32_t)draws[i].nBones}; nBonesAll += 2 * draws[i].nBones; }
@@ -431,7 +441,9 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       float f = 1 - sstep(d.thinFar * .25f, d.thinFar, boxDist(d.box, cam.pos));
       if (f < .999f) { f = std::ceil(f * 8.f) / 8.f; uint32_t units = d.count / d.thinUnit; s_cnt[i] = (uint32_t)std::floor(units * f + .5f) * d.thinUnit; }
     }
-    if (d.nLod && d.box.valid()) {
+    if (d.clu && d.box.valid()) {   // кластерная: срез с ошибкой не больше cluTau пикселей в ближайшей точке (для теней и запасного пути)
+      float dist = std::max(boxDist(d.box, cam.pos), cam.znear); lodOf[i] = lodTol(d, (cam.ortho ? 1.f : dist) / pxScale * cluTau);
+    } else if (d.nLod && d.box.valid()) {
       vec3 ctr = (d.box.lo + d.box.hi) * .5f; float r = length(d.box.hi - d.box.lo) * .5f;
       float px = cam.ortho ? r * pxScale : r / std::max(length(ctr - cam.pos) - r, 1e-3f) * pxScale;
       lodOf[i] = std::min(px < 28 ? 2 : px < 90 ? 1 : 0, d.nLod);
@@ -518,7 +530,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     // объект на уровне: не мельче текселя; сетка LOD — по размеру в текселях этого уровня (не зависит от камеры)
     auto lvOK = [&](const LB& b, int l) { return l <= b.maxL && std::max(b.x1 - b.x0, b.y1 - b.y0) >= VSM_T0 * (float)(1 << l) * .75f; };
     auto lvMesh = [&](const LB& b, int l) { const Draw& d = draws[b.i]; int lod = 0;
-      if (d.nLod) { float r = length(d.box.hi - d.box.lo) * .5f / (VSM_T0 * (float)(1 << l)); lod = std::min(r < 28 ? 2 : r < 90 ? 1 : 0, d.nLod); }
+      if (d.clu) lod = lodTol(d, VSM_T0 * (float)(1 << l));
+      else if (d.nLod) { float r = length(d.box.hi - d.box.lo) * .5f / (VSM_T0 * (float)(1 << l)); lod = std::min(r < 28 ? 2 : r < 90 ? 1 : 0, d.nLod); }
       return lod ? d.lod[lod - 1] : MeshRef{d.buf, d.vOff, d.iOff, d.count}; };
     auto lvHash = [&](const LB& b, const MeshRef& mr) { return mix64(dHash[b.i], ((uint64_t)mr.count << 20) ^ mr.iOff); };
     auto slotOf = [](int l, int ix, int iy) { return l * VSM_W * VSM_W + (iy & (VSM_W - 1)) * VSM_W + (ix & (VSM_W - 1)); };
@@ -613,7 +626,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       double ox = std::floor(((x0 + x1) * .5 - side * .5) / tex) * tex, oy = std::floor(((y0 + y1) * .5 - side * .5) / tex) * tex;
       items.clear();
       for (const LB& b : dyn) { const Draw& d = draws[b.i]; int lod = 0;
-        if (d.nLod) { float r = length(d.box.hi - d.box.lo) * .5f / tex; lod = std::min(r < 28 ? 2 : r < 90 ? 1 : 0, d.nLod); }
+        if (d.clu) lod = lodTol(d, tex);
+        else if (d.nLod) { float r = length(d.box.hi - d.box.lo) * .5f / tex; lod = std::min(r < 28 ? 2 : r < 90 ? 1 : 0, d.nLod); }
         MeshRef mr = lod ? d.lod[lod - 1] : MeshRef{d.buf, d.vOff, d.iOff, d.count};
         items.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, b.i, b.s0}); }
       gpu::Att da{&v->vsmDyn, -1, true}; da.cv.depthStencil = {1.f, 0};
@@ -689,36 +703,115 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       v->hizCPU.resize((size_t)hm.w * hm.h); std::memcpy(v->hizCPU.data(), v->hizBuf[fi].map, v->hizCPU.size() * 4); v->hizUse = hm;
     }
   }
+  // кластерная геометрия: срез иерархии для экземпляра — на процессоре (ошибка ≤ cluTau пикселей, пирамида видимости, задние грани);
+  // видимость кластеров по глубине — на видеокарте в два прохода: по глубине прошлого кадра, затем отброшенные — по глубине этого
+  struct CluCand { vec4 s, sp; uint32_t d[4]; }; struct CluReg { VkBuffer buf; VkDeviceSize vOff, iOff; int pipe; uint32_t start, n; };
+  static std::vector<CluCand> cluC; static std::vector<CluReg> cluR; static std::vector<uint32_t> cluIds; static std::vector<clu::Hit> cluHits;
+  cluC.clear(); cluR.clear(); cluIds.clear();
+  gpu::Slice cluS{}; gpu::Desc cluIdD; cluIdD.binding = 25; bool cluGPU = false; const int fiC = gpu::frame();
+  VkPipeline gp[2] = {pMesh, pMeshDS}; PCMesh gpc{mat4(), vec4(0, 0, 0, 0)};
+  auto drawClu = [&](int pass) {   // команды прохода pass (их записала видеокарта); без неё — все выбранные кластеры напрямую
+    gpu::Desc ds[3] = {instD, cluIdD, s_boneD}; uint32_t lim = std::max<uint32_t>(gpu::props.limits.maxDrawIndirectCount, 1u);
+    for (const CluReg& R : cluR) {
+      gpu::bindPipe(c, gp[R.pipe]); gpu::bind(c, ds, 3); gpu::push(c, &gpc, sizeof(gpc));
+      vkCmdBindVertexBuffers(c, 0, 1, &R.buf, &R.vOff); vkCmdBindIndexBuffer(c, R.buf, R.iOff, VK_INDEX_TYPE_UINT32);
+      if (cluGPU) for (uint32_t o = 0; o < R.n; o += lim) vkCmdDrawIndexedIndirect(c, v->cluCmd[fiC].buf, ((VkDeviceSize)pass * cluC.size() + R.start + o) * 20, std::min(lim, R.n - o), 20);
+      else for (uint32_t k = 0; k < R.n; k++) { const CluCand& g = cluC[R.start + k]; vkCmdDrawIndexed(c, g.d[1], 1, g.d[0], 0, g.d[2]); }
+      s_stats.draws++;
+    }
+  };
+  auto cluCull = [&](int pass, const mat4& cvp, gpu::Image& hz, bool hzOK) {   // видимость → команды прохода pass
+    size_t N = cluC.size(); int hw = (W + HIZ_B - 1) / HIZ_B, hh = (H + HIZ_B - 1) / HIZ_B;
+    gpu::bindPipe(c, pCluCull, true);
+    gpu::Desc dc; dc.binding = 24; dc.buf = cluS.buf; dc.off = cluS.off; dc.range = N * sizeof(CluCand);
+    gpu::Desc dm; dm.binding = 25; dm.buf = v->cluCmd[fiC].buf; dm.range = (VkDeviceSize)N * 40;
+    gpu::Desc dt; dt.binding = 26; dt.buf = v->cluStat[fiC].buf; dt.range = 16;
+    gpu::Desc ds[4] = {dc, dm, dt, T(7, hz, gpu::S_NEAREST_CLAMP)}; gpu::bind(c, ds, 4, true);
+    struct { mat4 vp; int a[4], b[4]; } cp{cvp, {(int)N, pass, hzOK ? 1 : 0, HIZ_B}, {hw, hh, W, H}}; gpu::push(c, &cp, sizeof(cp));
+    vkCmdDispatch(c, (uint32_t)((N + 63) / 64), 1, 1); gpu::memoryBarrier(c);
+  };
   {
     items.clear(); fwd.clear();
     for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!s_cnt[i] || (d.box.valid() && !boxInFrustum(fr, d.box, cam.ortho ? 4 : 5))) continue;
       if (v->hizUse.valid && boxDist(d.box, cam.pos) > 1.5f && hizOccluded(v, d.box)) { s_stats.occluded++; continue; }
       if (d.mat.flags & 16) { fwd.push_back({(uint32_t)i, d.box.valid() ? length((d.box.lo + d.box.hi) * .5f - cam.pos) : 0.f}); continue; }   // прозрачные — после освещения
+      if (d.clu && !d.bones && !(d.mat.flags & 32) && !d.thinUnit) { cluIds.push_back((uint32_t)i); continue; }   // кластерные — ниже
       const MeshRef& mr = meshAt(i, d, lodOf[i], tmp); items.push_back({d.mat.doubleSided ? 1 : 0, mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, boxDist(d.box, cam.pos)}); s_stats.tris += mr.count / 3; }
-    s_stats.objects = (int)items.size();
+    s_stats.objects = (int)(items.size() + cluIds.size()); s_stats.cluObjects = (int)cluIds.size();
+    if (!cluIds.empty()) {   // одинаковые сетки подряд (одна команда на сетку), внутри — от ближних к дальним
+      std::sort(cluIds.begin(), cluIds.end(), [&](uint32_t a, uint32_t b) { const Draw &A = draws[a], &B = draws[b];
+        if (A.buf != B.buf) return A.buf < B.buf; if (A.iOff != B.iOff) return A.iOff < B.iOff; if (A.vOff != B.vOff) return A.vOff < B.vOff;
+        if (A.mat.doubleSided != B.mat.doubleSided) return B.mat.doubleSided; float da = boxDist(A.box, cam.pos), db = boxDist(B.box, cam.pos); return da != db ? da < db : a < b; });
+      clu::View cv; cv.cam = cam.pos; cv.fwd = normalize(-vec3(F.invView.col(2))); cv.pxScale = pxScale; cv.tau = cluTau; cv.znear = cam.znear;
+      cv.ortho = cam.ortho; cv.planes = fr.pl; cv.nPlanes = cam.ortho ? 4 : 5;
+      for (uint32_t i : cluIds) {
+        const Draw& d = draws[i]; cluHits.clear(); clu::select(*d.clu, d.M, cv, !d.mat.doubleSided, cluHits); if (cluHits.empty()) continue;
+        int pipe = d.mat.doubleSided ? 1 : 0;
+        if (cluR.empty() || cluR.back().buf != d.buf || cluR.back().iOff != d.iOff || cluR.back().vOff != d.vOff || cluR.back().pipe != pipe) cluR.push_back({d.buf, d.vOff, d.iOff, pipe, (uint32_t)cluC.size(), 0});
+        bool moved = std::memcmp(&d.M, &d.prevM, sizeof(mat4)) != 0; float scp = moved ? clu::maxScale(d.prevM) : 0.f;
+        for (const clu::Hit& h : cluHits) { const clu::Cluster& C = d.clu->cl[h.id]; CluCand g; g.s = vec4(h.c, h.r);
+          g.sp = moved ? vec4(xformPoint(d.prevM, C.c), C.r * scp) : g.s; g.d[0] = C.first; g.d[1] = C.count; g.d[2] = i; g.d[3] = 0; cluC.push_back(g); s_stats.cluCandTris += (int)(C.count / 3); }
+        cluR.back().n = (uint32_t)cluC.size() - cluR.back().start;
+      }
+      const size_t cap = (size_t)65535 * 64;   // предел числа групп одного запуска
+      if (cluC.size() > cap) { cluC.resize(cap); while (!cluR.empty() && cluR.back().start >= cap) cluR.pop_back();
+        if (!cluR.empty()) cluR.back().n = std::min<uint32_t>(cluR.back().n, (uint32_t)(cap - cluR.back().start)); }
+      s_stats.cluCand = (int)cluC.size(); s_stats.tris += s_stats.cluCandTris;
+    }
+    if (!cluC.empty()) {
+      gpu::Slice is = gpu::scratch(std::max<size_t>(nd, 1) * 4, 256); for (size_t k = 0; k < nd; k++) ((uint32_t*)is.ptr)[k] = (uint32_t)k;   // экземпляр = номер объекта
+      cluIdD.buf = is.buf; cluIdD.off = is.off; cluIdD.range = std::max<size_t>(nd, 1) * 4;
+      cluGPU = s_cluGPU && pCluCull;
+    }
+    s_stats.cluGPU = cluGPU;
+    if (cluGPU) {   // проход 0: по глубине прошлого кадра (с прошлыми матрицами объектов и камеры)
+      size_t N = cluC.size(); cluS = gpu::scratch(N * sizeof(CluCand), 256); std::memcpy(cluS.ptr, cluC.data(), N * sizeof(CluCand));
+      VkDeviceSize need = (VkDeviceSize)N * 40;
+      if (v->cluCmd[fiC].size < need) { gpu::destroy(v->cluCmd[fiC]); v->cluCmd[fiC] = gpu::buffer(std::max<VkDeviceSize>(need + need / 2, 1 << 16), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, false, true); }
+      if (!v->cluStat[fiC].buf) v->cluStat[fiC] = gpu::buffer(64, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, true);
+      if (v->cluStatOK[fiC] && v->cluStat[fiC].map) { const uint32_t* st = (const uint32_t*)v->cluStat[fiC].map; s_stats.cluDrawn = (int)(st[0] + st[2]); s_stats.cluTris = (int)(st[1] + st[3]); }
+      vkCmdFillBuffer(c, v->cluStat[fiC].buf, 0, 16, 0); gpu::memoryBarrier(c); v->cluStatOK[fiC] = true;
+      int hp = v->hizCur ^ 1; bool prevOK = v->hizPrevOK && v->hizPW == W && v->hizPH == H && !v->reset && v->hiz[hp].img;
+      gpu::Image& hz = prevOK ? v->hiz[hp] : vsmDummy; gpu::transition(c, hz, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      cluCull(0, prevOK ? v->hizPrevVP : vpNJ, hz, prevOK);
+    }
     VkClearValue z{}; gpu::Att a0{&v->alb, -1, true, z}, a1{&v->nrm, -1, true, z}, a2{&v->vel, -1, true, z}, a3{&v->em, -1, true, z};
     gpu::Att da{&v->depth, -1, true}; da.cv.depthStencil = {0.f, 0};
     gpu::beginPass(c, {a0, a1, a2, a3}, &da, W, H);
-    VkPipeline gp[2] = {pMesh, pMeshDS}; PCMesh pc{mat4(), vec4(0, 0, 0, 0)};
-    s_stats.draws = drawItems(c, items, gp, instD, pc);
+    s_stats.draws = drawItems(c, items, gp, instD, gpc);
+    if (!cluC.empty()) drawClu(0);
     gpu::endPass(c);
   }
-  // иерархическая глубина этого кадра → буфер процессора
-  if (s_occlusion) {
+  // иерархическая глубина этого кадра: отсечение объектов на процессоре (буфер читается через FRAMES кадров) и кластеров на видеокарте
+  if (s_occlusion || cluGPU) {
     int fi = gpu::frame(); int hw = (W + HIZ_B - 1) / HIZ_B, hh = (H + HIZ_B - 1) / HIZ_B;
-    if (!v->hiz.img || (int)v->hiz.w != hw || (int)v->hiz.h != hh) { gpu::destroy(v->hiz); v->hiz = gpu::image(hw, hh, VK_FORMAT_R32_SFLOAT, U_RT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
-    VkDeviceSize need = (VkDeviceSize)hw * hh * 4;
-    if (v->hizBuf[fi].size < need) { gpu::destroy(v->hizBuf[fi]); v->hizBuf[fi] = gpu::buffer(need, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, true); }
+    gpu::Image& hz = v->hiz[v->hizCur];
+    if (!hz.img || (int)hz.w != hw || (int)hz.h != hh) { gpu::destroy(hz); hz = gpu::image(hw, hh, VK_FORMAT_R32_SFLOAT, U_RT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
     struct { int b[4]; } hp{{HIZ_B, HIZ_B, W, H}};
-    fsPass(c, v->hiz, pHiZ, {T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &hp, sizeof(hp));
-    gpu::transition(c, v->hiz, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-    VkBufferImageCopy bc{}; bc.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}; bc.imageExtent = {(uint32_t)hw, (uint32_t)hh, 1};
-    vkCmdCopyImageToBuffer(c, v->hiz.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, v->hizBuf[fi].buf, 1, &bc);
-    { VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2}; b.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT; b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-      b.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT; b.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
-      VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO}; di.memoryBarrierCount = 1; di.pMemoryBarriers = &b; vkCmdPipelineBarrier2(c, &di); }
-    auto& hm = v->hizMeta[fi]; hm.vp = vpNJ; hm.w = hw; hm.h = hh; hm.rw = W; hm.rh = H; hm.valid = true;
-  }
+    fsPass(c, hz, pHiZ, {T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &hp, sizeof(hp));
+    if (cluGPU) {   // проход 1: отброшенные по прошлому кадру — по глубине этого; видимые дорисовываются в тот же G-буфер
+      gpu::transition(c, hz, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      cluCull(1, vpNJ, hz, true);
+      { VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2}; b.srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT; b.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+        b.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT; b.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;   // счётчики читаются процессором через FRAMES кадров
+        VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO}; di.memoryBarrierCount = 1; di.pMemoryBarriers = &b; vkCmdPipelineBarrier2(c, &di); }
+      gpu::Att b0{&v->alb, -1, false}, b1{&v->nrm, -1, false}, b2{&v->vel, -1, false}, b3{&v->em, -1, false}, bd{&v->depth, -1, false};
+      gpu::beginPass(c, {b0, b1, b2, b3}, &bd, W, H); drawClu(1); gpu::endPass(c);
+      fsPass(c, hz, pHiZ, {T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &hp, sizeof(hp));   // глубина — уже с дорисованным
+    }
+    if (s_occlusion) {
+      VkDeviceSize need = (VkDeviceSize)hw * hh * 4;
+      if (v->hizBuf[fi].size < need) { gpu::destroy(v->hizBuf[fi]); v->hizBuf[fi] = gpu::buffer(need, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, true); }
+      gpu::transition(c, hz, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+      VkBufferImageCopy bc{}; bc.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}; bc.imageExtent = {(uint32_t)hw, (uint32_t)hh, 1};
+      vkCmdCopyImageToBuffer(c, hz.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, v->hizBuf[fi].buf, 1, &bc);
+      { VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2}; b.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT; b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+        b.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT; b.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
+        VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO}; di.memoryBarrierCount = 1; di.pMemoryBarriers = &b; vkCmdPipelineBarrier2(c, &di); }
+      auto& hm = v->hizMeta[fi]; hm.vp = vpNJ; hm.w = hw; hm.h = hh; hm.rw = W; hm.rh = H; hm.valid = true;
+    }
+    v->hizPrevOK = true; v->hizPW = W; v->hizPH = H; v->hizPrevVP = vpNJ; v->hizCur ^= 1;   // для следующего кадра это «прошлая» глубина
+  } else v->hizPrevOK = false;
   // виртуальные тени: какие страницы нужны пикселям этого кадра → буфер процессора (прочитается через FRAMES кадров)
   if (vsmOn) {
     int fi = gpu::frame(); const uint32_t RQ = VSM_NL * VSM_W * 4;
@@ -842,7 +935,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
         Frustum sf; sf.fromVP(svp); items.clear(); uint64_t ssig = hashWords(&svp, sizeof(mat4), 0x5eed5u); ssig = mix64(ssig, (uint64_t)(sun.bias * 1000.f));
         for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d) || !s_cnt[i] || d.bones || d.thinUnit) continue;
           if (d.box.valid() && !boxInFrustum(sf, d.box, 4)) continue;
-          const MeshRef& mr = meshAt(i, d, std::min(1, d.nLod), tmp);
+          const MeshRef& mr = meshAt(i, d, d.clu ? lodTol(d, (x1 - x0) / VXSH) : std::min(1, d.nLod), tmp);
           items.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, 0.f}); ssig = mix64(ssig, dHash[i] ^ ((uint64_t)mr.count << 20)); }
         if (ssig != v->vxShSig) {
           gpu::Att da{&v->vxSh, -1, true}; da.cv.depthStencil = {1.f, 0};
@@ -863,7 +956,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
           int l = revox[k]; AABB b = levelBox(l, v->vxOrg[l]); float S = b.hi.x - b.lo.x; vec3 cc = (b.lo + b.hi) * .5f;
           items.clear();
           for (uint32_t i : vxd) { const Draw& d = draws[i]; if (!overlap(d.box, b)) continue;
-            const MeshRef& mr = meshAt(i, d, std::min(l >= 2 ? 2 : 1, d.nLod), tmp); items.push_back({0, mr.buf, mr.vOff, mr.iOff, mr.count, i, 0.f}); }
+            const MeshRef& mr = meshAt(i, d, d.clu ? lodTol(d, S / VXR * .5f) : std::min(l >= 2 ? 2 : 1, d.nLod), tmp); items.push_back({0, mr.buf, mr.vOff, mr.iOff, mr.count, i, 0.f}); }
           s_stats.giVoxelized++;
           if (items.empty()) continue;
           // три проекции вдоль осей (без геометрического шейдера): каждый треугольник попадает хотя бы в одну почти без потерь

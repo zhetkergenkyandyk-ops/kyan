@@ -90,8 +90,12 @@ void init() {
     B(c, "visible", "Видимый", true, "Видимость"); }
   auto meshIs = [](std::initializer_list<int> ks) { std::vector<int> v(ks); return [v](const Node& n) { int m = n.i("mesh"); for (int k : v) if (k == m) return true; return false; }; };
   { auto& c = def("MeshInstance3D", "Node3D", "MeshInstance3D", "Показывает сетку: встроенную фигуру (куб, сфера, капсула…) или модель glTF из файла.", true);
-    E(c, "mesh", "Сетка", "<пусто>,Куб=BoxMesh,Сфера=SphereMesh,Капсула=CapsuleMesh,Цилиндр=CylinderMesh,Плоскость=PlaneMesh,Призма=PrismMesh,Тор=TorusMesh,Квадрат=QuadMesh,Файл glTF", 1, "Сетка");
-    V3(c, "size", "Размер", {1, 1, 1}, "Сетка").visible = meshIs({1, 6});
+    E(c, "mesh", "Сетка", "<пусто>,Куб=BoxMesh,Сфера=SphereMesh,Капсула=CapsuleMesh,Цилиндр=CylinderMesh,Плоскость=PlaneMesh,Призма=PrismMesh,Тор=TorusMesh,Квадрат=QuadMesh,Файл glTF,Скала", 1, "Сетка");
+    V3(c, "size", "Размер", {1, 1, 1}, "Сетка").visible = meshIs({1, 6, 10});
+    { auto& p = I(c, "rock_detail", "Детализация", 7, 1, 9, "Сетка"); p.visible = meshIs({10});
+      p.tip = "Треугольников: 20·4^N (7 — 330 тыс., 8 — 1,3 млн, 9 — 5,2 млн). Тяжёлые сетки рисуются кластерами: вдали и за другими объектами — упрощённые уровни или ничего"; }
+    I(c, "rock_seed", "Вариант", 1, 0, 1000000, "Сетка").visible = meshIs({10});
+    F(c, "rock_roughness", "Неровность", 1, 0, 2, .01f, "Сетка").visible = meshIs({10});
     V2(c, "plane_size", "Размер", 2, 2, "Сетка").visible = meshIs({5, 8});
     F(c, "radius", "Радиус", .5f, .001f, 1e4f, .01f, "Сетка").visible = meshIs({2, 3});
     F(c, "height", "Высота", 1, .001f, 1e4f, .01f, "Сетка").visible = meshIs({2, 3, 4});

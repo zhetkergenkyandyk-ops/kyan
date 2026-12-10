@@ -389,6 +389,9 @@ void profilerPanel() {
     row("Каскадов теней перерисовано", "%.0f", st.cascadesDrawn); row("Ламп с тенями", "%.0f", st.lightShadows);
     if (st.vsmReq || st.vsmPages) { row("Вирт. тени: страниц нужно", "%.0f", st.vsmReq); row("Вирт. тени: готово в атласе", "%.0f", st.vsmPages); row("Вирт. тени: нарисовано за кадр", "%.0f", st.vsmDrawn);
       row("Подвижных в своей карте теней", "%.0f", st.vsmDynObjs); }
+    if (st.cluObjects) { row("Кластерных объектов", "%.0f", st.cluObjects); row("Кластеров выбрано (уровень детализации)", "%.0f", st.cluCand); row("Их треугольников", "%.0f", st.cluCandTris);
+      if (st.cluGPU) { row("Кластеров видно (проверка глубины)", "%.0f", st.cluDrawn); row("Кластерных треугольников нарисовано", "%.0f", st.cluTris); }
+      else { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::TextDisabled("Проверка кластеров видеокартой"); ImGui::TableNextColumn(); ImGui::TextUnformatted("нет (рисуются все выбранные)"); } }
     row("Объектов в сцене", "%.0f", nodeCount(root()));
     ImGui::EndTable();
   }

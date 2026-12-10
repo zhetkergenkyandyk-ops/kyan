@@ -2,6 +2,10 @@
 #include "../core/util.h"
 #include <map>
 #include <memory>
+#include <chrono>
+#include <cstring>
+#include <thread>
+#include <unordered_map>
 
 namespace meshes {
 static uint64_t s_frame = 1;
@@ -106,22 +110,129 @@ MeshData torus(float inner, float outer, int rings, int seg) {
   return m;
 }
 
+// ---- скала: икосаэдр, каждая грань — треугольная сетка N×N (общие рёбра и углы — одни вершины), шум и сколы плоскостями ----
+static float hash3(int x, int y, int z, uint32_t s) {
+  uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + (uint32_t)z * 2246822519u + s * 3266489917u;
+  h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16; return (float)(h & 0xffffffu) / 16777215.f;
+}
+static float vnoise(vec3 p, uint32_t s) {   // гладкий шум значений 0..1
+  float fx = std::floor(p.x), fy = std::floor(p.y), fz = std::floor(p.z); int ix = (int)fx, iy = (int)fy, iz = (int)fz;
+  auto q = [](float t) { return t * t * t * (t * (t * 6 - 15) + 10); };
+  float ux = q(p.x - fx), uy = q(p.y - fy), uz = q(p.z - fz), r[2];
+  for (int k = 0; k < 2; k++) {
+    float a = lerpf(hash3(ix, iy, iz + k, s), hash3(ix + 1, iy, iz + k, s), ux), b = lerpf(hash3(ix, iy + 1, iz + k, s), hash3(ix + 1, iy + 1, iz + k, s), ux);
+    r[k] = lerpf(a, b, uy);
+  }
+  return lerpf(r[0], r[1], uz);
+}
+static float fbm(vec3 p, int oct, uint32_t s) { float a = .5f, sum = 0, nrm = 0; for (int o = 0; o < oct; o++) { sum += a * vnoise(p, s + o); nrm += a; p = p * 2.03f + vec3(17.1f, 9.3f, 3.7f); a *= .5f; } return sum / nrm; }
+static float ridged(vec3 p, int oct, uint32_t s) {
+  float a = .5f, sum = 0, nrm = 0, w = 1;
+  for (int o = 0; o < oct; o++) { float n = 1 - std::fabs(vnoise(p, s + 101 + o) * 2 - 1); n *= n * w; w = clampf(n * 2, 0, 1); sum += a * n; nrm += a; p = p * 2.11f + vec3(5.3f, 1.7f, 11.9f); a *= .5f; }
+  return sum / nrm;
+}
+MeshData rock(vec3 size, int detail, int seed, float rough) {
+  detail = clampi(detail, 1, 9); const int N = 1 << detail; uint32_t sd = (uint32_t)seed * 7919u + 13u;
+  const float t = (1 + std::sqrt(5.f)) * .5f;
+  vec3 C[12] = {{-1, t, 0}, {1, t, 0}, {-1, -t, 0}, {1, -t, 0}, {0, -1, t}, {0, 1, t}, {0, -1, -t}, {0, 1, -t}, {t, 0, -1}, {t, 0, 1}, {-t, 0, -1}, {-t, 0, 1}};
+  for (auto& c : C) c = normalize(c);
+  int F[20][3] = {{0, 11, 5}, {0, 5, 1}, {0, 1, 7}, {0, 7, 10}, {0, 10, 11}, {1, 5, 9}, {5, 11, 4}, {11, 10, 2}, {10, 7, 6}, {7, 1, 8},
+                  {3, 9, 4}, {3, 4, 2}, {3, 2, 6}, {3, 6, 8}, {3, 8, 9}, {4, 9, 5}, {2, 4, 11}, {6, 2, 10}, {8, 6, 7}, {9, 8, 1}};
+  for (auto& f : F) if (dot(cross(C[f[1]] - C[f[0]], C[f[2]] - C[f[0]]), C[f[0]] + C[f[1]] + C[f[2]]) < 0) std::swap(f[1], f[2]);   // наружу, против часовой
+  // вершины: 12 углов, по N-1 на каждом из 30 рёбер, внутренние граней
+  std::vector<vec3> P(C, C + 12); std::map<std::pair<int, int>, int> eb;
+  for (auto& f : F) for (int k = 0; k < 3; k++) { int a = f[k], b = f[(k + 1) % 3]; auto key = std::make_pair(std::min(a, b), std::max(a, b));
+    if (eb.count(key)) continue; eb[key] = (int)P.size();
+    for (int i = 1; i < N; i++) { float u = (float)i / N; P.push_back(normalize(C[key.first] * (1 - u) + C[key.second] * u)); } }
+  MeshData m; m.i.reserve((size_t)20 * N * N * 3);
+  std::vector<uint32_t> G((size_t)(N + 1) * (N + 1));
+  auto edgeV = [&](int a, int b, int k) -> uint32_t { if (k == 0) return (uint32_t)a; if (k == N) return (uint32_t)b;   // k — шаг от a к b
+    int base = eb[{std::min(a, b), std::max(a, b)}]; return (uint32_t)(a < b ? base + k - 1 : base + (N - k) - 1); };
+  for (auto& f : F) {
+    int A = f[0], B = f[1], Cc = f[2];
+    for (int j = 0; j <= N; j++) for (int i = 0; i + j <= N; i++) {
+      uint32_t id;
+      if (j == 0) id = edgeV(A, B, i); else if (i == 0) id = edgeV(A, Cc, j); else if (i + j == N) id = edgeV(B, Cc, j);
+      else { id = (uint32_t)P.size(); P.push_back(normalize(C[A] + (C[B] - C[A]) * ((float)i / N) + (C[Cc] - C[A]) * ((float)j / N))); }
+      G[(size_t)j * (N + 1) + i] = id;
+    }
+    auto g = [&](int i, int j) { return G[(size_t)j * (N + 1) + i]; };
+    for (int j = 0; j < N; j++) for (int i = 0; i + j < N; i++) {
+      m.i.insert(m.i.end(), {g(i, j), g(i + 1, j), g(i, j + 1)});
+      if (i + j < N - 1) m.i.insert(m.i.end(), {g(i + 1, j), g(i + 1, j + 1), g(i, j + 1)});
+    }
+  }
+  // форма: крупные бугры, гребни, мелкая шероховатость; сколы — плоскостями
+  vec3 off{(float)(seed % 97) * 3.1f, (float)(seed % 89) * 1.7f, (float)(seed % 83) * 2.3f};
+  vec3 pn[6]; float pd[6];
+  for (int k = 0; k < 6; k++) { pn[k] = normalize(vec3(hash3(k, 1, seed, sd) * 2 - 1, hash3(k, 2, seed, sd) * 2 - 1.3f, hash3(k, 3, seed, sd) * 2 - 1)); pd[k] = .62f + .22f * hash3(k, 4, seed, sd); }
+  std::vector<float> H(P.size());
+  unsigned nth = std::max(1u, std::min(8u, std::thread::hardware_concurrency())); std::vector<std::thread> th;
+  for (unsigned w = 0; w < nth; w++) th.emplace_back([&, w]() {
+    for (size_t i = w; i < P.size(); i += nth) {
+      vec3 p = P[i], o = p + off;
+      float h = (fbm(o * 1.3f, 4, sd) - .5f) * .55f + (ridged(o * 3.1f, 5, sd) - .35f) * .22f * rough + (fbm(o * 11.f, 4, sd + 50) - .5f) * .05f * rough;
+      vec3 q = p * (1 + h);
+      for (int k = 0; k < 6; k++) { float s = dot(q, pn[k]) - pd[k]; if (s > 0) q = q - pn[k] * (s * .88f); }
+      if (q.y < -.55f) q.y = -.55f + (q.y + .55f) * .25f;   // низ приплюснут: камень лежит, а не стоит на острие
+      P[i] = q; H[i] = h;
+    } });
+  for (auto& x : th) x.join();
+  m.v.resize(P.size()); std::vector<vec3> nrm(P.size(), vec3(0, 0, 0));
+  for (size_t k = 0; k + 2 < m.i.size(); k += 3) { uint32_t a = m.i[k], b = m.i[k + 1], c = m.i[k + 2]; vec3 n = cross(P[b] - P[a], P[c] - P[a]); nrm[a] += n; nrm[b] += n; nrm[c] += n; }
+  float hmin = 1e9f, hmax = -1e9f; for (float h : H) { hmin = std::min(hmin, h); hmax = std::max(hmax, h); }
+  vec3 hs = size * .5f;
+  for (size_t i = 0; i < P.size(); i++) {
+    Vertex& v = m.v[i]; vec3 p{P[i].x * hs.x, P[i].y * hs.y, P[i].z * hs.z}; vec3 n = normalize(vec3(nrm[i].x / hs.x, nrm[i].y / hs.y, nrm[i].z / hs.z));
+    v.px = p.x; v.py = p.y; v.pz = p.z; v.nx = n.x; v.ny = n.y; v.nz = n.z; v.u = p.x + p.z * .5f; v.v = p.y + p.z * .5f;
+    float cr = clampf((H[i] - hmin) / std::max(hmax - hmin, 1e-6f), 0, 1);   // впадины темнее
+    uint8_t g = (uint8_t)(255.f * (.55f + .45f * cr)); v.col[0] = v.col[1] = v.col[2] = g; v.col[3] = 255; m.box.add(p);
+  }
+  return m;
+}
+
 static std::map<std::string, std::unique_ptr<GpuMesh>> s_cache;
-GpuMesh* upload(const MeshData& d) {
+static bool s_clusters = true;
+bool clustersEnabled() { return s_clusters; }
+void setClustersEnabled(bool on) { s_clusters = on; }
+// одинаковые во всём вершины → одна (для связности кластеров: иначе каждая копия выглядела бы краем)
+static std::vector<uint32_t> canonical(const std::vector<Vertex>& V) {
+  std::vector<uint32_t> rep(V.size()); std::unordered_map<uint64_t, uint32_t> m; m.reserve(V.size() * 2);
+  for (size_t i = 0; i < V.size(); i++) {
+    uint64_t h = 1469598103934665603ull; const uint8_t* b = (const uint8_t*)&V[i]; for (size_t k = 0; k < sizeof(Vertex); k++) { h ^= b[k]; h *= 1099511628211ull; }
+    for (;;) { auto it = m.find(h); if (it == m.end()) { m.emplace(h, (uint32_t)i); rep[i] = (uint32_t)i; break; }
+      if (std::memcmp(&V[it->second], &V[i], sizeof(Vertex)) == 0) { rep[i] = it->second; break; } h++; }
+  }
+  return rep;
+}
+std::shared_ptr<clu::Mesh> buildClusters(const std::vector<Vertex>& V, const std::vector<uint32_t>& I) {
+  if (I.size() / 3 < (size_t)clu::MINTRI) return nullptr;
+  auto t0 = std::chrono::steady_clock::now();
+  std::vector<uint32_t> rep = canonical(V), ci(I.size()); for (size_t k = 0; k < I.size(); k++) ci[k] = I[k] < V.size() ? rep[I[k]] : I[k];
+  auto cm = std::make_shared<clu::Mesh>();
+  if (!clu::build(&V[0].px, sizeof(Vertex), V.size(), ci.data(), ci.size(), *cm)) return nullptr;
+  double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  logf("кластеры: %zu треугольников → %zu кластеров, уровней %d, срезов %zu (%.0f мс)", I.size() / 3, cm->cl.size(), cm->levels, cm->cuts.size(), ms);
+  return cm;
+}
+GpuMesh* upload(const MeshData& d, bool clusters) {
   auto* g = new GpuMesh();
   if (d.v.empty() || d.i.empty()) return g;
-  size_t vb = d.v.size() * sizeof(Vertex), ib = d.i.size() * 4; g->iOff = (vb + 255) / 256 * 256;
+  if (clusters && s_clusters) g->clu = buildClusters(d.v, d.i);
+  const std::vector<uint32_t>& I = g->clu ? g->clu->idx : d.i;
+  size_t vb = d.v.size() * sizeof(Vertex), ib = I.size() * 4; g->iOff = (vb + 255) / 256 * 256;
   g->buf = gpu::buffer(g->iOff + ib, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false, true);
-  gpu::upload(g->buf, 0, d.v.data(), vb); gpu::upload(g->buf, g->iOff, d.i.data(), ib);
-  g->count = (uint32_t)d.i.size(); g->box = d.box; g->idx = d.i; g->pos.reserve(d.v.size());
+  gpu::upload(g->buf, 0, d.v.data(), vb); gpu::upload(g->buf, g->iOff, I.data(), ib);
+  g->count = g->clu ? g->clu->baseCount : (uint32_t)d.i.size(); g->box = d.box; g->idx = d.i; g->pos.reserve(d.v.size());
   for (auto& v : d.v) g->pos.push_back({v.px, v.py, v.pz});
   return g;
 }
 void release(GpuMesh* m) { if (!m) return; gpu::destroy(m->buf); delete m; }
-GpuMesh* get(const std::string& key, const std::function<MeshData()>& gen) {
-  auto it = s_cache.find(key);
+GpuMesh* get(const std::string& key, const std::function<MeshData()>& gen, bool clusters) {
+  bool c = clusters && s_clusters; const std::string& k = c ? key + "|clu" : key;
+  auto it = s_cache.find(k);
   if (it != s_cache.end()) { it->second->lastUse = s_frame; return it->second.get(); }
-  GpuMesh* g = upload(gen()); g->lastUse = s_frame; s_cache[key].reset(g); return g;
+  GpuMesh* g = upload(gen(), c); g->lastUse = s_frame; s_cache[k].reset(g); return g;
 }
 int collect() {
   int n = 0;

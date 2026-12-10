@@ -23,7 +23,8 @@ struct Draw {
   VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize vOff = 0, iOff = 0; uint32_t count = 0;
   mat4 M, prevM; vec4 tint{1, 1, 1, 1}; Material mat; bool castShadow = true; AABB box;   // box — в мире
   bool closed = false;                 // замкнутая сетка: в тенях отсекаются задние грани
-  MeshRef lod[2]; int nLod = 0;        // упрощённые варианты (для дальних объектов)
+  MeshRef lod[3]; int nLod = 0;        // упрощённые варианты (для дальних объектов); у кластерных — срезы иерархии
+  const clu::Mesh* clu = nullptr;      // кластерная геометрия: индексы buf/iOff — кластеры всех уровней, count — исходный уровень
   const mat4* bones = nullptr; int nBones = 0;   // скелет: nBones матриц кадра, сразу за ними — столько же прошлого кадра
   float thinFar = 0; uint32_t thinUnit = 0;      // прореживание вдаль (трава): рисуется доля элементов по thinUnit индексов, к thinFar — ноль
 };
@@ -71,12 +72,15 @@ void resetHistory(View* v);
 void setScale(View* v, float s);       // масштаб рендера 0.25..1 (внутреннее разрешение; TAA восстанавливает полное)
 float viewScale(View* v);
 void setOcclusion(bool on);
+void setClusterGPU(bool on);            // кластерная геометрия: проверка видимости кластеров на видеокарте (выкл — только выбор уровня на процессоре)
 void setQuality(View* v, int q);        // пресет качества: 0 низкое, 1 среднее, 2 высокое (как задано в сцене), 3 ультра
 int viewQuality(View* v);             // отсечение объектов, закрытых другими (по глубине прошлых кадров)
 // рисует вид в его итоговую картинку; slot — номер блока кадра (каждому виду в кадре — свой)
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
             const Sun& sun, const Env& env, float time, float dt, const Overlay& ov);
 mat4 projection(const Camera& cam, float aspect);   // без дрожания, Y перевёрнут (Vulkan)
-struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0, giVoxelized = 0, giInjected = 0, vsmPages = 0, vsmDrawn = 0, vsmReq = 0, vsmDynObjs = 0; float vsmBias = 0; };   // draws — вызовы (после объединения), objects — объекты
+struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0, giVoxelized = 0, giInjected = 0, vsmPages = 0, vsmDrawn = 0, vsmReq = 0, vsmDynObjs = 0;
+  int cluObjects = 0, cluCand = 0, cluCandTris = 0, cluDrawn = 0, cluTris = 0; bool cluGPU = false;   // кластерная геометрия: объектов, кластеров после выбора уровня, видимых после проверки глубины (с задержкой в 2 кадра)
+  float vsmBias = 0; };   // draws — вызовы (после объединения), objects — объекты
 Stats lastStats();
 }

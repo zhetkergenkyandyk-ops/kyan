@@ -46,6 +46,11 @@ void tick() {
 static vec3 lin3(vec4 c) { return {c.x, c.y, c.z}; }
 // lod: 0 — как задано, 1 — вдвое меньше сегментов, 2 — вчетверо (для дальних объектов); nullptr — у сетки нет такого уровня
 static GpuMesh* meshLod(const Node* n, int lod);
+// кластерная сетка: срезы иерархии — вместо упрощённых вариантов (тени, запасной путь)
+static void cluDraw(rnd::Draw& d, const clu::Mesh* cm) {
+  if (!cm) return; d.clu = cm; d.nLod = 0;
+  for (size_t k = 1; k < cm->cuts.size() && d.nLod < 3; k++) d.lod[d.nLod++] = {d.buf, d.vOff, d.iOff + (VkDeviceSize)cm->cuts[k].first * 4, cm->cuts[k].count};
+}
 GpuMesh* meshOf(const Node* n) { return meshLod(n, 0); }
 static GpuMesh* meshLod(const Node* n, int lod) {
   if (!n->is("MeshInstance3D") && !n->is("CollisionShape3D")) return nullptr;
@@ -66,15 +71,17 @@ static GpuMesh* meshLod(const Node* n, int lod) {
     rs = rs2; rg = rg2;
   }
   switch (m) {
-    case 1: snprintf(k, sizeof k, "box|%g,%g,%g|%d", sz.x, sz.y, sz.z, sd); return meshes::get(k, [&]() { return meshes::box(sz, sd, sd, sd); });
-    case 2: snprintf(k, sizeof k, "sph|%g|%g|%d|%d", r, h, rs, rg); return meshes::get(k, [&]() { return meshes::sphere(r, h, rs, rg); });
-    case 3: snprintf(k, sizeof k, "cap|%g|%g|%d|%d", r, h, rs, rg); return meshes::get(k, [&]() { return meshes::capsule(r, std::max(h, r * 2), rs, std::max(rg / 4, 2)); });
+    case 1: snprintf(k, sizeof k, "box|%g,%g,%g|%d", sz.x, sz.y, sz.z, sd); return meshes::get(k, [&]() { return meshes::box(sz, sd, sd, sd); }, lod == 0);
+    case 2: snprintf(k, sizeof k, "sph|%g|%g|%d|%d", r, h, rs, rg); return meshes::get(k, [&]() { return meshes::sphere(r, h, rs, rg); }, lod == 0);
+    case 3: snprintf(k, sizeof k, "cap|%g|%g|%d|%d", r, h, rs, rg); return meshes::get(k, [&]() { return meshes::capsule(r, std::max(h, r * 2), rs, std::max(rg / 4, 2)); }, lod == 0);
     case 4: { float tr = n->f("top_radius"), br = n->f("bottom_radius"); snprintf(k, sizeof k, "cyl|%g|%g|%g|%d|%d", tr, br, h, rs, rg);
-      return meshes::get(k, [&]() { return meshes::cylinder(tr, br, h, rs, std::max(rg / 8, 1)); }); }
-    case 5: snprintf(k, sizeof k, "pln|%g,%g|%d", ps.x, ps.y, sd); return meshes::get(k, [&]() { return meshes::plane({ps.x, ps.y}, sd, sd); });
-    case 6: { float l = n->f("left_to_right"); snprintf(k, sizeof k, "prs|%g|%g,%g,%g", l, sz.x, sz.y, sz.z); return meshes::get(k, [&]() { return meshes::prism(l, sz); }); }
-    case 7: { float a = n->f("inner_radius"), b = n->f("outer_radius"); snprintf(k, sizeof k, "tor|%g|%g|%d|%d", a, b, rs, rg); return meshes::get(k, [&]() { return meshes::torus(a, b, rs, std::max(rg, 3)); }); }
-    case 8: snprintf(k, sizeof k, "quad|%g,%g", ps.x, ps.y); return meshes::get(k, [&]() { return meshes::quad({ps.x, ps.y}); });
+      return meshes::get(k, [&]() { return meshes::cylinder(tr, br, h, rs, std::max(rg / 8, 1)); }, lod == 0); }
+    case 5: snprintf(k, sizeof k, "pln|%g,%g|%d", ps.x, ps.y, sd); return meshes::get(k, [&]() { return meshes::plane({ps.x, ps.y}, sd, sd); }, lod == 0);
+    case 6: { float l = n->f("left_to_right"); snprintf(k, sizeof k, "prs|%g|%g,%g,%g", l, sz.x, sz.y, sz.z); return meshes::get(k, [&]() { return meshes::prism(l, sz); }, lod == 0); }
+    case 7: { float a = n->f("inner_radius"), b = n->f("outer_radius"); snprintf(k, sizeof k, "tor|%g|%g|%d|%d", a, b, rs, rg); return meshes::get(k, [&]() { return meshes::torus(a, b, rs, std::max(rg, 3)); }, lod == 0); }
+    case 8: snprintf(k, sizeof k, "quad|%g,%g", ps.x, ps.y); return meshes::get(k, [&]() { return meshes::quad({ps.x, ps.y}); }, lod == 0);
+    case 10: { int dt = n->i("rock_detail"), rs0 = n->i("rock_seed"); float rr = n->f("rock_roughness");   // скала: всегда кластерами
+      snprintf(k, sizeof k, "rock|%g,%g,%g|%d|%d|%g", sz.x, sz.y, sz.z, dt, rs0, rr); return meshes::get(k, [&]() { return meshes::rock(sz, dt, rs0, rr); }, true); }
   }
   return nullptr;
 }
@@ -175,7 +182,7 @@ static RC& rcOf(Node* n) {
         r.animName = n->s("animation"); r.animPlay = n->b("animation_autoplay"); r.animLoop = n->b("animation_loop"); r.animSpeed = n->f("animation_speed");
         vec4 ac = n->c("albedo_color"); r.own = !n->s("albedo_texture").empty() || ac.x != 1 || ac.y != 1 || ac.z != 1; }
       else { r.kind = RC::MESH; r.mesh = meshLod(n, 0); r.closed = m != 5 && m != 8;
-        if (r.mesh) for (int l = 1; l <= 2; l++) { GpuMesh* g = meshLod(n, l); if (!g) break; r.lods[r.nLod++] = g; } }
+        if (r.mesh && !r.mesh->clu) for (int l = 1; l <= 2; l++) { GpuMesh* g = meshLod(n, l); if (!g) break; r.lods[r.nLod++] = g; } }   // у кластерных — срезы иерархии
     } else if (t == "Humanoid3D") {
       r.kind = RC::HUMANOID; r.castShadow = n->b("cast_shadow"); r.animMode = n->i("animation"); r.animSpeed = n->f("animation_speed"); r.faceMotion = n->b("face_motion");
       r.height = std::max(n->f("height"), .1f);
@@ -312,7 +319,8 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
               else { const Material& mm = md->mats[P.mat]; rnd::Material r; r.albedo = mm.baseColor; r.tAlb = mm.albedo; r.tNrm = mm.normal; r.tORM = mm.mr;
                 r.rough = mm.rough; r.metal = mm.metal; r.normalScale = mm.normalScale; r.aoK = 0; r.emission = mm.emissiveF; r.tEm = mm.emissive;
                 r.flags = mm.blend ? 16 : mm.mask ? 1 : 0; r.kind = mm.kind == 5 ? 1 : 0; r.refract = mm.kind == 5 ? .5f : 0.f; if (mm.kind == 5) r.flags = 16; r.alphaCut = mm.alphaCut; r.doubleSided = mm.doubleSided; d.mat = r; }
-              d.castShadow = rc.castShadow; d.box = sk >= 0 && sbox.valid() ? sbox : xformBox(P.box, d.M); F.draws.push_back(d); F.drawNodes.push_back(n); }
+              d.castShadow = rc.castShadow; d.box = sk >= 0 && sbox.valid() ? sbox : xformBox(P.box, d.M); if (sk < 0) cluDraw(d, P.clu.get());
+              F.draws.push_back(d); F.drawNodes.push_back(n); }
           }
           if (animated) {   // запомнить позу для векторов движения следующего кадра
             A.prevGlobals = *gl; A.prevBones.clear();
@@ -323,6 +331,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
         rnd::Draw d; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G; d.prevM = prev; d.mat = rc.mat;
         d.castShadow = rc.castShadow; d.closed = rc.closed; d.box = xformBox(g->box, G);
         for (int l = 0; l < rc.nLod; l++) { d.lod[l] = {rc.lods[l]->buf.buf, 0, rc.lods[l]->iOff, rc.lods[l]->count}; } d.nLod = rc.nLod;
+        cluDraw(d, g->clu.get());
         F.draws.push_back(d); F.drawNodes.push_back(n);
       }
       n->prevGlobal = G; n->hasPrev = true; break; }

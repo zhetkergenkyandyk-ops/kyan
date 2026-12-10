@@ -1,4 +1,5 @@
 #include "model.h"
+#include "mesh.h"
 #include "../core/util.h"
 #include <cgltf.h>
 #include <stb_image.h>
@@ -177,8 +178,10 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
       if (keepCPU) { P.cpuPos.reserve(nv); for (auto& q : V) P.cpuPos.push_back({q.px, q.py, q.pz}); P.cpuIdx = I; }
       // вершины и индексы — в общий буфер геометрии (одним куском)
       static_assert(sizeof(Vertex) == 44, "Vertex — 44 байта (раскладка конвейера)");
-      size_t vb = V.size() * sizeof(Vertex), ib = I.size() * 4;
-      GeoAlloc ga = geoAlloc(vb + ib); geoUpload(ga, V.data(), vb); GeoAlloc gi = ga; gi.off += vb; gi.addr += vb; geoUpload(gi, I.data(), ib);
+      if (!P.skinned && meshes::clustersEnabled()) P.clu = meshes::buildClusters(V, I);
+      const std::vector<uint32_t>& IU = P.clu ? P.clu->idx : I; if (P.clu) P.count = (int)P.clu->baseCount;
+      size_t vb = V.size() * sizeof(Vertex), ib = IU.size() * 4;
+      GeoAlloc ga = geoAlloc(vb + ib); geoUpload(ga, V.data(), vb); GeoAlloc gi = ga; gi.off += vb; gi.addr += vb; geoUpload(gi, IU.data(), ib);
       P.buf = ga.buf; P.vOff = ga.off; P.iOff = ga.off + vb; P.vAddr = ga.addr; P.iAddr = ga.addr + vb; P.nVerts = (uint32_t)V.size();
       list.push_back((int)M->prims.size()); M->prims.push_back(std::move(P));
     }

@@ -17,7 +17,7 @@ PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
 
 namespace gpu {
 VkInstance inst = VK_NULL_HANDLE; VkPhysicalDevice phys = VK_NULL_HANDLE; VkDevice dev = VK_NULL_HANDLE; VkQueue queue = VK_NULL_HANDLE; uint32_t qfam = 0;
-VkPhysicalDeviceProperties props{}; bool rtSupported = false, fragStores = false; std::string deviceName;
+VkPhysicalDeviceProperties props{}; bool rtSupported = false, fragStores = false, multiDraw = false; std::string deviceName;
 VkSampler samplers[S_COUNT]{}; VkPipelineLayout layout = VK_NULL_HANDLE;
 static VkSurfaceKHR s_surf = VK_NULL_HANDLE; static GLFWwindow* s_win = nullptr; static bool s_vsync = true;
 static VkSwapchainKHR s_sc = VK_NULL_HANDLE; static std::vector<VkImage> s_scImg; static VkFormat s_scFmt; static VkExtent2D s_scExt; static bool s_scDirty = false;
@@ -353,6 +353,8 @@ bool init(GLFWwindow* win, bool vsync) {
   e2.features.samplerAnisotropy = f2.features.samplerAnisotropy; e2.features.shaderInt64 = f2.features.shaderInt64; e2.features.depthClamp = f2.features.depthClamp;
   e2.features.independentBlend = f2.features.independentBlend; e2.features.fragmentStoresAndAtomics = f2.features.fragmentStoresAndAtomics; e2.features.imageCubeArray = f2.features.imageCubeArray;
   fragStores = f2.features.fragmentStoresAndAtomics == VK_TRUE;
+  e2.features.multiDrawIndirect = f2.features.multiDrawIndirect; e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
+  multiDraw = f2.features.multiDrawIndirect && f2.features.drawIndirectFirstInstance && !getenv("QUANTA_NOMDI");
   std::vector<const char*> dex{VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME};
   if (rtSupported) { dex.push_back(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME); dex.push_back(VK_KHR_RAY_QUERY_EXTENSION_NAME); dex.push_back(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME); }
   float prio = 1; VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}; qi.queueFamilyIndex = qfam; qi.queueCount = 1; qi.pQueuePriorities = &prio;

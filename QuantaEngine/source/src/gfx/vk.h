@@ -25,7 +25,7 @@
   X(vkCreateDescriptorSetLayout) X(vkDestroyDescriptorSetLayout) X(vkCreateDescriptorPool) X(vkDestroyDescriptorPool) X(vkAllocateDescriptorSets) X(vkUpdateDescriptorSets) \
   X(vkCmdBeginRendering) X(vkCmdEndRendering) X(vkCmdBindPipeline) X(vkCmdBindDescriptorSets) X(vkCmdPushConstants) X(vkCmdPushDescriptorSetKHR) \
   X(vkCmdBindVertexBuffers) X(vkCmdBindIndexBuffer) X(vkCmdDraw) X(vkCmdDrawIndexed) X(vkCmdDispatch) X(vkCmdSetViewport) X(vkCmdSetScissor) X(vkCmdSetDepthBias) \
-  X(vkCmdPipelineBarrier2) X(vkCmdCopyBuffer) X(vkCmdCopyBufferToImage) X(vkCmdCopyImageToBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdFillBuffer) X(vkCmdCopyImage) \
+  X(vkCmdPipelineBarrier2) X(vkCmdCopyBuffer) X(vkCmdCopyBufferToImage) X(vkCmdCopyImageToBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdFillBuffer) X(vkCmdCopyImage) X(vkCmdDrawIndexedIndirect) \
   X(vkGetBufferDeviceAddress) X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp2) X(vkGetQueryPoolResults)
 #define VKF_RT(X) X(vkCreateAccelerationStructureKHR) X(vkDestroyAccelerationStructureKHR) X(vkGetAccelerationStructureBuildSizesKHR) \
   X(vkCmdBuildAccelerationStructuresKHR) X(vkGetAccelerationStructureDeviceAddressKHR)
@@ -43,6 +43,7 @@ extern VkInstance inst; extern VkPhysicalDevice phys; extern VkDevice dev; exter
 extern VkPhysicalDeviceProperties props;
 extern bool rtSupported;           // аппаратные лучи: ускоряющие структуры + ray query
 extern bool fragStores;            // запись в storage-картинки из фрагментного шейдера (вокселизация)
+extern bool multiDraw;             // много косвенных вызовов одной командой и firstInstance в них (кластерная геометрия)
 extern std::string deviceName;
 
 struct Buffer { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize off = 0, size = 0; uint8_t* map = nullptr; VkDeviceAddress addr = 0; VkDeviceMemory own = VK_NULL_HANDLE; };
