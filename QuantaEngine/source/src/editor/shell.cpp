@@ -501,12 +501,17 @@ void renderPanel() {
   lbl("SSAO"); ImGui::Checkbox("##ao", &P.ssao);
   lbl("Отражения SSR"); ImGui::Checkbox("##ssr", &P.ssr);
   lbl("Туман"); ImGui::Checkbox("##fog", &P.fog);
-  lbl("Лучи света"); ImGui::Checkbox("##vol", &P.volumetric); ui::tooltip("Объёмный туман: видимые лучи солнца, тени прорезают дымку");
+  lbl("Лучи света"); ImGui::Checkbox("##vol", &P.volumetric); ui::tooltip("Объёмный туман: видимые лучи солнца и ламп, тени прорезают дымку");
+  lbl("Облака"); ImGui::Checkbox("##cl", &P.clouds); ui::tooltip("Объёмные облака на небе: плывут по ветру, отбрасывают тени");
+  lbl("Непрямой свет"); ImGui::Checkbox("##gi", &P.ssil); ui::tooltip("Отсветы от освещённых поверхностей на соседние (SSGI)");
   if (P.fog) { lbl("Плотность тумана"); ImGui::SliderFloat("##fd", &P.fogDensity, .0005f, .1f, "%.4f", ImGuiSliderFlags_Logarithmic); }
   if (ImGui::Button("Сбросить предпросмотр", {-1, 0})) { bool a = S.previewSun, b = S.previewEnv; P = world::Preview(); S.previewSun = a; S.previewEnv = b; }
   ImGui::EndDisabled();
   ImGui::Spacing();
   sectionHeader("Отображение", "View3D");
+  { const char* rs[] = {"100% (родное)", "85%", "75%", "67%", "50%"}; const float rv[] = {1, .85f, .75f, .67f, .5f}; int cur = 0; for (int i = 0; i < 5; i++) if (std::fabs(S.viewScale - rv[i]) < .01f) cur = i;
+    lbl("Масштаб рендера"); if (ImGui::Combo("##vsc", &cur, rs, 5)) S.viewScale = rv[cur];
+    ui::tooltip("Вьюпорт считает 3D в меньшем разрешении, а TAA восстанавливает полное — быстрее на слабой видеокарте"); }
   const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)"};
   for (int i = 0; i < 5; i++) { if (ImGui::RadioButton(dm[i], S.debugMode == i)) S.debugMode = i; if (i % 2 == 0 && i < 4) ImGui::SameLine(170 * s); }
   ImGui::Checkbox("Сетка", &S.showGrid); ImGui::SameLine(170 * s); ImGui::Checkbox("Значки и формы", &S.showGizmos);

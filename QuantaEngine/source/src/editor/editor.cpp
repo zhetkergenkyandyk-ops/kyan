@@ -490,6 +490,8 @@ static void settingsWindow() {
         row("Ширина окна"); ch |= ImGui::InputInt("##w", &c.width, 16); row("Высота окна"); ch |= ImGui::InputInt("##h", &c.height, 16);
         row("Полный экран"); ch |= ImGui::Checkbox("##fs", &c.fullscreen); row("Вертикальная синхронизация"); ch |= ImGui::Checkbox("##vs", &c.vsync);
         row("Гравитация, м/с²"); ch |= ImGui::DragFloat("##gr", &c.gravity, .05f, 0, 100);
+        row("Масштаб рендера 3D"); { int pct = (int)std::lround(c.renderScale * 100); if (ImGui::SliderInt("##rs", &pct, 50, 100, "%d%%")) { c.renderScale = pct / 100.f; ch = true; } }
+        ui::tooltip("Игра считает 3D в меньшем разрешении, а сглаживание (TAA) восстанавливает полное: 75% — почти без потери чёткости и заметно быстрее");
         row("Цвет фона (без WorldEnvironment)"); ch |= ImGui::ColorEdit4("##cc", &c.clearColor.x, ImGuiColorEditFlags_NoAlpha);
         ImGui::EndTable();
       }
@@ -584,7 +586,7 @@ static void aboutWindow() {
   ImGui::SetNextWindowSize({520 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
   if (ImGui::Begin("О Quanta Engine###about", &S.winAbout, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse)) {
     ui::image("LogoBig", 96 * ui::scale()); ImGui::SameLine(); ImGui::BeginGroup(); ImGui::PushFont(ui::fontTitle); ImGui::TextUnformatted("Quanta Engine"); ImGui::PopFont();
-    ImGui::TextDisabled("версия 0.4 — 3D-движок и редактор"); ImGui::Text("Рендер: Vulkan 1.3 (%s)", gpu::deviceName.c_str()); ImGui::TextUnformatted("Скрипты: Lua 5.4"); ImGui::EndGroup();
+    ImGui::TextDisabled("версия 0.5 — 3D-движок и редактор"); ImGui::Text("Рендер: Vulkan 1.3 (%s)", gpu::deviceName.c_str()); ImGui::TextUnformatted("Скрипты: Lua 5.4"); ImGui::EndGroup();
     ImGui::Separator();
     ImGui::TextWrapped("Сторонние компоненты: Dear ImGui, ImGuiZMO / ImGuizmo, ImGuiColorTextEdit, Lua 5.4 (MIT), GLFW (zlib), stb, cgltf (MIT), "
                        "portable-file-dialogs (WTFPL), miniaudio, шрифты Noto Sans и JetBrains Mono (SIL OFL).");
@@ -831,7 +833,7 @@ bool openProject(const std::string& dir) {
   (void)open; (void)current;
   S.ws = 1; newScene();
   glfwSetDropCallback(app::win, [](GLFWwindow*, int n, const char** p) { for (int i = 0; i < n; i++) s_drops.push_back(fs::normalize(p[i])); });
-  logMsg(LogLevel::Info, "Quanta Engine 0.4 — Vulkan, " + gpu::deviceName);
+  logMsg(LogLevel::Info, "Quanta Engine 0.5 — Vulkan, " + gpu::deviceName);
   logMsg(LogLevel::Info, "Проект: " + S.cfg.name + " (" + S.projDir + ")");
   pm::addRecent(S.projDir); s_focusFrames = 2;
   return true;

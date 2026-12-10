@@ -16,6 +16,7 @@ struct Settings {
   std::string name = "Новый проект", mainScene, description;
   int width = 1152, height = 648; bool fullscreen = false, vsync = true;
   float gravity = 9.8f; vec4 clearColor{.3f, .3f, .3f, 1};
+  float renderScale = 1;   // масштаб рендера 3D (0.5..1): меньше — быстрее, TAA восстанавливает полное разрешение
   std::vector<std::pair<std::string, std::vector<std::string>>> actions;   // действие → клавиши («W», «Space», «Mouse Left», «Pad A», «Pad LX-»)
   std::vector<std::pair<std::string, std::string>> autoload;              // имя → res://скрипт.lua (глобальные синглтоны)
 };

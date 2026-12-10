@@ -311,7 +311,8 @@ void starterScene(int kind) {
     auto r = makeNode("Node3D", "Витрина"); t->root = std::move(r); Node* root = t->root.get(); root->editorExpanded = true;
     auto e = makeNode("WorldEnvironment", "Окружение"); e->set("sky_type", Var::Int(1)); e->set("turbidity", Var::Float(1.6f)); e->set("tonemap_mode", Var::Int(5));
     e->set("volumetric_fog_enabled", Var::Bool(true)); e->set("volumetric_fog_density", Var::Float(.01f)); e->set("volumetric_fog_length", Var::Float(40));
-    e->set("ssr_enabled", Var::Bool(true)); e->set("glow_intensity", Var::Float(1.1f));
+    e->set("ssr_enabled", Var::Bool(true)); e->set("glow_intensity", Var::Float(1.1f)); e->set("ssil_enabled", Var::Bool(true));
+    e->set("clouds_enabled", Var::Bool(true)); e->set("clouds_coverage", Var::Float(.5f)); e->set("clouds_shadows", Var::Bool(false));   // низкое солнце: тени облаков закрыли бы лучи
     e->set("film_grain", Var::Float(.15f)); e->set("chromatic_aberration", Var::Float(.4f)); e->set("vignette", Var::Float(.35f));
     root->add(std::move(e));
     auto sun = makeNode("DirectionalLight3D", "Солнце"); sun->set("rotation", Var::Vec3({-13 * PI / 180, 212 * PI / 180, 0})); sun->set("light_color", Var::Color({1, .86f, .68f, 1}));

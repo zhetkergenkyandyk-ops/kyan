@@ -188,7 +188,24 @@ void init() {
     B(c, "contact_shadows", "Контактные тени", true, "Качество").tip = "Мелкие тени у основания объектов и в щелях (по буферу глубины)";
     F(c, "sharpen", "Резкость", .25f, 0, 1, .01f, "Качество");
     F(c, "chromatic_aberration", "Хроматическая аберрация", 0, 0, 4, .01f, "Эффекты камеры");
-    F(c, "film_grain", "Зерно плёнки", 0, 0, 2, .01f, "Эффекты камеры"); }
+    F(c, "film_grain", "Зерно плёнки", 0, 0, 2, .01f, "Эффекты камеры");
+    F(c, "motion_blur", "Размытие движения", 0, 0, 1, .01f, "Эффекты камеры").tip = "Смазывание быстро движущихся объектов и кадра при повороте камеры";
+    B(c, "dof_enabled", "Глубина резкости", false, "Эффекты камеры").tip = "Размытие того, что ближе или дальше точки фокуса (боке)";
+    auto dof = [](const Node& n) { return n.b("dof_enabled"); };
+    F(c, "dof_focus_distance", "Фокус", 10, .1f, 1000, .05f, "Эффекты камеры").visible = dof;
+    F(c, "dof_blur_amount", "Сила размытия", .5f, 0, 1, .01f, "Эффекты камеры").visible = dof;
+    B(c, "ssil_enabled", "Включён", false, "Непрямой свет").tip = "Свет отражается от освещённых поверхностей на соседние: цветные отсветы и мягкий подсвет теней (по экрану)";
+    F(c, "ssil_intensity", "Сила", 1, 0, 4, .01f, "Непрямой свет").visible = [](const Node& n) { return n.b("ssil_enabled"); };
+    auto cl = [](const Node& n) { return n.i("background_mode") == 2 && n.b("clouds_enabled"); };
+    B(c, "clouds_enabled", "Включены", false, "Облака").tip = "Объёмные облака: плывут по ветру, отбрасывают тени на землю, видны в отражениях";
+    c.props.back().visible = [](const Node& n) { return n.i("background_mode") == 2; };
+    F(c, "clouds_coverage", "Покрытие", .45f, 0, 1, .01f, "Облака").visible = cl;
+    F(c, "clouds_density", "Плотность", 1, 0, 4, .01f, "Облака").visible = cl;
+    auto& ch = F(c, "clouds_height", "Высота", 1500, 100, 8000, 10, "Облака"); ch.visible = cl; ch.hint = "м";
+    auto& ct = F(c, "clouds_thickness", "Толщина", 2200, 100, 6000, 10, "Облака"); ct.visible = cl; ct.hint = "м";
+    auto& cw = F(c, "clouds_wind_speed", "Ветер", 12, 0, 300, .1f, "Облака"); cw.visible = cl; cw.hint = "м/с";
+    auto& cd = F(c, "clouds_wind_direction", "Направление ветра", 30, 0, 360, 1, "Облака"); cd.visible = cl; cd.hint = "°";
+    B(c, "clouds_shadows", "Тени от облаков", true, "Облака").visible = cl; }
   { auto& c = def("Marker3D", "Node3D", "Marker3D", "Метка в 3D: удобна для точек появления, целей, путей.", true); (void)c; }
   { auto& c = def("Timer", "Node", "Timer", "Таймер: отсчитывает время и посылает сигнал timeout.", false);
     F(c, "wait_time", "Время ожидания", 1, .001f, 1e6f, .01f).hint = "с"; B(c, "one_shot", "Однократно", false); B(c, "autostart", "Автозапуск", false); c.signals = {"timeout"}; }

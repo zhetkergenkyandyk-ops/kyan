@@ -168,6 +168,10 @@ rnd::Env envFrom(const Node* w) {
   e.volumetric = w->b("volumetric_fog_enabled"); e.volDensity = w->f("volumetric_fog_density"); e.volAnisotropy = w->f("volumetric_fog_anisotropy");
   e.volLength = w->f("volumetric_fog_length"); e.volIntensity = w->f("volumetric_fog_intensity");
   e.contactShadows = w->b("contact_shadows"); e.chromatic = w->f("chromatic_aberration"); e.grain = w->f("film_grain"); e.sharpen = w->f("sharpen");
+  e.motionBlur = w->f("motion_blur"); e.dof = w->b("dof_enabled"); e.dofFocus = w->f("dof_focus_distance"); e.dofAperture = w->f("dof_blur_amount");
+  e.ssil = w->b("ssil_enabled"); e.ssilIntensity = w->f("ssil_intensity");
+  e.clouds = w->b("clouds_enabled"); e.cloudCover = w->f("clouds_coverage"); e.cloudDensity = w->f("clouds_density"); e.cloudHeight = w->f("clouds_height");
+  e.cloudThick = w->f("clouds_thickness"); e.cloudWind = w->f("clouds_wind_speed"); e.cloudWindDir = w->f("clouds_wind_direction"); e.cloudShadows = w->b("clouds_shadows");
   return e;
 }
 
@@ -217,7 +221,7 @@ void collect(Node* root, Frame& F, const Preview* pv) {
     if (!F.hasSun && pv->sun) { F.sun.on = true; float alt = pv->sunAlt * PI / 180, az = pv->sunAz * PI / 180;   // солнце предпросмотра
       F.sun.dir = normalize(vec3(std::cos(alt) * std::sin(az), std::sin(alt), std::cos(alt) * std::cos(az))); F.sun.energy = pv->sunEnergy; F.sun.color = pv->sunColor; F.sun.shadows = pv->sunShadows; F.sun.maxDist = pv->shadowDist; }
     if (!F.hasEnv && pv->env) { F.env = rnd::Env(); F.env.bg = pv->sky; F.env.tonemap = pv->tonemap; F.env.exposure = pv->exposure; F.env.glow = pv->glow; F.env.ssao = pv->ssao; F.env.ssr = pv->ssr; F.env.white = pv->white;
-      F.env.fog = pv->fog; F.env.fogDensity = pv->fogDensity; F.env.autoExposure = pv->autoExposure; F.env.volumetric = pv->volumetric;
+      F.env.fog = pv->fog; F.env.fogDensity = pv->fogDensity; F.env.autoExposure = pv->autoExposure; F.env.volumetric = pv->volumetric; F.env.clouds = pv->clouds; F.env.ssil = pv->ssil;
       }
     else if (!F.hasEnv) { F.env = rnd::Env(); F.env.bg = 2; }
   } else if (!F.hasEnv) { F.env = rnd::Env(); F.env.bg = 2; }

@@ -2,7 +2,21 @@
 #include "common.glsl"
 layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
 layout(set = 1, binding = 0) uniform sampler2D tCol; layout(set = 1, binding = 1) uniform sampler2D tBloom; layout(set = 1, binding = 2) uniform sampler2D tExp;
-layout(push_constant) uniform PC { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen; float vignette; vec2 texel; float chromatic, grain; } pc;
+layout(set = 1, binding = 3) uniform sampler2D gVel; layout(set = 1, binding = 7) uniform sampler2D gDepth; layout(set = 1, binding = 4) uniform sampler2D tDof;
+layout(push_constant) uniform PC { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen; float vignette; vec2 texel; float chromatic, grain, motionBlur, dof; } pc;
+// картинка после TAA (+ размытая глубиной резкости там, где она не в фокусе)
+vec3 src(vec2 uv) { vec3 c = texture(tCol, uv).rgb; if (pc.dof > 0.5) { vec4 d = texture(tDof, uv); c = mix(c, d.rgb, d.a); } return c; }
+// размытие движения: 8 выборок вдоль скорости пикселя (у неба — скорость от поворота камеры)
+vec3 motionBlur(vec3 c) {
+  float d = texture(gDepth, vUV).r; vec2 v;
+  if (d <= 0.0) { vec3 rd = viewRay(vUV); vec4 p = uPrevViewProj * vec4(uCamPos.xyz + rd * 1e5, 1.0); v = vUV - (p.xy / p.w * 0.5 + 0.5); }
+  else v = texture(gVel, vUV).xy;
+  v *= pc.motionBlur; float L = length(v / pc.texel); if (L < 0.75) return c;
+  v *= min(1.0, 48.0 / L);   // не длиннее 48 пикселей
+  float j = ign(gl_FragCoord.xy + fract(uCamPos.w * 13.1) * 97.0) - 0.5; vec3 acc = c; float w = 1.0;
+  for (int i = 0; i < 8; i++) { float t = (float(i) + j) / 7.0 - 0.5; acc += src(vUV + v * t); w += 1.0; }
+  return acc / w;
+}
 vec3 agxContrast(vec3 x) { vec3 x2 = x * x, x4 = x2 * x2; return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; }
 vec3 agx(vec3 c) {
   const mat3 m = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
@@ -29,13 +43,14 @@ vec3 tonemap(vec3 c) {
 }
 vec3 toSRGB(vec3 c) { c = saturate(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 void main() {
-  vec3 c = texture(tCol, vUV).rgb;
+  vec3 c = src(vUV);
+  if (pc.motionBlur > 0.0) c = motionBlur(c);
   if (pc.chromatic > 0.0) {   // хроматическая аберрация: красный и синий расходятся к краям кадра
     vec2 dd = (vUV - 0.5) * pc.chromatic * 0.012;
-    c.r = texture(tCol, vUV + dd).r; c.b = texture(tCol, vUV - dd).b;
+    c.r = src(vUV + dd).r; c.b = src(vUV - dd).b;
   }
   if (pc.sharpen > 0.0) {   // лёгкая резкость после TAA
-    vec3 a = texture(tCol, vUV + vec2(0, -pc.texel.y)).rgb, b = texture(tCol, vUV + vec2(-pc.texel.x, 0)).rgb, e = texture(tCol, vUV + vec2(pc.texel.x, 0)).rgb, f = texture(tCol, vUV + vec2(0, pc.texel.y)).rgb;
+    vec3 a = src(vUV + vec2(0, -pc.texel.y)), b = src(vUV + vec2(-pc.texel.x, 0)), e = src(vUV + vec2(pc.texel.x, 0)), f = src(vUV + vec2(0, pc.texel.y));
     vec3 mn = min(c, min(min(a, b), min(e, f))), mx = max(c, max(max(a, b), max(e, f)));
     vec3 amp = sqrt(saturate(min(mn, 2.0 - mx) / max(mx, 1e-4))); float pk = -1.0 / mix(8.0, 5.0, pc.sharpen); vec3 w = amp * pk;
     c = max((c + (a + b + e + f) * w) / (1.0 + 4.0 * w), 0.0);

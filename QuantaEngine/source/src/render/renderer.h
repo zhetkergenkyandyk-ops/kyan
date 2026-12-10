@@ -40,6 +40,9 @@ struct Env {
   bool volumetric = false; float volDensity = .03f, volAnisotropy = .6f, volLength = 64, volIntensity = 1;   // лучи света в тумане (по карте теней солнца)
   bool contactShadows = true;                                                                                 // контактные тени солнца (по буферу глубины)
   float chromatic = 0, grain = 0;                                                                             // хроматическая аберрация, зерно плёнки
+  bool clouds = false; float cloudCover = .45f, cloudDensity = 1, cloudHeight = 1500, cloudThick = 2200, cloudWind = 12, cloudWindDir = 30; bool cloudShadows = true;   // объёмные облака
+  bool ssil = false; float ssilIntensity = 1;                                                                 // непрямой свет в экранном пространстве (SSGI)
+  float motionBlur = 0; bool dof = false; float dofFocus = 10, dofAperture = .5f;                             // размытие движения, глубина резкости
   bool autoExposure = false;
   bool adjust = false; float bright = 1, contrast = 1, satur = 1;
   float sharpen = .25f, vignette = 0;
@@ -57,6 +60,8 @@ uint32_t viewTex(View* v);              // bindless-индекс итогово�
 gpu::Image* viewImage(View* v);
 void viewSize(View* v, int& w, int& h);
 void resetHistory(View* v);
+void setScale(View* v, float s);       // масштаб рендера 0.25..1 (внутреннее разрешение; TAA восстанавливает полное)
+float viewScale(View* v);
 // рисует вид в его итоговую картинку; slot — номер блока кадра (каждому виду в кадре — свой)
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
             const Sun& sun, const Env& env, float time, float dt, const Overlay& ov);

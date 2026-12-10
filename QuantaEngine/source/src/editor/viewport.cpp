@@ -577,7 +577,7 @@ void viewport3d(VkCommandBuffer c) {
   // рендер
   world::Frame fr; world::Preview pv = S.pv; pv.sun = S.previewSun; pv.env = S.previewEnv;
   if (r) world::collect(r, fr, &pv); else world::collect(nullptr, fr, &pv);
-  rnd::resize(S.view3d, (int)av.x, (int)av.y);
+  rnd::setScale(S.view3d, S.viewScale); rnd::resize(S.view3d, (int)av.x, (int)av.y);
   rnd::Overlay ov; ov.grid = S.showGrid && !prevCam; ov.debug = S.debugMode;
   rnd::render(c, S.view3d, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, (float)S.time, S.dt, ov);
   s_dl->AddImage(ui::tex(rnd::viewTex(S.view3d)), s_pos, {s_pos.x + av.x, s_pos.y + av.y});
