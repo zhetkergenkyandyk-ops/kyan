@@ -108,7 +108,9 @@ static void propRow(Node* n, const PropDef& p) {
   ImGui::BeginDisabled(n->fromInstance && !S.remote);
   switch (p.type) {
     case PT::Bool: ch = ImGui::Checkbox("Вкл", &v.b); v.t = Var::BOOL; break;
-    case PT::Int: { int x = (int)v.num(); ImGui::SetNextItemWidth(w); if (ImGui::DragInt("##i", &x, .2f, (int)p.mn, (int)p.mx)) { v = Var::Int(clampi(x, (int)p.mn, (int)p.mx)); ch = true; } break; }
+    case PT::Int: { int x = (int)v.num(); ImGui::SetNextItemWidth(w);
+      float sp = p.mx - p.mn > 1e5f ? std::max(.2f, std::fabs((float)x) * .01f) : .2f;   // большие числа (частицы) — шаг растёт с величиной
+      if (ImGui::DragInt("##i", &x, sp, (int)p.mn, (int)p.mx)) { v = Var::Int(clampi(x, (int)p.mn, (int)p.mx)); ch = true; } break; }
     case PT::Float: {
       float x = (float)v.num(); float k = p.degrees ? 180 / PI : 1; float d = x * k; std::string fmt = "%.3f"; if (!p.hint.empty()) fmt += " " + p.hint; else if (p.degrees) fmt += " °";
       ImGui::SetNextItemWidth(w);

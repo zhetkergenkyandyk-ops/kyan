@@ -125,7 +125,9 @@ uint32_t addTex(VkImageView view, Samp s) {
 void freeTex(uint32_t idx) { if (idx == 0 || idx >= s_nTex) return; setTex(idx, s_whiteView, S_LINEAR_REPEAT); s_freeTex.push_back(idx); }
 
 // ---------- кадр ----------
-struct Frame { VkCommandPool pool; VkCommandBuffer cmd, xfer; VkFence fence; VkSemaphore acq; bool xferUsed; Buffer stage, scratch; VkDeviceSize stageUsed, scratchUsed; };
+struct Frame { VkCommandPool pool; VkCommandBuffer cmd, xfer; VkFence fence; VkSemaphore acq; bool xferUsed; Buffer stage, scratch; VkDeviceSize stageUsed, scratchUsed;
+  std::vector<Buffer> scratchOld; };   // scratchOld — прежние буферы кадра после роста (живут, пока кадр не завершён)
+static VkBufferUsageFlags s_scratchUsage = 0;
 static Frame s_f[FRAMES]; static int s_cur = 0; static uint32_t s_img = 0; static std::vector<VkSemaphore> s_done; static bool s_recording = false;
 static VkCommandPool s_immPool; static VkCommandBuffer s_imm; static VkFence s_immFence;
 // таймер GPU: метки времени на кадр (0 — начало, далее — после каждого прохода), читаются, когда кадр в этом слоте завершён
@@ -142,7 +144,10 @@ void bindFrameSlot(VkCommandBuffer c, int slot) {
   vkCmdBindDescriptorSets(c, VK_PIPELINE_BIND_POINT_COMPUTE, layout, 0, 1, &s_set0[s_cur][slot], 0, nullptr); }
 Slice scratch(VkDeviceSize n, VkDeviceSize align) {
   Frame& F = s_f[s_cur]; VkDeviceSize o = (F.scratchUsed + align - 1) / align * align;
-  if (o + n > F.scratch.size) { logf("Vulkan: scratch переполнен (%zu)", (size_t)n); o = 0; }
+  if (o + n > F.scratch.size) {   // не хватило: новый буфер вдвое больше, прежний доживает до конца кадра (на него уже ссылаются команды)
+    VkDeviceSize sz = std::max(F.scratch.size * 2, n + align); F.scratchOld.push_back(F.scratch);
+    F.scratch = buffer(sz, s_scratchUsage, true, true); o = 0; logf("Vulkan: буфер кадра увеличен до %zu МБ", (size_t)(sz >> 20));
+  }
   F.scratchUsed = o + n; return {F.scratch.buf, o, F.scratch.map + o, F.scratch.addr + o};
 }
 void memoryBarrier(VkCommandBuffer c);
@@ -415,7 +420,7 @@ bool init(GLFWwindow* win, bool vsync) {
     VkBufferUsageFlags su = VK_BUFFER_USAGE_TRANSFER_SRC_BIT; F.stage = buffer(STAGE, su, true, true); F.stageUsed = 0; F.xferUsed = false;
     VkBufferUsageFlags scu = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     if (rtSupported) scu |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
-    F.scratch = buffer(SCRATCH, scu, true, true); F.scratchUsed = 0;
+    F.scratch = buffer(SCRATCH, scu, true, true); F.scratchUsed = 0; s_scratchUsage = scu;
     s_ubo[f] = buffer(UBO_SLOT * UBO_SLOTS, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true, true);
     for (int sl = 0; sl < UBO_SLOTS; sl++) {
       VkDescriptorBufferInfo bi{s_ubo[f].buf, (VkDeviceSize)sl * UBO_SLOT, UBO_SLOT}; VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}; w.dstSet = s_set0[f][sl]; w.dstBinding = 0; w.descriptorCount = 1; w.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER; w.pBufferInfo = &bi;
@@ -455,6 +460,7 @@ VkCommandBuffer beginFrame() {
 static void prepareSlot() {
   Frame& F = s_f[s_cur];
   vkWaitForFences(dev, 1, &F.fence, VK_TRUE, UINT64_MAX);
+  for (auto& b : F.scratchOld) destroy(b); F.scratchOld.clear();   // кадр в этом слоте завершён — прежние буферы больше не нужны
   if (s_tsOk && s_nMarks[s_cur] > 1) {
     int n = s_nMarks[s_cur]; uint64_t ts[MAXMARKS];
     if (vkGetQueryPoolResults(dev, s_qp, s_cur * MAXMARKS, n, sizeof(ts), ts, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {

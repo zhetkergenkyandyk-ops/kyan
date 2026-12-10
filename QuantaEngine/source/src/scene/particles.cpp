@@ -56,6 +56,7 @@ void draws(Node* n, const mat4& G, world::Frame& F) {
   if (!m) return;
   vec4 c0 = n->c("color_start"), c1 = n->c("color_end"); float s0 = n->f("scale_start"), s1 = n->f("scale_end"), en = n->f("emission_energy"); bool sh = n->b("cast_shadow");
   auto lin = [](float x) { return std::pow(std::max(x, 0.f), 2.2f); };
+  size_t np = it->second.ps.size(); F.draws.reserve(F.draws.size() + np); F.drawNodes.reserve(F.drawNodes.size() + np);
   for (auto& p : it->second.ps) {
     float t = clampf(p.age / p.life, 0, 1); float sc = s0 + (s1 - s0) * t; if (sc <= 1e-4f) continue;
     vec4 c{c0.x + (c1.x - c0.x) * t, c0.y + (c1.y - c0.y) * t, c0.z + (c1.z - c0.z) * t, 1};
