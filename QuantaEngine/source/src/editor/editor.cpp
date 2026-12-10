@@ -262,7 +262,8 @@ static void drawResDialog() {
   bool keep = true;
   if (ImGui::BeginPopupModal((s_rd.title + "###resdlg").c_str(), &keep)) {
     ImGui::TextDisabled("Путь:"); ImGui::SameLine(); ImGui::TextUnformatted(s_rd.dir.c_str());
-    ImGui::SameLine(ImGui::GetContentRegionAvail().x - 24 * ui::scale());
+    // SameLine только когда кнопка «Наверх» есть: иначе список файлов вставал в ту же строку и сжимался в узкую полоску
+    if (s_rd.dir != "res://") ImGui::SameLine(ImGui::GetContentRegionAvail().x - 24 * ui::scale());
     if (s_rd.dir != "res://" && toolButton("up", "ArrowDown", "Наверх")) { std::string d = s_rd.dir.substr(0, s_rd.dir.size() - 1); s_rd.dir = d.substr(0, d.rfind('/') + 1); if (s_rd.dir.size() < 6) s_rd.dir = "res://"; }
     ImGui::BeginChild("files", {0, -ImGui::GetFrameHeightWithSpacing() * 2.2f}, ImGuiChildFlags_Borders);
     for (auto& e : fs::list(project::abs(s_rd.dir))) {

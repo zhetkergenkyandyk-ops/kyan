@@ -11,8 +11,8 @@ bool hidden = false;
 static bool s_locked = false, s_fs = false;
 static int s_wx = 100, s_wy = 100, s_ww = 1280, s_wh = 720;
 
-static void onKey(GLFWwindow*, int k, int, int action, int) { if (k >= 0 && k < 512) { if (action == GLFW_PRESS) in.key[k] = true; else if (action == GLFW_RELEASE) in.key[k] = false; } }
-static void onMb(GLFWwindow*, int b, int action, int) { if (b >= 0 && b < 8) in.mb[b] = action == GLFW_PRESS; }
+static void onKey(GLFWwindow*, int k, int, int action, int) { if (k >= 0 && k < 512) { if (action == GLFW_PRESS) in.key[k] = in.hit[k] = true; else if (action == GLFW_RELEASE) in.key[k] = false; } }
+static void onMb(GLFWwindow*, int b, int action, int) { if (b >= 0 && b < 8) { in.mb[b] = action == GLFW_PRESS; if (in.mb[b]) in.mhit[b] = true; } }
 static void onScroll(GLFWwindow*, double, double y) { in.wheel += y; }
 static void onChar(GLFWwindow*, unsigned c) { if (in.ntyped < 32) in.typed[in.ntyped++] = c; }
 static void onSize(GLFWwindow*, int w, int h) { width = w; height = h; }
@@ -39,6 +39,7 @@ void poll() {
   for (int i = 0; i < 8; i++) in.prevMb[i] = in.mb[i];
   for (int i = 0; i < 16; i++) in.prevPb[i] = in.pb[i];
   in.wheel = 0; in.ntyped = 0;
+  for (bool& h : in.hit) h = false; for (bool& h : in.mhit) h = false;
   glfwPollEvents();
   double x, y; glfwGetCursorPos(win, &x, &y); in.dx = x - in.mx; in.dy = y - in.my; in.mx = x; in.my = y;
   in.pad = false;

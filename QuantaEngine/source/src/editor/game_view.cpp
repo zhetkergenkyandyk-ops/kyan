@@ -47,7 +47,7 @@ void gameWorkspace(VkCommandBuffer c) {
   if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && !app::cursorLocked() && ImGui::IsMouseClicked(0) && !hovered) s_focused = false;
   // пока игра в фокусе, клавиатура не управляет интерфейсом редактора
   if (s_focused) io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard; else io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-  game::Runtime::FrameIn fi; fi.pos = pos; fi.size = sz; fi.focused = s_focused && !io.WantTextInput; fi.hovered = hovered || app::cursorLocked(); fi.dt = S.dt;
+  game::Runtime::FrameIn fi; fi.pos = pos; fi.size = sz; fi.focused = s_focused && !io.WantTextInput && !ImGui::GetTopMostPopupModal();   // открыт диалог — мышь и клавиатура у редактора fi.hovered = hovered || app::cursorLocked(); fi.dt = S.dt;
   R->update(fi);
   if (!S.game) return;   // игра могла завершиться (get_tree():quit())
   rnd::resize(S.gameView, (int)sz.x, (int)sz.y);

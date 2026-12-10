@@ -50,7 +50,10 @@ struct Runtime {
   lua_State* L = nullptr;
   phys::World world;
   // ввод (состояние для игры)
-  bool key[1024] = {}, prevKey[1024] = {}; vec2 mouse, motion; float wheel = 0; int mouseMode = 0;   // 0 видимый, 1 скрытый, 2 захвачен
+  bool key[1024] = {}, prevKey[1024] = {};
+  // «только что нажато/отпущено» для _physics_process: копится между шагами физики, чтобы нажатие
+  // не срабатывало по нескольку раз за кадр (несколько шагов) и не терялось (кадр без шага физики)
+  bool physJustP[1024] = {}, physJustR[1024] = {}; vec2 mouse, motion; float wheel = 0; int mouseMode = 0;   // 0 видимый, 1 скрытый, 2 захвачен
   float axis[8] = {}; std::vector<InputEvent> events;
   bool focused = false;
   // время

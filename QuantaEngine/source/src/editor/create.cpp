@@ -29,6 +29,7 @@ static const char* kControllerLua =
   "function _ready()\n"
   "  add_to_group(\"игрок\")\n"
   "  head = get_node(\"Голова\")\n"
+  "  pitch = head.rotation.x\n"
   "  cam = get_node(\"Голова/Камера\")\n"
   "  hint = get_node_or_null(\"Интерфейс/Подсказка\")\n"
   "  Input.mouse_mode = Input.MOUSE_MODE_CAPTURED\n"
@@ -203,7 +204,7 @@ static std::unique_ptr<Node> build(const std::string& id) {
     auto a = makeNode("Area3D", "Зона"); a->add(shapeBox({2, 2, 2})); return a; }
   if (id == "player") {
     auto p = makeNode("CharacterBody3D", "Игрок"); p->script = ensureScript("res://player_controller.lua", kControllerLua); p->groups = {"игрок"};
-    auto body = mesh("Тело", 3, {.25f, .55f, .95f, 1}, .45f); body->set("radius", Var::Float(.4f)); body->set("height", Var::Float(1.8f));
+    auto body = mesh("Тело", 3, {.25f, .55f, .95f, 1}, .45f); body->set("radius", Var::Float(.4f)); body->set("height", Var::Float(1.8f)); body->set("cast_shadow", Var::Bool(false));
     auto head = makeNode("Node3D", "Голова"); head->set("position", Var::Vec3({0, .65f, 0}));
     auto cam = makeNode("Camera3D", "Камера"); cam->set("current", Var::Bool(true)); cam->set("fov", Var::Float(75)); cam->set("near", Var::Float(.05f));
     head->add(std::move(cam));

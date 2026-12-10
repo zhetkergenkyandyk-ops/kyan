@@ -196,7 +196,7 @@ bool Runtime::actionPressed(const std::string& a, float* strength) const {
 }
 bool Runtime::actionJust(const std::string& a, bool pressed) const {
   for (auto& ac : cfg.actions) if (ac.first == a) for (auto& k : ac.second) { int c = keyCode(k); if (c < 0 || c >= 1024) continue;
-      if (pressed ? (key[c] && !prevKey[c]) : (!key[c] && prevKey[c])) return true; }
+      if (inPhysics ? (pressed ? physJustP[c] : physJustR[c]) : pressed ? (key[c] && !prevKey[c]) : (!key[c] && prevKey[c])) return true; }
   return false;
 }
 Node* Runtime::currentCamera() { return frame.camera; }
@@ -253,8 +253,9 @@ void Runtime::update(const FrameIn& f) {
   // ввод: только когда окно игры в фокусе
   bool act = focused;
   if (embedded && act && weLocked && app::in.pressed(GLFW_KEY_ESCAPE)) { app::setCursorLocked(false); weLocked = false; escReleased = true; }
-  for (int k = 0; k < 512; k++) key[k] = act && app::in.key[k];
-  for (int b = 0; b < 8; b++) key[600 + b] = act && app::in.mb[b] && (f.hovered || weLocked);
+  // короткое нажатие (нажали и отпустили за один кадр) считается нажатым на этот кадр
+  for (int k = 0; k < 512; k++) key[k] = act && (app::in.key[k] || app::in.hit[k]);
+  for (int b = 0; b < 8; b++) key[600 + b] = act && (app::in.mb[b] || app::in.mhit[b]) && (f.hovered || weLocked);
   for (int b = 0; b < 15; b++) key[700 + b] = act && app::in.pad && app::in.pb[b];
   float ax[6] = {app::in.lx, app::in.ly, app::in.rx, app::in.ry, app::in.lt, app::in.rt};
   for (int i = 0; i < 6; i++) axis[i] = act && app::in.pad ? ax[i] : 0;
@@ -268,6 +269,7 @@ void Runtime::update(const FrameIn& f) {
   if (wantLock && !weLocked && !escReleased) { app::setCursorLocked(true); weLocked = true; }
   if ((!wantLock || !act) && weLocked) { app::setCursorLocked(false); weLocked = false; }
   if (!weLocked && mouseMode == 2) motion = {0, 0};
+  for (int k = 0; k < 1024; k++) if (key[k] != prevKey[k]) { if (key[k]) physJustP[k] = true; else physJustR[k] = true; }
   for (int k = 0; k < 1024; k++) if (key[k] != prevKey[k] && (k < 512 || (k >= 600 && k < 608))) { InputEvent e; e.type = k < 512 ? 0 : 1; e.code = k; e.pressed = key[k]; e.pos = mouse; events.push_back(e); }
   if (motion.x != 0 || motion.y != 0) { InputEvent e; e.type = 2; e.pos = mouse; e.rel = motion; events.push_back(e); }
   if (wheel != 0) { InputEvent e; e.type = 3; e.code = wheel > 0 ? 1 : -1; e.pressed = true; e.pos = mouse; events.push_back(e); }
@@ -283,7 +285,8 @@ void Runtime::update(const FrameIn& f) {
       auto t0 = std::chrono::steady_clock::now();
       auto ids = snapshot(); each(ids, [&](Node* n) { if (!noPhysics.count(n->id)) lapi::callDt(this, n, "_physics_process", h); });
       auto t1 = std::chrono::steady_clock::now();
-      inPhysics = false; world.sync(scene.get()); world.step(h); physFrames++;
+      inPhysics = false; memset(physJustP, 0, sizeof physJustP); memset(physJustR, 0, sizeof physJustR);
+      world.sync(scene.get()); world.step(h); physFrames++;
       scene->walk([&](Node* q) { if (q->type == "RayCast3D" && !q->freed) updateRay(q); });
       auto t2 = std::chrono::steady_clock::now();
       tS += std::chrono::duration<double, std::milli>(t1 - t0).count(); tP += std::chrono::duration<double, std::milli>(t2 - t1).count();

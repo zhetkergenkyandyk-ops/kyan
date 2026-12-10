@@ -8,14 +8,15 @@ namespace app {
 struct Input {
   bool key[512] = {}, prevKey[512] = {};
   bool mb[8] = {}, prevMb[8] = {};
+  bool hit[512] = {}, mhit[8] = {};   // нажатия за кадр: короткое нажатие (отпущено в том же кадре) не теряется
   double mx = 0, my = 0, dx = 0, dy = 0, wheel = 0;
   // геймпад
   bool pad = false; float lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0; bool pb[16] = {}, prevPb[16] = {};
   unsigned typed[32]; int ntyped = 0;
   bool down(int k) const { return k >= 0 && k < 512 && key[k]; }
-  bool pressed(int k) const { return k >= 0 && k < 512 && key[k] && !prevKey[k]; }
+  bool pressed(int k) const { return k >= 0 && k < 512 && ((key[k] && !prevKey[k]) || hit[k]); }
   bool mdown(int b) const { return mb[b]; }
-  bool mpressed(int b) const { return mb[b] && !prevMb[b]; }
+  bool mpressed(int b) const { return (mb[b] && !prevMb[b]) || mhit[b]; }
   bool ppressed(int b) const { return pb[b] && !prevPb[b]; }
 };
 extern Input in;
