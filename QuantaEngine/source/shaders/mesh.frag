@@ -4,7 +4,7 @@
 #include "pc_mesh.glsl"
 layout(location = 0) in vec3 vWP; layout(location = 1) in vec3 vN; layout(location = 2) in vec2 vUV; layout(location = 3) in vec4 vCol;
 layout(location = 4) in vec4 vCur; layout(location = 5) in vec4 vPrev; layout(location = 6) in vec3 vLP; layout(location = 7) in vec3 vLN;
-layout(location = 8) flat in uint vI;
+layout(location = 8) flat in uint vI; layout(location = 9) flat in uint vK;
 #if defined(FORWARD)
 // прозрачные (стекло, вода): прямое освещение поверх готовой картинки; фон для преломления — копия HDR (a — линейная глубина)
 layout(location = 0) out vec4 oCol;
@@ -131,12 +131,14 @@ void main() {
   float ao = mix(1.0, orm.r, rmac.w);
   // геометрическое сглаживание бликов (меньше мерцания на мелких деталях)
   vec3 dn = fwidth(N); rough = max(rough, min(sqrt(dot(dn, dn)) * 0.35, 0.6));
+  bool dbgC = int(uMisc.w + 0.5) == 7;   // отладка «Кластеры»: у каждого кластера свой цвет, обычные сетки — серые
+  if (dbgC) { float h = fract(float(vK) * 0.618034); a.rgb = vK == 0u ? vec3(0.3) : clamp(abs(fract(h + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0) * 0.7 + 0.22; }
   o0 = vec4(a.rgb, ao);
   o1 = vec4(encodeN(N), rough, metal);
   vec2 c = vCur.xy / vCur.w, pr = vPrev.xy / vPrev.w; o2 = (c - pr) * 0.5;
   vec3 em = (tx.w != 0u ? samp(tx.w).rgb : vec3(1)) * em4.rgb;
   float fl = (gFlags & 2) != 0 ? 1.0 : (gFlags & 64) != 0 ? 0.25 : 0.0;   // 1 — без освещения, ¼ — листва (свет просвечивает)
   if (fl > 0.5) em = a.rgb;   // без освещения: цвет как есть
-  o3 = vec4(em, fl);
+  o3 = dbgC ? vec4(0.0) : vec4(em, fl);
 #endif
 }

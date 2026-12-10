@@ -5,7 +5,7 @@ layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aN; layout(locat
 layout(location = 3) in uvec4 aJ; layout(location = 4) in vec4 aW; layout(location = 5) in vec4 aC;
 layout(location = 0) out vec3 vWP; layout(location = 1) out vec3 vN; layout(location = 2) out vec2 vUV; layout(location = 3) out vec4 vCol;
 layout(location = 4) out vec4 vCur; layout(location = 5) out vec4 vPrev; layout(location = 6) out vec3 vLP; layout(location = 7) out vec3 vLN;
-layout(location = 8) flat out uint vI;
+layout(location = 8) flat out uint vI; layout(location = 9) flat out uint vK;   // vK — код кластера (отладка «Кластеры»), 0 — обычная сетка
 layout(std430, set = 1, binding = 29) readonly buffer Bones { mat4 bones[]; };   // скелеты: кадр, затем прошлый кадр
 // ветер: порывы бегут волной по направлению ветра, сверху — мелкая дрожь; w — вес вершины (0 у корня), amp — размах (м)
 vec3 windAt(vec3 p, float w, float amp, float t) {
@@ -19,7 +19,7 @@ vec3 windAt(vec3 p, float w, float amp, float t) {
   return vec3(d.x, -0.35 * dot(d, d) / max(amp, 0.02), d.y);   // кончик чуть опускается при наклоне
 }
 void main() {
-  uint id = remap[gl_InstanceIndex]; vI = id;
+  uint r = remap[gl_InstanceIndex], id = r & 0xFFFFFFu; vI = id; vK = r >> 24;   // объектов в кадре — меньше 2^24
   mat4 M = inst[id].M;
   // скелетная анимация (до 4 костей на вершину); прошлое положение — по костям прошлого кадра (для векторов движения)
   vec3 pos = aPos, nrm = aN, ppos = aPos; uint bw = uint(inst[id].flags.w);

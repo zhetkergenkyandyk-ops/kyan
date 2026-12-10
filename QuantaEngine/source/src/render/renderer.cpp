@@ -749,8 +749,11 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
         int pipe = d.mat.doubleSided ? 1 : 0;
         if (cluR.empty() || cluR.back().buf != d.buf || cluR.back().iOff != d.iOff || cluR.back().vOff != d.vOff || cluR.back().pipe != pipe) cluR.push_back({d.buf, d.vOff, d.iOff, pipe, (uint32_t)cluC.size(), 0});
         bool moved = std::memcmp(&d.M, &d.prevM, sizeof(mat4)) != 0; float scp = moved ? clu::maxScale(d.prevM) : 0.f;
+        const uint32_t mh = (uint32_t)((uintptr_t)d.clu >> 4) * 40503u;
         for (const clu::Hit& h : cluHits) { const clu::Cluster& C = d.clu->cl[h.id]; CluCand g; g.s = vec4(h.c, h.r);
-          g.sp = moved ? vec4(xformPoint(d.prevM, C.c), C.r * scp) : g.s; g.d[0] = C.first; g.d[1] = C.count; g.d[2] = i; g.d[3] = 0; cluC.push_back(g); s_stats.cluCandTris += (int)(C.count / 3); }
+          uint32_t code = 1 + (((uint32_t)h.id * 2654435761u ^ mh) >> 8) % 255;   // цвет в режиме «Кластеры» (постоянный у кластера)
+          g.sp = moved ? vec4(xformPoint(d.prevM, C.c), C.r * scp) : g.s; g.d[0] = C.first; g.d[1] = C.count; g.d[2] = (uint32_t)cluC.size(); g.d[3] = i | code << 24;
+          cluC.push_back(g); s_stats.cluCandTris += (int)(C.count / 3); }
         cluR.back().n = (uint32_t)cluC.size() - cluR.back().start;
       }
       const size_t cap = (size_t)65535 * 64;   // предел числа групп одного запуска
@@ -759,8 +762,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       s_stats.cluCand = (int)cluC.size(); s_stats.tris += s_stats.cluCandTris;
     }
     if (!cluC.empty()) {
-      gpu::Slice is = gpu::scratch(std::max<size_t>(nd, 1) * 4, 256); for (size_t k = 0; k < nd; k++) ((uint32_t*)is.ptr)[k] = (uint32_t)k;   // экземпляр = номер объекта
-      cluIdD.buf = is.buf; cluIdD.off = is.off; cluIdD.range = std::max<size_t>(nd, 1) * 4;
+      gpu::Slice is = gpu::scratch(cluC.size() * 4, 256); for (size_t k = 0; k < cluC.size(); k++) ((uint32_t*)is.ptr)[k] = cluC[k].d[3];   // экземпляр = номер кластера → объект и код
+      cluIdD.buf = is.buf; cluIdD.off = is.off; cluIdD.range = cluC.size() * 4;
       cluGPU = s_cluGPU && pCluCull;
     }
     s_stats.cluGPU = cluGPU;

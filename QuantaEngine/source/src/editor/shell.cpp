@@ -179,8 +179,8 @@ void toolbarRow() {
     if (tbButton("timp", "Load", "Импортировать модели и текстуры…")) { auto r = pickExternalFile("Импорт в проект", "*.glb *.gltf *.png *.jpg *.jpeg *.tga *.bmp *.wav *.mp3 *.flac *.lua *.tscn"); if (!r.empty()) importExternal({r}, S.fsDir); }
     tbSep();
     // переключатели вида
-    const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Освещение", "AO", "Непрямой свет", "Виртуальные тени"};
-    ImGui::SetNextItemWidth(130 * s); ImGui::Combo("##dmode", &S.debugMode, dm, 7); ui::tooltip("Режим отображения вьюпорта"); ImGui::SameLine(0, 4 * s);
+    const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Освещение", "AO", "Непрямой свет", "Виртуальные тени", "Кластеры"};
+    ImGui::SetNextItemWidth(130 * s); ImGui::Combo("##dmode", &S.debugMode, dm, 8); ui::tooltip("Режим отображения вьюпорта"); ImGui::SameLine(0, 4 * s);
     if (tbButton("tgrid", "Grid", "Сетка", S.showGrid)) S.showGrid = !S.showGrid;
     if (tbButton("tgiz", "Visible", "Значки и формы", S.showGizmos)) S.showGizmos = !S.showGizmos;
     if (tbButton("tstat", "Ruler", "Статистика кадра", S.showStats)) S.showStats = !S.showStats;
@@ -518,16 +518,19 @@ void renderPanel() {
     lbl("Масштаб рендера"); if (ImGui::Combo("##vsc", &cur, rs, 5)) S.viewScale = rv[cur];
     ui::tooltip("Вьюпорт считает 3D в меньшем разрешении, а TAA восстанавливает полное — быстрее на слабой видеокарте"); }
   { const char* qn[] = {"Низкое", "Среднее", "Высокое (как в сцене)", "Ультра"}; lbl("Качество"); ImGui::Combo("##vq", &S.viewQuality, qn, 4);
-    ui::tooltip("Низкое — без SSAO, отражений, непрямого света, тумана-лучей и облаков; среднее — без экранного непрямого света, мягких и виртуальных теней;\nвысокое — как настроено в «Окружении», с виртуальными тенями солнца; ультра — карта теней 4096, виртуальные тени детальнее, вдвое больше шагов отражений"); }
-  const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)"};
-  for (int i = 0; i < 7; i++) { if (ImGui::RadioButton(dm[i], S.debugMode == i)) S.debugMode = i; if (i % 2 == 0 && i < 6) ImGui::SameLine(170 * s); }
+    ui::tooltip("Низкое — без SSAO, отражений, непрямого света, тумана-лучей и облаков; среднее — без экранного непрямого света, мягких и виртуальных теней;\nвысокое — как настроено в «Окружении», с виртуальными тенями солнца; ультра — карта теней 4096, виртуальные тени детальнее, вдвое больше шагов отражений.\nКластерная геометрия упрощается так, чтобы ошибка на экране была не больше 3 пикселей (низкое), 2 (среднее), 1 (высокое и ультра)"); }
+  const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)", "Кластеры (цвета)"};
+  for (int i = 0; i < 8; i++) { if (ImGui::RadioButton(dm[i], S.debugMode == i)) S.debugMode = i; if (i % 2 == 0) ImGui::SameLine(170 * s); }
   ImGui::Checkbox("Сетка", &S.showGrid); ImGui::SameLine(170 * s); ImGui::Checkbox("Значки и формы", &S.showGizmos);
   ImGui::Checkbox("Статистика кадра", &S.showStats);
+  { static bool cg = true; if (ImGui::Checkbox("Проверка кластеров видеокартой", &cg)) rnd::setClusterGPU(cg);
+    ui::tooltip("Кластерная геометрия (скалы, крупные модели): кластеры, закрытые другими, отбрасывает видеокарта — по глубине прошлого кадра,\nзатем отброшенные перепроверяются по глубине этого. Выключите для сравнения: рисуются все кластеры, выбранные по детализации"); }
   ImGui::Spacing();
   sectionHeader("Устройство", "Tools");
   ImGui::TextWrapped("%s", gpu::deviceName.c_str());
   ImGui::Text("Vulkan 1.3, bindless, отложенный рендер"); ImGui::Text("Трассировка лучей: %s", gpu::rtSupported ? "доступна" : "нет");
-  ImGui::TextDisabled("Конвейер: G-буфер → каскадные тени (PCSS) → свет → SSAO → SSR → небо → TAA → свечение → тонмаппинг.");
+  ImGui::Text("Проверка кластеров: %s", gpu::multiDraw ? "на видеокарте (косвенные команды)" : "нет (нет multiDrawIndirect) — рисуются все выбранные");
+  ImGui::TextWrapped("Конвейер: кластеры и G-буфер → иерархическая глубина → виртуальные и каскадные тени → свет и объёмный GI → SSAO → SSR → небо и облака → TAA → свечение → тонмаппинг.");
 }
 
 // ---------------- Поиск по проекту ----------------

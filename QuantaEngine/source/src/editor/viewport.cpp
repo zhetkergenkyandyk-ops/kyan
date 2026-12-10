@@ -243,8 +243,8 @@ static void toolbar(SceneTab* t) {
     if (ImGui::MenuItem("Сбросить камеру")) c = Cam();
     ImGui::Separator();
     ImGui::MenuItem("Сетка", nullptr, &S.showGrid); ImGui::MenuItem("Значки и формы", nullptr, &S.showGizmos); ImGui::MenuItem("Статистика кадра", nullptr, &S.showStats);
-    if (ImGui::BeginMenu("Режим отображения")) { const char* m[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)"};
-      for (int i = 0; i < 7; i++) if (ImGui::MenuItem(m[i], nullptr, S.debugMode == i)) S.debugMode = i; ImGui::EndMenu(); }
+    if (ImGui::BeginMenu("Режим отображения")) { const char* m[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)", "Кластеры (цвета)"};
+      for (int i = 0; i < 8; i++) if (ImGui::MenuItem(m[i], nullptr, S.debugMode == i)) S.debugMode = i; ImGui::EndMenu(); }
     ImGui::Separator(); ImGui::SetNextItemWidth(140 * s); ImGui::SliderFloat("Поле зрения", &c.fov, 20, 120, "%.0f°");
     ImGui::SetNextItemWidth(140 * s); ImGui::SliderFloat("Скорость полёта", &S.flySpeed, .2f, 100, "%.1f м/с", ImGuiSliderFlags_Logarithmic);
     ImGui::EndPopup();
@@ -520,6 +520,8 @@ static void emptyScenePanel(ImVec2 pos, ImVec2 av) {
   if (ImGui::Button("Открыть сцену…")) resDialog(false, "Открыть сцену", ".tscn", "", [](const std::string& p) { openScene(p); });
   ImGui::SameLine(); if (ImGui::Button("Витрина графики")) starterScene(4);
   ui::tooltip("Готовая сцена, где видны все эффекты рендера: лучи солнца в дымке, тени ламп, отражения, металлы, свечение");
+  ImGui::SameLine(); if (ImGui::Button("Витрина природы")) starterScene(5);
+  ui::tooltip("Скалы из миллионов треугольников (кластерная геометрия), трава и лес на ветру, люди с анимацией, объёмный непрямой свет и виртуальные тени.\nПервое открытие — несколько секунд: строятся кластеры скал");
   int k = 0; for (auto& rs : S.recentScenes) { if (k++ >= 4) break; ImGui::SameLine(); ImGui::PushID(k);
     if (ImGui::SmallButton(fs::stem(rs).c_str())) { std::string x = rs; openScene(x); ImGui::PopID(); break; } ui::tooltip(rs.c_str()); ImGui::PopID(); }
 }

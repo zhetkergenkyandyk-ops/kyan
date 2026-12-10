@@ -235,6 +235,10 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
     auto l = makeNode("OmniLight3D", "Свет"); l->set("position", Var::Vec3({0, 1.55f, 0})); l->set("light_color", Var::Color({1, .78f, .5f, 1})); l->set("light_energy", Var::Float(2.2f)); l->set("omni_range", Var::Float(7));
     l->set("shadow_enabled", Var::Bool(true));
     b->add(std::move(pole)); b->add(std::move(shade)); b->add(std::move(s)); b->add(std::move(l)); return b; }
+  if (id == "humanoid") return makeNode("Humanoid3D", "Человек");
+  if (id == "grass") { auto g = makeNode("Grass3D", "Трава"); g->set("size", Var::Vec2(12, 12)); return g; }
+  if (id == "tree") return makeNode("Tree3D", "Дерево");
+  if (id == "forest") { auto f = makeNode("Tree3D", "Лес"); f->set("count", Var::Int(60)); f->set("area_radius", Var::Float(25)); return f; }
   if (id == "sun") { auto l = makeNode("DirectionalLight3D", "Солнце"); l->set("rotation", Var::Vec3({-50 * PI / 180, -30 * PI / 180, 0})); return l; }
   if (id == "omni") { auto l = makeNode("OmniLight3D", "Лампочка"); l->set("omni_range", Var::Float(6)); l->set("shadow_enabled", Var::Bool(true)); return l; }
   if (id == "spot") { auto l = makeNode("SpotLight3D", "Прожектор"); l->set("rotation", Var::Vec3({-PI / 2, 0, 0})); l->set("spot_range", Var::Float(8)); l->set("shadow_enabled", Var::Bool(true)); return l; }
@@ -254,10 +258,12 @@ const std::vector<QuickItem>& quickItems() {
   static const std::vector<QuickItem> v = {
     {"cube", "PrimCube", "Куб", "Фигуры"}, {"sphere", "PrimSphere", "Сфера", "Фигуры"}, {"capsule", "PrimCapsule", "Капсула", "Фигуры"},
     {"cylinder", "PrimCylinder", "Цилиндр", "Фигуры"}, {"plane", "PrimPlane", "Плоскость", "Фигуры"}, {"torus", "PrimTorus", "Тор", "Фигуры"},
-    {"prism", "PrimPrism", "Призма", "Фигуры"}, {"glass", "PrimCube", "Стекло", "Фигуры"}, {"water", "PrimPlane", "Вода", "Фигуры"}, {"rock", "PrimRock", "Скала (детальная)", "Фигуры"},
+    {"prism", "PrimPrism", "Призма", "Фигуры"}, {"glass", "PrimCube", "Стекло", "Фигуры"}, {"water", "PrimPlane", "Вода", "Фигуры"},
     {"crate", "RigidBody3D", "Ящик (можно взять)", "Физика"}, {"ball", "PrimSphere", "Мяч (можно взять)", "Физика"},
     {"floor", "StaticBody3D", "Пол", "Физика"}, {"wall", "StaticBody3D", "Стена", "Физика"}, {"area", "Area3D", "Зона-триггер", "Физика"},
     {"player", "CharacterBody3D", "Игрок (управление + E)", "Игровые"}, {"lamp_switch", "Interact", "Лампа с выключателем", "Игровые"},
+    {"humanoid", "Humanoid3D", "Человек (анимации)", "Игровые"},
+    {"grass", "Grass3D", "Трава", "Природа"}, {"tree", "Tree3D", "Дерево", "Природа"}, {"forest", "Tree3D", "Лес", "Природа"}, {"rock", "PrimRock", "Скала (детальная)", "Природа"},
     {"sun", "DirectionalLight3D", "Солнце", "Свет и мир"}, {"omni", "OmniLight3D", "Лампочка", "Свет и мир"}, {"spot", "SpotLight3D", "Прожектор", "Свет и мир"},
     {"env", "WorldEnvironment", "Окружение (небо)", "Свет и мир"},
     {"camera", "Camera3D", "Камера из текущего вида", "Прочее"}, {"empty", "Node3D", "Пустой объект", "Прочее"}, {"particles", "CPUParticles3D", "Частицы", "Прочее"},
@@ -361,6 +367,48 @@ void starterScene(int kind) {
     root->add(std::move(c));
     t->cam = Cam(); t->cam.pivot = vec3(0, 1.4f, -2); t->cam.dist = 9.5f; t->cam.yaw = .0f; t->cam.pitch = -.12f; t->camInit = true; select(root);
     changed("Стартовая сцена: витрина графики"); showToast("Витрина графики: лучи солнца, тени ламп, металлы и отражения"); return;
+  }
+  if (kind == 5) {   // витрина природы: скалы из кластеров (миллионы треугольников), трава и лес на ветру, люди; объёмный GI, виртуальные тени
+    auto r = makeNode("Node3D", "Природа"); t->root = std::move(r); Node* root = t->root.get(); root->editorExpanded = true;
+    auto e = makeNode("WorldEnvironment", "Окружение"); e->set("sky_type", Var::Int(1)); e->set("turbidity", Var::Float(2.2f)); e->set("tonemap_mode", Var::Int(5));
+    e->set("ssil_enabled", Var::Bool(true)); e->set("gi_method", Var::Int(1)); e->set("gi_distance", Var::Float(60));
+    e->set("clouds_enabled", Var::Bool(true)); e->set("clouds_coverage", Var::Float(.42f));
+    e->set("volumetric_fog_enabled", Var::Bool(true)); e->set("volumetric_fog_density", Var::Float(.004f)); e->set("volumetric_fog_length", Var::Float(80));
+    e->set("contact_shadows", Var::Bool(true)); e->set("wind_strength", Var::Float(1.2f)); e->set("wind_speed", Var::Float(1));
+    root->add(std::move(e));
+    auto sun = makeNode("DirectionalLight3D", "Солнце"); sun->set("rotation", Var::Vec3({-30 * PI / 180, 145 * PI / 180, 0})); sun->set("light_color", Var::Color({1, .9f, .76f, 1}));
+    sun->set("light_energy", Var::Float(1.4f)); sun->set("directional_shadow_max_distance", Var::Float(160)); root->add(std::move(sun));
+    { auto g = mesh("Земля", 1, {.25f, .29f, .18f, 1}, .95f); g->set("size", Var::Vec3({240, .2f, 240})); g->set("position", Var::Vec3({0, -.1f, 0})); root->add(std::move(g)); }
+    { auto g = makeNode("Grass3D", "Луг"); g->set("size", Var::Vec2(40, 34)); g->set("position", Var::Vec3({0, 0, -6})); g->set("flowers", Var::Float(.03f)); root->add(std::move(g)); }
+    // скалы: три варианта сетки (одинаковые параметры — одна сетка в памяти), разнообразие — поворотом и масштабом
+    auto rocks = makeNode("Node3D", "Скалы"); rocks->editorExpanded = false; uint32_t rs = 12345u;
+    auto rnd01 = [&]() { rs = rs * 1664525u + 1013904223u; return (rs >> 8) * (1.f / 16777216.f); };
+    for (int i = 0; i < 26; i++) {
+      float a = rnd01() * 2 * PI, d = 7 + rnd01() * 22, sc = .45f + rnd01() * rnd01() * 1.6f;
+      vec3 p{std::cos(a) * d, 0, -6 + std::sin(a) * d * .8f}; if (p.z > 3 && std::fabs(p.x) < 6) p.x += p.x < 0 ? -6 : 6;   // не перед камерой
+      auto m = mesh("Камень", 10, {.5f, .48f, .44f, 1}, .9f); m->set("size", Var::Vec3({2.6f, 1.7f, 2.2f})); m->set("rock_seed", Var::Int(11 + (i % 3) * 12));
+      m->set("vertex_color_use_as_albedo", Var::Bool(true)); m->set("uv1_triplanar", Var::Bool(true));
+      m->set("position", Var::Vec3({p.x, -.35f * sc, p.z})); m->set("rotation", Var::Vec3({(rnd01() - .5f) * .3f, rnd01() * 2 * PI, (rnd01() - .5f) * .3f})); m->set("scale", Var::Vec3({sc, sc, sc}));
+      rocks->add(std::move(m)); }
+    { auto m = mesh("Утёс", 10, {.55f, .52f, .47f, 1}, .9f); m->set("size", Var::Vec3({26, 13, 16})); m->set("rock_detail", Var::Int(8)); m->set("rock_seed", Var::Int(7));
+      m->set("rock_roughness", Var::Float(1.25f)); m->set("vertex_color_use_as_albedo", Var::Bool(true)); m->set("uv1_triplanar", Var::Bool(true));
+      m->set("position", Var::Vec3({-6, 2.5f, -38})); m->set("rotation", Var::Vec3({0, .4f, 0})); rocks->add(std::move(m)); }
+    root->add(std::move(rocks));
+    // лес позади и отдельные деревья ближе
+    { auto f = makeNode("Tree3D", "Лес"); f->set("count", Var::Int(90)); f->set("area_radius", Var::Float(32)); f->set("position", Var::Vec3({30, 0, -70})); root->add(std::move(f)); }
+    { auto f = makeNode("Tree3D", "Ельник"); f->set("tree_type", Var::Int(1)); f->set("count", Var::Int(50)); f->set("area_radius", Var::Float(30)); f->set("height", Var::Float(11)); f->set("position", Var::Vec3({-55, 0, -50})); root->add(std::move(f)); }
+    const struct { int type; float x, z, h; } tr[3] = {{2, -9, -4, 8}, {0, 10, -9, 7.5f}, {1, -15, -15, 10}};
+    for (auto& q : tr) { auto f = makeNode("Tree3D", q.type == 2 ? "Берёза" : q.type == 1 ? "Ель" : "Дерево"); f->set("tree_type", Var::Int(q.type)); f->set("height", Var::Float(q.h));
+      f->set("seed", Var::Int(3 + (int)std::fabs(q.x * 7 + q.z))); f->set("position", Var::Vec3({q.x, 0, q.z})); root->add(std::move(f)); }
+    // люди: машет рукой и танцует
+    { auto h = makeNode("Humanoid3D", "Человек"); h->set("animation", Var::Int(5)); h->set("position", Var::Vec3({-1.3f, 0, .6f})); h->set("rotation", Var::Vec3({0, .35f, 0})); root->add(std::move(h)); }
+    { auto h = makeNode("Humanoid3D", "Танцор"); h->set("animation", Var::Int(6)); h->set("shirt_color", Var::Color({.78f, .3f, .22f, 1})); h->set("position", Var::Vec3({1.4f, 0, -.2f}));
+      h->set("rotation", Var::Vec3({0, -.4f, 0})); root->add(std::move(h)); }
+    auto c = makeNode("Camera3D", "Камера"); c->set("current", Var::Bool(true)); c->set("position", Var::Vec3({0, 1.7f, 8.5f})); c->set("rotation", Var::Vec3({-.06f, 0, 0})); c->set("fov", Var::Float(62));
+    root->add(std::move(c));
+    t->cam = Cam(); t->cam.pivot = vec3(0, 1.2f, -3); t->cam.dist = 12.f; t->cam.yaw = .0f; t->cam.pitch = -.1f; t->camInit = true; select(root);
+    changed("Стартовая сцена: витрина природы");
+    showToast("Витрина природы: скалы из кластеров (вдали сами упрощаются), трава и лес на ветру, объёмный непрямой свет, виртуальные тени"); return;
   }
   auto r = makeNode("Node3D", kind == 2 ? "Сцена" : kind == 1 ? "Уровень" : "Мир"); t->root = std::move(r);
   Node* root = t->root.get(); root->editorExpanded = true;

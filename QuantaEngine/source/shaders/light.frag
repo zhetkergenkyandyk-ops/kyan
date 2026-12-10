@@ -67,6 +67,7 @@ void main() {
   vec3 alb = A.rgb; float matAO = A.a; vec3 N = decodeN(Nn.xy); float rough = Nn.z, metal = Nn.w;
   if (dbg == 1) { oCol = vec4(alb, 1); return; }
   if (dbg == 2) { oCol = vec4(N * 0.5 + 0.5, 1); return; }
+  if (dbg == 7) { oCol = vec4(alb * (0.25 + 0.75 * max(dot(N, V), 0.0)), 1); return; }   // кластеры: цвет и форма
   { float nvR = dot(N, V); if (nvR < 0.05) N = normalize(N + V * (0.05 - nvR)); }
   float ao = (uSSAO.w > 0.5 ? aoAt(vUV, vd) : 1.0);
   float a = max(rough * rough, 0.002);

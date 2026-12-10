@@ -17,6 +17,7 @@ std::vector<Issue> checkScene(Node* r) {
   auto add = [&](int lv, Node* n, std::string t, std::string fix = {}) { out.push_back({lv, n ? n->id : 0, std::move(t), std::move(fix)}); };
   int cams = 0, curCams = 0, envs = 0, suns = 0, lights = 0, emissive = 0, spatial = 0, shadowLamps = 0, blend = 0, total = 0;
   std::map<std::string, std::pair<bool, int>> scriptCache;   // путь → (есть, строка ошибки)
+  std::set<std::string> rockKinds; int bigRocks = 0;   // разные скалы — разные сетки в памяти
   r->walk([&](Node* n) {
     total++; if (n->fromInstance) return;
     const std::string& t = n->type;
@@ -30,7 +31,23 @@ std::vector<Issue> checkScene(Node* r) {
       vec4 e = n->c("emission"); if ((e.x + e.y + e.z) > 0 && n->f("emission_energy") > 0) emissive++;
       if (n->i("transparency") == 2) blend++;
       if (n->i("mesh") == 9 && n->s("mesh_file").empty()) add(1, n, "Модель не выбрана: объект невидим", "Укажите «Файл модели» (.glb / .gltf)");
+      if (n->i("mesh") == 10) {   // скала: кластерная геометрия
+        int dt = n->i("rock_detail"); vec3 sz = n->v3("size"); char k[160];
+        snprintf(k, sizeof k, "%.3f %.3f %.3f %d %d %.3f", sz.x, sz.y, sz.z, dt, n->i("rock_seed"), n->f("rock_roughness")); rockKinds.insert(k);
+        if (dt >= 8) bigRocks++;
+        if (dt >= 9) add(2, n, "Скала с детализацией 9: около 5 млн треугольников и ~250 МБ видеопамяти на вариант, построение — секунды", "Для большинства камней хватает 7; 8–9 — для крупных скал, к которым камера подходит вплотную");
+        if (n->i("transparency") == 2) add(2, n, "Прозрачная скала рисуется без кластеров — целиком, со всеми треугольниками", "Сделайте её непрозрачной или уменьшите «Детализацию»");
+      }
     }
+    if (t == "CPUParticles3D" && n->i("amount") > 100000)
+      add(2, n, std::to_string(n->i("amount")) + " частиц: они считаются на процессоре, кадр заметно замедлится", "Для облаков пыли и тумана лучше «Окружение» → объёмный туман; частицы — для искр, брызг, эффектов");
+    if (t == "Grass3D") {
+      vec4 sz = n->c("size"); double area = n->i("shape") == 1 ? 3.14159 * .25 * sz.x * sz.y : (double)sz.x * sz.y, blades = area * n->f("density");
+      if (blades > 2e7) add(2, n, "Поле травы на " + std::to_string((long long)(blades / 1e6)) + " млн травинок: вблизи рисуется всё поле до «Видна до»", "Уменьшите «Густоту» или «Видна до» — трава вдали всё равно редеет");
+      if (n->b("cast_shadow") && blades > 2e6) add(2, n, "Тени у большой травы дороги: каждая травинка рисуется ещё и в карты теней", "Выключите «Отбрасывает тень» — мелкая трава почти не отбрасывает заметной тени");
+    }
+    if (t == "Tree3D" && n->i("count") > 1500 && n->b("cast_shadow"))
+      add(2, n, "Лес из " + std::to_string(n->i("count")) + " деревьев с тенями: тени — заметная часть кадра", "Тени дальних деревьев берутся из упрощённых вариантов; если медленно — выключите тени у фоновых лесов");
     // файлы в свойствах (модели, текстуры, звуки)
     for (const PropDef* pd : classdb::props(t)) {
       if (pd->type != PT::File) continue; const std::string& f = n->s(pd->name);
@@ -75,6 +92,9 @@ std::vector<Issue> checkScene(Node* r) {
   }
   if (shadowLamps > 4) add(2, nullptr, std::to_string(shadowLamps) + " ламп с тенями: одновременно тени есть у 4 ближайших к камере — остальные светят без теней");
   if (blend > 200) add(2, nullptr, std::to_string(blend) + " прозрачных объектов: каждый рисуется отдельно — это дорого", "Используйте «Отсечение по альфе», где можно");
+  if (rockKinds.size() > 24) add(2, nullptr, std::to_string(rockKinds.size()) + " разных скал: каждая — своя сетка в видеопамяти (десятки МБ) и своё построение кластеров",
+    "Скалы с одинаковыми «Размером», «Детализацией», «Вариантом» и «Неровностью» делят одну сетку: повторяйте несколько вариантов, а разнообразие давайте поворотом и масштабом");
+  if (bigRocks > 12 && rockKinds.size() > 12) add(2, nullptr, std::to_string(bigRocks) + " скал с детализацией 8–9: много видеопамяти", "Вдали кластеры и так упрощают скалы — высокая детализация нужна лишь тем, к которым подходит камера");
   if (total > 20000) add(2, nullptr, std::to_string(total) + " объектов в сцене: сохранение и запуск станут медленными", "Разбейте уровень на подсцены");
   std::stable_sort(out.begin(), out.end(), [](const Issue& a, const Issue& b) { return a.level < b.level; });
   return out;
