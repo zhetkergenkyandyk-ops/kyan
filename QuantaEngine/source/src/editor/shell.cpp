@@ -179,8 +179,8 @@ void toolbarRow() {
     if (tbButton("timp", "Load", "Импортировать модели и текстуры…")) { auto r = pickExternalFile("Импорт в проект", "*.glb *.gltf *.png *.jpg *.jpeg *.tga *.bmp *.wav *.mp3 *.flac *.lua *.tscn"); if (!r.empty()) importExternal({r}, S.fsDir); }
     tbSep();
     // переключатели вида
-    const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Освещение", "AO", "Непрямой свет"};
-    ImGui::SetNextItemWidth(130 * s); ImGui::Combo("##dmode", &S.debugMode, dm, 6); ui::tooltip("Режим отображения вьюпорта"); ImGui::SameLine(0, 4 * s);
+    const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Освещение", "AO", "Непрямой свет", "Виртуальные тени"};
+    ImGui::SetNextItemWidth(130 * s); ImGui::Combo("##dmode", &S.debugMode, dm, 7); ui::tooltip("Режим отображения вьюпорта"); ImGui::SameLine(0, 4 * s);
     if (tbButton("tgrid", "Grid", "Сетка", S.showGrid)) S.showGrid = !S.showGrid;
     if (tbButton("tgiz", "Visible", "Значки и формы", S.showGizmos)) S.showGizmos = !S.showGizmos;
     if (tbButton("tstat", "Ruler", "Статистика кадра", S.showStats)) S.showStats = !S.showStats;
@@ -387,6 +387,8 @@ void profilerPanel() {
     row("Кадров в секунду", "%.0f", 1 / std::max(S.dt, 1e-4f)); row("Время кадра (ЦП)", "%.2f мс", S.dt * 1000); row("Время GPU", "%.2f мс", gpu::gpuMs());
     row("Вызовов отрисовки", "%.0f", st.draws); row("Видимых объектов", "%.0f", st.objects); row("Скрыто другими (не рисуются)", "%.0f", st.occluded); row("Прозрачных", "%.0f", st.transparent); row("Теней (вызовов)", "%.0f", st.shadowDraws); row("Треугольников", "%.0f", st.tris);
     row("Каскадов теней перерисовано", "%.0f", st.cascadesDrawn); row("Ламп с тенями", "%.0f", st.lightShadows);
+    if (st.vsmReq || st.vsmPages) { row("Вирт. тени: страниц нужно", "%.0f", st.vsmReq); row("Вирт. тени: готово в атласе", "%.0f", st.vsmPages); row("Вирт. тени: нарисовано за кадр", "%.0f", st.vsmDrawn);
+      row("Подвижных в своей карте теней", "%.0f", st.vsmDynObjs); }
     row("Объектов в сцене", "%.0f", nodeCount(root()));
     ImGui::EndTable();
   }
@@ -513,9 +515,9 @@ void renderPanel() {
     lbl("Масштаб рендера"); if (ImGui::Combo("##vsc", &cur, rs, 5)) S.viewScale = rv[cur];
     ui::tooltip("Вьюпорт считает 3D в меньшем разрешении, а TAA восстанавливает полное — быстрее на слабой видеокарте"); }
   { const char* qn[] = {"Низкое", "Среднее", "Высокое (как в сцене)", "Ультра"}; lbl("Качество"); ImGui::Combo("##vq", &S.viewQuality, qn, 4);
-    ui::tooltip("Низкое — без SSAO, отражений, тумана-лучей и облаков; среднее — без непрямого света и мягких теней;\nвысокое — как настроено в «Окружении»; ультра — карта теней 4096 и вдвое больше шагов отражений"); }
-  const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)"};
-  for (int i = 0; i < 6; i++) { if (ImGui::RadioButton(dm[i], S.debugMode == i)) S.debugMode = i; if (i % 2 == 0 && i < 5) ImGui::SameLine(170 * s); }
+    ui::tooltip("Низкое — без SSAO, отражений, непрямого света, тумана-лучей и облаков; среднее — без экранного непрямого света, мягких и виртуальных теней;\nвысокое — как настроено в «Окружении», с виртуальными тенями солнца; ультра — карта теней 4096, виртуальные тени детальнее, вдвое больше шагов отражений"); }
+  const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)"};
+  for (int i = 0; i < 7; i++) { if (ImGui::RadioButton(dm[i], S.debugMode == i)) S.debugMode = i; if (i % 2 == 0 && i < 6) ImGui::SameLine(170 * s); }
   ImGui::Checkbox("Сетка", &S.showGrid); ImGui::SameLine(170 * s); ImGui::Checkbox("Значки и формы", &S.showGizmos);
   ImGui::Checkbox("Статистика кадра", &S.showStats);
   ImGui::Spacing();

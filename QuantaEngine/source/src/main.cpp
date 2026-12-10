@@ -76,6 +76,7 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
       for (auto& m : gpu::gpuMarks()) { bool found = false; for (auto& p : passes) if (p.first == m.first) { p.second += m.second; found = true; break; } if (!found) passes.push_back({m.first, m.second}); }
       passCnt++; gpuSum += gpu::gpuMs();
     }
+    if (passEnv) { auto st = rnd::lastStats(); if (st.vsmReq || st.vsmPages) printf("кадр %d: вирт. тени — запрошено %d, готово %d, нарисовано %d, смещение %.2f, подвижных в своей карте %d\n", f, st.vsmReq, st.vsmPages, st.vsmDrawn, st.vsmBias, st.vsmDynObjs); }
     if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot); break; }
   }
   if (passCnt) { printf("GPU: %.2f мс/кадр (%d кадров)\n", gpuSum / passCnt, passCnt); for (auto& p : passes) printf("  %-24s %8.2f мс\n", p.first.c_str(), p.second / passCnt); fflush(stdout); }

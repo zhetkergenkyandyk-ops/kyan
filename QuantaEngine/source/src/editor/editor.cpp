@@ -491,6 +491,7 @@ static void settingsWindow() {
         row("Полный экран"); ch |= ImGui::Checkbox("##fs", &c.fullscreen); row("Вертикальная синхронизация"); ch |= ImGui::Checkbox("##vs", &c.vsync);
         row("Гравитация, м/с²"); ch |= ImGui::DragFloat("##gr", &c.gravity, .05f, 0, 100);
         row("Качество графики"); { const char* qn[] = {"Низкое", "Среднее", "Высокое", "Ультра"}; if (ImGui::Combo("##gq", &c.quality, qn, 4)) ch = true; }
+        ui::tooltip("Высокое и ультра — с виртуальными тенями солнца и объёмным непрямым светом (если включены в сцене); среднее и низкое — быстрее, для слабых видеокарт");
         row("Масштаб рендера 3D"); { int pct = (int)std::lround(c.renderScale * 100); if (ImGui::SliderInt("##rs", &pct, 50, 100, "%d%%")) { c.renderScale = pct / 100.f; ch = true; } }
         ui::tooltip("Игра считает 3D в меньшем разрешении, а сглаживание (TAA) восстанавливает полное: 75% — почти без потери чёткости и заметно быстрее");
         row("Цвет фона (без WorldEnvironment)"); ch |= ImGui::ColorEdit4("##cc", &c.clearColor.x, ImGuiColorEditFlags_NoAlpha);

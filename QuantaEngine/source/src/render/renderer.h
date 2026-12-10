@@ -31,7 +31,7 @@ struct Light {
   int type = 0; vec3 pos, dir{0, -1, 0}, color{1, 1, 1}; float energy = 1, range = 5, atten = 1, angle = 45, angleAtt = 1;
   bool shadow = false; float shadowBias = 1; uint64_t id = 0;   // id — для стабильного места в атласе теней
 };
-struct Sun { bool on = false; vec3 dir{.4f, .8f, .3f}; vec3 color{1, 1, 1}; float energy = 1; bool shadows = true; float angular = .5f; float maxDist = 100; float bias = 1; bool pcss = true; };
+struct Sun { bool on = false; vec3 dir{.4f, .8f, .3f}; vec3 color{1, 1, 1}; float energy = 1; bool shadows = true; float angular = .5f; float maxDist = 100; float bias = 1; bool pcss = true; bool vsm = true; };   // vsm — виртуальные тени (страницы по запросу пикселей)
 struct Env {
   int bg = 1;                      // 0 физическое небо, 1 процедурное, 2 цвет
   vec3 clear{.3f, .3f, .3f}; float skyEnergy = 1;
@@ -77,6 +77,6 @@ int viewQuality(View* v);             // отсечение объектов, з
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
             const Sun& sun, const Env& env, float time, float dt, const Overlay& ov);
 mat4 projection(const Camera& cam, float aspect);   // без дрожания, Y перевёрнут (Vulkan)
-struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0, giVoxelized = 0, giInjected = 0; };   // draws — вызовы (после объединения), objects — объекты
+struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0, giVoxelized = 0, giInjected = 0, vsmPages = 0, vsmDrawn = 0, vsmReq = 0, vsmDynObjs = 0; float vsmBias = 0; };   // draws — вызовы (после объединения), objects — объекты
 Stats lastStats();
 }

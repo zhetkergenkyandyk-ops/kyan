@@ -18,6 +18,7 @@ struct FrameUBO {
   vec4 splits, camPos, sunDir, sunCol, res, jitter, fog, fogCol, amb, skyTop, skyHor, groundBot, groundHor, shadowP, atmo, ssao, ssr, misc, clear;
   vec4 cluster, vol, fx, pshadow, volz, cloud0, cloud1, gi, wind;
   vec4 vxL[4], vx;   // объёмный GI: уровни вокселей (угол, размер вокселя) и параметры
+  mat4 vsmV; vec4 vsmW[10], vsm, vsmZ, vsmD;   // виртуальные тени: поворот света, окна уровней, параметры, карта подвижных
 };
 static_assert(sizeof(FrameUBO) <= gpu::UBO_SLOT, "UBO");
 // экземпляр: матрицы + материал (раньше материал шёл в push-константах, и каждый объект был отдельным вызовом)
@@ -26,6 +27,11 @@ static_assert(sizeof(Inst) == 240, "Inst");
 struct PCMesh { mat4 vp; vec4 lightPos; };
 struct GLight { vec4 posRange, color, dirCos, params; };
 
+// виртуальные тени солнца: 10 уровней-окон по 32×32 страницы (128² текселей), каждый уровень вдвое крупнее; атлас 4096² — 1024 страницы
+static const int VSM_P = 128, VSM_W = 32, VSM_NL = 10, VSM_AP = 32, VSM_NP = VSM_AP * VSM_AP, VSM_SP = 8, VSM_DR = 2048;   // VSM_SP² страниц — за кадр (рисуются в малую цель и копируются в атлас)
+static const float VSM_T0 = 1.f / 1024.f;   // тексель уровня 0 (м): уровень 0 — 4 м вокруг камеры, уровень 9 — 2 км
+struct VsmPage { int l = -1, ix = 0, iy = 0; uint64_t sig = 0; uint32_t used = 0; bool ok = false; };   // место в атласе: чья страница, подпись объектов, когда просили
+struct VsmMeta { int win[VSM_NL][2]; uint64_t lsig = 0; bool valid = false; };                        // окна, с которыми пиксели просили страницы
 struct View {
   int w = 0, h = 0, rw = 0, rh = 0; float scale = 1; uint32_t outTex = 0; int quality = 2;   // w×h — выход, rw×rh — внутреннее разрешение (масштаб рендера)
   gpu::Image alb, nrm, vel, em, depth, hdr, ao[2], gi[2], ssr, taa[2], dofOut, fwdCopy, out, lumLog, lum[2], bloom[6]; int nBloom = 0;
@@ -36,10 +42,13 @@ struct View {
   std::vector<float> hizCPU; HizMeta hizUse;
   // объёмный GI: уровни вокселей вокруг камеры стопкой по Z (альбедо, нормаль, свечение → излучение с мипами) и тень солнца на весь объём
   gpu::Image vxAlb, vxNrm, vxEm, vxRad, vxSh; vec3 vxOrg[4]; float vxVs0 = 0; uint64_t vxSig[4] = {}, vxShSig = 0; uint32_t vxDone[4] = {}, vxSeen = 0; int vxRR = 0; bool vxValid = false;
+  // виртуальные тени: атлас страниц, запросы пикселей (GPU → процессор через FRAMES кадров), места атласа и таблица уровень → место
+  gpu::Image vsmAtlas, vsmStage, vsmDyn; gpu::Buffer vsmReq, vsmHost[gpu::FRAMES]; VsmMeta vsmMeta[gpu::FRAMES];
+  std::vector<VsmPage> vsmPh; std::vector<int> vsmSlot; uint64_t vsmG = 0; float vsmZN = 0, vsmZF = 0, vsmBias = 0; uint32_t vsmTick = 0;
 };
 
-static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ, pVoxel, pVxClear, pVxInject, pVxMip, pVxGI;
-static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano;
+static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ, pVoxel, pVxClear, pVxInject, pVxMip, pVxGI, pVsmMark;
+static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano, vsmDummy;
 static const int PSRES = 512, PSLOTS = 4;   // атлас теней ламп: 4 места по 6 граней
 static std::vector<VkImageView> envFaceViews;   // [mip*6 + face]
 static const int CUBE = 128; static int cubeMips = 1, envMips = 6;
@@ -87,6 +96,8 @@ void init() {
   // объёмный GI: вокселизация — без целей рендера, запись из фрагментного шейдера (если устройство умеет)
   if (gpu::fragStores) { gpu::PipeDesc x; x.vs = "mesh_vx.vert"; x.fs = "mesh_vx.frag"; x.vl = gpu::VL_MODEL; x.cull = VK_CULL_MODE_NONE; pVoxel = gpu::graphics(x); }
   pVxClear = gpu::compute("vx_clear.comp"); pVxInject = gpu::compute("vx_inject.comp"); pVxMip = gpu::compute("vx_mip.comp"); pVxGI = fsPipe("vxgi.frag", F_HDR);
+  pVsmMark = gpu::compute("vsm_mark.comp");
+  vsmDummy = gpu::image(4, 4, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
   s_inited = true;
 }
 void shutdown() {}
@@ -122,7 +133,8 @@ void freeView(View* v) {
   for (auto& b : v->bloom) gpu::destroy(b);
   for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt, &v->hiz}) gpu::destroy(*im);
   for (auto& b : v->hizBuf) gpu::destroy(b);
-  for (gpu::Image* im : {&v->vxAlb, &v->vxNrm, &v->vxEm, &v->vxRad, &v->vxSh}) gpu::destroy(*im);
+  for (gpu::Image* im : {&v->vxAlb, &v->vxNrm, &v->vxEm, &v->vxRad, &v->vxSh, &v->vsmAtlas, &v->vsmStage, &v->vsmDyn}) gpu::destroy(*im);
+  gpu::destroy(v->vsmReq); for (auto& b : v->vsmHost) gpu::destroy(b);
   if (v->outTex) gpu::freeTex(v->outTex); delete v;
 }
 void resize(View* v, int w, int h) {
@@ -435,13 +447,17 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   VkPipeline shPipes[3] = {pShadow, pShadowDS, pShadowA};
   auto casts = [](const Draw& d) { return d.castShadow && d.count && !(d.mat.flags & (2 | 16)); };   // прореженные до нуля — ниже, по s_cnt
 
+  // виртуальные тени: подвижные объекты у камеры (скелеты и сдвинутые в этом кадре) рисуются в свою карту каждый кадр —
+  // ни в страницы, ни в каскады (иначе кэш перерисовывался бы каждый кадр)
+  bool vsmOn = sunShadows && sun.vsm && q >= 2 && pVsmMark; float vsmDynR = std::min(sun.maxDist, 40.f);
+  auto vsmDynamic = [&](const Draw& d) { return vsmOn && d.box.valid() && (d.bones || std::memcmp(&d.M, &d.prevM, sizeof(mat4)) != 0) && boxDist(d.box, cam.pos) < vsmDynR; };
   // ---- тени солнца (каскады, с кэшем) ----
   if (sunShadows) {
     Frustum cf[4]; for (int k = 0; k < 4; k++) cf[k].fromVP(shVP[k]);
     for (int k = 0; k < 4; k++) {
       items.clear(); uint64_t sig = hashWords(&shVP[k], sizeof(mat4), 0x9a11u + k);
       int lb = k >= 2 ? 1 : 0;
-      for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d) || !s_cnt[i]) continue;
+      for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d) || !s_cnt[i] || vsmDynamic(d)) continue;
         if (d.box.valid() && !boxInFrustum(cf[k], d.box, 4)) continue;
         const MeshRef& mr = meshAt(i, d, std::min(lodOf[i] + lb, d.nLod), tmp);
         float dk = d.box.valid() ? -dot((d.box.lo + d.box.hi) * .5f, sun.dir) : 0.f;
@@ -456,6 +472,171 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       gpu::endPass(c); s_casSig[k] = sig; s_stats.cascadesDrawn++;
     }
   }
+
+  gpu::gpuMark(c, "каскады");
+  // ---- виртуальные тени солнца: страницы, которые просили пиксели (FRAMES кадров назад), рисуются в атлас; готовые — из кэша,
+  //      пока не изменились объекты в них. Таблица страниц — каждый кадр заново (по модулю 32: окно сдвигается — страницы остаются) ----
+  gpu::Desc vsmT; vsmT.binding = 30;
+  int vsmWin[VSM_NL][2] = {}; uint64_t vsmLSig = 0;
+  if (vsmOn) {
+    if (!v->vsmAtlas.img) {
+      v->vsmAtlas = gpu::image(VSM_AP * VSM_P, VSM_AP * VSM_P, F_D, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+      v->vsmStage = gpu::image(VSM_SP * VSM_P, VSM_SP * VSM_P, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+      v->vsmReq = gpu::buffer(VSM_NL * VSM_W * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false);
+      for (auto& b : v->vsmHost) b = gpu::buffer(VSM_NL * VSM_W * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, true);
+      v->vsmPh.assign(VSM_NP, VsmPage()); v->vsmSlot.assign(VSM_NL * VSM_W * VSM_W, -1); v->vsmG = 0; v->vsmZN = v->vsmZF = 0;
+      for (auto& m : v->vsmMeta) m.valid = false;
+      v->vsmBias = q >= 3 ? -.5f : 0.f;
+    }
+    std::vector<VsmPage>& ph = v->vsmPh; std::vector<int>& slot = v->vsmSlot;
+    vec3 L = sun.dir; vec3 up = std::fabs(L.y) > .98f ? vec3(1, 0, 0) : vec3(0, 1, 0); mat4 lv = lookAt({0, 0, 0}, -L, up);
+    double clx = (double)lv.m[0] * cam.pos.x + (double)lv.m[4] * cam.pos.y + (double)lv.m[8] * cam.pos.z;   // камера в пространстве света (двойная точность)
+    double cly = (double)lv.m[1] * cam.pos.x + (double)lv.m[5] * cam.pos.y + (double)lv.m[9] * cam.pos.z;
+    double clz = (double)lv.m[2] * cam.pos.x + (double)lv.m[6] * cam.pos.y + (double)lv.m[10] * cam.pos.z;
+    auto pageSize = [](int l) { return VSM_T0 * (float)(1 << l) * VSM_P; };
+    for (int l = 0; l < VSM_NL; l++) { double ps = pageSize(l);
+      vsmWin[l][0] = (int)std::floor(clx / ps) - VSM_W / 2; vsmWin[l][1] = (int)std::floor(cly / ps) - VSM_W / 2;
+      F.vsmW[l] = vec4((float)(vsmWin[l][0] * ps - clx), (float)(vsmWin[l][1] * ps - cly), (float)(vsmWin[l][0] & (VSM_W - 1)), (float)(vsmWin[l][1] & (VSM_W - 1))); }
+    vsmLSig = hashWords(&lv, sizeof(mat4), 0x75a1u);
+    // отбрасывающие тень в пространстве света: xy — место, s — глубина вдоль луча; трава — только на мелких уровнях
+    // подвижные у камеры (скелеты и сдвинутые в этом кадре) — не в страницы (они перерисовывались бы каждый кадр), а в свою карту кадра
+    struct LB { float x0, y0, s0, x1, y1, s1; uint32_t i; int maxL; }; static std::vector<LB> lb, dyn; lb.clear(); dyn.clear();
+    float zmin = 1e30f, zmax = -1e30f;
+    for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d) || !d.box.valid()) continue;
+      LB b{1e30f, 1e30f, 1e30f, -1e30f, -1e30f, -1e30f, (uint32_t)i, d.thinUnit ? 4 : VSM_NL - 1};
+      for (int k = 0; k < 8; k++) { vec3 p = xformPoint(lv, {k & 1 ? d.box.hi.x : d.box.lo.x, k & 2 ? d.box.hi.y : d.box.lo.y, k & 4 ? d.box.hi.z : d.box.lo.z}); float sd = -p.z;
+        b.x0 = std::min(b.x0, p.x); b.x1 = std::max(b.x1, p.x); b.y0 = std::min(b.y0, p.y); b.y1 = std::max(b.y1, p.y); b.s0 = std::min(b.s0, sd); b.s1 = std::max(b.s1, sd); }
+      zmin = std::min(zmin, b.s0); zmax = std::max(zmax, b.s1);
+      if (vsmDynamic(d)) dyn.push_back(b); else lb.push_back(b); }
+    if (zmin > zmax) { zmin = 0; zmax = 1; }
+    // глубина — по всей сцене (с запасом и шагом 32 м): страницы не зависят от камеры; меняется — всё заново
+    float zn = v->vsmZN, zf = v->vsmZF;
+    if (!(zn <= zmin - 1.f && zf >= zmax + 1.f && zf - zn < 4.f * (zmax - zmin) + 128.f)) { zn = std::floor((zmin - 8.f) / 32.f) * 32.f; zf = std::ceil((zmax + 8.f) / 32.f) * 32.f; }
+    uint64_t gs = mix64(mix64(vsmLSig, (uint64_t)(int64_t)zn * 131 + (uint64_t)(int64_t)zf), (uint64_t)(sun.bias * 1000.f));
+    if (gs != v->vsmG) { for (auto& g : ph) g = VsmPage(); std::fill(slot.begin(), slot.end(), -1); v->vsmG = gs; v->vsmZN = zn; v->vsmZF = zf; }
+    F.vsmV = lv; F.vsmZ = {(float)(zn + clz), 1.f / (zf - zn), (float)VSM_NL, (float)VSM_AP};
+    // объект на уровне: не мельче текселя; сетка LOD — по размеру в текселях этого уровня (не зависит от камеры)
+    auto lvOK = [&](const LB& b, int l) { return l <= b.maxL && std::max(b.x1 - b.x0, b.y1 - b.y0) >= VSM_T0 * (float)(1 << l) * .75f; };
+    auto lvMesh = [&](const LB& b, int l) { const Draw& d = draws[b.i]; int lod = 0;
+      if (d.nLod) { float r = length(d.box.hi - d.box.lo) * .5f / (VSM_T0 * (float)(1 << l)); lod = std::min(r < 28 ? 2 : r < 90 ? 1 : 0, d.nLod); }
+      return lod ? d.lod[lod - 1] : MeshRef{d.buf, d.vOff, d.iOff, d.count}; };
+    auto lvHash = [&](const LB& b, const MeshRef& mr) { return mix64(dHash[b.i], ((uint64_t)mr.count << 20) ^ mr.iOff); };
+    auto slotOf = [](int l, int ix, int iy) { return l * VSM_W * VSM_W + (iy & (VSM_W - 1)) * VSM_W + (ix & (VSM_W - 1)); };
+    auto inWin = [&](int l, int ix, int iy) { return ix >= vsmWin[l][0] && iy >= vsmWin[l][1] && ix < vsmWin[l][0] + VSM_W && iy < vsmWin[l][1] + VSM_W; };
+    auto holds = [&](int p, int l, int ix, int iy) { return p >= 0 && ph[p].l == l && ph[p].ix == ix && ph[p].iy == iy; };
+    uint32_t tick = ++v->vsmTick;
+    // запросы пикселей (кадр FRAMES назад, его окна) → нужные страницы текущих окон
+    struct Want { int l, ix, iy; }; static std::vector<Want> want; want.clear(); int nReq = 0;
+    { int fi = gpu::frame(); const VsmMeta& mt = v->vsmMeta[fi];
+      if (mt.valid && mt.lsig == vsmLSig && v->vsmHost[fi].map) {
+        const uint32_t* rq = (const uint32_t*)v->vsmHost[fi].map;
+        for (int l = 0; l < VSM_NL; l++) for (int y = 0; y < VSM_W; y++) for (uint32_t bits = rq[l * VSM_W + y]; bits; bits &= bits - 1) {
+          int ix = mt.win[l][0] + __builtin_ctz(bits), iy = mt.win[l][1] + y; nReq++;
+          if (!inWin(l, ix, iy)) continue;
+          int p = slot[slotOf(l, ix, iy)];
+          if (holds(p, l, ix, iy)) { ph[p].used = tick; if (ph[p].ok) continue; }
+          want.push_back({l, ix, iy});
+        }
+      } }
+    // подписи готовых страниц окон: сумма подписей объектов над страницей (порядок не важен)
+    static std::vector<uint64_t> nsig; nsig.assign(VSM_NP, 0);
+    for (const LB& b : lb) for (int l = 0; l < VSM_NL; l++) { if (!lvOK(b, l)) continue; float ps = pageSize(l);
+      int x0 = std::max((int)std::floor(b.x0 / ps), vsmWin[l][0]), x1 = std::min((int)std::floor(b.x1 / ps), vsmWin[l][0] + VSM_W - 1);
+      int y0 = std::max((int)std::floor(b.y0 / ps), vsmWin[l][1]), y1 = std::min((int)std::floor(b.y1 / ps), vsmWin[l][1] + VSM_W - 1);
+      if (x0 > x1 || y0 > y1) continue;
+      uint64_t h = lvHash(b, lvMesh(b, l));
+      for (int iy = y0; iy <= y1; iy++) for (int ix = x0; ix <= x1; ix++) { int p = slot[slotOf(l, ix, iy)]; if (holds(p, l, ix, iy)) nsig[p] += h; } }
+    // устаревшие: нужные сейчас — перерисовать первыми, остальные — выбросить (нарисуются, когда попросят)
+    struct Cand { int l, p; Want w; }; static std::vector<Cand> cand; cand.clear();
+    for (int p = 0; p < VSM_NP; p++) { VsmPage& g = ph[p]; if (g.l < 0 || !g.ok || !inWin(g.l, g.ix, g.iy) || nsig[p] == g.sig) continue;
+      if (g.used == tick) cand.push_back({g.l, p, {}}); else g.ok = false; }
+    for (const Want& w : want) cand.push_back({w.l, -1, w});
+    // за кадр — не больше клеток малой цели; устаревшие и новые вместе, мелкие уровни (ближние к камере) первыми
+    std::stable_sort(cand.begin(), cand.end(), [](const Cand& a, const Cand& b) { return a.l < b.l; });
+    static std::vector<int> render; render.clear(); int budget = VSM_SP * VSM_SP;
+    // место новой странице — своё по модулю, свободное или давно не нужное
+    static std::vector<int> spare; spare.clear(); size_t spareAt = 0; bool spareBuilt = false;
+    for (const Cand& cd : cand) {
+      if ((int)render.size() >= budget) break;
+      if (cd.p >= 0) { render.push_back(cd.p); continue; }
+      const Want& w = cd.w;
+      int s = slotOf(w.l, w.ix, w.iy), p = slot[s];
+      if (p >= 0 && !holds(p, w.l, w.ix, w.iy) && inWin(ph[p].l, ph[p].ix, ph[p].iy)) p = -1;   // (место по модулю занято страницей этого же окна — не бывает)
+      if (p < 0) {
+        if (!spareBuilt) { for (int k = 0; k < VSM_NP; k++) if (ph[k].l < 0 || ph[k].used + 1 < tick) spare.push_back(k);
+          std::sort(spare.begin(), spare.end(), [&](int a, int b) { return (ph[a].l < 0 ? 0u : ph[a].used + 1) < (ph[b].l < 0 ? 0u : ph[b].used + 1); }); spareBuilt = true; }
+        while (spareAt < spare.size() && ph[spare[spareAt]].used == tick) spareAt++;
+        if (spareAt >= spare.size()) continue;   // атлас полон тем, что нужно сейчас (устаревшие дальше в списке ещё перерисуются)
+        p = spare[spareAt++];
+        if (ph[p].l >= 0) { int os = slotOf(ph[p].l, ph[p].ix, ph[p].iy); if (slot[os] == p) slot[os] = -1; }
+      }
+      ph[p] = VsmPage(); ph[p].l = w.l; ph[p].ix = w.ix; ph[p].iy = w.iy; ph[p].used = tick; slot[s] = p; render.push_back(p);
+    }
+    // приспособление разрешения: просят больше, чем помещается, — уровни крупнее; меньше половины — обратно
+    { float base = q >= 3 ? -.5f : 0.f;
+      if (nReq > VSM_NP * 8 / 10) v->vsmBias = std::min(v->vsmBias + .25f, base + 2.f); else if (nReq < VSM_NP * 45 / 100) v->vsmBias = std::max(v->vsmBias - .05f, base); }
+    float th = std::tan(cam.fov * PI / 360.f);
+    F.vsm = {VSM_T0, cam.ortho ? cam.size / (float)H : 2.f * th / (float)H, v->vsmBias, 1.f};
+    // рисование страниц: каждая — свой прямоугольник атласа (очистка, окно вывода, объекты над ней)
+    // рисование страниц: все страницы кадра — в малую цель (своя клетка на страницу, один проход), затем копии клеток в атлас:
+    // большой атлас не бывает целью рисования (его не нужно загружать и сохранять целиком)
+    if (!render.empty()) {
+      gpu::Att da{&v->vsmStage, -1, true}; da.cv.depthStencil = {1.f, 0};
+      gpu::beginPass(c, {}, &da, v->vsmStage.w, v->vsmStage.h);
+      vkCmdSetDepthBias(c, 1.25f * sun.bias, 0.f, 1.75f * sun.bias);
+      static std::vector<VkImageCopy> cps; cps.clear();
+      for (size_t k = 0; k < render.size(); k++) { int p = render[k]; VsmPage& g = ph[p]; float ps = pageSize(g.l);
+        int sx = (int)(k % VSM_SP) * VSM_P, sy = (int)(k / VSM_SP) * VSM_P;
+        items.clear(); uint64_t sg = 0;
+        for (const LB& b : lb) { if (!lvOK(b, g.l)) continue;
+          if (g.ix < (int)std::floor(b.x0 / ps) || g.ix > (int)std::floor(b.x1 / ps) || g.iy < (int)std::floor(b.y0 / ps) || g.iy > (int)std::floor(b.y1 / ps)) continue;
+          MeshRef mr = lvMesh(b, g.l); const Draw& d = draws[b.i];
+          items.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, b.i, b.s0}); sg += lvHash(b, mr); }
+        VkViewport vw{(float)sx, (float)sy, (float)VSM_P, (float)VSM_P, 0, 1}; vkCmdSetViewport(c, 0, 1, &vw);
+        VkRect2D sc{{sx, sy}, {(uint32_t)VSM_P, (uint32_t)VSM_P}}; vkCmdSetScissor(c, 0, 1, &sc);
+        PCMesh pc{orthoZO(g.ix * ps, (g.ix + 1) * ps, g.iy * ps, (g.iy + 1) * ps, zn, zf) * lv, vec4(0, 0, 0, 0)};
+        s_stats.shadowDraws += drawItems(c, items, shPipes, instD, pc);
+        g.sig = sg; g.ok = true; g.used = tick;
+        VkImageCopy ic{}; ic.srcSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1}; ic.dstSubresource = ic.srcSubresource;
+        ic.srcOffset = {sx, sy, 0}; ic.dstOffset = {(p % VSM_AP) * VSM_P, (p / VSM_AP) * VSM_P, 0}; ic.extent = {(uint32_t)VSM_P, (uint32_t)VSM_P, 1}; cps.push_back(ic);
+      }
+      gpu::endPass(c);
+      gpu::transition(c, v->vsmStage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL); gpu::transition(c, v->vsmAtlas, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+      vkCmdCopyImage(c, v->vsmStage.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, v->vsmAtlas.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, (uint32_t)cps.size(), cps.data());
+    }
+    // карта подвижных объектов: квадрат вокруг них в пространстве света (сторона — ступенями 2^¼, угол — по текселям: края не дрожат)
+    if (!dyn.empty()) {
+      if (!v->vsmDyn.img) v->vsmDyn = gpu::image(VSM_DR, VSM_DR, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+      float x0 = 1e30f, y0 = 1e30f, x1 = -1e30f, y1 = -1e30f;
+      for (const LB& b : dyn) { x0 = std::min(x0, b.x0); y0 = std::min(y0, b.y0); x1 = std::max(x1, b.x1); y1 = std::max(y1, b.y1); }
+      float side = std::exp2(std::ceil(std::log2(std::max(x1 - x0, y1 - y0) + .25f) * 4.f) / 4.f), tex = side / VSM_DR;
+      double ox = std::floor(((x0 + x1) * .5 - side * .5) / tex) * tex, oy = std::floor(((y0 + y1) * .5 - side * .5) / tex) * tex;
+      items.clear();
+      for (const LB& b : dyn) { const Draw& d = draws[b.i]; int lod = 0;
+        if (d.nLod) { float r = length(d.box.hi - d.box.lo) * .5f / tex; lod = std::min(r < 28 ? 2 : r < 90 ? 1 : 0, d.nLod); }
+        MeshRef mr = lod ? d.lod[lod - 1] : MeshRef{d.buf, d.vOff, d.iOff, d.count};
+        items.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, b.i, b.s0}); }
+      gpu::Att da{&v->vsmDyn, -1, true}; da.cv.depthStencil = {1.f, 0};
+      gpu::beginPass(c, {}, &da, VSM_DR, VSM_DR);
+      vkCmdSetDepthBias(c, 1.25f * sun.bias, 0.f, 1.75f * sun.bias);
+      PCMesh pc{orthoZO((float)ox, (float)ox + side, (float)oy, (float)oy + side, zn, zf) * lv, vec4(0, 0, 0, 0)};
+      s_stats.shadowDraws += drawItems(c, items, shPipes, instD, pc);
+      gpu::endPass(c);
+      F.vsmD = vec4((float)(ox - clx), (float)(oy - cly), 1.f / side, 1.f);
+    }
+    s_stats.vsmDynObjs = (int)dyn.size();
+    // таблица страниц для шейдеров
+    gpu::Slice ts = gpu::scratch(VSM_NL * VSM_W * VSM_W * 4, 256); uint32_t* tb = (uint32_t*)ts.ptr; int nOk = 0;
+    for (int l = 0; l < VSM_NL; l++) for (int wy = 0; wy < VSM_W; wy++) for (int wx = 0; wx < VSM_W; wx++) {
+      int ix = vsmWin[l][0] + wx, iy = vsmWin[l][1] + wy, s = slotOf(l, ix, iy), p = slot[s];
+      bool ok = holds(p, l, ix, iy) && ph[p].ok; tb[s] = ok ? (uint32_t)p + 1u : 0u; nOk += ok; }
+    vsmT.buf = ts.buf; vsmT.off = ts.off; vsmT.range = VSM_NL * VSM_W * VSM_W * 4;
+    s_stats.vsmPages = nOk; s_stats.vsmDrawn = (int)render.size(); s_stats.vsmReq = nReq; s_stats.vsmBias = v->vsmBias;
+  } else {
+    for (auto& m : v->vsmMeta) m.valid = false;
+    gpu::Slice ts = gpu::scratch(16, 256); std::memset(ts.ptr, 0, 16); vsmT.buf = ts.buf; vsmT.off = ts.off; vsmT.range = 16;
+  }
+  gpu::gpuMark(c, "вирт. тени");
 
   // ---- огни: выбор ламп с тенями и их места в атласе ----
   size_t nl = std::min<size_t>(lights.size(), 512);
@@ -537,6 +718,23 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       b.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT; b.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
       VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO}; di.memoryBarrierCount = 1; di.pMemoryBarriers = &b; vkCmdPipelineBarrier2(c, &di); }
     auto& hm = v->hizMeta[fi]; hm.vp = vpNJ; hm.w = hw; hm.h = hh; hm.rw = W; hm.rh = H; hm.valid = true;
+  }
+  // виртуальные тени: какие страницы нужны пикселям этого кадра → буфер процессора (прочитается через FRAMES кадров)
+  if (vsmOn) {
+    int fi = gpu::frame(); const uint32_t RQ = VSM_NL * VSM_W * 4;
+    vkCmdFillBuffer(c, v->vsmReq.buf, 0, RQ, 0); gpu::memoryBarrier(c);
+    for (gpu::Image* im : {&v->depth, &v->nrm, &v->em}) gpu::transition(c, *im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    gpu::bindPipe(c, pVsmMark, true);
+    gpu::Desc rq; rq.binding = 31; rq.buf = v->vsmReq.buf; rq.range = RQ;
+    gpu::Desc mds[] = {T(5, v->nrm, gpu::S_NEAREST_CLAMP), T(6, v->em, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP), rq}; gpu::bind(c, mds, 4, true);
+    int o = (int)(v->frame & 3); int mpc[4] = {o & 1, o >> 1, W, H}; gpu::push(c, mpc, 16);
+    vkCmdDispatch(c, ((W + 1) / 2 + 7) / 8, ((H + 1) / 2 + 7) / 8, 1);
+    gpu::memoryBarrier(c);
+    VkBufferCopy bc{0, 0, RQ}; vkCmdCopyBuffer(c, v->vsmReq.buf, v->vsmHost[fi].buf, 1, &bc);
+    { VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2}; b.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT; b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+      b.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT; b.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
+      VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO}; di.memoryBarrierCount = 1; di.pMemoryBarriers = &b; vkCmdPipelineBarrier2(c, &di); }
+    VsmMeta& mt = v->vsmMeta[fi]; std::memcpy(mt.win, vsmWin, sizeof(vsmWin)); mt.lsig = vsmLSig; mt.valid = true;
   }
   gpu::gpuMark(c, "gbuffer");
   gpu::Image& prevTAA = v->taa[v->cur ^ 1]; gpu::Image& curTAA = v->taa[v->cur];
@@ -734,7 +932,9 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     } else v->volValid = false;
     std::initializer_list<gpu::Desc> ds{T(4, v->alb, gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP), T(6, v->em, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP),
       T(8, shadowMap, gpu::S_SHADOW), T(9, shadowMap, gpu::S_NEAREST_CLAMP), T(10, envCube), T(11, v->ao[0]), T(12, v->ssr), T(13, lutS, gpu::S_LINEAR_REPEAT), T(14, lutT),
-      T(15, pointShadow, gpu::S_SHADOW), T(16, *volImg), T(17, cloudsOn ? cloudNoise : volDummy, gpu::S_LINEAR_REPEAT), T(18, cloudsOn ? cloudPano : lutM, gpu::S_LINEAR_REPEAT), T(19, giOn || vxOn ? v->gi[0] : v->ssr), ld, cd, md};
+      T(15, pointShadow, gpu::S_SHADOW), T(16, *volImg), T(17, cloudsOn ? cloudNoise : volDummy, gpu::S_LINEAR_REPEAT), T(18, cloudsOn ? cloudPano : lutM, gpu::S_LINEAR_REPEAT), T(19, giOn || vxOn ? v->gi[0] : v->ssr), ld, cd, md,
+      T(2, vsmOn ? v->vsmAtlas : vsmDummy, gpu::S_NEAREST_CLAMP), T(3, vsmOn ? v->vsmAtlas : vsmDummy, gpu::S_SHADOW), vsmT,
+      T(0, F.vsmD.w > .5f ? v->vsmDyn : vsmDummy, gpu::S_SHADOW), T(1, F.vsmD.w > .5f ? v->vsmDyn : vsmDummy, gpu::S_NEAREST_CLAMP)};
     fsPass(c, v->hdr, pLight, ds);
     // ---- прозрачные: от дальних к ближним, поверх освещённой картинки; фон для преломления — копия HDR с глубиной ----
     if (!fwd.empty()) {

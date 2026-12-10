@@ -211,7 +211,7 @@ static RC& rcOf(Node* n) {
       r.vegH = H; forestLayout(n, r.vInst, r.vVar);
     } else if (t == "CPUParticles3D") r.kind = RC::PARTICLES;
     else if (t == "DirectionalLight3D") { r.kind = RC::SUN; rnd::Sun& s = r.sun; s.on = true; s.color = lin3(n->c("light_color")); s.energy = n->f("light_energy");
-      s.shadows = n->b("shadow_enabled"); s.angular = n->f("light_angular_distance"); s.maxDist = n->f("directional_shadow_max_distance"); s.bias = n->f("shadow_bias"); s.pcss = n->b("shadow_soft"); }
+      s.shadows = n->b("shadow_enabled"); s.angular = n->f("light_angular_distance"); s.maxDist = n->f("directional_shadow_max_distance"); s.bias = n->f("shadow_bias"); s.pcss = n->b("shadow_soft"); s.vsm = n->b("shadow_virtual"); }
     else if (t == "OmniLight3D" || t == "SpotLight3D") { r.kind = RC::LAMP; rnd::Light& L = r.light; bool spot = t == "SpotLight3D"; L.type = spot ? 1 : 0; L.color = lin3(n->c("light_color"));
       L.energy = n->f("light_energy"); L.range = n->f(spot ? "spot_range" : "omni_range"); L.atten = n->f(spot ? "spot_attenuation" : "omni_attenuation");
       L.angle = n->f("spot_angle"); L.angleAtt = n->f("spot_angle_attenuation"); L.shadow = n->b("shadow_enabled"); L.shadowBias = n->f("shadow_bias"); L.id = n->id; }

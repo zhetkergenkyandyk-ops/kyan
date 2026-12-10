@@ -11,6 +11,7 @@ layout(set = 1, binding = 10) uniform samplerCube tEnv; layout(set = 1, binding 
 layout(set = 1, binding = 17) uniform sampler3D tNoise; layout(set = 1, binding = 18) uniform sampler2D tClouds;   // шум облаков и панорама облаков
 #include "clouds.glsl"
 #include "lighting.glsl"
+#include "vsm.glsl"
 // контактные тени: короткий луч к солнцу по буферу глубины — мелкие детали, которые карта теней не различает
 float contactShadow(vec3 P, vec3 N, vec3 L, float vd, vec2 px) {
   bool ortho = uJitter.w > 0.5;
@@ -75,9 +76,22 @@ void main() {
   vec3 col = vec3(0);
   // солнце
   bool foliage = E.a > 0.1;   // листва и трава: тонкие, свет проходит насквозь
+  if (dbg == 6) {   // виртуальные тени: уровень страницы (цвет), красный — страница ещё не готова (тень из каскадов)
+    if (uVsm.w < 0.5 || uSunDir.w < 0.5) { oCol = vec4(vec3(0.25), 1); return; }
+    int vl = vsmLevel(vsmLS(P).xy, vd); float s = 0.0;   // отвёрнутые от солнца — в тени (страницы для них не нужны)
+    if (dot(N, uSunDir.xyz) > 0.0 || foliage) s = vd <= uSplits.w ? vsmShadow(P, foliage ? uSunDir.xyz : N, vd, px, vl) : 1.0;
+    if (s >= 0.0) s *= vsmDynShadow(P, foliage ? uSunDir.xyz : N, px);
+    vec3 lc = 0.55 + 0.45 * cos(6.2831 * (float(vl) / 10.0 + vec3(0.0, 0.33, 0.67)));
+    oCol = vec4(s < 0.0 ? vec3(1, 0, 0) : lc * (0.2 + 0.8 * s), 1); return;
+  }
   if (uSunCol.w > 0.5) {
     float sh = 1.0; float nl = dot(N, uSunDir.xyz);
-    if (uSunDir.w > 0.5 && (nl > 0.0 || foliage)) sh = shadowAt(P, foliage ? uSunDir.xyz : N, vd, px);
+    if (uSunDir.w > 0.5 && (nl > 0.0 || foliage)) {
+      vec3 Ns = foliage ? uSunDir.xyz : N; float vs = -1.0; int vl = 0;
+      if (uVsm.w > 0.5 && vd <= uSplits.w) vs = vsmShadow(P, Ns, vd, px, vl);   // виртуальные тени неподвижного; страницы нет — каскады
+      sh = vs >= 0.0 ? vs : shadowAt(P, Ns, vd, px);
+      if (uVsm.w > 0.5 && sh > 0.0) sh *= vsmDynShadow(P, Ns, px);   // подвижные объекты у камеры — своя карта на кадр
+    }
     if (uFx.x > 0.5 && sh > 0.02 && nl > 0.0) sh *= contactShadow(P, N, uSunDir.xyz, vd, px);
     if (uCloud1.z > 0.5 && sh > 0.0) sh *= cloudShadow(P);   // тени облаков бегут по земле
     col += shade(N, V, uSunDir.xyz, diffC, f0, a, rough, uSunCol.rgb) * sh;
