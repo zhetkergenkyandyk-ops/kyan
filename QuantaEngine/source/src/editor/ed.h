@@ -70,6 +70,7 @@ struct State {
   std::map<std::string, ScriptInfo> scriptInfo;
   float uiScale = 1; int layoutVersion = 0; bool resetLayout = false;
   bool gizmoUsing = false;
+  bool dragSurface = true;                               // перетаскивание мышью ставит объект на поверхность под курсором
   std::string notice; bool noticeOpen = false;
   uint64_t inspectId = 0;                                // что показывает инспектор (узел), 0 — выделенный
 };
@@ -144,4 +145,11 @@ Node* inspected();
 void openInspectorFor(Node* n);
 // предпросмотр окна игры (рамка в 2D)
 vec2 gameSize();
+// быстрое создание (create.cpp)
+struct QuickItem { const char* id; const char* icon; const char* title; const char* group; };
+const std::vector<QuickItem>& quickItems();
+Node* ensureRoot3D();                                      // корень 3D-сцены (создаётся, если сцена пуста)
+Node* quickCreate(const std::string& id, const vec3* at = nullptr, bool surface = true);   // at — точка в мире (иначе перед камерой)
+void starterScene(int kind);                               // 0 3D-мир, 1 игровой уровень, 2 пустой 3D, 3 интерфейс
+bool quickCreateMenu(const vec3* at);                      // пункты меню «Создать» (внутри BeginMenu/BeginPopup)
 }

@@ -781,6 +781,8 @@ namespace IMGUIZMO_NAMESPACE
    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
    //
    static int GetMoveType(OPERATION op, vec_t* gizmoHitProportion);
+   static bool gScreenMoveEnabled = true;
+   void SetScreenMoveEnabled(bool enabled) { gScreenMoveEnabled = enabled; }
    static int GetRotateType(OPERATION op);
    static int GetScaleType(OPERATION op);
 
@@ -2034,8 +2036,8 @@ namespace IMGUIZMO_NAMESPACE
       ImGuiIO& io = ImGui::GetIO();
       int type = MT_NONE;
 
-      // screen
-      if (io.MousePos.x >= gContext.mScreenSquareMin.x && io.MousePos.x <= gContext.mScreenSquareMax.x &&
+      // screen (Quanta: можно отключить — центр гизмо тогда перетаскивает сам редактор, по поверхностям)
+      if (gScreenMoveEnabled && io.MousePos.x >= gContext.mScreenSquareMin.x && io.MousePos.x <= gContext.mScreenSquareMax.x &&
          io.MousePos.y >= gContext.mScreenSquareMin.y && io.MousePos.y <= gContext.mScreenSquareMax.y &&
          Contains(op, TRANSLATE))
       {

@@ -773,7 +773,7 @@ static void sceneTabs() {
 }
 static void center(VkCommandBuffer c) {
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
-  bool vis = ImGui::Begin("###main", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  bool vis = ImGui::Begin("###main", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNavInputs);
   ImGui::PopStyleVar();
   if (vis) {
     if (S.ws <= 1) { ImGui::SetCursorPos({4, 3}); sceneTabs(); if (S.ws == 1) viewport3d(c); else canvas2d(); }
@@ -824,10 +824,10 @@ bool openProject(const std::string& dir) {
     while (std::getline(ss, line)) { size_t eq = line.find(" = "); if (eq == std::string::npos) continue; std::string k = line.substr(0, eq); Var v = Var::parse(line.substr(eq + 3));
       if (k == "open") open.push_back(v.s); else if (k == "current") current = v.s; else if (k == "recent") S.recentScenes.push_back(v.s); else if (k == "workspace") S.ws = clampi((int)v.num(), 0, 2); }
   }
-  for (auto& o : open) if (fs::exists(project::abs(o))) openScene(o);
-  if (S.tabs.empty() && !S.cfg.mainScene.empty() && fs::exists(project::abs(S.cfg.mainScene))) openScene(S.cfg.mainScene);
-  if (S.tabs.empty()) newScene();
-  if (!current.empty()) for (size_t i = 0; i < S.tabs.size(); i++) if (S.tabs[i]->path == current) { S.cur = (int)i; S.selectTab = (int)i; }
+  // редактор всегда начинает с чистой пустой сцены: прошлые вкладки и главная сцена не открываются сами,
+  // они доступны через «Сцена → Недавние», панель «Проект» и быстрый поиск (Ctrl+P)
+  (void)open; (void)current;
+  S.ws = 1; newScene();
   glfwSetDropCallback(app::win, [](GLFWwindow*, int n, const char** p) { for (int i = 0; i < n; i++) s_drops.push_back(fs::normalize(p[i])); });
   logMsg(LogLevel::Info, "Quanta Engine 0.2 — Vulkan, " + gpu::deviceName);
   logMsg(LogLevel::Info, "Проект: " + S.cfg.name + " (" + S.projDir + ")");

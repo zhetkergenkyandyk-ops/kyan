@@ -188,10 +188,11 @@ static bool rayBox(vec3 ro, vec3 rd, const AABB& b, float& t) {
     t0 = std::max(t0, a); t1 = std::min(t1, c); if (t0 > t1) return false; }
   t = t0; return true;
 }
-bool raycast(Node* root, vec3 ro, vec3 rd, Node** hit, float* tOut, bool editor) {
+bool raycast(Node* root, vec3 ro, vec3 rd, Node** hit, float* tOut, bool editor, const std::function<bool(const Node*)>& skip) {
   float best = 1e30f; Node* bn = nullptr;
   root->walk([&](Node* n) {
     if (n->freed) return;
+    if (skip) for (const Node* q = n; q; q = q->parent) if (skip(q)) return;
     bool vis = true; for (Node* q = n; q; q = q->parent) if (q->spatial() && !q->b("visible")) { vis = false; break; }
     if (!vis) return;
     mat4 G = n->global(); mat4 IG = inverse(G); vec3 lo = xformPoint(IG, ro), ld = xformDir(IG, rd);

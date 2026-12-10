@@ -1,4 +1,5 @@
-// 3D-вьюпорт редактора: камера (как в Godot), выбор, гизмо перемещения/вращения/масштаба, значки, формы, оси, перетаскивание файлов
+// 3D-вьюпорт редактора: камера, выбор и подсветка объектов, перетаскивание мышью (с прилипанием к поверхностям),
+// гизмо перемещения/вращения/масштаба, контекстное меню, быстрое создание, значки, формы, оси, перетаскивание файлов
 #include "ed.h"
 #include <functional>
 #include "../platform/app.h"
@@ -16,6 +17,11 @@ static bool s_flying = false, s_orbit = false, s_pan = false;
 static bool s_lmbArmed = false, s_pressOnGizmo = false, s_boxSel = false; static ImVec2 s_pressPos;
 static bool s_wasUsing = false; static std::map<uint64_t, mat4> s_G0; static mat4 s_G0p; static uint64_t s_primary = 0;
 static ImDrawList* s_dl = nullptr;
+// работа с объектами мышью
+static uint64_t s_hoverId = 0;
+static bool s_dragArmed = false, s_dragging = false; static vec3 s_dragGrab; static float s_dragBottom0 = 0; static vec3 s_dragDelta{0, 0, 0};
+static std::map<uint64_t, mat4> s_dragG0; static uint64_t s_dragLead = 0;
+static bool s_rmbArmed = false, s_ctxRequest = false; static double s_rmbT = 0; static float s_rmbMove = 0; static vec3 s_ctxPt{0, 0, 0};
 
 static mat4 glPersp(float fovy, float aspect, float n, float f) { mat4 r = mat4::zero(); float t = 1 / std::tan(fovy * .5f); r.m[0] = t / aspect; r.m[5] = t; r.m[10] = -(f + n) / (f - n); r.m[11] = -1; r.m[14] = -2 * f * n / (f - n); return r; }
 static mat4 glOrtho(float hw, float hh, float n, float f) { mat4 r; r.m[0] = 1 / hw; r.m[5] = 1 / hh; r.m[10] = -2 / (f - n); r.m[14] = -(f + n) / (f - n); return r; }
@@ -53,8 +59,14 @@ static void frameScene(SceneTab* t) {
 static void cameraInput(SceneTab* t, bool hovered) {
   ImGuiIO& io = ImGui::GetIO(); Cam& c = t->cam; float s = ui::scale(); (void)s;
   // полёт: правая кнопка + WASD
-  if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { s_flying = true; if (!app::hidden) app::setCursorLocked(true); }
-  if (s_flying && !ImGui::IsMouseDown(ImGuiMouseButton_Right)) { s_flying = false; if (app::cursorLocked()) app::setCursorLocked(false); }
+  // правая кнопка: короткий щелчок — контекстное меню, удержание или движение мыши — полёт
+  if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { s_rmbArmed = true; s_rmbT = app::time(); s_rmbMove = 0; }
+  if (s_rmbArmed) {
+    if (!ImGui::IsMouseDown(ImGuiMouseButton_Right)) { s_rmbArmed = false; if (!s_flying) s_ctxRequest = true; }
+    else if (!s_flying) { s_rmbMove += std::fabs(io.MouseDelta.x) + std::fabs(io.MouseDelta.y);
+      if (s_rmbMove > 4 || app::time() - s_rmbT > .22) { s_flying = true; if (!app::hidden) app::setCursorLocked(true); } }
+  }
+  if (s_flying && !ImGui::IsMouseDown(ImGuiMouseButton_Right)) { s_flying = false; s_rmbArmed = false; if (app::cursorLocked()) app::setCursorLocked(false); }
   if (s_flying) {
     vec3 eye = c.eye(); float dx = (float)app::in.dx, dy = (float)app::in.dy;
     if (!app::cursorLocked()) { dx = io.MouseDelta.x; dy = io.MouseDelta.y; }
@@ -212,10 +224,14 @@ static void toolbar(SceneTab* t) {
   for (int i = 0; i < 4; i++) { if (toolButton(tools[i], tools[i], tips[i], S.tool == i)) S.tool = i; ImGui::SameLine(); }
   ImGui::SameLine(0, 10 * s); ImGui::TextDisabled("|"); ImGui::SameLine(0, 10 * s);
   if (toolButton("local", "Object", S.localSpace ? "Локальные оси (T): гизмо по осям узла" : "Глобальные оси (T): гизмо по осям мира", S.localSpace)) S.localSpace = !S.localSpace; ImGui::SameLine();
-  if (toolButton("snap", "Snap", "Привязка (Y; Ctrl — временно)\nПравый щелчок — шаги привязки", S.snap)) S.snap = !S.snap;
+  if (toolButton("snap", "Snap", "Привязка к шагу (Y; Ctrl — временно)\nПравый щелчок — шаги привязки", S.snap)) S.snap = !S.snap; ImGui::SameLine();
+  if (toolButton("surf", "SnapSurface", S.dragSurface ? "Перетаскивание мышью ставит объект на поверхность под курсором (вкл.)\nShift при перетаскивании — по вертикали" : "Перетаскивание мышью — по горизонтали (прилипание к поверхностям выкл.)", S.dragSurface)) S.dragSurface = !S.dragSurface;
   if (ImGui::BeginPopupContextItem("snapset")) { ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Перемещение, м", &S.snapT, .05f, .01f, 100, "%.2f");
     ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Вращение, °", &S.snapR, .5f, 1, 180, "%.1f"); ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Масштаб", &S.snapS, .01f, .01f, 10, "%.2f"); ImGui::EndPopup(); }
   ImGui::SameLine(0, 10 * s); ImGui::TextDisabled("|"); ImGui::SameLine(0, 10 * s);
+  { ImGui::PushStyleColor(ImGuiCol_Button, ui::v4(IM_COL32(30, 110, 150, 255))); ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ui::v4(IM_COL32(40, 140, 185, 255)));
+    if (ImGui::Button("+ Создать")) ImGui::OpenPopup("createmenu"); ImGui::PopStyleColor(2); ui::tooltip("Быстро создать фигуру, физическое тело, свет, игрока…\nПравый щелчок во вьюпорте — создать в точке под курсором"); ImGui::SameLine();
+    if (ImGui::BeginPopup("createmenu")) { quickCreateMenu(nullptr); ImGui::EndPopup(); } }
   if (ImGui::Button("Вид")) ImGui::OpenPopup("viewmenu"); ImGui::SameLine();
   if (ImGui::BeginPopup("viewmenu")) {
     SceneTab* tb = tab(); Cam& c = tb->cam;
@@ -253,11 +269,20 @@ static void toolbar(SceneTab* t) {
   ImGui::PopStyleVar();
 }
 
+// нажатие в центр выделенного объекта (инструменты выделения и перемещения) — «взять и тащить» мышью, а не гизмо
+static bool centerHit(ImVec2 m) {
+  if (S.tool > 1) return false; Node* p = selected(); if (!p || !p->spatial() || p->fromInstance || p->editorLocked || p == root()) return false;
+  ImVec2 sp; float cr = 14 * ui::scale(); vec3 o = p->global().pos();
+  return toScreen(o, sp) && xformPoint(s_V, o).z < -s_near && (sp.x - m.x) * (sp.x - m.x) + (sp.y - m.y) * (sp.y - m.y) < cr * cr;
+}
 // ---------------- гизмо преобразования ----------------
 static void transformGizmo(SceneTab* t) {
   Node* p = selected(); S.gizmoUsing = false;
   if (!p || !p->spatial() || p->fromInstance) { s_wasUsing = false; return; }
   ImGuizmo::SetDrawlist(s_dl); ImGuizmo::SetRect(s_pos.x, s_pos.y, s_size.x, s_size.y); ImGuizmo::SetOrthographic(t->cam.ortho);
+  ImGuizmo::SetScreenMoveEnabled(false);   // центр гизмо обрабатывает picking(): перетаскивание по поверхностям
+  { ImVec2 m = ImGui::GetMousePos(); bool inVp = m.x >= s_pos.x && m.y >= s_pos.y && m.x < s_pos.x + s_size.x && m.y < s_pos.y + s_size.y;
+    ImGuizmo::Enable(!(s_dragging || s_dragArmed || (inVp && ImGui::IsMouseClicked(0) && !ImGuizmo::IsUsing() && centerHit(m)))); }
   ImGuizmo::OPERATION op = S.tool == 1 ? ImGuizmo::TRANSLATE : S.tool == 2 ? ImGuizmo::ROTATE : S.tool == 3 ? ImGuizmo::SCALE : ImGuizmo::UNIVERSAL;
   ImGuizmo::MODE mode = S.localSpace || S.tool == 3 ? ImGuizmo::LOCAL : ImGuizmo::WORLD;
   bool snap = S.snap != ImGui::GetIO().KeyCtrl; float sv[3];
@@ -275,36 +300,226 @@ static void transformGizmo(SceneTab* t) {
   s_wasUsing = using_;
 }
 
-// ---------------- выбор мышью ----------------
+// ---------------- выбор, подсветка и перетаскивание мышью ----------------
+// щелчок по части физического тела (сетке, форме) выделяет само тело; щелчок по уже выделенному телу — выбранную часть
+static Node* pickTarget(Node* hit, bool drill) {
+  Node* n = pickRoot(hit); if (!n) return nullptr;
+  Node* p = n->parent;
+  if (p && p->is("CollisionObject3D") && !n->is("CollisionObject3D") && !p->fromInstance) {
+    if (drill && (isSelected(p) || isSelected(n))) return n;
+    return p;
+  }
+  return n;
+}
+// что под курсором: значки света и камер (по экрану), затем сетки и формы (лучом)
+static Node* hitAt(Node* r, ImVec2 m, vec3* pt = nullptr) {
+  float best = 20 * ui::scale(); Node* hit = nullptr;
+  for (auto& ic : s_icons) { float dd = std::sqrt((ic.p.x - m.x) * (ic.p.x - m.x) + (ic.p.y - m.y) * (ic.p.y - m.y)); if (dd < best) { best = dd; hit = ic.n; } }
+  if (hit) { if (pt) *pt = hit->global().pos(); return hit; }
+  vec3 ro, rd; rayFrom(m, ro, rd); float tt = 0;
+  if (world::raycast(r, ro, rd, &hit, &tt, true)) { if (pt) *pt = ro + rd * tt; return hit; }
+  return nullptr;
+}
+// пересечение луча из точки экрана с горизонтальной плоскостью y = const
+static bool planePoint(ImVec2 m, float y, vec3& out) {
+  vec3 ro, rd; rayFrom(m, ro, rd); if (std::fabs(rd.y) < 1e-4f) return false;
+  float t = (y - ro.y) / rd.y; if (t <= 0 || t > 5000) return false; out = ro + rd * t; return true;
+}
+// точка в мире под курсором: поверхность, иначе пол (y = 0)
+static bool worldPointAt(Node* r, ImVec2 m, vec3& out) {
+  vec3 ro, rd; rayFrom(m, ro, rd); Node* h = nullptr; float tt = 0;
+  if (r && world::raycast(r, ro, rd, &h, &tt, false)) { out = ro + rd * tt; return true; }
+  return planePoint(m, 0, out);
+}
+static AABB branchBox(Node* n) {
+  AABB b; n->walk([&](Node* q) { if (q->type == "CollisionShape3D" || q->is("Control")) return; AABB w = world::worldBox(q); if (w.valid()) { b.add(w.lo); b.add(w.hi); } });
+  if (!b.valid() && n->spatial()) { vec3 o = n->global().pos(); b.add(o - vec3(.25f)); b.add(o + vec3(.25f)); }
+  return b;
+}
+static bool movable(Node* n) { return n && n->spatial() && !n->fromInstance && !n->editorLocked && n != root(); }
+static float snapf(float v, float st) { return st > 1e-5f ? std::round(v / st) * st : v; }
+
+static void beginDrag() {
+  s_dragging = true; s_dragG0.clear(); s_dragDelta = {0, 0, 0};
+  AABB b; for (Node* n : topSelection()) if (movable(n)) { s_dragG0[n->id] = n->global(); AABB w = branchBox(n); b.add(w.lo); b.add(w.hi); }
+  s_dragBottom0 = b.valid() ? b.lo.y : s_dragGrab.y;
+  if (s_dragG0.empty()) s_dragging = false;
+}
+static void updateDrag(SceneTab* t) {
+  ImGuiIO& io = ImGui::GetIO(); Node* r = t->root.get(); vec3 d{0, 0, 0}; bool ok = false;
+  bool snap = S.snap != io.KeyCtrl;
+  if (io.KeyShift) {   // Shift — по вертикали: плоскость, обращённая к камере
+    vec3 ro, rd; rayFrom(io.MousePos, ro, rd); vec3 nrm = t->cam.fwd(); nrm.y = 0; if (length(nrm) < 1e-3f) nrm = {0, 0, 1}; nrm = normalize(nrm);
+    float den = dot(rd, nrm); if (std::fabs(den) > 1e-4f) { float tt = dot(s_dragGrab - ro, nrm) / den; if (tt > 0) { vec3 p = ro + rd * tt; d = {0, p.y - s_dragGrab.y, 0}; if (snap) d.y = snapf(d.y, S.snapT); ok = true; } }
+  } else {
+    if (S.dragSurface && r) {   // на поверхность под курсором (кроме самих перетаскиваемых)
+      vec3 ro, rd; rayFrom(io.MousePos, ro, rd); Node* h = nullptr; float tt = 0;
+      if (world::raycast(r, ro, rd, &h, &tt, false, [](const Node* q) { return s_dragG0.count(q->id) > 0; })) {
+        vec3 p = ro + rd * tt; d = {p.x - s_dragGrab.x, p.y - s_dragBottom0, p.z - s_dragGrab.z}; ok = true; }
+    }
+    if (!ok) { vec3 p; if (planePoint(io.MousePos, s_dragGrab.y, p)) { d = {p.x - s_dragGrab.x, 0, p.z - s_dragGrab.z}; ok = true; } }
+    if (ok && snap) { d.x = snapf(d.x, S.snapT); d.z = snapf(d.z, S.snapT); }
+  }
+  if (!ok) return;
+  s_dragDelta = d;
+  for (auto& kv : s_dragG0) if (Node* n = findId(kv.first)) { mat4 G = kv.second; G.m[12] += d.x; G.m[13] += d.y; G.m[14] += d.z; n->setGlobal(G); }
+}
+// положить выделенное на поверхность под ним (или на пол y = 0)
+static void dropToSurface() {
+  Node* r = root(); if (!r) return; int moved = 0;
+  for (Node* q : topSelection()) {
+    if (!movable(q)) continue;
+    AABB b = branchBox(q); vec3 c = (b.lo + b.hi) * .5f; Node* h = nullptr; float tt = 0;
+    float y = 0; if (world::raycast(r, c, {0, -1, 0}, &h, &tt, false, [q](const Node* x) { return x == q; })) y = c.y - tt; else if (b.lo.y < 0) continue;
+    mat4 G = q->global(); G.m[13] += y - b.lo.y; q->setGlobal(G); moved++;
+  }
+  if (moved) changed("Положено на поверхность");
+}
+static void resetRotScale() {
+  int k = 0; for (Node* q : topSelection()) if (movable(q)) { q->set("rotation", Var::Vec3({0, 0, 0})); q->set("scale", Var::Vec3({1, 1, 1})); k++; }
+  if (k) changed("Сброс поворота и масштаба");
+}
+static void moveSelectionTo(vec3 p) {
+  Node* r = root(); if (!r) return; int k = 0;
+  for (Node* q : topSelection()) if (movable(q)) { AABB b = branchBox(q); vec3 c = (b.lo + b.hi) * .5f; mat4 G = q->global(); G.m[12] += p.x - c.x; G.m[13] += p.y - b.lo.y; G.m[14] += p.z - c.z; q->setGlobal(G); k++; }
+  if (k) changed("Перемещено в точку");
+}
+
 static void picking(SceneTab* t, bool hovered) {
-  ImGuiIO& io = ImGui::GetIO();
-  if (hovered && ImGui::IsMouseClicked(0) && !io.KeyAlt) { s_lmbArmed = true; s_pressOnGizmo = ImGuizmo::IsOver() || ImGuizmo::IsUsing(); s_pressPos = io.MousePos; s_boxSel = false; }
+  ImGuiIO& io = ImGui::GetIO(); Node* r = t->root.get();
+  if (hovered && ImGui::IsMouseClicked(0) && !io.KeyAlt) {
+    bool center = centerHit(io.MousePos);
+    s_lmbArmed = true; s_pressOnGizmo = !center && (ImGuizmo::IsOver() || ImGuizmo::IsUsing()); s_pressPos = io.MousePos; s_boxSel = false; s_dragArmed = false; s_dragging = false;
+    // нажатие на уже выделенный объект (или его часть) — его можно тащить мышью
+    if (!s_pressOnGizmo && r) { vec3 pt; Node* h = hitAt(r, io.MousePos, &pt); Node* q = h; while (q && !isSelected(q)) q = q->parent;
+      if (center) { q = selected(); pt = q->global().pos(); }   // центр гизмо выделенного объекта — тоже «взять и тащить»
+      if (movable(q)) { s_dragArmed = true; s_dragGrab = pt; s_dragLead = q->id; } }
+  }
   if (!s_lmbArmed) return;
   if (s_pressOnGizmo) { if (!ImGui::IsMouseDown(0)) s_lmbArmed = false; return; }
   ImVec2 d{io.MousePos.x - s_pressPos.x, io.MousePos.y - s_pressPos.y};
   if (ImGui::IsMouseDown(0)) {
-    if (d.x * d.x + d.y * d.y > 36) s_boxSel = true;
+    if (d.x * d.x + d.y * d.y > 36) { if (s_dragArmed) { if (!s_dragging) beginDrag(); } else s_boxSel = true; }
+    if (s_dragging) {
+      S.gizmoUsing = true; updateDrag(t);
+      char b[96]; snprintf(b, sizeof b, "сдвиг  %.2f  %.2f  %.2f%s", s_dragDelta.x, s_dragDelta.y, s_dragDelta.z, io.KeyShift ? "  (вертикально)" : "");
+      ImVec2 tp{io.MousePos.x + 18 * ui::scale(), io.MousePos.y + 14 * ui::scale()}; ImVec2 ts = ImGui::CalcTextSize(b);
+      s_dl->AddRectFilled({tp.x - 5, tp.y - 3}, {tp.x + ts.x + 5, tp.y + ts.y + 3}, IM_COL32(10, 14, 22, 210), 4); s_dl->AddText(tp, IM_COL32(255, 214, 120, 255), b);
+      return;
+    }
     if (s_boxSel) { ImVec2 a{std::min(s_pressPos.x, io.MousePos.x), std::min(s_pressPos.y, io.MousePos.y)}, b{std::max(s_pressPos.x, io.MousePos.x), std::max(s_pressPos.y, io.MousePos.y)};
       s_dl->AddRectFilled(a, b, IM_COL32(112, 187, 250, 40)); s_dl->AddRect(a, b, IM_COL32(112, 187, 250, 200)); }
     return;
   }
-  s_lmbArmed = false; bool add = io.KeyCtrl || io.KeyShift;
-  Node* r = t->root.get(); if (!r) return;
+  s_lmbArmed = false;
+  if (s_dragging) { s_dragging = false; s_dragArmed = false; s_dragG0.clear(); changed("Перемещение мышью"); return; }
+  s_dragArmed = false;
+  bool add = io.KeyCtrl || io.KeyShift;
+  if (!r) return;
   if (s_boxSel) {
     ImVec2 a{std::min(s_pressPos.x, io.MousePos.x), std::min(s_pressPos.y, io.MousePos.y)}, b{std::max(s_pressPos.x, io.MousePos.x), std::max(s_pressPos.y, io.MousePos.y)};
     if (!add) deselect(); std::vector<Node*> got;
     r->walk([&](Node* n) { if (n == r || !n->spatial()) return; bool pickable = n->type == "MeshInstance3D" || n->is("Light3D") || n->type == "Camera3D" || n->type == "Marker3D" || n->type == "AudioStreamPlayer3D" || n->type == "CPUParticles3D" || n->type == "RayCast3D"; if (!pickable) return;
       AABB w = world::worldBox(n); vec3 c = w.valid() ? (w.lo + w.hi) * .5f : n->global().pos(); ImVec2 sp; if (!toScreen(c, sp) || xformPoint(s_V, c).z > -s_near) return;
-      if (sp.x >= a.x && sp.x <= b.x && sp.y >= a.y && sp.y <= b.y) { Node* q = pickRoot(n); if (std::find(got.begin(), got.end(), q) == got.end()) got.push_back(q); } });
+      if (sp.x >= a.x && sp.x <= b.x && sp.y >= a.y && sp.y <= b.y) { Node* q = pickTarget(n, false); if (q && std::find(got.begin(), got.end(), q) == got.end()) got.push_back(q); } });
     for (Node* n : got) if (!isSelected(n)) select(n, true);
     return;
   }
-  // значки света и камер — по экрану
-  float best = 20 * ui::scale(); Node* hit = nullptr;
-  for (auto& ic : s_icons) { float dd = std::sqrt((ic.p.x - io.MousePos.x) * (ic.p.x - io.MousePos.x) + (ic.p.y - io.MousePos.y) * (ic.p.y - io.MousePos.y)); if (dd < best) { best = dd; hit = ic.n; } }
-  if (!hit) { vec3 ro, rd; rayFrom(io.MousePos, ro, rd); float tt; world::raycast(r, ro, rd, &hit, &tt, true); }
-  hit = pickRoot(hit);
+  Node* hit = pickTarget(hitAt(r, io.MousePos), !add);
   if (hit) select(hit, add); else if (!add) deselect();
+}
+
+// подсветка объекта под курсором и его имя
+static void hoverHighlight(SceneTab* t, bool hovered) {
+  s_hoverId = 0; Node* r = t->root.get();
+  if (!r || !hovered || s_flying || s_orbit || s_pan || s_dragging || s_boxSel || ImGuizmo::IsUsing() || ImGuizmo::IsOver() || ImGui::GetIO().KeyAlt) return;
+  Node* h = pickTarget(hitAt(r, ImGui::GetIO().MousePos), true); if (!h || h == r) return;
+  s_hoverId = h->id; if (isSelected(h)) return;
+  AABB b = branchBox(h); if (!b.valid()) return;
+  vec3 c[8]; for (int i = 0; i < 8; i++) c[i] = {i & 1 ? b.hi.x : b.lo.x, i & 2 ? b.hi.y : b.lo.y, i & 4 ? b.hi.z : b.lo.z};
+  ImU32 col = IM_COL32(255, 255, 255, 120);
+  for (int i = 0; i < 8; i++) for (int ax = 0; ax < 3; ax++) { int j = i ^ (1 << ax); if (j > i) line3(c[i], c[j], col, 1.2f); }
+  ImVec2 sp; vec3 top{(b.lo.x + b.hi.x) * .5f, b.hi.y, (b.lo.z + b.hi.z) * .5f};
+  if (toScreen(top, sp) && xformPoint(s_V, top).z < -s_near) {
+    std::string lbl = h->name; float s = ui::scale(); ImVec2 ts = ImGui::CalcTextSize(lbl.c_str()); ImVec2 p{sp.x - ts.x * .5f, sp.y - ts.y - 10 * s};
+    s_dl->AddRectFilled({p.x - 6 * s, p.y - 2 * s}, {p.x + ts.x + 6 * s, p.y + ts.y + 2 * s}, IM_COL32(12, 18, 28, 200), 4 * s);
+    s_dl->AddText(p, IM_COL32(235, 240, 250, 255), lbl.c_str());
+  }
+}
+
+// контекстное меню вьюпорта (короткий щелчок правой кнопкой)
+static void contextMenu(SceneTab* t) {
+  Node* r = t->root.get(); ImGuiIO& io = ImGui::GetIO();
+  if (s_ctxRequest) {
+    s_ctxRequest = false; vec3 pt;
+    Node* h = r ? hitAt(r, io.MousePos, &pt) : nullptr;
+    if (h) { Node* q = pickTarget(h, false); if (q && !isSelected(q)) select(q); s_ctxPt = pt; }
+    else if (!worldPointAt(r, io.MousePos, s_ctxPt)) s_ctxPt = t->cam.pivot;
+    ImGui::OpenPopup("vpctx");
+  }
+  if (!ImGui::BeginPopup("vpctx")) return;
+  Node* sel = selected(); bool has = sel != nullptr && sel != r;
+  if (sel) { ui::image(classIcon(sel->type)); ImGui::SameLine(); ImGui::PushFont(ui::fontBold); ImGui::TextUnformatted(sel->name.c_str()); ImGui::PopFont(); ImGui::Separator(); }
+  if (ImGui::BeginMenu("Создать здесь")) { quickCreateMenu(&s_ctxPt); ImGui::EndMenu(); }
+  if (ImGui::MenuItem("Переместить сюда", nullptr, false, has)) moveSelectionTo(s_ctxPt);
+  ImGui::Separator();
+  if (ImGui::MenuItem("Дублировать", "Ctrl+D", false, has)) duplicateSelection();
+  if (ImGui::MenuItem("Копировать", "Ctrl+C", false, sel != nullptr)) copySelection(false);
+  if (ImGui::MenuItem("Вставить", "Ctrl+V", false, r && !S.clipboard.empty())) pasteNodes();
+  if (ImGui::MenuItem("Удалить", "Del", false, sel != nullptr)) deleteSelection();
+  ImGui::Separator();
+  if (ImGui::MenuItem("Показать", "F", false, sel != nullptr)) focusSelection(t);
+  if (ImGui::MenuItem("Положить на поверхность", "End", false, has)) dropToSurface();
+  if (ImGui::MenuItem("Сбросить поворот и масштаб", nullptr, false, has)) resetRotScale();
+  if (ImGui::MenuItem("Прикрепить скрипт…", nullptr, false, sel != nullptr)) attachScriptDialog(sel);
+  if (ImGui::MenuItem("Снять выделение", "Esc", false, sel != nullptr)) deselect();
+  ImGui::EndPopup();
+}
+
+// пустая сцена: с чего начать
+static void emptyScenePanel(ImVec2 pos, ImVec2 av) {
+  float s = ui::scale(); float W = std::min(av.x - 40 * s, 760 * s); if (W < 300 * s) return;
+  float cardW = (W - 3 * 12 * s) / 4, cardH = 132 * s; float H = 70 * s + cardH + 18 * s + 40 * s + ImGui::GetFrameHeight() + 16 * s;
+  ImVec2 o{pos.x + (av.x - W) * .5f, pos.y + std::max(20 * s, (av.y - H) * .5f)};
+  ImDrawList* dl = s_dl;
+  dl->AddRectFilled({o.x - 20 * s, o.y - 18 * s}, {o.x + W + 20 * s, o.y + H}, IM_COL32(9, 14, 24, 215), 14 * s);
+  dl->AddRect({o.x - 20 * s, o.y - 18 * s}, {o.x + W + 20 * s, o.y + H}, IM_COL32(54, 214, 245, 70), 14 * s, 0, 1.5f);
+  ImGui::PushFont(ui::fontTitle); dl->AddText(o, ui::col::text, "Пустая сцена"); ImGui::PopFont();
+  dl->AddText({o.x, o.y + 34 * s}, ui::col::textDim, "С чего начнём? Выберите заготовку или создайте объект — правый щелчок во вьюпорте тоже открывает меню.");
+  struct Card { const char* icon; const char* title; const char* desc; int kind; } cards[] = {
+    {"View3D", "3D-мир", "Небо, солнце, пол, камера и куб", 0},
+    {"PlayStart", "Игровой уровень", "Игрок, предметы и лампа — F6, и играйте", 1},
+    {"Node3D", "Пустая 3D", "Только корень — всё с нуля", 2},
+    {"Control", "Интерфейс", "Меню или HUD в рабочей области 2D", 3}};
+  float y = o.y + 70 * s;
+  for (int i = 0; i < 4; i++) {
+    ImVec2 a{o.x + i * (cardW + 12 * s), y}, b{a.x + cardW, a.y + cardH};
+    ImGui::SetCursorScreenPos(a); ImGui::PushID(i); bool clicked = ImGui::InvisibleButton("##card", {cardW, cardH}); bool hv = ImGui::IsItemHovered(); ImGui::PopID();
+    dl->AddRectFilled(a, b, hv ? IM_COL32(30, 52, 80, 255) : IM_COL32(20, 30, 46, 255), 10 * s);
+    dl->AddRect(a, b, hv ? ui::col::accent : IM_COL32(44, 62, 90, 255), 10 * s, 0, hv ? 2.f : 1.f);
+    ui::Icon ic = ui::icon(cards[i].icon, true); float is = 32 * s;
+    if (ic.ok) dl->AddImage(ic.tex, {a.x + 14 * s, a.y + 14 * s}, {a.x + 14 * s + is, a.y + 14 * s + is}, ic.uv0, ic.uv1, hv ? ui::col::accent : 0xFFFFFFFF);
+    ImGui::PushFont(ui::fontBold); dl->AddText({a.x + 14 * s, a.y + 56 * s}, ui::col::text, cards[i].title); ImGui::PopFont();
+    dl->AddText(nullptr, 0, {a.x + 14 * s, a.y + 80 * s}, ui::col::textDim, cards[i].desc, nullptr, cardW - 24 * s);
+    if (clicked) starterScene(cards[i].kind);
+  }
+  y += cardH + 18 * s;
+  dl->AddText({o.x, y + 4 * s}, ui::col::textDim, "Или сразу объект:");
+  ImGui::SetCursorScreenPos({o.x + ImGui::CalcTextSize("Или сразу объект:").x + 12 * s, y});
+  const char* quick[][3] = {{"cube", "PrimCube", "Куб"}, {"sphere", "PrimSphere", "Сфера"}, {"player", "CharacterBody3D", "Игрок"}, {"crate", "RigidBody3D", "Ящик"}, {"sun", "DirectionalLight3D", "Солнце"}};
+  for (auto& q : quick) { ImGui::PushID(q[0]); ui::Icon ic = ui::icon(q[1]);
+    ImVec2 p = ImGui::GetCursorScreenPos(); float bw = ImGui::CalcTextSize(q[2]).x + 40 * s, bh = ImGui::GetFrameHeight();
+    if (ImGui::InvisibleButton("##q", {bw, bh})) quickCreate(q[0]);
+    bool hv = ImGui::IsItemHovered();
+    dl->AddRectFilled(p, {p.x + bw, p.y + bh}, hv ? IM_COL32(36, 60, 92, 255) : IM_COL32(24, 36, 54, 255), bh * .5f);
+    if (ic.ok) dl->AddImage(ic.tex, {p.x + 10 * s, p.y + (bh - 16 * s) * .5f}, {p.x + 26 * s, p.y + (bh + 16 * s) * .5f}, ic.uv0, ic.uv1);
+    dl->AddText({p.x + 31 * s, p.y + (bh - ImGui::GetFontSize()) * .5f}, ui::col::text, q[2]);
+    ImGui::SameLine(0, 6 * s); ImGui::PopID(); }
+  ImGui::NewLine();
+  y += 40 * s; ImGui::SetCursorScreenPos({o.x, y});
+  if (ImGui::Button("Открыть сцену…")) resDialog(false, "Открыть сцену", ".tscn", "", [](const std::string& p) { openScene(p); });
+  int k = 0; for (auto& rs : S.recentScenes) { if (k++ >= 4) break; ImGui::SameLine(); ImGui::PushID(k);
+    if (ImGui::SmallButton(fs::stem(rs).c_str())) { std::string x = rs; openScene(x); ImGui::PopID(); break; } ui::tooltip(rs.c_str()); ImGui::PopID(); }
 }
 
 // ---------------- вьюпорт ----------------
@@ -313,7 +528,9 @@ void viewport3d(VkCommandBuffer c) {
   toolbar(t);
   ImVec2 av = ImGui::GetContentRegionAvail(); av.x = std::max(av.x, 32.f); av.y = std::max(av.y, 32.f);
   s_pos = ImGui::GetCursorScreenPos(); s_size = av;
-  ImGui::InvisibleButton("##vp", av, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
+  // область картинки — Dummy, а не кнопка: над кнопкой ImGui считает, что мышь «на элементе», и гизмо ImGuizmo
+  // не включается (из-за этого раньше нельзя было двигать, вращать и масштабировать объекты)
+  ImGui::Dummy(av);
   bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
   dropTarget(t ? t->root.get() : nullptr);
   s_dl = ImGui::GetWindowDrawList();
@@ -324,6 +541,17 @@ void viewport3d(VkCommandBuffer c) {
     if (ImGui::IsKeyPressed(ImGuiKey_Q)) S.tool = 0; if (ImGui::IsKeyPressed(ImGuiKey_W)) S.tool = 1; if (ImGui::IsKeyPressed(ImGuiKey_E)) S.tool = 2; if (ImGui::IsKeyPressed(ImGuiKey_R)) S.tool = 3;
     if (ImGui::IsKeyPressed(ImGuiKey_T)) S.localSpace = !S.localSpace; if (ImGui::IsKeyPressed(ImGuiKey_Y)) S.snap = !S.snap;
     if (ImGui::IsKeyPressed(ImGuiKey_Delete)) deleteSelection();
+    if (ImGui::IsKeyPressed(ImGuiKey_End)) dropToSurface();
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape) && !s_dragging) deselect();
+    // стрелки: сдвиг выделенного по осям мира, ближайшим к направлению камеры (Shift — ×10), PageUp/PageDown — вверх/вниз
+    vec3 mv{0, 0, 0}; mat4 B = t->cam.basis(); vec3 rr = B.col(0), ff = t->cam.fwd();
+    auto axis = [](vec3 v) { return std::fabs(v.x) > std::fabs(v.z) ? vec3(v.x > 0 ? 1.f : -1.f, 0, 0) : vec3(0, 0, v.z > 0 ? 1.f : -1.f); };
+    if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) mv -= axis(rr); if (ImGui::IsKeyPressed(ImGuiKey_RightArrow)) mv += axis(rr);
+    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) mv += axis(ff); if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) mv -= axis(ff);
+    if (ImGui::IsKeyPressed(ImGuiKey_PageUp)) mv.y += 1; if (ImGui::IsKeyPressed(ImGuiKey_PageDown)) mv.y -= 1;
+    if (mv.x != 0 || mv.y != 0 || mv.z != 0) { float st = (S.snap ? S.snapT : .1f) * (io.KeyShift ? 10.f : 1.f); int k = 0;
+      for (Node* q : topSelection()) if (movable(q)) { mat4 G = q->global(); G.m[12] += mv.x * st; G.m[13] += mv.y * st; G.m[14] += mv.z * st; q->setGlobal(G); k++; }
+      if (k) changed("Сдвиг стрелками"); }
   }
   if ((hovered || ImGui::IsWindowFocused()) && !io.WantTextInput) {
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_D)) duplicateSelection();
@@ -354,6 +582,7 @@ void viewport3d(VkCommandBuffer c) {
   s_dl->PushClipRect(s_pos, {s_pos.x + av.x, s_pos.y + av.y}, true);
   if (r && !prevCam) drawGizmos(r); else s_icons.clear();
   if (!prevCam) transformGizmo(t);
+  if (!prevCam) hoverHighlight(t, hovered);
   picking(t, hovered);
   if (!prevCam) axisGizmo(cm);
   // надписи
@@ -363,11 +592,8 @@ void viewport3d(VkCommandBuffer c) {
   label(prevCam ? "Камера: " + prevCam->name : cm.ortho ? "Ортогональная" : "Перспектива", IM_COL32(225, 228, 235, 255));
   if (s_flying) label("Полёт: WASD, Q/E — вниз/вверх, Shift — быстрее, колесо — скорость " + std::to_string((int)std::round(S.flySpeed)) + " м/с", IM_COL32(255, 214, 120, 255));
   if (S.showStats) { auto st = rnd::lastStats(); char b[160]; snprintf(b, sizeof b, "Кадр: %.1f мс (%.0f к/с)   GPU: %.2f мс   Вызовов: %d   Треугольников: %d", S.dt * 1000, 1 / std::max(S.dt, 1e-4f), gpu::gpuMs(), st.draws, st.tris); label(b, IM_COL32(200, 230, 255, 255)); }
-  if (!r) { const char* m1 = "Сцена пуста"; const char* m2 = "Создайте корневой узел в панели «Сцена» слева"; ImVec2 a = ImGui::CalcTextSize(m1), b = ImGui::CalcTextSize(m2);
-    ImVec2 cc{s_pos.x + av.x * .5f, s_pos.y + av.y * .5f}; ImGui::PushFont(ui::fontBold); s_dl->AddText({cc.x - a.x * .5f, cc.y - a.y - 4 * s}, IM_COL32(230, 232, 238, 255), m1); ImGui::PopFont();
-    s_dl->AddText({cc.x - b.x * .5f, cc.y + 4 * s}, IM_COL32(170, 175, 185, 255), m2); }
+  if (!r && !S.game) emptyScenePanel(s_pos, av);
   s_dl->PopClipRect();
-  // контекстное меню вьюпорта (правый щелчок без полёта)
-  if (hovered && ImGui::IsMouseReleased(ImGuiMouseButton_Right) && ImGui::GetMouseDragDelta(ImGuiMouseButton_Right).x == 0 && ImGui::GetMouseDragDelta(ImGuiMouseButton_Right).y == 0 && false) ImGui::OpenPopup("vpctx");
+  contextMenu(t);
 }
 }

@@ -134,6 +134,8 @@ namespace IMGUIZMO_NAMESPACE
    IMGUI_API bool IsOver();
 
    // return true if mouse IsOver or if the gizmo is in moving state
+   // Quanta: включить/выключить перемещение за центр гизмо в плоскости экрана
+   IMGUI_API void SetScreenMoveEnabled(bool enabled);
    IMGUI_API bool IsUsing();
 
    // return true if any gizmo is in moving state

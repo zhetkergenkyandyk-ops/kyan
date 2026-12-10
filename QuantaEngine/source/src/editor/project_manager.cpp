@@ -213,7 +213,7 @@ bool createProject(const std::string& dir, const std::string& name, int tmpl, st
 }
 
 // ---------------- окно менеджера ----------------
-static bool s_create = false; static std::string s_cName = "Новая игра", s_cParent, s_cErr; static int s_cTmpl = 1; static bool s_cMkdir = true;
+static bool s_create = false; static std::string s_cName = "Новая игра", s_cParent, s_cErr; static int s_cTmpl = 0; static bool s_cMkdir = true;
 static std::string s_tab = "proj";
 static std::vector<std::string> s_fav; static bool s_favLoaded = false;
 static int s_sort = 0; static bool s_grid = false, s_onlyFav = false;
@@ -290,7 +290,7 @@ static void pageProjects(float s) {
   float detW = 330 * s;
   ImGui::BeginChild("plist", {ImGui::GetContentRegionAvail().x - detW - 12 * s, 0}, 0);
   // панель инструментов
-  if (iconBtn("Add", "Новый проект", {150 * s, 30 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cErr.clear(); } ImGui::SameLine();
+  if (iconBtn("Add", "Новый проект", {150 * s, 30 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = 0; s_cName = "Новая игра"; s_cErr.clear(); } ImGui::SameLine();
   if (iconBtn("Load", "Импорт", {110 * s, 30 * s})) { auto r = pfd::open_file("Импорт проекта: выберите project.quanta", fs::home(), {"Проект Quanta", "project.quanta"}).result(); if (!r.empty()) { addRecent(fs::parent(fs::normalize(r[0]))); s_sel = 0; } } ImGui::SameLine();
   if (iconBtn("Search", "Сканировать", {130 * s, 30 * s})) { auto r = pfd::select_folder("Найти проекты в папке", fs::home()).result(); if (!r.empty()) scanFolder(fs::normalize(r), 0); } ImGui::SameLine();
   ImGui::SetNextItemWidth(std::max(120 * s, ImGui::GetContentRegionAvail().x - 330 * s)); ImGui::InputTextWithHint("##flt", "Фильтр по названию или пути…", &s_filter); ImGui::SameLine();
@@ -570,7 +570,7 @@ void frame(float dt) {
   ImGui::EndGroup();
   // быстрые действия внизу навигации
   ImGui::SetCursorPos({10 * s, W.y - footH - 96 * s});
-  if (iconBtn("Add", "Новый проект", {navW - 20 * s, 36 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cErr.clear(); }
+  if (iconBtn("Add", "Новый проект", {navW - 20 * s, 36 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = 0; s_cName = "Новая игра"; s_cErr.clear(); }
   ImGui::SetCursorPosX(10 * s); if (iconBtn("Folder", "Папка проектов", {navW - 20 * s, 32 * s})) { fs::mkdirs(s_cParent); ed::openFolderExternally(s_cParent); }
   // содержимое
   ImGui::SetCursorPos({navW + 1, headH});
