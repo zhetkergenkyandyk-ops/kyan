@@ -1,0 +1,3 @@
+game/autopilot.lua
+*.pyc
+__pycache__/
