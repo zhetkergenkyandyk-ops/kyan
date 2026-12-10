@@ -1,0 +1,433 @@
+#include "node.h"
+#include "../core/util.h"
+#include <sstream>
+#include <cstring>
+#include <cstdio>
+#include <atomic>
+
+// ---------------- значения ----------------
+bool Var::operator==(const Var& o) const {
+  if (t != o.t) { if ((t == INT || t == FLOAT) && (o.t == INT || o.t == FLOAT)) return num() == o.num(); return false; }
+  switch (t) {
+    case NIL: return true; case BOOL: return b == o.b; case INT: return i == o.i; case FLOAT: return f == o.f;
+    case VEC2: return v.x == o.v.x && v.y == o.v.y; case VEC3: return v.x == o.v.x && v.y == o.v.y && v.z == o.v.z;
+    case COLOR: return v.x == o.v.x && v.y == o.v.y && v.z == o.v.z && v.w == o.v.w; case STRING: return s == o.s;
+  }
+  return false;
+}
+static std::string fnum(double x) {
+  char b[64]; snprintf(b, sizeof b, "%.7g", x); std::string s = b;
+  if (s.find_first_of(".einn") == std::string::npos) s += ".0";
+  return s;
+}
+static std::string quote(const std::string& s) {
+  std::string r = "\""; for (char c : s) { if (c == '"') r += "\\\""; else if (c == '\\') r += "\\\\"; else if (c == '\n') r += "\\n"; else if (c == '\t') r += "\\t"; else r += c; } return r + "\"";
+}
+std::string Var::text() const {
+  switch (t) {
+    case NIL: return "null"; case BOOL: return b ? "true" : "false"; case INT: return std::to_string(i); case FLOAT: return fnum(f);
+    case VEC2: return "Vector2(" + fnum(v.x) + ", " + fnum(v.y) + ")";
+    case VEC3: return "Vector3(" + fnum(v.x) + ", " + fnum(v.y) + ", " + fnum(v.z) + ")";
+    case COLOR: return "Color(" + fnum(v.x) + ", " + fnum(v.y) + ", " + fnum(v.z) + ", " + fnum(v.w) + ")";
+    case STRING: return quote(s);
+  }
+  return "null";
+}
+static std::string unquote(const std::string& s, size_t& i) {
+  std::string r; i++;   // после "
+  while (i < s.size() && s[i] != '"') {
+    if (s[i] == '\\' && i + 1 < s.size()) { char n = s[++i]; r += n == 'n' ? '\n' : n == 't' ? '\t' : n; } else r += s[i];
+    i++;
+  }
+  i++; return r;
+}
+Var Var::parse(const std::string& in) {
+  std::string s = in; while (!s.empty() && (s.back() == ' ' || s.back() == '\r')) s.pop_back(); size_t a = s.find_first_not_of(' '); if (a == std::string::npos) return Var(); s = s.substr(a);
+  if (s == "true") return Bool(true); if (s == "false") return Bool(false); if (s == "null") return Var();
+  if (s[0] == '"') { size_t i = 0; return Str(unquote(s, i)); }
+  auto args = [&](const char* pre) { std::vector<float> r; size_t p = s.find('('); if (p == std::string::npos) return r; std::string inner = s.substr(p + 1, s.rfind(')') - p - 1);
+    std::stringstream ss(inner); std::string tok; while (std::getline(ss, tok, ',')) r.push_back((float)std::atof(tok.c_str())); (void)pre; return r; };
+  if (s.rfind("Vector3(", 0) == 0) { auto a3 = args("Vector3"); while (a3.size() < 3) a3.push_back(0); return Vec3({a3[0], a3[1], a3[2]}); }
+  if (s.rfind("Vector2(", 0) == 0) { auto a2 = args("Vector2"); while (a2.size() < 2) a2.push_back(0); return Vec2(a2[0], a2[1]); }
+  if (s.rfind("Color(", 0) == 0) { auto a4 = args("Color"); while (a4.size() < 3) a4.push_back(0); if (a4.size() < 4) a4.push_back(1); return Color({a4[0], a4[1], a4[2], a4[3]}); }
+  bool isF = s.find_first_of(".eE") != std::string::npos && s.find_first_not_of("0123456789+-.eE") == std::string::npos;
+  if (isF) return Float(std::atof(s.c_str()));
+  if (s.find_first_not_of("0123456789+-") == std::string::npos) return Int(std::atoll(s.c_str()));
+  return Str(s);
+}
+
+// ---------------- база классов ----------------
+namespace classdb {
+static std::vector<std::unique_ptr<ClassDef>> s_classes;
+static std::map<std::string, ClassDef*> s_by;
+static ClassDef& def(const char* name, const char* parent, const char* icon, const char* desc, bool spatial, bool creatable = true) {
+  auto c = std::make_unique<ClassDef>(); c->name = name; c->parent = parent; c->icon = icon; c->desc = desc; c->spatial = spatial; c->creatable = creatable;
+  ClassDef* r = c.get(); s_by[name] = r; s_classes.push_back(std::move(c)); return *r;
+}
+static PropDef& P(ClassDef& c, const char* name, const char* label, PT t, Var d, const char* group = "") {
+  PropDef p; p.name = name; p.label = label; p.type = t; p.def = d; p.group = group; p.cls = c.name; c.props.push_back(p); return c.props.back();
+}
+static PropDef& F(ClassDef& c, const char* name, const char* label, float d, float mn, float mx, float st, const char* group = "") { auto& p = P(c, name, label, PT::Float, Var::Float(d), group); p.mn = mn; p.mx = mx; p.step = st; return p; }
+static PropDef& E(ClassDef& c, const char* name, const char* label, const char* items, int d, const char* group = "") { auto& p = P(c, name, label, PT::Enum, Var::Int(d), group); p.hint = items; return p; }
+static PropDef& C(ClassDef& c, const char* name, const char* label, vec4 d, const char* group = "") { return P(c, name, label, PT::Color, Var::Color(d), group); }
+static PropDef& B(ClassDef& c, const char* name, const char* label, bool d, const char* group = "") { return P(c, name, label, PT::Bool, Var::Bool(d), group); }
+static PropDef& V3(ClassDef& c, const char* name, const char* label, vec3 d, const char* group = "") { return P(c, name, label, PT::Vec3, Var::Vec3(d), group); }
+static PropDef& V2(ClassDef& c, const char* name, const char* label, float x, float y, const char* group = "") { return P(c, name, label, PT::Vec2, Var::Vec2(x, y), group); }
+static PropDef& I(ClassDef& c, const char* name, const char* label, int d, int mn, int mx, const char* group = "") { auto& p = P(c, name, label, PT::Int, Var::Int(d), group); p.mn = (float)mn; p.mx = (float)mx; p.step = 1; return p; }
+static PropDef& FILEP(ClassDef& c, const char* name, const char* label, const char* filter, const char* group = "") { auto& p = P(c, name, label, PT::File, Var::Str(""), group); p.hint = filter; return p; }
+
+static const char* IMG = "*.png,*.jpg,*.jpeg,*.tga,*.bmp";
+void init() {
+  if (!s_classes.empty()) return;
+  { auto& c = def("Node", "", "Node", "Базовый узел. Всё в сцене — узлы, собранные в дерево.", false);
+    P(c, "editor_description", "Описание", PT::Multiline, Var::Str(""), "Редактор");
+    c.signals = {"ready", "tree_entered", "tree_exiting"}; }
+  { auto& c = def("Node3D", "Node", "Node3D", "Узел в 3D-пространстве: положение, вращение, масштаб. Основа всех 3D-узлов.", true);
+    V3(c, "position", "Положение", {0, 0, 0}, "Преобразование").step = .01f;
+    auto& r = V3(c, "rotation", "Вращение", {0, 0, 0}, "Преобразование"); r.degrees = true; r.step = .1f;
+    V3(c, "scale", "Масштаб", {1, 1, 1}, "Преобразование").step = .01f;
+    B(c, "visible", "Видимый", true, "Видимость"); }
+  auto meshIs = [](std::initializer_list<int> ks) { std::vector<int> v(ks); return [v](const Node& n) { int m = n.i("mesh"); for (int k : v) if (k == m) return true; return false; }; };
+  { auto& c = def("MeshInstance3D", "Node3D", "MeshInstance3D", "Показывает сетку: встроенную фигуру (куб, сфера, капсула…) или модель glTF из файла.", true);
+    E(c, "mesh", "Сетка", "<пусто>,BoxMesh,SphereMesh,CapsuleMesh,CylinderMesh,PlaneMesh,PrismMesh,TorusMesh,QuadMesh,Файл glTF", 1, "Сетка");
+    V3(c, "size", "Размер", {1, 1, 1}, "Сетка").visible = meshIs({1, 6});
+    V2(c, "plane_size", "Размер", 2, 2, "Сетка").visible = meshIs({5, 8});
+    F(c, "radius", "Радиус", .5f, .001f, 1e4f, .01f, "Сетка").visible = meshIs({2, 3});
+    F(c, "height", "Высота", 1, .001f, 1e4f, .01f, "Сетка").visible = meshIs({2, 3, 4});
+    F(c, "top_radius", "Верхний радиус", .5f, 0, 1e4f, .01f, "Сетка").visible = meshIs({4});
+    F(c, "bottom_radius", "Нижний радиус", .5f, 0, 1e4f, .01f, "Сетка").visible = meshIs({4});
+    F(c, "inner_radius", "Внутренний радиус", .5f, .001f, 1e4f, .01f, "Сетка").visible = meshIs({7});
+    F(c, "outer_radius", "Внешний радиус", 1, .001f, 1e4f, .01f, "Сетка").visible = meshIs({7});
+    F(c, "left_to_right", "Слева направо", .5f, -2, 2, .01f, "Сетка").visible = meshIs({6});
+    I(c, "radial_segments", "Радиальных сегментов", 64, 3, 512, "Сетка").visible = meshIs({2, 3, 4, 7});
+    I(c, "rings", "Колец", 32, 1, 256, "Сетка").visible = meshIs({2, 3, 4, 7});
+    I(c, "subdivide", "Разбиение", 0, 0, 256, "Сетка").visible = meshIs({1, 5});
+    FILEP(c, "mesh_file", "Файл модели", "*.glb,*.gltf", "Сетка").visible = meshIs({9});
+    C(c, "albedo_color", "Цвет альбедо", {1, 1, 1, 1}, "Материал");
+    FILEP(c, "albedo_texture", "Текстура альбедо", IMG, "Материал");
+    F(c, "metallic", "Металличность", 0, 0, 1, .01f, "Материал");
+    F(c, "roughness", "Шероховатость", 1, 0, 1, .01f, "Материал");
+    FILEP(c, "orm_texture", "Текстура ORM", IMG, "Материал").tip = "R — затенение (AO), G — шероховатость, B — металличность (как в glTF)";
+    FILEP(c, "normal_texture", "Карта нормалей", IMG, "Материал");
+    F(c, "normal_scale", "Сила нормалей", 1, -16, 16, .01f, "Материал");
+    C(c, "emission", "Излучение", {0, 0, 0, 1}, "Материал");
+    F(c, "emission_energy", "Энергия излучения", 1, 0, 64, .01f, "Материал");
+    V3(c, "uv1_scale", "Масштаб UV", {1, 1, 1}, "Материал");
+    V3(c, "uv1_offset", "Смещение UV", {0, 0, 0}, "Материал");
+    B(c, "uv1_triplanar", "Трипланарно", false, "Материал");
+    E(c, "shading_mode", "Затенение", "Без освещения,Попиксельно", 1, "Материал");
+    E(c, "transparency", "Прозрачность", "Выключена,Отсечение по альфе", 0, "Материал");
+    F(c, "alpha_scissor_threshold", "Порог альфы", .5f, 0, 1, .01f, "Материал").visible = [](const Node& n) { return n.i("transparency") == 1; };
+    E(c, "cull_mode", "Отсечение граней", "Задние,Выключено", 0, "Материал");
+    B(c, "vertex_color_use_as_albedo", "Цвет вершин как альбедо", false, "Материал");
+    B(c, "cast_shadow", "Отбрасывает тень", true, "Геометрия"); }
+  { auto& c = def("Camera3D", "Node3D", "Camera3D", "Камера: через неё игрок видит 3D-мир. Включите «Текущая», чтобы смотреть через неё при запуске.", true);
+    B(c, "current", "Текущая", false);
+    E(c, "projection", "Проекция", "Перспектива,Ортогональная", 0);
+    F(c, "fov", "Поле зрения", 75, 1, 179, .1f).hint = "°";
+    F(c, "size", "Размер", 10, .001f, 1e4f, .01f).visible = [](const Node& n) { return n.i("projection") == 1; };
+    F(c, "near", "Ближняя", .05f, .001f, 10, .001f); F(c, "far", "Дальняя", 4000, .01f, 1e6f, 1); }
+  { auto& c = def("Light3D", "Node3D", "Light", "Базовый источник света.", true, false);
+    C(c, "light_color", "Цвет", {1, 1, 1, 1}, "Свет"); F(c, "light_energy", "Энергия", 1, 0, 64, .01f, "Свет"); }
+  { auto& c = def("DirectionalLight3D", "Light3D", "DirectionalLight3D", "Направленный свет, как солнце: одинаково освещает всю сцену. Направление — по оси −Z узла.", true);
+    F(c, "light_angular_distance", "Угловой размер", .5f, 0, 90, .01f, "Свет").hint = "°";
+    B(c, "shadow_enabled", "Включены", true, "Тени"); F(c, "shadow_bias", "Смещение", 1, 0, 10, .01f, "Тени");
+    F(c, "directional_shadow_max_distance", "Макс. дальность теней", 100, 1, 8192, .1f, "Тени");
+    B(c, "shadow_soft", "Мягкие тени (PCSS)", true, "Тени"); }
+  { auto& c = def("OmniLight3D", "Light3D", "OmniLight3D", "Точечный свет, как лампочка: светит во все стороны.", true);
+    F(c, "omni_range", "Дальность", 5, 0, 4096, .01f, "Точечный"); F(c, "omni_attenuation", "Затухание", 1, 0, 16, .01f, "Точечный"); }
+  { auto& c = def("SpotLight3D", "Light3D", "SpotLight3D", "Прожектор: конус света вдоль оси −Z узла.", true);
+    F(c, "spot_range", "Дальность", 5, 0, 4096, .01f, "Прожектор"); F(c, "spot_attenuation", "Затухание", 1, 0, 16, .01f, "Прожектор");
+    F(c, "spot_angle", "Угол", 45, 0, 90, .1f, "Прожектор").hint = "°"; F(c, "spot_angle_attenuation", "Затухание угла", 1, 0, 1, .01f, "Прожектор"); }
+  { auto& c = def("WorldEnvironment", "Node", "WorldEnvironment", "Окружение сцены: небо, окружающий свет, туман, тонмаппинг, SSAO, SSR, свечение.", false);
+    E(c, "background_mode", "Режим", "Цвет очистки,Свой цвет,Небо", 2, "Фон");
+    C(c, "background_color", "Цвет", {.3f, .3f, .3f, 1}, "Фон").visible = [](const Node& n) { return n.i("background_mode") == 1; };
+    F(c, "background_energy", "Энергия", 1, 0, 16, .01f, "Фон");
+    auto sky = [](const Node& n) { return n.i("background_mode") == 2; };
+    auto proc = [](const Node& n) { return n.i("background_mode") == 2 && n.i("sky_type") == 0; };
+    E(c, "sky_type", "Материал неба", "ProceduralSkyMaterial,PhysicalSkyMaterial", 0, "Небо").visible = sky;
+    C(c, "sky_top_color", "Цвет зенита", {.24f, .45f, .78f, 1}, "Небо").visible = proc;
+    C(c, "sky_horizon_color", "Цвет горизонта", {.70f, .79f, .90f, 1}, "Небо").visible = proc;
+    F(c, "sky_curve", "Изгиб неба", .15f, 0, 1, .001f, "Небо").visible = proc;
+    C(c, "ground_bottom_color", "Цвет земли", {.16f, .15f, .14f, 1}, "Небо").visible = proc;
+    C(c, "ground_horizon_color", "Земля у горизонта", {.60f, .65f, .72f, 1}, "Небо").visible = proc;
+    F(c, "turbidity", "Мутность (Ми)", 1, 0, 20, .01f, "Небо").visible = [](const Node& n) { return n.i("background_mode") == 2 && n.i("sky_type") == 1; };
+    C(c, "physical_ground_color", "Цвет земли", {.1f, .07f, .034f, 1}, "Небо").visible = [](const Node& n) { return n.i("background_mode") == 2 && n.i("sky_type") == 1; };
+    E(c, "ambient_light_source", "Источник", "Фон,Отключён,Цвет", 0, "Окружающий свет");
+    C(c, "ambient_light_color", "Цвет", {0, 0, 0, 1}, "Окружающий свет").visible = [](const Node& n) { return n.i("ambient_light_source") == 2; };
+    F(c, "ambient_light_energy", "Энергия", 1, 0, 16, .01f, "Окружающий свет");
+    F(c, "reflected_light_energy", "Отражения", 1, 0, 16, .01f, "Окружающий свет");
+    E(c, "tonemap_mode", "Режим", "Linear,Reinhard,Filmic,ACES,AgX", 4, "Тонмаппинг");
+    F(c, "tonemap_exposure", "Экспозиция", 1, 0, 16, .01f, "Тонмаппинг"); F(c, "tonemap_white", "Белый", 6, 0, 16, .01f, "Тонмаппинг");
+    B(c, "auto_exposure", "Автоэкспозиция", false, "Тонмаппинг");
+    B(c, "ssr_enabled", "Включено", false, "SSR (отражения)");
+    I(c, "ssr_max_steps", "Макс. шагов", 64, 1, 512, "SSR (отражения)"); F(c, "ssr_depth_tolerance", "Допуск глубины", .5f, .01f, 128, .01f, "SSR (отражения)");
+    F(c, "ssr_fade", "Затухание к краю", .15f, 0, 1, .01f, "SSR (отражения)");
+    B(c, "ssao_enabled", "Включено", true, "SSAO"); F(c, "ssao_radius", "Радиус", 1, .01f, 16, .01f, "SSAO");
+    F(c, "ssao_intensity", "Сила", 2, 0, 16, .01f, "SSAO"); F(c, "ssao_power", "Степень", 1.5f, .1f, 8, .01f, "SSAO");
+    B(c, "glow_enabled", "Включено", true, "Свечение"); F(c, "glow_intensity", "Сила", .8f, 0, 8, .01f, "Свечение");
+    F(c, "glow_hdr_threshold", "Порог HDR", 1, 0, 4, .01f, "Свечение");
+    B(c, "fog_enabled", "Включён", false, "Туман"); C(c, "fog_light_color", "Цвет", {.518f, .553f, .608f, 1}, "Туман");
+    F(c, "fog_density", "Плотность", .01f, 0, 1, .0001f, "Туман"); F(c, "fog_sun_scatter", "Рассеяние солнца", 0, 0, 1, .01f, "Туман");
+    F(c, "fog_height", "Высота", 0, -1024, 1024, .1f, "Туман"); F(c, "fog_height_density", "Плотность по высоте", 0, 0, 128, .001f, "Туман");
+    B(c, "adjustment_enabled", "Включена", false, "Коррекция");
+    F(c, "adjustment_brightness", "Яркость", 1, 0, 8, .01f, "Коррекция"); F(c, "adjustment_contrast", "Контраст", 1, 0, 8, .01f, "Коррекция");
+    F(c, "adjustment_saturation", "Насыщенность", 1, 0, 8, .01f, "Коррекция");
+    F(c, "vignette", "Виньетка", 0, 0, 1, .01f, "Коррекция"); }
+  { auto& c = def("Marker3D", "Node3D", "Marker3D", "Метка в 3D: удобна для точек появления, целей, путей.", true); (void)c; }
+  { auto& c = def("Timer", "Node", "Timer", "Таймер: отсчитывает время и посылает сигнал timeout.", false);
+    F(c, "wait_time", "Время ожидания", 1, .001f, 1e6f, .01f).hint = "с"; B(c, "one_shot", "Однократно", false); B(c, "autostart", "Автозапуск", false); c.signals = {"timeout"}; }
+  // физика
+  { auto& c = def("CollisionObject3D", "Node3D", "Object", "Основа физических тел.", true, false); (void)c; }
+  { auto& c = def("StaticBody3D", "CollisionObject3D", "StaticBody3D", "Неподвижное тело: пол, стены, препятствия. Форма — дочерний CollisionShape3D.", true);
+    F(c, "friction", "Трение", 1, 0, 1, .01f); F(c, "bounce", "Упругость", 0, 0, 1, .01f); }
+  { auto& c = def("CharacterBody3D", "CollisionObject3D", "CharacterBody3D", "Тело персонажа: двигается кодом (velocity + move_and_slide()), скользит по стенам, стоит на полу.", true);
+    V3(c, "velocity", "Скорость", {0, 0, 0}); auto& fa = F(c, "floor_max_angle", "Макс. угол пола", .785398f, 0, 1.5708f, .001f); fa.degrees = true; }
+  { auto& c = def("RigidBody3D", "CollisionObject3D", "RigidBody3D", "Твёрдое тело: падает, сталкивается и отскакивает само (физика).", true);
+    F(c, "mass", "Масса", 1, .001f, 1e5f, .01f); F(c, "gravity_scale", "Множитель гравитации", 1, -16, 16, .01f);
+    V3(c, "linear_velocity", "Линейная скорость", {0, 0, 0}); F(c, "friction", "Трение", .6f, 0, 1, .01f); F(c, "bounce", "Упругость", .2f, 0, 1, .01f);
+    F(c, "linear_damp", "Затухание", .05f, 0, 100, .01f); B(c, "freeze", "Заморожено", false); c.signals = {"body_entered(body)"}; }
+  { auto& c = def("Area3D", "CollisionObject3D", "Area3D", "Область: замечает тела, которые входят в неё и выходят (сигналы body_entered / body_exited).", true);
+    B(c, "monitoring", "Отслеживание", true); c.signals = {"body_entered(body)", "body_exited(body)"}; }
+  { auto& c = def("CollisionShape3D", "Node3D", "CollisionShape3D", "Форма столкновений для физического тела (родителя).", true);
+    E(c, "shape", "Форма", "BoxShape3D,SphereShape3D,CapsuleShape3D,CylinderShape3D,ConcavePolygonShape3D (из сетки)", 0).tip =
+      "ConcavePolygonShape3D берёт треугольники из MeshInstance3D: родителя тела или соседей формы. Только для StaticBody3D.";
+    V3(c, "size", "Размер", {1, 1, 1}).visible = [](const Node& n) { return n.i("shape") == 0; };
+    F(c, "radius", "Радиус", .5f, .001f, 1e4f, .01f).visible = [](const Node& n) { int s = n.i("shape"); return s >= 1 && s <= 3; };
+    F(c, "height", "Высота", 2, .001f, 1e4f, .01f).visible = [](const Node& n) { int s = n.i("shape"); return s == 2 || s == 3; };
+    B(c, "disabled", "Отключена", false); }
+  // интерфейс поверх игры (как Control в Godot)
+  { auto& c = def("Control", "Node", "Control", "Элемент интерфейса поверх игры. Пустой Control удобен как корень сцены интерфейса и для группировки.", false);
+    E(c, "anchor", "Привязка", "Слева сверху,Сверху по центру,Справа сверху,Слева по центру,По центру,Справа по центру,Слева снизу,Снизу по центру,Справа снизу,Во весь экран (родителя)", 0, "Макет");
+    V2(c, "position", "Положение", 16, 16, "Макет").visible = [](const Node& n) { return n.i("anchor") != 9; };
+    V2(c, "size", "Размер", 160, 40, "Макет").visible = [](const Node& n) { return n.i("anchor") != 9; };
+    B(c, "visible", "Видимый", true, "Видимость"); C(c, "modulate", "Модуляция", {1, 1, 1, 1}, "Видимость"); }
+  { auto& c = def("Label", "Control", "Label", "Надпись: текст поверх игры (счёт, подсказки, здоровье).", false);
+    P(c, "text", "Текст", PT::Multiline, Var::Str("Текст")); I(c, "font_size", "Размер шрифта", 24, 6, 256);
+    C(c, "font_color", "Цвет шрифта", {1, 1, 1, 1}); B(c, "outline", "Обводка", true); E(c, "horizontal_alignment", "Выравнивание", "Слева,По центру,Справа", 0); }
+  { auto& c = def("Button", "Control", "Button", "Кнопка: по нажатию посылает сигнал pressed.", false);
+    P(c, "text", "Текст", PT::String, Var::Str("Кнопка")); I(c, "font_size", "Размер шрифта", 20, 6, 256);
+    c.signals = {"pressed", "mouse_entered", "mouse_exited"}; }
+  { auto& c = def("ColorRect", "Control", "ColorRect", "Прямоугольник цвета (фон, полоса, затемнение).", false);
+    C(c, "color", "Цвет", {1, 1, 1, 1}); }
+  { auto& c = def("ProgressBar", "Control", "ProgressBar", "Полоса прогресса (здоровье, загрузка).", false);
+    F(c, "value", "Значение", 50, -1e9f, 1e9f, .1f); F(c, "max_value", "Максимум", 100, -1e9f, 1e9f, .1f); C(c, "fill_color", "Цвет заполнения", {.44f, .73f, .98f, 1}); B(c, "show_percentage", "Показывать %", true); }
+  { auto& c = def("TextureRect", "Control", "TextureRect", "Картинка поверх игры: иконки, логотип, прицел, фон меню.", false);
+    FILEP(c, "texture", "Текстура", IMG); E(c, "stretch_mode", "Растяжение", "Растянуть,Сохранять пропорции,По центру (без масштаба)", 1); B(c, "flip_h", "Отразить по X", false); }
+  // звук
+  static const char* SND = "*.wav,*.mp3,*.flac";
+  { auto& c = def("AudioStreamPlayer", "Node", "AudioStreamPlayer", "Звук без положения в пространстве: музыка, интерфейс. Файлы .wav, .mp3, .flac.", false);
+    FILEP(c, "stream", "Звук", SND, "Звук"); F(c, "volume_db", "Громкость", 0, -80, 24, .1f, "Звук").hint = "дБ"; F(c, "pitch_scale", "Высота тона", 1, .01f, 4, .01f, "Звук");
+    B(c, "autoplay", "Автовоспроизведение", false, "Звук"); B(c, "loop", "Повтор", false, "Звук"); c.signals = {"finished"}; }
+  { auto& c = def("AudioStreamPlayer3D", "Node3D", "AudioStreamPlayer3D", "Звук в 3D: тише с расстоянием и слышен с нужной стороны (шаги, выстрелы, водопад).", true);
+    FILEP(c, "stream", "Звук", SND, "Звук"); F(c, "volume_db", "Громкость", 0, -80, 24, .1f, "Звук").hint = "дБ"; F(c, "pitch_scale", "Высота тона", 1, .01f, 4, .01f, "Звук");
+    B(c, "autoplay", "Автовоспроизведение", false, "Звук"); B(c, "loop", "Повтор", false, "Звук");
+    F(c, "unit_size", "Расстояние полной громкости", 2, .01f, 1000, .1f, "Затухание").hint = "м"; F(c, "max_distance", "Макс. расстояние", 60, .1f, 10000, .1f, "Затухание").hint = "м";
+    c.signals = {"finished"}; }
+  // частицы
+  { auto& c = def("CPUParticles3D", "Node3D", "CPUParticles3D", "Частицы: искры, дым, пыль, взрывы, магия. Считаются на процессоре, видны и в редакторе.", true);
+    B(c, "emitting", "Испускать", true, "Время"); I(c, "amount", "Количество", 48, 1, 2000, "Время"); F(c, "lifetime", "Время жизни", 1.2f, .01f, 600, .01f, "Время").hint = "с";
+    B(c, "one_shot", "Однократно", false, "Время"); F(c, "explosiveness", "Взрывность", 0, 0, 1, .01f, "Время"); F(c, "randomness", "Случайность жизни", .3f, 0, 1, .01f, "Время");
+    E(c, "emission_shape", "Форма", "Точка,Сфера,Коробка,Кольцо", 0, "Испускание"); F(c, "emission_radius", "Радиус", .5f, 0, 1000, .01f, "Испускание").visible = [](const Node& n) { int k = n.i("emission_shape"); return k == 1 || k == 3; };
+    V3(c, "emission_box", "Размер коробки", {1, 1, 1}, "Испускание").visible = [](const Node& n) { return n.i("emission_shape") == 2; };
+    V3(c, "direction", "Направление", {0, 1, 0}, "Движение"); auto& sp = F(c, "spread", "Разброс", .5f, 0, 3.1416f, .01f, "Движение"); sp.degrees = true;
+    F(c, "initial_velocity_min", "Скорость мин.", 2, 0, 1000, .01f, "Движение"); F(c, "initial_velocity_max", "Скорость макс.", 4, 0, 1000, .01f, "Движение");
+    V3(c, "gravity", "Гравитация", {0, -9.8f, 0}, "Движение"); F(c, "damping", "Затухание скорости", 0, 0, 100, .01f, "Движение");
+    E(c, "particle_mesh", "Сетка", "Куб,Сфера", 1, "Вид"); F(c, "scale_start", "Размер в начале", .14f, 0, 100, .005f, "Вид"); F(c, "scale_end", "Размер в конце", .02f, 0, 100, .005f, "Вид");
+    C(c, "color_start", "Цвет в начале", {1, .75f, .3f, 1}, "Вид"); C(c, "color_end", "Цвет в конце", {.9f, .2f, .1f, 1}, "Вид");
+    F(c, "emission_energy", "Свечение", 2, 0, 64, .01f, "Вид"); B(c, "cast_shadow", "Отбрасывать тень", false, "Вид"); }
+  { auto& c = def("RayCast3D", "Node3D", "RayCast3D", "Луч: каждый кадр физики проверяет, во что упирается (земля под ногами, прицел, видимость врага).", true);
+    B(c, "enabled", "Включён", true); V3(c, "target_position", "Конец луча", {0, -1, 0}); B(c, "exclude_parent", "Не видеть родителя", true); }
+}
+const ClassDef* get(const std::string& n) { init(); auto it = s_by.find(n); return it == s_by.end() ? nullptr : it->second; }
+bool isA(const std::string& cls, const std::string& base) { for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) if (c->name == base) return true; return false; }
+std::vector<const ClassDef*> all() { init(); std::vector<const ClassDef*> r; for (auto& c : s_classes) r.push_back(c.get()); return r; }
+std::vector<const PropDef*> props(const std::string& cls) {
+  std::vector<const PropDef*> r; for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) for (auto& p : c->props) r.push_back(&p); return r;
+}
+const PropDef* prop(const std::string& cls, const std::string& name) { for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) for (auto& p : c->props) if (p.name == name) return &p; return nullptr; }
+std::vector<std::string> signals(const std::string& cls) { std::vector<std::string> r; for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) for (auto& s : c->signals) r.push_back(s); return r; }
+std::vector<std::string> enumItems(const PropDef& p) { std::vector<std::string> r; std::stringstream ss(p.hint); std::string t; while (std::getline(ss, t, ',')) r.push_back(t); return r; }
+}
+
+// ---------------- узлы ----------------
+static std::atomic<uint64_t> s_nextId{1};
+uint64_t newNodeId() { return s_nextId++; }
+static const Var s_nil;
+const Var& Node::get(const std::string& k) const {
+  auto it = p.find(k); if (it != p.end()) return it->second;
+  if (const PropDef* d = classdb::prop(type, k)) return d->def;
+  return s_nil;
+}
+void Node::set(const std::string& k, const Var& v) {
+  const PropDef* d = classdb::prop(type, k);
+  if (!d) { p[k] = v; return; }
+  Var x = v;   // приведение к типу свойства
+  switch (d->type) {
+    case PT::Bool: x = Var::Bool(v.truthy()); break;
+    case PT::Int: case PT::Enum: x = Var::Int((int64_t)std::llround(v.num())); if (d->type == PT::Int) x.i = (int64_t)clampf((float)x.i, d->mn, d->mx); break;
+    case PT::Float: x = Var::Float(v.num()); break;
+    case PT::Vec2: if (v.t != Var::VEC2) x = Var::Vec2(v.v.x, v.v.y); break;
+    case PT::Vec3: if (v.t != Var::VEC3) { x = Var::Vec3(v.v3()); } break;
+    case PT::Color: if (v.t != Var::COLOR) { x = Var::Color({v.v.x, v.v.y, v.v.z, v.t == Var::VEC3 ? 1.f : v.v.w}); } break;
+    default: if (v.t != Var::STRING) x = Var::Str(v.t == Var::NIL ? "" : v.text()); break;
+  }
+  p[k] = x;
+}
+mat4 eulerTRS(vec3 pos, vec3 r, vec3 s) { return translate(pos) * rotY(r.y) * rotX(r.x) * rotZ(r.z) * scale(s); }
+void decompose(const mat4& m, vec3& pos, vec3& rot, vec3& scl) {
+  pos = m.pos(); vec3 c0 = m.col(0), c1 = m.col(1), c2 = m.col(2);
+  scl = {length(c0), length(c1), length(c2)};
+  if (dot(cross(c0, c1), c2) < 0) scl.x = -scl.x;
+  vec3 r0 = c0 / (scl.x != 0 ? scl.x : 1), r1 = c1 / (scl.y != 0 ? scl.y : 1), r2 = c2 / (scl.z != 0 ? scl.z : 1);
+  auto R = [&](int row, int col) { const vec3& cc = col == 0 ? r0 : col == 1 ? r1 : r2; return cc[row]; };
+  float m12 = R(1, 2);
+  if (std::fabs(m12) < .99999f) { rot.x = std::asin(clampf(-m12, -1, 1)); rot.y = std::atan2(R(0, 2), R(2, 2)); rot.z = std::atan2(R(1, 0), R(1, 1)); }
+  else { rot.x = m12 < 0 ? PI * .5f : -PI * .5f; rot.y = std::atan2(-R(2, 0), R(0, 0)); rot.z = 0; }
+}
+mat4 Node::local() const { return spatial() ? eulerTRS(v3("position"), v3("rotation"), v3("scale")) : mat4(); }
+mat4 Node::global() const {
+  if (!spatial()) return mat4();
+  mat4 m = local(); for (const Node* q = parent; q; q = q->parent) if (q->spatial()) { m = q->local() * m; } else break;
+  return m;
+}
+void Node::setLocal(const mat4& m) { vec3 a, b, c; decompose(m, a, b, c); set("position", Var::Vec3(a)); set("rotation", Var::Vec3(b)); set("scale", Var::Vec3(c)); }
+void Node::setGlobal(const mat4& g) { mat4 pg = parent && parent->spatial() ? parent->global() : mat4(); setLocal(inverse(pg) * g); }
+Node* Node::add(std::unique_ptr<Node> n, int at) {
+  Node* r = n.get(); r->parent = this; std::string nm = r->name; uniqueName(nm); r->name = nm;
+  if (at < 0 || at > (int)children.size()) children.push_back(std::move(n)); else children.insert(children.begin() + at, std::move(n));
+  return r;
+}
+std::unique_ptr<Node> Node::detach() {
+  if (!parent) return nullptr;
+  auto& ch = parent->children; for (size_t i = 0; i < ch.size(); i++) if (ch[i].get() == this) { auto u = std::move(ch[i]); ch.erase(ch.begin() + i); u->parent = nullptr; return u; }
+  return nullptr;
+}
+int Node::index() const { if (!parent) return 0; for (size_t i = 0; i < parent->children.size(); i++) if (parent->children[i].get() == this) return (int)i; return -1; }
+Node* Node::root() { Node* r = this; while (r->parent) r = r->parent; return r; }
+void Node::uniqueName(std::string& nm) const {
+  if (nm.empty()) nm = "Node";
+  auto taken = [&](const std::string& x) { for (auto& c : children) if (c->name == x) return true; return false; };
+  if (!taken(nm)) return;
+  std::string base = nm; int k = 2; while (!base.empty() && isdigit((unsigned char)base.back())) base.pop_back();
+  if (base.empty()) base = "Node";
+  while (taken(base + std::to_string(k))) k++; nm = base + std::to_string(k);
+}
+Node* Node::find(const std::string& path) {
+  if (path.empty() || path == ".") return this;
+  Node* cur = this; std::string p = path;
+  if (p[0] == '/') { cur = root(); p = p.substr(1); if (p.rfind("root/", 0) == 0) { p = p.substr(5); size_t s = p.find('/'); std::string first = s == std::string::npos ? p : p.substr(0, s); if (first == cur->name) p = s == std::string::npos ? "" : p.substr(s + 1); } }
+  std::stringstream ss(p); std::string part;
+  while (std::getline(ss, part, '/')) {
+    if (part.empty() || part == ".") continue;
+    if (part == "..") { cur = cur->parent; if (!cur) return nullptr; continue; }
+    Node* nx = nullptr; for (auto& c : cur->children) if (c->name == part && !c->freed) { nx = c.get(); break; }
+    if (!nx) return nullptr; cur = nx;
+  }
+  return cur;
+}
+Node* Node::findChild(const std::string& nm, bool rec) {
+  for (auto& c : children) { if (c->name == nm && !c->freed) return c.get(); if (rec) if (Node* r = c->findChild(nm, true)) return r; }
+  return nullptr;
+}
+std::string Node::path() const { if (!parent) return "."; std::string r = name; for (const Node* q = parent; q && q->parent; q = q->parent) r = q->name + "/" + r; return r; }
+std::string Node::pathTo(const Node* t) const {
+  std::vector<const Node*> a, b; for (const Node* q = this; q; q = q->parent) a.push_back(q); for (const Node* q = t; q; q = q->parent) b.push_back(q);
+  while (!a.empty() && !b.empty() && a.back() == b.back()) { a.pop_back(); b.pop_back(); }
+  std::string r; for (size_t i = 0; i < a.size(); i++) r += r.empty() ? ".." : "/..";
+  for (size_t i = b.size(); i-- > 0;) r += (r.empty() ? "" : "/") + b[i]->name;
+  return r.empty() ? "." : r;
+}
+void Node::walk(const std::function<void(Node*)>& f) { f(this); for (size_t i = 0; i < children.size(); i++) children[i]->walk(f); }
+
+std::unique_ptr<Node> makeNode(const std::string& type, const std::string& name) {
+  auto n = std::make_unique<Node>(); n->id = newNodeId(); n->type = classdb::get(type) ? type : "Node"; n->name = name.empty() ? n->type : name; return n;
+}
+std::unique_ptr<Node> cloneNode(const Node* s, bool keepIds) {
+  auto n = std::make_unique<Node>(); n->id = keepIds ? s->id : newNodeId(); n->name = s->name; n->type = s->type; n->p = s->p; n->script = s->script; n->scriptVars = s->scriptVars;
+  n->groups = s->groups; n->conns = s->conns; n->instance = s->instance; n->fromInstance = s->fromInstance; n->editorExpanded = s->editorExpanded; n->editorLocked = s->editorLocked;
+  for (auto& c : s->children) { auto cc = cloneNode(c.get(), keepIds); cc->parent = n.get(); n->children.push_back(std::move(cc)); }
+  return n;
+}
+
+// ---------------- проект ----------------
+namespace project {
+std::string dir;
+std::string abs(const std::string& r) { if (r.rfind("res://", 0) == 0) return fs::join(dir, r.substr(6)); return r; }
+std::string res(const std::string& a) { std::string d = fs::normalize(dir), x = fs::normalize(a); if (!d.empty() && x.rfind(d, 0) == 0) { std::string t = x.substr(d.size()); if (!t.empty() && t[0] == '/') t.erase(0, 1); return "res://" + t; } return x; }
+}
+
+// ---------------- сцена: текстовый формат ----------------
+static void writeNode(std::string& o, const Node* n, const Node* root) {
+  o += "[node name=" + Var::Str(n->name).text();
+  if (n->instance.empty() || n == root) o += " type=" + Var::Str(n->type).text();
+  if (n != root) o += " parent=" + Var::Str(n->parent == root ? "." : n->parent->path()).text();
+  if (!n->instance.empty() && n != root) o += " instance=" + Var::Str(n->instance).text();
+  o += "]\n";
+  for (const PropDef* d : classdb::props(n->type)) { auto it = n->p.find(d->name); if (it != n->p.end() && it->second != d->def) o += d->name + " = " + it->second.text() + "\n"; }
+  for (auto& kv : n->p) if (!classdb::prop(n->type, kv.first)) o += kv.first + " = " + kv.second.text() + "\n";
+  if (!n->script.empty()) o += "script = " + Var::Str(n->script).text() + "\n";
+  for (auto& kv : n->scriptVars) o += "script/" + kv.first + " = " + kv.second.text() + "\n";
+  if (!n->groups.empty()) { o += "groups = ["; for (size_t i = 0; i < n->groups.size(); i++) o += (i ? ", " : "") + Var::Str(n->groups[i]).text(); o += "]\n"; }
+  for (auto& c : n->conns) o += "connect = [" + Var::Str(c.signal).text() + ", " + Var::Str(c.to).text() + ", " + Var::Str(c.method).text() + "]\n";
+  if (!n->editorExpanded) o += "editor/expanded = false\n";
+  if (n->editorLocked) o += "editor/locked = true\n";
+  o += "\n";
+  if (!n->instance.empty() && n != root) return;   // дети экземпляра берутся из его сцены
+  for (auto& c : n->children) if (!c->fromInstance) writeNode(o, c.get(), root);
+}
+std::string saveScene(const Node* root) { std::string o = "[quanta_scene format=1]\n\n"; if (root) writeNode(o, root, root); return o; }
+
+static std::map<std::string, std::string> parseHeader(const std::string& h) {
+  std::map<std::string, std::string> r; size_t i = h.find(' ');
+  while (i != std::string::npos && i < h.size()) {
+    while (i < h.size() && h[i] == ' ') i++; size_t eq = h.find('=', i); if (eq == std::string::npos) break;
+    std::string k = h.substr(i, eq - i); i = eq + 1;
+    if (i < h.size() && h[i] == '"') { r[k] = unquote(h, i); } else { size_t e = h.find_first_of(" ]", i); r[k] = h.substr(i, e - i); i = e; }
+  }
+  return r;
+}
+static std::vector<std::string> s_loading;   // защита от циклических экземпляров
+std::unique_ptr<Node> loadSceneText(const std::string& text, std::string* err) {
+  classdb::init();
+  std::unique_ptr<Node> root; Node* cur = nullptr; std::stringstream ss(text); std::string line; int ln = 0;
+  while (std::getline(ss, line)) {
+    ln++; if (!line.empty() && line.back() == '\r') line.pop_back();
+    if (line.empty() || line[0] == ';') continue;
+    if (line[0] == '[') {
+      if (line.rfind("[node", 0) != 0) { cur = nullptr; continue; }
+      auto h = parseHeader(line.substr(1, line.rfind(']') - 1));
+      std::unique_ptr<Node> n;
+      if (h.count("instance")) {
+        std::string ip = h["instance"]; bool cyc = false; for (auto& x : s_loading) if (x == ip) cyc = true;
+        if (!cyc) { s_loading.push_back(ip); n = loadSceneFile(project::abs(ip)); s_loading.pop_back(); }
+        if (!n) { n = makeNode("Node3D"); if (err) *err += "строка " + std::to_string(ln) + ": не загружен экземпляр " + ip + "\n"; }
+        n->instance = ip; n->walk([&](Node* q) { if (q != n.get()) q->fromInstance = true; });
+      } else n = makeNode(h.count("type") ? h["type"] : "Node");
+      n->name = h.count("name") ? h["name"] : n->type;
+      if (!root) { root = std::move(n); cur = root.get(); continue; }
+      std::string pp = h.count("parent") ? h["parent"] : ".";
+      Node* par = root->find(pp); if (!par) { if (err) *err += "строка " + std::to_string(ln) + ": нет родителя " + pp + "\n"; par = root.get(); }
+      cur = par->add(std::move(n));
+      continue;
+    }
+    if (!cur) continue;
+    size_t eq = line.find(" = "); if (eq == std::string::npos) continue;
+    std::string k = line.substr(0, eq), v = line.substr(eq + 3);
+    if (k == "script") { size_t i = 0; cur->script = v.size() && v[0] == '"' ? unquote(v, i) : v; }
+    else if (k.rfind("script/", 0) == 0) cur->scriptVars[k.substr(7)] = Var::parse(v);
+    else if (k == "groups") { cur->groups.clear(); size_t i = 0; while ((i = v.find('"', i)) != std::string::npos) { cur->groups.push_back(unquote(v, i)); } }
+    else if (k == "connect") { std::vector<std::string> a; size_t i = 0; while ((i = v.find('"', i)) != std::string::npos) a.push_back(unquote(v, i));
+      if (a.size() >= 3) { bool dup = false; for (auto& c : cur->conns) if (c.signal == a[0] && c.to == a[1] && c.method == a[2]) dup = true;   // экземпляр уже принёс их из своей сцены
+        if (!dup) cur->conns.push_back({a[0], a[1], a[2]}); } }
+    else if (k == "editor/expanded") cur->editorExpanded = v != "false";
+    else if (k == "editor/locked") cur->editorLocked = v == "true";
+    else cur->set(k, Var::parse(v));
+  }
+  if (!root && err) *err += "пустая сцена\n";
+  return root;
+}
+std::unique_ptr<Node> loadSceneFile(const std::string& path, std::string* err) {
+  std::string t; if (!fs::readText(path, t)) { if (err) *err = "не прочитан файл " + path; return nullptr; }
+  return loadSceneText(t, err);
+}

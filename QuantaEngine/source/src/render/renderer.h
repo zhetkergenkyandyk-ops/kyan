@@ -1,0 +1,57 @@
+// Quanta: отложенный рендер произвольных сцен. Каждый «вид» (окно редактора, окно игры) — свои цели и история TAA.
+#pragma once
+#include "../gfx/vk.h"
+#include "mesh.h"
+#include <vector>
+
+namespace rnd {
+struct Material {
+  vec4 albedo{1, 1, 1, 1};
+  uint32_t tAlb = 0, tNrm = 0, tORM = 0, tEm = 0;   // bindless (0 — белая)
+  float rough = 1, metal = 0, normalScale = 1, aoK = 1, alphaCut = .5f;
+  vec3 emission{0, 0, 0};                            // цвет·энергия
+  vec4 uv{1, 1, 0, 0};                               // масштаб, смещение
+  int flags = 0;                                     // 1 отсечение по альфе, 2 без освещения, 4 трипланар, 8 цвет вершин
+  bool doubleSided = false;
+};
+struct Draw {
+  VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize vOff = 0, iOff = 0; uint32_t count = 0;
+  mat4 M, prevM; vec4 tint{1, 1, 1, 1}; Material mat; bool castShadow = true; AABB box;   // box — в мире
+};
+struct Light { int type = 0; vec3 pos, dir{0, -1, 0}, color{1, 1, 1}; float energy = 1, range = 5, atten = 1, angle = 45, angleAtt = 1; };
+struct Sun { bool on = false; vec3 dir{.4f, .8f, .3f}; vec3 color{1, 1, 1}; float energy = 1; bool shadows = true; float angular = .5f; float maxDist = 100; float bias = 1; bool pcss = true; };
+struct Env {
+  int bg = 1;                      // 0 физическое небо, 1 процедурное, 2 цвет
+  vec3 clear{.3f, .3f, .3f}; float skyEnergy = 1;
+  vec3 skyTop{.047f, .171f, .571f}, skyHor{.448f, .591f, .787f}, groundBot{.022f, .019f, .016f}, groundHor{.319f, .381f, .479f}; float skyCurve = .15f;
+  float mie = 1, turbidity = 1.2f; vec3 physGround{.1f, .07f, .034f};
+  int ambSource = 0; vec3 ambColor{0, 0, 0}; float ambEnergy = 1, reflEnergy = 1;
+  int tonemap = 0; float exposure = 1, white = 1;
+  bool glow = false; float glowIntensity = .8f, glowThreshold = 1, glowBloom = 0;
+  bool ssao = false; float ssaoRadius = 1, ssaoIntensity = 2, ssaoPower = 1.5f;
+  bool ssr = false; int ssrSteps = 64; float ssrThickness = .5f, ssrFade = .15f;
+  bool fog = false; vec3 fogColor{.518f, .553f, .608f}; float fogDensity = .01f, fogHeight = 0, fogHeightDensity = 0, fogSunScatter = 0;
+  bool autoExposure = false;
+  bool adjust = false; float bright = 1, contrast = 1, satur = 1;
+  float sharpen = .25f, vignette = 0;
+};
+struct Camera { mat4 view; vec3 pos; float fov = 75, znear = .05f, zfar = 4000; bool ortho = false; float size = 10; };
+struct Overlay { bool grid = false; int debug = 0; };   // debug: 0 обычный, 1 без освещения, 2 нормали, 3 освещение, 4 AO
+
+struct View;
+void init();
+void shutdown();
+View* newView();
+void freeView(View* v);
+void resize(View* v, int w, int h);
+uint32_t viewTex(View* v);              // bindless-индекс итоговой картинки (для ImGui)
+gpu::Image* viewImage(View* v);
+void viewSize(View* v, int& w, int& h);
+void resetHistory(View* v);
+// рисует вид в его итоговую картинку; slot — номер блока кадра (каждому виду в кадре — свой)
+void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
+            const Sun& sun, const Env& env, float time, float dt, const Overlay& ov);
+mat4 projection(const Camera& cam, float aspect);   // без дрожания, Y перевёрнут (Vulkan)
+struct Stats { int draws = 0, tris = 0, shadowDraws = 0; };
+Stats lastStats();
+}

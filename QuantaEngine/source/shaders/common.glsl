@@ -1,0 +1,47 @@
+// Quanta: общее для шейдеров. Набор 0: блок кадра (привязка 0) + все текстуры (bindless, привязка 1).
+#extension GL_EXT_nonuniform_qualifier : require
+layout(std140, set = 0, binding = 0) uniform Frame {
+  mat4 uView, uProj, uViewProj, uInvViewProj, uPrevViewProj, uViewProjNJ, uInvView;
+  mat4 uShadow[4];
+  vec4 uSplits;      // дальности каскадов теней (м)
+  vec4 uCamPos;      // xyz, w — время (с)
+  vec4 uSunDir;      // xyz — направление НА солнце, w — 1: тени есть
+  vec4 uSunCol;      // rgb — цвет·энергия, w — 1: солнце есть
+  vec4 uRes;         // ширина, высота, 1/ш, 1/в
+  vec4 uJitter;      // xy — сдвиг TAA (NDC), z — номер кадра, w — 1: ортографическая камера
+  vec4 uFog;         // x плотность, y плотность по высоте, z высота, w рассеяние солнца
+  vec4 uFogCol;      // rgb — цвет тумана, w — 1: туман включён
+  vec4 uAmb;         // rgb — цвет окружающего света, w — 0: от неба, 1: цвет, 2: отключён
+  vec4 uSkyTop;      // процедурное небо: цвет зенита, w — фон: 0 физическое небо, 1 процедурное, 2 цвет
+  vec4 uSkyHor;      // цвет горизонта, w — энергия неба
+  vec4 uGroundBot;   // цвет земли внизу, w — изгиб неба
+  vec4 uGroundHor;   // цвет земли у горизонта, w — размер диска солнца
+  vec4 uShadowP;     // x 1/разрешение тени, y PCSS, z смещение, w угловой размер солнца
+  vec4 uAtmo;        // x множитель Ми, y высота шкалы Ми (км), z высота камеры (Мм), w мипы кубкарты
+  vec4 uSSAO;        // x радиус, y сила, z степень, w включено
+  vec4 uSSR;         // x включено, y шагов, z толщина, w затухание к краю
+  vec4 uMisc;        // x энергия окружающего, y энергия отражений, z число огней, w режим отладки
+  vec4 uClear;       // rgb — цвет фона (режим «цвет»), w — 1: редактор
+};
+layout(set = 0, binding = 1) uniform sampler2D gTex[];
+#define TEX(i) gTex[nonuniformEXT(i)]
+const float PI = 3.14159265;
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec3 saturate(vec3 x) { return clamp(x, 0.0, 1.0); }
+float sq(float x) { return x * x; }
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec2 octWrap(vec2 v) { return (1.0 - abs(v.yx)) * vec2(v.x >= 0.0 ? 1.0 : -1.0, v.y >= 0.0 ? 1.0 : -1.0); }
+vec2 encodeN(vec3 n) { n /= (abs(n.x) + abs(n.y) + abs(n.z)); n.xy = n.z >= 0.0 ? n.xy : octWrap(n.xy); return n.xy; }
+vec3 decodeN(vec2 f) { vec3 n = vec3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y)); float t = saturate(-n.z); n.xy += vec2(n.x >= 0.0 ? -t : t, n.y >= 0.0 ? -t : t); return normalize(n); }
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float hash13(vec3 p3) { p3 = fract(p3 * .1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
+float ign(vec2 px) { return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715)))); }
+// мировая позиция по глубине (обратный Z; uv — от верхнего левого угла)
+vec3 worldFromDepth(vec2 uv, float d) { vec4 p = uInvViewProj * vec4(uv * 2.0 - 1.0, d, 1.0); return p.xyz / p.w; }
+// расстояние вдоль оси взгляда (перспектива и орто)
+float viewDepth(vec3 P) { return -(uView * vec4(P, 1.0)).z; }
+// направление луча камеры через пиксель
+vec3 viewRay(vec2 uv) {
+  if (uJitter.w > 0.5) return -vec3(uInvView[2]);
+  return normalize(worldFromDepth(uv, 1e-6) - uCamPos.xyz);
+}
