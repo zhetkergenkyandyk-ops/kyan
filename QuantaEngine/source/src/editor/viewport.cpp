@@ -223,7 +223,7 @@ static void toolbar(SceneTab* t) {
   const char* tools[] = {"ToolSelect", "ToolMove", "ToolRotate", "ToolScale"}; const char* tips[] = {"Выделение (Q)", "Перемещение (W)", "Вращение (E)", "Масштаб (R)"};
   for (int i = 0; i < 4; i++) { if (toolButton(tools[i], tools[i], tips[i], S.tool == i)) S.tool = i; ImGui::SameLine(); }
   ImGui::SameLine(0, 10 * s); ImGui::TextDisabled("|"); ImGui::SameLine(0, 10 * s);
-  if (toolButton("local", "Object", S.localSpace ? "Локальные оси (T): гизмо по осям узла" : "Глобальные оси (T): гизмо по осям мира", S.localSpace)) S.localSpace = !S.localSpace; ImGui::SameLine();
+  if (toolButton("local", "Object", S.localSpace ? "Локальные оси (T): гизмо по осям объекта" : "Глобальные оси (T): гизмо по осям мира", S.localSpace)) S.localSpace = !S.localSpace; ImGui::SameLine();
   if (toolButton("snap", "Snap", "Привязка к шагу (Y; Ctrl — временно)\nПравый щелчок — шаги привязки", S.snap)) S.snap = !S.snap; ImGui::SameLine();
   if (toolButton("surf", "SnapSurface", S.dragSurface ? "Перетаскивание мышью ставит объект на поверхность под курсором (вкл.)\nShift при перетаскивании — по вертикали" : "Перетаскивание мышью — по горизонтали (прилипание к поверхностям выкл.)", S.dragSurface)) S.dragSurface = !S.dragSurface;
   if (ImGui::BeginPopupContextItem("snapset")) { ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Перемещение, м", &S.snapT, .05f, .01f, 100, "%.2f");

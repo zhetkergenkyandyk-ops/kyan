@@ -1,4 +1,4 @@
-// Панель «Файловая система»: дерево res://, создание папок/сцен/скриптов, переименование (с обновлением ссылок), удаление, импорт
+// Панель «Проект»: дерево res://, создание папок/сцен/скриптов, переименование (с обновлением ссылок), удаление, импорт
 #include "ed.h"
 #include "../game/audio.h"
 #include <algorithm>
@@ -189,7 +189,7 @@ void fsDialogs() {
   ImGui::TextDisabled("Папка: %s", s_nd.dir.c_str());
   if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
   ImGui::SetNextItemWidth(440 * s); bool enter = ImGui::InputText("##n", &s_nd.name, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
-  if (s_nd.kind == 1) { ImGui::TextDisabled("Корневой узел:"); ImGui::RadioButton("Node3D", &s_sceneRoot, 0); ImGui::SameLine(); ImGui::RadioButton("Control", &s_sceneRoot, 1); ImGui::SameLine(); ImGui::RadioButton("Node", &s_sceneRoot, 2); }
+  if (s_nd.kind == 1) { ImGui::TextDisabled("Корневой объект:"); ImGui::RadioButton("Node3D", &s_sceneRoot, 0); ImGui::SameLine(); ImGui::RadioButton("Control", &s_sceneRoot, 1); ImGui::SameLine(); ImGui::RadioButton("Node", &s_sceneRoot, 2); }
   if (!s_nd.err.empty()) ImGui::TextColored({1, .5f, .5f, 1}, "%s", s_nd.err.c_str());
   float bw = 110 * s; ImGui::SetCursorPosX(ImGui::GetWindowWidth() - bw * 2 - 20 * s);
   bool ok = ImGui::Button("OK", {bw, 0}) || enter; ImGui::SameLine(); bool cancel = ImGui::Button("Отмена", {bw, 0}) || ImGui::IsKeyPressed(ImGuiKey_Escape);

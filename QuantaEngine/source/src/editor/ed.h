@@ -72,7 +72,7 @@ struct State {
   bool gizmoUsing = false;
   bool dragSurface = true;                               // перетаскивание мышью ставит объект на поверхность под курсором
   std::string notice; bool noticeOpen = false;
-  uint64_t inspectId = 0;                                // что показывает инспектор (узел), 0 — выделенный
+  uint64_t inspectId = 0;                                // что показывает инспектор (объект), 0 — выделенный
 };
 extern State S;
 
@@ -97,7 +97,7 @@ bool saveTab(SceneTab* t, bool as);
 void saveAll();
 void closeTab(int i, bool force = false);
 void addRecentScene(const std::string& res);
-// узлы
+// объекты
 Node* addNode(const std::string& type, Node* parent, bool selectIt = true);
 void deleteSelection();
 void duplicateSelection();
@@ -137,6 +137,7 @@ void openResFile(const std::string& res); void resFileMenu(const std::string& re
 void createDialog(); void scriptDialogs(); void docsWindow(); void fsDialogs();
 // оформление
 const char* classIcon(const std::string& type);
+const char* classTitle(const std::string& type);   // «Модель», «Коллайдер»… (имя класса, если названия нет)
 const char* fileIcon(const std::string& path);
 bool toolButton(const char* id, const char* icon, const char* tip, bool active = false);
 void sectionHeader(const char* text, const char* icon);

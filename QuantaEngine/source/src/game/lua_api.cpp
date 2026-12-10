@@ -1,5 +1,5 @@
-// Привязки Lua 5.4. Каждый узел со скриптом получает своё окружение (_ENV): переменные скрипта — поля узла,
-// свойства узла доступны просто по имени (position, velocity, text…), методы — тоже (get_node(), queue_free()…).
+// Привязки Lua 5.4. Каждый объект со скриптом получает своё окружение (_ENV): переменные скрипта — поля объекта,
+// свойства объекта доступны просто по имени (position, velocity, text…), методы — тоже (get_node(), queue_free()…).
 #include "lua_api.h"
 #include "audio.h"
 #include "../scene/particles.h"
@@ -208,7 +208,8 @@ static Var toVar(lua_State* L, int i) {
 }
 static Var toPropVar(lua_State* L, int i, const PropDef* d) {
   if (d->type == PT::Enum && lua_type(L, i) == LUA_TSTRING) { auto items = classdb::enumItems(*d); std::string s = lua_tostring(L, i);
-    for (size_t k = 0; k < items.size(); k++) if (items[k] == s) return Var::Int((int64_t)k); }
+    auto alias = classdb::enumAliases(*d);
+    for (size_t k = 0; k < items.size(); k++) if (items[k] == s || (k < alias.size() && !alias[k].empty() && alias[k] == s)) return Var::Int((int64_t)k); }
   if (d->type == PT::Color && lua_type(L, i) == LUA_TSTRING) return Var::Color(hexColor(lua_tostring(L, i)));
   Var v = toVar(L, i);
   bool ok = true;
@@ -221,7 +222,7 @@ static Var toPropVar(lua_State* L, int i, const PropDef* d) {
   return v;
 }
 
-// ---------------- узлы ----------------
+// ---------------- объекты ----------------
 struct LNode { uint64_t id; };
 static void pushNode(lua_State* L, Node* n) {
   if (!n) { lua_pushnil(L); return; }
@@ -232,8 +233,8 @@ static void pushNode(lua_State* L, Node* n) {
 }
 static Node* toNode(lua_State* L, int i) { LNode* u = (LNode*)luaL_testudata(L, i, NODE_MT); return u ? lookup(L, u->id) : nullptr; }
 static Node* checkNode(lua_State* L, int i) {
-  LNode* u = (LNode*)luaL_testudata(L, i, NODE_MT); if (!u) { luaL_typeerror(L, i, "узел (Node)"); return nullptr; }
-  Node* n = lookup(L, u->id); if (!n) luaL_error(L, "узел уже удалён (проверяйте is_instance_valid(node))"); return n;
+  LNode* u = (LNode*)luaL_testudata(L, i, NODE_MT); if (!u) { luaL_typeerror(L, i, "объект (Node)"); return nullptr; }
+  Node* n = lookup(L, u->id); if (!n) luaL_error(L, "объект уже удалён (проверяйте is_instance_valid(node))"); return n;
 }
 static void pushEnv(lua_State* L, Node* n) { if (n->luaEnv >= 0) lua_rawgeti(L, LUA_REGISTRYINDEX, n->luaEnv); else lua_pushnil(L); }
 
@@ -260,7 +261,7 @@ static void setNodeVar(lua_State* L, Node* n, const std::string& k, const Var& v
 }
 static bool isVirtualSettable(Node* n, const char* k) { return !strcmp(k, "name") || (n->spatial() && (!strcmp(k, "global_position") || !strcmp(k, "global_rotation") || !strcmp(k, "rotation_degrees"))); }
 
-// методы узлов
+// методы объектов
 struct Method { const char* name; const char* cls; lua_CFunction f; const char* sig; const char* desc; };
 static std::vector<Method>& methods();
 static const Method* findMethod(Node* n, const char* k) {
@@ -270,15 +271,15 @@ static const Method* findMethod(Node* n, const char* k) {
   for (auto* m : it->second) if (n->is(m->cls)) return m;
   return nullptr;
 }
-static int boundCall(lua_State* L) {   // upvalue 1 — узел, 2 — функция C; работает и node:f(), и node.f()
+static int boundCall(lua_State* L) {   // upvalue 1 — объект, 2 — функция C; работает и node:f(), и node.f()
   if (lua_gettop(L) == 0 || !lua_rawequal(L, 1, lua_upvalueindex(1))) { lua_pushvalue(L, lua_upvalueindex(1)); lua_insert(L, 1); }
   lua_CFunction f = lua_tocfunction(L, lua_upvalueindex(2)); return f(L);
 }
-static int scriptCall(lua_State* L) {  // функция скрипта, вызванная через узел: other:take_damage(5) или other.take_damage(5)
+static int scriptCall(lua_State* L) {  // функция скрипта, вызванная через объект: other:take_damage(5) или other.take_damage(5)
   if (lua_gettop(L) >= 1 && lua_rawequal(L, 1, lua_upvalueindex(1))) lua_remove(L, 1);
   lua_pushvalue(L, lua_upvalueindex(2)); lua_insert(L, 1); lua_call(L, lua_gettop(L) - 1, LUA_MULTRET); return lua_gettop(L);
 }
-// значение по ключу у узла (proxy — индекс userdata узла на стеке)
+// значение по ключу у объекта (proxy — индекс userdata объекта на стеке)
 static int nodeGet(lua_State* L, Node* n, const char* k, int proxy, bool env) {
   if (env && n->luaEnv >= 0) { pushEnv(L, n); lua_pushstring(L, k); lua_rawget(L, -2); lua_remove(L, -2);
     if (!lua_isnil(L, -1)) { if (lua_isfunction(L, -1)) { lua_pushvalue(L, proxy); lua_insert(L, -2); lua_pushcclosure(L, scriptCall, 2); } return 1; }
@@ -294,16 +295,16 @@ static void nodeSet(lua_State* L, Node* n, const char* k, int vi, bool env) {
   if (const PropDef* d = classdb::prop(n->type, k)) { n->set(k, toPropVar(L, vi, d)); return; }
   if (isVirtualSettable(n, k)) { setNodeVar(L, n, k, toVar(L, vi)); return; }
   if (n->luaEnv >= 0) { pushEnv(L, n); lua_pushstring(L, k); lua_pushvalue(L, vi); lua_rawset(L, -3); lua_pop(L, 1); return; }
-  luaL_error(L, "у узла %s (%s) нет свойства «%s»", n->name.c_str(), n->type.c_str(), k);
+  luaL_error(L, "у объекта %s (%s) нет свойства «%s»", n->name.c_str(), n->type.c_str(), k);
 }
 static int node_index(lua_State* L) {
   LNode* u = (LNode*)luaL_checkudata(L, 1, NODE_MT); Node* n = lookup(L, u->id); const char* k = luaL_checkstring(L, 2);
-  if (!n) return luaL_error(L, "узел уже удалён: обращение к «%s» (проверяйте is_instance_valid(node))", k);
+  if (!n) return luaL_error(L, "объект уже удалён: обращение к «%s» (проверяйте is_instance_valid(node))", k);
   return nodeGet(L, n, k, 1, true);
 }
 static int node_newindex(lua_State* L) { Node* n = checkNode(L, 1); nodeSet(L, n, luaL_checkstring(L, 2), 3, true); return 0; }
 static int node_tostring(lua_State* L) { LNode* u = (LNode*)luaL_checkudata(L, 1, NODE_MT); Node* n = lookup(L, u->id);
-  if (n) lua_pushfstring(L, "%s:<%s#%d>", n->name.c_str(), n->type.c_str(), (int)n->id); else lua_pushstring(L, "<удалённый узел>"); return 1; }
+  if (n) lua_pushfstring(L, "%s:<%s#%d>", n->name.c_str(), n->type.c_str(), (int)n->id); else lua_pushstring(L, "<удалённый объект>"); return 1; }
 static int node_eq(lua_State* L) { LNode* a = (LNode*)luaL_testudata(L, 1, NODE_MT); LNode* b = (LNode*)luaL_testudata(L, 2, NODE_MT); lua_pushboolean(L, a && b && a->id == b->id); return 1; }
 
 // окружение скрипта: API → свойства/методы self
@@ -359,7 +360,7 @@ static void emitArgs(Runtime* R, lua_State* L, Node* n, const char* sig, int arg
   sigList(L, n->id, sig, false); if (lua_isnil(L, -1)) { lua_pop(L, 1); return; }
   int list = lua_gettop(L); int cnt = (int)lua_rawlen(L, list);
   lua_createtable(L, cnt, 0); int copy = lua_gettop(L); for (int i = 1; i <= cnt; i++) { lua_rawgeti(L, list, i); lua_rawseti(L, copy, i); }
-  // одноразовые ожидания (wait(узел, "сигнал")) убираем из списка
+  // одноразовые ожидания (wait(объект, "сигнал")) убираем из списка
   { int kn = 0; for (int i = 1; i <= cnt; i++) { lua_rawgeti(L, copy, i); bool once = false;
       if (lua_istable(L, -1)) { once = lua_getfield(L, -1, "thread") != LUA_TNIL; lua_pop(L, 1); }
       if (!once) lua_rawseti(L, list, ++kn); else lua_pop(L, 1); }
@@ -374,7 +375,7 @@ static void emitArgs(Runtime* R, lua_State* L, Node* n, const char* sig, int arg
       else { lua_pop(L, 1); lua_getfield(L, e, "target"); Node* t = toNode(L, -1); int tp = lua_gettop(L); lua_getfield(L, e, "method"); const char* m = lua_tostring(L, -1);
         if (t && m) { nodeGet(L, t, m, tp, true);
           if (lua_isfunction(L, -1)) { for (int a = 0; a < nargs; a++) lua_pushvalue(L, argBase + a); runFn(R, L, nargs, t->id); }
-          else { R->error(std::string("сигнал ") + sig + ": у узла " + t->name + " нет функции " + m); lua_pop(L, 1); } }
+          else { R->error(std::string("сигнал ") + sig + ": у объекта " + t->name + " нет функции " + m); lua_pop(L, 1); } }
         lua_pop(L, 2); }
     }
     lua_settop(L, e - 1);
@@ -384,7 +385,7 @@ static void emitArgs(Runtime* R, lua_State* L, Node* n, const char* sig, int arg
 
 // ---------------- методы Node ----------------
 #define NODE Node* n = checkNode(L, 1)
-static int m_get_node(lua_State* L) { NODE; const char* p = luaL_checkstring(L, 2); Node* t = n->find(p); if (!t) return luaL_error(L, "get_node: узел «%s» не найден (от %s)", p, n->name.c_str()); pushNode(L, t); return 1; }
+static int m_get_node(lua_State* L) { NODE; const char* p = luaL_checkstring(L, 2); Node* t = n->find(p); if (!t) return luaL_error(L, "get_node: объект «%s» не найден (от %s)", p, n->name.c_str()); pushNode(L, t); return 1; }
 static int m_get_node_or_null(lua_State* L) { NODE; pushNode(L, n->find(luaL_checkstring(L, 2))); return 1; }
 static int m_has_node(lua_State* L) { NODE; lua_pushboolean(L, n->find(luaL_checkstring(L, 2)) != nullptr); return 1; }
 static int m_find_child(lua_State* L) { NODE; pushNode(L, n->findChild(luaL_checkstring(L, 2), lua_isnoneornil(L, 3) ? true : lua_toboolean(L, 3))); return 1; }
@@ -392,7 +393,7 @@ static int m_get_parent(lua_State* L) { NODE; pushNode(L, n->parent); return 1; 
 static int m_get_children(lua_State* L) { NODE; lua_newtable(L); int k = 0; for (auto& c : n->children) if (!c->freed) { pushNode(L, c.get()); lua_rawseti(L, -2, ++k); } return 1; }
 static int m_get_child(lua_State* L) { NODE; int i = (int)luaL_checkinteger(L, 2); std::vector<Node*> v; for (auto& c : n->children) if (!c->freed) v.push_back(c.get()); if (i < 0) i += (int)v.size(); pushNode(L, i >= 0 && i < (int)v.size() ? v[i] : nullptr); return 1; }
 static int m_get_child_count(lua_State* L) { NODE; int k = 0; for (auto& c : n->children) if (!c->freed) k++; lua_pushinteger(L, k); return 1; }
-static int m_add_child(lua_State* L) { NODE; Node* c = checkNode(L, 2); Runtime* R = needRT(L); if (c->parent) return luaL_error(L, "add_child: у узла %s уже есть родитель (используйте reparent)", c->name.c_str()); R->addChild(n, c); return 0; }
+static int m_add_child(lua_State* L) { NODE; Node* c = checkNode(L, 2); Runtime* R = needRT(L); if (c->parent) return luaL_error(L, "add_child: у объекта %s уже есть родитель (используйте reparent)", c->name.c_str()); R->addChild(n, c); return 0; }
 static int m_remove_child(lua_State* L) { NODE; Node* c = checkNode(L, 2); Runtime* R = needRT(L); if (c->parent != n) return luaL_error(L, "remove_child: %s не ребёнок %s", c->name.c_str(), n->name.c_str());
   c->walk([&](Node* q) { if (q->inTree) lapi::call(R, q, "_exit_tree"); q->inTree = false; }); R->orphans.push_back(c->detach()); return 0; }
 static int m_queue_free(lua_State* L) { NODE; needRT(L)->queueFree(n); return 0; }
@@ -401,8 +402,8 @@ static int m_get_tree(lua_State* L) { checkNode(L, 1); lua_rawgetp(L, LUA_REGIST
 static int m_get_path(lua_State* L) { NODE; std::string p = "/root/" + n->root()->name; if (n->parent) p += "/" + n->path(); lua_pushstring(L, p.c_str()); return 1; }
 static int m_duplicate(lua_State* L) { NODE; Runtime* R = needRT(L); auto c = cloneNode(n); c->walk([](Node* q) { q->luaEnv = -1; q->ready = q->inTree = q->freed = false; q->hasPrev = false; });
   Node* raw = c.get(); R->orphans.push_back(std::move(c)); R->registerNode(raw); pushNode(L, raw); return 1; }
-static int m_reparent(lua_State* L) { NODE; Node* np = checkNode(L, 2); bool keep = lua_isnoneornil(L, 3) ? true : lua_toboolean(L, 3); if (!n->parent) return luaL_error(L, "reparent: у узла нет родителя");
-  for (Node* q = np; q; q = q->parent) if (q == n) return luaL_error(L, "reparent: нельзя сделать узел ребёнком своего потомка");
+static int m_reparent(lua_State* L) { NODE; Node* np = checkNode(L, 2); bool keep = lua_isnoneornil(L, 3) ? true : lua_toboolean(L, 3); if (!n->parent) return luaL_error(L, "reparent: у объекта нет родителя");
+  for (Node* q = np; q; q = q->parent) if (q == n) return luaL_error(L, "reparent: нельзя сделать объект ребёнком своего потомка");
   mat4 G = n->global(); auto u = n->detach(); np->add(std::move(u)); if (keep && n->spatial()) n->setGlobal(G); return 0; }
 static int m_move_child(lua_State* L) { NODE; Node* c = checkNode(L, 2); int to = (int)luaL_checkinteger(L, 3); if (c->parent != n) return 0;
   auto u = c->detach(); int sz = (int)n->children.size(); if (to < 0) to += sz + 1; to = clampi(to, 0, sz); n->children.insert(n->children.begin() + to, std::move(u)); c->parent = n; return 0; }
@@ -508,29 +509,29 @@ static int m_rc_force(lua_State* L) { NODE; needRT(L)->updateRay(n); return 0; }
 
 static std::vector<Method>& methods() {
   static std::vector<Method> m = {
-    {"get_node", "Node", m_get_node, "get_node(путь)", "Узел по пути: \"Камера\", \"Игрок/Оружие\", \"../Враг\", \"/root/Главная/Счёт\"."},
-    {"get_node_or_null", "Node", m_get_node_or_null, "get_node_or_null(путь)", "Как get_node, но вернёт nil, если узла нет."},
-    {"has_node", "Node", m_has_node, "has_node(путь)", "Есть ли узел по пути."},
+    {"get_node", "Node", m_get_node, "get_node(путь)", "Объект по пути: \"Камера\", \"Игрок/Оружие\", \"../Враг\", \"/root/Главная/Счёт\"."},
+    {"get_node_or_null", "Node", m_get_node_or_null, "get_node_or_null(путь)", "Как get_node, но вернёт nil, если объекта нет."},
+    {"has_node", "Node", m_has_node, "has_node(путь)", "Есть ли объект по пути."},
     {"find_child", "Node", m_find_child, "find_child(имя, рекурсивно=true)", "Первый потомок с таким именем."},
-    {"get_parent", "Node", m_get_parent, "get_parent()", "Родитель узла."},
+    {"get_parent", "Node", m_get_parent, "get_parent()", "Родитель объекта."},
     {"get_children", "Node", m_get_children, "get_children()", "Таблица детей (массив)."},
     {"get_child", "Node", m_get_child, "get_child(индекс)", "Ребёнок по индексу (с 0; −1 — последний)."},
     {"get_child_count", "Node", m_get_child_count, "get_child_count()", "Число детей."},
-    {"add_child", "Node", m_add_child, "add_child(узел)", "Добавить узел (созданный Node.new() или instantiate()) ребёнком. Вызовет его _ready."},
-    {"remove_child", "Node", m_remove_child, "remove_child(узел)", "Убрать ребёнка из дерева (не удаляя)."},
-    {"queue_free", "Node", m_queue_free, "queue_free()", "Удалить узел (со всеми детьми) в конце кадра."},
-    {"is_inside_tree", "Node", m_is_inside_tree, "is_inside_tree()", "Находится ли узел в дереве сцены."},
+    {"add_child", "Node", m_add_child, "add_child(объект)", "Добавить объект (созданный Node.new() или instantiate()) ребёнком. Вызовет его _ready."},
+    {"remove_child", "Node", m_remove_child, "remove_child(объект)", "Убрать ребёнка из дерева (не удаляя)."},
+    {"queue_free", "Node", m_queue_free, "queue_free()", "Удалить объект (со всеми детьми) в конце кадра."},
+    {"is_inside_tree", "Node", m_is_inside_tree, "is_inside_tree()", "Находится ли объект в дереве сцены."},
     {"get_tree", "Node", m_get_tree, "get_tree()", "Дерево сцены (SceneTree): группы, смена сцены, пауза, выход."},
-    {"get_path", "Node", m_get_path, "get_path()", "Абсолютный путь узла."},
-    {"duplicate", "Node", m_duplicate, "duplicate()", "Копия узла со всеми детьми (добавьте через add_child)."},
-    {"reparent", "Node", m_reparent, "reparent(новый_родитель, сохранить_положение=true)", "Перенести узел к другому родителю."},
+    {"get_path", "Node", m_get_path, "get_path()", "Абсолютный путь объекта."},
+    {"duplicate", "Node", m_duplicate, "duplicate()", "Копия объекта со всеми детьми (добавьте через add_child)."},
+    {"reparent", "Node", m_reparent, "reparent(новый_родитель, сохранить_положение=true)", "Перенести объект к другому родителю."},
     {"move_child", "Node", m_move_child, "move_child(ребёнок, индекс)", "Переставить ребёнка."},
     {"get_index", "Node", m_get_index, "get_index()", "Индекс среди братьев."},
     {"add_to_group", "Node", m_add_to_group, "add_to_group(группа)", "Добавить в группу."},
     {"remove_from_group", "Node", m_remove_from_group, "remove_from_group(группа)", "Убрать из группы."},
     {"is_in_group", "Node", m_is_in_group, "is_in_group(группа)", "Состоит ли в группе."},
     {"get_groups", "Node", m_get_groups, "get_groups()", "Список групп."},
-    {"connect", "Node", m_connect, "connect(сигнал, функция) | connect(сигнал, узел, \"метод\")", "Подключить сигнал: connect(\"pressed\", on_pressed)."},
+    {"connect", "Node", m_connect, "connect(сигнал, функция) | connect(сигнал, объект, \"метод\")", "Подключить сигнал: connect(\"pressed\", on_pressed)."},
     {"disconnect", "Node", m_disconnect, "disconnect(сигнал, функция)", "Отключить сигнал."},
     {"is_connected", "Node", m_is_connected, "is_connected(сигнал, функция)", "Подключена ли функция."},
     {"emit_signal", "Node", m_emit_signal, "emit_signal(сигнал, ...)", "Послать сигнал (свой или встроенный) с аргументами."},
@@ -538,27 +539,27 @@ static std::vector<Method>& methods() {
     {"has_method", "Node", m_has_method, "has_method(\"метод\")", "Есть ли такая функция."},
     {"set", "Node", m_set, "set(\"свойство\", значение)", "Задать свойство по имени."},
     {"get", "Node", m_get, "get(\"свойство\")", "Прочитать свойство по имени."},
-    {"get_class", "Node", m_get_class, "get_class()", "Тип узла (\"MeshInstance3D\"…)."},
-    {"is_class", "Node", m_is_class, "is_class(\"Тип\")", "Является ли узел типом (с учётом наследования)."},
+    {"get_class", "Node", m_get_class, "get_class()", "Тип объекта (\"MeshInstance3D\"…)."},
+    {"is_class", "Node", m_is_class, "is_class(\"Тип\")", "Является ли объект типом (с учётом наследования)."},
     {"set_process", "Node", m_set_process, "set_process(вкл)", "Включить/выключить вызов _process."},
     {"set_physics_process", "Node", m_set_physics_process, "set_physics_process(вкл)", "Включить/выключить _physics_process."},
     {"is_processing", "Node", m_is_processing, "is_processing()", "Вызывается ли _process."},
     {"get_process_delta_time", "Node", m_get_process_delta_time, "get_process_delta_time()", "Длительность текущего шага, с."},
     {"get_physics_process_delta_time", "Node", m_get_process_delta_time, "get_physics_process_delta_time()", "Шаг физики, с."},
-    {"set_script", "Node", m_set_script, "set_script(\"res://x.lua\")", "Сменить скрипт узла."},
-    {"translate", "Node3D", m_translate, "translate(смещение)", "Сдвиг в локальных осях узла."},
+    {"set_script", "Node", m_set_script, "set_script(\"res://x.lua\")", "Сменить скрипт объекта."},
+    {"translate", "Node3D", m_translate, "translate(смещение)", "Сдвиг в локальных осях объекта."},
     {"global_translate", "Node3D", m_global_translate, "global_translate(смещение)", "Сдвиг в мировых осях."},
     {"rotate", "Node3D", m_rotate, "rotate(ось, угол)", "Повернуть вокруг оси (в осях родителя), угол в радианах."},
     {"rotate_x", "Node3D", m_rotate_x, "rotate_x(угол)", "Повернуть вокруг X."},
     {"rotate_y", "Node3D", m_rotate_y, "rotate_y(угол)", "Повернуть вокруг Y."},
     {"rotate_z", "Node3D", m_rotate_z, "rotate_z(угол)", "Повернуть вокруг Z."},
     {"rotate_object_local", "Node3D", m_rotate_object_local, "rotate_object_local(ось, угол)", "Повернуть вокруг своей оси."},
-    {"look_at", "Node3D", m_look_at, "look_at(цель, вверх=Vector3.UP)", "Развернуть −Z узла на точку."},
+    {"look_at", "Node3D", m_look_at, "look_at(цель, вверх=Vector3.UP)", "Развернуть −Z объекта на точку."},
     {"to_global", "Node3D", m_to_global, "to_global(точка)", "Из локальных координат в мировые."},
     {"to_local", "Node3D", m_to_local, "to_local(точка)", "Из мировых координат в локальные."},
     {"show", "Node3D", m_show, "show()", "Показать."}, {"hide", "Node3D", m_hide, "hide()", "Скрыть."},
     {"show", "Control", m_show, "show()", "Показать."}, {"hide", "Control", m_hide, "hide()", "Скрыть."},
-    {"is_visible_in_tree", "Node", m_is_visible_in_tree, "is_visible_in_tree()", "Видим ли узел с учётом родителей."},
+    {"is_visible_in_tree", "Node", m_is_visible_in_tree, "is_visible_in_tree()", "Видим ли объект с учётом родителей."},
     {"make_current", "Camera3D", m_make_current, "make_current()", "Сделать камеру текущей."},
     {"is_current", "Camera3D", m_is_current, "is_current()", "Текущая ли камера."},
     {"project_ray_origin", "Camera3D", m_project_ray_origin, "project_ray_origin(точка_экрана)", "Начало луча из точки экрана (Vector2)."},
@@ -583,13 +584,13 @@ static std::vector<Method>& methods() {
     {"is_stopped", "Timer", m_is_stopped, "is_stopped()", "Остановлен ли таймер."},
     {"play", "AudioStreamPlayer", m_play, "play(с_секунды=0)", "Воспроизвести звук."}, {"stop", "AudioStreamPlayer", m_astop, "stop()", "Остановить звук."},
     {"is_playing", "AudioStreamPlayer", m_is_playing, "is_playing()", "Играет ли звук."}, {"get_playback_position", "AudioStreamPlayer", m_play_pos, "get_playback_position()", "Позиция воспроизведения, с."},
-    {"play", "AudioStreamPlayer3D", m_play, "play(с_секунды=0)", "Воспроизвести звук в точке узла."}, {"stop", "AudioStreamPlayer3D", m_astop, "stop()", "Остановить звук."},
+    {"play", "AudioStreamPlayer3D", m_play, "play(с_секунды=0)", "Воспроизвести звук в точке объекта."}, {"stop", "AudioStreamPlayer3D", m_astop, "stop()", "Остановить звук."},
     {"is_playing", "AudioStreamPlayer3D", m_is_playing, "is_playing()", "Играет ли звук."}, {"get_playback_position", "AudioStreamPlayer3D", m_play_pos, "get_playback_position()", "Позиция воспроизведения, с."},
     {"restart", "CPUParticles3D", m_prestart, "restart()", "Начать испускание заново (удобно для однократных взрывов)."},
     {"is_colliding", "RayCast3D", m_rc_colliding, "is_colliding()", "Упирается ли луч во что-то."},
     {"get_collision_point", "RayCast3D", m_rc_point, "get_collision_point()", "Точка попадания (Vector3)."},
     {"get_collision_normal", "RayCast3D", m_rc_normal, "get_collision_normal()", "Нормаль поверхности в точке попадания."},
-    {"get_collider", "RayCast3D", m_rc_collider, "get_collider()", "Узел, в который попал луч (или nil)."},
+    {"get_collider", "RayCast3D", m_rc_collider, "get_collider()", "Объект, в который попал луч (или nil)."},
     {"force_raycast_update", "RayCast3D", m_rc_force, "force_raycast_update()", "Пересчитать луч прямо сейчас."},
   };
   return m;
@@ -832,7 +833,7 @@ static void buildAPI(lua_State* L) {
     reg(L, "__index", consts); lua_setmetatable(L, -2); lua_setfield(L, api, name); };
   cls("Vector3", new_vec3, vec3_const); cls("Vector2", new_vec2, vec2_const); cls("Color", new_color, color_const);
   lua_getfield(L, api, "Color"); reg(L, "from_hsv", color_from_hsv); lua_pushcfunction(L, new_color); lua_setfield(L, -2, "html"); lua_pop(L, 1);
-  // классы узлов: Node.new("Тип"), MeshInstance3D.new()
+  // классы объектов: Node.new("Тип"), MeshInstance3D.new()
   for (const ClassDef* c : classdb::all()) {
     lua_newtable(L); if (c->name == "Node") { reg(L, "new", g_node_new); } else { lua_pushstring(L, c->name.c_str()); lua_pushcclosure(L, g_class_new, 1); lua_setfield(L, -2, "new"); }
     lua_setfield(L, api, c->name.c_str());
@@ -884,7 +885,7 @@ static void pushExportValue(lua_State* L, int defIdx, const Var* stored) {
 bool attach(Runtime* R, Node* n) {
   if (n->script.empty() || n->luaEnv >= 0) return true;
   lua_State* L = R->L; std::string code;
-  if (!fs::readText(project::abs(n->script), code)) { R->error("не найден скрипт " + n->script + " (узел " + n->name + ")"); return false; }
+  if (!fs::readText(project::abs(n->script), code)) { R->error("не найден скрипт " + n->script + " (объект " + n->name + ")"); return false; }
   if (luaL_loadbuffer(L, code.data(), code.size(), ("@" + n->script).c_str()) != LUA_OK) { R->error(lua_tostring(L, -1)); lua_pop(L, 1); return false; }
   lua_newtable(L); setEnvMeta(L); lua_pushliteral(L, "self"); pushNode(L, n); lua_rawset(L, -3);
   lua_pushvalue(L, -1); n->luaEnv = luaL_ref(L, LUA_REGISTRYINDEX);
@@ -906,7 +907,7 @@ bool attach(Runtime* R, Node* n) {
 void connectScene(Runtime* R, Node* n) {
   lua_State* L = R->L;
   for (auto& c : n->conns) {
-    Node* t = n->find(c.to); if (!t) { R->error("подключение сигнала " + c.signal + " от " + n->name + ": не найден узел " + c.to); continue; }
+    Node* t = n->find(c.to); if (!t) { R->error("подключение сигнала " + c.signal + " от " + n->name + ": не найден объект " + c.to); continue; }
     std::string sig = c.signal; size_t p = sig.find('('); if (p != std::string::npos) sig = sig.substr(0, p);
     sigList(L, n->id, sig.c_str(), true); lua_createtable(L, 0, 2); pushNode(L, t); lua_setfield(L, -2, "target"); lua_pushstring(L, c.method.c_str()); lua_setfield(L, -2, "method");
     lua_rawseti(L, -2, (lua_Integer)lua_rawlen(L, -2) + 1); lua_pop(L, 1);
@@ -999,26 +1000,26 @@ const std::vector<DocClass>& docs() {
   static std::vector<DocClass> d;
   if (!d.empty()) return d;
   DocClass g{"Глобальные функции", "Доступны в любом скрипте без префикса.", {}};
-  g.methods = {{"print", "print(...)", "Вывести значения в панель «Вывод»."}, {"str", "str(...)", "Склеить значения в строку."},
+  g.methods = {{"print", "print(...)", "Вывести значения в панель «Журнал»."}, {"str", "str(...)", "Склеить значения в строку."},
     {"push_error / push_warning", "push_error(текст)", "Сообщить об ошибке / предупреждении (видно в «Отладчике»)."},
     {"lerp", "lerp(a, b, t)", "Линейная интерполяция чисел или векторов."}, {"clamp", "clamp(x, мин, макс)", "Ограничить число."},
     {"move_toward", "move_toward(от, к, шаг)", "Сдвинуть число/вектор к цели не больше чем на шаг."}, {"lerp_angle", "lerp_angle(a, b, t)", "Интерполяция углов (через кратчайший путь)."},
     {"deg_to_rad / rad_to_deg", "deg_to_rad(градусы)", "Перевод углов."}, {"randf / randf_range / randi_range", "randf_range(a, b)", "Случайные числа."},
     {"smoothstep / wrapf / sign / round", "smoothstep(a, b, x)", "Полезная математика (а также abs, floor, ceil, sqrt, sin, cos, min, max, atan2, PI, TAU)."},
-    {"is_instance_valid", "is_instance_valid(узел)", "Жив ли узел (не удалён ли queue_free())."},
+    {"is_instance_valid", "is_instance_valid(объект)", "Жив ли объект (не удалён ли queue_free())."},
     {"load / preload", "load(\"res://враг.tscn\")", "Загрузить сцену; затем :instantiate() — создать копию и add_child() — добавить в дерево."},
     {"require", "require(\"res://utils.lua\")", "Подключить модуль Lua из проекта (возвращает то, что вернул файл)."},
     {"export", "export { speed = 5.0, color = Color(1, 0, 0) }", "Переменные скрипта, которые видны и редактируются в Инспекторе."},
-    {"wait", "wait(секунды) | wait(узел, \"сигнал\")", "Подождать (внутри _ready, сигналов, _input и go()) — как await в GDScript."},
+    {"wait", "wait(секунды) | wait(объект, \"сигнал\")", "Подождать (внутри _ready, сигналов, _input и go()) — как await в GDScript."},
     {"go", "go(функция, ...)", "Запустить функцию как сопрограмму (внутри можно wait())."},
-    {"Node.new / Класс.new", "MeshInstance3D.new()", "Создать узел из кода; добавить через add_child()."}};
+    {"Node.new / Класс.new", "MeshInstance3D.new()", "Создать объект из кода; добавить через add_child()."}};
   d.push_back(g);
   DocClass cb{"Функции скрипта", "Определите их в скрипте — движок вызовет сам.", {}};
-  cb.methods = {{"_ready", "function _ready()", "Узел и его дети в дереве. Начальная настройка."}, {"_process", "function _process(delta)", "Каждый кадр; delta — время кадра в секундах."},
+  cb.methods = {{"_ready", "function _ready()", "Объект и его дети в дереве. Начальная настройка."}, {"_process", "function _process(delta)", "Каждый кадр; delta — время кадра в секундах."},
     {"_physics_process", "function _physics_process(delta)", "Каждый шаг физики (60 раз в секунду): движение тел, move_and_slide()."},
     {"_input", "function _input(event)", "События ввода: event.type (\"key\", \"mouse_button\", \"mouse_motion\", \"mouse_wheel\"), event.keycode, event.pressed, event.position, event.relative, event:is_action_pressed(\"jump\")."},
-    {"_exit_tree", "function _exit_tree()", "Узел удаляется из дерева."},
-    {"self и свойства", "self.position, position, velocity, text…", "Свойства узла доступны по имени: position.y = position.y + 1 или self.position. Переменные скрипта — поля узла (other.health)."}};
+    {"_exit_tree", "function _exit_tree()", "Объект удаляется из дерева."},
+    {"self и свойства", "self.position, position, velocity, text…", "Свойства объекта доступны по имени: position.y = position.y + 1 или self.position. Переменные скрипта — поля объекта (other.health)."}};
   d.push_back(cb);
   std::map<std::string, DocClass> byCls;
   for (auto& m : methods()) { auto& c = byCls[m.cls]; c.name = m.cls; c.methods.push_back({m.name, m.sig, m.desc}); }
@@ -1040,7 +1041,7 @@ const std::vector<DocClass>& docs() {
     {"mouse_mode", "Input.mouse_mode = Input.MOUSE_MODE_CAPTURED", "Режим мыши: VISIBLE, HIDDEN, CAPTURED (захват для камеры от первого лица)."}};
   d.push_back(in);
   DocClass tr{"SceneTree", "get_tree(): дерево сцены.", {}};
-  tr.methods = {{"get_nodes_in_group", "get_tree():get_nodes_in_group(\"враги\")", "Все узлы группы."}, {"call_group", "get_tree():call_group(\"враги\", \"метод\", ...)", "Вызвать функцию у всех в группе."},
+  tr.methods = {{"get_nodes_in_group", "get_tree():get_nodes_in_group(\"враги\")", "Все объекты группы."}, {"call_group", "get_tree():call_group(\"враги\", \"метод\", ...)", "Вызвать функцию у всех в группе."},
     {"change_scene_to_file", "get_tree():change_scene_to_file(\"res://уровень2.tscn\")", "Сменить сцену."}, {"reload_current_scene", "get_tree():reload_current_scene()", "Перезапустить сцену."},
     {"create_timer", "get_tree():create_timer(1.5, функция)", "Вызвать функцию через время."}, {"paused", "get_tree().paused = true", "Пауза игры."}, {"quit", "get_tree():quit()", "Выйти из игры."}};
   d.push_back(tr);
@@ -1056,13 +1057,13 @@ void setVar(game::Runtime* R, Node* n, const std::string& name, const Var& v) {
 }
 }
 namespace lapi {
-// консоль редактора: выполнить строку Lua в запущенной игре (self — выбранный узел, root — корень сцены)
+// консоль редактора: выполнить строку Lua в запущенной игре (self — выбранный объект, root — корень сцены)
 bool exec(game::Runtime* R, const std::string& code, Node* self, std::string& out) {
   if (!R || !R->L) { out = "Игра не запущена"; return false; }
   lua_State* L = R->L; int top = lua_gettop(L);
   std::string src = "return " + code;
   if (luaL_loadbuffer(L, src.data(), src.size(), "=консоль") != LUA_OK) { lua_pop(L, 1); if (luaL_loadbuffer(L, code.data(), code.size(), "=консоль") != LUA_OK) { out = lua_tostring(L, -1); lua_settop(L, top); return false; } }
-  // окружение: переменные скрипта узла (если есть), иначе API движка
+  // окружение: переменные скрипта объекта (если есть), иначе API движка
   lua_newtable(L); lua_newtable(L);
   if (self && self->luaEnv >= 0) pushEnv(L, self); else lua_rawgetp(L, LUA_REGISTRYINDEX, &K_API);
   lua_setfield(L, -2, "__index"); lua_setmetatable(L, -2);

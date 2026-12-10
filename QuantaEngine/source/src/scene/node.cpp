@@ -79,17 +79,17 @@ static PropDef& FILEP(ClassDef& c, const char* name, const char* label, const ch
 static const char* IMG = "*.png,*.jpg,*.jpeg,*.tga,*.bmp";
 void init() {
   if (!s_classes.empty()) return;
-  { auto& c = def("Node", "", "Node", "Базовый узел. Всё в сцене — узлы, собранные в дерево.", false);
+  { auto& c = def("Node", "", "Node", "Базовый объект. Всё в сцене — объекты, собранные в дерево.", false);
     P(c, "editor_description", "Описание", PT::Multiline, Var::Str(""), "Редактор");
     c.signals = {"ready", "tree_entered", "tree_exiting"}; }
-  { auto& c = def("Node3D", "Node", "Node3D", "Узел в 3D-пространстве: положение, вращение, масштаб. Основа всех 3D-узлов.", true);
+  { auto& c = def("Node3D", "Node", "Node3D", "Объект в 3D-пространстве: положение, вращение, масштаб. Основа всех 3D-объектов.", true);
     V3(c, "position", "Положение", {0, 0, 0}, "Преобразование").step = .01f;
     auto& r = V3(c, "rotation", "Вращение", {0, 0, 0}, "Преобразование"); r.degrees = true; r.step = .1f;
     V3(c, "scale", "Масштаб", {1, 1, 1}, "Преобразование").step = .01f;
     B(c, "visible", "Видимый", true, "Видимость"); }
   auto meshIs = [](std::initializer_list<int> ks) { std::vector<int> v(ks); return [v](const Node& n) { int m = n.i("mesh"); for (int k : v) if (k == m) return true; return false; }; };
   { auto& c = def("MeshInstance3D", "Node3D", "MeshInstance3D", "Показывает сетку: встроенную фигуру (куб, сфера, капсула…) или модель glTF из файла.", true);
-    E(c, "mesh", "Сетка", "<пусто>,BoxMesh,SphereMesh,CapsuleMesh,CylinderMesh,PlaneMesh,PrismMesh,TorusMesh,QuadMesh,Файл glTF", 1, "Сетка");
+    E(c, "mesh", "Сетка", "<пусто>,Куб=BoxMesh,Сфера=SphereMesh,Капсула=CapsuleMesh,Цилиндр=CylinderMesh,Плоскость=PlaneMesh,Призма=PrismMesh,Тор=TorusMesh,Квадрат=QuadMesh,Файл glTF", 1, "Сетка");
     V3(c, "size", "Размер", {1, 1, 1}, "Сетка").visible = meshIs({1, 6});
     V2(c, "plane_size", "Размер", 2, 2, "Сетка").visible = meshIs({5, 8});
     F(c, "radius", "Радиус", .5f, .001f, 1e4f, .01f, "Сетка").visible = meshIs({2, 3});
@@ -129,14 +129,14 @@ void init() {
     F(c, "near", "Ближняя", .05f, .001f, 10, .001f); F(c, "far", "Дальняя", 4000, .01f, 1e6f, 1); }
   { auto& c = def("Light3D", "Node3D", "Light", "Базовый источник света.", true, false);
     C(c, "light_color", "Цвет", {1, 1, 1, 1}, "Свет"); F(c, "light_energy", "Энергия", 1, 0, 64, .01f, "Свет"); }
-  { auto& c = def("DirectionalLight3D", "Light3D", "DirectionalLight3D", "Направленный свет, как солнце: одинаково освещает всю сцену. Направление — по оси −Z узла.", true);
+  { auto& c = def("DirectionalLight3D", "Light3D", "DirectionalLight3D", "Направленный свет, как солнце: одинаково освещает всю сцену. Направление — по оси −Z объекта.", true);
     F(c, "light_angular_distance", "Угловой размер", .5f, 0, 90, .01f, "Свет").hint = "°";
     B(c, "shadow_enabled", "Включены", true, "Тени"); F(c, "shadow_bias", "Смещение", 1, 0, 10, .01f, "Тени");
     F(c, "directional_shadow_max_distance", "Макс. дальность теней", 100, 1, 8192, .1f, "Тени");
     B(c, "shadow_soft", "Мягкие тени (PCSS)", true, "Тени"); }
   { auto& c = def("OmniLight3D", "Light3D", "OmniLight3D", "Точечный свет, как лампочка: светит во все стороны.", true);
     F(c, "omni_range", "Дальность", 5, 0, 4096, .01f, "Точечный"); F(c, "omni_attenuation", "Затухание", 1, 0, 16, .01f, "Точечный"); }
-  { auto& c = def("SpotLight3D", "Light3D", "SpotLight3D", "Прожектор: конус света вдоль оси −Z узла.", true);
+  { auto& c = def("SpotLight3D", "Light3D", "SpotLight3D", "Прожектор: конус света вдоль оси −Z объекта.", true);
     F(c, "spot_range", "Дальность", 5, 0, 4096, .01f, "Прожектор"); F(c, "spot_attenuation", "Затухание", 1, 0, 16, .01f, "Прожектор");
     F(c, "spot_angle", "Угол", 45, 0, 90, .1f, "Прожектор").hint = "°"; F(c, "spot_angle_attenuation", "Затухание угла", 1, 0, 1, .01f, "Прожектор"); }
   { auto& c = def("WorldEnvironment", "Node", "WorldEnvironment", "Окружение сцены: небо, окружающий свет, туман, тонмаппинг, SSAO, SSR, свечение.", false);
@@ -145,7 +145,7 @@ void init() {
     F(c, "background_energy", "Энергия", 1, 0, 16, .01f, "Фон");
     auto sky = [](const Node& n) { return n.i("background_mode") == 2; };
     auto proc = [](const Node& n) { return n.i("background_mode") == 2 && n.i("sky_type") == 0; };
-    E(c, "sky_type", "Материал неба", "ProceduralSkyMaterial,PhysicalSkyMaterial", 0, "Небо").visible = sky;
+    E(c, "sky_type", "Материал неба", "Процедурное=ProceduralSkyMaterial,Физическое=PhysicalSkyMaterial", 0, "Небо").visible = sky;
     C(c, "sky_top_color", "Цвет зенита", {.24f, .45f, .78f, 1}, "Небо").visible = proc;
     C(c, "sky_horizon_color", "Цвет горизонта", {.70f, .79f, .90f, 1}, "Небо").visible = proc;
     F(c, "sky_curve", "Изгиб неба", .15f, 0, 1, .001f, "Небо").visible = proc;
@@ -157,7 +157,7 @@ void init() {
     C(c, "ambient_light_color", "Цвет", {0, 0, 0, 1}, "Окружающий свет").visible = [](const Node& n) { return n.i("ambient_light_source") == 2; };
     F(c, "ambient_light_energy", "Энергия", 1, 0, 16, .01f, "Окружающий свет");
     F(c, "reflected_light_energy", "Отражения", 1, 0, 16, .01f, "Окружающий свет");
-    E(c, "tonemap_mode", "Режим", "Linear,Reinhard,Filmic,ACES,AgX", 4, "Тонмаппинг");
+    E(c, "tonemap_mode", "Режим", "Линейный=Linear,Reinhard,Filmic,ACES,AgX", 4, "Тонмаппинг");
     F(c, "tonemap_exposure", "Экспозиция", 1, 0, 16, .01f, "Тонмаппинг"); F(c, "tonemap_white", "Белый", 6, 0, 16, .01f, "Тонмаппинг");
     B(c, "auto_exposure", "Автоэкспозиция", false, "Тонмаппинг");
     B(c, "ssr_enabled", "Включено", false, "SSR (отражения)");
@@ -190,7 +190,7 @@ void init() {
   { auto& c = def("Area3D", "CollisionObject3D", "Area3D", "Область: замечает тела, которые входят в неё и выходят (сигналы body_entered / body_exited).", true);
     B(c, "monitoring", "Отслеживание", true); c.signals = {"body_entered(body)", "body_exited(body)"}; }
   { auto& c = def("CollisionShape3D", "Node3D", "CollisionShape3D", "Форма столкновений для физического тела (родителя).", true);
-    E(c, "shape", "Форма", "BoxShape3D,SphereShape3D,CapsuleShape3D,CylinderShape3D,ConcavePolygonShape3D (из сетки)", 0).tip =
+    E(c, "shape", "Форма", "Коробка=BoxShape3D,Сфера=SphereShape3D,Капсула=CapsuleShape3D,Цилиндр=CylinderShape3D,По сетке модели=ConcavePolygonShape3D", 0).tip =
       "ConcavePolygonShape3D берёт треугольники из MeshInstance3D: родителя тела или соседей формы. Только для StaticBody3D.";
     V3(c, "size", "Размер", {1, 1, 1}).visible = [](const Node& n) { return n.i("shape") == 0; };
     F(c, "radius", "Радиус", .5f, .001f, 1e4f, .01f).visible = [](const Node& n) { int s = n.i("shape"); return s >= 1 && s <= 3; };
@@ -238,6 +238,15 @@ void init() {
     F(c, "emission_energy", "Свечение", 2, 0, 64, .01f, "Вид"); B(c, "cast_shadow", "Отбрасывать тень", false, "Вид"); }
   { auto& c = def("RayCast3D", "Node3D", "RayCast3D", "Луч: каждый кадр физики проверяет, во что упирается (земля под ногами, прицел, видимость врага).", true);
     B(c, "enabled", "Включён", true); V3(c, "target_position", "Конец луча", {0, -1, 0}); B(c, "exclude_parent", "Не видеть родителя", true); }
+  // понятные названия для редактора (в скриптах по-прежнему имена классов: is_class("RigidBody3D"), new("Label")…)
+  static const char* kTitles[][2] = {
+    {"Node", "Объект"}, {"Node3D", "3D-объект"}, {"MeshInstance3D", "Модель"}, {"Camera3D", "Камера"}, {"Light3D", "Свет"},
+    {"DirectionalLight3D", "Солнечный свет"}, {"OmniLight3D", "Точечный свет"}, {"SpotLight3D", "Прожектор"}, {"WorldEnvironment", "Окружение"},
+    {"Marker3D", "Метка"}, {"Timer", "Таймер"}, {"CollisionObject3D", "Физический объект"}, {"StaticBody3D", "Статичное тело"},
+    {"CharacterBody3D", "Персонаж"}, {"RigidBody3D", "Физическое тело"}, {"Area3D", "Триггер-зона"}, {"CollisionShape3D", "Коллайдер"},
+    {"Control", "Интерфейс"}, {"Label", "Надпись"}, {"Button", "Кнопка"}, {"ColorRect", "Цветная плашка"}, {"ProgressBar", "Полоса прогресса"},
+    {"TextureRect", "Картинка"}, {"AudioStreamPlayer", "Звук"}, {"AudioStreamPlayer3D", "3D-звук"}, {"CPUParticles3D", "Частицы"}, {"RayCast3D", "Луч"}};
+  for (auto& c : s_classes) { c->title = c->name; for (auto& t : kTitles) if (c->name == t[0]) c->title = t[1]; }
 }
 const ClassDef* get(const std::string& n) { init(); auto it = s_by.find(n); return it == s_by.end() ? nullptr : it->second; }
 bool isA(const std::string& cls, const std::string& base) { for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) if (c->name == base) return true; return false; }
@@ -247,10 +256,13 @@ std::vector<const PropDef*> props(const std::string& cls) {
 }
 const PropDef* prop(const std::string& cls, const std::string& name) { for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) for (auto& p : c->props) if (p.name == name) return &p; return nullptr; }
 std::vector<std::string> signals(const std::string& cls) { std::vector<std::string> r; for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) for (auto& s : c->signals) r.push_back(s); return r; }
-std::vector<std::string> enumItems(const PropDef& p) { std::vector<std::string> r; std::stringstream ss(p.hint); std::string t; while (std::getline(ss, t, ',')) r.push_back(t); return r; }
+// пункт подсказки: «Название» или «Название=ИмяДляСкриптов» (скрипты принимают оба написания)
+std::vector<std::string> enumItems(const PropDef& p) { std::vector<std::string> r; std::stringstream ss(p.hint); std::string t; while (std::getline(ss, t, ',')) r.push_back(t.substr(0, t.find('='))); return r; }
+std::vector<std::string> enumAliases(const PropDef& p) { std::vector<std::string> r; std::stringstream ss(p.hint); std::string t;
+  while (std::getline(ss, t, ',')) { size_t e = t.find('='); r.push_back(e == std::string::npos ? std::string() : t.substr(e + 1)); } return r; }
 }
 
-// ---------------- узлы ----------------
+// ---------------- объекты ----------------
 static std::atomic<uint64_t> s_nextId{1};
 uint64_t newNodeId() { return s_nextId++; }
 static const Var s_nil;

@@ -1,5 +1,5 @@
-// Редактор скриптов Lua: вкладки, подсветка (палитра Godot), автодополнение по API, проверка синтаксиса, поиск,
-// список функций, прикрепление скрипта к узлу (шаблоны), справка по API
+// Редактор скриптов Lua: вкладки, подсветка (своя палитра), автодополнение по API, проверка синтаксиса, поиск,
+// список функций, прикрепление скрипта к объекту (шаблоны), справка по API
 #include "ed.h"
 #include <TextEditor.h>
 #include <imgui_internal.h>
@@ -27,12 +27,12 @@ std::string scriptTemplate(const std::string& type, bool empty) {
     "  if dir:length() > 0.01 then\n    dir = dir:normalized()\n    velocity.x = dir.x * speed\n    velocity.z = dir.z * speed\n"
     "  else\n    velocity.x = move_toward(velocity.x, 0, speed)\n    velocity.z = move_toward(velocity.z, 0, speed)\n  end\n"
     "  move_and_slide()\nend\n";
-  std::string h = "-- Скрипт узла " + type + ". Свойства узла доступны по имени";
+  std::string h = "-- Скрипт объекта " + type + ". Свойства объекта доступны по имени";
   if (classdb::isA(type, "Node3D")) h += " (position, rotation, scale, visible…)";
   else if (classdb::isA(type, "Control")) h += " (position, size, visible, text…)";
   h += ".\n-- Справка по API — F1.\n\n";
   h += "-- переменные, которые видны и меняются в инспекторе\nexport {\n  speed = 1.0,\n}\n\n";
-  h += "-- узел и его дети появились в сцене\nfunction _ready()\nend\n\n";
+  h += "-- объект и его дети появились в сцене\nfunction _ready()\nend\n\n";
   h += "-- каждый кадр; dt — время кадра в секундах\nfunction _process(dt)\n";
   if (classdb::isA(type, "Node3D")) h += "  -- например, вращение: rotate_y(speed * dt)\n";
   h += "end\n";
@@ -58,8 +58,9 @@ static const TextEditor::LanguageDefinition& luaDef() {
 }
 static const TextEditor::Palette& palette() {
   static TextEditor::Palette p = {{
-    0xcdcfd2ff, 0xff7085ff, 0xa1ffe0ff, 0xffeda1ff, 0xffeda1ff, 0xabc9ffff, 0xff8cccff, 0xcdcfd2ff, 0x57b3ffff, 0x8fffdbff,
-    0x80848cff, 0x80848cff, 0x1d2128ff, 0xffffffff, 0x3c5a8aa0, 0xff505060, 0x90909090, 0xff404040, 0x6c7079ff, 0xffffff0a, 0xffffff06, 0xffffff10 }};
+    // своя палитра Quanta: фиолетовые ключевые слова, бирюзовое API движка, зелёные строки, оранжевые числа
+    0xd6e2f0ff, 0xc792ffff, 0xffb86bff, 0x7ee2a8ff, 0x7ee2a8ff, 0x9fb3ccff, 0xff8fb8ff, 0xd6e2f0ff, 0x45d3f2ff, 0xffd25eff,
+    0x6d7f99ff, 0x6d7f99ff, 0x121a27ff, 0xffffffff, 0x2f5d8aa0, 0xff505060, 0x90909090, 0xff404040, 0x5a6c88ff, 0x45d3f20c, 0xffffff06, 0x45d3f222 }};
   return p;
 }
 
@@ -119,20 +120,20 @@ void attachScriptDialog(Node* n) {
 static void attachDialog() {
   if (s_asOpen) { ImGui::OpenPopup("###attach"); s_asOpen = false; }
   float s = ui::scale(); ImGui::SetNextWindowSize({560 * s, 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
-  if (!ImGui::BeginPopupModal("Прикрепить скрипт к узлу###attach", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+  if (!ImGui::BeginPopupModal("Прикрепить скрипт к объекту###attach", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
   Node* n = findId(s_asNode); if (!n) { ImGui::CloseCurrentPopup(); ImGui::EndPopup(); return; }
   if (ImGui::BeginTable("a", 2)) {
     ImGui::TableSetupColumn("k", ImGuiTableColumnFlags_WidthFixed, 130 * s); ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthFixed, 390 * s);
     auto row = [](const char* k) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("%s", k); ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1); };
     row("Язык"); ImGui::BeginDisabled(); int l = 0; const char* langs[] = {"Lua 5.4"}; ImGui::Combo("##l", &l, langs, 1); ImGui::EndDisabled();
-    row("Узел"); ui::image(classIcon(n->type)); ImGui::SameLine(); ImGui::Text("%s (%s)", n->name.c_str(), n->type.c_str());
+    row("Объект"); ui::image(classIcon(n->type)); ImGui::SameLine(); ImGui::Text("%s (%s)", n->name.c_str(), n->type.c_str());
     row("Шаблон"); { std::vector<const char*> t = {"По умолчанию", "Пустой"}; if (n->type == "CharacterBody3D") t.push_back("Движение персонажа"); s_asTmpl = std::min(s_asTmpl, (int)t.size() - 1); ImGui::Combo("##t", &s_asTmpl, t.data(), (int)t.size()); }
     row("Путь"); ImGui::SetNextItemWidth(-30 * s); ImGui::InputText("##p", &s_asPath); ImGui::SameLine(); if (toolButton("pick", "Load", "Выбрать существующий скрипт")) ImGui::OpenPopup("pick_s"); quickPick("pick_s", ".lua", s_asPath);
     ImGui::EndTable();
   }
   bool exists = fs::exists(project::abs(s_asPath)); bool valid = s_asPath.rfind("res://", 0) == 0 && fs::ext(s_asPath) == ".lua";
   if (!valid) ImGui::TextColored({1, .5f, .5f, 1}, "Путь должен начинаться с res:// и заканчиваться на .lua");
-  else if (exists) ImGui::TextColored({1, .85f, .45f, 1}, "Файл уже есть — он будет прикреплён к узлу.");
+  else if (exists) ImGui::TextColored({1, .85f, .45f, 1}, "Файл уже есть — он будет прикреплён к объекту.");
   else ImGui::TextColored({.5f, 1, .6f, 1}, "Будет создан новый файл скрипта.");
   ImGui::Spacing(); float bw = 120 * s; ImGui::SetCursorPosX(ImGui::GetWindowWidth() - bw * 2 - 20 * s);
   ImGui::BeginDisabled(!valid);
@@ -234,7 +235,7 @@ static void scriptMenus(ScriptTab* t) {
     if (ImGui::MenuItem("Перезагрузить с диска", nullptr, false, t != nullptr)) loadInto(t);
     ImGui::Separator(); if (ImGui::MenuItem("Закрыть", "Ctrl+W", false, t != nullptr)) closeScript(S.curScript);
     if (ImGui::MenuItem("Закрыть все")) { for (int i = (int)S.scripts.size() - 1; i >= 0; i--) closeScript(i); }
-    if (t && ImGui::MenuItem("Показать в файловой системе")) { S.fsSel = t->path; S.fsDir = t->path.substr(0, t->path.rfind('/') + 1); }
+    if (t && ImGui::MenuItem("Показать в проекте")) { S.fsSel = t->path; S.fsDir = t->path.substr(0, t->path.rfind('/') + 1); }
     ImGui::EndPopup(); }
   if (ImGui::BeginPopup("m_edit")) {
     if (ImGui::MenuItem("Отменить", "Ctrl+Z", false, t && t->te->CanUndo())) t->te->Undo(); if (ImGui::MenuItem("Повторить", "Ctrl+Y", false, t && t->te->CanRedo())) t->te->Redo();
@@ -280,7 +281,7 @@ void scriptWorkspace() {
   ImGui::BeginGroup();
   if (!t) {
     ImVec2 av = ImGui::GetContentRegionAvail(); ImGui::Dummy({av.x, av.y * .35f});
-    const char* m = "Откройте скрипт двойным щелчком в «Файловой системе» или прикрепите его к узлу."; ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - ImGui::CalcTextSize(m).x) * .5f); ImGui::TextDisabled("%s", m);
+    const char* m = "Откройте скрипт двойным щелчком в «Проекте» или прикрепите его к объекту."; ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - ImGui::CalcTextSize(m).x) * .5f); ImGui::TextDisabled("%s", m);
     float bw = 220 * s; ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - bw) * .5f);
     if (ImGui::Button("Новый скрипт", {bw, 0})) { Node* n = selected(); if (n && n->script.empty()) attachScriptDialog(n); else { std::string p = S.fsDir + "новый_скрипт.lua"; int k = 2; while (fs::exists(project::abs(p))) p = S.fsDir + "новый_скрипт_" + std::to_string(k++) + ".lua"; fs::writeText(project::abs(p), scriptTemplate("Node", false)); S.fsGen++; openScript(p); } }
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - bw) * .5f);
@@ -322,7 +323,7 @@ void scriptWorkspace() {
     if (ImGui::IsKeyPressed(ImGuiKey_Escape)) { s_acOpen = false; }
   }
   t->te->SetHandleKeyboardInputs(!acKeys);
-  ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::ColorConvertU32ToFloat4(IM_COL32(0x1d, 0x21, 0x28, 255)));
+  ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::ColorConvertU32ToFloat4(IM_COL32(0x12, 0x1a, 0x27, 255)));
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, 0});
   ImGui::PushFont(ui::fontMono);
   ImGui::BeginChild("code", {0, -statusH}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNavInputs);
@@ -385,23 +386,23 @@ static void firstSteps() {
   auto P = [](const char* t) { ImGui::TextWrapped("%s", t); };
   auto C = [](const char* t) { ImGui::PushFont(ui::fontMono); ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(200, 225, 255, 255)); ImGui::TextUnformatted(t); ImGui::PopStyleColor(); ImGui::PopFont(); };
   ImGui::PushFont(ui::fontTitle); ImGui::TextUnformatted("Первые шаги в Quanta Engine"); ImGui::PopFont();
-  H("1. Сцена и узлы");
-  P("Игра состоит из сцен (.tscn), сцена — из дерева узлов. В панели «Сцена» нажмите «3D-сцена», затем «+» (Ctrl+A), чтобы добавить узлы: MeshInstance3D — фигура, DirectionalLight3D — солнце, Camera3D — камера, WorldEnvironment — небо и пост-обработка.");
+  H("1. Сцена и объекты");
+  P("Игра состоит из сцен (.tscn), сцена — из дерева объектов. В панели «Иерархия» нажмите «3D-сцена», затем «+» (Ctrl+A), чтобы добавить объекты: MeshInstance3D — фигура, DirectionalLight3D — солнце, Camera3D — камера, WorldEnvironment — небо и пост-обработка.");
   H("2. Свойства");
-  P("Выделите узел — его свойства появятся в «Инспекторе» справа. Положение, вращение и масштаб удобно менять гизмо во вьюпорте: W — перемещение, E — вращение, R — масштаб, Q — выделение. Y — привязка к сетке.");
+  P("Выделите объект — его свойства появятся в «Свойствах» справа. Положение, вращение и масштаб удобно менять гизмо во вьюпорте: W — перемещение, E — вращение, R — масштаб, Q — выделение. Y — привязка к сетке.");
   H("3. Камера вьюпорта");
   P("Правая кнопка мыши + WASD — полёт; колёсико — приближение; средняя кнопка — вращение; Shift + средняя — сдвиг; F — показать выделенное; цифры на цифровом блоке — виды сверху, спереди и сбоку.");
   H("4. Физика");
   P("Тела: StaticBody3D (пол, стены), CharacterBody3D (персонаж), RigidBody3D (падает сам), Area3D (замечает вход). Каждому телу нужен дочерний CollisionShape3D с формой.");
   H("5. Скрипт");
-  P("Выделите узел и нажмите значок свитка «Прикрепить скрипт». Скрипты пишутся на Lua 5.4; свойства узла доступны по имени:");
+  P("Выделите объект и нажмите значок свитка «Прикрепить скрипт». Скрипты пишутся на Lua 5.4; свойства объекта доступны по имени:");
   C("export { speed = 2.0 }      -- видно в инспекторе\n\nfunction _ready()\n  print(\"Привет из \", name)\nend\n\nfunction _process(dt)\n  rotate_y(speed * dt)\n  position.y = math.sin(Time.get_ticks_msec() / 500) * 0.5\nend");
   H("6. Сигналы");
-  P("Панель «Узел» → «Сигналы»: двойной щелчок по сигналу (например, pressed у Button или body_entered у Area3D) создаст функцию в скрипте. В коде: connect(\"pressed\", function() … end).");
+  P("Панель «События» → «Сигналы»: двойной щелчок по сигналу (например, pressed у Button или body_entered у Area3D) создаст функцию в скрипте. В коде: connect(\"pressed\", function() … end).");
   H("7. Запуск");
   P("F5 — запустить главную сцену проекта, F6 — текущую, F8 — остановить. Игра идёт во вкладке «Игра»; щёлкните по ней, чтобы управлять. Ошибки скриптов — в «Отладчике», вывод print — в «Выводе».");
   H("8. Свои модели и текстуры");
-  P("Перетащите файлы .glb/.gltf/.png из проводника в окно редактора — они скопируются в проект. Потом перетащите модель из «Файловой системы» во вьюпорт.");
+  P("Перетащите файлы .glb/.gltf/.png из проводника в окно редактора — они скопируются в проект. Потом перетащите модель из «Проекта» во вьюпорт.");
   H("9. Экспорт");
   P("«Проект → Экспорт…» соберёт игру в один исполняемый файл со всеми сценами, скриптами и вашими ресурсами.");
 }

@@ -204,7 +204,7 @@ void Runtime::emitSignal(Node* n, const std::string& sig, Node* arg) { if (L) la
 Node* Runtime::addChild(Node* parent, Node* child) {
   for (auto it = orphans.begin(); it != orphans.end(); ++it) if (it->get() == child) {
     auto u = std::move(*it); orphans.erase(it); parent->add(std::move(u)); if (parent->inTree) enterTree(child); return child; }
-  error("add_child: узел " + child->name + " нельзя добавить (он уже в дереве?)"); return nullptr;
+  error("add_child: объект " + child->name + " нельзя добавить (он уже в дереве?)"); return nullptr;
 }
 void Runtime::enterTree(Node* top) {
   std::vector<Node*> order; top->walk([&](Node* q) { if (!q->freed) order.push_back(q); });

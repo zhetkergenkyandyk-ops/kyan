@@ -172,7 +172,7 @@ static vec4 palette(int i) {
 }
 static int s_colorIdx = 0;
 
-static std::unique_ptr<Node> build(const std::string& id) {
+static std::unique_ptr<Node> buildRaw(const std::string& id) {
   vec4 col = palette(s_colorIdx);
   if (id == "empty") return makeNode("Node3D", "Объект");
   if (id == "cube") { s_colorIdx++; return mesh("Куб", 1, col); }
@@ -239,6 +239,9 @@ static std::unique_ptr<Node> build(const std::string& id) {
   if (id == "ray") return makeNode("RayCast3D", "Луч");
   return nullptr;
 }
+
+// составные объекты (тело + сетка + форма) в «Иерархии» свёрнуты — дерево остаётся коротким
+static std::unique_ptr<Node> build(const std::string& id) { auto n = buildRaw(id); if (n && !n->children.empty()) n->editorExpanded = false; return n; }
 
 const std::vector<QuickItem>& quickItems() {
   static const std::vector<QuickItem> v = {
@@ -317,7 +320,7 @@ void starterScene(int kind) {
     { auto b = build("ball"); b->set("position", Var::Vec3({2.2f, .3f, 2})); root->add(std::move(b)); }
     { auto l = build("lamp_switch"); l->set("position", Var::Vec3({3.5f, 0, -1})); root->add(std::move(l)); }
     auto step = [&](const char* nm, vec3 pos, vec3 size, vec4 col) { auto b = makeNode("StaticBody3D", nm); b->set("position", Var::Vec3(pos));
-      auto m = mesh("Сетка", 1, col, .7f); m->set("size", Var::Vec3(size)); b->add(std::move(m)); b->add(shapeBox(size)); root->add(std::move(b)); };
+      auto m = mesh("Сетка", 1, col, .7f); m->set("size", Var::Vec3(size)); b->add(std::move(m)); b->add(shapeBox(size)); b->editorExpanded = false; root->add(std::move(b)); };
     step("Ступень", {-4, .4f, -3}, {2.5f, .8f, 2.5f}, {.93f, .58f, .3f, 1});
     step("Платформа", {-1, 1.6f, -6}, {3, .4f, 2.5f}, {.36f, .6f, .9f, 1});
     step("Стена", {6, 1.25f, -3}, {.4f, 2.5f, 8}, {.75f, .74f, .72f, 1});

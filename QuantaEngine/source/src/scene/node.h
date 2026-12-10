@@ -41,6 +41,7 @@ struct PropDef {
 };
 struct ClassDef {
   std::string name, parent, icon, desc, category;
+  std::string title;                   // название в интерфейсе редактора («Модель», «Коллайдер»…); имя класса остаётся для скриптов
   std::vector<PropDef> props;          // только свои
   std::vector<std::string> signals;    // свои сигналы: «pressed», «timeout(arg)»
   bool spatial = false, creatable = true;
@@ -53,6 +54,7 @@ std::vector<const ClassDef*> all();
 std::vector<const PropDef*> props(const std::string& cls);   // от производного к базовому
 const PropDef* prop(const std::string& cls, const std::string& name);
 std::vector<std::string> enumItems(const PropDef& p);
+std::vector<std::string> enumAliases(const PropDef& p);   // имена для скриптов («BoxMesh»), "" — нет
 std::vector<std::string> signals(const std::string& cls);    // все, включая базовые
 }
 

@@ -72,16 +72,16 @@ static std::vector<Cmd>& cmds() {
     {"Сцена", "Закрыть сцену", "Ctrl+Shift+W", "Close", [] { closeTab(S.cur); }, nullptr},
     {"Правка", "Отменить", "Ctrl+Z", "RotateLeft", [] { undo(); }, nullptr},
     {"Правка", "Повторить", "Ctrl+Shift+Z", "RotateRight", [] { redo(); }, nullptr},
-    {"Правка", "Копировать узлы", "Ctrl+C", "ActionCopy", [] { copySelection(false); }, sel},
-    {"Правка", "Вырезать узлы", "Ctrl+X", "ActionCut", [] { copySelection(true); }, sel},
-    {"Правка", "Вставить узлы", "Ctrl+V", "ActionPaste", [] { pasteNodes(); }, has},
-    {"Правка", "Дублировать узлы", "Ctrl+D", "Duplicate", [] { duplicateSelection(); }, sel},
-    {"Правка", "Удалить узлы", "Del", "Remove", [] { deleteSelection(); }, sel},
-    {"Узел", "Добавить дочерний узел…", "Ctrl+A", "Add", [] { openCreateDialog(0, selected()); }, has},
-    {"Узел", "Создать корневой узел…", "", "NewRoot", [] { openCreateDialog(1); }, nullptr},
-    {"Узел", "Сменить тип узла…", "", "Reparent", [] { if (Node* n = selected()) openCreateDialog(2, n); }, sel},
-    {"Узел", "Прикрепить скрипт…", "", "ScriptCreate", [] { if (Node* n = selected()) attachScriptDialog(n); }, sel},
-    {"Узел", "Снять выделение", "Esc", "Clear", [] { deselect(); }, nullptr},
+    {"Правка", "Копировать объекты", "Ctrl+C", "ActionCopy", [] { copySelection(false); }, sel},
+    {"Правка", "Вырезать объекты", "Ctrl+X", "ActionCut", [] { copySelection(true); }, sel},
+    {"Правка", "Вставить объекты", "Ctrl+V", "ActionPaste", [] { pasteNodes(); }, has},
+    {"Правка", "Дублировать объекты", "Ctrl+D", "Duplicate", [] { duplicateSelection(); }, sel},
+    {"Правка", "Удалить объекты", "Del", "Remove", [] { deleteSelection(); }, sel},
+    {"Объект", "Добавить дочерний объект…", "Ctrl+A", "Add", [] { openCreateDialog(0, selected()); }, has},
+    {"Объект", "Создать корневой объект…", "", "NewRoot", [] { openCreateDialog(1); }, nullptr},
+    {"Объект", "Сменить тип объекта…", "", "Reparent", [] { if (Node* n = selected()) openCreateDialog(2, n); }, sel},
+    {"Объект", "Прикрепить скрипт…", "", "ScriptCreate", [] { if (Node* n = selected()) attachScriptDialog(n); }, sel},
+    {"Объект", "Снять выделение", "Esc", "Clear", [] { deselect(); }, nullptr},
     {"Запуск", "Запустить проект", "F5", "Play", [] { play(0); }, nullptr},
     {"Запуск", "Запустить текущую сцену", "F6", "PlayScene", [] { play(1); }, nullptr},
     {"Запуск", "Пауза / продолжить", "F7", "Pause", [] { if (S.game) S.game->paused = !S.game->paused; }, [] { return S.game != nullptr; }},
@@ -172,10 +172,10 @@ void toolbarRow() {
     if (tbButton("tundo", "RotateLeft", "Отменить (Ctrl+Z)", false, t && (!t->undo.empty() || t->pending))) undo();
     if (tbButton("tredo", "RotateRight", "Повторить (Ctrl+Shift+Z)", false, t && !t->redo.empty())) redo();
     tbSep();
-    if (tbButton("tadd", "Add", "Добавить узел (Ctrl+A)", false, has || (t && !t->root))) openCreateDialog(t && t->root ? 0 : 1, selected());
+    if (tbButton("tadd", "Add", "Добавить объект (Ctrl+A)", false, has || (t && !t->root))) openCreateDialog(t && t->root ? 0 : 1, selected());
     if (tbButton("tinst", "Instance", "Добавить экземпляр сцены", false, has)) ImGui::OpenPopup("tb_inst");
     { std::string o; if (quickPick("tb_inst", ".tscn", o)) instanceScene(o, selected()); }
-    if (tbButton("tscr", "ScriptCreate", "Прикрепить скрипт к выделенному узлу", false, selected() != nullptr)) attachScriptDialog(selected());
+    if (tbButton("tscr", "ScriptCreate", "Прикрепить скрипт к выделенному объекту", false, selected() != nullptr)) attachScriptDialog(selected());
     if (tbButton("timp", "Load", "Импортировать модели и текстуры…")) { auto r = pickExternalFile("Импорт в проект", "*.glb *.gltf *.png *.jpg *.jpeg *.tga *.bmp *.wav *.mp3 *.flac *.lua *.tscn"); if (!r.empty()) importExternal({r}, S.fsDir); }
     tbSep();
     // переключатели вида
@@ -184,32 +184,44 @@ void toolbarRow() {
     if (tbButton("tgrid", "Grid", "Сетка", S.showGrid)) S.showGrid = !S.showGrid;
     if (tbButton("tgiz", "Visible", "Значки и формы", S.showGizmos)) S.showGizmos = !S.showGizmos;
     if (tbButton("tstat", "Ruler", "Статистика кадра", S.showStats)) S.showStats = !S.showStats;
-    // поле палитры команд по центру
-    float pw = 300 * s; float cx = (ws.x - pw) * .5f;
-    if (ImGui::GetCursorPosX() + 20 * s < cx) {
-      ImGui::SameLine(cx); ImVec2 p = ImGui::GetCursorScreenPos(); float fh = ImGui::GetFrameHeight();
-      if (ImGui::InvisibleButton("##pal", {pw, fh})) S.winPalette = true;
-      bool hv = ImGui::IsItemHovered();
-      dl->AddRectFilled(p, {p.x + pw, p.y + fh}, hv ? IM_COL32(30, 46, 70, 255) : ui::col::dark1, fh * .5f);
-      dl->AddRect(p, {p.x + pw, p.y + fh}, hv ? ui::col::accent : ui::col::border, fh * .5f);
-      ui::Icon ic = ui::icon("Search"); float is = 14 * s; if (ic.ok) dl->AddImage(ic.tex, {p.x + 10 * s, p.y + (fh - is) * .5f}, {p.x + 10 * s + is, p.y + (fh + is) * .5f}, ic.uv0, ic.uv1, 0xB0FFFFFF);
-      dl->AddText({p.x + 30 * s, p.y + (fh - ImGui::GetFontSize()) * .5f}, ui::col::textDim, "Команды и поиск…");
-      const char* k = "Ctrl+Shift+P"; float kw = ImGui::CalcTextSize(k).x; dl->AddText({p.x + pw - kw - 12 * s, p.y + (fh - ImGui::GetFontSize()) * .5f}, IM_COL32(124, 139, 163, 160), k);
-      ImGui::SameLine();
-    }
-    // запуск справа
-    float right = ws.x - 5 * (24 * s + 2) - 120 * s;
-    if (ImGui::GetCursorPosX() < right) ImGui::SameLine(right);
-    bool running = S.game != nullptr;
-    if (tbButton("play", "Play", "Запустить проект (F5)", running && S.gameScene == S.cfg.mainScene && !S.cfg.mainScene.empty())) play(0);
+    // запуск — по центру, отдельной «капсулой» с большой кнопкой «Играть»
+    bool running = S.game != nullptr; float fh = ImGui::GetFrameHeight(), bs = 24 * s + 2;
+    float playW = ImGui::CalcTextSize("Играть").x + 44 * s, groupW = playW + 6 * s + 4 * bs;
+    float cx = std::floor((ws.x - groupW) * .5f);
+    if (ImGui::GetCursorPosX() + 16 * s < cx) ImGui::SameLine(cx); else ImGui::SameLine(0, 16 * s);
+    { ImVec2 g0 = ImGui::GetCursorScreenPos();
+      dl->AddRectFilled({g0.x - 6 * s, g0.y - 3 * s}, {g0.x + groupW + 4 * s, g0.y + fh + 3 * s}, ui::col::dark1, (fh + 6 * s) * .5f);
+      dl->AddRect({g0.x - 6 * s, g0.y - 3 * s}, {g0.x + groupW + 4 * s, g0.y + fh + 3 * s}, ui::col::border, (fh + 6 * s) * .5f);
+      bool mainRun = running && S.gameScene == S.cfg.mainScene && !S.cfg.mainScene.empty();
+      if (ImGui::InvisibleButton("##playmain", {playW, fh})) play(0);
+      bool hv = ImGui::IsItemHovered(); ui::tooltip("Запустить игру с главной сцены (F5)");
+      ImU32 bg = mainRun ? IM_COL32(40, 170, 110, 255) : hv ? IM_COL32(52, 190, 128, 255) : IM_COL32(36, 150, 100, 255);
+      dl->AddRectFilled(g0, {g0.x + playW, g0.y + fh}, bg, fh * .5f);
+      ui::Icon ic = ui::icon("Play"); float is = 14 * s;
+      if (ic.ok) dl->AddImage(ic.tex, {g0.x + 12 * s, g0.y + (fh - is) * .5f}, {g0.x + 12 * s + is, g0.y + (fh + is) * .5f}, ic.uv0, ic.uv1, IM_COL32(10, 30, 20, 255));
+      ImGui::PushFont(ui::fontBold); dl->AddText({g0.x + 32 * s, g0.y + (fh - ImGui::GetFontSize()) * .5f}, IM_COL32(8, 26, 18, 255), "Играть"); ImGui::PopFont();
+      ImGui::SameLine(0, 6 * s); }
     if (tbButton("pause", "Pause", "Пауза (F7)", running && S.game->paused, running)) S.game->paused = !S.game->paused;
     if (tbButton("stop", "Stop", "Остановить (F8)", false, running)) stopGame();
     if (tbButton("playscene", "PlayScene", "Запустить текущую сцену (F6)", running && S.gameScene != S.cfg.mainScene)) play(1);
     if (tbButton("playcustom", "PlayCustom", "Запустить выбранную сцену…")) ImGui::OpenPopup("pick_run");
     { std::string o; if (quickPick("pick_run", ".tscn", o)) play(2, o); }
+    // справа: палитра команд и значок API
+    const char* api = gpu::rtSupported ? "Vulkan · RT" : "Vulkan"; ImVec2 ts = ImGui::CalcTextSize(api);
+    float pw = 250 * s, right = ws.x - pw - (ts.x + 16 * s) - 22 * s;
+    if (ImGui::GetCursorPosX() + 12 * s < right) {
+      ImGui::SameLine(right); ImVec2 p = ImGui::GetCursorScreenPos();
+      if (ImGui::InvisibleButton("##pal", {pw, fh})) S.winPalette = true;
+      bool hv = ImGui::IsItemHovered();
+      dl->AddRectFilled(p, {p.x + pw, p.y + fh}, hv ? IM_COL32(30, 46, 70, 255) : ui::col::dark1, 6 * s);
+      dl->AddRect(p, {p.x + pw, p.y + fh}, hv ? ui::col::accent : ui::col::border, 6 * s);
+      ui::Icon ic = ui::icon("Search"); float is = 14 * s; if (ic.ok) dl->AddImage(ic.tex, {p.x + 10 * s, p.y + (fh - is) * .5f}, {p.x + 10 * s + is, p.y + (fh + is) * .5f}, ic.uv0, ic.uv1, 0xB0FFFFFF);
+      dl->AddText({p.x + 30 * s, p.y + (fh - ImGui::GetFontSize()) * .5f}, ui::col::textDim, "Команды и поиск…");
+      const char* k = "Ctrl+Shift+P"; float kw = ImGui::CalcTextSize(k).x; dl->AddText({p.x + pw - kw - 10 * s, p.y + (fh - ImGui::GetFontSize()) * .5f}, IM_COL32(124, 139, 163, 160), k);
+    }
     // значок API
-    ImGui::SameLine(0, 10 * s); ImVec2 p = ImGui::GetCursorScreenPos(); const char* api = gpu::rtSupported ? "Vulkan · RT" : "Vulkan";
-    ImVec2 ts = ImGui::CalcTextSize(api); float fh = ImGui::GetFrameHeight(); ImGui::Dummy({ts.x + 16 * s, fh});
+    ImGui::SameLine(0, 10 * s); ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::Dummy({ts.x + 16 * s, fh});
     dl->AddRectFilled({p.x, p.y + 3 * s}, {p.x + ts.x + 16 * s, p.y + fh - 3 * s}, IM_COL32(150, 112, 255, 40), 6);
     dl->AddText({p.x + 8 * s, p.y + (fh - ts.y) * .5f}, IM_COL32(196, 176, 255, 255), api);
     ui::tooltip((gpu::deviceName + (gpu::rtSupported ? "\nАппаратная трассировка лучей доступна" : "")).c_str());
@@ -276,8 +288,8 @@ void statusBar() {
     put(S.cfg.name, ui::col::text);
     SceneTab* t = tab();
     if (t) put((t->path.empty() ? std::string("несохранённая сцена") : t->path) + (t->dirty() && t->root ? "  ●" : ""), t->dirty() && t->root ? IM_COL32(255, 200, 110, 255) : ui::col::textDim);
-    auto sel = selection(); if (!sel.empty()) put("Выделено: " + std::to_string(sel.size()) + (sel.size() == 1 ? " (" + sel[0]->type + ")" : ""), ui::col::textDim);
-    put("Узлов: " + std::to_string(nodeCount(root())), ui::col::textDim);
+    auto sel = selection(); if (!sel.empty()) put("Выделено: " + std::to_string(sel.size()) + (sel.size() == 1 ? " (" + std::string(classTitle(sel[0]->type)) + ")" : ""), ui::col::textDim);
+    put("Объектов: " + std::to_string(nodeCount(root())), ui::col::textDim);
     // уведомление
     if (S.time - S.toastT < 4 && !S.toast.empty()) { float a = (float)std::min(1.0, (4 - (S.time - S.toastT)) * 2); put("✓ " + S.toast, IM_COL32(120, 240, 170, (int)(a * 255))); }
     // справа
@@ -287,7 +299,7 @@ void statusBar() {
     std::string errs = std::to_string(S.nErr), warns = std::to_string(S.nWarn);
     float ex = wp.x + ws.x - rw - 140 * s;
     ui::Icon ie = ui::icon("StatusError"), iw = ui::icon("StatusWarning"); float is = 14 * s;
-    ImGui::SetCursorScreenPos({ex, wp.y}); if (ImGui::InvisibleButton("##errs", {110 * s, ws.y})) ImGui::SetWindowFocus("Вывод###out"); ui::tooltip("Ошибки и предупреждения — открыть «Вывод»");
+    ImGui::SetCursorScreenPos({ex, wp.y}); if (ImGui::InvisibleButton("##errs", {110 * s, ws.y})) ImGui::SetWindowFocus("Журнал###out"); ui::tooltip("Ошибки и предупреждения — открыть «Журнал»");
     if (ie.ok) dl->AddImage(ie.tex, {ex, wp.y + (ws.y - is) * .5f}, {ex + is, wp.y + (ws.y + is) * .5f}, ie.uv0, ie.uv1, S.nErr ? 0xFFFFFFFF : 0x60FFFFFF);
     dl->AddText({ex + is + 4 * s, ty}, S.nErr ? IM_COL32(255, 120, 120, 255) : ui::col::textDim, errs.c_str());
     float wx = ex + is + 14 * s + ImGui::CalcTextSize(errs.c_str()).x;
@@ -374,7 +386,7 @@ void profilerPanel() {
     auto row = [](const char* k, const char* fmt, double v) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::TextDisabled("%s", k); ImGui::TableNextColumn(); ImGui::Text(fmt, v); };
     row("Кадров в секунду", "%.0f", 1 / std::max(S.dt, 1e-4f)); row("Время кадра (ЦП)", "%.2f мс", S.dt * 1000); row("Время GPU", "%.2f мс", gpu::gpuMs());
     row("Вызовов отрисовки", "%.0f", st.draws); row("Теней (вызовов)", "%.0f", st.shadowDraws); row("Треугольников", "%.0f", st.tris);
-    row("Узлов в сцене", "%.0f", nodeCount(root()));
+    row("Объектов в сцене", "%.0f", nodeCount(root()));
     ImGui::EndTable();
   }
   sectionHeader("Игра", "PlayStart");
@@ -386,7 +398,7 @@ void profilerPanel() {
   float x = p.x; for (int i = 0; i < 3; i++) { float ww = w * v[i] / tot; dl->AddRectFilled({x, p.y}, {x + ww, p.y + h}, cs[i], i == 0 ? 4.f : 0.f); x += ww; }
   ImGui::Dummy({w, h + 4 * s});
   for (int i = 0; i < 3; i++) { ImVec2 q = ImGui::GetCursorScreenPos(); dl->AddRectFilled({q.x, q.y + 4 * s}, {q.x + 10 * s, q.y + 14 * s}, cs[i], 2); ImGui::Dummy({14 * s, 1}); ImGui::SameLine(); ImGui::Text("%s: %.2f мс", nm[i], v[i]); }
-  ImGui::Text("Память Lua: %.1f МБ", lapi::memoryKB(R) / 1024.0); ImGui::Text("Живых узлов: %d   Кадров физики: %llu", (int)R->nodes.size(), (unsigned long long)R->physFrames);
+  ImGui::Text("Память Lua: %.1f МБ", lapi::memoryKB(R) / 1024.0); ImGui::Text("Живых объектов: %d   Кадров физики: %llu", (int)R->nodes.size(), (unsigned long long)R->physFrames);
   ImGui::Text("Время игры: %.1f с   Ошибок скриптов: %d", R->time, R->errorsTotal);
 }
 
@@ -408,7 +420,7 @@ void consolePanel() {
   ImGui::PushFont(ui::fontMono);
   if (S.console.empty()) {
     ImGui::TextDisabled("Консоль Lua выполняет код прямо в запущенной игре.");
-    ImGui::TextDisabled("  self — выделенный узел (в удалённом дереве), root — корень сцены, tree — get_tree()");
+    ImGui::TextDisabled("  self — выделенный объект (в удалённом дереве), root — корень сцены, tree — get_tree()");
     ImGui::TextDisabled("  примеры:  root:get_node(\"Игрок\").position     tree.paused = true     Engine.time_scale = 0.5");
     ImGui::TextDisabled("  /clear — очистить, /help — справка. Стрелки вверх/вниз — история.");
   }
@@ -429,7 +441,7 @@ void consolePanel() {
     std::string code = buf; buf[0] = 0; refocus = true;
     if (S.consoleHist.empty() || S.consoleHist.back() != code) S.consoleHist.push_back(code);
     if (code == "/clear") S.console.clear();
-    else if (code == "/help") { S.console.push_back({3, "Код выполняется в окружении скрипта выделенного узла (если включено «Удалённое дерево») или в общем API."});
+    else if (code == "/help") { S.console.push_back({3, "Код выполняется в окружении скрипта выделенного объекта (если включено «Удалённое дерево») или в общем API."});
       S.console.push_back({3, "Доступно всё API: Vector3, Input, Physics, Engine, Time, get_tree(); функции вывода — print(...)."}); }
     else {
       S.console.push_back({0, code});
@@ -558,7 +570,7 @@ void statsPanel() {
     if ((n->spatial() || n->is("Control")) && !n->b("visible")) hidden++; for (auto& c : n->children) rec(c.get(), d + 1); };
   if (r) rec(r, 1);
   sectionHeader("Текущая сцена", "PackedScene");
-  ImGui::Text("Узлов: %d   Глубина: %d   Со скриптом: %d   Экземпляров: %d   Скрытых: %d", nodeCount(r), depth, scripts, inst, hidden);
+  ImGui::Text("Объектов: %d   Глубина: %d   Со скриптом: %d   Экземпляров: %d   Скрытых: %d", nodeCount(r), depth, scripts, inst, hidden);
   std::vector<std::pair<int, std::string>> v; for (auto& kv : byType) v.push_back({kv.second, kv.first}); std::sort(v.rbegin(), v.rend());
   int mx = v.empty() ? 1 : v[0].first;
   for (auto& x : v) { ui::image(classIcon(x.second)); ImGui::SameLine(); ImGui::Text("%-22s", x.second.c_str()); ImGui::SameLine(200 * ui::scale());

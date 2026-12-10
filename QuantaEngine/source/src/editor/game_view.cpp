@@ -27,7 +27,7 @@ void gameWorkspace(VkCommandBuffer c) {
   if (toolButton("gstop", "Stop", "Остановить (F8)")) { stopGame(); ImGui::PopStyleVar(); return; } ImGui::SameLine();
   if (toolButton("grestart", "Reload", "Перезапустить")) { std::string p = S.gameScene; bool main = p == S.cfg.mainScene; stopGame(); if (main) play(0); else if (!p.empty()) play(2, p); else play(1); ImGui::PopStyleVar(); return; }
   ImGui::SameLine(); ImGui::TextDisabled("|"); ImGui::SameLine();
-  if (ImGui::Checkbox("Удалённое дерево", &S.remote)) {} ui::tooltip("Показывать в панели «Сцена» узлы запущенной игры и менять их свойства на лету");
+  if (ImGui::Checkbox("Удалённое дерево", &S.remote)) {} ui::tooltip("Показывать в панели «Иерархия» объекты запущенной игры и менять их свойства на лету");
   ImGui::SameLine(); ImGui::SetNextItemWidth(170 * s); const char* sm[] = {"Растянуть", "Сохранять пропорции", "Размер окна игры 1:1"}; ImGui::Combo("##st", &s_stretch, sm, 3);
   ImGui::SameLine(); ImGui::TextDisabled("|  %s  |  %.0f к/с  |  %.1f с%s", R->scenePath.empty() ? "несохранённая сцена" : R->scenePath.c_str(), R->fps, R->time, R->paused ? "  |  ПАУЗА" : "");
   if (!R->errors.empty()) { ImGui::SameLine(); ui::image("StatusError"); ImGui::SameLine(); ImGui::TextColored({1, .5f, .5f, 1}, "ошибок: %d", (int)R->errors.size()); if (ImGui::IsItemClicked()) ImGui::SetWindowFocus("Отладчик###dbg"); }

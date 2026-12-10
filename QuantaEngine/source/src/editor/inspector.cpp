@@ -1,4 +1,4 @@
-// Инспектор (свойства узла по классам и группам, переменные скрипта) и панель «Узел» (сигналы, группы)
+// Инспектор (свойства объекта по классам и группам, переменные скрипта) и панель «События» (сигналы, группы)
 #include "ed.h"
 #include <imgui_internal.h>
 #include <algorithm>
@@ -9,7 +9,7 @@ namespace ed {
 static std::string s_propFilter;
 static bool s_remoteEdit = false;
 
-// применить значение ко всем выделенным узлам, у которых есть это свойство
+// применить значение ко всем выделенным объектам, у которых есть это свойство
 static void applyProp(Node* n, const std::string& name, const Var& v, const char* label) {
   auto sel = selection(); bool inSel = std::find(sel.begin(), sel.end(), n) != sel.end();
   if (inSel && sel.size() > 1) { for (Node* q : sel) if (!q->fromInstance && classdb::prop(q->type, name)) q->set(name, v); }
@@ -64,7 +64,7 @@ static bool fileEdit(const char* id, std::string& val, const std::string& hint, 
   ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0, .5f});
   if (ImGui::Button((shown + "##f").c_str(), {std::max(40.f, bw), 0})) ImGui::OpenPopup("pick");
   ImGui::PopStyleVar();
-  if (!val.empty()) ui::tooltip(val.c_str()); else ui::tooltip("Выберите файл или перетащите его из «Файловой системы»");
+  if (!val.empty()) ui::tooltip(val.c_str()); else ui::tooltip("Выберите файл или перетащите его из «Проекта»");
   if (ImGui::BeginDragDropTarget()) { if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QFILE")) { std::string f((const char*)p->Data, p->DataSize - 1);
       std::string e = fs::ext(f); if (filt.empty() || filt.find(e) != std::string::npos) { val = f; ch = true; } } ImGui::EndDragDropTarget(); }
   std::string o; if (quickPick("pick", filt, o)) { val = o; ch = true; }
@@ -175,7 +175,7 @@ void inspectorDock() {
   float s = ui::scale();
   Node* n = inspected(); s_remoteEdit = S.remote && S.game;
   if (!n) {
-    ImGui::Spacing(); ImGui::TextDisabled("Выделите узел в «Сцене» или во вьюпорте,");
+    ImGui::Spacing(); ImGui::TextDisabled("Выделите объект в «Иерархии» или во вьюпорте,");
     ImGui::TextDisabled("чтобы увидеть и изменить его свойства.");
     return;
   }
@@ -186,13 +186,13 @@ void inspectorDock() {
   std::string nm = n->name; ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
   ImGui::BeginDisabled(n->fromInstance || s_remoteEdit);
   if (ImGui::InputText("##name", &nm, ImGuiInputTextFlags_EnterReturnsTrue) && !nm.empty() && nm != n->name) {
-    if (n->parent) { std::string old = n->name; n->name = ""; n->parent->uniqueName(nm); n->name = old; } n->name = nm; changed("Переименован узел"); }
+    if (n->parent) { std::string old = n->name; n->name = ""; n->parent->uniqueName(nm); n->name = old; } n->name = nm; changed("Переименован объект"); }
   ImGui::EndDisabled();
-  ImGui::TextDisabled("%s%s", n->type.c_str(), n->instance.empty() ? "" : ("  •  экземпляр " + n->instance).c_str());
+  ImGui::TextDisabled("%s  •  %s%s", classTitle(n->type), n->type.c_str(), n->instance.empty() ? "" : ("  •  экземпляр " + n->instance).c_str());
   ImGui::EndGroup();
-  auto sel = selection(); if (sel.size() > 1) ImGui::TextColored(ui::v4(ui::col::accent), "Выделено узлов: %d — изменения применяются ко всем подходящим", (int)sel.size());
-  if (s_remoteEdit) ImGui::TextColored({1, .8f, .4f, 1}, "Узел запущенной игры: правки действуют сразу и не сохраняются");
-  if (n->fromInstance && !s_remoteEdit) ImGui::TextColored({.7f, .8f, 1, 1}, "Узел из экземпляра сцены — правьте исходную сцену");
+  auto sel = selection(); if (sel.size() > 1) ImGui::TextColored(ui::v4(ui::col::accent), "Выделено объектов: %d — изменения применяются ко всем подходящим", (int)sel.size());
+  if (s_remoteEdit) ImGui::TextColored({1, .8f, .4f, 1}, "Объект запущенной игры: правки действуют сразу и не сохраняются");
+  if (n->fromInstance && !s_remoteEdit) ImGui::TextColored({.7f, .8f, 1, 1}, "Объект из экземпляра сцены — правьте исходную сцену");
   ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##pf", "Фильтр свойств", &s_propFilter);
   ImGui::Separator();
   ImGui::BeginChild("props", {0, 0}, ImGuiChildFlags_None);
@@ -203,7 +203,7 @@ void inspectorDock() {
     std::vector<const PropDef*> own; for (auto& p : c->props) if ((!p.visible || p.visible(*n)) && !filtered(p)) own.push_back(&p);
     bool isNode = c->name == "Node";
     if (own.empty() && !isNode) continue;
-    sectionHeader(c->name.c_str(), classIcon(c->name));
+    sectionHeader(c->title.c_str(), classIcon(c->name));
     if (ImGui::IsItemHovered()) ui::tooltip(c->desc.c_str());
     std::vector<std::string> groups; for (auto* p : own) if (std::find(groups.begin(), groups.end(), p->group) == groups.end()) groups.push_back(p->group);
     std::stable_sort(groups.begin(), groups.end(), [](const std::string& a, const std::string& b) { return a.empty() && !b.empty(); });
@@ -215,13 +215,13 @@ void inspectorDock() {
       if (!g.empty()) ImGui::Unindent(6 * s);
     }
     if (isNode && s_propFilter.empty()) {
-      // скрипт узла
+      // скрипт объекта
       if (groupOpen("script", "Скрипт")) {
         ImGui::Indent(6 * s); ImGui::PushID("script");
-        rowLabel("Скрипт", "Файл Lua, который управляет узлом", !n->script.empty());
+        rowLabel("Скрипт", "Файл Lua, который управляет объектом", !n->script.empty());
         float w = fieldW(false); std::string f = n->script;
         ImGui::BeginDisabled(n->fromInstance || s_remoteEdit);
-        if (fileEdit("sf", f, "*.lua", w - 52 * s) && f != n->script) { n->script = f; n->scriptVars.clear(); changed("Изменён скрипт узла"); }
+        if (fileEdit("sf", f, "*.lua", w - 52 * s) && f != n->script) { n->script = f; n->scriptVars.clear(); changed("Изменён скрипт объекта"); }
         ImGui::SameLine(0, 2);
         if (n->script.empty()) { if (toolButton("new", "ScriptCreate", "Создать новый скрипт")) attachScriptDialog(n); }
         else if (toolButton("open", "Edit", "Открыть в редакторе скриптов")) openScript(n->script);
@@ -236,7 +236,7 @@ void inspectorDock() {
   ImGui::PopID();
 }
 
-// ---------------- панель «Узел»: сигналы и группы ----------------
+// ---------------- панель «События»: сигналы и группы ----------------
 static std::string sigName(const std::string& s) { size_t p = s.find('('); return p == std::string::npos ? s : s.substr(0, p); }
 static std::string sigArgs(const std::string& s) { size_t p = s.find('('); if (p == std::string::npos) return ""; return s.substr(p + 1, s.find(')') - p - 1); }
 static std::string snakeName(const std::string& s) {
@@ -278,8 +278,8 @@ static void connectDialog() {
   if (!ImGui::BeginPopupModal("Подключить сигнал к методу###connect")) return;
   Node* from = findId(s_cnFrom);
   if (!from) { ImGui::CloseCurrentPopup(); ImGui::EndPopup(); return; }
-  ImGui::Text("Сигнал «%s» узла «%s»", s_cnSig.c_str(), from->name.c_str()); ImGui::Spacing();
-  ImGui::TextDisabled("Подключить к узлу (его скрипт получит функцию):");
+  ImGui::Text("Сигнал «%s» объекта «%s»", s_cnSig.c_str(), from->name.c_str()); ImGui::Spacing();
+  ImGui::TextDisabled("Подключить к объекту (его скрипт получит функцию):");
   ImGui::BeginChild("t", {0, -ImGui::GetFrameHeightWithSpacing() * 3.4f}, ImGuiChildFlags_Borders);
   if (Node* r = root()) connectTree(r, 0);
   ImGui::EndChild();
@@ -307,7 +307,7 @@ static void connectDialog() {
 
 void nodeDock() {
   float s = ui::scale(); Node* n = selected(); bool remote = S.remote && S.game;
-  if (!n) { ImGui::TextDisabled("Выделите узел, чтобы подключить его сигналы или задать группы."); connectDialog(); return; }
+  if (!n) { ImGui::TextDisabled("Выделите объект, чтобы подключить его сигналы или задать группы."); connectDialog(); return; }
   if (ImGui::BeginTabBar("nd")) {
     if (ImGui::BeginTabItem("Сигналы")) {
       auto sigs = classdb::signals(n->type);
@@ -316,7 +316,7 @@ void nodeDock() {
       const ClassDef* lastCls = nullptr;
       for (const ClassDef* c = classdb::get(n->type); c; c = c->parent.empty() ? nullptr : classdb::get(c->parent)) {
         if (c->signals.empty()) continue; (void)lastCls;
-        sectionHeader(c->name.c_str(), classIcon(c->name));
+        sectionHeader(c->title.c_str(), classIcon(c->name));
         for (auto& sg : c->signals) {
           ImGui::PushID(sg.c_str()); ui::image("Signal"); ImGui::SameLine();
           bool sel = ImGui::Selectable(sg.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick);
@@ -343,7 +343,7 @@ void nodeDock() {
     }
     if (ImGui::BeginTabItem("Группы")) {
       static std::string g;
-      ImGui::TextDisabled("Группы — метки узлов: get_tree():get_nodes_in_group(\"враги\")");
+      ImGui::TextDisabled("Группы — метки объектов: get_tree():get_nodes_in_group(\"враги\")");
       ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 90 * s);
       bool add = ImGui::InputTextWithHint("##g", "Имя группы", &g, ImGuiInputTextFlags_EnterReturnsTrue); ImGui::SameLine();
       add |= ImGui::Button("Добавить", {-1, 0});
@@ -351,7 +351,7 @@ void nodeDock() {
       ImGui::Separator();
       for (size_t i = 0; i < n->groups.size(); i++) { ImGui::PushID((int)i); ui::image("Groups"); ImGui::SameLine(); ImGui::TextUnformatted(n->groups[i].c_str());
         ImGui::SameLine(ImGui::GetContentRegionAvail().x - 10 * s); if (toolButton("rm", "Remove", "Убрать из группы")) { n->groups.erase(n->groups.begin() + i); if (!remote) changed("Убрана группа"); ImGui::PopID(); break; } ImGui::PopID(); }
-      if (n->groups.empty()) ImGui::TextDisabled("Узел не состоит в группах.");
+      if (n->groups.empty()) ImGui::TextDisabled("Объект не состоит в группах.");
       ImGui::EndTabItem();
     }
     ImGui::EndTabBar();

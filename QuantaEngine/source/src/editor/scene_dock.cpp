@@ -1,4 +1,4 @@
-// Панель «Сцена»: дерево узлов (иконки, видимость, скрипты, перетаскивание), контекстное меню, диалог «Создать узел»
+// Панель «Иерархия»: дерево объектов (иконки, видимость, скрипты, перетаскивание), контекстное меню, диалог «Создать объект»
 #include "ed.h"
 #include <imgui_internal.h>
 #include <algorithm>
@@ -24,12 +24,12 @@ static void applyRename(Node* n) {
   for (char& c : nm) if (c == '/' || c == ':' || c == '.' || c == '@' || c == '"' || c == '%') c = '_';
   s_renameId = 0; if (nm.empty() || nm == n->name) return;
   if (n->parent) { std::string old = n->name; n->name = ""; n->parent->uniqueName(nm); n->name = old; }
-  n->name = nm; changed("Переименован узел");
+  n->name = nm; changed("Переименован объект");
 }
 static void moveSel(int dir) {
   for (Node* n : topSelection()) { if (!n->parent || n->fromInstance) continue; int i = n->index(), j = i + dir; if (j < 0 || j >= (int)n->parent->children.size()) continue;
     std::swap(n->parent->children[i], n->parent->children[j]); }
-  changed("Перемещён узел");
+  changed("Перемещён объект");
 }
 static void reparentTo(Node* n, Node* np, int at) {
   if (!n || !np || n == np || n->fromInstance) return;
@@ -53,7 +53,7 @@ static void dropFiles(const std::string& f, Node* target) {
 void openCreateDialog(int mode, Node* target);
 static void contextMenu(Node* n) {
   SceneTab* t = tab(); bool inst = n->fromInstance; bool isRoot = t && n == t->root.get();
-  if (ImGui::MenuItem("Добавить дочерний узел…", "Ctrl+A")) openCreateDialog(0, n);
+  if (ImGui::MenuItem("Добавить дочерний объект…", "Ctrl+A")) openCreateDialog(0, n);
   if (ImGui::MenuItem("Добавить экземпляр сцены…", "Ctrl+Shift+A")) s_openInst = true;
   ImGui::Separator();
   if (ImGui::MenuItem("Вырезать", "Ctrl+X", false, !isRoot && !inst)) copySelection(true);
@@ -73,9 +73,9 @@ static void contextMenu(Node* n) {
   if (!n->instance.empty()) { ImGui::Separator();
     if (ImGui::MenuItem("Открыть сцену экземпляра")) { std::string p = n->instance; openScene(p); }
     if (ImGui::MenuItem("Сделать локальным (развернуть экземпляр)")) { n->walk([&](Node* q) { q->fromInstance = false; }); n->instance.clear(); changed("Экземпляр сделан локальным"); } }
-  if (ImGui::MenuItem("Копировать путь узла")) ImGui::SetClipboardText(n->path().c_str());
+  if (ImGui::MenuItem("Копировать путь объекта")) ImGui::SetClipboardText(n->path().c_str());
   ImGui::Separator();
-  if (ImGui::MenuItem("Удалить узел(ы)", "Del", false, !inst)) deleteSelection();
+  if (ImGui::MenuItem("Удалить объект(ы)", "Del", false, !inst)) deleteSelection();
 }
 
 static Node* s_dragOver = nullptr;
@@ -95,7 +95,7 @@ static void drawNodeRow(Node* n, int depth, bool remote) {
   // перетаскивание
   if (!remote && !n->fromInstance && n->parent && ImGui::BeginDragDropSource()) {
     if (!isSelected(n)) select(n); uint64_t id = n->id; ImGui::SetDragDropPayload("QNODE", &id, sizeof id);
-    ui::image(classIcon(n->type)); ImGui::SameLine(); auto ts = topSelection(); if (ts.size() > 1) ImGui::Text("%d узла(ов)", (int)ts.size()); else ImGui::TextUnformatted(n->name.c_str());
+    ui::image(classIcon(n->type)); ImGui::SameLine(); auto ts = topSelection(); if (ts.size() > 1) ImGui::Text("%d объекта(ов)", (int)ts.size()); else ImGui::TextUnformatted(n->name.c_str());
     ImGui::EndDragDropSource();
   }
   if (!remote && ImGui::BeginDragDropTarget()) {
@@ -107,7 +107,7 @@ static void drawNodeRow(Node* n, int depth, bool remote) {
     if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QNODE")) {
       Node* np = zone == 0 ? n : n->parent; int at = zone == 0 ? -1 : n->index() + (zone > 0 ? 1 : 0);
       auto ts = topSelection(); for (Node* q : ts) { reparentTo(q, np, at); if (at >= 0) at = q->index() + 1; }
-      changed("Узлы перемещены"); (void)p;
+      changed("Объекты перемещены"); (void)p;
     }
     if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QFILE")) { std::string f((const char*)p->Data, p->DataSize - 1); dropFiles(f, n); }
     ImGui::EndDragDropTarget();
@@ -144,10 +144,10 @@ static void drawNodeRow(Node* n, int depth, bool remote) {
     bool h = ImGui::IsItemHovered(); ui::Icon ic = ui::icon(icon); if (ic.ok) dl->AddImage(ic.tex, {rx, cy - bs * .5f}, {rx + bs, cy + bs * .5f}, ic.uv0, ic.uv1, h ? IM_COL32(255, 255, 255, 255) : tint);
     if (tip) ui::tooltip(tip); return r; };
   if (canHide(n)) { if (rightIcon("vis", vis ? "Visible" : "Hidden", "Показать/скрыть", vis ? IM_COL32(220, 220, 225, 255) : IM_COL32(140, 140, 145, 255))) {
-      n->set("visible", Var::Bool(!vis)); if (!remote) changed(vis ? "Узел скрыт" : "Узел показан"); } }
+      n->set("visible", Var::Bool(!vis)); if (!remote) changed(vis ? "Объект скрыт" : "Объект показан"); } }
   if (!n->script.empty()) { std::string tip = "Скрипт: " + n->script + "\nЩелчок — открыть"; if (rightIcon("scr", "Script", tip.c_str(), IM_COL32(230, 230, 235, 255))) openScript(n->script); }
-  if (!n->conns.empty() && !remote) { std::string tip = "Подключено сигналов: " + std::to_string(n->conns.size()); if (rightIcon("sig", "Signals", tip.c_str(), IM_COL32(230, 230, 235, 255))) { select(n); ImGui::SetWindowFocus("Узел###node"); } }
-  if (!n->groups.empty() && !remote) { std::string tip = "Группы:"; for (auto& g : n->groups) tip += " " + g; if (rightIcon("grp", "Groups", tip.c_str(), IM_COL32(230, 230, 235, 255))) { select(n); ImGui::SetWindowFocus("Узел###node"); } }
+  if (!n->conns.empty() && !remote) { std::string tip = "Подключено сигналов: " + std::to_string(n->conns.size()); if (rightIcon("sig", "Signals", tip.c_str(), IM_COL32(230, 230, 235, 255))) { select(n); ImGui::SetWindowFocus("События###node"); } }
+  if (!n->groups.empty() && !remote) { std::string tip = "Группы:"; for (auto& g : n->groups) tip += " " + g; if (rightIcon("grp", "Groups", tip.c_str(), IM_COL32(230, 230, 235, 255))) { select(n); ImGui::SetWindowFocus("События###node"); } }
   if (hovered && !remote) { std::string tip = n->name + "\nТип: " + n->type; if (!n->instance.empty()) tip += "\nЭкземпляр: " + n->instance; if (!n->script.empty()) tip += "\nСкрипт: " + n->script;
     std::string d = n->s("editor_description"); if (!d.empty()) tip += "\n\n" + d; ui::tooltip(tip.c_str()); }
   ImGui::SetCursorScreenPos({rowMin.x, rowMin.y + rowH}); ImGui::Dummy({0, 0});
@@ -156,7 +156,7 @@ static void drawNodeRow(Node* n, int depth, bool remote) {
 }
 
 static void emptySceneButtons() {
-  float s = ui::scale(); ImGui::Spacing(); ImGui::TextDisabled("Создать корневой узел:"); ImGui::Spacing();
+  float s = ui::scale(); ImGui::Spacing(); ImGui::TextDisabled("Создать корневой объект:"); ImGui::Spacing();
   auto big = [&](const char* icon, const char* label, const char* tip) {
     ImVec2 p = ImGui::GetCursorScreenPos(); float w = ImGui::GetContentRegionAvail().x, h = 30 * s;
     bool r = ImGui::Button((std::string("##") + label).c_str(), {w, h}); ui::tooltip(tip);
@@ -165,11 +165,11 @@ static void emptySceneButtons() {
     dl->AddText({p.x + 34 * s, p.y + (h - ImGui::GetFontSize()) * .5f}, ui::col::text, label); return r; };
   if (big("Node3D", "3D-сцена", "Корень — Node3D: уровень, персонаж, предмет")) { Node* n = addNode("Node3D", nullptr); if (n) n->name = "Сцена"; }
   if (big("Control", "Интерфейс", "Корень — Control: меню, экран интерфейса")) { Node* n = addNode("Control", nullptr); if (n) { n->name = "Интерфейс"; n->set("anchor", Var::Int(9)); } }
-  if (big("Node", "Другой узел…", "Выбрать тип корневого узла")) openCreateDialog(1);
+  if (big("Node", "Другой объект…", "Выбрать тип корневого объекта")) openCreateDialog(1);
   if (big("Instance", "Экземпляр сцены…", "Начать с копии другой сцены")) ImGui::OpenPopup("root_inst");
   { std::string o; if (quickPick("root_inst", ".tscn", o)) instanceScene(o, nullptr); }
   ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();
-  ImGui::TextDisabled("Или перетащите .tscn / .glb из «Файловой системы».");
+  ImGui::TextDisabled("Или перетащите .tscn / .glb из «Проекта».");
 }
 
 void sceneDock() {
@@ -177,14 +177,14 @@ void sceneDock() {
   bool remote = S.remote && S.game;
   // панель инструментов
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {3 * s, 4 * s});
-  if (toolButton("add", "Add", "Добавить дочерний узел (Ctrl+A)")) openCreateDialog(t && t->root ? 0 : 1);
+  if (toolButton("add", "Add", "Добавить дочерний объект (Ctrl+A)")) openCreateDialog(t && t->root ? 0 : 1);
   ImGui::SameLine(); if (toolButton("inst", "Instance", "Добавить экземпляр сцены (Ctrl+Shift+A)") || s_openInst) { ImGui::OpenPopup("inst_pick"); s_openInst = false; }
   { std::string o; if (quickPick("inst_pick", ".tscn", o)) instanceScene(o, nullptr); }
   ImGui::SameLine(); ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 52 * s); ImGui::InputTextWithHint("##filter", "Фильтр: имя или тип", &s_filter);
   ImGui::SameLine(); Node* sel = selected();
-  if (sel && sel->script.empty()) { if (toolButton("ascr", "ScriptCreate", "Прикрепить скрипт к узлу") && !remote) attachScriptDialog(sel); }
+  if (sel && sel->script.empty()) { if (toolButton("ascr", "ScriptCreate", "Прикрепить скрипт к объекту") && !remote) attachScriptDialog(sel); }
   else if (sel) { if (toolButton("dscr", "ScriptRemove", "Отсоединить скрипт") && !remote) { sel->script.clear(); sel->scriptVars.clear(); changed("Скрипт отсоединён"); } }
-  else toolButton("ascr0", "ScriptCreate", "Прикрепить скрипт (выделите узел)");
+  else toolButton("ascr0", "ScriptCreate", "Прикрепить скрипт (выделите объект)");
   ImGui::SameLine(); if (toolButton("more", "GuiTabMenu", "Ещё")) ImGui::OpenPopup("more");
   if (ImGui::BeginPopup("more")) {
     if (ImGui::MenuItem("Развернуть всё")) { if (Node* r = root()) r->walk([](Node* q) { q->editorExpanded = true; }); }
@@ -207,11 +207,11 @@ void sceneDock() {
   if (ImGui::IsItemClicked(0) && !remote) deselect();
   if (!remote && ImGui::BeginDragDropTarget()) {
     if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QFILE")) { std::string f((const char*)p->Data, p->DataSize - 1); dropFiles(f, root()); }
-    if (ImGui::AcceptDragDropPayload("QNODE")) { if (Node* r = root()) { for (Node* q : topSelection()) reparentTo(q, r, -1); changed("Узлы перемещены"); } }
+    if (ImGui::AcceptDragDropPayload("QNODE")) { if (Node* r = root()) { for (Node* q : topSelection()) reparentTo(q, r, -1); changed("Объекты перемещены"); } }
     ImGui::EndDragDropTarget();
   }
   if (!remote && t && t->root && ImGui::BeginPopupContextWindow("bgctx", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
-    if (ImGui::MenuItem("Добавить узел…")) openCreateDialog(0, t->root.get());
+    if (ImGui::MenuItem("Добавить объект…")) openCreateDialog(0, t->root.get());
     if (ImGui::MenuItem("Вставить", "Ctrl+V", false, !S.clipboard.empty())) pasteNodes();
     ImGui::EndPopup();
   }
@@ -232,14 +232,28 @@ void sceneDock() {
   }
 }
 
-// ---------------- диалог «Создать узел» ----------------
+// ---------------- диалог «Создать объект» ----------------
 static int s_cMode = -1; static uint64_t s_cTarget = 0; static std::string s_cSearch, s_cSel; static bool s_cOpen = false, s_cFocus = false;
 void openCreateDialog(int mode, Node* target) { s_cMode = mode; s_cTarget = target ? target->id : 0; s_cSearch.clear(); s_cOpen = true; s_cFocus = true;
   if (s_cSel.empty()) s_cSel = "Node3D"; if (mode == 2 && target) s_cSel = target->type; }
+// строчные буквы для латиницы и кириллицы в UTF-8 (А–Я, Ё)
+static std::string lowerRu(std::string t) {
+  std::string r; r.reserve(t.size());
+  for (size_t i = 0; i < t.size(); i++) { unsigned char c = (unsigned char)t[i];
+    if (c == 0xD0 && i + 1 < t.size()) { unsigned char d = (unsigned char)t[i + 1];
+      if (d >= 0x90 && d <= 0x9F) { r += (char)0xD0; r += (char)(d + 0x20); i++; continue; }
+      if (d >= 0xA0 && d <= 0xAF) { r += (char)0xD1; r += (char)(d - 0x20); i++; continue; }
+      if (d == 0x81) { r += (char)0xD1; r += (char)0x91; i++; continue; } }
+    r += (char)tolower(c); }
+  return r;
+}
 static bool classMatch(const ClassDef* c) {
   if (s_cSearch.empty()) return true; std::string a = c->name, b = s_cSearch;
   for (auto& x : a) x = (char)tolower((unsigned char)x); for (auto& x : b) x = (char)tolower((unsigned char)x);
-  return a.find(b) != std::string::npos;
+  if (a.find(b) != std::string::npos) return true;
+  // и по русскому названию и описанию, без учёта регистра
+  std::string q = lowerRu(s_cSearch);
+  return lowerRu(c->title).find(q) != std::string::npos || lowerRu(c->desc).find(q) != std::string::npos;
 }
 static bool anyMatch(const ClassDef* c) {
   if (c->creatable && classMatch(c)) return true;
@@ -256,8 +270,9 @@ static void classTree(const ClassDef* c) {
   bool dim = !c->creatable || !classMatch(c);
   if (dim) ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(ui::col::textDim));
   ui::image(classIcon(c->name)); ImGui::SameLine(0, 4);
-  bool open = ImGui::TreeNodeEx(c->name.c_str(), fl);
+  bool open = ImGui::TreeNodeEx(c->name.c_str(), fl, "%s", c->title.c_str());
   if (dim) ImGui::PopStyleColor();
+  if (c->title != c->name) { ImGui::SameLine(); ImGui::TextDisabled("%s", c->name.c_str()); }
   if (ImGui::IsItemClicked() && c->creatable) { s_cSel = c->name; if (ImGui::IsMouseDoubleClicked(0)) s_cDouble = true; }
   if (ImGui::IsItemHovered()) ui::tooltip(c->desc.c_str());
   if (s_cFocus == false && !s_cSearch.empty() && classMatch(c) && c->creatable && !classMatch(classdb::get(s_cSel))) s_cSel = c->name;
@@ -267,23 +282,23 @@ void createDialog() {
   if (s_cOpen) { ImGui::OpenPopup("###create"); s_cOpen = false; }
   float s = ui::scale(); ImGui::SetNextWindowSize({860 * s, 560 * s}, ImGuiCond_Appearing);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
-  const char* title = s_cMode == 2 ? "Сменить тип узла###create" : "Создать новый узел###create";
+  const char* title = s_cMode == 2 ? "Сменить тип объекта###create" : "Создать новый объект###create";
   bool keep = true;
   if (!ImGui::BeginPopupModal(title, &keep)) return;
   bool create = false;
   float leftW = 220 * s;
   ImGui::BeginChild("left", {leftW, -ImGui::GetFrameHeightWithSpacing() * 1.3f});
   sectionHeader("Недавние", "History");
-  for (auto& r : S.recentTypes) { ImGui::PushID(r.c_str()); ui::image(classIcon(r)); ImGui::SameLine(); if (ImGui::Selectable(r.c_str(), s_cSel == r, ImGuiSelectableFlags_AllowDoubleClick)) { s_cSel = r; if (ImGui::IsMouseDoubleClicked(0)) create = true; } ImGui::PopID(); }
+  for (auto& r : S.recentTypes) { ImGui::PushID(r.c_str()); ui::image(classIcon(r)); ImGui::SameLine(); if (ImGui::Selectable(classTitle(r), s_cSel == r, ImGuiSelectableFlags_AllowDoubleClick)) { s_cSel = r; if (ImGui::IsMouseDoubleClicked(0)) create = true; } ImGui::PopID(); }
   if (S.recentTypes.empty()) ImGui::TextDisabled("  пока пусто");
   ImGui::Spacing(); sectionHeader("Часто нужные", "Favorites");
   for (const char* r : {"Node3D", "MeshInstance3D", "StaticBody3D", "CharacterBody3D", "RigidBody3D", "Area3D", "CollisionShape3D", "Camera3D", "DirectionalLight3D", "OmniLight3D", "WorldEnvironment", "Label", "Button", "Timer"}) {
-    ImGui::PushID(r); ui::image(classIcon(r)); ImGui::SameLine(); if (ImGui::Selectable(r, s_cSel == r, ImGuiSelectableFlags_AllowDoubleClick)) { s_cSel = r; if (ImGui::IsMouseDoubleClicked(0)) create = true; } ImGui::PopID(); }
+    ImGui::PushID(r); ui::image(classIcon(r)); ImGui::SameLine(); if (ImGui::Selectable(classTitle(r), s_cSel == r, ImGuiSelectableFlags_AllowDoubleClick)) { s_cSel = r; if (ImGui::IsMouseDoubleClicked(0)) create = true; } ImGui::PopID(); }
   ImGui::EndChild(); ImGui::SameLine();
   ImGui::BeginGroup();
   ImGui::TextDisabled("Поиск:"); ImGui::SetNextItemWidth(-1);
   if (s_cFocus) { ImGui::SetKeyboardFocusHere(); }
-  bool enter = ImGui::InputTextWithHint("##search", "Например: Mesh, Light, Body, Label…", &s_cSearch, ImGuiInputTextFlags_EnterReturnsTrue);
+  bool enter = ImGui::InputTextWithHint("##search", "Например: модель, свет, тело, надпись, Mesh…", &s_cSearch, ImGuiInputTextFlags_EnterReturnsTrue);
   s_cFocus = false;
   ImGui::TextDisabled("Совпадения:");
   float descH = 90 * s;
@@ -291,8 +306,8 @@ void createDialog() {
   s_cDouble = false; classTree(classdb::get("Node")); if (s_cDouble) create = true;
   ImGui::EndChild();
   ImGui::BeginChild("desc", {0, descH - 6 * s}, ImGuiChildFlags_Borders);
-  if (const ClassDef* c = classdb::get(s_cSel)) { ui::image(classIcon(c->name)); ImGui::SameLine(); ImGui::PushFont(ui::fontBold); ImGui::TextUnformatted(c->name.c_str()); ImGui::PopFont();
-    ImGui::SameLine(); ImGui::TextDisabled("← %s", c->parent.c_str()); ImGui::TextWrapped("%s", c->desc.c_str()); }
+  if (const ClassDef* c = classdb::get(s_cSel)) { ui::image(classIcon(c->name)); ImGui::SameLine(); ImGui::PushFont(ui::fontBold); ImGui::TextUnformatted(c->title.c_str()); ImGui::PopFont();
+    ImGui::SameLine(); if (c->parent.empty()) ImGui::TextDisabled("%s", c->name.c_str()); else ImGui::TextDisabled("%s  ·  основа: %s", c->name.c_str(), classTitle(c->parent)); ImGui::TextWrapped("%s", c->desc.c_str()); }
   ImGui::EndChild();
   ImGui::EndGroup();
   float bw = 120 * s; ImGui::SetCursorPosX(ImGui::GetWindowWidth() - bw * 2 - 22 * s);
