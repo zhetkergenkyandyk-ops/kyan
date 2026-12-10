@@ -1,0 +1,30 @@
+// Интерфейс: Dear ImGui поверх Vulkan-слоя движка (bindless), своя тёмно-синяя тема Quanta, шрифты, иконки
+#pragma once
+#include <imgui.h>
+#include <string>
+#include "../gfx/vk.h"
+
+struct GLFWwindow;
+namespace ui {
+bool init(GLFWwindow* w, float scale, const std::string& iniPath);
+void shutdown();
+void newFrame();
+void render(VkCommandBuffer c, gpu::Image& target, ImVec4 clear);
+void applyTheme(float scale);
+float scale();
+
+extern ImFont* fontMain; extern ImFont* fontBold; extern ImFont* fontMono; extern ImFont* fontTitle; extern ImFont* fontHud;
+
+struct Icon { ImTextureID tex = 0; ImVec2 uv0, uv1; float w = 0, h = 0; bool ok = false; };
+Icon icon(const char* name, bool big = false);           // big — 32 px (для крупных значков)
+void image(const char* name, float size = 0, ImU32 tint = 0xFFFFFFFF);
+bool iconButton(const char* id, const char* iconName, const char* tooltip = nullptr, bool active = false, float size = 0);
+ImTextureID tex(uint32_t bindless);                       // bindless-индекс → текстура ImGui (опак)
+ImTextureID texAlpha(uint32_t bindless);                  // с альфой
+void tooltip(const char* text);
+
+namespace col {
+extern ImU32 base, dark1, dark2, dark3, accent, accent2, text, textDim, border, sel, axisX, axisY, axisZ;
+}
+inline ImVec4 v4(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
+}

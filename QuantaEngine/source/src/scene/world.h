@@ -1,0 +1,30 @@
+// Сцена → то, что рисует рендер: сетки, материалы, свет, окружение; текстуры и модели проекта; выбор лучом
+#pragma once
+#include "node.h"
+#include <functional>
+#include "../render/renderer.h"
+
+namespace world {
+struct Frame {
+  std::vector<rnd::Draw> draws; std::vector<Node*> drawNodes;   // drawNodes[i] — узел draws[i]
+  std::vector<mat4> bones; std::vector<std::pair<uint32_t, uint32_t>> boneFix;   // кости скелетов кадра; (рисунок → смещение) до привязки указателей
+  std::vector<rnd::Light> lights; rnd::Sun sun; rnd::Env env;
+  bool hasSun = false, hasEnv = false; Node* camera = nullptr; Node* firstCamera = nullptr;
+};
+struct Preview {                                         // солнце и окружение предпросмотра (если в сцене их нет)
+  bool sun = true, env = true;
+  float sunAlt = 60, sunAz = 150, sunEnergy = 1; vec3 sunColor{1, 1, 1}; bool sunShadows = true; float shadowDist = 100;
+  int sky = 1; int tonemap = 5; float exposure = 1, white = 6; bool glow = true, ssao = true, ssr = false, fog = false, autoExposure = false, volumetric = false, clouds = false, ssil = false; float fogDensity = .01f;
+};
+void collect(Node* root, Frame& out, const Preview* preview);
+rnd::Env envFrom(const Node* we);
+uint32_t texture(const std::string& res, bool srgb);
+void textureSize(const std::string& res, int& w, int& h);   // размер загруженной текстуры (0 — не загружена)   // кэш, перезагрузка при изменении файла
+GpuMesh* meshOf(const Node* n);                         // процедурная сетка (или nullptr)
+AABB localBox(const Node* n);                           // границы сетки/формы в своих координатах
+AABB worldBox(const Node* n);
+bool raycast(Node* root, vec3 ro, vec3 rd, Node** hit, float* t, bool editor, const std::function<bool(const Node*)>& skip = nullptr);   // skip — пропустить узел (и его ветку)
+bool rayTri(vec3 ro, vec3 rd, vec3 a, vec3 b, vec3 c, float& t);
+void triangles(const Node* meshInstance, std::vector<vec3>& out);   // треугольники сетки в своих координатах (по 3 точки)
+void tick();                                            // раз в кадр: проверка изменённых файлов
+}

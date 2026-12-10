@@ -1,0 +1,6 @@
+# сборка
+build*/
+QuantaEngine/source/build_spv/
+*.exe
+*.o
+*.obj

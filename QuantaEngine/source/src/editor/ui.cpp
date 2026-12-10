@@ -1,0 +1,186 @@
+#include "ui.h"
+#include "../core/util.h"
+#include "../gfx/res.h"
+#include <imgui_impl_glfw.h>
+#include <stb_image.h>
+#include <cstring>
+#include <unordered_map>
+#include <GLFW/glfw3.h>
+
+#include "gen_icons.inc"
+#include "gen_fonts.inc"
+
+namespace ui {
+ImFont* fontMain = nullptr; ImFont* fontBold = nullptr; ImFont* fontMono = nullptr; ImFont* fontTitle = nullptr; ImFont* fontHud = nullptr;
+static VkPipeline s_pipe = VK_NULL_HANDLE; static uint32_t s_fontTex = 0, s_iconTex = 0; static float s_scale = 1;
+static std::unordered_map<std::string, IconRect> s_icons;
+static std::string s_ini;
+float scale() { return s_scale; }
+
+namespace col {
+ImU32 base, dark1, dark2, dark3, accent, accent2, text, textDim, border, sel, axisX, axisY, axisZ;
+}
+static ImU32 rgb(int r, int g, int b, int a = 255) { return IM_COL32(r, g, b, a); }
+
+// флаги текстуры кодируются в старших битах ImTextureID: бит 32 — непрозрачная (альфа = 1)
+ImTextureID tex(uint32_t b) { return (ImTextureID)((uint64_t)b | (1ull << 32)); }
+ImTextureID texAlpha(uint32_t b) { return (ImTextureID)(uint64_t)b; }
+
+static void addFonts(float sz) {
+  ImGuiIO& io = ImGui::GetIO(); io.Fonts->Clear();
+  static const ImWchar lat[] = {0x0020, 0x024F, 0x2000, 0x22FF, 0x2190, 0x21FF, 0x25A0, 0x25FF, 0};
+  static const ImWchar cyr[] = {0x0400, 0x052F, 0x2DE0, 0x2DFF, 0xA640, 0xA69F, 0};
+  auto add = [&](const unsigned char* a, size_t an, const unsigned char* b, size_t bn, float size) {
+    ImFontConfig c; c.FontDataOwnedByAtlas = false; c.OversampleH = 2; c.OversampleV = 1; c.PixelSnapH = false;
+    ImFont* f = io.Fonts->AddFontFromMemoryTTF((void*)a, (int)an, size, &c, lat);
+    ImFontConfig m = c; m.MergeMode = true; io.Fonts->AddFontFromMemoryTTF((void*)b, (int)bn, size, &m, cyr);
+    return f;
+  };
+  fontMain = add(kFontSansLat, sizeof kFontSansLat, kFontSansCyr, sizeof kFontSansCyr, sz);
+  fontBold = add(kFontBoldLat, sizeof kFontBoldLat, kFontBoldCyr, sizeof kFontBoldCyr, sz);
+  fontMono = add(kFontMonoLat, sizeof kFontMonoLat, kFontMonoCyr, sizeof kFontMonoCyr, sz);
+  fontTitle = add(kFontBoldLat, sizeof kFontBoldLat, kFontBoldCyr, sizeof kFontBoldCyr, sz * 1.45f);
+  fontHud = add(kFontBoldLat, sizeof kFontBoldLat, kFontBoldCyr, sizeof kFontBoldCyr, 48.f);   // надписи игры (масштабируются)
+  io.FontDefault = fontMain;
+  // символы, которых нет в подмножестве Noto Sans: → ✓ ● — рисуем сами
+  struct CG { ImWchar c; int id; float size; }; std::vector<CG> cg;
+  for (ImFont* f : {fontMain, fontBold, fontTitle, fontMono}) { float size = f == fontTitle ? sz * 1.45f : sz;
+    for (ImWchar c : {(ImWchar)0x2192, (ImWchar)0x2713, (ImWchar)0x25CF}) { if (f == fontMono && f->FindGlyphNoFallback(c)) continue;
+      int gw = (int)std::ceil(c == 0x2192 ? size * .78f : size * .62f);
+      cg.push_back({c, io.Fonts->AddCustomRectFontGlyph(f, c, gw, (int)std::ceil(size), gw + size * .1f, {size * .05f, 0}), size}); } }
+  unsigned char* px; int w, h; io.Fonts->GetTexDataAsRGBA32(&px, &w, &h);
+  auto segD = [](float px_, float py, float ax, float ay, float bx, float by) { float vx = bx - ax, vy = by - ay, t = ((px_ - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy); t = t < 0 ? 0 : t > 1 ? 1 : t;
+    float dx = px_ - ax - vx * t, dy = py - ay - vy * t; return std::sqrt(dx * dx + dy * dy); };
+  for (auto& g : cg) { const ImFontAtlasCustomRect* r = io.Fonts->GetCustomRectByIndex(g.id); if (!r || !r->IsPacked()) continue;
+    float W = r->Width, H = r->Height, th = std::max(1.2f, g.size * .075f), cy = H * .6f;
+    for (int y = 0; y < r->Height; y++) for (int x = 0; x < r->Width; x++) { int cov = 0;
+      for (int sy = 0; sy < 4; sy++) for (int sx = 0; sx < 4; sx++) { float X = x + (sx + .5f) / 4, Y = y + (sy + .5f) / 4; bool in = false;
+        if (g.c == 0x2192) in = segD(X, Y, W * .06f, cy, W * .9f, cy) < th * .5f || segD(X, Y, W * .92f, cy, W * .62f, cy - H * .2f) < th * .5f || segD(X, Y, W * .92f, cy, W * .62f, cy + H * .2f) < th * .5f;
+        else if (g.c == 0x2713) in = segD(X, Y, W * .1f, cy, W * .4f, cy + H * .17f) < th * .55f || segD(X, Y, W * .4f, cy + H * .17f, W * .92f, cy - H * .3f) < th * .55f;
+        else { float dx = X - W * .5f, dy = Y - cy; in = dx * dx + dy * dy < (W * .36f) * (W * .36f); }
+        cov += in; }
+      unsigned char* d = px + ((r->Y + y) * w + r->X + x) * 4; d[0] = d[1] = d[2] = 255; d[3] = (unsigned char)(cov * 255 / 16); } }
+  if (s_fontTex) gpu::freeTex(s_fontTex);
+  s_fontTex = texFromRGBA(px, w, h, false, false, GL_CLAMP_TO_EDGE);
+  io.Fonts->SetTexID(texAlpha(s_fontTex));
+}
+
+void applyTheme(float sc) {
+  // тема Quanta: глубокий тёмно-синий, неоновый циан и фиолетовый (цвета логотипа)
+  col::base = rgb(22, 31, 46); col::dark1 = rgb(15, 22, 34); col::dark2 = rgb(12, 18, 28); col::dark3 = rgb(8, 12, 20);
+  col::accent = rgb(54, 214, 245); col::accent2 = rgb(150, 112, 255); col::text = rgb(214, 224, 238); col::textDim = rgb(124, 139, 163); col::border = rgb(38, 54, 78);
+  col::sel = rgb(54, 214, 245, 56); col::axisX = rgb(255, 72, 96); col::axisY = rgb(120, 230, 60); col::axisZ = rgb(64, 150, 255);
+  ImGuiStyle& s = ImGui::GetStyle(); s = ImGuiStyle();
+  s.WindowPadding = {7, 7}; s.FramePadding = {7, 4}; s.ItemSpacing = {6, 5}; s.ItemInnerSpacing = {5, 4}; s.IndentSpacing = 14;
+  s.ScrollbarSize = 10; s.GrabMinSize = 9; s.WindowBorderSize = 1; s.ChildBorderSize = 1; s.PopupBorderSize = 1; s.FrameBorderSize = 0; s.TabBorderSize = 0;
+  s.WindowRounding = 6; s.ChildRounding = 5; s.FrameRounding = 5; s.PopupRounding = 6; s.ScrollbarRounding = 8; s.GrabRounding = 5; s.TabRounding = 5;
+  s.WindowTitleAlign = {0, .5f}; s.WindowMenuButtonPosition = ImGuiDir_None; s.SeparatorTextBorderSize = 1; s.DockingSeparatorSize = 4;
+  s.TabBarBorderSize = 1; s.TabBarOverlineSize = 2;
+  ImVec4* c = s.Colors; auto V = [](ImU32 u) { return v4(u); };
+  c[ImGuiCol_Text] = V(col::text); c[ImGuiCol_TextDisabled] = V(col::textDim);
+  c[ImGuiCol_WindowBg] = V(col::base); c[ImGuiCol_ChildBg] = {0, 0, 0, 0}; c[ImGuiCol_PopupBg] = V(rgb(19, 28, 43, 250));
+  c[ImGuiCol_Border] = V(col::border); c[ImGuiCol_BorderShadow] = {0, 0, 0, 0};
+  c[ImGuiCol_FrameBg] = V(col::dark1); c[ImGuiCol_FrameBgHovered] = V(rgb(24, 36, 54)); c[ImGuiCol_FrameBgActive] = V(rgb(30, 44, 68));
+  c[ImGuiCol_TitleBg] = V(col::dark2); c[ImGuiCol_TitleBgActive] = V(col::dark2); c[ImGuiCol_TitleBgCollapsed] = V(col::dark2);
+  c[ImGuiCol_MenuBarBg] = V(col::dark3); c[ImGuiCol_ScrollbarBg] = {0, 0, 0, 0}; c[ImGuiCol_ScrollbarGrab] = V(rgb(44, 62, 90));
+  c[ImGuiCol_ScrollbarGrabHovered] = V(rgb(60, 84, 120)); c[ImGuiCol_ScrollbarGrabActive] = V(col::accent);
+  c[ImGuiCol_CheckMark] = V(col::accent); c[ImGuiCol_SliderGrab] = V(rgb(54, 214, 245, 200)); c[ImGuiCol_SliderGrabActive] = V(col::accent2);
+  c[ImGuiCol_Button] = V(rgb(28, 42, 63)); c[ImGuiCol_ButtonHovered] = V(rgb(36, 56, 86)); c[ImGuiCol_ButtonActive] = V(rgb(74, 62, 140));
+  c[ImGuiCol_Header] = V(rgb(54, 214, 245, 46)); c[ImGuiCol_HeaderHovered] = V(rgb(54, 214, 245, 22)); c[ImGuiCol_HeaderActive] = V(rgb(150, 112, 255, 80));
+  c[ImGuiCol_Separator] = V(col::border); c[ImGuiCol_SeparatorHovered] = V(col::accent); c[ImGuiCol_SeparatorActive] = V(col::accent2);
+  c[ImGuiCol_ResizeGrip] = {0, 0, 0, 0}; c[ImGuiCol_ResizeGripHovered] = V(col::accent); c[ImGuiCol_ResizeGripActive] = V(col::accent2);
+  c[ImGuiCol_Tab] = V(col::dark2); c[ImGuiCol_TabHovered] = V(rgb(30, 44, 66)); c[ImGuiCol_TabSelected] = V(col::base); c[ImGuiCol_TabSelectedOverline] = V(col::accent);
+  c[ImGuiCol_TabDimmed] = V(col::dark2); c[ImGuiCol_TabDimmedSelected] = V(col::base); c[ImGuiCol_TabDimmedSelectedOverline] = V(rgb(150, 112, 255, 160));
+  c[ImGuiCol_DockingPreview] = V(rgb(54, 214, 245, 90)); c[ImGuiCol_DockingEmptyBg] = V(col::dark3);
+  c[ImGuiCol_TableHeaderBg] = V(col::dark1); c[ImGuiCol_TableBorderStrong] = V(col::border); c[ImGuiCol_TableBorderLight] = V(rgb(30, 42, 62));
+  c[ImGuiCol_TableRowBg] = {0, 0, 0, 0}; c[ImGuiCol_TableRowBgAlt] = V(rgb(255, 255, 255, 7));
+  c[ImGuiCol_TextSelectedBg] = V(rgb(54, 214, 245, 80)); c[ImGuiCol_DragDropTarget] = V(col::accent2); c[ImGuiCol_NavHighlight] = V(col::accent);
+  c[ImGuiCol_ModalWindowDimBg] = {0.02f, 0.03f, 0.06f, .6f}; c[ImGuiCol_PlotHistogram] = V(col::accent2); c[ImGuiCol_PlotLines] = V(col::accent);
+  s.ScaleAllSizes(sc);
+}
+
+bool init(GLFWwindow* w, float sc, const std::string& iniPath) {
+  s_scale = sc; s_ini = iniPath;
+  IMGUI_CHECKVERSION(); ImGui::CreateContext();
+  ImGuiIO& io = ImGui::GetIO();
+  io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
+  io.ConfigWindowsMoveFromTitleBarOnly = true; io.ConfigDockingWithShift = false;
+  io.IniFilename = s_ini.empty() ? nullptr : s_ini.c_str();
+  io.BackendRendererName = "quanta_vulkan"; io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
+  applyTheme(sc);
+  addFonts(std::round(15.f * sc));
+  // иконки
+  int iw, ih, ic; uint8_t* px = stbi_load_from_memory(kIconAtlasPng, (int)sizeof kIconAtlasPng, &iw, &ih, &ic, 4);
+  if (px) { s_iconTex = texFromRGBA(px, iw, ih, false, false, GL_CLAMP_TO_EDGE); stbi_image_free(px); }
+  for (auto& r : kIconRects) s_icons[r.name] = r;
+  ImGui_ImplGlfw_InitForOther(w, true);
+  gpu::PipeDesc d; d.vs = "imgui.vert"; d.fs = "imgui.frag"; d.colors = {VK_FORMAT_R8G8B8A8_UNORM}; d.blend = gpu::B_ALPHA; d.vl = gpu::VL_IMGUI;
+  s_pipe = gpu::graphics(d);
+  return s_pipe != VK_NULL_HANDLE;
+}
+void shutdown() { ImGui_ImplGlfw_Shutdown(); ImGui::DestroyContext(); }
+void newFrame() { ImGui_ImplGlfw_NewFrame(); ImGui::NewFrame(); }
+
+void render(VkCommandBuffer c, gpu::Image& target, ImVec4 clear) {
+  ImGui::Render(); ImDrawData* dd = ImGui::GetDrawData();
+  VkClearValue cv{}; cv.color = {{clear.x, clear.y, clear.z, 1}};
+  gpu::Att a{&target, -1, true, cv};
+  // все картинки, показанные в интерфейсе, должны быть в режиме чтения (виды рендерятся в этом же кадре)
+  gpu::beginPass(c, {a}, nullptr, target.w, target.h);
+  if (dd && dd->TotalVtxCount > 0) {
+    gpu::Slice vs = gpu::scratch((size_t)dd->TotalVtxCount * sizeof(ImDrawVert), 256), is = gpu::scratch((size_t)dd->TotalIdxCount * sizeof(ImDrawIdx), 256);
+    size_t vo = 0, io = 0;
+    for (int n = 0; n < dd->CmdListsCount; n++) { const ImDrawList* l = dd->CmdLists[n];
+      std::memcpy(vs.ptr + vo, l->VtxBuffer.Data, l->VtxBuffer.Size * sizeof(ImDrawVert)); std::memcpy(is.ptr + io, l->IdxBuffer.Data, l->IdxBuffer.Size * sizeof(ImDrawIdx));
+      vo += l->VtxBuffer.Size * sizeof(ImDrawVert); io += l->IdxBuffer.Size * sizeof(ImDrawIdx); }
+    gpu::bindPipe(c, s_pipe);
+    vkCmdBindVertexBuffers(c, 0, 1, &vs.buf, &vs.off); vkCmdBindIndexBuffer(c, is.buf, is.off, sizeof(ImDrawIdx) == 2 ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32);
+    struct PC { float sx, sy, tx, ty; uint32_t tex, flags; } pc;
+    ImVec2 fbs = dd->FramebufferScale; ImVec2 dp = dd->DisplayPos;
+    float W = dd->DisplaySize.x, H = dd->DisplaySize.y;
+    pc.sx = 2.f / W; pc.sy = 2.f / H; pc.tx = -1.f - dp.x * pc.sx; pc.ty = -1.f - dp.y * pc.sy;
+    VkViewport vp{0, 0, (float)target.w, (float)target.h, 0, 1}; vkCmdSetViewport(c, 0, 1, &vp);
+    int gv = 0, gi = 0;
+    for (int n = 0; n < dd->CmdListsCount; n++) { const ImDrawList* l = dd->CmdLists[n];
+      for (int ci = 0; ci < l->CmdBuffer.Size; ci++) { const ImDrawCmd& cmd = l->CmdBuffer[ci];
+        if (cmd.UserCallback) { if (cmd.UserCallback != ImDrawCallback_ResetRenderState) cmd.UserCallback(l, &cmd); continue; }
+        ImVec2 mn((cmd.ClipRect.x - dp.x) * fbs.x, (cmd.ClipRect.y - dp.y) * fbs.y), mx((cmd.ClipRect.z - dp.x) * fbs.x, (cmd.ClipRect.w - dp.y) * fbs.y);
+        mn.x = std::max(mn.x, 0.f); mn.y = std::max(mn.y, 0.f); mx.x = std::min(mx.x, (float)target.w); mx.y = std::min(mx.y, (float)target.h);
+        if (mx.x <= mn.x || mx.y <= mn.y) continue;
+        VkRect2D sc{{(int32_t)mn.x, (int32_t)mn.y}, {(uint32_t)(mx.x - mn.x), (uint32_t)(mx.y - mn.y)}}; vkCmdSetScissor(c, 0, 1, &sc);
+        uint64_t t = (uint64_t)cmd.GetTexID(); pc.tex = (uint32_t)(t & 0xffffffffu); pc.flags = (uint32_t)(t >> 32);
+        gpu::push(c, &pc, sizeof(pc));
+        vkCmdDrawIndexed(c, cmd.ElemCount, 1, cmd.IdxOffset + gi, (int32_t)(cmd.VtxOffset + gv), 0);
+      }
+      gv += l->VtxBuffer.Size; gi += l->IdxBuffer.Size; }
+  }
+  gpu::endPass(c);
+}
+
+Icon icon(const char* name, bool big) {
+  Icon r; std::string k = std::string(name) + (big || s_scale > 1.3f ? "@2" : "@1");
+  auto it = s_icons.find(k); if (it == s_icons.end()) { it = s_icons.find(std::string(name) + "@1"); if (it == s_icons.end()) it = s_icons.find(name); }
+  if (it == s_icons.end()) return r;
+  const IconRect& q = it->second; r.tex = texAlpha(s_iconTex);
+  r.uv0 = {(float)q.x / kIconAtlasW, (float)q.y / kIconAtlasH}; r.uv1 = {(float)(q.x + q.w) / kIconAtlasW, (float)(q.y + q.h) / kIconAtlasH};
+  r.w = (float)q.w; r.h = (float)q.h; r.ok = true; return r;
+}
+void image(const char* name, float size, ImU32 tint) {
+  Icon i = icon(name, size > 20 * s_scale); float s = size > 0 ? size : 16 * s_scale;
+  if (!i.ok) { ImGui::Dummy({s, s}); return; }
+  ImGui::Image(i.tex, {s, s}, i.uv0, i.uv1, v4(tint));
+}
+bool iconButton(const char* id, const char* iconName, const char* tip, bool active, float size) {
+  Icon i = icon(iconName); float s = size > 0 ? size : 16 * s_scale;
+  ImGui::PushID(id);
+  if (active) ImGui::PushStyleColor(ImGuiCol_Button, v4(rgb(54, 214, 245, 50)));
+  else ImGui::PushStyleColor(ImGuiCol_Button, {0, 0, 0, 0});
+  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, v4(rgb(255, 255, 255, 25))); ImGui::PushStyleColor(ImGuiCol_ButtonActive, v4(rgb(150, 112, 255, 110)));
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {4 * s_scale, 4 * s_scale});
+  bool r = i.ok ? ImGui::ImageButton("##b", i.tex, {s, s}, i.uv0, i.uv1, {0, 0, 0, 0}, active ? v4(col::accent) : ImVec4(1, 1, 1, 1)) : ImGui::Button(iconName);
+  ImGui::PopStyleVar(); ImGui::PopStyleColor(3);
+  if (tip && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", tip);
+  ImGui::PopID(); return r;
+}
+void tooltip(const char* t) { if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", t); }
+}
