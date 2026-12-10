@@ -21,7 +21,11 @@ vec3 tonemap(vec3 c) {
   if (pc.tonemap == 1) return c * (1.0 + c / (W * W)) / (1.0 + c);
   if (pc.tonemap == 2) return filmicU2(c * 2.0) / filmicU2(vec3(W));
   if (pc.tonemap == 3) return saturate(acesFit(c * 1.8)) / max(acesFit(vec3(W * 1.8)).g, 1e-3) * 1.0;
-  return agxEotf(agx(c));
+  vec3 a = agx(c);
+  if (pc.tonemap == 5) {   // «сочный» AgX: больше контраста и насыщенности (как Punchy в Blender)
+    a = pow(max(a, 0.0), vec3(1.25)); float l = dot(a, vec3(0.2126, 0.7152, 0.0722)); a = l + (a - l) * 1.4;
+  }
+  return agxEotf(a);
 }
 vec3 toSRGB(vec3 c) { c = saturate(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 void main() {

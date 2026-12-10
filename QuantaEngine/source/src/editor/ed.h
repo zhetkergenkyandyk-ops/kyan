@@ -151,6 +151,6 @@ struct QuickItem { const char* id; const char* icon; const char* title; const ch
 const std::vector<QuickItem>& quickItems();
 Node* ensureRoot3D();                                      // корень 3D-сцены (создаётся, если сцена пуста)
 Node* quickCreate(const std::string& id, const vec3* at = nullptr, bool surface = true);   // at — точка в мире (иначе перед камерой)
-void starterScene(int kind);                               // 0 3D-мир, 1 игровой уровень, 2 пустой 3D, 3 интерфейс
+void starterScene(int kind);                               // 0 3D-мир, 1 игровой уровень, 2 пустой 3D, 3 интерфейс, 4 витрина графики
 bool quickCreateMenu(const vec3* at);                      // пункты меню «Создать» (внутри BeginMenu/BeginPopup)
 }

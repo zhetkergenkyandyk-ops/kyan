@@ -385,9 +385,21 @@ void profilerPanel() {
     ImGui::TableSetupColumn("a", ImGuiTableColumnFlags_WidthStretch); ImGui::TableSetupColumn("b", ImGuiTableColumnFlags_WidthStretch);
     auto row = [](const char* k, const char* fmt, double v) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::TextDisabled("%s", k); ImGui::TableNextColumn(); ImGui::Text(fmt, v); };
     row("Кадров в секунду", "%.0f", 1 / std::max(S.dt, 1e-4f)); row("Время кадра (ЦП)", "%.2f мс", S.dt * 1000); row("Время GPU", "%.2f мс", gpu::gpuMs());
-    row("Вызовов отрисовки", "%.0f", st.draws); row("Теней (вызовов)", "%.0f", st.shadowDraws); row("Треугольников", "%.0f", st.tris);
+    row("Вызовов отрисовки", "%.0f", st.draws); row("Видимых объектов", "%.0f", st.objects); row("Теней (вызовов)", "%.0f", st.shadowDraws); row("Треугольников", "%.0f", st.tris);
+    row("Каскадов теней перерисовано", "%.0f", st.cascadesDrawn); row("Ламп с тенями", "%.0f", st.lightShadows);
     row("Объектов в сцене", "%.0f", nodeCount(root()));
     ImGui::EndTable();
+  }
+  // время видеокарты по проходам (метки времени Vulkan)
+  if (!gpu::gpuMarks().empty()) {
+    sectionHeader("Видеокарта по проходам", "Timer");
+    std::vector<std::pair<const char*, float>> agg;   // одноимённые проходы (несколько видов в кадре) — суммой
+    for (auto& m : gpu::gpuMarks()) { bool f = false; for (auto& a2 : agg) if (!strcmp(a2.first, m.first)) { a2.second += m.second; f = true; break; } if (!f) agg.push_back(m); }
+    float mxp = .001f; for (auto& a2 : agg) mxp = std::max(mxp, a2.second);
+    ImDrawList* dl = ImGui::GetWindowDrawList(); float w = ImGui::GetContentRegionAvail().x;
+    for (auto& a2 : agg) { ImVec2 q = ImGui::GetCursorScreenPos(); float bw = (w * .45f) * a2.second / mxp;
+      dl->AddRectFilled({q.x + w * .5f, q.y + 3 * s}, {q.x + w * .5f + bw, q.y + ImGui::GetFontSize()}, ui::col::accent, 2);
+      ImGui::TextDisabled("%s", a2.first); ImGui::SameLine(w * .3f); ImGui::Text("%.2f мс", a2.second); }
   }
   sectionHeader("Игра", "PlayStart");
   if (!S.game) { ImGui::TextDisabled("Запустите игру (F5), чтобы увидеть время скриптов, физики и рендера."); return; }
@@ -481,7 +493,7 @@ void renderPanel() {
   ImGui::BeginDisabled(we != nullptr);
   lbl("Включено"); ImGui::Checkbox("##penv", &S.previewEnv);
   const char* sky[] = {"Физическое небо", "Процедурное небо", "Цвет"}; lbl("Фон"); ImGui::Combo("##sky", &P.sky, sky, 3);
-  const char* tm[] = {"Линейный", "Reinhard", "Filmic", "ACES", "AgX"}; lbl("Тонмаппинг"); ImGui::Combo("##tm", &P.tonemap, tm, 5);
+  const char* tm[] = {"Линейный", "Reinhard", "Filmic", "ACES", "AgX", "AgX сочный"}; lbl("Тонмаппинг"); ImGui::Combo("##tm", &P.tonemap, tm, 6);
   lbl("Экспозиция"); ImGui::SliderFloat("##ex", &P.exposure, .1f, 4, "%.2f");
   lbl("Белая точка"); ImGui::SliderFloat("##wh", &P.white, 1, 16, "%.1f");
   lbl("Автоэкспозиция"); ImGui::Checkbox("##ae", &P.autoExposure);
@@ -489,6 +501,7 @@ void renderPanel() {
   lbl("SSAO"); ImGui::Checkbox("##ao", &P.ssao);
   lbl("Отражения SSR"); ImGui::Checkbox("##ssr", &P.ssr);
   lbl("Туман"); ImGui::Checkbox("##fog", &P.fog);
+  lbl("Лучи света"); ImGui::Checkbox("##vol", &P.volumetric); ui::tooltip("Объёмный туман: видимые лучи солнца, тени прорезают дымку");
   if (P.fog) { lbl("Плотность тумана"); ImGui::SliderFloat("##fd", &P.fogDensity, .0005f, .1f, "%.4f", ImGuiSliderFlags_Logarithmic); }
   if (ImGui::Button("Сбросить предпросмотр", {-1, 0})) { bool a = S.previewSun, b = S.previewEnv; P = world::Preview(); S.previewSun = a; S.previewEnv = b; }
   ImGui::EndDisabled();

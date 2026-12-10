@@ -162,7 +162,7 @@ void init() {
     C(c, "ambient_light_color", "Цвет", {0, 0, 0, 1}, "Окружающий свет").visible = [](const Node& n) { return n.i("ambient_light_source") == 2; };
     F(c, "ambient_light_energy", "Энергия", 1, 0, 16, .01f, "Окружающий свет");
     F(c, "reflected_light_energy", "Отражения", 1, 0, 16, .01f, "Окружающий свет");
-    E(c, "tonemap_mode", "Режим", "Линейный=Linear,Reinhard,Filmic,ACES,AgX", 4, "Тонмаппинг");
+    E(c, "tonemap_mode", "Режим", "Линейный=Linear,Reinhard,Filmic,ACES,AgX,AgX сочный=AgXPunchy", 5, "Тонмаппинг");
     F(c, "tonemap_exposure", "Экспозиция", 1, 0, 16, .01f, "Тонмаппинг"); F(c, "tonemap_white", "Белый", 6, 0, 16, .01f, "Тонмаппинг");
     B(c, "auto_exposure", "Автоэкспозиция", false, "Тонмаппинг");
     B(c, "ssr_enabled", "Включено", false, "SSR (отражения)");

@@ -307,10 +307,51 @@ void starterScene(int kind) {
     r->add(std::move(b));
     t->root = std::move(r); select(t->root.get()); changed("Стартовая сцена: интерфейс"); S.ws = 0; return;
   }
+  if (kind == 4) {   // витрина графики: низкое солнце сквозь колоннаду, лучи в дымке, металлы, отражения, лампы с тенями
+    auto r = makeNode("Node3D", "Витрина"); t->root = std::move(r); Node* root = t->root.get(); root->editorExpanded = true;
+    auto e = makeNode("WorldEnvironment", "Окружение"); e->set("sky_type", Var::Int(1)); e->set("turbidity", Var::Float(1.6f)); e->set("tonemap_mode", Var::Int(5));
+    e->set("volumetric_fog_enabled", Var::Bool(true)); e->set("volumetric_fog_density", Var::Float(.01f)); e->set("volumetric_fog_length", Var::Float(40));
+    e->set("ssr_enabled", Var::Bool(true)); e->set("glow_intensity", Var::Float(1.1f));
+    e->set("film_grain", Var::Float(.15f)); e->set("chromatic_aberration", Var::Float(.4f)); e->set("vignette", Var::Float(.35f));
+    root->add(std::move(e));
+    auto sun = makeNode("DirectionalLight3D", "Солнце"); sun->set("rotation", Var::Vec3({-13 * PI / 180, 212 * PI / 180, 0})); sun->set("light_color", Var::Color({1, .86f, .68f, 1}));
+    sun->set("light_energy", Var::Float(1.3f)); root->add(std::move(sun));
+    { auto f = mesh("Пол", 1, {.32f, .31f, .3f, 1}, .35f); f->set("size", Var::Vec3({80, .2f, 80})); f->set("position", Var::Vec3({0, -.1f, 0})); root->add(std::move(f)); }
+    // колоннада
+    auto cols = makeNode("Node3D", "Колоннада"); cols->editorExpanded = false;
+    for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 7; i++) {
+      auto c = mesh("Колонна", 4, {.74f, .7f, .64f, 1}, .55f); c->set("height", Var::Float(5)); c->set("top_radius", Var::Float(.32f)); c->set("bottom_radius", Var::Float(.38f));
+      c->set("position", Var::Vec3({side * 3.2f, 2.5f, 3.f - i * 2.4f})); cols->add(std::move(c)); }
+    for (int i = 0; i < 4; i++) { auto b = mesh("Балка", 1, {.8f, .76f, .7f, 1}, .6f); b->set("size", Var::Vec3({7.4f, .45f, .6f})); b->set("position", Var::Vec3({0, 5.2f, 3.f - i * 4.8f})); cols->add(std::move(b)); }
+    root->add(std::move(cols));
+    // материалы на постаментах
+    struct Ball { const char* nm; vec4 col; float rough, metal; vec4 em; float emE; };
+    const Ball balls[5] = {{"Золото", {1, .78f, .34f, 1}, .22f, 1, {0, 0, 0, 1}, 0}, {"Хром", {.95f, .95f, .97f, 1}, .04f, 1, {0, 0, 0, 1}, 0},
+      {"Пластик", {.85f, .12f, .1f, 1}, .35f, 0, {0, 0, 0, 1}, 0}, {"Свечение", {.2f, .9f, 1, 1}, .5f, 0, {.2f, .9f, 1, 1}, 6}, {"Медь", {.95f, .55f, .4f, 1}, .45f, 1, {0, 0, 0, 1}, 0}};
+    for (int i = 0; i < 5; i++) {
+      float x = -2.4f + i * 1.2f, z = -2.f - (i % 2) * .6f;
+      auto ped = mesh("Постамент", 1, {.2f, .2f, .22f, 1}, .3f); ped->set("size", Var::Vec3({.7f, .8f, .7f})); ped->set("position", Var::Vec3({x, .4f, z}));
+      auto bl = mesh(balls[i].nm, 2, balls[i].col, balls[i].rough); bl->set("radius", Var::Float(.32f)); bl->set("height", Var::Float(.64f)); bl->set("metallic", Var::Float(balls[i].metal));
+      bl->set("position", Var::Vec3({x, 1.12f, z})); if (balls[i].emE > 0) { bl->set("emission", Var::Color(balls[i].em)); bl->set("emission_energy", Var::Float(balls[i].emE)); }
+      root->add(std::move(ped)); root->add(std::move(bl)); }
+    { auto tor = mesh("Тор", 7, {.9f, .9f, .92f, 1}, .12f); tor->set("metallic", Var::Float(1)); tor->set("inner_radius", Var::Float(.55f)); tor->set("outer_radius", Var::Float(.85f));
+      tor->set("position", Var::Vec3({0, .85f, -6.5f})); tor->set("rotation", Var::Vec3({PI / 2, 0, 0})); root->add(std::move(tor)); }
+    // лампы с тенями
+    const vec4 lc[2] = {{1, .62f, .32f, 1}, {.45f, .7f, 1, 1}};
+    for (int i = 0; i < 2; i++) { auto l = makeNode("OmniLight3D", i ? "Лампа холодная" : "Лампа тёплая"); l->set("position", Var::Vec3({i ? 1.9f : -1.9f, 2.2f, -1.2f}));
+      l->set("light_color", Var::Color(lc[i])); l->set("light_energy", Var::Float(3)); l->set("omni_range", Var::Float(6)); l->set("shadow_enabled", Var::Bool(true)); root->add(std::move(l)); }
+    auto c = makeNode("Camera3D", "Камера"); c->set("current", Var::Bool(true)); c->set("position", Var::Vec3({0, 1.9f, 7.5f})); c->set("rotation", Var::Vec3({-.09f, 0, 0})); c->set("fov", Var::Float(62));
+    root->add(std::move(c));
+    t->cam = Cam(); t->cam.pivot = vec3(0, 1.4f, -2); t->cam.dist = 9.5f; t->cam.yaw = .0f; t->cam.pitch = -.12f; t->camInit = true; select(root);
+    changed("Стартовая сцена: витрина графики"); showToast("Витрина графики: лучи солнца, тени ламп, металлы и отражения"); return;
+  }
   auto r = makeNode("Node3D", kind == 2 ? "Сцена" : kind == 1 ? "Уровень" : "Мир"); t->root = std::move(r);
   Node* root = t->root.get(); root->editorExpanded = true;
   if (kind == 2) { select(root); changed("Стартовая сцена: пустая 3D"); return; }
-  root->add(build("env")); root->add(build("sun")); root->add(build("floor"));
+  { auto e = build("env");   // красивая картинка сразу: лучи солнца в лёгкой дымке, контактные тени, AgX
+    e->set("volumetric_fog_enabled", Var::Bool(true)); e->set("volumetric_fog_density", Var::Float(.005f)); e->set("volumetric_fog_length", Var::Float(48));
+    root->add(std::move(e)); }
+  root->add(build("sun")); root->add(build("floor"));
   if (kind == 0) {
     auto c = build("camera"); c->set("position", Var::Vec3({0, 3.5f, 8})); c->set("rotation", Var::Vec3({-.38f, 0, 0})); root->add(std::move(c));
     auto cube = build("cube"); cube->set("position", Var::Vec3({0, .5f, 0})); root->add(std::move(cube));

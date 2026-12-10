@@ -13,7 +13,7 @@ struct Frame {
 struct Preview {                                         // солнце и окружение предпросмотра (если в сцене их нет)
   bool sun = true, env = true;
   float sunAlt = 60, sunAz = 150, sunEnergy = 1; vec3 sunColor{1, 1, 1}; bool sunShadows = true; float shadowDist = 100;
-  int sky = 1; int tonemap = 4; float exposure = 1, white = 6; bool glow = true, ssao = true, ssr = false, fog = false, autoExposure = false; float fogDensity = .01f;
+  int sky = 1; int tonemap = 5; float exposure = 1, white = 6; bool glow = true, ssao = true, ssr = false, fog = false, autoExposure = false, volumetric = false; float fogDensity = .01f;
 };
 void collect(Node* root, Frame& out, const Preview* preview);
 rnd::Env envFrom(const Node* we);

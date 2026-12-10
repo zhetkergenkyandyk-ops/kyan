@@ -217,7 +217,7 @@ void collect(Node* root, Frame& F, const Preview* pv) {
     if (!F.hasSun && pv->sun) { F.sun.on = true; float alt = pv->sunAlt * PI / 180, az = pv->sunAz * PI / 180;   // солнце предпросмотра
       F.sun.dir = normalize(vec3(std::cos(alt) * std::sin(az), std::sin(alt), std::cos(alt) * std::cos(az))); F.sun.energy = pv->sunEnergy; F.sun.color = pv->sunColor; F.sun.shadows = pv->sunShadows; F.sun.maxDist = pv->shadowDist; }
     if (!F.hasEnv && pv->env) { F.env = rnd::Env(); F.env.bg = pv->sky; F.env.tonemap = pv->tonemap; F.env.exposure = pv->exposure; F.env.glow = pv->glow; F.env.ssao = pv->ssao; F.env.ssr = pv->ssr; F.env.white = pv->white;
-      F.env.fog = pv->fog; F.env.fogDensity = pv->fogDensity; F.env.autoExposure = pv->autoExposure;
+      F.env.fog = pv->fog; F.env.fogDensity = pv->fogDensity; F.env.autoExposure = pv->autoExposure; F.env.volumetric = pv->volumetric;
       }
     else if (!F.hasEnv) { F.env = rnd::Env(); F.env.bg = 2; }
   } else if (!F.hasEnv) { F.env = rnd::Env(); F.env.bg = 2; }

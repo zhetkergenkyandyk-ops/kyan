@@ -518,6 +518,8 @@ static void emptyScenePanel(ImVec2 pos, ImVec2 av) {
   ImGui::NewLine();
   y += 40 * s; ImGui::SetCursorScreenPos({o.x, y});
   if (ImGui::Button("Открыть сцену…")) resDialog(false, "Открыть сцену", ".tscn", "", [](const std::string& p) { openScene(p); });
+  ImGui::SameLine(); if (ImGui::Button("Витрина графики")) starterScene(4);
+  ui::tooltip("Готовая сцена, где видны все эффекты рендера: лучи солнца в дымке, тени ламп, отражения, металлы, свечение");
   int k = 0; for (auto& rs : S.recentScenes) { if (k++ >= 4) break; ImGui::SameLine(); ImGui::PushID(k);
     if (ImGui::SmallButton(fs::stem(rs).c_str())) { std::string x = rs; openScene(x); ImGui::PopID(); break; } ui::tooltip(rs.c_str()); ImGui::PopID(); }
 }
