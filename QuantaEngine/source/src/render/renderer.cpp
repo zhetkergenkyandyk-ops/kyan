@@ -4,6 +4,7 @@
 #include <cstring>
 #include <cmath>
 #include <algorithm>
+#include <unordered_map>
 
 namespace rnd {
 static const VkFormat F_ALB = VK_FORMAT_R8G8B8A8_SRGB, F_NRM = VK_FORMAT_R16G16B16A16_SFLOAT, F_VEL = VK_FORMAT_R16G16_SFLOAT, F_EM = VK_FORMAT_R16G16B16A16_SFLOAT,
@@ -14,7 +15,7 @@ struct FrameUBO {
   mat4 view, proj, viewProj, invViewProj, prevViewProj, viewProjNJ, invView;
   mat4 shadow[4];
   vec4 splits, camPos, sunDir, sunCol, res, jitter, fog, fogCol, amb, skyTop, skyHor, groundBot, groundHor, shadowP, atmo, ssao, ssr, misc, clear;
-  vec4 cluster, vol, fx, pshadow, volz, cloud0, cloud1, gi;
+  vec4 cluster, vol, fx, pshadow, volz, cloud0, cloud1, gi, wind;
 };
 static_assert(sizeof(FrameUBO) <= gpu::UBO_SLOT, "UBO");
 // экземпляр: матрицы + материал (раньше материал шёл в push-константах, и каждый объект был отдельным вызовом)
@@ -200,6 +201,7 @@ static bool itemLess(const Item& a, const Item& b) {
 static bool sameMesh(const Item& a, const Item& b) { return a.pipe == b.pipe && a.buf == b.buf && a.iOff == b.iOff && a.vOff == b.vOff && a.count == b.count; }
 // экземпляры внутри пакета и сами пакеты идут от ближнего к дальнему: ранний тест глубины отбрасывает закрытое до шейдера
 struct Run { uint32_t a, b; int pipe; float d; };
+static gpu::Desc s_boneD;   // кости скелетов этого кадра (привязка 29)
 static int drawItems(VkCommandBuffer c, std::vector<Item>& items, const VkPipeline* pipes, const gpu::Desc& instD, const PCMesh& pc) {
   if (items.empty()) return 0;
   std::sort(items.begin(), items.end(), itemLess);
@@ -212,7 +214,7 @@ static int drawItems(VkCommandBuffer c, std::vector<Item>& items, const VkPipeli
   int curPipe = -1, calls = 0; VkBuffer vb = VK_NULL_HANDLE, ib = VK_NULL_HANDLE; VkDeviceSize vo = ~0ull, io = ~0ull; uint32_t first = 0;
   for (auto& R : runs) {
     const Item& it = items[R.a];
-    if (it.pipe != curPipe) { gpu::bindPipe(c, pipes[it.pipe]); gpu::bind(c, {instD, rd}); gpu::push(c, &pc, sizeof(pc)); curPipe = it.pipe; }
+    if (it.pipe != curPipe) { gpu::bindPipe(c, pipes[it.pipe]); gpu::bind(c, {instD, rd, s_boneD}); gpu::push(c, &pc, sizeof(pc)); curPipe = it.pipe; }
     if (it.buf != vb || it.vOff != vo) { vkCmdBindVertexBuffers(c, 0, 1, &it.buf, &it.vOff); vb = it.buf; vo = it.vOff; }
     if (it.buf != ib || it.iOff != io) { vkCmdBindIndexBuffer(c, it.buf, it.iOff, VK_INDEX_TYPE_UINT32); ib = it.buf; io = it.iOff; }
     vkCmdDrawIndexed(c, it.count, R.b - R.a, 0, 0, first); first += R.b - R.a; calls++;
@@ -228,7 +230,8 @@ static uint64_t hashWords(const void* p, size_t n, uint64_t h) { const uint8_t* 
 static mat4 perspZO(float fovy, float n, float f) {   // обычный Z (0 — ближняя), для теней ламп
   float t = 1.f / std::tan(fovy * .5f); mat4 r = mat4::zero(); r.m[0] = t; r.m[5] = t; r.m[10] = f / (n - f); r.m[11] = -1; r.m[14] = n * f / (n - f); return r;
 }
-static const MeshRef& meshAt(const Draw& d, int l, MeshRef& tmp) { if (l <= 0 || l > d.nLod) { tmp = {d.buf, d.vOff, d.iOff, d.count}; return tmp; } return d.lod[l - 1]; }
+static std::vector<uint32_t> s_cnt;   // число индексов каждого объекта после прореживания (трава вдали)
+static const MeshRef& meshAt(size_t i, const Draw& d, int l, MeshRef& tmp) { if (l <= 0 || l > d.nLod) { tmp = {d.buf, d.vOff, d.iOff, s_cnt[i]}; return tmp; } return d.lod[l - 1]; }
 
 // отсечение невидимых по глубине прошлых кадров (матрица — та, с которой та глубина нарисована: для неподвижных объектов точно)
 static const int HIZ_B = 16;
@@ -320,6 +323,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   float wa = env.cloudWindDir * PI / 180.f, wo = time * env.cloudWind;
   F.cloud0 = {clampf(env.cloudCover, 0.f, 1.f), std::max(env.cloudDensity, 0.f), std::max(env.cloudHeight, 50.f), std::max(env.cloudThick, 50.f)};
   F.cloud1 = {std::cos(wa) * wo, std::sin(wa) * wo, env.cloudShadows && cloudsOn ? 1.f : 0.f, cloudsOn ? 1.f : 0.f};
+  { float a = env.windDir * PI / 180.f, ws = std::max(env.windStrength, 0.f); F.wind = {std::cos(a) * ws, std::sin(a) * ws, std::max(env.windSpeed, 0.f), time - std::max(dt, 0.f)}; }
   if (cloudsOn && !cloudNoise.img) {   // шум облаков 64³ — один раз, при первом включении
     std::vector<uint8_t> nz; genCloudNoise(64, nz);
     cloudNoise = gpu::image3D(64, 64, 64, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
@@ -373,13 +377,25 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   Frustum fr; fr.fromVP(vpNJ);
   size_t nd = draws.size();
   gpu::Slice inst = gpu::scratch(std::max<size_t>(nd, 1) * sizeof(Inst), 256);
-  static std::vector<int> lodOf; static std::vector<uint64_t> dHash; lodOf.assign(nd, 0); dHash.assign(nd, 0);
+  static std::vector<int> lodOf; static std::vector<uint64_t> dHash; lodOf.assign(nd, 0); dHash.assign(nd, 0); s_cnt.resize(nd);
   float pxScale = cam.ortho ? H / std::max(cam.size, 1e-3f) : H * .5f / std::tan(cam.fov * PI / 360.f);
+  // кости скелетов: одна копия на скелет (части модели делят его), текущие и прошлого кадра подряд
+  static std::unordered_map<const mat4*, std::pair<uint32_t, uint32_t>> boneOff; boneOff.clear(); uint32_t nBonesAll = 0;   // скелет → (смещение, число костей)
+  for (size_t i = 0; i < nd; i++) if (draws[i].bones && draws[i].nBones > 0 && !boneOff.count(draws[i].bones)) { boneOff[draws[i].bones] = {nBonesAll, (uint32_t)draws[i].nBones}; nBonesAll += 2 * draws[i].nBones; }
+  { gpu::Slice bs = gpu::scratch(std::max<size_t>(nBonesAll, 1) * sizeof(mat4), 256);
+    for (auto& kv : boneOff) std::memcpy(bs.ptr + (size_t)kv.second.first * sizeof(mat4), kv.first, (size_t)kv.second.second * 2 * sizeof(mat4));
+    s_boneD = gpu::Desc(); s_boneD.binding = 29; s_boneD.buf = bs.buf; s_boneD.off = bs.off; s_boneD.range = std::max<size_t>(nBonesAll, 1) * sizeof(mat4); }
   for (size_t i = 0; i < nd; i++) {
     const Draw& d = draws[i]; const Material& m = d.mat;
     Inst I; I.M = d.M; I.P = d.prevM; I.tint = d.tint; I.tex[0] = m.tAlb; I.tex[1] = m.tNrm; I.tex[2] = m.tORM; I.tex[3] = m.tEm;
-    I.albedo = m.albedo; I.emission = vec4(m.emission, m.tNrm ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags; I.flags[1] = (int)(clampf(m.refract, 0.f, 1.f) * 1000.f); I.flags[2] = m.kind; I.flags[3] = 0;
+    I.albedo = m.albedo; I.emission = vec4(m.emission, m.tNrm ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags; I.flags[1] = (m.flags & 32) ? (int)(clampf(m.wind, 0.f, 100.f) * 1000.f) : (int)(clampf(m.refract, 0.f, 1.f) * 1000.f); I.flags[2] = m.kind; I.flags[3] = 0;
+    if (d.bones && d.nBones > 0) I.flags[3] = (int)((boneOff[d.bones].first + 1u) | ((uint32_t)d.nBones << 20));
     std::memcpy(inst.ptr + i * sizeof(Inst), &I, sizeof(Inst));
+    s_cnt[i] = d.count;
+    if (d.thinFar > 0 && d.thinUnit > 0 && d.box.valid()) {   // прореживание: дальше — реже (8 ступеней — меньше разных длин, лучше инстансинг)
+      float f = 1 - sstep(d.thinFar * .25f, d.thinFar, boxDist(d.box, cam.pos));
+      if (f < .999f) { f = std::ceil(f * 8.f) / 8.f; uint32_t units = d.count / d.thinUnit; s_cnt[i] = (uint32_t)std::floor(units * f + .5f) * d.thinUnit; }
+    }
     if (d.nLod && d.box.valid()) {
       vec3 ctr = (d.box.lo + d.box.hi) * .5f; float r = length(d.box.hi - d.box.lo) * .5f;
       float px = cam.ortho ? r * pxScale : r / std::max(length(ctr - cam.pos) - r, 1e-3f) * pxScale;
@@ -387,13 +403,14 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     }
     // подпись объекта для кэша теней: матрица, сетка, альфа
     uint64_t h = hashWords(&d.M, sizeof(mat4), 0x51ed27u); h = mix64(h, (uint64_t)(uintptr_t)d.buf ^ (d.iOff << 1) ^ ((uint64_t)d.count << 40));
-    h = mix64(h, (uint64_t)m.flags | ((uint64_t)m.tAlb << 8)); float ac[2] = {m.alphaCut, m.albedo.w * d.tint.w}; uint64_t acw; std::memcpy(&acw, ac, 8); dHash[i] = mix64(h, acw);
+    h = mix64(h, (uint64_t)m.flags | ((uint64_t)m.tAlb << 8)); if (d.bones) h = hashWords(d.bones, (size_t)d.nBones * sizeof(mat4), h);   // анимация меняет тень
+    float ac[2] = {m.alphaCut, m.albedo.w * d.tint.w}; uint64_t acw; std::memcpy(&acw, ac, 8); dHash[i] = mix64(h, acw);
   }
   gpu::Desc instD; instD.binding = 24; instD.buf = inst.buf; instD.off = inst.off; instD.range = std::max<size_t>(nd, 1) * sizeof(Inst);
   static std::vector<Item> items; MeshRef tmp;
   auto shadowPipe = [](const Draw& d) { return (d.mat.flags & 1) ? 2 : d.closed ? 0 : 1; };
   VkPipeline shPipes[3] = {pShadow, pShadowDS, pShadowA};
-  auto casts = [](const Draw& d) { return d.castShadow && d.count && !(d.mat.flags & (2 | 16)); };
+  auto casts = [](const Draw& d) { return d.castShadow && d.count && !(d.mat.flags & (2 | 16)); };   // прореженные до нуля — ниже, по s_cnt
 
   // ---- тени солнца (каскады, с кэшем) ----
   if (sunShadows) {
@@ -401,9 +418,9 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     for (int k = 0; k < 4; k++) {
       items.clear(); uint64_t sig = hashWords(&shVP[k], sizeof(mat4), 0x9a11u + k);
       int lb = k >= 2 ? 1 : 0;
-      for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d)) continue;
+      for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d) || !s_cnt[i]) continue;
         if (d.box.valid() && !boxInFrustum(cf[k], d.box, 4)) continue;
-        const MeshRef& mr = meshAt(d, std::min(lodOf[i] + lb, d.nLod), tmp);
+        const MeshRef& mr = meshAt(i, d, std::min(lodOf[i] + lb, d.nLod), tmp);
         float dk = d.box.valid() ? -dot((d.box.lo + d.box.hi) * .5f, sun.dir) : 0.f;
         items.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, dk}); sig = mix64(sig, dHash[i] ^ ((uint64_t)mr.count << 20)); }
       s_stats.shadowObjects += (int)items.size();
@@ -443,9 +460,9 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
         mat4 VP = P * lookAt(L.pos, L.pos + dir, up); S.vp[f] = VP;
         Frustum ff; ff.fromVP(VP);
         items.clear(); uint64_t sig = hashWords(&VP, sizeof(mat4), 0x7e57u + f); sig = mix64(sig, (uint64_t)(L.shadowBias * 1000.f));
-        for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d)) continue;
+        for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d) || !s_cnt[i]) continue;
           if (d.box.valid() && !boxInFrustum(ff, d.box, 6)) continue;
-          const MeshRef& mr = meshAt(d, std::min(lodOf[i] + 1, d.nLod), tmp);
+          const MeshRef& mr = meshAt(i, d, std::min(lodOf[i] + 1, d.nLod), tmp);
           items.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, boxDist(d.box, L.pos)}); sig = mix64(sig, dHash[i] ^ ((uint64_t)mr.count << 20)); }
         if (sig == S.sig[f]) continue;
         gpu::Att da{&pointShadow, lslot[cd.li] * 6 + f, true}; da.cv.depthStencil = {1.f, 0};
@@ -470,10 +487,10 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   }
   {
     items.clear(); fwd.clear();
-    for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!d.count || (d.box.valid() && !boxInFrustum(fr, d.box, cam.ortho ? 4 : 5))) continue;
+    for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!s_cnt[i] || (d.box.valid() && !boxInFrustum(fr, d.box, cam.ortho ? 4 : 5))) continue;
       if (v->hizUse.valid && boxDist(d.box, cam.pos) > 1.5f && hizOccluded(v, d.box)) { s_stats.occluded++; continue; }
       if (d.mat.flags & 16) { fwd.push_back({(uint32_t)i, d.box.valid() ? length((d.box.lo + d.box.hi) * .5f - cam.pos) : 0.f}); continue; }   // прозрачные — после освещения
-      const MeshRef& mr = meshAt(d, lodOf[i], tmp); items.push_back({d.mat.doubleSided ? 1 : 0, mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, boxDist(d.box, cam.pos)}); s_stats.tris += mr.count / 3; }
+      const MeshRef& mr = meshAt(i, d, lodOf[i], tmp); items.push_back({d.mat.doubleSided ? 1 : 0, mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, boxDist(d.box, cam.pos)}); s_stats.tris += mr.count / 3; }
     s_stats.objects = (int)items.size();
     VkClearValue z{}; gpu::Att a0{&v->alb, -1, true, z}, a1{&v->nrm, -1, true, z}, a2{&v->vel, -1, true, z}, a3{&v->em, -1, true, z};
     gpu::Att da{&v->depth, -1, true}; da.cv.depthStencil = {0.f, 0};
@@ -597,13 +614,13 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       std::sort(fwd.begin(), fwd.end(), [](const Fwd& a, const Fwd& b) { return a.dist > b.dist; });
       gpu::Slice rs = gpu::scratch(fwd.size() * 4, 256); uint32_t* r = (uint32_t*)rs.ptr; for (size_t k = 0; k < fwd.size(); k++) r[k] = fwd[k].draw;
       gpu::Desc rd; rd.binding = 25; rd.buf = rs.buf; rd.off = rs.off; rd.range = fwd.size() * 4;
-      gpu::Desc fds[] = {T(0, v->fwdCopy), T(8, shadowMap, gpu::S_SHADOW), T(9, shadowMap, gpu::S_NEAREST_CLAMP), T(10, envCube), T(16, *volImg), instD, rd, ld, cd};
+      gpu::Desc fds[] = {T(0, v->fwdCopy), T(8, shadowMap, gpu::S_SHADOW), T(9, shadowMap, gpu::S_NEAREST_CLAMP), T(10, envCube), T(16, *volImg), instD, rd, ld, cd, s_boneD};
       for (auto& d : fds) if (d.binding < 20 && d.im) gpu::transition(c, *d.im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
       gpu::Att a{&v->hdr, -1, false}; gpu::Att da{&v->depth, -1, false}; gpu::beginPass(c, {a}, &da, W, H);
       int cur = -1; PCMesh pc{mat4(), vec4(0, 0, 0, 0)};
       for (size_t k = 0; k < fwd.size(); k++) {
-        const Draw& d = draws[fwd[k].draw]; int pi = d.mat.doubleSided ? 1 : 0; const MeshRef& mr = meshAt(d, lodOf[fwd[k].draw], tmp);
-        if (pi != cur) { gpu::bindPipe(c, pi ? pFwdDS : pFwd); gpu::bind(c, fds, 9); gpu::push(c, &pc, sizeof(pc)); cur = pi; }
+        const Draw& d = draws[fwd[k].draw]; int pi = d.mat.doubleSided ? 1 : 0; const MeshRef& mr = meshAt(fwd[k].draw, d, lodOf[fwd[k].draw], tmp);
+        if (pi != cur) { gpu::bindPipe(c, pi ? pFwdDS : pFwd); gpu::bind(c, fds, 10); gpu::push(c, &pc, sizeof(pc)); cur = pi; }
         vkCmdBindVertexBuffers(c, 0, 1, &mr.buf, &mr.vOff); vkCmdBindIndexBuffer(c, mr.buf, mr.iOff, VK_INDEX_TYPE_UINT32);
         vkCmdDrawIndexed(c, mr.count, 1, 0, 0, (uint32_t)k); s_stats.tris += mr.count / 3;
       }

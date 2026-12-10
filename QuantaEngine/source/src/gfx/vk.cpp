@@ -393,6 +393,7 @@ bool init(GLFWwindow* win, bool vsync) {
     for (uint32_t i = 20; i < 24; i++) b.push_back({i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, all, nullptr});
     for (uint32_t i = 24; i < 28; i++) b.push_back({i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, all, nullptr});
     if (rtSupported) b.push_back({28, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 1, all, nullptr});
+    for (uint32_t i = 29; i < 32; i++) b.push_back({i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, all, nullptr});   // ещё буферы: кости, кластеры, страницы теней
     VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO}; li.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR; li.bindingCount = (uint32_t)b.size(); li.pBindings = b.data();
     vkCreateDescriptorSetLayout(dev, &li, nullptr, &s_set1L);
   }
@@ -566,7 +567,7 @@ void bind(VkCommandBuffer c, const Desc* dp, size_t n, bool comp) {
     VkWriteDescriptorSet x{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}; x.dstBinding = (uint32_t)d.binding; x.descriptorCount = 1;
     if (d.binding < 20) { x.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; ii.push_back({samplers[d.s], d.view ? d.view : d.im->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}); x.pImageInfo = &ii.back(); }
     else if (d.binding < 24) { x.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE; if (comp && d.im) transition(c, *d.im, VK_IMAGE_LAYOUT_GENERAL); ii.push_back({VK_NULL_HANDLE, d.view ? d.view : d.im->view, VK_IMAGE_LAYOUT_GENERAL}); x.pImageInfo = &ii.back(); }
-    else if (d.binding < 28) { x.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; bi.push_back({d.buf, d.off, d.range}); x.pBufferInfo = &bi.back(); }
+    else if (d.binding < 28 || d.binding >= 29) { x.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; bi.push_back({d.buf, d.off, d.range}); x.pBufferInfo = &bi.back(); }
     else { x.descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR; VkWriteDescriptorSetAccelerationStructureKHR a{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR}; a.accelerationStructureCount = 1; a.pAccelerationStructures = &d.as; ai.push_back(a); x.pNext = &ai.back(); }
     w.push_back(x);
   }

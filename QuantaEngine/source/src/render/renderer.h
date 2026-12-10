@@ -11,9 +11,11 @@ struct Material {
   float rough = 1, metal = 0, normalScale = 1, aoK = 1, alphaCut = .5f;
   vec3 emission{0, 0, 0};                            // цвет·энергия
   vec4 uv{1, 1, 0, 0};                               // масштаб, смещение
-  int flags = 0;                                     // 1 отсечение по альфе, 2 без освещения, 4 трипланар, 8 цвет вершин, 16 смешивание (стекло, вода)
+  int flags = 0;                                     // 1 отсечение по альфе, 2 без освещения, 4 трипланар, 8 цвет вершин, 16 смешивание (стекло, вода),
+                                                     // 32 ветер, 64 листва (нормаль не переворачивается, свет просвечивает)
   float refract = 0;                                 // преломление прозрачных (0 — обычное смешивание)
   int kind = 0;                                      // 1 — вода (бегущая рябь)
+  float wind = 0;                                    // флаг 32: качание на ветру — размах (м) при весе вершины 1 (вес — альфа цвета вершины)
   bool doubleSided = false;
 };
 struct MeshRef { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize vOff = 0, iOff = 0; uint32_t count = 0; };
@@ -22,6 +24,8 @@ struct Draw {
   mat4 M, prevM; vec4 tint{1, 1, 1, 1}; Material mat; bool castShadow = true; AABB box;   // box — в мире
   bool closed = false;                 // замкнутая сетка: в тенях отсекаются задние грани
   MeshRef lod[2]; int nLod = 0;        // упрощённые варианты (для дальних объектов)
+  const mat4* bones = nullptr; int nBones = 0;   // скелет: nBones матриц кадра, сразу за ними — столько же прошлого кадра
+  float thinFar = 0; uint32_t thinUnit = 0;      // прореживание вдаль (трава): рисуется доля элементов по thinUnit индексов, к thinFar — ноль
 };
 struct Light {
   int type = 0; vec3 pos, dir{0, -1, 0}, color{1, 1, 1}; float energy = 1, range = 5, atten = 1, angle = 45, angleAtt = 1;
@@ -48,6 +52,7 @@ struct Env {
   bool autoExposure = false;
   bool adjust = false; float bright = 1, contrast = 1, satur = 1;
   float sharpen = .25f, vignette = 0;
+  float windDir = 30, windStrength = 1, windSpeed = 1;                                                        // ветер: трава и деревья (направление — градусы)
 };
 struct Camera { mat4 view; vec3 pos; float fov = 75, znear = .05f, zfar = 4000; bool ortho = false; float size = 10; };
 struct Overlay { bool grid = false; int debug = 0; };   // debug: 0 обычный, 1 без освещения, 2 нормали, 3 освещение, 4 AO

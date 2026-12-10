@@ -30,6 +30,7 @@ layout(std140, set = 0, binding = 0) uniform Frame {
   vec4 uCloud0;      // облака: покрытие, плотность, высота нижней кромки (м), толщина (м)
   vec4 uCloud1;      // облака: xy — смещение ветром (м), z — тени от облаков, w — включены
   vec4 uGI;          // непрямой свет: x включён, y сила, z радиус (м)
+  vec4 uWind;        // ветер: xy — направление·сила, z — скорость порывов, w — время прошлого кадра (с)
 };
 layout(set = 0, binding = 1) uniform sampler2D gTex[];
 #define TEX(i) gTex[nonuniformEXT(i)]

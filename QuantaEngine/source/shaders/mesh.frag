@@ -103,7 +103,7 @@ void main() {
   oCol = res;
 #elif !defined(SHADOW)
   vec4 em4 = inst[vI].emission;
-  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  vec3 N = normalize(vN); if (!gl_FrontFacing && (gFlags & 64) == 0) N = -N;   // листва: нормаль «объёма кроны» одна для обеих сторон
   if (em4.w > 0.0 && tx.y != 0u) {
     vec3 tn = samp(tx.y).xyz * 2.0 - 1.0; tn.xy *= em4.w;
     N = normalize(cotangent(N, vWP, (gFlags & 4) != 0 ? vWP.xz : vUV) * normalize(tn));
@@ -117,7 +117,7 @@ void main() {
   o1 = vec4(encodeN(N), rough, metal);
   vec2 c = vCur.xy / vCur.w, pr = vPrev.xy / vPrev.w; o2 = (c - pr) * 0.5;
   vec3 em = (tx.w != 0u ? samp(tx.w).rgb : vec3(1)) * em4.rgb;
-  float fl = (gFlags & 2) != 0 ? 1.0 : 0.0;
+  float fl = (gFlags & 2) != 0 ? 1.0 : (gFlags & 64) != 0 ? 0.25 : 0.0;   // 1 — без освещения, ¼ — листва (свет просвечивает)
   if (fl > 0.5) em = a.rgb;   // без освещения: цвет как есть
   o3 = vec4(em, fl);
 #endif

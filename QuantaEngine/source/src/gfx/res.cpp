@@ -17,6 +17,16 @@ GLuint texFromRGBA(const uint8_t* rgba, int w, int h, bool srgb, bool mips, GLen
   GLuint id = gpu::addTex(im->view, wrap == GL_CLAMP_TO_EDGE ? gpu::S_LINEAR_CLAMP : gpu::S_LINEAR_REPEAT);
   im->tex = id; s_tex[id] = std::move(im); return id;
 }
+GLuint texFromMips(const std::vector<std::vector<uint8_t>>& levels, int w, int h, bool srgb, GLenum wrap) {
+  if (!gpu::dev || w <= 0 || h <= 0 || levels.empty()) return 0;
+  auto im = std::make_unique<gpu::Image>(gpu::image((uint32_t)w, (uint32_t)h, srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM,
+                                                    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, (uint32_t)levels.size()));
+  if (!im->img) return 0;
+  std::vector<std::pair<const void*, size_t>> lv; for (auto& l : levels) lv.push_back({l.data(), l.size()});
+  gpu::uploadImageMips(*im, lv);
+  GLuint id = gpu::addTex(im->view, wrap == GL_CLAMP_TO_EDGE ? gpu::S_LINEAR_CLAMP : gpu::S_LINEAR_REPEAT);
+  im->tex = id; s_tex[id] = std::move(im); return id;
+}
 GLuint texFromFile(const std::string& path, bool srgb, int* ow, int* oh) {
   std::vector<uint8_t> b; if (!fs::readBytes(path, b)) { logw("нет картинки %s", path.c_str()); return 0; }
   int w, h, c; uint8_t* px = stbi_load_from_memory(b.data(), (int)b.size(), &w, &h, &c, 4); if (!px) return 0;

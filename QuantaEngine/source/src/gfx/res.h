@@ -12,6 +12,7 @@ typedef uint32_t GLuint; typedef unsigned GLenum;
 
 GLuint texFromRGBA(const uint8_t* rgba, int w, int h, bool srgb, bool mips = true, GLenum wrap = GL_REPEAT);
 GLuint texFromFile(const std::string& path, bool srgb, int* ow = nullptr, int* oh = nullptr);
+GLuint texFromMips(const std::vector<std::vector<uint8_t>>& levels, int w, int h, bool srgb, GLenum wrap = GL_REPEAT);   // мипы готовы заранее (RGBA8, от большего к меньшему)
 gpu::Image* texImage(GLuint id);
 
 struct GeoAlloc { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize off = 0; VkDeviceAddress addr = 0; gpu::Buffer* owner = nullptr; };

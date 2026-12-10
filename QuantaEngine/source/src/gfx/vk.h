@@ -106,7 +106,7 @@ void beginPass(VkCommandBuffer c, std::initializer_list<Att> colors, Att* depth,
 void endPass(VkCommandBuffer c);
 void bindPipe(VkCommandBuffer c, VkPipeline p, bool compute = false);
 void push(VkCommandBuffer c, const void* data, uint32_t n);
-// push-дескрипторы набора 1: 0..19 — текстуры, 20..23 — storage-картинки, 24..27 — storage-буферы, 28 — ускоряющая структура
+// push-дескрипторы набора 1: 0..19 — текстуры, 20..23 — storage-картинки, 24..27 и 29..31 — storage-буферы, 28 — ускоряющая структура
 struct Desc { int binding; Image* im = nullptr; Samp s = S_LINEAR_CLAMP; VkImageView view = VK_NULL_HANDLE; VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize off = 0, range = VK_WHOLE_SIZE; VkAccelerationStructureKHR as = VK_NULL_HANDLE; };
 void bind(VkCommandBuffer c, const Desc* ds, size_t n, bool compute = false);
 inline void bind(VkCommandBuffer c, std::initializer_list<Desc> ds, bool compute = false) { bind(c, ds.begin(), ds.size(), compute); }

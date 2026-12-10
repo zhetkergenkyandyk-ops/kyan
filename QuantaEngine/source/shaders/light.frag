@@ -74,12 +74,17 @@ void main() {
   float nv = max(dot(N, V), 1e-3);
   vec3 col = vec3(0);
   // солнце
+  bool foliage = E.a > 0.1;   // листва и трава: тонкие, свет проходит насквозь
   if (uSunCol.w > 0.5) {
-    float sh = 1.0;
-    if (uSunDir.w > 0.5 && dot(N, uSunDir.xyz) > 0.0) sh = shadowAt(P, N, vd, px);
-    if (uFx.x > 0.5 && sh > 0.02 && dot(N, uSunDir.xyz) > 0.0) sh *= contactShadow(P, N, uSunDir.xyz, vd, px);
+    float sh = 1.0; float nl = dot(N, uSunDir.xyz);
+    if (uSunDir.w > 0.5 && (nl > 0.0 || foliage)) sh = shadowAt(P, foliage ? uSunDir.xyz : N, vd, px);
+    if (uFx.x > 0.5 && sh > 0.02 && nl > 0.0) sh *= contactShadow(P, N, uSunDir.xyz, vd, px);
     if (uCloud1.z > 0.5 && sh > 0.0) sh *= cloudShadow(P);   // тени облаков бегут по земле
     col += shade(N, V, uSunDir.xyz, diffC, f0, a, rough, uSunCol.rgb) * sh;
+    if (foliage) {   // просвет: мягкий свет с обратной стороны и яркий ореол против солнца
+      float back = saturate(-nl) * 0.35 + pow(saturate(dot(-V, uSunDir.xyz)), 4.0) * 0.9;
+      col += diffC * diffC * 2.2 * uSunCol.rgb * (sh * back / PI);
+    }
   }
   // огни своего кластера
   int tX = int(uCluster.x), tY = int(uCluster.y);

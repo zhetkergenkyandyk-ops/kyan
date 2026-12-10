@@ -7,6 +7,7 @@
 namespace world {
 struct Frame {
   std::vector<rnd::Draw> draws; std::vector<Node*> drawNodes;   // drawNodes[i] — узел draws[i]
+  std::vector<mat4> bones; std::vector<std::pair<uint32_t, uint32_t>> boneFix;   // кости скелетов кадра; (рисунок → смещение) до привязки указателей
   std::vector<rnd::Light> lights; rnd::Sun sun; rnd::Env env;
   bool hasSun = false, hasEnv = false; Node* camera = nullptr; Node* firstCamera = nullptr;
 };
