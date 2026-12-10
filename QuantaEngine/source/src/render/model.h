@@ -10,7 +10,7 @@ struct Material {
   GLuint albedo = 0, normal = 0, mr = 0, emissive = 0, occl = 0;
   vec4 baseColor{1, 1, 1, 1}; vec3 emissiveF{0, 0, 0};
   float rough = .7f, metal = 0, normalScale = 1, alphaCut = .5f;
-  bool mask = false, doubleSided = false;
+  bool mask = false, blend = false, doubleSided = false;
   int kind = 0;   // 0 обычный, 2 листва (просвечивает), 3 кожа, 4 ткань
   std::string name;
 };

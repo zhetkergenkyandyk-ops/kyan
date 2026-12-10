@@ -4,8 +4,8 @@
 //   quanta --run <папка>         запустить игру проекта
 //   экспортированная игра        (пак встроен в exe или лежит рядом как .pck) — сразу игра
 // Проверка без окна: --shot файл.png --frames N [--ws 0..3] [--play] [--select путь] [--script res://x.lua] [--demo папка]
-// Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--shot файл.png]
-// Стартовая сцена в редакторе (для снимков): --starter 0..3
+// Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..3] [--bench-no-occlusion] [--shot файл.png]
+// Стартовая сцена в редакторе (для снимков): --starter 0..4, открыть сцену проекта: --open res://x.tscn
 #include "core/util.h"
 #include "platform/app.h"
 #include "gfx/vk.h"
@@ -80,6 +80,7 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
 // ---------------- замер производительности (--bench) ----------------
 // Тяжёлая сцена: n объектов (кубы, шары, цилиндры с разными материалами) в группах, k точечных огней, солнце с тенями,
 // SSAO, SSR, свечение, туман. Камера облетает сцену. Печатает среднее время ЦП/GPU и разбивку GPU по проходам.
+static bool s_benchCity = false; static int s_benchQ = 2;   // --bench-city: кварталы высоких домов, камера идёт по улице (проверка отсечения закрытых)
 static std::unique_ptr<Node> benchScene(int n, int k, bool lampShadows, bool night, bool fx) {
   auto root = makeNode("Node3D", "Bench");
   auto env = makeNode("WorldEnvironment", "Окружение");
@@ -106,6 +107,10 @@ static std::unique_ptr<Node> benchScene(int n, int k, bool lampShadows, bool nig
     int mi = made % 8; m->set("albedo_color", Var::Color(cols[mi])); m->set("roughness", Var::Float(mi == 4 ? .15f : .55f)); m->set("metallic", Var::Float(mi == 4 ? 1.f : 0.f));
     group->add(std::move(m));
   }
+  if (s_benchCity) for (int bz = -4; bz <= 4; bz++) for (int bx = -4; bx <= 4; bx++) {
+    auto b = makeNode("MeshInstance3D", "Дом"); float hgt = 6 + rnd01() * 14; b->set("mesh", Var::Int(1)); b->set("size", Var::Vec3({9, hgt, 9}));
+    b->set("position", Var::Vec3({bx * 13.f, hgt * .5f, bz * 13.f})); b->set("albedo_color", Var::Color({.7f, .68f, .64f, 1})); b->set("roughness", Var::Float(.8f)); root->add(std::move(b));
+  }
   for (int i = 0; i < k; i++) {
     auto l = makeNode("OmniLight3D", "Огонь"); float a = rnd01() * 6.28f, r = rnd01() * side * step * .5f;
     l->set("position", Var::Vec3({std::cos(a) * r, 1.2f + rnd01(), std::sin(a) * r})); l->set("omni_range", Var::Float(5 + rnd01() * 4)); l->set("light_energy", Var::Float(2));
@@ -119,7 +124,7 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
   if (!gpu::init(app::win, false)) return 2;
   rnd::init(); classdb::init();
   std::unique_ptr<Node> sc = benchScene(n, k, lampShadows, night, fx);
-  rnd::View* view = rnd::newView(); rnd::setScale(view, rscale); rnd::resize(view, w, h);
+  rnd::View* view = rnd::newView(); rnd::setScale(view, rscale); rnd::setQuality(view, s_benchQ); rnd::resize(view, w, h);
   world::Frame fr; int warm = 20; double sCollect = 0, sRender = 0, sFrame = 0, sGpu = 0; int cnt = 0;
   std::vector<std::pair<std::string, double>> passes; rnd::Stats st;
   for (int f = 0; f < warm + frames; f++) {
@@ -129,6 +134,7 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
     world::collect(sc.get(), fr, nullptr);
     auto t1 = std::chrono::steady_clock::now();
     float t = still ? 0.f : f / 60.f; rnd::Camera cam; cam.pos = {std::cos(t * .3f) * 30, 14, std::sin(t * .3f) * 30}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0});
+    if (s_benchCity) { cam.pos = {6.5f, 1.8f, 40.f - t * 6.f}; cam.view = lookAt(cam.pos, cam.pos + vec3(.25f, -.04f, -1), {0, 1, 0}); }
     rnd::render(c, view, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, t, 1 / 60.f, rnd::Overlay());
     auto t2 = std::chrono::steady_clock::now();
     gpu::endFrame(*rnd::viewImage(view)); meshes::nextFrame(); world::tick();
@@ -141,12 +147,12 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
     }
   }
   gpu::waitIdle();
-  printf("\n=== Quanta bench: %dx%d (рендер %d%%), объектов %d, огней %d, кадров %d, камера %s%s ===\n", w, h, (int)std::lround(rscale * 100), n, k, cnt, still ? "стоит" : "летит", fx ? ", все эффекты" : "");
+  printf("\n=== Quanta bench: %dx%d (рендер %d%%), объектов %d, огней %d, кадров %d, камера %s%s%s, качество %d ===\n", w, h, (int)std::lround(rscale * 100), n, k, cnt, still ? "стоит" : "летит", fx ? ", все эффекты" : "", s_benchCity ? ", город" : "", s_benchQ);
   printf("  кадр (всего):          %8.2f мс\n", sFrame / cnt);
   printf("  сбор сцены (ЦП):       %8.2f мс\n", sCollect / cnt);
   printf("  запись команд (ЦП):    %8.2f мс\n", sRender / cnt);
   printf("  GPU:                   %8.2f мс\n", sGpu / cnt);
-  printf("  вызовов отрисовки: %d (тени %d), объектов в кадре: %d, треугольников: %d\n", st.draws, st.shadowDraws, st.objects, st.tris);
+  printf("  вызовов отрисовки: %d (тени %d), объектов в кадре: %d, скрыто другими: %d, треугольников: %d\n", st.draws, st.shadowDraws, st.objects, st.occluded, st.tris);
   printf("  каскадов перерисовано: %d из 4, ламп с тенями: %d (граней перерисовано %d)\n", st.cascadesDrawn, st.lightShadows, st.lightShadowsDrawn);
   for (auto& p : passes) { int cps = 0; for (unsigned char ch : p.first) if ((ch & 0xC0) != 0x80) cps++; printf("    %s%*s %8.3f мс\n", p.first.c_str(), std::max(0, 20 - cps), "", p.second / cnt); }
   fflush(stdout);
@@ -155,16 +161,16 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
 }
 
 int main(int argc, char** argv) {
-  std::string shot, path, run, demo, select, script, focus, cmd; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
+  std::string shot, path, run, demo, select, script, focus, cmd, openSc; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
   int bench = 0, benchN = 1500, benchK = 128, benchW = 1280, benchH = 720, starter = -1; bool benchStatic = false, benchLampSh = false, benchNight = false, benchFx = false; float benchScale = 1;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i]; auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
     if (a == "--shot") shot = next(); else if (a == "--frames") frames = atoi(next().c_str()); else if (a == "--path" || a == "-e") path = next();
     else if (a == "--run") run = next(); else if (a == "--demo") demo = next(); else if (a == "--ws") ws = atoi(next().c_str()); else if (a == "--play") play = true;
-    else if (a == "--select") select = next(); else if (a == "--script") script = next(); else if (a == "--manager") pmOnly = true; else if (a == "--focus") focus = next(); else if (a == "--console") cmd = next(); else if (a == "--scale") scale = (float)atof(next().c_str());
+    else if (a == "--select") select = next(); else if (a == "--open") openSc = next(); else if (a == "--script") script = next(); else if (a == "--manager") pmOnly = true; else if (a == "--focus") focus = next(); else if (a == "--console") cmd = next(); else if (a == "--scale") scale = (float)atof(next().c_str());
     else if (a == "--bench") bench = atoi(next().c_str()); else if (a == "--bench-objects") benchN = atoi(next().c_str()); else if (a == "--bench-lights") benchK = atoi(next().c_str());
     else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
-    else if (a == "--bench-scale") benchScale = (float)atof(next().c_str()); else if (a == "--bench-fx") benchFx = true;
+    else if (a == "--bench-scale") benchScale = (float)atof(next().c_str()); else if (a == "--bench-fx") benchFx = true; else if (a == "--bench-city") s_benchCity = true; else if (a == "--bench-quality") s_benchQ = atoi(next().c_str()); else if (a == "--bench-no-occlusion") rnd::setOcclusion(false);
     else if (a == "--bench-size") { std::string v = next(); sscanf(v.c_str(), "%dx%d", &benchW, &benchH); }
     else if (fs::exists(fs::join(a, "project.quanta"))) path = a;
   }
@@ -190,6 +196,7 @@ int main(int argc, char** argv) {
   bool manager = true;
   if (!path.empty()) { if (ed::openProject(fs::normalize(path))) manager = false; else loge("Не найден проект: %s", path.c_str()); }
   if (!manager && starter >= 0) ed::starterScene(starter);
+  if (!manager && !openSc.empty()) ed::openScene(openSc);
   if (!manager && (ws >= 0 || play)) ed::testSetup(ws < 0 ? 1 : ws, play);
   if (!manager && !select.empty()) { if (Node* r = ed::root()) if (Node* n = select == "." ? r : r->find(select)) ed::select(n); }
   if (!manager && !script.empty()) ed::openScript(script, 0);

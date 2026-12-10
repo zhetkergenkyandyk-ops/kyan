@@ -142,8 +142,10 @@ static rnd::Material matOf(const Node* n) {
   m.rough = n->f("roughness"); m.metal = n->f("metallic"); m.normalScale = n->f("normal_scale"); m.aoK = m.tORM ? 1.f : 0.f;
   vec4 e = n->c("emission"); m.emission = vec3(srgb2lin(e.x), srgb2lin(e.y), srgb2lin(e.z)) * n->f("emission_energy");
   vec3 us = n->v3("uv1_scale"), uo = n->v3("uv1_offset"); m.uv = {us.x, us.y, uo.x, uo.y};
-  m.flags = (n->i("transparency") == 1 ? 1 : 0) | (n->i("shading_mode") == 0 ? 2 : 0) | (n->b("uv1_triplanar") ? 4 : 0) | (n->b("vertex_color_use_as_albedo") ? 8 : 0);
+  int tr = n->i("transparency");
+  m.flags = (tr == 1 ? 1 : 0) | (tr == 2 ? 16 : 0) | (n->i("shading_mode") == 0 ? 2 : 0) | (n->b("uv1_triplanar") ? 4 : 0) | (n->b("vertex_color_use_as_albedo") ? 8 : 0);
   m.alphaCut = n->f("alpha_scissor_threshold"); m.doubleSided = n->i("cull_mode") == 1;
+  if (tr == 2) { m.refract = n->f("refraction"); m.kind = n->b("water") ? 1 : 0; }
   return m;
 }
 rnd::Env envFrom(const Node* w) {
@@ -191,7 +193,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
               if (rc.own || P.mat < 0 || P.mat >= (int)md->mats.size()) d.mat = rc.mat;
               else { const Material& mm = md->mats[P.mat]; rnd::Material r; r.albedo = mm.baseColor; r.tAlb = mm.albedo; r.tNrm = mm.normal; r.tORM = mm.mr;
                 r.rough = mm.rough; r.metal = mm.metal; r.normalScale = mm.normalScale; r.aoK = 0; r.emission = mm.emissiveF; r.tEm = mm.emissive;
-                r.flags = mm.mask ? 1 : 0; r.alphaCut = mm.alphaCut; r.doubleSided = mm.doubleSided; d.mat = r; }
+                r.flags = mm.blend ? 16 : mm.mask ? 1 : 0; r.kind = mm.kind == 5 ? 1 : 0; r.refract = mm.kind == 5 ? .5f : 0.f; if (mm.kind == 5) r.flags = 16; r.alphaCut = mm.alphaCut; r.doubleSided = mm.doubleSided; d.mat = r; }
               d.castShadow = rc.castShadow; d.box = xformBox(P.box, d.M); F.draws.push_back(d); F.drawNodes.push_back(n); }
           }
         }

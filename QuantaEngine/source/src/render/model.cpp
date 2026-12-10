@@ -121,7 +121,8 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
     if (!m.emissive_texture.texture && length(mt.emissiveF) > 0) mt.emissive = whiteTex();
     if (!m.emissive_texture.texture && length(mt.emissiveF) == 0) mt.emissive = blackTex();
     mt.rough = pb.roughness_factor; mt.metal = pb.metallic_factor; mt.normalScale = m.normal_texture.texture ? m.normal_texture.scale : 0;
-    mt.mask = m.alpha_mode != cgltf_alpha_mode_opaque; mt.alphaCut = m.alpha_mode == cgltf_alpha_mode_mask ? m.alpha_cutoff : .45f; mt.doubleSided = m.double_sided;
+    // BLEND: настоящее смешивание — только если прозрачен сам цвет (стекло); листва с альфой в текстуре остаётся отсечением (с тенями)
+    mt.blend = m.alpha_mode == cgltf_alpha_mode_blend && m.pbr_metallic_roughness.base_color_factor[3] < .99f; mt.mask = m.alpha_mode != cgltf_alpha_mode_opaque && !mt.blend; mt.alphaCut = m.alpha_mode == cgltf_alpha_mode_mask ? m.alpha_cutoff : .45f; mt.doubleSided = m.double_sided;
     std::string ln = mt.name; for (auto& ch : ln) ch = (char)tolower(ch);
     if (ln.find("leaf") != std::string::npos || ln.find("foliage") != std::string::npos || ln.find("twig") != std::string::npos) mt.kind = 2;
     else if (ln.find("drygrass") != std::string::npos) mt.kind = 2;

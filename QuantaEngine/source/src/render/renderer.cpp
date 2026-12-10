@@ -24,20 +24,24 @@ struct PCMesh { mat4 vp; vec4 lightPos; };
 struct GLight { vec4 posRange, color, dirCos, params; };
 
 struct View {
-  int w = 0, h = 0, rw = 0, rh = 0; float scale = 1; uint32_t outTex = 0;   // w×h — выход, rw×rh — внутреннее разрешение (масштаб рендера)
-  gpu::Image alb, nrm, vel, em, depth, hdr, ao[2], gi[2], ssr, taa[2], dofOut, out, lumLog, lum[2], bloom[6]; int nBloom = 0;
+  int w = 0, h = 0, rw = 0, rh = 0; float scale = 1; uint32_t outTex = 0; int quality = 2;   // w×h — выход, rw×rh — внутреннее разрешение (масштаб рендера)
+  gpu::Image alb, nrm, vel, em, depth, hdr, ao[2], gi[2], ssr, taa[2], dofOut, fwdCopy, out, lumLog, lum[2], bloom[6]; int nBloom = 0;
   gpu::Image vol[2], volInt; int volCur = 0; bool volValid = false;   // объёмный туман: фроксели (2 кадра — для репроекции) и интеграл
   int cur = 0; bool reset = true; mat4 prevVP; bool hasPrev = false; uint32_t frame = 0;
+  // отсечение невидимых: иерархическая глубина кадра → буфер процессора (читается через FRAMES кадров, когда GPU уже закончил)
+  gpu::Image hiz; gpu::Buffer hizBuf[gpu::FRAMES]; struct HizMeta { mat4 vp; int w = 0, h = 0, rw = 0, rh = 0; bool valid = false; } hizMeta[gpu::FRAMES];
+  std::vector<float> hizCPU; HizMeta hizUse;
 };
 
-static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF;
+static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ;
 static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano;
 static const int PSRES = 512, PSLOTS = 4;   // атлас теней ламп: 4 места по 6 граней
 static std::vector<VkImageView> envFaceViews;   // [mip*6 + face]
 static const int CUBE = 128; static int cubeMips = 1, envMips = 6;
 static int shadowRes = 2048;
 static uint64_t s_skyHash = 0, s_lutHash = 0; static bool s_inited = false;
-static Stats s_stats;
+static Stats s_stats; static bool s_occlusion = true;
+void setOcclusion(bool on) { s_occlusion = on; }
 Stats lastStats() { return s_stats; }
 
 static uint64_t hashBytes(const void* p, size_t n, uint64_t h = 1469598103934665603ull) { const uint8_t* b = (const uint8_t*)p; for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 1099511628211ull; } return h; }
@@ -70,6 +74,9 @@ void init() {
   pointShadow = gpu::image(PSRES, PSRES, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, 1, PSLOTS * 6);
   pVolInject = gpu::compute("vol_inject.comp"); pVolInt = gpu::compute("vol_int.comp");
   volDummy = gpu::image3D(4, 4, 4, F_HDR, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT);
+  { gpu::PipeDesc f; f.vs = "mesh.vert"; f.fs = "mesh_fwd.frag"; f.colors = {F_HDR}; f.depth = F_D; f.depthTest = true; f.depthWrite = false; f.cmp = VK_COMPARE_OP_GREATER;
+    f.cull = VK_CULL_MODE_BACK_BIT; f.front = VK_FRONT_FACE_COUNTER_CLOCKWISE; f.vl = gpu::VL_MODEL; f.blend = gpu::B_PREMUL; pFwd = gpu::graphics(f); f.cull = VK_CULL_MODE_NONE; pFwdDS = gpu::graphics(f); }
+  pCopyD = fsPipe("copy_depth.frag", F_HDR); pHiZ = fsPipe("hiz.frag", VK_FORMAT_R32_SFLOAT);
   pClouds = fsPipe("clouds.frag", F_HDR); pBlurGI = fsPipe("blur_gi.frag", F_HDR); pDOF = fsPipe("dof.frag", F_HDR);
   { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "ssgi.frag"; g.colors = {F_AO, F_HDR}; pSSGI = gpu::graphics(g); } cloudPano = gpu::image(512, 128, F_HDR, U_RT);
   s_inited = true;
@@ -80,9 +87,10 @@ static void allocView(View* v) {
   int ow = v->w, oh = v->h;
   v->rw = std::max(8, (int)std::lround(ow * v->scale)); v->rh = std::max(8, (int)std::lround(oh * v->scale));
   int w = v->rw, h = v->rh;
-  for (gpu::Image* im : {&v->alb, &v->nrm, &v->vel, &v->em, &v->depth, &v->hdr, &v->ao[0], &v->ao[1], &v->gi[0], &v->gi[1], &v->ssr, &v->taa[0], &v->taa[1], &v->dofOut, &v->out, &v->lumLog, &v->lum[0], &v->lum[1]}) gpu::destroy(*im);
+  for (gpu::Image* im : {&v->alb, &v->nrm, &v->vel, &v->em, &v->depth, &v->hdr, &v->ao[0], &v->ao[1], &v->gi[0], &v->gi[1], &v->ssr, &v->taa[0], &v->taa[1], &v->dofOut, &v->fwdCopy, &v->out, &v->lumLog, &v->lum[0], &v->lum[1]}) gpu::destroy(*im);
   for (auto& b : v->bloom) gpu::destroy(b);
-  for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt}) gpu::destroy(*im); v->volValid = false;
+  for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt, &v->hiz}) gpu::destroy(*im); v->volValid = false;
+  for (auto& m : v->hizMeta) m.valid = false; v->hizUse.valid = false;
   v->alb = gpu::image(w, h, F_ALB, U_RT); v->nrm = gpu::image(w, h, F_NRM, U_RT); v->vel = gpu::image(w, h, F_VEL, U_RT); v->em = gpu::image(w, h, F_EM, U_RT);
   v->depth = gpu::image(w, h, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
   int hw = std::max(w / 2, 1), hh = std::max(h / 2, 1);   // AO — в половинном разрешении (в 4 раза меньше работы)
@@ -102,9 +110,10 @@ static void allocView(View* v) {
 View* newView() { View* v = new View(); return v; }
 void freeView(View* v) {
   if (!v) return; gpu::waitIdle();
-  for (gpu::Image* im : {&v->alb, &v->nrm, &v->vel, &v->em, &v->depth, &v->hdr, &v->ao[0], &v->ao[1], &v->gi[0], &v->gi[1], &v->ssr, &v->taa[0], &v->taa[1], &v->dofOut, &v->out, &v->lumLog, &v->lum[0], &v->lum[1]}) gpu::destroy(*im);
+  for (gpu::Image* im : {&v->alb, &v->nrm, &v->vel, &v->em, &v->depth, &v->hdr, &v->ao[0], &v->ao[1], &v->gi[0], &v->gi[1], &v->ssr, &v->taa[0], &v->taa[1], &v->dofOut, &v->fwdCopy, &v->out, &v->lumLog, &v->lum[0], &v->lum[1]}) gpu::destroy(*im);
   for (auto& b : v->bloom) gpu::destroy(b);
-  for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt}) gpu::destroy(*im);
+  for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt, &v->hiz}) gpu::destroy(*im);
+  for (auto& b : v->hizBuf) gpu::destroy(b);
   if (v->outTex) gpu::freeTex(v->outTex); delete v;
 }
 void resize(View* v, int w, int h) {
@@ -120,6 +129,15 @@ void setScale(View* v, float s) {
   v->scale = s; if (v->w > 0) { gpu::waitIdle(); allocView(v); }
 }
 float viewScale(View* v) { return v ? v->scale : 1.f; }
+void setQuality(View* v, int q) { if (v) v->quality = std::min(std::max(q, 0), 3); }
+int viewQuality(View* v) { return v ? v->quality : 2; }
+// разрешение карты теней: «ультра» — 4096; старая карта удаляется не сразу (её могут читать уже записанные команды)
+static std::vector<std::pair<gpu::Image, uint32_t>> s_grave; static uint32_t s_renderCalls = 0, s_lastUltra = 0;
+static void setShadowRes(int res) {
+  if (res == shadowRes) return;
+  s_grave.push_back({shadowMap, s_renderCalls}); shadowRes = res;
+  shadowMap = gpu::image(shadowRes, shadowRes, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, 1, 4);
+}
 
 mat4 projection(const Camera& cam, float aspect) {
   mat4 p;
@@ -212,21 +230,49 @@ static mat4 perspZO(float fovy, float n, float f) {   // обычный Z (0 —
 }
 static const MeshRef& meshAt(const Draw& d, int l, MeshRef& tmp) { if (l <= 0 || l > d.nLod) { tmp = {d.buf, d.vOff, d.iOff, d.count}; return tmp; } return d.lod[l - 1]; }
 
+// отсечение невидимых по глубине прошлых кадров (матрица — та, с которой та глубина нарисована: для неподвижных объектов точно)
+static const int HIZ_B = 16;
+static bool hizOccluded(const View* v, const AABB& b) {
+  const auto& M = v->hizUse; if (!b.valid()) return false;
+  float zmax = 0, x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+  for (int k = 0; k < 8; k++) {
+    vec4 q = M.vp * vec4(k & 1 ? b.hi.x : b.lo.x, k & 2 ? b.hi.y : b.lo.y, k & 4 ? b.hi.z : b.lo.z, 1.f);
+    if (q.w <= 1e-3f) return false;   // коробка касается камеры
+    float ix = q.x / q.w, iy = q.y / q.w, iz = q.z / q.w; zmax = std::max(zmax, iz);
+    x0 = std::min(x0, ix); x1 = std::max(x1, ix); y0 = std::min(y0, iy); y1 = std::max(y1, iy);
+  }
+  float sx = M.rw / (float)HIZ_B, sy = M.rh / (float)HIZ_B;
+  int tx0 = std::max(0, (int)std::floor((x0 * .5f + .5f) * sx) - 1), tx1 = std::min(M.w - 1, (int)std::floor((x1 * .5f + .5f) * sx) + 1);
+  int ty0 = std::max(0, (int)std::floor((y0 * .5f + .5f) * sy) - 1), ty1 = std::min(M.h - 1, (int)std::floor((y1 * .5f + .5f) * sy) + 1);
+  if (tx0 > tx1 || ty0 > ty1) return false;
+  if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 320) return false;   // крупное на экране — почти всегда видно, не тратим время
+  const float* d = v->hizCPU.data();
+  for (int y = ty0; y <= ty1; y++) for (int x = tx0; x <= tx1; x++) if (d[y * M.w + x] <= zmax * 1.0005f) return false;
+  return true;
+}
 // кэш каскадов: каскад перерисовывается, только если изменились его матрица или отбрасывающие тень объекты в нём;
 // дальние каскады при движении камеры обновляются через кадр (2 — в чётные, 3 — в нечётные)
-static mat4 s_casVP[4]; static uint64_t s_casSig[4] = {}; static const View* s_casView = nullptr; static uint32_t s_casTick = 0; static vec3 s_casSun{0, 0, 0}; static float s_casDist = -1;
+static mat4 s_casVP[4]; static uint64_t s_casSig[4] = {}; static int s_casRes = 0; static const View* s_casView = nullptr; static uint32_t s_casTick = 0; static vec3 s_casSun{0, 0, 0}; static float s_casDist = -1;
 // атлас теней ламп: место → лампа и подписи граней
 struct PSlot { uint64_t id = 0; bool used = false; uint64_t sig[6] = {}; mat4 vp[6]; };
 static PSlot s_ps[PSLOTS];
 
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
-            const Sun& sunIn, const Env& env, float time, float dt, const Overlay& ov) {
+            const Sun& sunIn, const Env& envIn, float time, float dt, const Overlay& ov) {
   if (!v || v->w <= 0) return;
   init();
   s_stats = Stats();
+  // ---- пресет качества: отключает дорогие эффекты сцены (низкое, среднее) или поднимает точность (ультра) ----
+  Env env = envIn; Sun sunQ = sunIn; int q = v->quality; s_renderCalls++;
+  if (q <= 1) { env.ssil = false; sunQ.pcss = false; env.ssrSteps = std::min(env.ssrSteps, 32); env.dof = false; }
+  if (q == 0) { env.ssao = false; env.ssr = false; env.volumetric = false; env.clouds = false; env.motionBlur = 0; env.contactShadows = false; }
+  if (q == 3) { env.ssrSteps = std::max(env.ssrSteps * 2, 96); s_lastUltra = s_renderCalls; }
+  for (size_t i = 0; i < s_grave.size();) if (s_renderCalls > s_grave[i].second + 8) { gpu::destroy(s_grave[i].first); s_grave.erase(s_grave.begin() + i); } else i++;
+  if (q == 3) setShadowRes(4096); else if (s_renderCalls > s_lastUltra + 240) setShadowRes(2048);
+  if (s_casRes != shadowRes) { for (auto& sg : s_casSig) sg = 0; s_casRes = shadowRes; }
   int W = v->rw, H = v->rh; float aspect = (float)W / H;   // всё до TAA — во внутреннем разрешении
   gpu::bindFrameSlot(c, slot);
-  Sun sun = sunIn; sun.dir = normalize(sun.dir);
+  Sun sun = sunQ; sun.dir = normalize(sun.dir);
   // ---- матрицы ----
   mat4 proj = projection(cam, aspect);
   vec2 jit{0, 0};
@@ -332,7 +378,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   for (size_t i = 0; i < nd; i++) {
     const Draw& d = draws[i]; const Material& m = d.mat;
     Inst I; I.M = d.M; I.P = d.prevM; I.tint = d.tint; I.tex[0] = m.tAlb; I.tex[1] = m.tNrm; I.tex[2] = m.tORM; I.tex[3] = m.tEm;
-    I.albedo = m.albedo; I.emission = vec4(m.emission, m.tNrm ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags; I.flags[1] = I.flags[2] = I.flags[3] = 0;
+    I.albedo = m.albedo; I.emission = vec4(m.emission, m.tNrm ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags; I.flags[1] = (int)(clampf(m.refract, 0.f, 1.f) * 1000.f); I.flags[2] = m.kind; I.flags[3] = 0;
     std::memcpy(inst.ptr + i * sizeof(Inst), &I, sizeof(Inst));
     if (d.nLod && d.box.valid()) {
       vec3 ctr = (d.box.lo + d.box.hi) * .5f; float r = length(d.box.hi - d.box.lo) * .5f;
@@ -347,7 +393,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   static std::vector<Item> items; MeshRef tmp;
   auto shadowPipe = [](const Draw& d) { return (d.mat.flags & 1) ? 2 : d.closed ? 0 : 1; };
   VkPipeline shPipes[3] = {pShadow, pShadowDS, pShadowA};
-  auto casts = [](const Draw& d) { return d.castShadow && d.count && !(d.mat.flags & 2); };
+  auto casts = [](const Draw& d) { return d.castShadow && d.count && !(d.mat.flags & (2 | 16)); };
 
   // ---- тени солнца (каскады, с кэшем) ----
   if (sunShadows) {
@@ -414,9 +460,19 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   gpu::gpuMark(c, "тени");
 
   // ---- GBuffer ----
+  struct Fwd { uint32_t draw; float dist; }; static std::vector<Fwd> fwd;
   {
-    items.clear();
+    int fi = gpu::frame(); auto& hm = v->hizMeta[fi];   // глубина, нарисованная FRAMES кадров назад (GPU её уже закончил)
+    v->hizUse.valid = false;
+    if (s_occlusion && hm.valid && !v->reset && hm.rw == W && hm.rh == H && v->hizBuf[fi].map) {
+      v->hizCPU.resize((size_t)hm.w * hm.h); std::memcpy(v->hizCPU.data(), v->hizBuf[fi].map, v->hizCPU.size() * 4); v->hizUse = hm;
+    }
+  }
+  {
+    items.clear(); fwd.clear();
     for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!d.count || (d.box.valid() && !boxInFrustum(fr, d.box, cam.ortho ? 4 : 5))) continue;
+      if (v->hizUse.valid && boxDist(d.box, cam.pos) > 1.5f && hizOccluded(v, d.box)) { s_stats.occluded++; continue; }
+      if (d.mat.flags & 16) { fwd.push_back({(uint32_t)i, d.box.valid() ? length((d.box.lo + d.box.hi) * .5f - cam.pos) : 0.f}); continue; }   // прозрачные — после освещения
       const MeshRef& mr = meshAt(d, lodOf[i], tmp); items.push_back({d.mat.doubleSided ? 1 : 0, mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, boxDist(d.box, cam.pos)}); s_stats.tris += mr.count / 3; }
     s_stats.objects = (int)items.size();
     VkClearValue z{}; gpu::Att a0{&v->alb, -1, true, z}, a1{&v->nrm, -1, true, z}, a2{&v->vel, -1, true, z}, a3{&v->em, -1, true, z};
@@ -425,6 +481,22 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     VkPipeline gp[2] = {pMesh, pMeshDS}; PCMesh pc{mat4(), vec4(0, 0, 0, 0)};
     s_stats.draws = drawItems(c, items, gp, instD, pc);
     gpu::endPass(c);
+  }
+  // иерархическая глубина этого кадра → буфер процессора
+  if (s_occlusion) {
+    int fi = gpu::frame(); int hw = (W + HIZ_B - 1) / HIZ_B, hh = (H + HIZ_B - 1) / HIZ_B;
+    if (!v->hiz.img || (int)v->hiz.w != hw || (int)v->hiz.h != hh) { gpu::destroy(v->hiz); v->hiz = gpu::image(hw, hh, VK_FORMAT_R32_SFLOAT, U_RT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
+    VkDeviceSize need = (VkDeviceSize)hw * hh * 4;
+    if (v->hizBuf[fi].size < need) { gpu::destroy(v->hizBuf[fi]); v->hizBuf[fi] = gpu::buffer(need, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, true); }
+    struct { int b[4]; } hp{{HIZ_B, HIZ_B, W, H}};
+    fsPass(c, v->hiz, pHiZ, {T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &hp, sizeof(hp));
+    gpu::transition(c, v->hiz, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    VkBufferImageCopy bc{}; bc.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}; bc.imageExtent = {(uint32_t)hw, (uint32_t)hh, 1};
+    vkCmdCopyImageToBuffer(c, v->hiz.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, v->hizBuf[fi].buf, 1, &bc);
+    { VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2}; b.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT; b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+      b.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT; b.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
+      VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO}; di.memoryBarrierCount = 1; di.pMemoryBarriers = &b; vkCmdPipelineBarrier2(c, &di); }
+    auto& hm = v->hizMeta[fi]; hm.vp = vpNJ; hm.w = hw; hm.h = hh; hm.rw = W; hm.rh = H; hm.valid = true;
   }
   gpu::gpuMark(c, "gbuffer");
   gpu::Image& prevTAA = v->taa[v->cur ^ 1]; gpu::Image& curTAA = v->taa[v->cur];
@@ -518,6 +590,26 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       T(8, shadowMap, gpu::S_SHADOW), T(9, shadowMap, gpu::S_NEAREST_CLAMP), T(10, envCube), T(11, v->ao[0]), T(12, v->ssr), T(13, lutS, gpu::S_LINEAR_REPEAT), T(14, lutT),
       T(15, pointShadow, gpu::S_SHADOW), T(16, *volImg), T(17, cloudsOn ? cloudNoise : volDummy, gpu::S_LINEAR_REPEAT), T(18, cloudsOn ? cloudPano : lutM, gpu::S_LINEAR_REPEAT), T(19, giOn ? v->gi[0] : v->ssr), ld, cd, md};
     fsPass(c, v->hdr, pLight, ds);
+    // ---- прозрачные: от дальних к ближним, поверх освещённой картинки; фон для преломления — копия HDR с глубиной ----
+    if (!fwd.empty()) {
+      if (!v->fwdCopy.img || (int)v->fwdCopy.w != W || (int)v->fwdCopy.h != H) { gpu::destroy(v->fwdCopy); v->fwdCopy = gpu::image(W, H, F_HDR, U_RT); }
+      fsPass(c, v->fwdCopy, pCopyD, {T(0, v->hdr), T(7, v->depth, gpu::S_NEAREST_CLAMP)});
+      std::sort(fwd.begin(), fwd.end(), [](const Fwd& a, const Fwd& b) { return a.dist > b.dist; });
+      gpu::Slice rs = gpu::scratch(fwd.size() * 4, 256); uint32_t* r = (uint32_t*)rs.ptr; for (size_t k = 0; k < fwd.size(); k++) r[k] = fwd[k].draw;
+      gpu::Desc rd; rd.binding = 25; rd.buf = rs.buf; rd.off = rs.off; rd.range = fwd.size() * 4;
+      gpu::Desc fds[] = {T(0, v->fwdCopy), T(8, shadowMap, gpu::S_SHADOW), T(9, shadowMap, gpu::S_NEAREST_CLAMP), T(10, envCube), T(16, *volImg), instD, rd, ld, cd};
+      for (auto& d : fds) if (d.binding < 20 && d.im) gpu::transition(c, *d.im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      gpu::Att a{&v->hdr, -1, false}; gpu::Att da{&v->depth, -1, false}; gpu::beginPass(c, {a}, &da, W, H);
+      int cur = -1; PCMesh pc{mat4(), vec4(0, 0, 0, 0)};
+      for (size_t k = 0; k < fwd.size(); k++) {
+        const Draw& d = draws[fwd[k].draw]; int pi = d.mat.doubleSided ? 1 : 0; const MeshRef& mr = meshAt(d, lodOf[fwd[k].draw], tmp);
+        if (pi != cur) { gpu::bindPipe(c, pi ? pFwdDS : pFwd); gpu::bind(c, fds, 9); gpu::push(c, &pc, sizeof(pc)); cur = pi; }
+        vkCmdBindVertexBuffers(c, 0, 1, &mr.buf, &mr.vOff); vkCmdBindIndexBuffer(c, mr.buf, mr.iOff, VK_INDEX_TYPE_UINT32);
+        vkCmdDrawIndexed(c, mr.count, 1, 0, 0, (uint32_t)k); s_stats.tris += mr.count / 3;
+      }
+      gpu::endPass(c); s_stats.transparent = (int)fwd.size(); s_stats.draws += (int)fwd.size();
+      gpu::gpuMark(c, "прозрачные");
+    }
   }
   gpu::gpuMark(c, "освещение");
   // ---- TAA ----

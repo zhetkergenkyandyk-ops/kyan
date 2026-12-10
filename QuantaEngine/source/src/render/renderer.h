@@ -11,7 +11,9 @@ struct Material {
   float rough = 1, metal = 0, normalScale = 1, aoK = 1, alphaCut = .5f;
   vec3 emission{0, 0, 0};                            // цвет·энергия
   vec4 uv{1, 1, 0, 0};                               // масштаб, смещение
-  int flags = 0;                                     // 1 отсечение по альфе, 2 без освещения, 4 трипланар, 8 цвет вершин
+  int flags = 0;                                     // 1 отсечение по альфе, 2 без освещения, 4 трипланар, 8 цвет вершин, 16 смешивание (стекло, вода)
+  float refract = 0;                                 // преломление прозрачных (0 — обычное смешивание)
+  int kind = 0;                                      // 1 — вода (бегущая рябь)
   bool doubleSided = false;
 };
 struct MeshRef { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize vOff = 0, iOff = 0; uint32_t count = 0; };
@@ -62,10 +64,13 @@ void viewSize(View* v, int& w, int& h);
 void resetHistory(View* v);
 void setScale(View* v, float s);       // масштаб рендера 0.25..1 (внутреннее разрешение; TAA восстанавливает полное)
 float viewScale(View* v);
+void setOcclusion(bool on);
+void setQuality(View* v, int q);        // пресет качества: 0 низкое, 1 среднее, 2 высокое (как задано в сцене), 3 ультра
+int viewQuality(View* v);             // отсечение объектов, закрытых другими (по глубине прошлых кадров)
 // рисует вид в его итоговую картинку; slot — номер блока кадра (каждому виду в кадре — свой)
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
             const Sun& sun, const Env& env, float time, float dt, const Overlay& ov);
 mat4 projection(const Camera& cam, float aspect);   // без дрожания, Y перевёрнут (Vulkan)
-struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0; };   // draws — вызовы (после объединения), objects — объекты
+struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0; };   // draws — вызовы (после объединения), objects — объекты
 Stats lastStats();
 }

@@ -48,7 +48,7 @@ static std::vector<PanelDef>& panels() {
     {"Ассеты", "###assets", &S.pAssets, "FileThumbnail", "Ассеты"}, {"Профайлер", "###prof", &S.pProfiler, "Ruler", "Профиль"},
     {"Консоль", "###console", &S.pConsole, "Keyboard", "Консоль"}, {"Рендер", "###render", &S.pRender, "Environment", "Рендер"},
     {"Поиск", "###search", &S.pSearch, "Search", "Поиск"}, {"Задачи", "###todo", &S.pTodo, "ListSelect", "Задачи"},
-    {"Статистика", "###stats", &S.pStats, "Grid", "Стат."}};
+    {"Статистика", "###stats", &S.pStats, "Grid", "Стат."}, {"Проверка сцены", "###check", &S.pCheck, "StatusWarning", "Проверка"}};
   return p;
 }
 static std::string s_focusPanel;
@@ -385,7 +385,7 @@ void profilerPanel() {
     ImGui::TableSetupColumn("a", ImGuiTableColumnFlags_WidthStretch); ImGui::TableSetupColumn("b", ImGuiTableColumnFlags_WidthStretch);
     auto row = [](const char* k, const char* fmt, double v) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::TextDisabled("%s", k); ImGui::TableNextColumn(); ImGui::Text(fmt, v); };
     row("Кадров в секунду", "%.0f", 1 / std::max(S.dt, 1e-4f)); row("Время кадра (ЦП)", "%.2f мс", S.dt * 1000); row("Время GPU", "%.2f мс", gpu::gpuMs());
-    row("Вызовов отрисовки", "%.0f", st.draws); row("Видимых объектов", "%.0f", st.objects); row("Теней (вызовов)", "%.0f", st.shadowDraws); row("Треугольников", "%.0f", st.tris);
+    row("Вызовов отрисовки", "%.0f", st.draws); row("Видимых объектов", "%.0f", st.objects); row("Скрыто другими (не рисуются)", "%.0f", st.occluded); row("Прозрачных", "%.0f", st.transparent); row("Теней (вызовов)", "%.0f", st.shadowDraws); row("Треугольников", "%.0f", st.tris);
     row("Каскадов теней перерисовано", "%.0f", st.cascadesDrawn); row("Ламп с тенями", "%.0f", st.lightShadows);
     row("Объектов в сцене", "%.0f", nodeCount(root()));
     ImGui::EndTable();
@@ -512,6 +512,8 @@ void renderPanel() {
   { const char* rs[] = {"100% (родное)", "85%", "75%", "67%", "50%"}; const float rv[] = {1, .85f, .75f, .67f, .5f}; int cur = 0; for (int i = 0; i < 5; i++) if (std::fabs(S.viewScale - rv[i]) < .01f) cur = i;
     lbl("Масштаб рендера"); if (ImGui::Combo("##vsc", &cur, rs, 5)) S.viewScale = rv[cur];
     ui::tooltip("Вьюпорт считает 3D в меньшем разрешении, а TAA восстанавливает полное — быстрее на слабой видеокарте"); }
+  { const char* qn[] = {"Низкое", "Среднее", "Высокое (как в сцене)", "Ультра"}; lbl("Качество"); ImGui::Combo("##vq", &S.viewQuality, qn, 4);
+    ui::tooltip("Низкое — без SSAO, отражений, тумана-лучей и облаков; среднее — без непрямого света и мягких теней;\nвысокое — как настроено в «Окружении»; ультра — карта теней 4096 и вдвое больше шагов отражений"); }
   const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)"};
   for (int i = 0; i < 5; i++) { if (ImGui::RadioButton(dm[i], S.debugMode == i)) S.debugMode = i; if (i % 2 == 0 && i < 4) ImGui::SameLine(170 * s); }
   ImGui::Checkbox("Сетка", &S.showGrid); ImGui::SameLine(170 * s); ImGui::Checkbox("Значки и формы", &S.showGizmos);
@@ -604,7 +606,7 @@ void statsPanel() {
 void drawExtraPanels() {
   if (S.frameHist.size() >= 240) S.frameHist.erase(S.frameHist.begin());
   S.frameHist.push_back(S.dt * 1000);
-  void (*fns[])() = {assetsPanel, profilerPanel, consolePanel, renderPanel, searchPanel, todoPanel, statsPanel};
+  void (*fns[])() = {assetsPanel, profilerPanel, consolePanel, renderPanel, searchPanel, todoPanel, statsPanel, checkerPanel};
   auto& P = panels();
   for (size_t i = 0; i < P.size(); i++) {
     if (!*P[i].open) continue; std::string name = std::string(P[i].title) + P[i].id;

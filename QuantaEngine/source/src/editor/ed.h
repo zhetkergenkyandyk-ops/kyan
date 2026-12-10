@@ -58,11 +58,11 @@ struct State {
   bool winSettings = false, winExport = false, winAbout = false, winDocs = false, winEditorSettings = false, winQuickOpen = false;
   std::string docsFocus;
   // вьюпорт
-  bool previewSun = true, previewEnv = true, showGrid = true, showGizmos = true, showStats = false; int debugMode = 0; float viewScale = 1;   // масштаб рендера вьюпорта
+  bool previewSun = true, previewEnv = true, showGrid = true, showGizmos = true, showStats = false; int debugMode = 0; int viewQuality = 2; float viewScale = 1;   // масштаб рендера вьюпорта
   int tool = 1; bool localSpace = false, snap = false; float snapT = 1, snapR = 15, snapS = .1f; bool camPreview = false;
   float flySpeed = 4; world::Preview pv;
   // оболочка: панели и инструменты
-  bool pAssets = true, pProfiler = true, pConsole = true, pRender = true, pSearch = false, pTodo = false, pStats = false;
+  bool pAssets = true, pProfiler = true, pConsole = true, pRender = true, pSearch = false, pTodo = false, pStats = false, pCheck = false;
   bool winPalette = false, zen = false; int toastN = 0; std::string toast; double toastT = -10;
   std::vector<float> frameHist; std::vector<std::string> consoleHist; struct CLine { int kind; std::string text; }; std::vector<CLine> console;
   // файловая система
@@ -130,7 +130,7 @@ std::string pickExternalFile(const std::string& title, const std::string& patter
 void sceneDock(); void inspectorDock(); void nodeDock(); void historyDock(); void fsDock();
 void viewport3d(VkCommandBuffer c); void canvas2d(); void scriptWorkspace(); void gameWorkspace(VkCommandBuffer c);
 void outputPanel(); void debuggerPanel();
-void assetsPanel(); void profilerPanel(); void consolePanel(); void renderPanel(); void searchPanel(); void todoPanel(); void statsPanel();
+void assetsPanel(); void profilerPanel(); void consolePanel(); void renderPanel(); void searchPanel(); void todoPanel(); void statsPanel(); void checkerPanel(); int checkBeforePlay();
 void toolbarRow(); void activityBar(); void statusBar(); void commandPalette(); void showToast(const std::string& t);
 void openFolderExternally(const std::string& dir); void drawExtraPanels(); void panelsMenu(); void openPanel(const char* id); void testConsole(const std::string& code);
 void openResFile(const std::string& res); void resFileMenu(const std::string& res, bool dir);

@@ -352,7 +352,7 @@ void importExternal(const std::vector<std::string>& paths, const std::string& to
 // ---------------- запуск игры ----------------
 void play(int mode, const std::string& custom) {
   if (S.game) stopGame();
-  saveScripts();
+  saveScripts(); checkBeforePlay();
   std::string path; std::unique_ptr<Node> sc;
   auto fromTab = [&](const std::string& p) -> bool { for (auto& t : S.tabs) if (t->path == p && t->root) { sc = cloneNode(t->root.get()); return true; } return false; };
   if (mode == 0) {
@@ -490,6 +490,7 @@ static void settingsWindow() {
         row("Ширина окна"); ch |= ImGui::InputInt("##w", &c.width, 16); row("Высота окна"); ch |= ImGui::InputInt("##h", &c.height, 16);
         row("Полный экран"); ch |= ImGui::Checkbox("##fs", &c.fullscreen); row("Вертикальная синхронизация"); ch |= ImGui::Checkbox("##vs", &c.vsync);
         row("Гравитация, м/с²"); ch |= ImGui::DragFloat("##gr", &c.gravity, .05f, 0, 100);
+        row("Качество графики"); { const char* qn[] = {"Низкое", "Среднее", "Высокое", "Ультра"}; if (ImGui::Combo("##gq", &c.quality, qn, 4)) ch = true; }
         row("Масштаб рендера 3D"); { int pct = (int)std::lround(c.renderScale * 100); if (ImGui::SliderInt("##rs", &pct, 50, 100, "%d%%")) { c.renderScale = pct / 100.f; ch = true; } }
         ui::tooltip("Игра считает 3D в меньшем разрешении, а сглаживание (TAA) восстанавливает полное: 75% — почти без потери чёткости и заметно быстрее");
         row("Цвет фона (без WorldEnvironment)"); ch |= ImGui::ColorEdit4("##cc", &c.clearColor.x, ImGuiColorEditFlags_NoAlpha);
@@ -586,7 +587,7 @@ static void aboutWindow() {
   ImGui::SetNextWindowSize({520 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
   if (ImGui::Begin("О Quanta Engine###about", &S.winAbout, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse)) {
     ui::image("LogoBig", 96 * ui::scale()); ImGui::SameLine(); ImGui::BeginGroup(); ImGui::PushFont(ui::fontTitle); ImGui::TextUnformatted("Quanta Engine"); ImGui::PopFont();
-    ImGui::TextDisabled("версия 0.5 — 3D-движок и редактор"); ImGui::Text("Рендер: Vulkan 1.3 (%s)", gpu::deviceName.c_str()); ImGui::TextUnformatted("Скрипты: Lua 5.4"); ImGui::EndGroup();
+    ImGui::TextDisabled("версия 0.6 — 3D-движок и редактор"); ImGui::Text("Рендер: Vulkan 1.3 (%s)", gpu::deviceName.c_str()); ImGui::TextUnformatted("Скрипты: Lua 5.4"); ImGui::EndGroup();
     ImGui::Separator();
     ImGui::TextWrapped("Сторонние компоненты: Dear ImGui, ImGuiZMO / ImGuizmo, ImGuiColorTextEdit, Lua 5.4 (MIT), GLFW (zlib), stb, cgltf (MIT), "
                        "portable-file-dialogs (WTFPL), miniaudio, шрифты Noto Sans и JetBrains Mono (SIL OFL).");
@@ -679,6 +680,7 @@ static void mainMenu() {
       if (ImGui::MenuItem("Профайлер")) openPanel("###prof");
       if (ImGui::MenuItem("Задачи (TODO в скриптах)")) openPanel("###todo");
       if (ImGui::MenuItem("Статистика сцены")) openPanel("###stats");
+      if (ImGui::MenuItem("Проверка сцены")) openPanel("###check");
       if (ImGui::MenuItem("Рендер и предпросмотр")) openPanel("###render");
       ImGui::Separator();
       if (ImGui::MenuItem("Быстро открыть…", "Ctrl+Shift+O")) S.winQuickOpen = true;
@@ -744,7 +746,7 @@ static void buildLayout(ImGuiID id) {
   ImGui::DockBuilderDockWindow("Рендер###render", right);
   ImGui::DockBuilderDockWindow("Ассеты###assets", bottom); ImGui::DockBuilderDockWindow("Журнал###out", bottom); ImGui::DockBuilderDockWindow("Консоль###console", bottom);
   ImGui::DockBuilderDockWindow("Отладчик###dbg", bottom); ImGui::DockBuilderDockWindow("Поиск###search", bottom); ImGui::DockBuilderDockWindow("Задачи###todo", bottom);
-  ImGui::DockBuilderDockWindow("Профайлер###prof", bottom); ImGui::DockBuilderDockWindow("Статистика###stats", bottom);
+  ImGui::DockBuilderDockWindow("Профайлер###prof", bottom); ImGui::DockBuilderDockWindow("Статистика###stats", bottom); ImGui::DockBuilderDockWindow("Проверка сцены###check", bottom);
   ImGui::DockBuilderDockWindow("###main", center);
   if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(center)) n->LocalFlags |= ImGuiDockNodeFlags_NoTabBar | ImGuiDockNodeFlags_NoDockingOverMe;
   if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(right)) n->SelectedTabId = ImHashStr("Свойства###insp");
@@ -833,7 +835,7 @@ bool openProject(const std::string& dir) {
   (void)open; (void)current;
   S.ws = 1; newScene();
   glfwSetDropCallback(app::win, [](GLFWwindow*, int n, const char** p) { for (int i = 0; i < n; i++) s_drops.push_back(fs::normalize(p[i])); });
-  logMsg(LogLevel::Info, "Quanta Engine 0.5 — Vulkan, " + gpu::deviceName);
+  logMsg(LogLevel::Info, "Quanta Engine 0.6 — Vulkan, " + gpu::deviceName);
   logMsg(LogLevel::Info, "Проект: " + S.cfg.name + " (" + S.projDir + ")");
   pm::addRecent(S.projDir); s_focusFrames = 2;
   return true;

@@ -182,6 +182,9 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   if (id == "plane") { auto m = mesh("Плоскость", 5, {.62f, .66f, .7f, 1}, .9f); m->set("plane_size", Var::Vec2(10, 10)); return m; }
   if (id == "torus") { s_colorIdx++; auto m = mesh("Тор", 7, col, .3f); m->set("inner_radius", Var::Float(.3f)); m->set("outer_radius", Var::Float(.6f)); return m; }
   if (id == "prism") { s_colorIdx++; return mesh("Призма", 6, col); }
+  if (id == "glass") { auto m = mesh("Стекло", 1, {.82f, .92f, .97f, .12f}, .04f); m->set("size", Var::Vec3({2, 2, .04f})); m->set("transparency", Var::Int(2)); m->set("refraction", Var::Float(.35f)); return m; }
+  if (id == "water") { auto m = mesh("Вода", 5, {.18f, .42f, .46f, .35f}, .03f); m->set("plane_size", Var::Vec2(8, 8)); m->set("transparency", Var::Int(2));
+    m->set("refraction", Var::Float(.6f)); m->set("water", Var::Bool(true)); m->set("cast_shadow", Var::Bool(false)); return m; }
   if (id == "crate") {
     auto b = makeNode("RigidBody3D", "Ящик"); b->groups = {"предметы"}; b->set("mass", Var::Float(2));
     auto m = mesh("Сетка", 1, {.68f, .47f, .27f, 1}, .85f); m->set("size", Var::Vec3({.8f, .8f, .8f}));
@@ -248,7 +251,7 @@ const std::vector<QuickItem>& quickItems() {
   static const std::vector<QuickItem> v = {
     {"cube", "PrimCube", "Куб", "Фигуры"}, {"sphere", "PrimSphere", "Сфера", "Фигуры"}, {"capsule", "PrimCapsule", "Капсула", "Фигуры"},
     {"cylinder", "PrimCylinder", "Цилиндр", "Фигуры"}, {"plane", "PrimPlane", "Плоскость", "Фигуры"}, {"torus", "PrimTorus", "Тор", "Фигуры"},
-    {"prism", "PrimPrism", "Призма", "Фигуры"},
+    {"prism", "PrimPrism", "Призма", "Фигуры"}, {"glass", "PrimCube", "Стекло", "Фигуры"}, {"water", "PrimPlane", "Вода", "Фигуры"},
     {"crate", "RigidBody3D", "Ящик (можно взять)", "Физика"}, {"ball", "PrimSphere", "Мяч (можно взять)", "Физика"},
     {"floor", "StaticBody3D", "Пол", "Физика"}, {"wall", "StaticBody3D", "Стена", "Физика"}, {"area", "Area3D", "Зона-триггер", "Физика"},
     {"player", "CharacterBody3D", "Игрок (управление + E)", "Игровые"}, {"lamp_switch", "Interact", "Лампа с выключателем", "Игровые"},
@@ -337,6 +340,16 @@ void starterScene(int kind) {
       root->add(std::move(ped)); root->add(std::move(bl)); }
     { auto tor = mesh("Тор", 7, {.9f, .9f, .92f, 1}, .12f); tor->set("metallic", Var::Float(1)); tor->set("inner_radius", Var::Float(.55f)); tor->set("outer_radius", Var::Float(.85f));
       tor->set("position", Var::Vec3({0, .85f, -6.5f})); tor->set("rotation", Var::Vec3({PI / 2, 0, 0})); root->add(std::move(tor)); }
+    // бассейн с водой (преломление, глубина, рябь) и стеклянные панели в колоннаде
+    { auto pool = makeNode("Node3D", "Бассейн"); pool->editorExpanded = false;
+      auto rim = [&](vec3 pos, vec3 size) { auto b = mesh("Бортик", 1, {.7f, .68f, .64f, 1}, .5f); b->set("size", Var::Vec3(size)); b->set("position", Var::Vec3(pos)); pool->add(std::move(b)); };
+      rim({0, .2f, 2.2f}, {5.f, .4f, .25f}); rim({0, .2f, 5.4f}, {5.f, .4f, .25f}); rim({-2.4f, .2f, 3.8f}, {.25f, .4f, 3.f}); rim({2.4f, .2f, 3.8f}, {.25f, .4f, 3.f});
+      { auto b = mesh("Дно", 1, {.16f, .34f, .36f, 1}, .6f); b->set("size", Var::Vec3({4.6f, .02f, 3.f})); b->set("position", Var::Vec3({0, .01f, 3.8f})); pool->add(std::move(b)); }
+      auto w = build("water"); w->set("plane_size", Var::Vec2(4.6f, 3.f)); w->set("position", Var::Vec3({0, .32f, 3.8f})); pool->add(std::move(w));
+      root->add(std::move(pool)); }
+    for (int i = 0; i < 2; i++) { auto g = build("glass"); g->set("size", Var::Vec3({.04f, 3.2f, 2.f})); g->set("position", Var::Vec3({3.2f, 1.8f, 1.8f - i * 2.4f})); root->add(std::move(g)); }
+    { auto g = mesh("Стеклянный шар", 2, {.9f, .97f, 1, .08f}, .02f); g->set("radius", Var::Float(.45f)); g->set("height", Var::Float(.9f)); g->set("transparency", Var::Int(2));
+      g->set("refraction", Var::Float(.8f)); g->set("position", Var::Vec3({-1.6f, .45f, .6f})); root->add(std::move(g)); }
     // лампы с тенями
     const vec4 lc[2] = {{1, .62f, .32f, 1}, {.45f, .7f, 1, 1}};
     for (int i = 0; i < 2; i++) { auto l = makeNode("OmniLight3D", i ? "Лампа холодная" : "Лампа тёплая"); l->set("position", Var::Vec3({i ? 1.9f : -1.9f, 2.2f, -1.2f}));
