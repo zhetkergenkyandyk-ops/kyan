@@ -198,7 +198,7 @@ Node* instanceScene(const std::string& res, Node* parent) {
 }
 void changeType(Node* n, const std::string& type) {
   n->type = type; for (auto it = n->p.begin(); it != n->p.end();) { if (!classdb::prop(type, it->first)) it = n->p.erase(it); else ++it; }
-  changed("Изменён тип объекта");
+  n->touch(); n->rcache.reset(); changed("Изменён тип объекта");
 }
 void makeRoot(Node* n) {
   SceneTab* t = tab(); if (!t || !n->parent || n->fromInstance) return;

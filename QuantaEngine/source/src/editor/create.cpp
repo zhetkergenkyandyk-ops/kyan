@@ -224,13 +224,14 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
     auto pole = mesh("Стойка", 4, {.2f, .22f, .26f, 1}, .4f); pole->set("top_radius", Var::Float(.05f)); pole->set("bottom_radius", Var::Float(.08f)); pole->set("height", Var::Float(1.4f));
     pole->set("position", Var::Vec3({0, .7f, 0})); pole->set("metallic", Var::Float(.8f));
     auto shade = mesh("Плафон", 2, {1, .95f, .85f, 1}, .3f); shade->set("radius", Var::Float(.22f)); shade->set("height", Var::Float(.44f)); shade->set("position", Var::Vec3({0, 1.55f, 0}));
-    shade->set("emission", Var::Color({1, .78f, .45f, 1})); shade->set("emission_energy", Var::Float(4));
+    shade->set("emission", Var::Color({1, .78f, .45f, 1})); shade->set("emission_energy", Var::Float(4)); shade->set("cast_shadow", Var::Bool(false));   // свет внутри плафона
     auto s = makeNode("CollisionShape3D", "Форма"); s->set("shape", Var::Int(3)); s->set("radius", Var::Float(.25f)); s->set("height", Var::Float(1.8f)); s->set("position", Var::Vec3({0, .9f, 0}));
     auto l = makeNode("OmniLight3D", "Свет"); l->set("position", Var::Vec3({0, 1.55f, 0})); l->set("light_color", Var::Color({1, .78f, .5f, 1})); l->set("light_energy", Var::Float(2.2f)); l->set("omni_range", Var::Float(7));
+    l->set("shadow_enabled", Var::Bool(true));
     b->add(std::move(pole)); b->add(std::move(shade)); b->add(std::move(s)); b->add(std::move(l)); return b; }
   if (id == "sun") { auto l = makeNode("DirectionalLight3D", "Солнце"); l->set("rotation", Var::Vec3({-50 * PI / 180, -30 * PI / 180, 0})); return l; }
-  if (id == "omni") { auto l = makeNode("OmniLight3D", "Лампочка"); l->set("omni_range", Var::Float(6)); return l; }
-  if (id == "spot") { auto l = makeNode("SpotLight3D", "Прожектор"); l->set("rotation", Var::Vec3({-PI / 2, 0, 0})); l->set("spot_range", Var::Float(8)); return l; }
+  if (id == "omni") { auto l = makeNode("OmniLight3D", "Лампочка"); l->set("omni_range", Var::Float(6)); l->set("shadow_enabled", Var::Bool(true)); return l; }
+  if (id == "spot") { auto l = makeNode("SpotLight3D", "Прожектор"); l->set("rotation", Var::Vec3({-PI / 2, 0, 0})); l->set("spot_range", Var::Float(8)); l->set("shadow_enabled", Var::Bool(true)); return l; }
   if (id == "env") return makeNode("WorldEnvironment", "Окружение");
   if (id == "camera") { auto c = makeNode("Camera3D", "Камера"); c->set("current", Var::Bool(true)); return c; }
   if (id == "particles") return makeNode("CPUParticles3D", "Частицы");

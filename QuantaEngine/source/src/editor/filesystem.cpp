@@ -34,7 +34,7 @@ static void updateRefs(const std::string& from, const std::string& to) {
   }
   for (auto& t : S.tabs) {
     fix(t->path);
-    if (t->root) { bool any = false; t->root->walk([&](Node* n) { any |= fix(n->script); any |= fix(n->instance); for (auto& kv : n->p) if (kv.second.t == Var::STRING) any |= fix(kv.second.s); });
+    if (t->root) { bool any = false; t->root->walk([&](Node* n) { any |= fix(n->script); any |= fix(n->instance); for (auto& kv : n->p) if (kv.second.t == Var::STRING && fix(kv.second.s)) { any = true; n->touch(); } });
       if (any) { t->stable = saveScene(t->root.get()); if (!t->dirty()) t->saved = t->stable; } }
   }
   for (auto& sc : S.scripts) fix(sc->path);

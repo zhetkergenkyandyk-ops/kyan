@@ -1,5 +1,6 @@
-// Отложенное освещение Quanta: направленный свет с каскадными тенями (PCSS), точечные и прожекторные огни,
-// окружение (предфильтрованная кубкарта неба: рассеянный свет и отражения), SSAO, SSR, туман, фон.
+// Отложенное освещение Quanta: направленный свет с каскадными тенями (PCSS) и контактными тенями,
+// точечные и прожекторные огни (кластеры: каждый пиксель перебирает только огни своего кластера) с тенями из атласа,
+// окружение (предфильтрованная кубкарта неба: рассеянный свет и отражения), SSAO, SSR, туман, лучи света в тумане, фон.
 #include "common.glsl"
 #include "atmosphere.glsl"
 #include "sky.glsl"
@@ -7,8 +8,11 @@ layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
 layout(set = 1, binding = 4) uniform sampler2D gAlb; layout(set = 1, binding = 5) uniform sampler2D gNrm; layout(set = 1, binding = 6) uniform sampler2D gEm;
 layout(set = 1, binding = 7) uniform sampler2D gDepth; layout(set = 1, binding = 8) uniform sampler2DArrayShadow tShadow; layout(set = 1, binding = 9) uniform sampler2DArray tShadowD;
 layout(set = 1, binding = 10) uniform samplerCube tEnv; layout(set = 1, binding = 11) uniform sampler2D tAO; layout(set = 1, binding = 12) uniform sampler2D tSSR;
-struct Light { vec4 posRange; vec4 color; vec4 dirCos; vec4 params; };   // params: x cos внутр., y тип (0 точечный, 1 прожектор), z затухание, w размер
+layout(set = 1, binding = 15) uniform sampler2DArrayShadow tPShadow;
+struct Light { vec4 posRange; vec4 color; vec4 dirCos; vec4 params; };   // color.w — смещение тени; params: x cos внутр., y тип (0 точечный, 1 прожектор), z затухание, w место в атласе теней (−1 — нет)
 layout(std430, set = 1, binding = 26) readonly buffer Lights { Light lights[]; };
+layout(std430, set = 1, binding = 27) readonly buffer Clusters { uint clu[]; };      // заголовки кластеров (смещение << 8 | число), затем индексы огней
+layout(std430, set = 1, binding = 24) readonly buffer PShadowM { mat4 psm[]; };      // матрицы граней атласа теней ламп
 
 const vec2 POISSON[16] = vec2[](vec2(-0.94201624, -0.39906216), vec2(0.94558609, -0.76890725), vec2(-0.094184101, -0.92938870), vec2(0.34495938, 0.29387760),
   vec2(-0.91588581, 0.45771432), vec2(-0.81544232, -0.87912464), vec2(-0.38277543, 0.27676845), vec2(0.97484398, 0.75648379), vec2(0.44323325, -0.97511554),
@@ -38,6 +42,72 @@ float shadowAt(vec3 P, vec3 N, float vd, vec2 px) {
   float sh = acc / 16.0;
   if (ci == 3) sh = mix(sh, 1.0, smoothstep(uSplits.w * 0.85, uSplits.w, vd));
   return sh;
+}
+// одна выборка тени солнца (для лучей в тумане)
+float shadowFast(vec3 P, float vd) {
+  int ci = vd < uSplits.x ? 0 : vd < uSplits.y ? 1 : vd < uSplits.z ? 2 : vd < uSplits.w ? 3 : 4;
+  if (ci > 3) return 1.0;
+  vec4 s = uShadow[ci] * vec4(P, 1.0); vec3 sc = s.xyz / s.w; sc.xy = sc.xy * 0.5 + 0.5;
+  if (any(lessThan(sc.xy, vec2(0.0))) || any(greaterThan(sc.xy, vec2(1.0)))) return 1.0;
+  return texture(tShadow, vec4(sc.xy, float(ci), sc.z));
+}
+// контактные тени: короткий луч к солнцу по буферу глубины — мелкие детали, которые карта теней не различает
+float contactShadow(vec3 P, vec3 N, vec3 L, float vd, vec2 px) {
+  bool ortho = uJitter.w > 0.5;
+  float len = clamp(vd * 0.05, 0.08, 1.2); const int S = 10;
+  float j = ign(px + float(int(uJitter.z) % 8) * 13.7);
+  vec3 o = P + N * (0.004 + vd * 0.0015);
+  for (int i = 0; i < S; i++) {
+    float t = (float(i) + j) / float(S); t = t * t * len;
+    vec3 q = o + L * t; vec4 c = uViewProj * vec4(q, 1.0); vec2 uv = c.xy / c.w * 0.5 + 0.5;
+    if (any(lessThan(uv, vec2(0))) || any(greaterThan(uv, vec2(1)))) break;
+    float sd = texture(gDepth, uv).r; if (sd <= 0.0) continue;
+    float diff = (ortho ? viewDepth(q) : c.w) - linDepth(sd);
+    float th = 0.04 + vd * 0.012;
+    if (diff > 0.01 + vd * 0.0008 && diff < th) return mix(0.0, 1.0, smoothstep(0.6, 1.0, t / len));
+  }
+  return 1.0;
+}
+// тень лампы из атласа: грань кубической карты по главной оси (прожектор — одна грань)
+float pointShadow(Light Lt, vec3 P, vec3 N, vec3 l, float d, vec2 px) {
+  vec3 v = P - Lt.posRange.xyz; vec3 av = abs(v); int face = 0;
+  if (Lt.params.y < 0.5) face = (av.x >= av.y && av.x >= av.z) ? (v.x > 0.0 ? 0 : 1) : (av.y >= av.z ? (v.y > 0.0 ? 2 : 3) : (v.z > 0.0 ? 4 : 5));
+  int layer = int(Lt.params.w + 0.5) * 6 + face;
+  float tw = 2.0 * d * uPShadow.x;   // размер текселя в мире на этом расстоянии (~90°)
+  float nl = saturate(dot(N, l));
+  vec3 Pb = P + N * tw * (1.0 + 2.0 * (1.0 - nl)) * Lt.color.w + l * tw * 0.6 * Lt.color.w;
+  vec4 s = psm[layer] * vec4(Pb, 1.0); vec3 sc = s.xyz / s.w; sc.xy = sc.xy * 0.5 + 0.5;
+  if (any(lessThan(sc.xy, vec2(0.0))) || any(greaterThan(sc.xy, vec2(1.0))) || sc.z > 1.0) return 1.0;
+  float ang = ign(px + 3.1) * 6.2831; mat2 rot = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
+  float rad = 1.6 * uPShadow.x, acc = 0.0;
+  for (int i = 0; i < 8; i++) acc += texture(tPShadow, vec4(clamp(sc.xy + rot * POISSON[i * 2] * rad, 0.0, 1.0), float(layer), sc.z));
+  return acc / 8.0;
+}
+// лучи света в тумане: марш от камеры, на каждом шаге — тень солнца, рассеяние по Хеньи — Гринстейну
+vec4 volumetric(vec3 cam, vec3 rd, float dist, vec2 px) {
+  float L = min(dist, uVol.z); const int S = 20; float dt = L / float(S);
+  float j = ign(px + float(int(uJitter.z) % 16) * 5.77);
+  vec3 fwd = -vec3(uInvView[2]); float rdf = dot(rd, fwd);
+  float g = uVol.y, mu = dot(rd, uSunDir.xyz);
+  float phase = (1.0 - g * g) / (4.0 * PI * pow(max(1.0 + g * g - 2.0 * g * mu, 1e-4), 1.5));
+  float acc = 0.0, T = 1.0; bool sh = uSunDir.w > 0.5;
+  for (int i = 0; i < S; i++) {
+    float t = (float(i) + j) * dt; vec3 p = cam + rd * t;
+    float dens = uVol.x; if (uFog.y > 0.0) dens *= exp(-uFog.y * max(p.y - uFog.z, 0.0));
+    float vis = sh ? shadowFast(p, t * rdf) : 1.0;
+    acc += T * dens * vis * dt; T *= exp(-dens * dt);
+  }
+  vec3 amb = uSkyHor.rgb * uSkyHor.w * 0.08;
+  return vec4((uSunCol.w > 0.5 ? uSunCol.rgb * phase * acc : vec3(0)) * uVol.w + amb * (1.0 - T) * uVol.w, T);
+}
+// AO из половинного разрешения: 4 соседа с весами по глубине (края объектов не размываются)
+float aoAt(vec2 uv, float vd) {
+  if (uFx.w < 0.5) return texture(tAO, uv).r;
+  vec2 sz = vec2(textureSize(tAO, 0)); vec2 f = fract(uv * sz - 0.5);
+  vec4 a = textureGather(tAO, uv, 0), z = textureGather(tAO, uv, 1);
+  vec4 w = vec4((1.0 - f.x) * f.y, f.x * f.y, f.x * (1.0 - f.y), (1.0 - f.x) * (1.0 - f.y)) + 1e-3;
+  w *= exp(-abs(z - vd) / (0.03 * vd + 0.03));
+  float sw = dot(w, vec4(1)); return sw > 1e-4 ? dot(a, w) / sw : dot(a, vec4(0.25));
 }
 float D_GGX(float nh, float a) { float a2 = a * a; float d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
 float V_SmithJ(float nv, float nl, float a) { float a2 = a * a; float gv = nl * sqrt(nv * nv * (1.0 - a2) + a2), gl = nv * sqrt(nl * nl * (1.0 - a2) + a2); return 0.5 / max(gv + gl, 1e-5); }
@@ -74,16 +144,17 @@ void main() {
     vec3 rd = viewRay(vUV);
     vec3 c = skyColor(rd, true);
     if (uFogCol.w > 0.5) c = mix(c, applyFog(c, cam + rd * 3000.0, cam), 1.0 - smoothstep(-0.02, 0.32, rd.y));   // туман у горизонта, зенит чистый
+    if (uVol.w > 0.0) { vec4 vl = volumetric(cam, rd, uVol.z, px); c = c * vl.a + vl.rgb; }
     oCol = vec4(c, 1.0); return;
   }
-  vec3 P = worldFromDepth(vUV, dz); vec3 V = uJitter.w > 0.5 ? -viewRay(vUV) : normalize(cam - P); float vd = viewDepth(P);
+  vec3 P = worldFromDepth(vUV, dz); vec3 V = uJitter.w > 0.5 ? -viewRay(vUV) : normalize(cam - P); float vd = linDepth(dz);
   vec4 A = texture(gAlb, vUV), Nn = texture(gNrm, vUV), E = texture(gEm, vUV);
   if (E.a > 0.5) { oCol = vec4(E.rgb, 1.0); return; }   // без освещения
   vec3 alb = A.rgb; float matAO = A.a; vec3 N = decodeN(Nn.xy); float rough = Nn.z, metal = Nn.w;
   if (dbg == 1) { oCol = vec4(alb, 1); return; }
   if (dbg == 2) { oCol = vec4(N * 0.5 + 0.5, 1); return; }
   { float nvR = dot(N, V); if (nvR < 0.05) N = normalize(N + V * (0.05 - nvR)); }
-  float ao = (uSSAO.w > 0.5 ? texture(tAO, vUV).r : 1.0);
+  float ao = (uSSAO.w > 0.5 ? aoAt(vUV, vd) : 1.0);
   float a = max(rough * rough, 0.002);
   vec3 f0 = mix(vec3(0.04), alb, metal); vec3 diffC = alb * (1.0 - metal);
   if (dbg == 3) { diffC = vec3(0.6); f0 = vec3(0.04); }
@@ -93,17 +164,21 @@ void main() {
   if (uSunCol.w > 0.5) {
     float sh = 1.0;
     if (uSunDir.w > 0.5 && dot(N, uSunDir.xyz) > 0.0) sh = shadowAt(P, N, vd, px);
+    if (uFx.x > 0.5 && sh > 0.02 && dot(N, uSunDir.xyz) > 0.0) sh *= contactShadow(P, N, uSunDir.xyz, vd, px);
     col += shade(N, V, uSunDir.xyz, diffC, f0, a, rough, uSunCol.rgb) * sh;
   }
-  // огни
-  int nL = int(uMisc.z + 0.5);
-  for (int i = 0; i < nL; i++) {
-    Light Lt = lights[i]; vec3 dl = Lt.posRange.xyz - P; float d2 = dot(dl, dl); float r = Lt.posRange.w; if (d2 > r * r) continue;
+  // огни своего кластера
+  int tX = int(uCluster.x), tY = int(uCluster.y);
+  int cx = min(int(px.x) / 32, tX - 1), cy = min(int(px.y) / 32, tY - 1), cs = clamp(int(log2(max(vd, 1e-4)) * uCluster.z + uCluster.w), 0, 15);
+  uint hdr = clu[(cs * tY + cy) * tX + cx]; uint off = hdr >> 8u, cnt = hdr & 255u;
+  for (uint k = 0u; k < cnt; k++) {
+    Light Lt = lights[clu[off + k]]; vec3 dl = Lt.posRange.xyz - P; float d2 = dot(dl, dl); float r = Lt.posRange.w; if (d2 > r * r) continue;
     float d = sqrt(d2); vec3 l = dl / max(d, 1e-4);
     float att = pow(max(1.0 - d / r, 0.0), Lt.params.z) / max(d2, 0.0001) * 1.0;   // как Godot: (1 - d/r)^k / d²
     att = min(att, 1e4);
     if (Lt.params.y > 0.5) { float cs = dot(-l, Lt.dirCos.xyz); float sp = smoothstep(Lt.dirCos.w, Lt.params.x, cs); att *= sp; }
     if (att <= 0.0) continue;
+    if (Lt.params.w > -0.5 && dot(N, l) > 0.0) att *= pointShadow(Lt, P, N, l, d, px);
     col += shade(N, V, l, diffC, f0, a, rough, Lt.color.rgb * att);
   }
   // окружение
@@ -122,5 +197,6 @@ void main() {
   col += E.rgb;
   if (dbg == 4) { oCol = vec4(vec3(ao * matAO), 1); return; }
   col = applyFog(col, P, cam);
+  if (uVol.w > 0.0) { vec3 d = P - cam; float L = length(d); vec4 vl = volumetric(cam, d / max(L, 1e-4), L, px); col = col * vl.a + vl.rgb; }
   oCol = vec4(col, 1.0);
 }

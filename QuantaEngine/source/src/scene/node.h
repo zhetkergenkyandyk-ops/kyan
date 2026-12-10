@@ -6,6 +6,8 @@
 #include <map>
 #include <memory>
 #include <functional>
+#include <string_view>
+#include <unordered_map>
 
 struct Var {
   enum T : uint8_t { NIL, BOOL, INT, FLOAT, VEC2, VEC3, COLOR, STRING } t = NIL;
@@ -45,14 +47,18 @@ struct ClassDef {
   std::vector<PropDef> props;          // только свои
   std::vector<std::string> signals;    // свои сигналы: «pressed», «timeout(arg)»
   bool spatial = false, creatable = true;
+  // быстрый доступ (строится при первом обращении): все свойства вместе с базовыми и цепочка предков
+  mutable std::unordered_map<std::string_view, const PropDef*> flatProps; mutable std::vector<const ClassDef*> chain; mutable bool flat = false;
+  const PropDef* findProp(std::string_view k) const;
+  bool isA(std::string_view base) const;
 };
 namespace classdb {
 void init();
-const ClassDef* get(const std::string& name);
-bool isA(const std::string& cls, const std::string& base);
+const ClassDef* get(std::string_view name);
+bool isA(std::string_view cls, std::string_view base);
 std::vector<const ClassDef*> all();
 std::vector<const PropDef*> props(const std::string& cls);   // от производного к базовому
-const PropDef* prop(const std::string& cls, const std::string& name);
+const PropDef* prop(std::string_view cls, std::string_view name);
 std::vector<std::string> enumItems(const PropDef& p);
 std::vector<std::string> enumAliases(const PropDef& p);   // имена для скриптов («BoxMesh»), "" — нет
 std::vector<std::string> signals(const std::string& cls);    // все, включая базовые
@@ -60,10 +66,11 @@ std::vector<std::string> signals(const std::string& cls);    // все, вклю
 
 struct Node {
   uint64_t id = 0;
+  mutable const ClassDef* cdef = nullptr; mutable std::string cdefType;   // кэш класса
   std::string name, type;
   Node* parent = nullptr;
   std::vector<std::unique_ptr<Node>> children;
-  std::map<std::string, Var> p;               // значения свойств (по умолчанию — из ClassDef)
+  std::map<std::string, Var, std::less<>> p;  // значения свойств (по умолчанию — из ClassDef)
   std::string script;                          // путь res://…lua
   std::map<std::string, Var> scriptVars;       // значения экспортированных переменных скрипта
   std::vector<std::string> groups;
@@ -75,16 +82,21 @@ struct Node {
   // время выполнения
   int luaEnv = -1; bool ready = false, freed = false, inTree = false;
   mat4 prevGlobal; bool hasPrev = false; void* rt = nullptr;   // rt — данные физики/таймера
+  // версии свойств: ver — любое изменение, tver — положение/поворот/масштаб (по ним рендер кэширует материал, сетку и матрицы)
+  uint32_t ver = 1, tver = 1;
+  mutable std::shared_ptr<void> rcache;        // кэш рендера (заполняет world)
+  void touch() { ver++; tver++; }              // после прямой правки p или type
 
-  const Var& get(const std::string& k) const;
+  const ClassDef* cls() const;                 // описание класса (кэшируется по type)
+  const Var& get(std::string_view k) const;
   void set(const std::string& k, const Var& v);
-  float f(const std::string& k) const { return (float)get(k).num(); }
-  int i(const std::string& k) const { return (int)get(k).num(); }
-  bool b(const std::string& k) const { return get(k).truthy(); }
-  vec3 v3(const std::string& k) const { return get(k).v3(); }
-  vec4 c(const std::string& k) const { return get(k).v; }
-  const std::string& s(const std::string& k) const { return get(k).s; }
-  bool is(const std::string& cls) const { return classdb::isA(type, cls); }
+  float f(std::string_view k) const { return (float)get(k).num(); }
+  int i(std::string_view k) const { return (int)get(k).num(); }
+  bool b(std::string_view k) const { return get(k).truthy(); }
+  vec3 v3(std::string_view k) const { return get(k).v3(); }
+  vec4 c(std::string_view k) const { return get(k).v; }
+  const std::string& s(std::string_view k) const { return get(k).s; }
+  bool is(std::string_view cls) const;
   bool spatial() const { return is("Node3D"); }
   mat4 local() const;
   mat4 global() const;

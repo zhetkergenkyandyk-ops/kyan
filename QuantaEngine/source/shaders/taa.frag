@@ -7,12 +7,24 @@ layout(set = 1, binding = 0) uniform sampler2D tCur; layout(set = 1, binding = 1
 vec3 toY(vec3 c) { return vec3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b, -0.25 * c.r + 0.5 * c.g - 0.25 * c.b); }
 vec3 fromY(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
 vec3 tm(vec3 c) { return c / (1.0 + luma(c)); } vec3 itm(vec3 c) { return c / max(1.0 - luma(c), 1e-4); }
+// история — бикубически (Катмулл — Ром, 5 выборок): картинка не «мылится» от кадра к кадру
+vec3 histCR(vec2 uv) {
+  vec2 sz = uRes.xy; vec2 sp = uv * sz; vec2 tc = floor(sp - 0.5) + 0.5; vec2 f = sp - tc;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 w12 = w1 + w2; vec2 t0 = (tc - 1.0) / sz, t3 = (tc + 2.0) / sz, t12 = (tc + w2 / w12) / sz;
+  vec3 r = texture(tHist, vec2(t12.x, t0.y)).rgb * (w12.x * w0.y) + texture(tHist, vec2(t0.x, t12.y)).rgb * (w0.x * w12.y) + texture(tHist, t12).rgb * (w12.x * w12.y)
+         + texture(tHist, vec2(t3.x, t12.y)).rgb * (w3.x * w12.y) + texture(tHist, vec2(t12.x, t3.y)).rgb * (w12.x * w3.y);
+  float ws = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+  return max(r / ws, 0.0);
+}
 void main() {
   vec2 ts = uRes.zw; vec3 cur = tm(max(texture(tCur, vUV).rgb, 0.0));
   if (uReset == 1) { oCol = vec4(itm(cur), 1); return; }
   // ближайшая по глубине скорость в окрестности 3×3 (края объектов)
   float best = -1.0; vec2 bv = vec2(0); float dz0 = 0.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y) * ts; float d = texture(gDepth, vUV + o).r; if (d > best) { best = d; bv = texture(gVel, vUV + o).xy; } }
+  const vec2 X5[5] = vec2[](vec2(0), vec2(-1, -1), vec2(1, -1), vec2(-1, 1), vec2(1, 1));   // центр и диагонали — как полный 3×3 для краёв, но вдвое дешевле
+  vec2 bo = vec2(0); for (int k = 0; k < 5; k++) { float d = texture(gDepth, vUV + X5[k] * ts).r; if (d > best) { best = d; bo = X5[k] * ts; } }
+  bv = texture(gVel, vUV + bo).xy;
   vec2 prevUV;
   if (best <= 0.0) {   // небо
     vec3 rd = viewRay(vUV); vec4 pc = uPrevViewProj * vec4(uCamPos.xyz + rd * 1e5, 1.0);
@@ -21,7 +33,7 @@ void main() {
   vec3 m1 = vec3(0), m2 = vec3(0);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c = toY(tm(max(texture(tCur, vUV + vec2(x, y) * ts).rgb, 0.0))); m1 += c; m2 += c * c; }
   m1 /= 9.0; m2 /= 9.0; vec3 sd = sqrt(max(m2 - m1 * m1, 0.0)); float g = 1.1;
-  vec3 h = toY(tm(max(texture(tHist, prevUV).rgb, 0.0)));
+  vec3 h = toY(tm(histCR(prevUV)));
   vec3 lo = m1 - sd * g, hi = m1 + sd * g; vec3 cen = (lo + hi) * 0.5, ext = (hi - lo) * 0.5 + 1e-5; vec3 v = h - cen; vec3 r = abs(v / ext); float mx = max(r.x, max(r.y, r.z));
   if (mx > 1.0) h = cen + v / mx;
   float wgt = 0.9;

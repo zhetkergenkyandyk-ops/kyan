@@ -22,6 +22,10 @@ layout(std140, set = 0, binding = 0) uniform Frame {
   vec4 uSSR;         // x включено, y шагов, z толщина, w затухание к краю
   vec4 uMisc;        // x энергия окружающего, y энергия отражений, z число огней, w режим отладки
   vec4 uClear;       // rgb — цвет фона (режим «цвет»), w — 1: редактор
+  vec4 uCluster;     // кластеры света: x плиток по X, y по Y, z/w — срез глубины = log2(глубина)·z + w
+  vec4 uVol;         // лучи в тумане: x плотность, y анизотропия, z длина (м), w сила (0 — выключены)
+  vec4 uFx;          // x контактные тени, y хром. аберрация, z зерно, w — AO в половинном разрешении
+  vec4 uPShadow;     // тени ламп: x 1/разрешение, y число мест
 };
 layout(set = 0, binding = 1) uniform sampler2D gTex[];
 #define TEX(i) gTex[nonuniformEXT(i)]
@@ -40,6 +44,8 @@ float ign(vec2 px) { return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.
 vec3 worldFromDepth(vec2 uv, float d) { vec4 p = uInvViewProj * vec4(uv * 2.0 - 1.0, d, 1.0); return p.xyz / p.w; }
 // расстояние вдоль оси взгляда (перспектива и орто)
 float viewDepth(vec3 P) { return -(uView * vec4(P, 1.0)).z; }
+// то же прямо из буфера глубины (без обратной матрицы): работает и для перспективы, и для орто
+float linDepth(float d) { return (uProj[3][2] - d * uProj[3][3]) / (uProj[2][2] - d * uProj[2][3]); }
 // направление луча камеры через пиксель
 vec3 viewRay(vec2 uv) {
   if (uJitter.w > 0.5) return -vec3(uInvView[2]);

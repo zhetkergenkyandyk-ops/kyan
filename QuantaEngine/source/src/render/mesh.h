@@ -24,7 +24,7 @@ MeshData torus(float inner, float outer, int rings, int ringSeg);
 GpuMesh* get(const std::string& key, const std::function<MeshData()>& gen);
 GpuMesh* upload(const MeshData& d);   // без кэша (владелец — вызывающий; удалить через release)
 void release(GpuMesh* m);
-void collect();                        // выгрузить давно не нужные
+int collect();                         // выгрузить давно не нужные (возвращает, сколько выгружено)
 uint64_t frameNo();
 void nextFrame();
 }

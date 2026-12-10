@@ -57,9 +57,10 @@ Var Var::parse(const std::string& in) {
 }
 
 // ---------------- база классов ----------------
+static void buildFlat(const ClassDef* cd);
 namespace classdb {
 static std::vector<std::unique_ptr<ClassDef>> s_classes;
-static std::map<std::string, ClassDef*> s_by;
+static std::map<std::string, ClassDef*, std::less<>> s_by;
 static ClassDef& def(const char* name, const char* parent, const char* icon, const char* desc, bool spatial, bool creatable = true) {
   auto c = std::make_unique<ClassDef>(); c->name = name; c->parent = parent; c->icon = icon; c->desc = desc; c->spatial = spatial; c->creatable = creatable;
   ClassDef* r = c.get(); s_by[name] = r; s_classes.push_back(std::move(c)); return *r;
@@ -135,10 +136,14 @@ void init() {
     F(c, "directional_shadow_max_distance", "Макс. дальность теней", 100, 1, 8192, .1f, "Тени");
     B(c, "shadow_soft", "Мягкие тени (PCSS)", true, "Тени"); }
   { auto& c = def("OmniLight3D", "Light3D", "OmniLight3D", "Точечный свет, как лампочка: светит во все стороны.", true);
-    F(c, "omni_range", "Дальность", 5, 0, 4096, .01f, "Точечный"); F(c, "omni_attenuation", "Затухание", 1, 0, 16, .01f, "Точечный"); }
+    F(c, "omni_range", "Дальность", 5, 0, 4096, .01f, "Точечный"); F(c, "omni_attenuation", "Затухание", 1, 0, 16, .01f, "Точечный");
+    B(c, "shadow_enabled", "Включены", false, "Тени").tip = "Тени от лампы (до 4 ламп с тенями одновременно — ближайшие к камере)";
+    F(c, "shadow_bias", "Смещение", 1, 0, 10, .01f, "Тени"); }
   { auto& c = def("SpotLight3D", "Light3D", "SpotLight3D", "Прожектор: конус света вдоль оси −Z объекта.", true);
     F(c, "spot_range", "Дальность", 5, 0, 4096, .01f, "Прожектор"); F(c, "spot_attenuation", "Затухание", 1, 0, 16, .01f, "Прожектор");
-    F(c, "spot_angle", "Угол", 45, 0, 90, .1f, "Прожектор").hint = "°"; F(c, "spot_angle_attenuation", "Затухание угла", 1, 0, 1, .01f, "Прожектор"); }
+    F(c, "spot_angle", "Угол", 45, 0, 90, .1f, "Прожектор").hint = "°"; F(c, "spot_angle_attenuation", "Затухание угла", 1, 0, 1, .01f, "Прожектор");
+    B(c, "shadow_enabled", "Включены", false, "Тени").tip = "Тени от прожектора (до 4 ламп с тенями одновременно — ближайшие к камере)";
+    F(c, "shadow_bias", "Смещение", 1, 0, 10, .01f, "Тени"); }
   { auto& c = def("WorldEnvironment", "Node", "WorldEnvironment", "Окружение сцены: небо, окружающий свет, туман, тонмаппинг, SSAO, SSR, свечение.", false);
     E(c, "background_mode", "Режим", "Цвет очистки,Свой цвет,Небо", 2, "Фон");
     C(c, "background_color", "Цвет", {.3f, .3f, .3f, 1}, "Фон").visible = [](const Node& n) { return n.i("background_mode") == 1; };
@@ -173,7 +178,17 @@ void init() {
     B(c, "adjustment_enabled", "Включена", false, "Коррекция");
     F(c, "adjustment_brightness", "Яркость", 1, 0, 8, .01f, "Коррекция"); F(c, "adjustment_contrast", "Контраст", 1, 0, 8, .01f, "Коррекция");
     F(c, "adjustment_saturation", "Насыщенность", 1, 0, 8, .01f, "Коррекция");
-    F(c, "vignette", "Виньетка", 0, 0, 1, .01f, "Коррекция"); }
+    F(c, "vignette", "Виньетка", 0, 0, 1, .01f, "Коррекция");
+    auto vol = [](const Node& n) { return n.b("volumetric_fog_enabled"); };
+    B(c, "volumetric_fog_enabled", "Включены", false, "Лучи света").tip = "Объёмный туман: солнечные лучи видны в воздухе, тени объектов прорезают их";
+    F(c, "volumetric_fog_density", "Плотность", .03f, 0, 1, .001f, "Лучи света").visible = vol;
+    F(c, "volumetric_fog_anisotropy", "Направленность", .6f, -.9f, .9f, .01f, "Лучи света").visible = vol;
+    F(c, "volumetric_fog_length", "Дальность", 64, 1, 1000, .1f, "Лучи света").visible = vol;
+    F(c, "volumetric_fog_intensity", "Яркость", 1, 0, 16, .01f, "Лучи света").visible = vol;
+    B(c, "contact_shadows", "Контактные тени", true, "Качество").tip = "Мелкие тени у основания объектов и в щелях (по буферу глубины)";
+    F(c, "sharpen", "Резкость", .25f, 0, 1, .01f, "Качество");
+    F(c, "chromatic_aberration", "Хроматическая аберрация", 0, 0, 4, .01f, "Эффекты камеры");
+    F(c, "film_grain", "Зерно плёнки", 0, 0, 2, .01f, "Эффекты камеры"); }
   { auto& c = def("Marker3D", "Node3D", "Marker3D", "Метка в 3D: удобна для точек появления, целей, путей.", true); (void)c; }
   { auto& c = def("Timer", "Node", "Timer", "Таймер: отсчитывает время и посылает сигнал timeout.", false);
     F(c, "wait_time", "Время ожидания", 1, .001f, 1e6f, .01f).hint = "с"; B(c, "one_shot", "Однократно", false); B(c, "autostart", "Автозапуск", false); c.signals = {"timeout"}; }
@@ -247,14 +262,15 @@ void init() {
     {"Control", "Интерфейс"}, {"Label", "Надпись"}, {"Button", "Кнопка"}, {"ColorRect", "Цветная плашка"}, {"ProgressBar", "Полоса прогресса"},
     {"TextureRect", "Картинка"}, {"AudioStreamPlayer", "Звук"}, {"AudioStreamPlayer3D", "3D-звук"}, {"CPUParticles3D", "Частицы"}, {"RayCast3D", "Луч"}};
   for (auto& c : s_classes) { c->title = c->name; for (auto& t : kTitles) if (c->name == t[0]) c->title = t[1]; }
+  for (auto& c : s_classes) ::buildFlat(c.get());
 }
-const ClassDef* get(const std::string& n) { init(); auto it = s_by.find(n); return it == s_by.end() ? nullptr : it->second; }
-bool isA(const std::string& cls, const std::string& base) { for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) if (c->name == base) return true; return false; }
+const ClassDef* get(std::string_view n) { init(); auto it = s_by.find(n); return it == s_by.end() ? nullptr : it->second; }
+bool isA(std::string_view cls, std::string_view base) { const ClassDef* c = get(cls); return c && c->isA(base); }
 std::vector<const ClassDef*> all() { init(); std::vector<const ClassDef*> r; for (auto& c : s_classes) r.push_back(c.get()); return r; }
 std::vector<const PropDef*> props(const std::string& cls) {
   std::vector<const PropDef*> r; for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) for (auto& p : c->props) r.push_back(&p); return r;
 }
-const PropDef* prop(const std::string& cls, const std::string& name) { for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) for (auto& p : c->props) if (p.name == name) return &p; return nullptr; }
+const PropDef* prop(std::string_view cls, std::string_view name) { const ClassDef* c = get(cls); return c ? c->findProp(name) : nullptr; }
 std::vector<std::string> signals(const std::string& cls) { std::vector<std::string> r; for (const ClassDef* c = get(cls); c; c = c->parent.empty() ? nullptr : get(c->parent)) for (auto& s : c->signals) r.push_back(s); return r; }
 // пункт подсказки: «Название» или «Название=ИмяДляСкриптов» (скрипты принимают оба написания)
 std::vector<std::string> enumItems(const PropDef& p) { std::vector<std::string> r; std::stringstream ss(p.hint); std::string t; while (std::getline(ss, t, ',')) r.push_back(t.substr(0, t.find('='))); return r; }
@@ -262,17 +278,30 @@ std::vector<std::string> enumAliases(const PropDef& p) { std::vector<std::string
   while (std::getline(ss, t, ',')) { size_t e = t.find('='); r.push_back(e == std::string::npos ? std::string() : t.substr(e + 1)); } return r; }
 }
 
+static void buildFlat(const ClassDef* cd) {
+  if (cd->flat) return;
+  for (const ClassDef* c = cd; c; c = c->parent.empty() ? nullptr : classdb::get(c->parent)) {
+    cd->chain.push_back(c); for (auto& p : c->props) cd->flatProps.emplace(std::string_view(p.name), &p);   // производный класс — первым (его свойство важнее)
+  }
+  cd->flat = true;
+}
+const PropDef* ClassDef::findProp(std::string_view k) const { buildFlat(this); auto it = flatProps.find(k); return it == flatProps.end() ? nullptr : it->second; }
+bool ClassDef::isA(std::string_view base) const { buildFlat(this); for (const ClassDef* c : chain) if (c->name == base) return true; return false; }
+
 // ---------------- объекты ----------------
 static std::atomic<uint64_t> s_nextId{1};
 uint64_t newNodeId() { return s_nextId++; }
 static const Var s_nil;
-const Var& Node::get(const std::string& k) const {
+const ClassDef* Node::cls() const { if (!cdef || cdefType != type) { cdef = classdb::get(type); cdefType = type; } return cdef; }
+bool Node::is(std::string_view c) const { const ClassDef* d = cls(); return d && d->isA(c); }
+const Var& Node::get(std::string_view k) const {
   auto it = p.find(k); if (it != p.end()) return it->second;
-  if (const PropDef* d = classdb::prop(type, k)) return d->def;
+  if (const ClassDef* cd = cls()) if (const PropDef* d = cd->findProp(k)) return d->def;
   return s_nil;
 }
 void Node::set(const std::string& k, const Var& v) {
-  const PropDef* d = classdb::prop(type, k);
+  if (k == "position" || k == "rotation" || k == "scale") tver++; else ver++;
+  const ClassDef* cd = cls(); const PropDef* d = cd ? cd->findProp(k) : nullptr;
   if (!d) { p[k] = v; return; }
   Var x = v;   // приведение к типу свойства
   switch (d->type) {

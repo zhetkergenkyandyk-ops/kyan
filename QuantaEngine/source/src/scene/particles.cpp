@@ -63,7 +63,7 @@ void draws(Node* n, const mat4& G, world::Frame& F) {
     mat4 M; M.m[0] = M.m[5] = M.m[10] = sc; M.m[12] = p.pos.x; M.m[13] = p.pos.y; M.m[14] = p.pos.z; d.M = M;
     mat4 PM = M; vec3 pp = p.pos - p.vel * (1 / 60.f); PM.m[12] = pp.x; PM.m[13] = pp.y; PM.m[14] = pp.z; d.prevM = PM;
     d.mat.albedo = {lin(c.x), lin(c.y), lin(c.z), 1}; d.mat.rough = .6f; d.mat.emission = vec3(lin(c.x), lin(c.y), lin(c.z)) * en;
-    d.castShadow = sh; d.box = {p.pos - vec3(sc), p.pos + vec3(sc)};
+    d.castShadow = sh; d.closed = true; d.box = {p.pos - vec3(sc), p.pos + vec3(sc)};
     F.draws.push_back(d); F.drawNodes.push_back(n);
   }
 }

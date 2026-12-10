@@ -127,6 +127,9 @@ void freeTex(uint32_t idx) { if (idx == 0 || idx >= s_nTex) return; setTex(idx, 
 struct Frame { VkCommandPool pool; VkCommandBuffer cmd, xfer; VkFence fence; VkSemaphore acq; bool xferUsed; Buffer stage, scratch; VkDeviceSize stageUsed, scratchUsed; };
 static Frame s_f[FRAMES]; static int s_cur = 0; static uint32_t s_img = 0; static std::vector<VkSemaphore> s_done; static bool s_recording = false;
 static VkCommandPool s_immPool; static VkCommandBuffer s_imm; static VkFence s_immFence;
+// таймер GPU: метки времени на кадр (0 — начало, далее — после каждого прохода), читаются, когда кадр в этом слоте завершён
+static const int MAXMARKS = 48; static VkQueryPool s_qp = VK_NULL_HANDLE; static bool s_tsOk = false;
+static int s_nMarks[FRAMES] = {}; static const char* s_markNames[FRAMES][MAXMARKS]; static float s_gpuMs = 0; static std::vector<std::pair<const char*, float>> s_marks;
 static const VkDeviceSize STAGE = 96ull << 20, SCRATCH = 48ull << 20;
 int frame() { return s_cur; }
 VkCommandBuffer cmd() { return s_f[s_cur].cmd; }
@@ -418,6 +421,9 @@ bool init(GLFWwindow* win, bool vsync) {
   { VkCommandPoolCreateInfo pc{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO}; pc.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT; pc.queueFamilyIndex = qfam; vkCreateCommandPool(dev, &pc, nullptr, &s_immPool);
     VkCommandBufferAllocateInfo ca{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO}; ca.commandPool = s_immPool; ca.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ca.commandBufferCount = 1; vkAllocateCommandBuffers(dev, &ca, &s_imm);
     VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO}; vkCreateFence(dev, &fi, nullptr, &s_immFence); }
+  { uint32_t nq = 0; vkGetPhysicalDeviceQueueFamilyProperties(phys, &nq, nullptr); std::vector<VkQueueFamilyProperties> qf(nq); vkGetPhysicalDeviceQueueFamilyProperties(phys, &nq, qf.data());
+    s_tsOk = qfam < nq && qf[qfam].timestampValidBits > 0 && props.limits.timestampPeriod > 0;
+    if (s_tsOk) { VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO}; qi.queryType = VK_QUERY_TYPE_TIMESTAMP; qi.queryCount = FRAMES * MAXMARKS; s_tsOk = vkCreateQueryPool(dev, &qi, nullptr, &s_qp) == VK_SUCCESS; } }
   createSwapchain(); prepareSlot();
   // текстура 0 — белая
   { Image w1 = image(1, 1, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT); uint32_t px = 0xffffffffu; uploadImage(w1, &px, 4, false);
@@ -439,12 +445,22 @@ VkCommandBuffer beginFrame() {
   VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
   vkBeginCommandBuffer(F.cmd, &bi); s_recording = true;
   memoryBarrier(F.cmd);   // загрузки этого кадра (командный буфер переноса идёт первым)
+  if (s_tsOk) { vkCmdResetQueryPool(F.cmd, s_qp, s_cur * MAXMARKS, MAXMARKS); vkCmdWriteTimestamp2(F.cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, s_qp, s_cur * MAXMARKS); s_nMarks[s_cur] = 1; s_markNames[s_cur][0] = "start"; }
   bindFrameSlot(F.cmd, 0);
   return F.cmd;
 }
 static void prepareSlot() {
   Frame& F = s_f[s_cur];
   vkWaitForFences(dev, 1, &F.fence, VK_TRUE, UINT64_MAX);
+  if (s_tsOk && s_nMarks[s_cur] > 1) {
+    int n = s_nMarks[s_cur]; uint64_t ts[MAXMARKS];
+    if (vkGetQueryPoolResults(dev, s_qp, s_cur * MAXMARKS, n, sizeof(ts), ts, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+      double k = props.limits.timestampPeriod * 1e-6; s_marks.clear();
+      for (int i = 1; i < n; i++) s_marks.push_back({s_markNames[s_cur][i], (float)((double)(ts[i] - ts[i - 1]) * k)});
+      s_gpuMs = (float)((double)(ts[n - 1] - ts[0]) * k);
+    }
+    s_nMarks[s_cur] = 0;
+  }
   vkResetCommandBuffer(F.cmd, 0); vkResetCommandBuffer(F.xfer, 0); F.xferUsed = false; F.stageUsed = 0; F.scratchUsed = 0;
 }
 void endFrame(Image& fin) {
@@ -457,6 +473,7 @@ void endFrame(Image& fin) {
   bl.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}; bl.dstOffsets[1] = {(int)sc.w, (int)sc.h, 1};
   vkCmdBlitImage(c, fin.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, sc.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bl, VK_FILTER_LINEAR);
   barrierImg(c, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, 0, 1);
+  gpuMark(c, "вывод");
   vkEndCommandBuffer(c); s_recording = false;
   VkCommandBufferSubmitInfo cbs[2]{}; int ncb = 0;
   if (F.xferUsed) { vkEndCommandBuffer(F.xfer); cbs[ncb].sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO; cbs[ncb++].commandBuffer = F.xfer; }
@@ -626,5 +643,10 @@ bool readback(Image& im, std::vector<uint8_t>& rgba) {
   vkDestroyBuffer(dev, b.buf, nullptr); vkFreeMemory(dev, b.own, nullptr);
   return true;
 }
-float gpuMs() { return 0.f; }
+float gpuMs() { return s_gpuMs; }
+void gpuMark(VkCommandBuffer c, const char* name) {
+  if (!s_tsOk || c != s_f[s_cur].cmd || s_nMarks[s_cur] <= 0 || s_nMarks[s_cur] >= MAXMARKS) return;
+  int i = s_nMarks[s_cur]++; s_markNames[s_cur][i] = name; vkCmdWriteTimestamp2(c, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, s_qp, s_cur * MAXMARKS + i);
+}
+const std::vector<std::pair<const char*, float>>& gpuMarks() { return s_marks; }
 }

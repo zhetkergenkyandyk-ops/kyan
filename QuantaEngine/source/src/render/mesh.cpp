@@ -123,9 +123,11 @@ GpuMesh* get(const std::string& key, const std::function<MeshData()>& gen) {
   if (it != s_cache.end()) { it->second->lastUse = s_frame; return it->second.get(); }
   GpuMesh* g = upload(gen()); g->lastUse = s_frame; s_cache[key].reset(g); return g;
 }
-void collect() {
+int collect() {
+  int n = 0;
   for (auto it = s_cache.begin(); it != s_cache.end();) {
-    if (s_frame - it->second->lastUse > 600) { gpu::destroy(it->second->buf); it = s_cache.erase(it); } else ++it;
+    if (s_frame - it->second->lastUse > 600) { gpu::destroy(it->second->buf); it = s_cache.erase(it); n++; } else ++it;
   }
+  return n;
 }
 }

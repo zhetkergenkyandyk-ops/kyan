@@ -121,5 +121,7 @@ void buildTLAS(VkCommandBuffer c, AS& tlas, VkDeviceAddress instances, uint32_t 
 // ---- снимок ----
 bool readback(Image& im, std::vector<uint8_t>& rgba);   // RGBA8
 // ---- таймер GPU ----
-float gpuMs();
+float gpuMs();                                              // весь кадр (последний завершённый)
+void gpuMark(VkCommandBuffer c, const char* name);          // метка после прохода (имя — статическая строка)
+const std::vector<std::pair<const char*, float>>& gpuMarks();   // время каждого прохода (мс)
 }

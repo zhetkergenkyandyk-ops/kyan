@@ -2,7 +2,7 @@
 #include "common.glsl"
 layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
 layout(set = 1, binding = 0) uniform sampler2D tCol; layout(set = 1, binding = 1) uniform sampler2D tBloom; layout(set = 1, binding = 2) uniform sampler2D tExp;
-layout(push_constant) uniform PC { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen; float vignette; vec2 texel; } pc;
+layout(push_constant) uniform PC { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen; float vignette; vec2 texel; float chromatic, grain; } pc;
 vec3 agxContrast(vec3 x) { vec3 x2 = x * x, x4 = x2 * x2; return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; }
 vec3 agx(vec3 c) {
   const mat3 m = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
@@ -26,6 +26,10 @@ vec3 tonemap(vec3 c) {
 vec3 toSRGB(vec3 c) { c = saturate(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 void main() {
   vec3 c = texture(tCol, vUV).rgb;
+  if (pc.chromatic > 0.0) {   // хроматическая аберрация: красный и синий расходятся к краям кадра
+    vec2 dd = (vUV - 0.5) * pc.chromatic * 0.012;
+    c.r = texture(tCol, vUV + dd).r; c.b = texture(tCol, vUV - dd).b;
+  }
   if (pc.sharpen > 0.0) {   // лёгкая резкость после TAA
     vec3 a = texture(tCol, vUV + vec2(0, -pc.texel.y)).rgb, b = texture(tCol, vUV + vec2(-pc.texel.x, 0)).rgb, e = texture(tCol, vUV + vec2(pc.texel.x, 0)).rgb, f = texture(tCol, vUV + vec2(0, pc.texel.y)).rgb;
     vec3 mn = min(c, min(min(a, b), min(e, f))), mx = max(c, max(max(a, b), max(e, f)));
@@ -41,6 +45,10 @@ void main() {
   c *= pc.bright;
   c = mix(vec3(0.5), c, pc.contrast);
   c = mix(vec3(luma(c)), c, pc.satur);
+  if (pc.grain > 0.0) {   // зерно плёнки: сильнее в средних тонах, меняется каждый кадр
+    float n = hash12(gl_FragCoord.xy * 0.73 + fract(uCamPos.w * 7.31) * 517.0) + hash12(gl_FragCoord.yx * 1.31 + fract(uCamPos.w * 3.17) * 211.0) - 1.0;
+    float l = luma(c); c += c * n * pc.grain * 0.35 * (1.0 - smoothstep(0.6, 1.0, l)) + n * pc.grain * 0.015;
+  }
   if (pc.vignette > 0.0) { vec2 d = vUV - 0.5; c *= mix(1.0, smoothstep(0.95, 0.25, length(d * vec2(1.25, 1.0))), pc.vignette); }
   c = toSRGB(max(c, 0.0));
   c += (hash12(gl_FragCoord.xy + fract(uCamPos.w) * 731.0) - 0.5) / 255.0;   // против полос

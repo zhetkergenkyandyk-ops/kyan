@@ -14,11 +14,17 @@ struct Material {
   int flags = 0;                                     // 1 отсечение по альфе, 2 без освещения, 4 трипланар, 8 цвет вершин
   bool doubleSided = false;
 };
+struct MeshRef { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize vOff = 0, iOff = 0; uint32_t count = 0; };
 struct Draw {
   VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize vOff = 0, iOff = 0; uint32_t count = 0;
   mat4 M, prevM; vec4 tint{1, 1, 1, 1}; Material mat; bool castShadow = true; AABB box;   // box — в мире
+  bool closed = false;                 // замкнутая сетка: в тенях отсекаются задние грани
+  MeshRef lod[2]; int nLod = 0;        // упрощённые варианты (для дальних объектов)
 };
-struct Light { int type = 0; vec3 pos, dir{0, -1, 0}, color{1, 1, 1}; float energy = 1, range = 5, atten = 1, angle = 45, angleAtt = 1; };
+struct Light {
+  int type = 0; vec3 pos, dir{0, -1, 0}, color{1, 1, 1}; float energy = 1, range = 5, atten = 1, angle = 45, angleAtt = 1;
+  bool shadow = false; float shadowBias = 1; uint64_t id = 0;   // id — для стабильного места в атласе теней
+};
 struct Sun { bool on = false; vec3 dir{.4f, .8f, .3f}; vec3 color{1, 1, 1}; float energy = 1; bool shadows = true; float angular = .5f; float maxDist = 100; float bias = 1; bool pcss = true; };
 struct Env {
   int bg = 1;                      // 0 физическое небо, 1 процедурное, 2 цвет
@@ -31,6 +37,9 @@ struct Env {
   bool ssao = false; float ssaoRadius = 1, ssaoIntensity = 2, ssaoPower = 1.5f;
   bool ssr = false; int ssrSteps = 64; float ssrThickness = .5f, ssrFade = .15f;
   bool fog = false; vec3 fogColor{.518f, .553f, .608f}; float fogDensity = .01f, fogHeight = 0, fogHeightDensity = 0, fogSunScatter = 0;
+  bool volumetric = false; float volDensity = .03f, volAnisotropy = .6f, volLength = 64, volIntensity = 1;   // лучи света в тумане (по карте теней солнца)
+  bool contactShadows = true;                                                                                 // контактные тени солнца (по буферу глубины)
+  float chromatic = 0, grain = 0;                                                                             // хроматическая аберрация, зерно плёнки
   bool autoExposure = false;
   bool adjust = false; float bright = 1, contrast = 1, satur = 1;
   float sharpen = .25f, vignette = 0;
@@ -52,6 +61,6 @@ void resetHistory(View* v);
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
             const Sun& sun, const Env& env, float time, float dt, const Overlay& ov);
 mat4 projection(const Camera& cam, float aspect);   // без дрожания, Y перевёрнут (Vulkan)
-struct Stats { int draws = 0, tris = 0, shadowDraws = 0; };
+struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0; };   // draws — вызовы (после объединения), objects — объекты
 Stats lastStats();
 }

@@ -3,7 +3,6 @@
 #include "common.glsl"
 layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
 layout(set = 1, binding = 0) uniform sampler2D tPrev; layout(set = 1, binding = 5) uniform sampler2D gNrm; layout(set = 1, binding = 7) uniform sampler2D gDepth;
-vec3 proj(vec3 w) { vec4 c = uViewProj * vec4(w, 1.0); return vec3(c.xy / c.w * 0.5 + 0.5, c.z / c.w); }
 void main() {
   float dz = texture(gDepth, vUV).r; if (dz <= 0.0) { oCol = vec4(0); return; }
   vec4 nn = texture(gNrm, vUV); float rough = nn.z; if (rough > 0.75) { oCol = vec4(0); return; }
@@ -14,24 +13,27 @@ void main() {
   int steps = int(uSSR.y); float th = uSSR.z;
   float j = ign(gl_FragCoord.xy + float(int(uJitter.z) % 16) * 5.3);
   vec3 o = P + N * (0.02 + vd * 0.002);
-  // шаг растёт геометрически: близко — точно, далеко — быстро
-  float t = 0.0, dt = max(vd * 0.01, 0.04); vec3 hit = vec3(-1); float lastT = 0.0;
+  // шаг растёт геометрически: близко — точно, далеко — быстро.
+  // Точка луча в пространстве отсечения линейна по t, поэтому матрица умножается один раз, а не на каждом шаге.
+  vec4 c0 = uViewProj * vec4(o, 1.0), dc = uViewProj * vec4(R, 0.0);
+  float vd0 = viewDepth(o), dvd = -(uView * vec4(R, 0.0)).z;
+  float t = 0.0, dt = max(vd * 0.01, 0.04); float hitT = -1.0; float lastT = 0.0;
   for (int i = 0; i < steps; i++) {
     t += dt * (1.0 + j * 0.5); dt *= 1.12; if (t > maxD) break;
-    vec3 w = o + R * t; vec3 s = proj(w);
+    vec4 cc = c0 + dc * t; if (cc.w <= 0.0) break; vec3 s = vec3(cc.xy / cc.w * 0.5 + 0.5, cc.z / cc.w);
     if (any(lessThan(s.xy, vec2(0))) || any(greaterThan(s.xy, vec2(1))) || s.z <= 0.0) break;
     float sd = texture(gDepth, s.xy).r; if (sd <= 0.0) { lastT = t; continue; }
-    float sceneVD = viewDepth(worldFromDepth(s.xy, sd)), rayVD = viewDepth(w);
-    float diff = rayVD - sceneVD;
+    float diff = (vd0 + dvd * t) - linDepth(sd);
     if (diff > 0.0 && diff < th + t * 0.03) {
       // уточнение делением пополам
       float a0 = lastT, a1 = t;
-      for (int k = 0; k < 5; k++) { float m = (a0 + a1) * 0.5; vec3 wm = o + R * m; vec3 sm = proj(wm); float sdm = texture(gDepth, sm.xy).r;
-        float dm = viewDepth(wm) - (sdm <= 0.0 ? 1e9 : viewDepth(worldFromDepth(sm.xy, sdm))); if (dm > 0.0) a1 = m; else a0 = m; }
-      hit = o + R * a1; break;
+      for (int k = 0; k < 5; k++) { float m = (a0 + a1) * 0.5; vec4 cm = c0 + dc * m; vec2 sm = cm.xy / cm.w * 0.5 + 0.5; float sdm = texture(gDepth, sm).r;
+        float dm = (vd0 + dvd * m) - (sdm <= 0.0 ? 1e9 : linDepth(sdm)); if (dm > 0.0) a1 = m; else a0 = m; }
+      hitT = a1; break;
     }
     lastT = t;
   }
+  vec3 hit = hitT < 0.0 ? vec3(-1) : o + R * hitT;
   if (hit.x == -1.0 && hit.y == -1.0 && hit.z == -1.0) { oCol = vec4(0); return; }
   vec4 pc = uPrevViewProj * vec4(hit, 1.0); vec2 puv = pc.xy / pc.w * 0.5 + 0.5;
   if (any(lessThan(puv, vec2(0))) || any(greaterThan(puv, vec2(1)))) { oCol = vec4(0); return; }
