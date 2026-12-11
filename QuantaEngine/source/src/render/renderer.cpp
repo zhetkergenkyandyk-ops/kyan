@@ -126,7 +126,7 @@ static void allocView(View* v) {
   for (int i = 0; i < 2; i++) v->taa[i] = gpu::image(ow, oh, F_HDR, U_RT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
   v->out = gpu::image(ow, oh, F_OUT, U_RT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
   v->lumLog = gpu::image(128, 128, VK_FORMAT_R16G16_SFLOAT, U_RT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, 8);
-  for (int i = 0; i < 2; i++) v->lum[i] = gpu::image(1, 1, VK_FORMAT_R32_SFLOAT, U_RT);
+  for (int i = 0; i < 2; i++) v->lum[i] = gpu::image(1, 1, VK_FORMAT_R32_SFLOAT, U_RT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);   // очищается, когда автоэкспозиция выключена
   v->nBloom = 0; int bw = ow / 2, bh = oh / 2;
   while (v->nBloom < 6 && bw >= 4 && bh >= 4) { v->bloom[v->nBloom++] = gpu::image(bw, bh, F_HDR, U_RT | VK_IMAGE_USAGE_TRANSFER_DST_BIT); bw /= 2; bh /= 2; }
   if (!v->outTex) v->outTex = gpu::addTex(v->out.view, gpu::S_LINEAR_CLAMP); else gpu::setTex(v->outTex, v->out.view, gpu::S_LINEAR_CLAMP);
@@ -524,7 +524,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     // глубина — по всей сцене (с запасом и шагом 32 м): страницы не зависят от камеры; меняется — всё заново
     float zn = v->vsmZN, zf = v->vsmZF;
     if (!(zn <= zmin - 1.f && zf >= zmax + 1.f && zf - zn < 4.f * (zmax - zmin) + 128.f)) { zn = std::floor((zmin - 8.f) / 32.f) * 32.f; zf = std::ceil((zmax + 8.f) / 32.f) * 32.f; }
-    uint64_t gs = mix64(mix64(vsmLSig, (uint64_t)(int64_t)zn * 131 + (uint64_t)(int64_t)zf), (uint64_t)(sun.bias * 1000.f));
+    uint64_t gs = mix64(mix64(vsmLSig, (uint64_t)(int64_t)zn * 131 + (uint64_t)(int64_t)zf), (uint64_t)(int64_t)(sun.bias * 1000.f));
     if (gs != v->vsmG) { for (auto& g : ph) g = VsmPage(); std::fill(slot.begin(), slot.end(), -1); v->vsmG = gs; v->vsmZN = zn; v->vsmZF = zf; }
     F.vsmV = lv; F.vsmZ = {(float)(zn + clz), 1.f / (zf - zn), (float)VSM_NL, (float)VSM_AP};
     // объект на уровне: не мельче текселя; сетка LOD — по размеру в текселях этого уровня (не зависит от камеры)
@@ -677,7 +677,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
         vec3 dir = spot ? normalize(L.dir) : fdir[f]; vec3 up = spot ? (std::fabs(dir.y) > .95f ? vec3(1, 0, 0) : vec3(0, 1, 0)) : fup[f];
         mat4 VP = P * lookAt(L.pos, L.pos + dir, up); S.vp[f] = VP;
         Frustum ff; ff.fromVP(VP);
-        items.clear(); uint64_t sig = hashWords(&VP, sizeof(mat4), 0x7e57u + f); sig = mix64(sig, (uint64_t)(L.shadowBias * 1000.f));
+        items.clear(); uint64_t sig = hashWords(&VP, sizeof(mat4), 0x7e57u + f); sig = mix64(sig, (uint64_t)(int64_t)(L.shadowBias * 1000.f));
         for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d) || !s_cnt[i]) continue;
           if (d.box.valid() && !boxInFrustum(ff, d.box, 6)) continue;
           const MeshRef& mr = meshAt(i, d, std::min(lodOf[i] + 1, d.nLod), tmp);
@@ -935,7 +935,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
         for (int k = 0; k < 8; k++) { vec3 q3 = xformPoint(lv, vec3(k & 1 ? big.hi.x : big.lo.x, k & 2 ? big.hi.y : big.lo.y, k & 4 ? big.hi.z : big.lo.z));
           x0 = std::min(x0, q3.x); x1 = std::max(x1, q3.x); y0 = std::min(y0, q3.y); y1 = std::max(y1, q3.y); z0 = std::min(z0, -q3.z); z1 = std::max(z1, -q3.z); }
         svp = orthoZO(x0, x1, y0, y1, z0 - 300.f, z1 + 1.f) * lv;
-        Frustum sf; sf.fromVP(svp); items.clear(); uint64_t ssig = hashWords(&svp, sizeof(mat4), 0x5eed5u); ssig = mix64(ssig, (uint64_t)(sun.bias * 1000.f));
+        Frustum sf; sf.fromVP(svp); items.clear(); uint64_t ssig = hashWords(&svp, sizeof(mat4), 0x5eed5u); ssig = mix64(ssig, (uint64_t)(int64_t)(sun.bias * 1000.f));
         for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d) || !s_cnt[i] || d.bones || d.thinUnit) continue;
           if (d.box.valid() && !boxInFrustum(sf, d.box, 4)) continue;
           const MeshRef& mr = meshAt(i, d, d.clu ? lodTol(d, (x1 - x0) / VXSH) : std::min(1, d.nLod), tmp);

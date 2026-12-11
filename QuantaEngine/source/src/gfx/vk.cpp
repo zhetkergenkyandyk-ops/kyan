@@ -25,9 +25,31 @@ static VkDescriptorSetLayout s_set0L = VK_NULL_HANDLE, s_set1L = VK_NULL_HANDLE;
 static VkPhysicalDeviceMemoryProperties s_mem{};
 static bool s_int64 = false;
 
-// ---------- память: блоки по типам, линейная раздача ----------
-struct Block { VkDeviceMemory mem; VkDeviceSize size, used; uint8_t* map; };
+// ---------- память: блоки по типам; раздача с конца + список освобождённых кусков ----------
+// (раньше раздача была только линейной: удалённые буферы/картинки навсегда занимали место в блоке)
+struct Block { VkDeviceMemory mem; VkDeviceSize size, used; uint8_t* map; std::map<VkDeviceSize, VkDeviceSize> free; };   // free: начало → длина
 static std::map<uint64_t, std::vector<Block>> s_blocks;   // ключ: тип памяти | (картинка << 32)
+static void blockFree(Block& b, VkDeviceSize o, VkDeviceSize n) {
+  if (!n) return;
+  auto nx = b.free.lower_bound(o);
+  if (nx != b.free.end() && o + n == nx->first) { n += nx->second; nx = b.free.erase(nx); }   // слить с соседом справа
+  if (nx != b.free.begin()) { auto pv = std::prev(nx); if (pv->first + pv->second == o) { o = pv->first; n += pv->second; b.free.erase(pv); } }   // и слева
+  if (o + n == b.used) b.used = o; else b.free[o] = n;   // кусок в конце — просто сдвигаем границу
+}
+static bool blockFit(Block& b, VkDeviceSize sz, VkDeviceSize al, VkDeviceSize& out) {
+  for (auto it = b.free.begin(); it != b.free.end(); ++it) {
+    VkDeviceSize s = it->first, e = s + it->second, o = (s + al - 1) / al * al;
+    if (o + sz > e) continue;
+    b.free.erase(it); if (o > s) b.free[s] = o - s; if (o + sz < e) b.free[o + sz] = e - (o + sz);
+    out = o; return true;
+  }
+  VkDeviceSize o = (b.used + al - 1) / al * al; if (o + sz > b.size) return false;
+  if (o > b.used) b.free[b.used] = o - b.used;   // зазор выравнивания — тоже в список
+  b.used = o + sz; out = o; return true;
+}
+static void subFree(VkDeviceMemory mem, VkDeviceSize off, VkDeviceSize n) {
+  for (auto& kv : s_blocks) for (auto& b : kv.second) if (b.mem == mem) { blockFree(b, off, n); return; }
+}
 static uint32_t memType(uint32_t bits, VkMemoryPropertyFlags want) {
   for (uint32_t i = 0; i < s_mem.memoryTypeCount; i++) if ((bits & (1u << i)) && (s_mem.memoryTypes[i].propertyFlags & want) == want) return i;
   return UINT32_MAX;
@@ -44,9 +66,9 @@ static bool subAlloc(VkMemoryRequirements rq, VkMemoryPropertyFlags want, bool i
   bool host = (s_mem.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
   auto& v = s_blocks[(uint64_t)t | ((uint64_t)image << 32)];
   VkDeviceSize al = std::max<VkDeviceSize>(rq.alignment, 256);
-  for (auto& b : v) { VkDeviceSize o = (b.used + al - 1) / al * al; if (o + rq.size <= b.size) { b.used = o + rq.size; mem = b.mem; off = o; map = b.map ? b.map + o : nullptr; return true; } }
+  for (auto& b : v) { VkDeviceSize o; if (blockFit(b, rq.size, al, o)) { mem = b.mem; off = o; map = b.map ? b.map + o : nullptr; return true; } }
   VkDeviceSize bs = std::max<VkDeviceSize>(host ? 64ull << 20 : 256ull << 20, rq.size);
-  Block b{rawAlloc(bs, t, !image), bs, 0, nullptr}; if (!b.mem) return false;
+  Block b{rawAlloc(bs, t, !image), bs, 0, nullptr, {}}; if (!b.mem) return false;
   if (host) vkMapMemory(dev, b.mem, 0, VK_WHOLE_SIZE, 0, (void**)&b.map);
   b.used = rq.size; v.push_back(b); mem = b.mem; off = 0; map = b.map; return true;
 }
@@ -59,16 +81,19 @@ Buffer buffer(VkDeviceSize size, VkBufferUsageFlags usage, bool host, bool dedic
   VkMemoryRequirements rq; vkGetBufferMemoryRequirements(dev, B.buf, &rq);
   VkMemoryPropertyFlags want = host ? (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
   VkDeviceMemory mem; VkDeviceSize off = 0; uint8_t* map = nullptr;
-  if (dedicated) { uint32_t t = memType(rq.memoryTypeBits, want); mem = rawAlloc(rq.size, t, true); if (host && mem) vkMapMemory(dev, mem, 0, VK_WHOLE_SIZE, 0, (void**)&map); B.own = mem; }
-  else if (!subAlloc(rq, want, false, mem, off, map)) { logf("Vulkan: память для буфера"); return B; }
+  if (dedicated) { uint32_t t = memType(rq.memoryTypeBits, want); mem = t == UINT32_MAX ? VK_NULL_HANDLE : rawAlloc(rq.size, t, true); if (host && mem) vkMapMemory(dev, mem, 0, VK_WHOLE_SIZE, 0, (void**)&map); B.own = mem; }
+  else if (!subAlloc(rq, want, false, mem, off, map)) { logf("Vulkan: память для буфера"); vkDestroyBuffer(dev, B.buf, nullptr); B.buf = VK_NULL_HANDLE; return B; }
+  else { B.sub = mem; B.subOff = off; B.subSize = rq.size; }
+  if (dedicated && !mem) { vkDestroyBuffer(dev, B.buf, nullptr); B.buf = VK_NULL_HANDLE; return B; }
   vkBindBufferMemory(dev, B.buf, mem, off); B.map = map;
   VkBufferDeviceAddressInfo ai{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO}; ai.buffer = B.buf; B.addr = vkGetBufferDeviceAddress(dev, &ai);
   return B;
 }
 // отложенное удаление (ресурс может ещё использоваться кадрами в полёте)
-struct Dead { int frames; VkBuffer b; VkImage i; VkImageView v; std::vector<VkImageView> lv; VkDeviceMemory m; VkAccelerationStructureKHR as; };
+struct Dead { int frames; VkBuffer b; VkImage i; VkImageView v; std::vector<VkImageView> lv; VkDeviceMemory m; VkAccelerationStructureKHR as;
+  VkDeviceMemory sub = VK_NULL_HANDLE; VkDeviceSize subOff = 0, subSize = 0; };   // sub — кусок общего блока: вернуть в блок
 static std::vector<Dead> s_dead;
-void destroy(Buffer& b) { if (!b.buf) return; s_dead.push_back({FRAMES + 1, b.buf, VK_NULL_HANDLE, VK_NULL_HANDLE, {}, b.own, VK_NULL_HANDLE}); b = Buffer(); }
+void destroy(Buffer& b) { if (!b.buf) return; s_dead.push_back({FRAMES + 1, b.buf, VK_NULL_HANDLE, VK_NULL_HANDLE, {}, b.own, VK_NULL_HANDLE, b.sub, b.subOff, b.subSize}); b = Buffer(); }
 static bool isDepth(VkFormat f) { return f == VK_FORMAT_D32_SFLOAT || f == VK_FORMAT_D16_UNORM || f == VK_FORMAT_D24_UNORM_S8_UINT || f == VK_FORMAT_D32_SFLOAT_S8_UINT; }
 Image image(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags usage, uint32_t mips, uint32_t layers, bool cube) {
   Image I; I.w = w; I.h = h; I.fmt = fmt; I.mips = mips; I.layers = layers; I.cube = cube; I.depth = isDepth(fmt);
@@ -79,7 +104,9 @@ Image image(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags usage, uint3
   bool rt = (usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_STORAGE_BIT)) != 0;
   VkDeviceMemory mem; VkDeviceSize off = 0; uint8_t* map;
   if (rt) { mem = rawAlloc(rq.size, memType(rq.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT), false); I.own = mem; }
-  else if (!subAlloc(rq, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, true, mem, off, map)) return I;
+  else if (!subAlloc(rq, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, true, mem, off, map)) { vkDestroyImage(dev, I.img, nullptr); I.img = VK_NULL_HANDLE; return I; }
+  else { I.sub = mem; I.subOff = off; I.subSize = rq.size; }
+  if (!mem) { vkDestroyImage(dev, I.img, nullptr); I.img = VK_NULL_HANDLE; return I; }
   vkBindImageMemory(dev, I.img, mem, off);
   VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO}; vi.image = I.img; vi.format = fmt;
   vi.viewType = cube ? VK_IMAGE_VIEW_TYPE_CUBE : layers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
@@ -95,13 +122,15 @@ Image image3D(uint32_t w, uint32_t h, uint32_t d, VkFormat fmt, VkImageUsageFlag
   ci.samples = VK_SAMPLE_COUNT_1_BIT; ci.tiling = VK_IMAGE_TILING_OPTIMAL; ci.usage = usage; ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
   if (vkCreateImage(dev, &ci, nullptr, &I.img) != VK_SUCCESS) { logf("Vulkan: 3D-картинка не создана"); return I; }
   VkMemoryRequirements rq; vkGetImageMemoryRequirements(dev, I.img, &rq);
-  VkDeviceMemory mem = rawAlloc(rq.size, memType(rq.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT), false); I.own = mem; vkBindImageMemory(dev, I.img, mem, 0);
+  VkDeviceMemory mem = rawAlloc(rq.size, memType(rq.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT), false); I.own = mem;
+  if (!mem) { vkDestroyImage(dev, I.img, nullptr); I.img = VK_NULL_HANDLE; return I; }
+  vkBindImageMemory(dev, I.img, mem, 0);
   VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO}; vi.image = I.img; vi.format = fmt; vi.viewType = VK_IMAGE_VIEW_TYPE_3D; vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, I.mips, 0, 1};
   vkCreateImageView(dev, &vi, nullptr, &I.view);
   if (I.mips > 1) for (uint32_t m = 0; m < I.mips; m++) { vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, m, 1, 0, 1}; VkImageView v; vkCreateImageView(dev, &vi, nullptr, &v); I.layerViews.push_back(v); }
   return I;
 }
-void destroy(Image& im) { if (!im.img) return; s_dead.push_back({FRAMES + 1, VK_NULL_HANDLE, im.img, im.view, im.layerViews, im.own, VK_NULL_HANDLE}); im = Image(); }
+void destroy(Image& im) { if (!im.img) return; s_dead.push_back({FRAMES + 1, VK_NULL_HANDLE, im.img, im.view, im.layerViews, im.own, VK_NULL_HANDLE, im.sub, im.subOff, im.subSize}); im = Image(); }
 static void reapDead(bool all) {
   for (size_t i = 0; i < s_dead.size(); i++) {
     if (!all && --s_dead[i].frames > 0) continue;
@@ -109,6 +138,7 @@ static void reapDead(bool all) {
     if (d.as) vkDestroyAccelerationStructureKHR(dev, d.as, nullptr);
     if (d.b) vkDestroyBuffer(dev, d.b, nullptr); for (auto v : d.lv) vkDestroyImageView(dev, v, nullptr); if (d.v) vkDestroyImageView(dev, d.v, nullptr); if (d.i) vkDestroyImage(dev, d.i, nullptr);
     if (d.m) vkFreeMemory(dev, d.m, nullptr);
+    if (d.sub) subFree(d.sub, d.subOff, d.subSize);
     s_dead.erase(s_dead.begin() + i); i--;
   }
 }
@@ -219,12 +249,20 @@ void clearColor(VkCommandBuffer c, Image& im, vec4 v) {
   transition(c, im, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL); VkClearColorValue cv{}; cv.float32[0] = v.x; cv.float32[1] = v.y; cv.float32[2] = v.z; cv.float32[3] = v.w;
   VkImageSubresourceRange r{VK_IMAGE_ASPECT_COLOR_BIT, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS}; vkCmdClearColorImage(c, im.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &cv, 1, &r);
 }
+// место для загрузки: в общем буфере кадра, а если кусок слишком большой (раньше — сбой/пустая текстура) — отдельный временный буфер
+struct StageRef { VkBuffer buf; VkDeviceSize off; uint8_t* ptr; };
+static StageRef stageGet(size_t n) {
+  if (n <= STAGE / 2) { VkDeviceSize o = stageAlloc(n); Frame& F = s_f[s_cur]; return {F.stage.buf, o, F.stage.map + o}; }
+  Buffer tmp = buffer(n, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, true);
+  if (!tmp.buf || !tmp.map) { logf("Vulkan: нет памяти для загрузки (%.1f МБ)", n / 1048576.0); destroy(tmp); return {VK_NULL_HANDLE, 0, nullptr}; }
+  StageRef r{tmp.buf, 0, tmp.map}; destroy(tmp); return r;   // удаление отложенное: буфер доживёт, пока кадр с этой загрузкой не завершится
+}
 void uploadImage(Image& im, const void* px, size_t n, bool genMips) {
-  VkDeviceSize o = stageAlloc(n); if (o == UINT64_MAX) return; Frame& F = s_f[s_cur]; std::memcpy(F.stage.map + o, px, n);
-  beginXfer();
+  StageRef sr = stageGet(n); if (!sr.ptr) return; std::memcpy(sr.ptr, px, n);
+  beginXfer(); Frame& F = s_f[s_cur];
   barrierImg(F.xfer, im, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, -1);
-  VkBufferImageCopy bc{}; bc.bufferOffset = o; bc.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, im.layers}; bc.imageExtent = {im.w, im.h, im.d};
-  vkCmdCopyBufferToImage(F.xfer, F.stage.buf, im.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bc);
+  VkBufferImageCopy bc{}; bc.bufferOffset = sr.off; bc.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, im.layers}; bc.imageExtent = {im.w, im.h, im.d};
+  vkCmdCopyBufferToImage(F.xfer, sr.buf, im.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bc);
   if (genMips && im.mips > 1) genMipsCmd(F.xfer, im);
   else { barrierImg(F.xfer, im, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 0, -1); im.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL; }
 }
@@ -233,11 +271,12 @@ void uploadImageMips(Image& im, const std::vector<std::pair<const void*, size_t>
   barrierImg(F0.xfer, im, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, -1);
   uint32_t w = im.w, h = im.h;
   for (size_t m = 0; m < levels.size(); m++) {
-    VkDeviceSize o = stageAlloc(levels[m].second); Frame& F = s_f[s_cur]; beginXfer();
-    if (m && !s_f[s_cur].xferUsed) {}
-    std::memcpy(F.stage.map + o, levels[m].first, levels[m].second);
-    VkBufferImageCopy bc{}; bc.bufferOffset = o; bc.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, (uint32_t)m, 0, 1}; bc.imageExtent = {w, h, 1};
-    vkCmdCopyBufferToImage(F.xfer, F.stage.buf, im.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bc);
+    StageRef sr = stageGet(levels[m].second); beginXfer(); Frame& F = s_f[s_cur];   // после сброса переполненного буфера раскладка картинки уже TRANSFER_DST
+    if (sr.ptr) {
+      std::memcpy(sr.ptr, levels[m].first, levels[m].second);
+      VkBufferImageCopy bc{}; bc.bufferOffset = sr.off; bc.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, (uint32_t)m, 0, 1}; bc.imageExtent = {w, h, 1};
+      vkCmdCopyBufferToImage(F.xfer, sr.buf, im.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bc);
+    }
     w = std::max(1u, w / 2); h = std::max(1u, h / 2);
   }
   barrierImg(s_f[s_cur].xfer, im, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 0, -1); im.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -326,7 +365,9 @@ bool init(GLFWwindow* win, bool vsync) {
   if (best < 0) { logf("Vulkan: нет видеокарты с Vulkan 1.3"); return false; }
   phys = devs[best]; vkGetPhysicalDeviceProperties(phys, &props); deviceName = props.deviceName; vkGetPhysicalDeviceMemoryProperties(phys, &s_mem);
   uint32_t nq = 0; vkGetPhysicalDeviceQueueFamilyProperties(phys, &nq, nullptr); std::vector<VkQueueFamilyProperties> qf(nq); vkGetPhysicalDeviceQueueFamilyProperties(phys, &nq, qf.data());
-  for (uint32_t i = 0; i < nq; i++) { VkBool32 pres = VK_FALSE; vkGetPhysicalDeviceSurfaceSupportKHR(phys, i, s_surf, &pres); if ((qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && (qf[i].queueFlags & VK_QUEUE_COMPUTE_BIT) && pres) { qfam = i; break; } }
+  bool qok = false;
+  for (uint32_t i = 0; i < nq; i++) { VkBool32 pres = VK_FALSE; vkGetPhysicalDeviceSurfaceSupportKHR(phys, i, s_surf, &pres); if ((qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && (qf[i].queueFlags & VK_QUEUE_COMPUTE_BIT) && pres) { qfam = i; qok = true; break; } }
+  if (!qok) { logf("Vulkan: у видеокарты нет очереди «графика + вычисления + вывод в окно»"); return false; }
   uint32_t n = 0; vkEnumerateDeviceExtensionProperties(phys, nullptr, &n, nullptr); std::vector<VkExtensionProperties> e(n); vkEnumerateDeviceExtensionProperties(phys, nullptr, &n, e.data());
   // возможности
   VkPhysicalDeviceRayQueryFeaturesKHR rqf{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
@@ -383,6 +424,7 @@ bool init(GLFWwindow* win, bool vsync) {
   {
     VkDescriptorSetLayoutBinding b[2]{}; b[0] = {0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, all, nullptr}; b[1] = {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, MAXTEX, all, nullptr};
     VkDescriptorBindingFlags bf[2] = {0, VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT};
+    if (!e12.descriptorBindingUpdateUnusedWhilePending) bf[1] &= ~VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT;   // флаг допустим, только если возможность включена
     if (!e12.descriptorBindingSampledImageUpdateAfterBind) bf[1] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
     VkDescriptorSetLayoutBindingFlagsCreateInfo fi{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO}; fi.bindingCount = 2; fi.pBindingFlags = bf;
     VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO}; li.pNext = &fi; li.bindingCount = 2; li.pBindings = b;

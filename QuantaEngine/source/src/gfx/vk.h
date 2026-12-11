@@ -46,9 +46,11 @@ extern bool fragStores;            // запись в storage-картинки �
 extern bool multiDraw;             // много косвенных вызовов одной командой и firstInstance в них (кластерная геометрия)
 extern std::string deviceName;
 
-struct Buffer { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize off = 0, size = 0; uint8_t* map = nullptr; VkDeviceAddress addr = 0; VkDeviceMemory own = VK_NULL_HANDLE; };
+struct Buffer { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize off = 0, size = 0; uint8_t* map = nullptr; VkDeviceAddress addr = 0; VkDeviceMemory own = VK_NULL_HANDLE;
+  VkDeviceMemory sub = VK_NULL_HANDLE; VkDeviceSize subOff = 0, subSize = 0; };   // sub — кусок общего блока памяти (возвращается при destroy)
 struct Image {
   VkImage img = VK_NULL_HANDLE; VkImageView view = VK_NULL_HANDLE; VkDeviceMemory own = VK_NULL_HANDLE;
+  VkDeviceMemory sub = VK_NULL_HANDLE; VkDeviceSize subOff = 0, subSize = 0;   // кусок общего блока памяти
   VkFormat fmt = VK_FORMAT_UNDEFINED; uint32_t w = 0, h = 0, d = 1, mips = 1, layers = 1; bool cube = false, depth = false;   // d — глубина 3D-картинки
   VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED; std::vector<VkImageView> layerViews;   // слои/грани — для рендера
   uint32_t tex = 0;   // индекс в bindless (0 — нет)
