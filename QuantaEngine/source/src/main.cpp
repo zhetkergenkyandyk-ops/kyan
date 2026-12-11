@@ -41,6 +41,30 @@ static void saveShot(gpu::Image& img, const std::string& shot) {
   for (size_t i = 3; i < px.size(); i += 4) px[i] = 255;
   stbi_write_png(shot.c_str(), img.w, img.h, 4, px.data(), img.w * 4); logf("Снимок: %s", shot.c_str());
 }
+// заставка при запуске редактора: логотип, версия и что сейчас грузится (пока создаются конвейеры рендера и открывается проект)
+static void splash(gpu::Image& uiImg, const char* status, float progress) {
+  for (int k = 0; k < 2; k++) {                          // два кадра: картинка точно попадает на экран при двойной буферизации
+    app::poll(0); if (app::minimized()) return;
+    VkCommandBuffer c = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);
+    if ((int)uiImg.w != sw || (int)uiImg.h != sh) { gpu::waitIdle(); gpu::destroy(uiImg); uiImg = gpu::image(sw, sh, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
+    ui::newFrame();
+    ImDrawList* dl = ImGui::GetForegroundDrawList(); ImVec2 W = ImGui::GetIO().DisplaySize; float s = ui::scale();
+    dl->AddRectFilledMultiColor({0, 0}, W, IM_COL32(16, 26, 44, 255), IM_COL32(16, 26, 44, 255), IM_COL32(7, 11, 20, 255), IM_COL32(7, 11, 20, 255));
+    ui::Icon lg = ui::icon("LogoFull"); float lw = std::min(300 * s, W.y * .42f), lh = lg.ok ? lw * lg.h / std::max(lg.w, 1.f) : lw;
+    float textH = 70 * s, y0 = (W.y - lh - textH) * .5f; ImVec2 ctr{W.x * .5f, y0 + lh * .42f};
+    for (int i = 0; i < 24; i++) dl->AddCircleFilled(ctr, lw * (1.05f - i * .035f), IM_COL32(54, 150, 245, 4), 64);   // мягкое свечение за эмблемой
+    if (lg.ok) dl->AddImage(lg.tex, {(W.x - lw) * .5f, y0}, {(W.x + lw) * .5f, y0 + lh}, lg.uv0, lg.uv1);
+    auto center = [&](const char* t, float y, ImU32 col) { ImVec2 ts = ImGui::CalcTextSize(t); dl->AddText({(W.x - ts.x) * .5f, y}, col, t); };
+    float y = y0 + lh + 18 * s;
+    center("версия " QUANTA_VERSION "  •  Vulkan 1.3", y, IM_COL32(130, 140, 160, 255));
+    float bw = 220 * s, bx = (W.x - bw) * .5f, by = y + 30 * s;                         // полоска загрузки: доля — сколько шагов уже пройдено
+    dl->AddRectFilled({bx, by}, {bx + bw, by + 3 * s}, IM_COL32(255, 255, 255, 22), 2 * s);
+    dl->AddRectFilledMultiColor({bx, by}, {bx + bw * progress, by + 3 * s}, ui::col::accent, ui::col::accent2, ui::col::accent2, ui::col::accent);
+    center(status, by + 12 * s, IM_COL32(200, 208, 222, 255));
+    ui::render(c, uiImg, {0, 0, 0, 1});
+    gpu::endFrame(uiImg);
+  }
+}
 static float readUiScale() {
   std::string cfg; if (fs::readText(fs::join(fs::configDir(), "editor_settings.cfg"), cfg)) { size_t p = cfg.find("ui_scale = "); if (p != std::string::npos) { float s = (float)atof(cfg.c_str() + p + 11); if (s >= .5f && s <= 3) return s; } }
   return 0;
@@ -248,21 +272,24 @@ int main(int argc, char** argv) {
   setWindowIcon();
   if (!hidden) glfwMaximizeWindow(app::win);
   if (!gpu::init(app::win, true)) return 2;
-  rnd::init(); classdb::init();
   if (scale <= 0) scale = readUiScale();
   if (scale <= 0) { float sx = 1, sy = 1; glfwGetWindowContentScale(app::win, &sx, &sy); scale = std::max(1.f, std::round(sx * 4) / 4); }
   std::string ini = hidden ? "" : fs::join(fs::configDir(), "editor_layout.ini"); fs::mkdirs(fs::configDir());
-  if (!ui::init(app::win, scale, ini)) return 3;
+  if (!ui::init(app::win, scale, ini)) return 3;         // интерфейс — раньше рендера: заставка видна, пока создаются конвейеры
   game::hud::font = ui::fontHud;
+  gpu::Image uiImg;
+  if (!hidden) splash(uiImg, "Загрузка рендера…", .35f);
+  rnd::init(); classdb::init();
   bool manager = true;
-  if (!path.empty()) { if (ed::openProject(fs::normalize(path))) manager = false; else loge("Не найден проект: %s", path.c_str()); }
+  if (!path.empty()) { if (!hidden) splash(uiImg, "Открываю проект…", .8f);
+    if (ed::openProject(fs::normalize(path))) manager = false; else loge("Не найден проект: %s", path.c_str()); }
   if (!manager && starter >= 0) ed::starterScene(starter);
   if (!manager && !openSc.empty()) ed::openScene(openSc);
   if (!manager && (ws >= 0 || play)) ed::testSetup(ws < 0 ? 1 : ws, play);
   if (!manager && !select.empty()) { if (Node* r = ed::root()) if (Node* n = select == "." ? r : r->find(select)) ed::select(n); }
   if (!manager && !script.empty()) ed::openScript(script, 0);
   bool pendingTest = !manager && (!focus.empty() || !cmd.empty());
-  gpu::Image uiImg; int f = 0; double last = app::time(); std::string title;
+  int f = 0; double last = app::time(); std::string title;
   while (true) {
     // экономия: менеджер проектов и редактор без изменений ждут ввода, а не рисуют кадр за кадром (снимки и тесты — без ожидания)
     double wait = 0; if (!hidden && shot.empty() && !pendingTest) {

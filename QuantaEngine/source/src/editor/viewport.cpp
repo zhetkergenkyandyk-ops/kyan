@@ -607,6 +607,8 @@ static void emptyScenePanel(ImVec2 pos, ImVec2 av) {
   dl->AddRectFilled({o.x - 20 * s, o.y - 18 * s}, {o.x + W + 20 * s, o.y + H}, IM_COL32(9, 14, 24, 215), 14 * s);
   dl->AddRect({o.x - 20 * s, o.y - 18 * s}, {o.x + W + 20 * s, o.y + H}, IM_COL32(54, 214, 245, 70), 14 * s, 0, 1.5f);
   ImGui::PushFont(ui::fontTitle); dl->AddText(o, ui::col::text, "Пустая сцена"); ImGui::PopFont();
+  { ui::Icon lg = ui::icon("LogoBig"); float ls = 46 * s;   // логотип в углу карточки
+    if (lg.ok) dl->AddImage(lg.tex, {o.x + W - ls, o.y - 8 * s}, {o.x + W, o.y - 8 * s + ls}, lg.uv0, lg.uv1); }
   dl->AddText({o.x, o.y + 34 * s}, ui::col::textDim, "С чего начнём? Выберите заготовку или создайте объект — правый щелчок во вьюпорте тоже открывает меню.");
   struct Card { const char* icon; const char* title; const char* desc; int kind; } cards[] = {
     {"View3D", "3D-мир", "Небо, солнце, пол, камера и куб", 0},

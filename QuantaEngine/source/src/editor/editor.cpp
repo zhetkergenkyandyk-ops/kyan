@@ -597,7 +597,7 @@ static void aboutWindow() {
   ImGui::SetNextWindowSize({520 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
   if (ImGui::Begin("О Quanta Engine###about", &S.winAbout, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse)) {
     ui::image("LogoBig", 96 * ui::scale()); ImGui::SameLine(); ImGui::BeginGroup(); ImGui::PushFont(ui::fontTitle); ImGui::TextUnformatted("Quanta Engine"); ImGui::PopFont();
-    ImGui::TextDisabled("версия 0.7 — 3D-движок и редактор"); ImGui::Text("Рендер: Vulkan 1.3 (%s)", gpu::deviceName.c_str()); ImGui::TextUnformatted("Скрипты: Lua 5.4"); ImGui::EndGroup();
+    ImGui::TextDisabled("версия " QUANTA_VERSION " — 3D-движок и редактор"); ImGui::Text("Рендер: Vulkan 1.3 (%s)", gpu::deviceName.c_str()); ImGui::TextUnformatted("Скрипты: Lua 5.4"); ImGui::EndGroup();
     ImGui::Separator();
     ImGui::TextWrapped("Сторонние компоненты: Dear ImGui, ImGuiZMO / ImGuizmo, ImGuiColorTextEdit, Lua 5.4 (MIT), GLFW (zlib), stb, cgltf (MIT), "
                        "portable-file-dialogs (WTFPL), miniaudio, шрифты Noto Sans и JetBrains Mono (SIL OFL).");
@@ -617,9 +617,18 @@ static void mainMenu() {
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8 * s, 8 * s});
   if (ImGui::BeginMainMenuBar()) {
     ImGui::PopStyleVar(); ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {6 * s, 4 * s});
-    { ImVec2 p = ImGui::GetCursorScreenPos(); float h = ImGui::GetWindowHeight(), is = 20 * s; ui::Icon ic = ui::icon("Logo");
-      if (ic.ok) ImGui::GetWindowDrawList()->AddImage(ic.tex, {p.x + 2 * s, ImGui::GetWindowPos().y + (h - is) * .5f}, {p.x + 2 * s + is, ImGui::GetWindowPos().y + (h + is) * .5f}, ic.uv0, ic.uv1);
-      ImGui::SetCursorScreenPos({p.x + is + 8 * s, p.y}); }
+    { // логотип и название слева (раньше — значок 20 пикселей, его не было заметно); щелчок — «О Quanta Engine»
+      ImVec2 p = ImGui::GetCursorScreenPos(), wp = ImGui::GetWindowPos(); float h = ImGui::GetWindowHeight(), is = 26 * s;
+      ImGui::PushFont(ui::fontBold); float tw = ImGui::CalcTextSize("Quanta").x; ImGui::PopFont();
+      float bw = 4 * s + is + 7 * s + tw + 8 * s;
+      ImGui::SetCursorScreenPos({p.x, wp.y}); bool clicked = ImGui::InvisibleButton("##brand", {bw, h}); bool hv = ImGui::IsItemHovered();
+      ui::tooltip("Quanta Engine " QUANTA_VERSION " — о движке");
+      ImDrawList* dl = ImGui::GetWindowDrawList(); ui::Icon ic = ui::icon("Logo");
+      if (hv) dl->AddRectFilled({p.x, wp.y + 3 * s}, {p.x + bw, wp.y + h - 3 * s}, IM_COL32(255, 255, 255, 14), 6 * s);
+      if (ic.ok) dl->AddImage(ic.tex, {p.x + 4 * s, wp.y + (h - is) * .5f}, {p.x + 4 * s + is, wp.y + (h + is) * .5f}, ic.uv0, ic.uv1);
+      ImGui::PushFont(ui::fontBold); dl->AddText({p.x + 4 * s + is + 7 * s, wp.y + (h - ImGui::GetFontSize()) * .5f}, hv ? ui::col::accent : ui::col::text, "Quanta"); ImGui::PopFont();
+      if (clicked) S.winAbout = true;
+      ImGui::SetCursorScreenPos({p.x + bw + 4 * s, p.y}); }
     ImGui::PopStyleVar(); ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8 * s, 7 * s});
     SceneTab* t = tab(); bool sel = selected() != nullptr, running = S.game != nullptr;
     if (ImGui::BeginMenu("Сцена")) {
@@ -668,6 +677,7 @@ static void mainMenu() {
       if (ImGui::MenuItem("Настройки редактора…")) S.winEditorSettings = true;
       ImGui::EndMenu();
     }
+    if (ImGui::BeginMenu("Рендер")) { renderPopupBody(); ImGui::EndMenu(); }   // качество, лучи, отображение, окружение предпросмотра
     if (ImGui::BeginMenu("Проект")) {
       if (ImGui::MenuItem("Запустить игру", "F5")) play(0);
       if (ImGui::MenuItem("Запустить текущую сцену", "F6")) play(1);
@@ -833,7 +843,7 @@ bool openProject(const std::string& dir) {
   (void)open; (void)current;
   S.ws = 1; newScene();
   glfwSetDropCallback(app::win, [](GLFWwindow*, int n, const char** p) { for (int i = 0; i < n; i++) s_drops.push_back(fs::normalize(p[i])); });
-  logMsg(LogLevel::Info, "Quanta Engine 0.7 — Vulkan, " + gpu::deviceName);
+  logMsg(LogLevel::Info, "Quanta Engine " QUANTA_VERSION " — Vulkan, " + gpu::deviceName);
   logMsg(LogLevel::Info, "Проект: " + S.cfg.name + " (" + S.projDir + ")");
   pm::addRecent(S.projDir); s_focusFrames = 2;
   return true;

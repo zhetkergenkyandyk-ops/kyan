@@ -462,7 +462,7 @@ static void pageTemplates(float s) {
 
 // ---- страница «Возможности» ----
 static void pageFeatures(float s) {
-  sectionTitle("Возможности движка", "Что умеет Quanta Engine 0.7 «из коробки».");
+  sectionTitle("Возможности движка", "Что умеет Quanta Engine " QUANTA_VERSION " «из коробки».");
   struct F { const char* icon; const char* name; const char* text; } fs_[] = {
     {"SnapSurface", "Вьюпорт, где всё берётся мышью", "Схватите объект и тащите — он ляжет на поверхность под курсором. Подсветка под курсором, рамка выделения, меню по правому щелчку, стрелки для точного сдвига."},
     {"PrimRock", "Кластерная геометрия", "Сетки из миллионов треугольников: кластеры по 128, иерархия упрощений, детализация по ошибке в пикселях, закрытые кластеры отбрасывает видеокарта. «Скала» и крупные модели glTF."},
@@ -530,7 +530,7 @@ static void pageAbout(float s) {
   if (ic.ok) { ImGui::SetCursorPosX((ImGui::GetWindowWidth() - lw) * .5f); ImGui::Image(ic.tex, {lw, lw * ic.h / std::max(ic.w, 1.f)}, ic.uv0, ic.uv1); }
   ImGui::Spacing();
   auto center = [&](const char* t, bool dim) { ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(t).x) * .5f); if (dim) ImGui::TextDisabled("%s", t); else ImGui::TextUnformatted(t); };
-  center("Quanta Engine 0.7 — 3D-движок и редактор с объектами, сценами и скриптами на Lua.", false);
+  center("Quanta Engine " QUANTA_VERSION " — 3D-движок и редактор с объектами, сценами и скриптами на Lua.", false);
   std::string r = "Видеокарта: " + gpu::deviceName + "  •  Vulkan 1.3"; center(r.c_str(), true);
   center("Без встроенных моделей и текстур: процедурные фигуры и небо. Свои .glb/.png — перетаскиванием.", true);
   ImGui::Dummy({0, 16 * s});
@@ -560,7 +560,7 @@ void frame(float dt) {
   dl->AddRectFilledMultiColor({P.x, P.y + headH - 2 * s}, {P.x + W.x, P.y + headH}, ui::col::accent, ui::col::accent2, ui::col::accent2, ui::col::accent);
   { ui::Icon ic = ui::icon("LogoBig"); float is = 56 * s; if (ic.ok) dl->AddImage(ic.tex, {P.x + 20 * s, P.y + (headH - is) * .5f}, {P.x + 20 * s + is, P.y + (headH + is) * .5f}, ic.uv0, ic.uv1);
     ImGui::PushFont(ui::fontTitle); dl->AddText({P.x + 88 * s, P.y + 14 * s}, IM_COL32(240, 244, 250, 255), "QUANTA"); float tw = ImGui::CalcTextSize("QUANTA ").x; ImGui::PopFont();
-    dl->AddText({P.x + 88 * s + tw, P.y + 24 * s}, IM_COL32(150, 190, 240, 255), "ENGINE"); dl->AddText({P.x + 88 * s, P.y + 46 * s}, IM_COL32(150, 156, 170, 255), "Менеджер проектов  •  версия 0.7"); }
+    dl->AddText({P.x + 88 * s + tw, P.y + 24 * s}, IM_COL32(150, 190, 240, 255), "ENGINE"); dl->AddText({P.x + 88 * s, P.y + 46 * s}, IM_COL32(150, 156, 170, 255), "Менеджер проектов  •  версия " QUANTA_VERSION); }
   // правая часть шапки: значок рендера и счётчики
   { std::string g = "Vulkan 1.3  •  " + gpu::deviceName; ImVec2 ts = ImGui::CalcTextSize(g.c_str()); float x = P.x + W.x - ts.x - 40 * s, y = P.y + (headH - 26 * s) * .5f;
     dl->AddRectFilled({x - 12 * s, y}, {x + ts.x + 12 * s, y + 26 * s}, IM_COL32(20, 34, 56, 255), 13 * s); dl->AddRect({x - 12 * s, y}, {x + ts.x + 12 * s, y + 26 * s}, IM_COL32(54, 214, 245, 120), 13 * s);

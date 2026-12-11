@@ -132,7 +132,7 @@ std::string pickExternalFile(const std::string& title, const std::string& patter
 void sceneDock(); void inspectorDock(); void nodeDock(); void historyDock(); void fsDock();
 void viewport3d(VkCommandBuffer c); void canvas2d(); void scriptWorkspace(); void gameWorkspace(VkCommandBuffer c);
 void outputPanel(); void debuggerPanel();
-void assetsPanel(); void profilerPanel(); void consolePanel(); void renderPanel(); void searchPanel(); void todoPanel(); void statsPanel(); void checkerPanel(); int checkBeforePlay();
+void assetsPanel(); void profilerPanel(); void consolePanel(); void renderPanel(); void renderPopupBody(); const char* qualityName(int q); void searchPanel(); void todoPanel(); void statsPanel(); void checkerPanel(); int checkBeforePlay();
 void menuBarTools(); void activityBar(); void statusBar(); void commandPalette(); void showToast(const std::string& t);
 void openFolderExternally(const std::string& dir); void drawExtraPanels(); void panelsMenu(); void openPanel(const char* id); void testConsole(const std::string& code);
 std::string openPanelsList(); void setOpenPanels(const std::string& list);   // открытые панели — в editor_state.cfg проекта

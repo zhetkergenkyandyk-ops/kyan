@@ -181,6 +181,22 @@ void menuBarTools() {
   if (barButton("tsave", "Save", "Сохранить (Ctrl+S)", false, has || scriptsDirty())) { if (S.ws != 2 && has) saveTab(t, false); saveScripts(); }
   if (barButton("tundo", "RotateLeft", "Отменить (Ctrl+Z)", false, t && (!t->undo.empty() || t->pending))) undo();
   if (barButton("tredo", "RotateRight", "Повторить (Ctrl+Shift+Z)", false, t && !t->redo.empty())) redo();
+  // качество рендера — видно сразу, какое; щелчок — все настройки рендера (как «Масштабируемость» в верхней панели UE5)
+  { std::string lab = std::string("Рендер: ") + qualityName(S.viewQuality);
+    float cw = ImGui::CalcTextSize(lab.c_str()).x + 50 * s;   // значок, текст, стрелка
+    ImVec2 p{s_bx + 8 * s, s_by}; ImGui::SetCursorScreenPos(p);
+    if (ImGui::InvisibleButton("##rq", {cw, bh})) ImGui::OpenPopup("##renderq");
+    bool hv = ImGui::IsItemHovered() || ImGui::IsPopupOpen("##renderq"); ui::tooltip("Качество и настройки рендера вьюпорта");
+    dl->AddRectFilled(p, {p.x + cw, p.y + bh}, hv ? IM_COL32(30, 46, 70, 255) : ui::col::dark1, 6 * s);
+    dl->AddRect(p, {p.x + cw, p.y + bh}, hv ? ui::col::accent : ui::col::border, 6 * s);
+    ui::Icon ic = ui::icon("Environment"); float is = 14 * s;
+    if (ic.ok) dl->AddImage(ic.tex, {p.x + 8 * s, p.y + (bh - is) * .5f}, {p.x + 8 * s + is, p.y + (bh + is) * .5f}, ic.uv0, ic.uv1);
+    dl->AddText({p.x + 28 * s, p.y + (bh - ImGui::GetFontSize()) * .5f}, S.viewQuality == 4 ? ui::col::accent2 : ui::col::text, lab.c_str());
+    float ax = p.x + cw - 12 * s, ay = p.y + bh * .5f;
+    dl->AddTriangleFilled({ax - 4 * s, ay - 2 * s}, {ax + 4 * s, ay - 2 * s}, {ax, ay + 3 * s}, ui::col::textDim);
+    s_bx = p.x + cw + 2 * s;
+    ImGui::SetNextWindowPos({p.x, p.y + bh + 6 * s}, ImGuiCond_Appearing);
+    if (ImGui::BeginPopup("##renderq")) { renderPopupBody(); ImGui::EndPopup(); } }
   float leftEnd = s_bx;
   // запуск — по центру, «капсулой» с большой кнопкой «Играть»
   bool running = S.game != nullptr;
@@ -474,73 +490,112 @@ void consolePanel() {
 }
 
 // ---------------- Рендер ----------------
+// Одно и то же — в панели «Рендер», в меню «Рендер» и под кнопкой качества в верхней строке (как «Масштабируемость» в UE5):
+// сверху качество и лучи, ниже отображение, затем окружение сцены и предпросмотра, в конце — видеокарта.
+static const char* const kQualityName[5] = {"Низкое", "Среднее", "Высокое", "Ультра", "Ультра (RT)"};
+static const char* const kQualityTip[5] = {
+  "Без SSAO, отражений, непрямого света, лучей в тумане и облаков — для слабых видеокарт",
+  "Без экранного непрямого света, мягких и виртуальных теней",
+  "Как настроено в «Окружении» сцены, с виртуальными тенями солнца",
+  "Карта теней 4096, детальнее виртуальные тени, вдвое больше шагов отражений",
+  "Тени, отражения, непрямой свет и AO аппаратными лучами (RTX, RX 6000 и новее); без них — как «Ультра»"};
+const char* qualityName(int q) { return kQualityName[std::min(std::max(q, 0), 4)]; }
 void renderPanel() {
   float s = ui::scale(); world::Preview& P = S.pv;
   Node* we = nullptr; Node* sun = nullptr; if (Node* r = root()) r->walk([&](Node* q) { if (!we && q->type == "WorldEnvironment") we = q; if (!sun && q->type == "DirectionalLight3D") sun = q; });
-  auto lbl = [&](const char* t) { ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("%s", t); ImGui::SameLine(130 * s); ImGui::SetNextItemWidth(-1); };
-  sectionHeader("Окружение сцены", "WorldEnvironment");
-  if (we) { ImGui::TextWrapped("В сцене есть WorldEnvironment «%s» — он определяет небо, тонмаппинг и эффекты.", we->name.c_str()); if (ImGui::Button("Выбрать и настроить в инспекторе", {-1, 0})) select(we); }
-  else { ImGui::TextWrapped("В сцене нет WorldEnvironment: во вьюпорте показывается окружение предпросмотра (ниже)."); if (ImGui::Button("Добавить WorldEnvironment в сцену", {-1, 0}) && root()) { Node* n = addNode("WorldEnvironment", root()); if (n) n->name = "Окружение"; } }
-  if (sun) { if (ImGui::Button("Выбрать солнце сцены", {-1, 0})) select(sun); }
-  else if (ImGui::Button("Добавить солнце в сцену", {-1, 0}) && root()) { Node* n = addNode("DirectionalLight3D", root()); if (n) { n->name = "Солнце"; n->set("rotation", Var::Vec3({-(P.sunAlt) * PI / 180, P.sunAz * PI / 180, 0})); } }
-  ImGui::Spacing();
-  sectionHeader("Солнце предпросмотра", "DirectionalLight3D");
-  if (sun) ImGui::TextDisabled("Отключено: в сцене есть своё солнце.");
-  ImGui::BeginDisabled(sun != nullptr);
-  lbl("Включено"); ImGui::Checkbox("##psun", &S.previewSun);
-  lbl("Высота"); ImGui::SliderFloat("##alt", &P.sunAlt, -10, 90, "%.0f°");
-  lbl("Азимут"); ImGui::SliderFloat("##az", &P.sunAz, 0, 360, "%.0f°");
-  lbl("Энергия"); ImGui::SliderFloat("##en", &P.sunEnergy, 0, 8, "%.2f");
-  lbl("Цвет"); ImGui::ColorEdit3("##sc", &P.sunColor.x, ImGuiColorEditFlags_NoInputs);
-  lbl("Тени"); ImGui::Checkbox("##sh", &P.sunShadows);
-  lbl("Дальность теней"); ImGui::SliderFloat("##sd", &P.shadowDist, 10, 500, "%.0f м", ImGuiSliderFlags_Logarithmic);
-  ImGui::EndDisabled();
-  ImGui::Spacing();
-  sectionHeader("Окружение предпросмотра", "Environment");
-  if (we) ImGui::TextDisabled("Отключено: в сцене есть WorldEnvironment.");
-  ImGui::BeginDisabled(we != nullptr);
-  lbl("Включено"); ImGui::Checkbox("##penv", &S.previewEnv);
-  const char* sky[] = {"Физическое небо", "Процедурное небо", "Цвет"}; lbl("Фон"); ImGui::Combo("##sky", &P.sky, sky, 3);
-  const char* tm[] = {"Линейный", "Reinhard", "Filmic", "ACES", "AgX", "AgX сочный"}; lbl("Тонмаппинг"); ImGui::Combo("##tm", &P.tonemap, tm, 6);
-  lbl("Экспозиция"); ImGui::SliderFloat("##ex", &P.exposure, .1f, 4, "%.2f");
-  lbl("Белая точка"); ImGui::SliderFloat("##wh", &P.white, 1, 16, "%.1f");
-  lbl("Автоэкспозиция"); ImGui::Checkbox("##ae", &P.autoExposure);
-  lbl("Свечение (glow)"); ImGui::Checkbox("##gl", &P.glow);
-  lbl("SSAO"); ImGui::Checkbox("##ao", &P.ssao);
-  lbl("Отражения SSR"); ImGui::Checkbox("##ssr", &P.ssr);
-  lbl("Туман"); ImGui::Checkbox("##fog", &P.fog);
-  lbl("Лучи света"); ImGui::Checkbox("##vol", &P.volumetric); ui::tooltip("Объёмный туман: видимые лучи солнца и ламп, тени прорезают дымку");
-  lbl("Облака"); ImGui::Checkbox("##cl", &P.clouds); ui::tooltip("Объёмные облака на небе: плывут по ветру, отбрасывают тени");
-  lbl("Непрямой свет"); ImGui::Checkbox("##gi", &P.ssil); ui::tooltip("Отсветы от освещённых поверхностей на соседние (SSGI)");
-  { const char* rm[] = {"Выключена", "Тени", "Всё"}; lbl("Трассировка лучей"); ImGui::Combo("##rt", &P.rt, rm, 3);
-    ui::tooltip("Аппаратные лучи: тени — точные мягкие тени солнца и ламп; всё — ещё отражения и непрямой свет с AO (как Lumen в UE5)"); }
-  if (P.fog) { lbl("Плотность тумана"); ImGui::SliderFloat("##fd", &P.fogDensity, .0005f, .1f, "%.4f", ImGuiSliderFlags_Logarithmic); }
-  if (ImGui::Button("Сбросить предпросмотр", {-1, 0})) { bool a = S.previewSun, b = S.previewEnv; P = world::Preview(); S.previewSun = a; S.previewEnv = b; }
-  ImGui::EndDisabled();
-  ImGui::Spacing();
-  sectionHeader("Отображение", "View3D");
+  auto lbl = [&](const char* t) { ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("%s", t); ImGui::SameLine(140 * s); ImGui::SetNextItemWidth(-1); };
+  // ---- качество: пять кнопок (в узкой панели — список) ----
+  sectionHeader("Качество вьюпорта", "Environment");
+  { float gap = 4 * s, avail = ImGui::GetContentRegionAvail().x, w = (avail - gap * 4) / 5;
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {4 * s, 5 * s});
+    if (w >= ImGui::CalcTextSize(kQualityName[4]).x + 10 * s) {
+      for (int i = 0; i < 5; i++) {
+        if (i) ImGui::SameLine(0, gap);
+        bool on = S.viewQuality == i;
+        if (on) { ImGui::PushStyleColor(ImGuiCol_Button, ui::v4(ui::col::accent)); ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ui::v4(ui::col::accent)); ImGui::PushStyleColor(ImGuiCol_ButtonActive, ui::v4(ui::col::accent)); ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(.03f, .08f, .13f, 1)); }
+        ImGui::PushID(i); if (ImGui::Button(kQualityName[i], {w, 0})) S.viewQuality = i; ImGui::PopID();
+        if (on) ImGui::PopStyleColor(4);
+        ui::tooltip(kQualityTip[i]);
+      }
+    } else { ImGui::SetNextItemWidth(-1); ImGui::Combo("##vq", &S.viewQuality, kQualityName, 5); }
+    ImGui::PopStyleVar(); }
+  ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(ui::col::textDim)); ImGui::TextWrapped("%s.", kQualityTip[std::min(std::max(S.viewQuality, 0), 4)]); ImGui::PopStyleColor();
+  { rnd::Stats st = rnd::lastStats(); const char* rn[] = {"выключены", "тени", "тени, отражения, непрямой свет и AO"};
+    if (!rnd::rtAvailable()) ImGui::TextDisabled("Аппаратные лучи: видеокарта их не поддерживает");
+    else if (!st.rtMode && S.viewQuality == 4 && !st.objects) ImGui::Text("Лучи в кадре: ждут объектов — в сцене пока нечего трассировать");
+    else ImGui::Text("Лучи в кадре: %s", rn[std::min(std::max(st.rtMode, 0), 2)]);
+    if (rnd::rtAvailable() && !st.rtMode) ui::tooltip("Включите качество «Ультра (RT)» или «Трассировку лучей» в окружении сцены (или предпросмотра ниже)"); }
   { const char* rs[] = {"100% (родное)", "85%", "75%", "67%", "50%"}; const float rv[] = {1, .85f, .75f, .67f, .5f}; int cur = 0; for (int i = 0; i < 5; i++) if (std::fabs(S.viewScale - rv[i]) < .01f) cur = i;
     lbl("Масштаб рендера"); if (ImGui::Combo("##vsc", &cur, rs, 5)) S.viewScale = rv[cur];
     ui::tooltip("Вьюпорт считает 3D в меньшем разрешении, а TAA восстанавливает полное — быстрее на слабой видеокарте"); }
-  { const char* qn[] = {"Низкое", "Среднее", "Высокое (как в сцене)", "Ультра", "Ультра (RT)"}; lbl("Качество"); ImGui::Combo("##vq", &S.viewQuality, qn, 5);
-    ui::tooltip("Низкое — без SSAO, отражений, непрямого света, тумана-лучей и облаков; среднее — без экранного непрямого света, мягких и виртуальных теней;\nвысокое — как настроено в «Окружении», с виртуальными тенями солнца; ультра — карта теней 4096, виртуальные тени детальнее, вдвое больше шагов отражений;\nультра (RT) — тени, отражения, непрямой свет и AO аппаратными лучами (без них — как ультра).\nКластерная геометрия упрощается так, чтобы ошибка на экране была не больше 3 пикселей (низкое), 2 (среднее), 1 (высокое и ультра)"); }
-  const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)", "Кластеры (цвета)"};
-  for (int i = 0; i < 8; i++) { if (ImGui::RadioButton(dm[i], S.debugMode == i)) S.debugMode = i; if (i % 2 == 0) ImGui::SameLine(170 * s); }
+  { const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)", "Кластеры (цвета)"};
+    lbl("Режим отображения"); ImGui::Combo("##dbg", &S.debugMode, dm, 8);
+    ui::tooltip("Что показывает вьюпорт: готовую картинку или отдельные составляющие (для настройки света и проверки сцены)"); }
   ImGui::Checkbox("Сетка", &S.showGrid); ImGui::SameLine(170 * s); ImGui::Checkbox("Значки и формы", &S.showGizmos);
   ImGui::Checkbox("Статистика кадра", &S.showStats); ImGui::SameLine(170 * s); ImGui::Checkbox("Реалтайм", &S.realtime);
   ui::tooltip("Выключено — вьюпорт рисуется по вводу (и 4 раза в секунду), а не каждый кадр: меньше нагрузка, когда вы ничего не делаете");
-  { static bool cg = true; if (ImGui::Checkbox("Проверка кластеров видеокартой", &cg)) rnd::setClusterGPU(cg);
-    ui::tooltip("Кластерная геометрия (скалы, крупные модели): кластеры, закрытые другими, отбрасывает видеокарта — по глубине прошлого кадра,\nзатем отброшенные перепроверяются по глубине этого. Выключите для сравнения: рисуются все кластеры, выбранные по детализации"); }
   ImGui::Spacing();
-  sectionHeader("Устройство", "Tools");
-  ImGui::TextWrapped("%s", gpu::deviceName.c_str());
-  ImGui::Text("Vulkan 1.3, bindless, отложенный рендер"); ImGui::Text("Трассировка лучей: %s", rnd::rtAvailable() ? "доступна" : "нет");
-  { rnd::Stats st = rnd::lastStats(); const char* rn[] = {"выключена", "тени", "тени, отражения, непрямой свет"};
-    if (rnd::rtAvailable()) ImGui::Text("Лучи в кадре: %s%s", rn[std::min(std::max(st.rtMode, 0), 2)], st.rtMode ? "" : " (Окружение → Трассировка лучей или качество «Ультра (RT)»)");
-    if (st.rtMode) ImGui::Text("Экземпляров в TLAS: %d, сеток (BLAS): %d", st.rtInstances, st.rtBlas); }
-  ImGui::Text("Проверка кластеров: %s", gpu::multiDraw ? "на видеокарте (косвенные команды)" : "нет (нет multiDrawIndirect) — рисуются все выбранные");
-  if (rnd::lastStats().rtMode >= 2) ImGui::TextWrapped("Конвейер: кластеры и G-буфер → иерархическая глубина → TLAS сцены → непрямой свет и AO лучами (сначала по экрану, затем по сцене) → отражения лучами → свет с тенями лучами → небо и облака → TAA → свечение → тонмаппинг.");
-  else ImGui::TextWrapped("Конвейер: кластеры и G-буфер → иерархическая глубина → виртуальные и каскадные тени → свет и объёмный GI → SSAO → SSR → небо и облака → TAA → свечение → тонмаппинг.");
+  // ---- окружение сцены ----
+  if (ImGui::CollapsingHeader("Окружение и солнце сцены", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (we) { ImGui::TextWrapped("В сцене есть WorldEnvironment «%s» — он определяет небо, тонмаппинг и эффекты.", we->name.c_str()); if (ImGui::Button("Выбрать и настроить в инспекторе", {-1, 0})) select(we); }
+    else { ImGui::TextWrapped("В сцене нет WorldEnvironment: во вьюпорте показывается окружение предпросмотра (ниже)."); if (ImGui::Button("Добавить WorldEnvironment в сцену", {-1, 0}) && root()) { Node* n = addNode("WorldEnvironment", root()); if (n) n->name = "Окружение"; } }
+    if (sun) { if (ImGui::Button("Выбрать солнце сцены", {-1, 0})) select(sun); }
+    else if (ImGui::Button("Добавить солнце в сцену", {-1, 0}) && root()) { Node* n = addNode("DirectionalLight3D", root()); if (n) { n->name = "Солнце"; n->set("rotation", Var::Vec3({-(P.sunAlt) * PI / 180, P.sunAz * PI / 180, 0})); } }
+  }
+  // ---- окружение предпросмотра (если в сцене нет своего) ----
+  if (ImGui::CollapsingHeader("Окружение предпросмотра", we ? 0 : ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (we) ImGui::TextDisabled("Отключено: в сцене есть WorldEnvironment.");
+    ImGui::BeginDisabled(we != nullptr);
+    lbl("Включено"); ImGui::Checkbox("##penv", &S.previewEnv);
+    const char* sky[] = {"Физическое небо", "Процедурное небо", "Цвет"}; lbl("Фон"); ImGui::Combo("##sky", &P.sky, sky, 3);
+    const char* tm[] = {"Линейный", "Reinhard", "Filmic", "ACES", "AgX", "AgX сочный"}; lbl("Тонмаппинг"); ImGui::Combo("##tm", &P.tonemap, tm, 6);
+    lbl("Экспозиция"); ImGui::SliderFloat("##ex", &P.exposure, .1f, 4, "%.2f");
+    lbl("Белая точка"); ImGui::SliderFloat("##wh", &P.white, 1, 16, "%.1f");
+    { const char* rm[] = {"Выключена", "Тени", "Всё"}; lbl("Трассировка лучей"); ImGui::Combo("##rt", &P.rt, rm, 3);
+      ui::tooltip("Аппаратные лучи: тени — точные мягкие тени солнца и ламп; всё — ещё отражения и непрямой свет с AO (как Lumen в UE5)"); }
+    ImGui::Checkbox("Автоэкспозиция", &P.autoExposure); ImGui::SameLine(170 * s); ImGui::Checkbox("Свечение (glow)", &P.glow);
+    ImGui::Checkbox("SSAO", &P.ssao); ImGui::SameLine(170 * s); ImGui::Checkbox("Отражения SSR", &P.ssr);
+    ImGui::Checkbox("Туман", &P.fog); ImGui::SameLine(170 * s); ImGui::Checkbox("Лучи света", &P.volumetric); ui::tooltip("Объёмный туман: видимые лучи солнца и ламп, тени прорезают дымку");
+    ImGui::Checkbox("Облака", &P.clouds); ui::tooltip("Объёмные облака на небе: плывут по ветру, отбрасывают тени");
+    ImGui::SameLine(170 * s); ImGui::Checkbox("Непрямой свет", &P.ssil); ui::tooltip("Отсветы от освещённых поверхностей на соседние (SSGI)");
+    if (P.fog) { lbl("Плотность тумана"); ImGui::SliderFloat("##fd", &P.fogDensity, .0005f, .1f, "%.4f", ImGuiSliderFlags_Logarithmic); }
+    if (ImGui::Button("Сбросить предпросмотр", {-1, 0})) { bool a = S.previewSun, b = S.previewEnv; P = world::Preview(); S.previewSun = a; S.previewEnv = b; }
+    ImGui::EndDisabled();
+  }
+  if (ImGui::CollapsingHeader("Солнце предпросмотра", sun ? 0 : ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (sun) ImGui::TextDisabled("Отключено: в сцене есть своё солнце.");
+    ImGui::BeginDisabled(sun != nullptr);
+    lbl("Включено"); ImGui::Checkbox("##psun", &S.previewSun);
+    lbl("Высота"); ImGui::SliderFloat("##alt", &P.sunAlt, -10, 90, "%.0f°");
+    lbl("Азимут"); ImGui::SliderFloat("##az", &P.sunAz, 0, 360, "%.0f°");
+    lbl("Энергия"); ImGui::SliderFloat("##en", &P.sunEnergy, 0, 8, "%.2f");
+    lbl("Цвет"); ImGui::ColorEdit3("##sc", &P.sunColor.x, ImGuiColorEditFlags_NoInputs);
+    lbl("Тени"); ImGui::Checkbox("##sh", &P.sunShadows);
+    lbl("Дальность теней"); ImGui::SliderFloat("##sd", &P.shadowDist, 10, 500, "%.0f м", ImGuiSliderFlags_Logarithmic);
+    ImGui::EndDisabled();
+  }
+  // ---- видеокарта ----
+  if (ImGui::CollapsingHeader("Видеокарта и конвейер")) {
+    ImGui::TextWrapped("%s", gpu::deviceName.c_str());
+    ImGui::Text("Vulkan 1.3, bindless, отложенный рендер"); ImGui::Text("Трассировка лучей: %s", rnd::rtAvailable() ? "доступна" : "нет");
+    { rnd::Stats st = rnd::lastStats(); if (st.rtMode) ImGui::Text("Экземпляров в TLAS: %d, сеток (BLAS): %d", st.rtInstances, st.rtBlas); }
+    ImGui::Text("Проверка кластеров: %s", gpu::multiDraw ? "на видеокарте (косвенные команды)" : "нет (нет multiDrawIndirect) — рисуются все выбранные");
+    { static bool cg = true; if (ImGui::Checkbox("Проверка кластеров видеокартой", &cg)) rnd::setClusterGPU(cg);
+      ui::tooltip("Кластерная геометрия (скалы, крупные модели): кластеры, закрытые другими, отбрасывает видеокарта — по глубине прошлого кадра,\nзатем отброшенные перепроверяются по глубине этого. Выключите для сравнения: рисуются все кластеры, выбранные по детализации"); }
+    if (rnd::lastStats().rtMode >= 2) ImGui::TextWrapped("Конвейер: кластеры и G-буфер → иерархическая глубина → TLAS сцены → непрямой свет и AO лучами (сначала по экрану, затем по сцене) → отражения лучами → свет с тенями лучами → небо и облака → TAA → свечение → тонмаппинг.");
+    else ImGui::TextWrapped("Конвейер: кластеры и G-буфер → иерархическая глубина → виртуальные и каскадные тени → свет и объёмный GI → SSAO → SSR → небо и облака → TAA → свечение → тонмаппинг.");
+  }
+}
+// то же в выпадающем окне верхней строки: ширина постоянная, длинное содержимое прокручивается
+void renderPopupBody() {
+  float s = ui::scale(); static float contentH = 560;
+  float maxH = ImGui::GetMainViewport()->WorkSize.y * .8f, h = std::min(contentH * s, maxH);
+  ImGui::BeginChild("##renderpop", {520 * s, h}, ImGuiChildFlags_NavFlattened);   // «плоская» навигация: Escape сразу закрывает окно, а не выходит из прокрутки
+  renderPanel();
+  contentH = (ImGui::GetCursorPosY() + ImGui::GetStyle().WindowPadding.y) / s;
+  ImGui::EndChild();
+  ImGui::Separator();
+  if (ImGui::Selectable("Открыть как панель «Рендер» (закрепить сбоку)")) openPanel("###render");
 }
 
 // ---------------- Поиск по проекту ----------------

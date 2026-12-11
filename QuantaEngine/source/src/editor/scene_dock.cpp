@@ -273,9 +273,12 @@ static void classTree(const ClassDef* c) {
   ui::image(classIcon(c->name)); ImGui::SameLine(0, 4);
   bool open = ImGui::TreeNodeEx(c->name.c_str(), fl, "%s", c->title.c_str());
   if (dim) ImGui::PopStyleColor();
+  // щелчок и подсказка — сразу по строке дерева: раньше проверялся последний элемент, то есть серое имя класса справа,
+  // и щелчок по самому названию («Статичное тело») ничего не выбирал
+  bool clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen();
+  if (clicked && c->creatable) { s_cSel = c->name; if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) s_cDouble = true; }
+  ui::tooltip(c->desc.c_str());
   if (c->title != c->name) { ImGui::SameLine(); ImGui::TextDisabled("%s", c->name.c_str()); }
-  if (ImGui::IsItemClicked() && c->creatable) { s_cSel = c->name; if (ImGui::IsMouseDoubleClicked(0)) s_cDouble = true; }
-  if (ImGui::IsItemHovered()) ui::tooltip(c->desc.c_str());
   if (s_cFocus == false && !s_cSearch.empty() && classMatch(c) && c->creatable && !classMatch(classdb::get(s_cSel))) s_cSel = c->name;
   if (open && !kids.empty()) { for (auto* k : kids) classTree(k); ImGui::TreePop(); }
 }

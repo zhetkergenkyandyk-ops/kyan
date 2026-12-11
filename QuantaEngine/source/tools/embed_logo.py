@@ -3,7 +3,7 @@
 
 Фон картинки тёмно-синий: прозрачность берём по отличию от фона, цвет «отклеиваем» от фона.
 Пишет: src/editor/gen_icons.inc (заменяет Logo/LogoBig/LogoFull в готовом атласе),
-src/editor/gen_logo.inc (PNG иконок окна), res/quanta.ico и res/app.rc (иконка exe Windows).
+src/editor/gen_logo.inc (PNG иконок окна), res/quanta.ico (иконка exe Windows; res/app.rc создаётся, только если его нет).
 Запуск: python3 tools/embed_logo.py"""
 import io, os, re
 import numpy as np
@@ -102,7 +102,8 @@ def main():
     icons = {s: app_icon(emblem, s) for s in sizes}
     icons[256].save(os.path.join(ROOT, 'res', 'branding', 'app_icon.png'))
     icons[256].save(os.path.join(ROOT, 'res', 'quanta.ico'), sizes=[(s, s) for s in sizes], append_images=[icons[s] for s in sizes[:-1]])
-    open(os.path.join(ROOT, 'res', 'app.rc'), 'w').write('IDI_ICON1 ICON "quanta.ico"\n')
+    rc = os.path.join(ROOT, 'res', 'app.rc')       # app.rc правится руками (версия exe) — создаём, только если его нет
+    if not os.path.exists(rc): open(rc, 'w').write('IDI_ICON1 ICON "quanta.ico"\nGLFW_ICON ICON "quanta.ico"\n')
     gl = ['// создано tools/embed_logo.py — не править', '// иконка окна Quanta Engine (PNG разных размеров)']
     for s in (16, 32, 48, 64, 128, 256): gl.append(c_bytes('kAppIcon%d' % s, png_bytes(icons[s])))
     gl.append('static const unsigned char* const kAppIcons[] = {kAppIcon16, kAppIcon32, kAppIcon48, kAppIcon64, kAppIcon128, kAppIcon256};')
