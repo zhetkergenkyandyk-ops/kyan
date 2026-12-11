@@ -4,6 +4,8 @@
 #include <cstring>
 #include <cstdio>
 #include <atomic>
+#include <string_view>
+#include <unordered_set>
 
 // ---------------- значения ----------------
 bool Var::operator==(const Var& o) const {
@@ -236,7 +238,7 @@ void init() {
   { auto& c = def("RigidBody3D", "CollisionObject3D", "RigidBody3D", "Твёрдое тело: падает, сталкивается и отскакивает само (физика).", true);
     F(c, "mass", "Масса", 1, .001f, 1e5f, .01f); F(c, "gravity_scale", "Множитель гравитации", 1, -16, 16, .01f);
     V3(c, "linear_velocity", "Линейная скорость", {0, 0, 0}); F(c, "friction", "Трение", .6f, 0, 1, .01f); F(c, "bounce", "Упругость", .2f, 0, 1, .01f);
-    F(c, "linear_damp", "Затухание", .05f, 0, 100, .01f); B(c, "freeze", "Заморожено", false); c.signals = {"body_entered(body)"}; }
+    F(c, "linear_damp", "Затухание", .05f, 0, 100, .01f); B(c, "freeze", "Заморожено", false); c.signals = {"body_entered(body)", "body_exited(body)"}; }
   { auto& c = def("Area3D", "CollisionObject3D", "Area3D", "Область: замечает тела, которые входят в неё и выходят (сигналы body_entered / body_exited).", true);
     B(c, "monitoring", "Отслеживание", true); c.signals = {"body_entered(body)", "body_exited(body)"}; }
   { auto& c = def("CollisionShape3D", "Node3D", "CollisionShape3D", "Форма столкновений для физического тела (родителя).", true);
@@ -417,11 +419,17 @@ int Node::index() const { if (!parent) return 0; for (size_t i = 0; i < parent->
 Node* Node::root() { Node* r = this; while (r->parent) r = r->parent; return r; }
 void Node::uniqueName(std::string& nm) const {
   if (nm.empty()) nm = "Node";
-  auto taken = [&](const std::string& x) { for (auto& c : children) if (c->name == x) return true; return false; };
-  if (!taken(nm)) return;
-  std::string base = nm; int k = 2; while (!base.empty() && isdigit((unsigned char)base.back())) base.pop_back();
+  bool clash = false; for (auto& c : children) if (c->name == nm) { clash = true; break; }
+  if (!clash) return;
+  std::string base = nm; while (!base.empty() && isdigit((unsigned char)base.back())) base.pop_back();
   if (base.empty()) base = "Node";
-  while (taken(base + std::to_string(k))) k++; nm = base + std::to_string(k);
+  // занятые имена с той же основой — одним проходом. Раньше каждый номер сверялся со всеми детьми:
+  // n одноимённых детей (пули, враги через add_child) стоили O(n³) — 2000 узлов добавлялись секундами.
+  std::unordered_set<std::string_view> taken;
+  for (auto& c : children) if (c->name.size() > base.size() && c->name.compare(0, base.size(), base) == 0) taken.insert(c->name);
+  int k = 2; std::string cand = base + std::to_string(k);
+  while (taken.count(cand)) cand = base + std::to_string(++k);
+  nm = cand;
 }
 Node* Node::find(const std::string& path) {
   if (path.empty() || path == ".") return this;

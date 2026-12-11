@@ -168,7 +168,7 @@ void Runtime::stop() {
   audio::stopAll(this);
   if (!L) return;
   lapi::close(this);
-  scene.reset(); orphans.clear(); autoloads.clear(); nodes.clear();
+  scene.reset(); orphans.clear(); autoloads.clear(); nodes.clear(); world.clear();   // в мире физики не должно остаться указателей на удалённые узлы
   if (active == this) active = nullptr;
 }
 void Runtime::registerNode(Node* n) { n->walk([&](Node* q) { nodes[q->id] = q; }); }
@@ -227,6 +227,7 @@ void Runtime::flushFree() {
       std::vector<Node*> sub; n->walk([&](Node* q) { sub.push_back(q); });
       for (Node* q : sub) if (q->inTree) { emitSignal(q, "tree_exiting"); lapi::call(this, q, "_exit_tree"); }
       forget(n); n->walk([](Node* q) { q->freed = true; q->inTree = false; });
+      world.forgetFreed();   // до уничтожения узлов: иначе до следующего шага физики лучи и move_and_slide (из _input, _process) читали бы удалённое
       if (n == scene.get()) { scene.reset(); continue; }
       if (n->parent) { n->detach(); continue; }
       for (auto o = orphans.begin(); o != orphans.end(); ++o) if (o->get() == n) { orphans.erase(o); break; }
@@ -235,7 +236,7 @@ void Runtime::flushFree() {
 }
 void Runtime::changeScene(const std::string& path) { changeTo = path; }
 bool Runtime::start(std::unique_ptr<Node> root, const std::string& path) {
-  scene = std::move(root); scenePath = path; world.gravity = {0, -cfg.gravity, 0};
+  world.clear(); scene = std::move(root); scenePath = path; world.gravity = {0, -cfg.gravity, 0};
   if (!scene) return false;
   if (autoloads.empty()) for (auto& a : cfg.autoload) {
     auto n = makeNode("Node", a.first); n->script = a.second; Node* raw = n.get(); autoloads.push_back(std::move(n)); registerNode(raw); raw->inTree = true;
@@ -311,7 +312,7 @@ void Runtime::update(const FrameIn& f) {
     auto ns = loadSceneFile(project::abs(p), &err);
     if (!ns) error("change_scene_to_file: не загружена сцена " + p + " " + err);
     else { if (scene) { std::vector<Node*> sub; scene->walk([&](Node* q) { sub.push_back(q); }); for (Node* q : sub) lapi::call(this, q, "_exit_tree"); forget(scene.get()); scene.reset(); }
-      waiting.clear(); timers.clear(); world.state.clear(); scene = std::move(ns); scenePath = p; registerNode(scene.get()); enterTree(scene.get()); }
+      waiting.clear(); timers.clear(); world.clear(); scene = std::move(ns); scenePath = p; registerNode(scene.get()); enterTree(scene.get()); }
   }
 }
 void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {

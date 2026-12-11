@@ -30,14 +30,27 @@ struct TriMesh {
   }
   static bool ov(const AABB& a, const AABB& b) { return a.lo.x <= b.hi.x && a.hi.x >= b.lo.x && a.lo.y <= b.hi.y && a.hi.y >= b.lo.y && a.lo.z <= b.hi.z && a.hi.z >= b.lo.z; }
   template <class F> void query(const AABB& q, F&& f) const {
-    if (nodes.empty()) return; int st[64]; int sp = 0; st[sp++] = 0;
+    if (nodes.empty()) return;
+    int st[64]; int sp = 0; st[sp++] = 0;
     while (sp) { const BN& n = nodes[st[--sp]]; if (!ov(n.b, q)) continue;
       if (n.l < 0) { for (int i = n.first; i < n.first + n.count; i++) f(idx[i]); } else if (sp < 62) { st[sp++] = n.l; st[sp++] = n.r; } }
   }
 };
 
+static void setCol(mat4& R, int c, vec3 v) { R.m[c * 4] = v.x; R.m[c * 4 + 1] = v.y; R.m[c * 4 + 2] = v.z; }
 static mat4 unscaled(const mat4& G, vec3& s) {
-  mat4 R = G; for (int c = 0; c < 3; c++) { vec3 a = G.col(c); float l = length(a); s[c] = l; if (l > 1e-8f) { R.m[c * 4] /= l; R.m[c * 4 + 1] /= l; R.m[c * 4 + 2] /= l; } }
+  mat4 R = G; int bad = 0;
+  for (int c = 0; c < 3; c++) { vec3 a = G.col(c); float l = length(a); s[c] = l; if (l > 1e-8f) { R.m[c * 4] /= l; R.m[c * 4 + 1] /= l; R.m[c * 4 + 2] /= l; } else bad |= 1 << c; }
+  // нулевой масштаб по оси (например, появление «из точки» через tween): ось нулевой длины давала в toLocal всегда 0,
+  // и плоская коробка считалась «внутри» для любой точки — ловила все лучи на расстоянии 0. Достраиваем ось перпендикуляром.
+  if (bad) {
+    int nb = (bad & 1) + (bad >> 1 & 1) + (bad >> 2 & 1);
+    if (nb == 1) { int c = bad == 1 ? 0 : bad == 2 ? 1 : 2; vec3 x = cross(R.col((c + 1) % 3), R.col((c + 2) % 3)); float l = length(x);
+      if (l > 1e-6f) setCol(R, c, x / l); else nb = 2, bad |= 1 << (c + 1) % 3; }
+    if (nb == 2) { int g = !(bad & 1) ? 0 : !(bad & 2) ? 1 : 2; vec3 a = R.col(g), h = std::fabs(a.x) < .9f ? vec3(1, 0, 0) : vec3(0, 1, 0);
+      vec3 u = normalize(cross(a, h)); setCol(R, (g + 1) % 3, u); setCol(R, (g + 2) % 3, cross(a, u)); }
+    if (nb == 3) { setCol(R, 0, {1, 0, 0}); setCol(R, 1, {0, 1, 0}); setCol(R, 2, {0, 0, 1}); }
+  }
   return R;
 }
 static vec3 toLocal(const mat4& R, vec3 p) { vec3 d = p - R.pos(); return {dot(d, R.col(0)), dot(d, R.col(1)), dot(d, R.col(2))}; }
@@ -79,10 +92,12 @@ static float sdBox(const Shape& b, vec3 p, vec3* n) {
   vec3 l = toLocal(b.R, p); vec3 q{std::fabs(l.x) - b.half.x, std::fabs(l.y) - b.half.y, std::fabs(l.z) - b.half.z};
   if (q.x > 0 || q.y > 0 || q.z > 0) {
     vec3 cl{clampf(l.x, -b.half.x, b.half.x), clampf(l.y, -b.half.y, b.half.y), clampf(l.z, -b.half.z, b.half.z)}; vec3 d = l - cl; float dist = length(d);
-    if (n) *n = toWorldDir(b.R, dist > 1e-9f ? d / dist : vec3(0, 1, 0)); return dist;
+    if (n) *n = toWorldDir(b.R, dist > 1e-9f ? d / dist : vec3(0, 1, 0));
+    return dist;
   }
   int ax = q.x > q.y ? (q.x > q.z ? 0 : 2) : (q.y > q.z ? 1 : 2); vec3 nl(0, 0, 0); nl[ax] = l[ax] >= 0 ? 1.f : -1.f;
-  if (n) *n = toWorldDir(b.R, nl); return q[ax];
+  if (n) *n = toWorldDir(b.R, nl);
+  return q[ax];
 }
 static float& comp(vec3& v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }
 
@@ -130,7 +145,7 @@ static bool deepest(const Shape& A, const Shape& B, vec3& n, float& depth) {
   if (B.type != 4) return pairContact(A, B, n, depth);
   if (!B.tm) return false;
   bool any = false; depth = 0;
-  std::vector<vec3> pts; float pr = 0;
+  static thread_local std::vector<vec3> pts; pts.clear(); float pr = 0;   // без выделения памяти на каждый вызов
   if (A.type == 0) { for (int i = 0; i < 8; i++) pts.push_back(xformPoint(A.R, {i & 1 ? A.half.x : -A.half.x, i & 2 ? A.half.y : -A.half.y, i & 4 ? A.half.z : -A.half.z})); pts.push_back(A.R.pos()); pr = .001f; }
   else { vec3 a, b; core(A, a, b, pr); int k = 1 + (int)std::ceil(length(b - a) / std::max(pr, .01f)); for (int i = 0; i <= k; i++) pts.push_back(lerp(a, b, (float)i / k)); }
   B.tm->query(A.box, [&](int t) { const vec3* tri = &B.tm->v[t * 3];
@@ -151,29 +166,132 @@ static std::shared_ptr<TriMesh> triMeshFor(Node* body) {
   auto it = s_tmCache.find(h); if (it != s_tmCache.end()) return it->second;
   auto tm = std::make_shared<TriMesh>();
   for (auto& pr : parts) { std::vector<vec3> loc; world::triangles(pr.first, loc); for (auto& p : loc) tm->v.push_back(xformPoint(pr.second, p)); }
-  tm->build(); if (s_tmCache.size() > 256) s_tmCache.clear(); s_tmCache[h] = tm; return tm;
+  tm->build();
+  // раньше при >256 сетках кэш очищался целиком и сетки строились заново; теперь уходят только те, что ни одному телу не нужны
+  if (s_tmCache.size() > 256) for (auto e = s_tmCache.begin(); e != s_tmCache.end();) { if (e->second.use_count() == 1) e = s_tmCache.erase(e); else ++e; }
+  s_tmCache[h] = tm; return tm;
 }
-Body* World::body(Node* n) { for (auto& b : bodies) if (b.n == n) return &b; return nullptr; }
+// Тело пересобирается, только когда изменилось то, из чего оно собрано: сам узел, его предки (матрица — по tver),
+// дети-формы и сетки (ver/tver). Иначе берётся прошлое — те же числа, что дала бы сборка заново.
+// Раньше каждый sync (дважды за шаг) заново считал матрицы всех тел через синусы и косинусы.
+template <class F> static void walkTree(Node* n, F& f) { f(n); for (size_t i = 0; i < n->children.size(); i++) walkTree(n->children[i].get(), f); }
+static int kindOf(const Node* n) { return n->is("StaticBody3D") ? 0 : n->is("CharacterBody3D") ? 1 : n->is("RigidBody3D") ? 2 : 3; }
+static void stampOf(const Node* n, int kind, std::vector<uint64_t>& w) {
+  w.clear();
+  for (const Node* q = n; q; q = q->parent) { bool sp = q->spatial(); w.push_back((uint64_t)(uintptr_t)q); w.push_back(q->id); w.push_back((uint64_t)q->tver << 1 | (sp ? 1u : 0u)); if (!sp) break; }
+  w.push_back(~0ull);
+  for (auto& cu : n->children) { const Node* c = cu.get();
+    bool shape = c->type == "CollisionShape3D", mesh = kind == 0 && c->type == "MeshInstance3D";   // сетки нужны только статике (треугольники)
+    if (!shape && !mesh) continue;
+    w.push_back((uint64_t)(uintptr_t)c); w.push_back(c->id); w.push_back((uint64_t)c->ver << 32 | c->tver); w.push_back((c->freed ? 1u : 0u) | (shape ? 2u : 0u) | (mesh ? 4u : 0u)); }
+  if (kind == 0 && n->parent && n->parent->type == "MeshInstance3D") { w.push_back(~1ull); w.push_back(n->parent->ver); }
+}
+static void buildBody(Body& b, Node* n, int kind) {
+  b.n = n; b.kind = kind; b.shapes.clear(); b.box = AABB(); b.dirty = false;
+  for (auto& cu : n->children) { Node* c = cu.get(); if (c->freed || c->type != "CollisionShape3D" || c->b("disabled")) continue;
+    Shape s; s.node = c; s.type = c->i("shape"); vec3 sc; s.R = unscaled(c->global(), sc);
+    if (s.type == 0) s.half = c->v3("size") * .5f * sc;
+    else if (s.type == 1) s.r = c->f("radius") * std::max(sc.x, std::max(sc.y, sc.z));
+    else if (s.type == 2 || s.type == 3) { s.r = c->f("radius") * std::max(sc.x, sc.z); s.h = std::max(c->f("height") * sc.y, s.r * 2); }
+    else if (s.type == 4) { if (b.kind != 0) continue; s.tm = triMeshFor(n); if (!s.tm) continue; }
+    shapeBox(s); b.shapes.push_back(std::move(s)); }
+  for (auto& s : b.shapes) { b.box.add(s.box.lo); b.box.add(s.box.hi); }
+}
+Body* World::body(Node* n) { auto it = where.find(n); return it != where.end() && it->second < (int)bodies.size() && bodies[it->second].n == n ? &bodies[it->second] : nullptr; }
 void World::sync(Node* root) {
-  bodies.clear();
-  std::set<uint64_t> alive;
-  root->walk([&](Node* n) {
+  prev.swap(bodies); bodies.clear(); bodies.reserve(prev.size());
+  bool structChanged = false, treeDirty = false; size_t k = 0;
+  auto visit = [&](Node* n) {
     if (n->freed || !n->is("CollisionObject3D")) return;
-    bool vis = true; (void)vis;
-    Body b; b.n = n; b.kind = n->is("StaticBody3D") ? 0 : n->is("CharacterBody3D") ? 1 : n->is("RigidBody3D") ? 2 : 3;
-    for (auto& cu : n->children) { Node* c = cu.get(); if (c->freed || c->type != "CollisionShape3D" || c->b("disabled")) continue;
-      Shape s; s.node = c; s.type = c->i("shape"); vec3 sc; s.R = unscaled(c->global(), sc);
-      if (s.type == 0) s.half = c->v3("size") * .5f * sc;
-      else if (s.type == 1) s.r = c->f("radius") * std::max(sc.x, std::max(sc.y, sc.z));
-      else if (s.type == 2 || s.type == 3) { s.r = c->f("radius") * std::max(sc.x, sc.z); s.h = std::max(c->f("height") * sc.y, s.r * 2); }
-      else if (s.type == 4) { if (b.kind != 0) continue; s.tm = triMeshFor(n); if (!s.tm) continue; }
-      shapeBox(s); b.shapes.push_back(s); }
-    for (auto& s : b.shapes) { b.box.add(s.box.lo); b.box.add(s.box.hi); }
-    alive.insert(n->id); bodies.push_back(std::move(b));
-  });
-  for (auto it = state.begin(); it != state.end();) { if (!alive.count(it->first)) it = state.erase(it); else ++it; }
+    int kind = kindOf(n); stampOf(n, kind, scratch);
+    Body* src = nullptr;
+    if (k < prev.size() && prev[k].n == n) src = &prev[k];
+    else { structChanged = true; auto it = where.find(n); if (it != where.end() && it->second < (int)prev.size() && prev[it->second].n == n) src = &prev[it->second]; }
+    k++;
+    if (src && !src->dirty && src->kind == kind && src->stamp == scratch) { bodies.push_back(std::move(*src)); src->n = nullptr; return; }
+    int wasKind = src ? src->kind : -2; bool wasEmpty = !src || src->shapes.empty();
+    bodies.emplace_back(); Body& b = bodies.back(); if (src) { b = std::move(*src); src->n = nullptr; }
+    buildBody(b, n, kind); b.stamp = scratch;
+    if (wasKind == 0 || kind == 0 || wasKind != kind || wasEmpty != b.shapes.empty()) treeDirty = true;
+  };
+  if (root) walkTree(root, visit);
+  if (k != prev.size()) structChanged = true;
+  prev.clear();   // остались тела узлов, которых больше нет
+  if (structChanged) reindex();
+  if (structChanged || treeDirty) buildTree();
+  staticMoved = false;
+  if (structChanged || state.size() != stateSeen) {
+    for (auto it = state.begin(); it != state.end();) { if (!index.count(it->first)) it = state.erase(it); else ++it; }
+    stateSeen = state.size(); }
 }
-static void moveShapes(Body& b, vec3 d) { for (auto& s : b.shapes) { s.R.m[12] += d.x; s.R.m[13] += d.y; s.R.m[14] += d.z; s.box.lo += d; s.box.hi += d; } b.box.lo += d; b.box.hi += d; }
+void World::reindex() {
+  index.clear(); where.clear(); dupIds = false; index.reserve(bodies.size()); where.reserve(bodies.size());
+  for (int i = 0; i < (int)bodies.size(); i++) { Node* n = bodies[i].n; if (!n) continue; where.emplace(n, i); if (!index.emplace(n->id, i).second) dupIds = true; }
+}
+template <class F> void World::eachById(uint64_t id, F&& f) const {   // все тела с этим id по порядку (повторяться id не должны, но проверяем)
+  if (dupIds) { for (auto& b : bodies) if (b.n && b.n->id == id) f(b.n); return; }
+  auto it = index.find(id); if (it != index.end() && bodies[it->second].n) f(bodies[it->second].n);
+}
+void World::clear() {
+  bodies.clear(); prev.clear(); state.clear(); index.clear(); where.clear(); dupIds = false;
+  statics.nodes.clear(); statics.idx.clear(); dyn.clear(); staticMoved = false; stateSeen = 0;
+}
+void World::forgetFreed() {
+  for (size_t i = 0; i < bodies.size(); i++) { Body& b = bodies[i]; if (!b.n || !b.n->freed) continue;
+    auto w = where.find(b.n); if (w != where.end() && w->second == (int)i) where.erase(w);
+    auto x = index.find(b.n->id); if (x != index.end() && x->second == (int)i) index.erase(x);
+    b.n = nullptr; b.kind = -1; b.shapes.clear(); b.box = AABB(); b.stamp.clear(); }
+}
+static void addId(std::vector<uint64_t>& v, uint64_t id) { auto it = std::lower_bound(v.begin(), v.end(), id); if (it == v.end() || *it != id) v.insert(it, id); }
+static bool hasId(const std::vector<uint64_t>& v, uint64_t id) { return std::binary_search(v.begin(), v.end(), id); }
+
+// ---------------- отбор кандидатов: BVH статики + перебор подвижных ----------------
+static bool noNaN(const AABB& b) { return b.lo.x == b.lo.x && b.lo.y == b.lo.y && b.lo.z == b.lo.z && b.hi.x == b.hi.x && b.hi.y == b.hi.y && b.hi.z == b.hi.z; }
+static float slack(const AABB& b) {   // запас на округление при проверке луча: растёт с величиной координат
+  float m = std::max(std::max(std::max(std::fabs(b.lo.x), std::fabs(b.lo.y)), std::max(std::fabs(b.lo.z), std::fabs(b.hi.x))), std::max(std::fabs(b.hi.y), std::fabs(b.hi.z)));
+  return 1e-4f * (1 + m);
+}
+static bool ovm(const AABB& a, const AABB& b, float m) { return a.lo.x - m <= b.hi.x && a.hi.x + m >= b.lo.x && a.lo.y - m <= b.hi.y && a.hi.y + m >= b.lo.y && a.lo.z - m <= b.hi.z && a.hi.z + m >= b.lo.z; }
+static int splitTree(BoxTree& T, const std::vector<Body>& B, const std::vector<vec3>& C, int first, int count) {
+  BoxTree::N nd; nd.first = first; nd.count = count; AABB cb;
+  for (int i = first; i < first + count; i++) { int bi = T.idx[i]; const AABB& b = B[bi].box;
+    nd.b.lo = {std::min(nd.b.lo.x, b.lo.x), std::min(nd.b.lo.y, b.lo.y), std::min(nd.b.lo.z, b.lo.z)}; nd.b.hi = {std::max(nd.b.hi.x, b.hi.x), std::max(nd.b.hi.y, b.hi.y), std::max(nd.b.hi.z, b.hi.z)};
+    nd.m = std::max(nd.m, slack(b)); cb.add(C[bi]); }
+  int me = (int)T.nodes.size(); T.nodes.push_back(nd);
+  if (count <= 4) return me;
+  vec3 ext = cb.hi - cb.lo; int ax = ext.x > ext.y ? (ext.x > ext.z ? 0 : 2) : (ext.y > ext.z ? 1 : 2);
+  int mid = first + count / 2;
+  std::nth_element(T.idx.begin() + first, T.idx.begin() + mid, T.idx.begin() + first + count, [&](int a, int b) { return C[a][ax] < C[b][ax]; });
+  int l = splitTree(T, B, C, first, mid - first), r = splitTree(T, B, C, mid, first + count - mid);
+  T.nodes[me].l = l; T.nodes[me].r = r; T.nodes[me].count = 0; return me;
+}
+void World::buildTree() {
+  statics.nodes.clear(); statics.idx.clear(); dyn.clear();
+  for (int i = 0; i < (int)bodies.size(); i++) { const Body& b = bodies[i]; if (!b.n || b.kind < 0 || b.kind == 3 || b.shapes.empty()) continue;
+    if (b.kind == 0 && noNaN(b.box)) statics.idx.push_back(i); else dyn.push_back(i); }
+  if (statics.idx.empty()) return;
+  std::vector<vec3> C(bodies.size());
+  for (int i : statics.idx) { const AABB& b = bodies[i].box; vec3 c = b.lo * .5f + b.hi * .5f; for (int a = 0; a < 3; a++) if (!(c[a] == c[a])) comp(c, a) = 0; C[i] = c; }
+  statics.nodes.reserve(statics.idx.size() / 2 + 2); splitTree(statics, bodies, C, 0, (int)statics.idx.size());
+}
+// тела (не области, не пустые), прошедшие проверки, — по возрастанию индекса, то есть в том же порядке, что и полный перебор
+template <class NodeOk, class BodyOk> static void gather(const World& w, NodeOk&& nodeOk, BodyOk&& bodyOk, int skip, std::vector<int>& out) {
+  out.clear();
+  if (w.staticMoved) {   // статическое тело сдвинуто move_and_slide — до sync дерево статики устарело, перебираем всё
+    for (int i = 0; i < (int)w.bodies.size(); i++) { const Body& b = w.bodies[i]; if (i != skip && b.n && b.kind >= 0 && b.kind != 3 && !b.shapes.empty() && bodyOk(b)) out.push_back(i); }
+    return; }
+  if (!w.statics.nodes.empty()) { int st[128]; int sp = 0; st[sp++] = 0;   // глубина дерева не больше log2(числа тел), стека хватает
+    while (sp) { const BoxTree::N& nd = w.statics.nodes[st[--sp]]; if (!nodeOk(nd)) continue;
+      if (nd.l < 0) { for (int i = nd.first; i < nd.first + nd.count; i++) { int bi = w.statics.idx[i]; const Body& b = w.bodies[bi]; if (bi != skip && b.n && b.kind == 0 && bodyOk(b)) out.push_back(bi); } }
+      else { st[sp++] = nd.l; st[sp++] = nd.r; } } }
+  size_t ns = out.size(); if (ns > 1) std::sort(out.begin(), out.end());
+  for (int bi : w.dyn) { const Body& b = w.bodies[bi]; if (bi != skip && b.n && b.kind >= 0 && b.kind != 3 && !b.shapes.empty() && bodyOk(b)) out.push_back(bi); }
+  if (ns && ns < out.size()) std::inplace_merge(out.begin(), out.begin() + ns, out.end());
+}
+void World::candidates(const AABB& q, int skip, std::vector<int>& out) const {
+  gather(*this, [&](const BoxTree::N& nd) { return TriMesh::ov(nd.b, q); }, [&](const Body& b) { return TriMesh::ov(q, b.box); }, skip, out);
+}
+static void moveShapes(Body& b, vec3 d) { b.dirty = true; for (auto& s : b.shapes) { s.R.m[12] += d.x; s.R.m[13] += d.y; s.R.m[14] += d.z; s.box.lo += d; s.box.hi += d; } b.box.lo += d; b.box.hi += d; }
 static void setGlobalPos(Node* n, vec3 p) { mat4 G = n->global(); G.m[12] = p.x; G.m[13] = p.y; G.m[14] = p.z; n->setGlobal(G); }
 
 // ---------------- персонаж ----------------
@@ -182,6 +300,8 @@ bool World::moveAndSlide(Node* n, float dt) {
   vec3 vel = n->v3("velocity"); bool wasFloor = S.onFloor;
   S.onFloor = S.onWall = S.onCeil = false;
   if (!me || me->shapes.empty()) { setGlobalPos(n, n->global().pos() + vel * dt); return false; }
+  int mi = (int)(me - bodies.data()); if (me->kind == 0) staticMoved = true;   // сдвигаем статику: дерево статики до sync устарело
+  std::vector<int> cand;
   float cosMax = std::cos(n->f("floor_max_angle")); vec3 pos = n->global().pos(), start = pos;
   float minDim = 1e9f; for (auto& s : me->shapes) minDim = std::min(minDim, s.type == 0 ? std::min(s.half.x, std::min(s.half.y, s.half.z)) : s.r);
   float len = length(vel * dt); int steps = clampi((int)std::ceil(len / std::max(minDim * .45f, .02f)), 1, 24);
@@ -189,7 +309,8 @@ bool World::moveAndSlide(Node* n, float dt) {
   auto resolve = [&](bool snapping) {
     for (int it = 0; it < 6; it++) {
       vec3 bn; float bd = 0; Body* other = nullptr;
-      for (auto& ms : me->shapes) for (auto& b : bodies) { if (&b == me || b.kind == 3 || !TriMesh::ov(me->box, b.box)) continue;
+      candidates(me->box, mi, cand);   // те же тела и в том же порядке, что и полный перебор с проверкой коробок
+      for (auto& ms : me->shapes) for (int oi : cand) { Body& b = bodies[oi];
         for (auto& os : b.shapes) { vec3 nn; float dd; if (deepest(ms, os, nn, dd) && dd > bd) { bd = dd; bn = nn; other = &b; } } }
       if (bd <= 1e-5f) break;
       collided = true; vec3 push = bn * bd;
@@ -215,7 +336,9 @@ bool World::moveAndSlide(Node* n, float dt) {
 
 // ---------------- твёрдые тела и области ----------------
 void World::step(float dt) {
-  for (auto& b : bodies) {
+  std::vector<int> cand; std::vector<uint64_t> touch; std::vector<std::pair<uint64_t, Node*>> now;
+  for (size_t bi = 0; bi < bodies.size(); bi++) {
+    Body& b = bodies[bi];
     if (b.kind != 2 || b.shapes.empty()) continue;
     Node* n = b.n; if (n->b("freeze")) continue;
     State& S = st(n); vec3 vel = n->v3("linear_velocity");
@@ -224,15 +347,16 @@ void World::step(float dt) {
     float minDim = 1e9f; for (auto& s : b.shapes) minDim = std::min(minDim, s.type == 0 ? std::min(s.half.x, std::min(s.half.y, s.half.z)) : s.r);
     int steps = clampi((int)std::ceil(length(vel) * dt / std::max(minDim * .5f, .02f)), 1, 16);
     vec3 pos = n->global().pos(); float invM = 1 / std::max(n->f("mass"), .001f); float bounce = n->f("bounce"), fr = n->f("friction");
-    bool ground = false; vec3 groundN(0, 1, 0); std::set<uint64_t> touch;
+    bool ground = false; vec3 groundN(0, 1, 0); touch.clear();
     for (int s = 0; s < steps; s++) {
       vec3 d = vel * (dt / steps); pos += d; moveShapes(b, d);
       for (int it = 0; it < 4; it++) {
         vec3 bn; float bd = 0; Body* other = nullptr;
-        for (auto& ms : b.shapes) for (auto& o : bodies) { if (&o == &b || o.kind == 3 || !TriMesh::ov(b.box, o.box)) continue;
+        candidates(b.box, (int)bi, cand);
+        for (auto& ms : b.shapes) for (int oi : cand) { Body& o = bodies[oi];
           for (auto& os : o.shapes) { vec3 nn; float dd; if (deepest(ms, os, nn, dd) && dd > bd) { bd = dd; bn = nn; other = &o; } } }
         if (bd <= 1e-5f) break;
-        touch.insert(other->n->id);
+        addId(touch, other->n->id);
         vec3 ov(0, 0, 0); float invB = 0;
         if (other->kind == 2 && !other->n->b("freeze")) { ov = other->n->v3("linear_velocity"); invB = 1 / std::max(other->n->f("mass"), .001f); }
         float share = invM / (invM + invB); vec3 push = bn * (bd * share); pos += push; moveShapes(b, push);
@@ -256,25 +380,31 @@ void World::step(float dt) {
     }
     S.sleep = (ground && length(vel) < .08f) ? S.sleep + 1 : 0;
     setGlobalPos(n, pos); n->set("linear_velocity", Var::Vec3(vel));
-    if (emit) for (uint64_t id : touch) if (!S.touching.count(id)) for (auto& o : bodies) if (o.n->id == id) emit(n, "body_entered", o.n);
+    if (emit) { for (uint64_t id : touch) if (!hasId(S.touching, id)) eachById(id, [&](Node* o) { emit(n, "body_entered", o); });
+      for (uint64_t id : S.touching) if (!hasId(touch, id)) eachById(id, [&](Node* o) { emit(n, "body_exited", o); }); }   // раньше body_exited не было вовсе
     S.touching = touch;
   }
   // области
-  for (auto& a : bodies) {
+  for (size_t ai = 0; ai < bodies.size(); ai++) {
+    Body& a = bodies[ai];
     if (a.kind != 3 || !a.n->b("monitoring")) continue;
-    std::set<uint64_t> now; std::map<uint64_t, Node*> nodes;
-    for (auto& o : bodies) { if (o.kind == 3 || !TriMesh::ov(a.box, o.box)) continue; bool hit = false;
+    now.clear(); candidates(a.box, (int)ai, cand);
+    for (int oi : cand) { Body& o = bodies[oi]; bool hit = false;
       for (auto& as : a.shapes) { for (auto& os : o.shapes) { vec3 nn; float dd; if (as.type != 4 && deepest(as, os, nn, dd)) { hit = true; break; } if (os.type != 4 && deepest(os, as, nn, dd)) { hit = true; break; } } if (hit) break; }
-      if (hit) { now.insert(o.n->id); nodes[o.n->id] = o.n; } }
+      if (hit) now.push_back({o.n->id, o.n}); }
+    // по возрастанию id; при повторе id остаётся последнее тело (как было с std::map)
+    std::stable_sort(now.begin(), now.end(), [](const std::pair<uint64_t, Node*>& x, const std::pair<uint64_t, Node*>& y) { return x.first < y.first; });
+    size_t w = 0; for (size_t i = 0; i < now.size(); i++) { if (w && now[w - 1].first == now[i].first) now[w - 1] = now[i]; else now[w++] = now[i]; } now.resize(w);
+    auto inNow = [&](uint64_t id) { return std::binary_search(now.begin(), now.end(), std::pair<uint64_t, Node*>(id, nullptr), [](const std::pair<uint64_t, Node*>& x, const std::pair<uint64_t, Node*>& y) { return x.first < y.first; }); };
     State& S = st(a.n);
-    if (emit) { for (uint64_t id : now) if (!S.overlaps.count(id)) emit(a.n, "body_entered", nodes[id]);
-      for (uint64_t id : S.overlaps) if (!now.count(id)) { Node* gone = nullptr; for (auto& o : bodies) if (o.n->id == id) gone = o.n; if (gone) emit(a.n, "body_exited", gone); } }
-    S.overlaps = now;
+    if (emit) { for (auto& e : now) if (!hasId(S.overlaps, e.first)) emit(a.n, "body_entered", e.second);
+      for (uint64_t id : S.overlaps) if (!inNow(id)) { Node* gone = nullptr; eachById(id, [&](Node* o) { gone = o; }); if (gone) emit(a.n, "body_exited", gone); } }
+    S.overlaps.clear(); for (auto& e : now) S.overlaps.push_back(e.first);
   }
 }
 std::vector<Node*> World::overlapping(Node* area) const {
   std::vector<Node*> r; auto it = state.find(area->id); if (it == state.end()) return r;
-  for (uint64_t id : it->second.overlaps) for (auto& b : bodies) if (b.n->id == id) r.push_back(b.n);
+  for (uint64_t id : it->second.overlaps) eachById(id, [&](Node* o) { r.push_back(o); });
   return r;
 }
 
@@ -284,7 +414,8 @@ static float rayBoxL(vec3 o, vec3 d, vec3 h, vec3& nl) {
   for (int i = 0; i < 3; i++) { if (std::fabs(d[i]) < 1e-12f) { if (std::fabs(o[i]) > h[i]) return -1; continue; }
     float a = (-h[i] - o[i]) / d[i], b = (h[i] - o[i]) / d[i]; float s = -1; if (a > b) { std::swap(a, b); s = 1; }
     if (a > t0) { t0 = a; ax = i; sg = s; } t1 = std::min(t1, b); if (t0 > t1) return -1; }
-  if (t1 < 0) return -1; nl = vec3(0, 0, 0); comp(nl, ax) = sg; return t0 >= 0 ? t0 : 0;
+  if (t1 < 0) return -1;
+  nl = vec3(0, 0, 0); comp(nl, ax) = sg; return t0 >= 0 ? t0 : 0;
 }
 static float rayCapsule(vec3 ro, vec3 rd, vec3 pa, vec3 pb, float ra) {
   vec3 ba = pb - pa, oa = ro - pa; float baba = dot(ba, ba);
@@ -297,8 +428,12 @@ static float rayCapsule(vec3 ro, vec3 rd, vec3 pa, vec3 pb, float ra) {
 }
 bool World::raycast(vec3 from, vec3 to, Hit& h, const std::vector<uint64_t>& exclude) const {
   vec3 rd = to - from; float L = length(rd); if (L < 1e-8f) return false; rd = rd / L; float best = L; bool any = false;
-  for (auto& b : bodies) {
-    if (b.kind == 3 || std::find(exclude.begin(), exclude.end(), b.n->id) != exclude.end()) continue;
+  // кандидаты — тела, чья коробка задевает коробку отрезка (с запасом на округление): остальные луч задеть не может.
+  // Перебор по возрастанию индекса — как раньше, поэтому и при равных расстояниях попадание то же.
+  AABB q; q.add(from); q.add(to); float mq = slack(q); std::vector<int> cand;
+  gather(*this, [&](const BoxTree::N& nd) { return ovm(nd.b, q, nd.m + mq); }, [&](const Body& b) { return ovm(q, b.box, mq + slack(b.box)); }, -1, cand);
+  for (int bi : cand) { const Body& b = bodies[bi];
+    if (std::find(exclude.begin(), exclude.end(), b.n->id) != exclude.end()) continue;
     for (auto& s : b.shapes) {
       float t = -1; vec3 nrm;
       if (s.type == 0) { vec3 nl; t = rayBoxL(toLocal(s.R, from), {dot(rd, s.R.col(0)), dot(rd, s.R.col(1)), dot(rd, s.R.col(2))}, s.half, nl); nrm = toWorldDir(s.R, nl); }
