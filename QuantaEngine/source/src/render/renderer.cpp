@@ -10,7 +10,8 @@
 
 namespace rnd {
 static const VkFormat F_ALB = VK_FORMAT_R8G8B8A8_SRGB, F_NRM = VK_FORMAT_R16G16B16A16_SFLOAT, F_VEL = VK_FORMAT_R16G16_SFLOAT, F_EM = VK_FORMAT_R16G16B16A16_SFLOAT,
-  F_D = VK_FORMAT_D32_SFLOAT, F_HDR = VK_FORMAT_R16G16B16A16_SFLOAT, F_AO = VK_FORMAT_R16G16_SFLOAT, F_OUT = VK_FORMAT_R8G8B8A8_UNORM, F_PICK = VK_FORMAT_R32G32_UINT;
+  F_D = VK_FORMAT_D32_SFLOAT, F_HDR = VK_FORMAT_R16G16B16A16_SFLOAT, F_AO = VK_FORMAT_R16G16_SFLOAT, F_OUT = VK_FORMAT_R8G8B8A8_UNORM, F_PICK = VK_FORMAT_R32G32_UINT,
+  F_SELM = VK_FORMAT_R8G8_UNORM;
 static const VkImageUsageFlags U_RT = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 
 struct FrameUBO {
@@ -51,12 +52,13 @@ struct View {
   gpu::Buffer cluCmd[gpu::FRAMES], cluStat[gpu::FRAMES]; bool cluStatOK[gpu::FRAMES] = {};
   // выбор мышью (вьюпорт редактора): номер рисунка + глубина в каждом пикселе; запрошенная область → буфер процессора (читается через FRAMES кадров)
   bool pick = false; gpu::Image pickImg; gpu::Buffer pickBuf[gpu::FRAMES]; PickResult pickRes;
+  gpu::Image selMask, selDepth;   // обводка: маска выделенных/наведённых и её глубина (рисуются без остальных объектов)
   struct PickMeta { int x = 0, y = 0, w = 0, h = 0, rw = 0, rh = 0; mat4 invVP; uint32_t tag = 0; bool valid = false; } pickMeta[gpu::FRAMES];
   bool pickWant = false; float pu0 = 0, pv0 = 0, pu1 = 0, pv1 = 0; uint32_t pickTag = 0;
 };
 
 static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ, pVoxel, pVxClear, pVxInject, pVxMip, pVxGI, pVsmMark, pCluCull;
-static VkPipeline pMeshPick = VK_NULL_HANDLE, pMeshDSPick = VK_NULL_HANDLE, pFwdPick = VK_NULL_HANDLE, pFwdDSPick = VK_NULL_HANDLE, pOutline = VK_NULL_HANDLE; static bool s_pickPipes = false;   // только для вьюпорта редактора (создаются при первом выборе)
+static VkPipeline pMeshPick = VK_NULL_HANDLE, pMeshDSPick = VK_NULL_HANDLE, pFwdPick = VK_NULL_HANDLE, pFwdDSPick = VK_NULL_HANDLE, pOutline = VK_NULL_HANDLE, pSelMask = VK_NULL_HANDLE; static bool s_pickPipes = false;   // только для вьюпорта редактора (создаются при первом выборе)
 static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano, vsmDummy;
 static const int PSRES = 512, PSLOTS = 4;   // атлас теней ламп: 4 места по 6 граней
 static std::vector<VkImageView> envFaceViews;   // [mip*6 + face]
@@ -121,11 +123,14 @@ static void pickPipes() {
     gpu::PipeDesc f; f.vs = "mesh.vert"; f.fs = "mesh_fwd_pick.frag"; f.colors = {F_HDR, F_PICK}; f.depth = F_D; f.depthTest = true; f.depthWrite = false; f.cmp = VK_COMPARE_OP_GREATER;
     f.cull = VK_CULL_MODE_BACK_BIT; f.front = VK_FRONT_FACE_COUNTER_CLOCKWISE; f.vl = gpu::VL_MODEL; f.blend = gpu::B_PREMUL; pFwdPick = gpu::graphics(f); f.cull = VK_CULL_MODE_NONE; pFwdDSPick = gpu::graphics(f); }
   pOutline = fsPipe("outline.frag", F_OUT, gpu::B_ALPHA);
+  // маска для обводки: только выделенные и наведённые, ближайшая глубина; флаги объединяются (MAX), обе стороны граней
+  { gpu::PipeDesc s; s.vs = "mesh_sel.vert"; s.fs = "mesh_sel.frag"; s.colors = {F_SELM}; s.depth = F_D; s.depthTest = s.depthWrite = true; s.cmp = VK_COMPARE_OP_GREATER;
+    s.cull = VK_CULL_MODE_NONE; s.vl = gpu::VL_MODEL; s.blend = gpu::B_MAX; pSelMask = gpu::graphics(s); }
   if (!pMeshPick || !pMeshDSPick) { pMeshPick = pMeshDSPick = VK_NULL_HANDLE; logf("Выбор мышью: буфер номеров недоступен — выбор лучом на процессоре"); }
 }
 void setPicking(View* v, bool on) {
   if (!v || v->pick == on) return; v->pick = on;
-  if (!on) { gpu::destroy(v->pickImg); for (auto& b : v->pickBuf) gpu::destroy(b); for (auto& m : v->pickMeta) m.valid = false; v->pickRes = PickResult(); }
+  if (!on) { gpu::destroy(v->pickImg); gpu::destroy(v->selMask); gpu::destroy(v->selDepth); for (auto& b : v->pickBuf) gpu::destroy(b); for (auto& m : v->pickMeta) m.valid = false; v->pickRes = PickResult(); }
 }
 void pickRequest(View* v, float u0, float v0, float u1, float v1, uint32_t tag) {
   if (!v || !v->pick) return;
@@ -185,7 +190,7 @@ void freeView(View* v) {
   for (auto& b : v->cluCmd) gpu::destroy(b); for (auto& b : v->cluStat) gpu::destroy(b);
   for (gpu::Image* im : {&v->vxAlb, &v->vxNrm, &v->vxEm, &v->vxRad, &v->vxSh, &v->vsmAtlas, &v->vsmStage, &v->vsmDyn}) gpu::destroy(*im);
   gpu::destroy(v->vsmReq); for (auto& b : v->vsmHost) gpu::destroy(b);
-  gpu::destroy(v->pickImg); for (auto& b : v->pickBuf) gpu::destroy(b);
+  gpu::destroy(v->pickImg); gpu::destroy(v->selMask); gpu::destroy(v->selDepth); for (auto& b : v->pickBuf) gpu::destroy(b);
   if (v->outTex) gpu::freeTex(v->outTex); delete v;
 }
 void resize(View* v, int w, int h) {
@@ -1176,14 +1181,28 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     struct { float plane; int axis; float step0, opacity; } pc{0, 0, 1, 1};
     fsPass(c, v->out, pGrid, {T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &pc, sizeof(pc));
   }
-  // ---- обводка выделенного и наведённого (редактор) ----
-  if (pk && pOutline && nd) {
-    bool any = false; for (size_t i = 0; i < nd && !any; i++) any = draws[i].outline != 0;
-    if (any) {
+  // ---- обводка выделенного и наведённого (редактор): сначала маска только этих объектов, без остальных (как CustomDepth в UE5),
+  //      затем линия по её краю — поэтому у выделенного пола не обводятся стоящие на нём колонны и ящики ----
+  if (pk && pOutline && pSelMask && nd) {
+    items.clear();
+    for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i];
+      if (!d.outline || !s_cnt[i] || (d.box.valid() && !boxInFrustum(fr, d.box, cam.ortho ? 4 : 5))) continue;
+      const MeshRef& mr = meshAt(i, d, lodOf[i], tmp); items.push_back({0, mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, 0.f}); }
+    if (!items.empty()) {
+      if (!v->selMask.img || (int)v->selMask.w != W || (int)v->selMask.h != H) {
+        gpu::destroy(v->selMask); gpu::destroy(v->selDepth);
+        v->selMask = gpu::image(W, H, F_SELM, U_RT); v->selDepth = gpu::image(W, H, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+      }
       gpu::Slice ss = gpu::scratch(nd * 4, 256); uint32_t* sp = (uint32_t*)ss.ptr; for (size_t i = 0; i < nd; i++) sp[i] = draws[i].outline;
       gpu::Desc sd; sd.binding = 26; sd.buf = ss.buf; sd.off = ss.off; sd.range = nd * 4;
-      struct { vec4 cs, ch; vec2 texel; int count, pad; } opc{{1.f, .57f, .12f, 1.f}, {.82f, .9f, 1.f, .8f}, {1.f / v->w, 1.f / v->h}, (int)nd, 0};
-      fsPass(c, v->out, pOutline, {T(0, v->pickImg, gpu::S_NEAREST_CLAMP), sd}, &opc, sizeof(opc));
+      gpu::Att ma{&v->selMask, -1, true}; ma.cv.color = {{0, 0, 0, 0}};
+      gpu::Att mda{&v->selDepth, -1, true}; mda.cv.depthStencil = {0.f, 0};
+      gpu::beginPass(c, {ma}, &mda, W, H);
+      VkPipeline selP[3] = {pSelMask, pSelMask, pSelMask}; PCMesh mpc{vpNJ, vec4(0, 0, 0, 0)};   // без дрожания TAA: линия не мерцает
+      drawItems(c, items, selP, instD, mpc, &sd, 1);
+      gpu::endPass(c);
+      struct { vec4 cs, ch; vec2 texel; int count, pad; } opc{{1.f, .57f, .12f, 1.f}, {.82f, .9f, 1.f, .8f}, {1.f / W, 1.f / H}, (int)nd, 0};
+      fsPass(c, v->out, pOutline, {T(0, v->selMask, gpu::S_NEAREST_CLAMP), T(1, v->selDepth, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &opc, sizeof(opc));
     }
   }
   gpu::gpuMark(c, "финал");

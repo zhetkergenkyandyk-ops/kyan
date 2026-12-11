@@ -579,6 +579,7 @@ VkPipeline graphics(const PipeDesc& d) {
     if (d.blend == B_ALPHA) { b.blendEnable = VK_TRUE; b.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA; b.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; b.colorBlendOp = VK_BLEND_OP_ADD; b.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; b.alphaBlendOp = VK_BLEND_OP_ADD; }
     if (d.blend == B_ADD) { b.blendEnable = VK_TRUE; b.srcColorBlendFactor = b.dstColorBlendFactor = VK_BLEND_FACTOR_ONE; b.colorBlendOp = VK_BLEND_OP_ADD; b.srcAlphaBlendFactor = b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE; b.alphaBlendOp = VK_BLEND_OP_ADD; }
     if (d.blend == B_PREMUL) { b.blendEnable = VK_TRUE; b.srcColorBlendFactor = VK_BLEND_FACTOR_ONE; b.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; b.colorBlendOp = VK_BLEND_OP_ADD; b.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; b.alphaBlendOp = VK_BLEND_OP_ADD; }
+    if (d.blend == B_MAX) { b.blendEnable = VK_TRUE; b.srcColorBlendFactor = b.dstColorBlendFactor = VK_BLEND_FACTOR_ONE; b.colorBlendOp = VK_BLEND_OP_MAX; b.srcAlphaBlendFactor = b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE; b.alphaBlendOp = VK_BLEND_OP_MAX; }
   }
   VkPipelineColorBlendStateCreateInfo bs{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO}; bs.attachmentCount = (uint32_t)cb.size(); bs.pAttachments = cb.data();
   std::vector<VkDynamicState> dyn{VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR}; if (d.depthBias) dyn.push_back(VK_DYNAMIC_STATE_DEPTH_BIAS);

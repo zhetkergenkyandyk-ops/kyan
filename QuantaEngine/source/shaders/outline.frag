@@ -1,39 +1,35 @@
 // Обводка во вьюпорте редактора (как в UE5): выделенное — оранжевая линия по силуэту, наведённое — светлая линия и лёгкая подсветка.
-// Берётся из буфера номеров рисунков (PICK) — поэтому видна только видимая часть объекта, а части одного объекта не разделяются линией.
-// Линия идёт только по настоящему силуэту: граница, где выделенный объект заслонён чем-то ближе к камере, не обводится
-// (иначе при выделенном поле обводились бы все ящики, стоящие на нём).
+// Силуэт берётся из маски, где нарисованы только выделенные и наведённые объекты, без остальных (как CustomDepth в UE5).
+// Поэтому линия идёт только по внешнему краю: у выделенного пола не обводятся стоящие на нём колонны, а части одного объекта не разделяются.
+// Где край выделенного заслонён другими объектами, линия видна сквозь них, но бледнее; у наведённого — только видимый край.
 layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
-layout(set = 1, binding = 0) uniform usampler2D tPick;
-layout(std430, set = 1, binding = 26) readonly buffer Sel { uint sel[]; };   // по номеру рисунка: 1 — выделен, 2 — наведён
+layout(set = 1, binding = 0) uniform sampler2D tMask;    // r — выделено, g — наведено
+layout(set = 1, binding = 1) uniform sampler2D tSelD;    // глубина маски (обратный Z: больше — ближе)
+layout(set = 1, binding = 7) uniform sampler2D tDepth;   // глубина сцены
 layout(push_constant) uniform PC { vec4 colSel; vec4 colHov; vec2 texel; int count; int pad; } pc;
 ivec2 gSz;
-// x — номер рисунка + 1 (0 — небо), y — глубина (обратный Z: больше — ближе)
-uvec2 pickAt(vec2 uv) { return texelFetch(tPick, clamp(ivec2(uv * vec2(gSz)), ivec2(0), gSz - 1), 0).xy; }
-uint flagOf(uint id) { return (id == 0u || id > uint(pc.count)) ? 0u : sel[id - 1u]; }
-// граница между пикселями a и b по признаку bit — силуэт (а не заслонение): невыделенный — небо, дальше или почти там же
-bool silhouette(uvec2 a, uint fa, uvec2 b, uint fb, uint bit) {
-  if (((fa ^ fb) & bit) == 0u) return false;
-  bool aIn = (fa & bit) != 0u; uvec2 s = aIn ? a : b, u = aIn ? b : a;
-  if (u.x == 0u) return true;
-  return uintBitsToFloat(u.y) <= uintBitsToFloat(s.y) * 1.02;
-}
+uvec2 maskAt(ivec2 p) { vec2 m = texelFetch(tMask, p, 0).rg; return uvec2(m.r > 0.5 ? 1u : 0u, m.g > 0.5 ? 1u : 0u); }
+// объект маски в пикселе виден: его глубина не дальше глубины сцены (допуск — на дрожание TAA: сцена нарисована со сдвигом на долю пикселя)
+bool visibleAt(ivec2 p) { return texelFetch(tSelD, p, 0).r >= texelFetch(tDepth, p, 0).r * 0.985; }
 void main() {
-  gSz = textureSize(tPick, 0);
-  uvec2 c = pickAt(vUV); uint fc = flagOf(c.x);
-  float eS = 0.0, eH = 0.0;
-  const vec2 dirs[8] = vec2[](vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1), vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071), vec2(0.7071, -0.7071), vec2(-0.7071, -0.7071));
+  gSz = textureSize(tMask, 0);
+  ivec2 p0 = clamp(ivec2(vUV * vec2(gSz)), ivec2(0), gSz - 1);
+  uvec2 m0 = maskAt(p0);
+  float sVis = 0.0, sOcc = 0.0, hVis = 0.0;   // сила линии: выделенное видимое / заслонённое, наведённое видимое
+  const ivec2 dirs[8] = ivec2[](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1), ivec2(1, 1), ivec2(-1, 1), ivec2(1, -1), ivec2(-1, -1));
   for (int r = 1; r <= 2; r++) {
     float w = r == 1 ? 1.0 : 0.55;
     for (int k = 0; k < 8; k++) {
-      uvec2 n = pickAt(vUV + dirs[k] * pc.texel * float(r)); uint fn = flagOf(n.x);
-      if (silhouette(c, fc, n, fn, 1u)) eS = max(eS, w);
-      if (silhouette(c, fc, n, fn, 2u)) eH = max(eH, w);
+      ivec2 pn = clamp(p0 + dirs[k] * r, ivec2(0), gSz - 1); uvec2 mn = maskAt(pn);
+      if (mn.x != m0.x) { bool vis = visibleAt(m0.x != 0u ? p0 : pn); if (vis) sVis = max(sVis, w); else sOcc = max(sOcc, w); }   // край — по пикселю внутри
+      if (mn.y != m0.y && visibleAt(m0.y != 0u ? p0 : pn)) hVis = max(hVis, w);
     }
   }
   vec4 o = vec4(0.0);
-  if ((fc & 2u) != 0u && (fc & 1u) == 0u) o = vec4(pc.colHov.rgb, 0.10);   // наведённое — чуть светлее
-  if (eH > 0.0 && (fc & 1u) == 0u) o = vec4(pc.colHov.rgb, pc.colHov.a * eH);
-  if (eS > 0.0) o = vec4(pc.colSel.rgb, pc.colSel.a * eS);
+  if (m0.y != 0u && m0.x == 0u && visibleAt(p0)) o = vec4(pc.colHov.rgb, 0.10);   // наведённое — чуть светлее
+  if (hVis > 0.0 && m0.x == 0u) o = vec4(pc.colHov.rgb, pc.colHov.a * hVis);
+  if (sOcc > 0.0) o = vec4(pc.colSel.rgb, pc.colSel.a * 0.35 * sOcc);
+  if (sVis > 0.0) o = vec4(pc.colSel.rgb, pc.colSel.a * sVis);
   if (o.a < 0.003) discard;
   oCol = o;
 }

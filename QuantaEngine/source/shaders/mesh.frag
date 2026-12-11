@@ -1,6 +1,7 @@
 // GBuffer: 0 — альбедо + AO, 1 — нормаль (окт) + шероховатость + металл, 2 — скорость, 3 — свечение + флаги
 // Вариант SHADOW — только отсечение по альфе (непрозрачные тени рисуются вовсе без фрагментного шейдера).
-// Вариант PICK (вьюпорт редактора) — ещё одна цель: номер рисунка + 1 и глубина (выбор мышью и обводка, как hit proxies в UE).
+// Вариант PICK (вьюпорт редактора) — ещё одна цель: номер рисунка + 1 и глубина (выбор мышью, как hit proxies в UE).
+// Вариант SHADOW + SELMASK (вьюпорт редактора) — маска выделенных и наведённых без заслоняющих объектов (как CustomDepth в UE5): по ней — обводка.
 #include "common.glsl"
 #include "pc_mesh.glsl"
 layout(location = 0) in vec3 vWP; layout(location = 1) in vec3 vN; layout(location = 2) in vec2 vUV; layout(location = 3) in vec4 vCol;
@@ -23,6 +24,10 @@ layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(locat
 #ifdef PICK
 layout(location = 4) out uvec2 oPick;
 #endif
+#endif
+#ifdef SELMASK
+layout(location = 0) out vec2 oMask;   // r — выделен, g — наведён (смешивание MAX объединяет объекты)
+layout(std430, set = 1, binding = 26) readonly buffer SelF { uint selF[]; };   // флаги по номеру рисунка: 1 — выделен, 2 — наведён
 #endif
 int gFlags; vec4 gUV;
 mat3 cotangent(vec3 N, vec3 p, vec2 uv) {
@@ -153,5 +158,8 @@ void main() {
 #ifdef PICK
   oPick = uvec2(vI + 1u, floatBitsToUint(gl_FragCoord.z));
 #endif
+#endif
+#ifdef SELMASK
+  uint sf = selF[vI]; oMask = vec2(float(sf & 1u), float((sf >> 1u) & 1u));
 #endif
 }

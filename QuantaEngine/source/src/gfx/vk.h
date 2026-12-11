@@ -97,7 +97,7 @@ void genMips(VkCommandBuffer c, Image& im);                 // цепочка м
 void clearColor(VkCommandBuffer c, Image& im, vec4 v);
 // ---- конвейеры ----
 enum VLayout { VL_NONE = 0, VL_MODEL, VL_TERRAIN, VL_UI, VL_IMGUI };
-enum Blend { B_NONE = 0, B_ALPHA, B_ADD, B_PREMUL };
+enum Blend { B_NONE = 0, B_ALPHA, B_ADD, B_PREMUL, B_MAX };   // B_MAX — наибольшее из старого и нового (маски-флаги)
 struct PipeDesc {
   std::string vs, fs; std::vector<VkFormat> colors; VkFormat depth = VK_FORMAT_UNDEFINED;
   bool depthTest = false, depthWrite = false; VkCompareOp cmp = VK_COMPARE_OP_GREATER; VkCullModeFlags cull = VK_CULL_MODE_NONE; VkFrontFace front = VK_FRONT_FACE_COUNTER_CLOCKWISE;

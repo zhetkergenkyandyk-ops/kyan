@@ -33,8 +33,8 @@ void main() {
   vec4 uvx = inst[id].uvXform; int fl = inst[id].flags.x;
   bool windy = (fl & 32) != 0;   // ветер: альфа цвета вершины — вес качания, не прозрачность
   vUV = aUV * uvx.xy + uvx.zw; vCol = (fl & 8) != 0 ? vec4(aC.rgb, windy ? 1.0 : aC.a) * inst[id].tint : inst[id].tint;
-#if !defined(SHADOW) && !defined(VOXEL)
-  // тени (и воксели GI) не качаются: каскады кэшируются, а дрожь тени листвы почти незаметна
+#if (!defined(SHADOW) || defined(SELMASK)) && !defined(VOXEL)
+  // тени (и воксели GI) не качаются: каскады кэшируются, а дрожь тени листвы почти незаметна; маска выделения — качается, как картинка
   float wAmp = float(inst[id].flags.y) * 0.001;
   vec3 wOff = windy ? windAt(wp.xyz, aC.a, wAmp, uCamPos.w) : vec3(0);
   wp.xyz += wOff;
