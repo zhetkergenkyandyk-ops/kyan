@@ -1,0 +1,61 @@
+// Quanta: простая физика в духе Godot — StaticBody3D, CharacterBody3D (move_and_slide), RigidBody3D, Area3D, лучи
+#pragma once
+#include "../scene/node.h"
+#include <vector>
+#include <map>
+#include <set>
+#include <unordered_map>
+#include <memory>
+#include <functional>
+
+namespace phys {
+struct TriMesh;
+struct Shape {
+  int type = 0;            // 0 коробка, 1 сфера, 2 капсула (ось Y), 3 цилиндр (как капсула), 4 треугольники
+  mat4 R;                  // мировое положение и поворот (без масштаба)
+  vec3 half{.5f, .5f, .5f}; float r = .5f, h = 2;   // размеры с учётом масштаба
+  AABB box; std::shared_ptr<TriMesh> tm;
+  Node* node = nullptr;    // CollisionShape3D
+};
+struct Body {
+  Node* n = nullptr; int kind = 0;   // 0 статическое, 1 персонаж, 2 твёрдое, 3 область; -1 — узел удалён (тело ждёт sync)
+  std::vector<Shape> shapes; AABB box;
+  std::vector<uint64_t> stamp;       // из чего собрано: узлы, их id и версии (ver/tver) — совпало, и sync тело не пересобирает
+  bool dirty = false;                // формы сдвинуты шагом — при sync пересобрать
+};
+struct State {               // состояние тела между шагами
+  bool onFloor = false, onWall = false, onCeil = false; vec3 floorN{0, 1, 0}, wallN; int sleep = 0;
+  std::vector<uint64_t> overlaps, touching; vec3 angVel;   // id тел, по возрастанию
+};
+struct Hit { vec3 pos, normal; Node* collider = nullptr; float t = 0; };
+struct BoxTree {             // BVH по коробкам статических тел: отбор кандидатов без перебора всех тел
+  struct N { AABB b; float m = 0; int l = -1, r = -1, first = 0, count = 0; };   // m — наибольший запас на округление среди тел узла (для лучей)
+  std::vector<N> nodes; std::vector<int> idx;
+};
+
+struct World {
+  vec3 gravity{0, -9.8f, 0};
+  std::vector<Body> bodies; std::map<uint64_t, State> state;
+  std::function<void(Node* who, const char* signal, Node* other)> emit;   // body_entered / body_exited
+  void sync(Node* root);                       // собрать тела и формы из дерева (неизменившиеся тела берутся готовыми)
+  void step(float dt);                         // твёрдые тела и области
+  bool moveAndSlide(Node* n, float dt);        // CharacterBody3D: velocity → движение со скольжением
+  bool raycast(vec3 from, vec3 to, Hit& h, const std::vector<uint64_t>& exclude = {}) const;
+  std::vector<Node*> overlapping(Node* area) const;
+  State& st(Node* n) { return state[n->id]; }
+  Body* body(Node* n);
+  void clear();                                // забыть все тела и состояния (смена сцены, остановка): узлы сцены уже удалены
+  void forgetFreed();                          // убрать тела узлов с флагом freed — вызывать до того, как узлы уничтожены
+
+  // внутреннее: прошлый список тел (для повторного использования), поиск по id и по узлу, BVH статики
+  std::vector<Body> prev; std::vector<uint64_t> scratch; size_t stateSeen = 0;
+  std::unordered_map<uint64_t, int> index; std::unordered_map<const Node*, int> where; bool dupIds = false;
+  BoxTree statics; std::vector<int> dyn; bool staticMoved = false;
+  void reindex();
+  void buildTree();
+  void candidates(const AABB& q, int skip, std::vector<int>& out) const;   // тела (не области), чья коробка пересекает q, по возрастанию индекса
+  template <class F> void eachById(uint64_t id, F&& f) const;
+};
+// формы для отрисовки в редакторе (каркас): точки отрезков в мировых координатах
+void shapeLines(const Node* shape, std::vector<vec3>& lines);
+}

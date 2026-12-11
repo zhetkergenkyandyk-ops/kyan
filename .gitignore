@@ -1,0 +1,6 @@
+# сборки Quanta Engine
+QuantaEngine/build*/
+QuantaEngine/source/build*/
+QuantaEngine/source/build_spv/
+*.o
+*.obj

@@ -1,0 +1,248 @@
+// Quanta Engine — точка входа.
+//   quanta                       менеджер проектов → редактор
+//   quanta --path <папка>        открыть проект в редакторе
+//   quanta --run <папка>         запустить игру проекта
+//   экспортированная игра        (пак встроен в exe или лежит рядом как .pck) — сразу игра
+// Проверка без окна: --shot файл.png --frames N [--ws 0..3] [--play] [--select путь] [--script res://x.lua] [--demo папка]
+// Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..3] [--bench-no-occlusion] [--shot файл.png]
+// Стартовая сцена в редакторе (для снимков): --starter 0..4, открыть сцену проекта: --open res://x.tscn
+// Консольные команды (.vzm, .nsub): см. cli.h — --vzm2glb, --vzm-list, --vzm-extract, --nsub-build, --nsub2glb, --nsub-check
+#include "core/util.h"
+#include "platform/app.h"
+#include "gfx/vk.h"
+#include "render/renderer.h"
+#include "render/mesh.h"
+#include "scene/node.h"
+#include "scene/world.h"
+#include "editor/ui.h"
+#include "editor/editor.h"
+#include "editor/ed.h"
+#include "game/runtime.h"
+#include "cli.h"
+#include <GLFW/glfw3.h>
+#include <stb_image.h>
+#include <stb_image_write.h>
+#include <cstring>
+#include <chrono>
+#include "editor/gen_logo.inc"
+
+static void setWindowIcon() {
+  std::vector<GLFWimage> imgs; std::vector<stbi_uc*> px;
+  for (int i = 0; i < 6; i++) { int w, h, c; stbi_uc* p = stbi_load_from_memory(kAppIcons[i], (int)kAppIconSizes[i], &w, &h, &c, 4); if (!p) continue; px.push_back(p); imgs.push_back({w, h, p}); }
+  if (!imgs.empty()) glfwSetWindowIcon(app::win, (int)imgs.size(), imgs.data());
+  for (auto* p : px) stbi_image_free(p);
+}
+static void saveShot(gpu::Image& img, const std::string& shot) {
+  std::vector<uint8_t> px; gpu::readback(img, px);
+  for (size_t i = 3; i < px.size(); i += 4) px[i] = 255;
+  stbi_write_png(shot.c_str(), img.w, img.h, 4, px.data(), img.w * 4); logf("Снимок: %s", shot.c_str());
+}
+static float readUiScale() {
+  std::string cfg; if (fs::readText(fs::join(fs::configDir(), "editor_settings.cfg"), cfg)) { size_t p = cfg.find("ui_scale = "); if (p != std::string::npos) { float s = (float)atof(cfg.c_str() + p + 11); if (s >= .5f && s <= 3) return s; } }
+  return 0;
+}
+
+// ---------------- игра (экспорт или --run) ----------------
+static int runGame(const std::string& dir, const std::string& shot, int frames, bool hidden) {
+  project::dir = dir; game::Settings cfg; game::loadSettings(dir, cfg);
+  if (!app::create(cfg.width, cfg.height, cfg.fullscreen && shot.empty(), hidden, cfg.name.c_str())) return 1;
+  setWindowIcon();
+  if (!gpu::init(app::win, cfg.vsync)) return 2;
+  rnd::init(); classdb::init();
+  if (!ui::init(app::win, 1.f, "")) return 3;
+  game::hud::font = ui::fontHud;
+  rnd::View* view = rnd::newView(); gpu::Image uiImg;
+  auto R = std::make_unique<game::Runtime>(); R->cfg = cfg; R->embedded = false;
+  std::string err; std::unique_ptr<Node> sc;
+  if (!cfg.mainScene.empty()) sc = loadSceneFile(project::abs(cfg.mainScene), &err);
+  std::string fatal = sc ? "" : (cfg.mainScene.empty() ? "В проекте не выбрана главная сцена." : "Не удалось загрузить " + cfg.mainScene + ": " + err);
+  if (sc) R->start(std::move(sc), cfg.mainScene);
+  int f = 0; double last = app::time();
+  const bool passEnv = getenv("QUANTA_PASSES") != nullptr; std::vector<std::pair<std::string, double>> passes; int passCnt = 0; double gpuSum = 0;
+  while (!app::shouldClose()) {
+    app::poll(); if (app::minimized()) { app::waitEvents(.1); continue; }
+    double now = app::time(); float dt = (float)std::min(now - last, .1); last = now; if (hidden) dt = 1 / 60.f;
+    VkCommandBuffer c = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);
+    if ((int)uiImg.w != sw || (int)uiImg.h != sh) { gpu::waitIdle(); gpu::destroy(uiImg); uiImg = gpu::image(sw, sh, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
+    ui::newFrame();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList(); ImVec2 sz = ImGui::GetIO().DisplaySize;
+    if (fatal.empty()) {
+      game::Runtime::FrameIn fi; fi.pos = {0, 0}; fi.size = sz; fi.focused = glfwGetWindowAttrib(app::win, GLFW_FOCUSED) || hidden; fi.hovered = true; fi.dt = dt;
+      R->update(fi); if (R->quit) break;
+      rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt);
+      dl->AddImage(ui::tex(rnd::viewTex(view)), {0, 0}, sz); R->drawHud(dl, {0, 0}, sz);
+    } else { dl->AddRectFilled({0, 0}, sz, IM_COL32(20, 22, 28, 255)); dl->AddText({40, 40}, IM_COL32(255, 140, 140, 255), fatal.c_str()); }
+    ui::render(c, uiImg, {0, 0, 0, 1});
+    gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
+    if (passEnv && !shot.empty() && f >= frames / 2) {   // QUANTA_PASSES=1: время проходов GPU (вторая половина кадров)
+      for (auto& m : gpu::gpuMarks()) { bool found = false; for (auto& p : passes) if (p.first == m.first) { p.second += m.second; found = true; break; } if (!found) passes.push_back({m.first, m.second}); }
+      passCnt++; gpuSum += gpu::gpuMs();
+    }
+    if (passEnv) { auto st = rnd::lastStats(); if (st.vsmReq || st.vsmPages) printf("кадр %d: вирт. тени — запрошено %d, готово %d, нарисовано %d, смещение %.2f, подвижных в своей карте %d\n", f, st.vsmReq, st.vsmPages, st.vsmDrawn, st.vsmBias, st.vsmDynObjs); }
+    if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot); break; }
+  }
+  if (passCnt) { printf("GPU: %.2f мс/кадр (%d кадров)\n", gpuSum / passCnt, passCnt); for (auto& p : passes) printf("  %-24s %8.2f мс\n", p.first.c_str(), p.second / passCnt); fflush(stdout); }
+  gpu::waitIdle(); R.reset(); return 0;
+}
+
+
+// ---------------- замер производительности (--bench) ----------------
+// Тяжёлая сцена: n объектов (кубы, шары, цилиндры с разными материалами) в группах, k точечных огней, солнце с тенями,
+// SSAO, SSR, свечение, туман. Камера облетает сцену. Печатает среднее время ЦП/GPU и разбивку GPU по проходам.
+static bool s_benchCity = false; static int s_benchQ = 2;   // --bench-city: кварталы высоких домов, камера идёт по улице (проверка отсечения закрытых)
+static std::unique_ptr<Node> benchScene(int n, int k, bool lampShadows, bool night, bool fx) {
+  auto root = makeNode("Node3D", "Bench");
+  auto env = makeNode("WorldEnvironment", "Окружение");
+  env->set("ssao_enabled", Var::Bool(true)); env->set("ssr_enabled", Var::Bool(true)); env->set("glow_enabled", Var::Bool(true)); env->set("fog_enabled", Var::Bool(true));
+  env->set("fog_density", Var::Float(.004f)); env->set("tonemap_mode", Var::Int(4));
+  if (fx) {   // --bench-fx: всё новое сразу (лучи света, непрямой свет, облака, размытие движения)
+    env->set("volumetric_fog_enabled", Var::Bool(true)); env->set("volumetric_fog_density", Var::Float(.02f)); env->set("ssil_enabled", Var::Bool(true));
+    env->set("background_mode", Var::Int(2)); env->set("sky_type", Var::Int(1)); env->set("clouds_enabled", Var::Bool(true)); env->set("motion_blur", Var::Float(.5f));
+    env->set("dof_enabled", Var::Bool(true)); env->set("dof_focus_distance", Var::Float(28)); env->set("dof_blur_amount", Var::Float(.6f));
+  }
+  root->add(std::move(env));
+  auto sun = makeNode("DirectionalLight3D", "Солнце"); sun->set("rotation", Var::Vec3({-40 * PI / 180, -30 * PI / 180, 0})); sun->set("shadow_enabled", Var::Bool(true));
+  if (night) sun->set("light_energy", Var::Float(0)); root->add(std::move(sun));
+  auto gr = makeNode("MeshInstance3D", "Земля"); gr->set("mesh", Var::Int(5)); gr->set("plane_size", Var::Vec2(160, 160)); gr->set("albedo_color", Var::Color({.45f, .47f, .5f, 1})); gr->set("roughness", Var::Float(.6f)); root->add(std::move(gr));
+  const vec4 cols[8] = {{.9f, .3f, .25f, 1}, {.25f, .6f, .9f, 1}, {.95f, .8f, .3f, 1}, {.3f, .8f, .4f, 1}, {.8f, .8f, .82f, 1}, {.6f, .35f, .85f, 1}, {.95f, .55f, .2f, 1}, {.2f, .2f, .22f, 1}};
+  int side = std::max(1, (int)std::ceil(std::sqrt((float)n))); float step = 2.6f; uint32_t rng = 12345;
+  auto rnd01 = [&]() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) / 16777216.f; };
+  Node* group = nullptr; int made = 0;
+  for (int z = 0; z < side && made < n; z++) for (int x = 0; x < side && made < n; x++, made++) {
+    if (made % 64 == 0) { auto g = makeNode("Node3D", "Группа"); group = root->add(std::move(g)); }
+    auto m = makeNode("MeshInstance3D", "Объект"); int kind = made % 3; m->set("mesh", Var::Int(kind == 0 ? 1 : kind == 1 ? 2 : 4));
+    m->set("position", Var::Vec3({(x - side * .5f) * step, kind == 1 ? .5f : .5f + rnd01() * .6f, (z - side * .5f) * step}));
+    m->set("rotation", Var::Vec3({0, rnd01() * 6.28f, 0}));
+    int mi = made % 8; m->set("albedo_color", Var::Color(cols[mi])); m->set("roughness", Var::Float(mi == 4 ? .15f : .55f)); m->set("metallic", Var::Float(mi == 4 ? 1.f : 0.f));
+    group->add(std::move(m));
+  }
+  if (s_benchCity) for (int bz = -4; bz <= 4; bz++) for (int bx = -4; bx <= 4; bx++) {
+    auto b = makeNode("MeshInstance3D", "Дом"); float hgt = 6 + rnd01() * 14; b->set("mesh", Var::Int(1)); b->set("size", Var::Vec3({9, hgt, 9}));
+    b->set("position", Var::Vec3({bx * 13.f, hgt * .5f, bz * 13.f})); b->set("albedo_color", Var::Color({.7f, .68f, .64f, 1})); b->set("roughness", Var::Float(.8f)); root->add(std::move(b));
+  }
+  for (int i = 0; i < k; i++) {
+    auto l = makeNode("OmniLight3D", "Огонь"); float a = rnd01() * 6.28f, r = rnd01() * side * step * .5f;
+    l->set("position", Var::Vec3({std::cos(a) * r, 1.2f + rnd01(), std::sin(a) * r})); l->set("omni_range", Var::Float(5 + rnd01() * 4)); l->set("light_energy", Var::Float(2));
+    l->set("light_color", Var::Color({.5f + rnd01() * .5f, .5f + rnd01() * .5f, .5f + rnd01() * .5f, 1})); l->set("shadow_enabled", Var::Bool(lampShadows));
+    if (night) l->set("light_energy", Var::Float(8)); root->add(std::move(l));
+  }
+  return root;
+}
+static int runBench(int frames, int n, int k, int w, int h, const std::string& shot, bool still, bool lampShadows, bool night, float rscale, bool fx) {
+  if (!app::create(w, h, false, true, "Quanta Bench")) return 1;
+  if (!gpu::init(app::win, false)) return 2;
+  rnd::init(); classdb::init();
+  std::unique_ptr<Node> sc = benchScene(n, k, lampShadows, night, fx);
+  rnd::View* view = rnd::newView(); rnd::setScale(view, rscale); rnd::setQuality(view, s_benchQ); rnd::resize(view, w, h);
+  world::Frame fr; int warm = 20; double sCollect = 0, sRender = 0, sFrame = 0, sGpu = 0; int cnt = 0;
+  std::vector<std::pair<std::string, double>> passes; rnd::Stats st;
+  for (int f = 0; f < warm + frames; f++) {
+    app::poll();
+    auto t0 = std::chrono::steady_clock::now();
+    VkCommandBuffer c = gpu::beginFrame();
+    world::collect(sc.get(), fr, nullptr);
+    auto t1 = std::chrono::steady_clock::now();
+    float t = still ? 0.f : f / 60.f; rnd::Camera cam; cam.pos = {std::cos(t * .3f) * 30, 14, std::sin(t * .3f) * 30}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0});
+    if (s_benchCity) { cam.pos = {6.5f, 1.8f, 40.f - t * 6.f}; cam.view = lookAt(cam.pos, cam.pos + vec3(.25f, -.04f, -1), {0, 1, 0}); }
+    rnd::render(c, view, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, t, 1 / 60.f, rnd::Overlay());
+    auto t2 = std::chrono::steady_clock::now();
+    gpu::endFrame(*rnd::viewImage(view)); meshes::nextFrame(); world::tick();
+    auto t3 = std::chrono::steady_clock::now();
+    if (f >= warm) {
+      cnt++; auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+      sCollect += ms(t0, t1); sRender += ms(t1, t2); sFrame += ms(t0, t3); sGpu += gpu::gpuMs(); st = rnd::lastStats();
+      const auto& mk = gpu::gpuMarks();
+      for (auto& m : mk) { bool found = false; for (auto& p : passes) if (p.first == m.first) { p.second += m.second; found = true; break; } if (!found) passes.push_back({m.first, m.second}); }
+    }
+  }
+  gpu::waitIdle();
+  printf("\n=== Quanta bench: %dx%d (рендер %d%%), объектов %d, огней %d, кадров %d, камера %s%s%s, качество %d ===\n", w, h, (int)std::lround(rscale * 100), n, k, cnt, still ? "стоит" : "летит", fx ? ", все эффекты" : "", s_benchCity ? ", город" : "", s_benchQ);
+  printf("  кадр (всего):          %8.2f мс\n", sFrame / cnt);
+  printf("  сбор сцены (ЦП):       %8.2f мс\n", sCollect / cnt);
+  printf("  запись команд (ЦП):    %8.2f мс\n", sRender / cnt);
+  printf("  GPU:                   %8.2f мс\n", sGpu / cnt);
+  printf("  вызовов отрисовки: %d (тени %d), объектов в кадре: %d, скрыто другими: %d, треугольников: %d\n", st.draws, st.shadowDraws, st.objects, st.occluded, st.tris);
+  printf("  каскадов перерисовано: %d из 4, ламп с тенями: %d (граней перерисовано %d)\n", st.cascadesDrawn, st.lightShadows, st.lightShadowsDrawn);
+  for (auto& p : passes) { int cps = 0; for (unsigned char ch : p.first) if ((ch & 0xC0) != 0x80) cps++; printf("    %s%*s %8.3f мс\n", p.first.c_str(), std::max(0, 20 - cps), "", p.second / cnt); }
+  fflush(stdout);
+  if (!shot.empty()) saveShot(*rnd::viewImage(view), shot);
+  rnd::freeView(view); return 0;
+}
+
+int main(int argc, char** argv) {
+  { int r = cli::run(argc, argv); if (r >= 0) return r; }   // консольные команды — без окна
+  std::string shot, path, run, demo, select, script, focus, cmd, openSc; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
+  int bench = 0, benchN = 1500, benchK = 128, benchW = 1280, benchH = 720, starter = -1; bool benchStatic = false, benchLampSh = false, benchNight = false, benchFx = false; float benchScale = 1;
+  for (int i = 1; i < argc; i++) {
+    std::string a = argv[i]; auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
+    if (a == "--shot") shot = next(); else if (a == "--frames") frames = atoi(next().c_str()); else if (a == "--path" || a == "-e") path = next();
+    else if (a == "--run") run = next(); else if (a == "--demo") demo = next(); else if (a == "--ws") ws = atoi(next().c_str()); else if (a == "--play") play = true;
+    else if (a == "--select") select = next(); else if (a == "--open") openSc = next(); else if (a == "--script") script = next(); else if (a == "--manager") pmOnly = true; else if (a == "--focus") focus = next(); else if (a == "--console") cmd = next(); else if (a == "--scale") scale = (float)atof(next().c_str());
+    else if (a == "--bench") bench = atoi(next().c_str()); else if (a == "--bench-objects") benchN = atoi(next().c_str()); else if (a == "--bench-lights") benchK = atoi(next().c_str());
+    else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
+    else if (a == "--bench-scale") benchScale = (float)atof(next().c_str()); else if (a == "--bench-fx") benchFx = true; else if (a == "--bench-city") s_benchCity = true; else if (a == "--bench-quality") s_benchQ = atoi(next().c_str()); else if (a == "--bench-no-occlusion") rnd::setOcclusion(false);
+    else if (a == "--bench-size") { std::string v = next(); sscanf(v.c_str(), "%dx%d", &benchW, &benchH); }
+    else if (fs::exists(fs::join(a, "project.quanta"))) path = a;
+  }
+  if (bench > 0) return runBench(bench, benchN, benchK, benchW, benchH, shot, benchStatic, benchLampSh, benchNight, benchScale, benchFx);
+  bool hidden = !shot.empty();
+  // экспортированная игра: пак внутри exe или рядом
+  std::string exe = fs::exePath(); uint64_t off = fs::embeddedPackOffset(exe); std::string pck = fs::join(fs::parent(exe), fs::stem(exe) + ".pck");
+  if (path.empty() && run.empty() && demo.empty() && !pmOnly && ((off && fs::mountPack(exe, off)) || (fs::exists(pck) && fs::mountPack(pck, 0)))) return runGame("pck://", shot, frames, hidden);
+  if (!run.empty()) return runGame(fs::normalize(run), shot, frames, hidden);
+  if (!demo.empty()) { if (!fs::exists(fs::join(demo, "project.quanta"))) { std::string err; if (!pm::createProject(demo, "Демо Quanta", 1, &err)) { loge("%s", err.c_str()); return 4; } } path = demo; }
+
+  // редактор
+  if (!app::create(1600, 900, false, hidden, "Quanta Engine")) return 1;
+  setWindowIcon();
+  if (!hidden) glfwMaximizeWindow(app::win);
+  if (!gpu::init(app::win, true)) return 2;
+  rnd::init(); classdb::init();
+  if (scale <= 0) scale = readUiScale();
+  if (scale <= 0) { float sx = 1, sy = 1; glfwGetWindowContentScale(app::win, &sx, &sy); scale = std::max(1.f, std::round(sx * 4) / 4); }
+  std::string ini = hidden ? "" : fs::join(fs::configDir(), "editor_layout.ini"); fs::mkdirs(fs::configDir());
+  if (!ui::init(app::win, scale, ini)) return 3;
+  game::hud::font = ui::fontHud;
+  bool manager = true;
+  if (!path.empty()) { if (ed::openProject(fs::normalize(path))) manager = false; else loge("Не найден проект: %s", path.c_str()); }
+  if (!manager && starter >= 0) ed::starterScene(starter);
+  if (!manager && !openSc.empty()) ed::openScene(openSc);
+  if (!manager && (ws >= 0 || play)) ed::testSetup(ws < 0 ? 1 : ws, play);
+  if (!manager && !select.empty()) { if (Node* r = ed::root()) if (Node* n = select == "." ? r : r->find(select)) ed::select(n); }
+  if (!manager && !script.empty()) ed::openScript(script, 0);
+  bool pendingTest = !manager && (!focus.empty() || !cmd.empty());
+  gpu::Image uiImg; int f = 0; double last = app::time(); std::string title;
+  while (true) {
+    app::poll();
+    if (manager && app::shouldClose()) break;
+    if (app::minimized()) { app::waitEvents(.1); continue; }
+    double now = app::time(); float dt = (float)std::min(now - last, .25); last = now; if (hidden) dt = 1 / 60.f;
+    VkCommandBuffer c = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);
+    if ((int)uiImg.w != sw || (int)uiImg.h != sh) { gpu::waitIdle(); gpu::destroy(uiImg); uiImg = gpu::image(sw, sh, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
+    ui::newFrame();
+    if (manager) {
+      pm::frame(dt); std::string dir; bool runIt = false;
+      if (pm::chosen(dir, runIt)) {
+        if (runIt) { std::string cmd = "\"" + exe + "\" --run \"" + dir + "\"";
+#ifdef _WIN32
+          cmd = "start \"\" " + cmd;
+#else
+          cmd += " &";
+#endif
+          if (system(cmd.c_str())) {} }
+        else if (ed::openProject(dir)) manager = false;
+      }
+    } else {
+      if (pendingTest && f == 25) { if (!focus.empty()) ed::openPanel(focus.c_str()); if (!cmd.empty()) ed::testConsole(cmd); pendingTest = false; }
+      ed::frame(c, dt);
+      if (ed::wantsManager()) { manager = true; }
+    }
+    std::string t = manager ? "Quanta Engine — Менеджер проектов" : ed::title();
+    if (t != title) { title = t; glfwSetWindowTitle(app::win, title.c_str()); }
+    ui::render(c, uiImg, ui::v4(ui::col::dark2));
+    gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
+    if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot); break; }
+    if (!manager && ed::wantsQuit()) break;
+  }
+  gpu::waitIdle(); if (!manager) ed::shutdown(); ui::shutdown(); return 0;
+}
