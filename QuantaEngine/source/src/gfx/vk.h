@@ -121,7 +121,8 @@ void fullscreen(VkCommandBuffer c);
 // ---- ускоряющие структуры ----
 struct AS { VkAccelerationStructureKHR as = VK_NULL_HANDLE; Buffer buf; VkDeviceAddress addr = 0; };
 // BLAS из треугольников (позиции float3 со смещением 0 и шагом stride)
-AS buildBLAS(VkCommandBuffer c, VkDeviceAddress vtx, uint32_t nVerts, uint32_t stride, VkDeviceAddress idx, uint32_t nTris, bool opaque = true);
+// dst — собрать заново в ту же структуру (та же сетка: скелетные — каждый кадр); fast — быстрая сборка вместо быстрого обхода
+AS buildBLAS(VkCommandBuffer c, VkDeviceAddress vtx, uint32_t nVerts, uint32_t stride, VkDeviceAddress idx, uint32_t nTris, bool opaque = true, AS* dst = nullptr, bool fast = false);
 void destroy(AS& a);
 // TLAS из экземпляров (буфер VkAccelerationStructureInstanceKHR на устройстве)
 void buildTLAS(VkCommandBuffer c, AS& tlas, VkDeviceAddress instances, uint32_t count, uint32_t& capacity);

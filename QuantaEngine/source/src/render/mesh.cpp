@@ -1,4 +1,5 @@
 #include "mesh.h"
+#include "renderer.h"
 #include "../core/util.h"
 #include <map>
 #include <memory>
@@ -221,13 +222,15 @@ GpuMesh* upload(const MeshData& d, bool clusters) {
   if (clusters && s_clusters) g->clu = buildClusters(d.v, d.i);
   const std::vector<uint32_t>& I = g->clu ? g->clu->idx : d.i;
   size_t vb = d.v.size() * sizeof(Vertex), ib = I.size() * 4; g->iOff = (vb + 255) / 256 * 256;
-  g->buf = gpu::buffer(g->iOff + ib, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false, true);
+  VkBufferUsageFlags u = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+  if (gpu::rtSupported) u |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;   // из сетки строится BLAS для лучей
+  g->buf = gpu::buffer(g->iOff + ib, u, false, true);
   gpu::upload(g->buf, 0, d.v.data(), vb); gpu::upload(g->buf, g->iOff, I.data(), ib);
   g->count = g->clu ? g->clu->baseCount : (uint32_t)d.i.size(); g->box = d.box; g->idx = d.i; g->pos.reserve(d.v.size());
   for (auto& v : d.v) g->pos.push_back({v.px, v.py, v.pz});
   return g;
 }
-void release(GpuMesh* m) { if (!m) return; gpu::destroy(m->buf); delete m; }
+void release(GpuMesh* m) { if (!m) return; rnd::rtForget(m->buf.buf); gpu::destroy(m->buf); delete m; }
 GpuMesh* get(const std::string& key, const std::function<MeshData()>& gen, bool clusters) {
   bool c = clusters && s_clusters; const std::string& k = c ? key + "|clu" : key;
   auto it = s_cache.find(k);
@@ -237,7 +240,7 @@ GpuMesh* get(const std::string& key, const std::function<MeshData()>& gen, bool 
 int collect() {
   int n = 0;
   for (auto it = s_cache.begin(); it != s_cache.end();) {
-    if (s_frame - it->second->lastUse > 600) { gpu::destroy(it->second->buf); it = s_cache.erase(it); n++; } else ++it;
+    if (s_frame - it->second->lastUse > 600) { rnd::rtForget(it->second->buf.buf); gpu::destroy(it->second->buf); it = s_cache.erase(it); n++; } else ++it;
   }
   return n;
 }

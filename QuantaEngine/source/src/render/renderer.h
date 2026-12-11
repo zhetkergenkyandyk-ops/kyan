@@ -56,6 +56,7 @@ struct Env {
   bool adjust = false; float bright = 1, contrast = 1, satur = 1;
   float sharpen = .25f, vignette = 0;
   float windDir = 30, windStrength = 1, windSpeed = 1;                                                        // ветер: трава и деревья (направление — градусы)
+  int rt = 0; float rtDist = 80;                                                                                                 // аппаратные лучи: 0 выкл, 1 тени, 2 всё (тени, отражения, непрямой свет и AO)
 };
 // частицы на видеокарте (GPUParticles3D): частицы живут в буферах видеокарты (шаг — вычислительный шейдер, рисование — indirect),
 // процессор только ведёт часы испускателя. Каждая ячейка рождается раз в цикл (цикл = время жизни) со своей фазой.
@@ -114,7 +115,9 @@ void setScale(View* v, float s);       // масштаб рендера 0.25..1 
 float viewScale(View* v);
 void setOcclusion(bool on);
 void setClusterGPU(bool on);            // кластерная геометрия: проверка видимости кластеров на видеокарте (выкл — только выбор уровня на процессоре)
-void setQuality(View* v, int q);        // пресет качества: 0 низкое, 1 среднее, 2 высокое (как задано в сцене), 3 ультра
+void setQuality(View* v, int q);        // пресет качества: 0 низкое, 1 среднее, 2 высокое (как задано в сцене), 3 ультра, 4 ультра с лучами (RT: всё)
+bool rtAvailable();                     // видеокарта умеет аппаратные лучи (и они не выключены QUANTA_NORT=1)
+void rtForget(VkBuffer b);              // буфер сетки удаляется: забыть её ускоряющие структуры
 int viewQuality(View* v);             // отсечение объектов, закрытых другими (по глубине прошлых кадров)
 // рисует вид в его итоговую картинку; slot — номер блока кадра (каждому виду в кадре — свой)
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
@@ -123,6 +126,7 @@ mat4 projection(const Camera& cam, float aspect);   // без дрожания, 
 struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0, giVoxelized = 0, giInjected = 0, vsmPages = 0, vsmDrawn = 0, vsmReq = 0, vsmDynObjs = 0;
   int cluObjects = 0, cluCand = 0, cluCandTris = 0, cluDrawn = 0, cluTris = 0; bool cluGPU = false;   // кластерная геометрия: объектов, кластеров после выбора уровня, видимых после проверки глубины (с задержкой в 2 кадра)
   int emitters = 0, particles = 0;   // частицы на видеокарте: испускателей в кадре и живых частиц (с задержкой в несколько кадров)
+  int rtMode = 0, rtInstances = 0, rtBlas = 0;   // лучи: режим кадра (0 — без лучей), экземпляров в TLAS, сеток с BLAS
   float vsmBias = 0; };   // draws — вызовы (после объединения), objects — объекты
 Stats lastStats();
 }

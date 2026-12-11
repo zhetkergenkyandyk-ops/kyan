@@ -6,8 +6,9 @@
 // Проверка без окна: --shot файл.png --frames N [--ws 0..3] [--play] [--select путь] [--script res://x.lua] [--demo папка]
 // Замер физики (без окна): --bench-physics N [--bench-steps 360]
 // Замер частиц: --bench … --bench-particles N [--bench-particles-cpu] (облако из N частиц на видеокарте или на процессоре)
-// Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..3] [--bench-no-occlusion] [--shot файл.png]
-// Стартовая сцена в редакторе (для снимков): --starter 0..4, открыть сцену проекта: --open res://x.tscn
+// Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..4] [--bench-no-occlusion] [--shot файл.png]
+// Стартовая сцена в редакторе (для снимков): --starter 0..5, открыть сцену проекта: --open res://x.tscn
+// Качество вьюпорта редактора и замера: --quality 0..4 (4 — «Ультра (RT)»: тени, отражения и непрямой свет лучами)
 // Консольные команды (.vzm, .nsub): см. cli.h — --vzm2glb, --vzm-list, --vzm-extract, --nsub-build, --nsub2glb, --nsub-check
 #include "core/util.h"
 #include "platform/app.h"
@@ -228,6 +229,7 @@ int main(int argc, char** argv) {
     else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
     else if (a == "--bench-scale") benchScale = (float)atof(next().c_str()); else if (a == "--bench-fx") benchFx = true; else if (a == "--bench-city") s_benchCity = true; else if (a == "--bench-quality") s_benchQ = atoi(next().c_str()); else if (a == "--bench-no-occlusion") rnd::setOcclusion(false);
     else if (a == "--bench-size") { std::string v = next(); sscanf(v.c_str(), "%dx%d", &benchW, &benchH); }
+    else if (a == "--quality") { int q = std::min(std::max(atoi(next().c_str()), 0), 4); ed::S.viewQuality = q; s_benchQ = q; }
     else if (a == "--bench-particles") s_benchParts = atoi(next().c_str()); else if (a == "--bench-particles-cpu") s_benchPartsCPU = true;
     else if (a == "--bench-physics") benchPhys = atoi(next().c_str()); else if (a == "--bench-steps") benchSteps = atoi(next().c_str());
     else if (fs::exists(fs::join(a, "project.quanta"))) path = a;

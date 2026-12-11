@@ -67,7 +67,7 @@ bool loadSettings(const std::string& dir, Settings& s) {
     if (sec == "application") { if (k == "config/name") s.name = x.s; else if (k == "run/main_scene") s.mainScene = x.s; else if (k == "config/description") s.description = x.s; }
     else if (sec == "display") { if (k == "window/width") s.width = (int)x.num(); else if (k == "window/height") s.height = (int)x.num(); else if (k == "window/fullscreen") s.fullscreen = x.truthy(); else if (k == "window/vsync") s.vsync = x.truthy(); }
     else if (sec == "physics") { if (k == "gravity") s.gravity = (float)x.num(); }
-    else if (sec == "rendering") { if (k == "clear_color") s.clearColor = x.v; else if (k == "render_scale") s.renderScale = std::min(std::max((float)x.num(), .25f), 1.f); else if (k == "quality") s.quality = std::min(std::max((int)x.num(), 0), 3);
+    else if (sec == "rendering") { if (k == "clear_color") s.clearColor = x.v; else if (k == "render_scale") s.renderScale = std::min(std::max((float)x.num(), .25f), 1.f); else if (k == "quality") s.quality = std::min(std::max((int)x.num(), 0), 4);
       else if (k == "dynamic_resolution") s.dynamicRes = x.truthy(); else if (k == "target_fps") s.targetFps = std::min(std::max((int)x.num(), 20), 360); else if (k == "min_render_scale") s.minScale = std::min(std::max((float)x.num(), .25f), 1.f); }
     else if (sec == "input") s.actions.push_back({k, strList(v)});
     else if (sec == "autoload") s.autoload.push_back({k, x.s});

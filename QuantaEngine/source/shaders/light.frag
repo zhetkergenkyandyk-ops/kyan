@@ -1,4 +1,4 @@
-// Отложенное освещение Quanta: направленный свет с каскадными тенями (PCSS) и контактными тенями,
+// Отложенное освещение Quanta: направленный свет с каскадными тенями (PCSS) и контактными тенями (вариант RT — тени лучами),
 // точечные и прожекторные огни (кластеры: каждый пиксель перебирает только огни своего кластера) с тенями из атласа,
 // окружение (предфильтрованная кубкарта неба: рассеянный свет и отражения), SSAO, SSR, туман, объёмный туман (фроксели), фон.
 #include "common.glsl"
@@ -12,6 +12,23 @@ layout(set = 1, binding = 17) uniform sampler3D tNoise; layout(set = 1, binding 
 #include "clouds.glsl"
 #include "lighting.glsl"
 #include "vsm.glsl"
+#ifdef RT
+#include "rt.glsl"
+// тень солнца лучом: направление — случайная точка диска солнца (угловой размер), один луч на пиксель — полутень копит TAA
+float rtSunShadow(vec3 P, vec3 Nb, float vd, vec2 px) {
+  vec3 L = uSunDir.xyz; vec2 xi = rtRand(px, 0.0);
+  vec3 T = normalize(abs(L.y) < 0.99 ? cross(L, vec3(0, 1, 0)) : cross(L, vec3(1, 0, 0))), B = cross(L, T);
+  float r = sqrt(xi.x) * uShadowP.w * 0.5, a = xi.y * 6.2831853;
+  vec3 d = normalize(L + (T * cos(a) + B * sin(a)) * r);
+  return rtVis(P + Nb * (0.01 + vd * 0.0015), d, 1e4, RT_SHADOW);
+}
+// тень лампы лучом к случайной точке шара 6 см (мягкий край); у самой лампы луч не проверяется — её плафон не заслоняет свет
+float rtLampShadow(vec3 P, vec3 N, vec3 Lp, float vd, vec2 px, float salt) {
+  vec2 xi = rtRand(px, 7.0 + salt); float z = xi.x * 2.0 - 1.0, a = xi.y * 6.2831853, rr = sqrt(max(0.0, 1.0 - z * z));
+  vec3 o = P + N * (0.01 + vd * 0.0015); vec3 dl = Lp + vec3(rr * cos(a), z, rr * sin(a)) * 0.06 - o; float dist = length(dl);
+  return dist <= 0.1 ? 1.0 : rtVis(o, dl / dist, dist - 0.08, RT_SHADOW);
+}
+#endif
 // контактные тени: короткий луч к солнцу по буферу глубины — мелкие детали, которые карта теней не различает
 float contactShadow(vec3 P, vec3 N, vec3 L, float vd, vec2 px) {
   bool ortho = uJitter.w > 0.5;
@@ -87,6 +104,10 @@ void main() {
   }
   if (uSunCol.w > 0.5) {
     float sh = 1.0; float nl = dot(N, uSunDir.xyz);
+#ifdef RT
+    if (uRT.x > 0.5) { if (uSunDir.w > 0.5 && (nl > 0.0 || foliage)) sh = rtSunShadow(P, foliage ? uSunDir.xyz : N, vd, px); }   // тень лучом вместо карт теней
+    else
+#endif
     if (uSunDir.w > 0.5 && (nl > 0.0 || foliage)) {
       vec3 Ns = foliage ? uSunDir.xyz : N; float vs = -1.0; int vl = 0;
       if (uVsm.w > 0.5 && vd <= uSplits.w) vs = vsmShadow(P, Ns, vd, px, vl);   // виртуальные тени неподвижного; страницы нет — каскады
@@ -112,6 +133,10 @@ void main() {
     att = min(att, 1e4);
     if (Lt.params.y > 0.5) { float cs = dot(-l, Lt.dirCos.xyz); float sp = smoothstep(Lt.dirCos.w, Lt.params.x, cs); att *= sp; }
     if (att <= 0.0) continue;
+#ifdef RT
+    if (uRT.x > 0.5) { if (Lt.params.w > -0.75 && dot(N, l) > 0.0) att *= rtLampShadow(P, N, Lt.posRange.xyz, vd, px, float(k)); }   // все лампы с тенью, без атласа
+    else
+#endif
     if (Lt.params.w > -0.5 && dot(N, l) > 0.0) att *= pointShadow(Lt, P, N, l, d, px);
     col += shade(N, V, l, diffC, f0, a, rough, Lt.color.rgb * att);
   }
@@ -123,6 +148,12 @@ void main() {
   vec3 irr; int ambMode = int(uAmb.w + 0.5);
   if (ambMode == 1) irr = uAmb.rgb; else if (ambMode == 2) irr = vec3(0); else irr = textureLod(tEnv, N, mips).rgb;
   bool vx = uVx.w > 0.5; vec4 vg = vec4(0);
+#ifdef RT
+  // непрямой свет лучами: отскоки, небо и затенение уже в нём (a — доля видимого неба); AO — только для отражений
+  if (uRT.z > 0.5) { vx = true; vg = upHalf(tGI, vUV, vd);
+    vec3 maoMB = max(vec3(matAO), ((matAO * (2.0404 * alb - 0.3324) + (-4.7951 * alb + 0.6417)) * matAO + (2.7552 * alb + 0.6903)) * matAO);
+    col += diffC * vg.rgb * maoMB; } else
+#endif
   if (vx) { vg = upHalf(tGI, vUV, vd); col += diffC * vg.rgb * aoMB; }   // объёмный GI: отскоки и видимое небо (уже с энергией окружения)
   else col += diffC * irr * uMisc.x * aoMB;
   if (uGI.x > 0.5) col += diffC * upHalf(tGI, vUV, vd).rgb * matAO;   // отсветы соседних поверхностей
@@ -130,6 +161,9 @@ void main() {
   if (vx) envS = mix(envS, vg.rgb * uMisc.y, saturate(1.0 - vg.a) * 0.85);   // в закрытом месте небо не отражается: вместо него — свет вокруг
   float specOcc = saturate(pow(nv + ao * matAO, exp2(-16.0 * rough - 1.0)) - 1.0 + ao * matAO);
   vec3 fss = f0 * ab.x + ab.y;
+#ifdef RT
+  if (uRT.y > 0.5) { vec4 s = upHalf(tSSR, vUV, vd); envS = mix(envS, s.rgb, smoothstep(0.75, 0.45, rough)); } else   // отражения лучами (a — глубина)
+#endif
   if (uSSR.x > 0.5) { vec4 s = upHalf(tSSR, vUV, vd); envS = mix(envS, s.rgb, s.a * smoothstep(0.75, 0.35, rough)); }
   col += envS * fss * specOcc * (1.0 + f0 * (1.0 / max(ab.x + ab.y, 1e-3) - 1.0));   // многократное рассеяние (энергия не теряется на металлах)
   col += E.rgb;

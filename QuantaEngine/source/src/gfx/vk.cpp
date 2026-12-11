@@ -406,7 +406,7 @@ bool init(GLFWwindow* win, bool vsync) {
   vkGetPhysicalDeviceFeatures2(phys, &f2);
   rtSupported = hasExt(e, VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) && hasExt(e, VK_KHR_RAY_QUERY_EXTENSION_NAME) && hasExt(e, VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME)
              && asf.accelerationStructure && rqf.rayQuery && f12.bufferDeviceAddress && f2.features.shaderInt64;
-  if (getenv("KHAAR_NORT")) rtSupported = false;
+  if (getenv("QUANTA_NORT")) rtSupported = false;   // проверка запасного пути: как на видеокарте без лучей
   s_int64 = f2.features.shaderInt64;
   if (!f13.dynamicRendering || !f13.synchronization2 || !f12.bufferDeviceAddress || !f12.runtimeDescriptorArray || !f12.descriptorBindingPartiallyBound) { logf("Vulkan: устройство без нужных возможностей 1.3"); return false; }
   // включаем
@@ -672,18 +672,22 @@ static VkDeviceAddress asScratch(VkDeviceSize n) {
   if (s_asScratch.size < n) { destroy(s_asScratch); s_asScratch = buffer(std::max<VkDeviceSize>(n, 32ull << 20), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, false, true); }
   VkDeviceSize al = 256; return (s_asScratch.addr + al - 1) / al * al;
 }
-AS buildBLAS(VkCommandBuffer c, VkDeviceAddress vtx, uint32_t nVerts, uint32_t stride, VkDeviceAddress idx, uint32_t nTris, bool opaque) {
+AS buildBLAS(VkCommandBuffer c, VkDeviceAddress vtx, uint32_t nVerts, uint32_t stride, VkDeviceAddress idx, uint32_t nTris, bool opaque, AS* dst, bool fast) {
   AS a; if (!rtSupported || !nTris) return a;
   VkAccelerationStructureGeometryKHR g{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR}; g.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR; g.flags = opaque ? VK_GEOMETRY_OPAQUE_BIT_KHR : 0;
   auto& t = g.geometry.triangles; t.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR; t.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT; t.vertexData.deviceAddress = vtx; t.vertexStride = stride; t.maxVertex = nVerts - 1;
   t.indexType = VK_INDEX_TYPE_UINT32; t.indexData.deviceAddress = idx;
   VkAccelerationStructureBuildGeometryInfoKHR bi{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR}; bi.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
-  bi.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR; bi.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR; bi.geometryCount = 1; bi.pGeometries = &g;
+  bi.flags = fast ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR; bi.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR; bi.geometryCount = 1; bi.pGeometries = &g;
   VkAccelerationStructureBuildSizesInfoKHR sz{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
   vkGetAccelerationStructureBuildSizesKHR(dev, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &bi, &nTris, &sz);
-  a.buf = buffer(sz.accelerationStructureSize, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR, false);
-  VkAccelerationStructureCreateInfoKHR ci{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR}; ci.buffer = a.buf.buf; ci.offset = 0; ci.size = sz.accelerationStructureSize; ci.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
-  vkCreateAccelerationStructureKHR(dev, &ci, nullptr, &a.as);
+  if (dst && dst->as && dst->buf.size >= sz.accelerationStructureSize) a = *dst;   // та же сетка — та же структура
+  else {
+    if (dst) destroy(*dst);
+    a.buf = buffer(sz.accelerationStructureSize, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR, false);
+    VkAccelerationStructureCreateInfoKHR ci{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR}; ci.buffer = a.buf.buf; ci.offset = 0; ci.size = sz.accelerationStructureSize; ci.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+    vkCreateAccelerationStructureKHR(dev, &ci, nullptr, &a.as);
+  }
   bi.dstAccelerationStructure = a.as; bi.scratchData.deviceAddress = asScratch(sz.buildScratchSize);
   VkAccelerationStructureBuildRangeInfoKHR rg{nTris, 0, 0, 0}; const VkAccelerationStructureBuildRangeInfoKHR* prg = &rg;
   vkCmdBuildAccelerationStructuresKHR(c, 1, &bi, &prg);

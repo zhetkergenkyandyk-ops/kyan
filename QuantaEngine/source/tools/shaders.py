@@ -10,7 +10,7 @@ V = [  # (имя, файл, определения)
   ('mesh.vert', 'mesh.vert', []), ('mesh.frag', 'mesh.frag', []), ('mesh_sh.vert', 'mesh.vert', ['SHADOW']), ('mesh_sh.frag', 'mesh.frag', ['SHADOW']), ('mesh_fwd.frag', 'mesh.frag', ['FORWARD']), ('copy_depth.frag', 'copy.frag', []), ('hiz.frag', 'hiz.frag', []),
   ('mesh_pick.frag', 'mesh.frag', ['PICK']), ('mesh_fwd_pick.frag', 'mesh.frag', ['FORWARD', 'PICK']), ('outline.frag', 'outline.frag', []),
   ('mesh_sel.vert', 'mesh.vert', ['SHADOW', 'SELMASK']), ('mesh_sel.frag', 'mesh.frag', ['SHADOW', 'SELMASK']),
-  ('light.frag', 'light.frag', []),
+  ('light.frag', 'light.frag', []), ('light_rt.frag', 'light.frag', ['RT']), ('rt_gi.frag', 'rt_gi.frag', []), ('rt_refl.frag', 'rt_refl.frag', []), ('rt_skin.comp', 'rt_skin.comp', []),
   ('lut_t.frag', 'skylut.frag', ['TRANSMITTANCE']), ('lut_m.frag', 'skylut.frag', ['MULTISCAT']), ('lut_s.frag', 'skylut.frag', ['SKYVIEW']),
   ('skycube.frag', 'skycube.frag', []), ('prefilter.frag', 'prefilter.frag', []),
   ('ssao.frag', 'ssao.frag', []), ('ao_depth.frag', 'ssao.frag', ['DEPTHONLY']), ('ssgi.frag', 'ssao.frag', ['GI']), ('blur_gi.frag', 'blur.frag', ['GI']), ('blur.frag', 'blur.frag', []), ('ssr.frag', 'ssr.frag', []), ('taa.frag', 'taa.frag', []),
