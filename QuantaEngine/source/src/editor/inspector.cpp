@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstring>
 #include <sstream>
+#include <set>
 
 namespace ed {
 static std::string s_propFilter;
@@ -143,11 +144,15 @@ static void propRow(Node* n, const PropDef& p) {
   ImGui::PopID();
 }
 
-static bool groupOpen(const std::string& key, const char* title) {
+static bool groupOpen(const std::string& key, const char* title, bool defOpen = true) {
   ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(52, 60, 74, 255)); ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(62, 72, 88, 255));
-  bool o = ImGui::CollapsingHeader((std::string(title) + "##" + key).c_str(), ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth);
+  bool o = ImGui::CollapsingHeader((std::string(title) + "##" + key).c_str(), (defOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0) | ImGuiTreeNodeFlags_SpanAvailWidth);
   ImGui::PopStyleColor(2); return o;
 }
+// длинные группы (материал и т. п.): сначала главное (первые свойства группы) и всё изменённое, остальное — по «Ещё…»
+static const size_t kLongGroup = 8, kMainRows = 4;
+static std::set<std::string> s_moreOpen;   // группы, где показаны все свойства (класс|группа)
+static const char* propsWord(size_t k) { size_t a = k % 100, b = k % 10; if (a >= 11 && a <= 14) return "свойств"; if (b == 1) return "свойство"; if (b >= 2 && b <= 4) return "свойства"; return "свойств"; }
 static bool filtered(const PropDef& p) {
   if (s_propFilter.empty()) return false; std::string a = p.label + " " + p.name + " " + p.group, b = s_propFilter;
   for (auto& c : a) c = (char)tolower((unsigned char)c); for (auto& c : b) c = (char)tolower((unsigned char)c);
@@ -210,10 +215,20 @@ void inspectorDock() {
     std::vector<std::string> groups; for (auto* p : own) if (std::find(groups.begin(), groups.end(), p->group) == groups.end()) groups.push_back(p->group);
     std::stable_sort(groups.begin(), groups.end(), [](const std::string& a, const std::string& b) { return a.empty() && !b.empty(); });
     for (auto& g : groups) {
-      bool open = g.empty() || groupOpen(c->name + g, g.c_str());
+      bool open = g.empty() || groupOpen(c->name + g, g.c_str(), g != "Редактор");   // «Редактор → Описание» нужен редко
       if (!open) continue;
       if (!g.empty()) ImGui::Indent(6 * s);
-      for (auto* p : own) if (p->group == g) propRow(n, *p);
+      std::vector<const PropDef*> rows; for (auto* p : own) if (p->group == g) rows.push_back(p);
+      std::string key = c->name + "|" + g; bool lng = rows.size() > kLongGroup && s_propFilter.empty(), all = !lng || s_moreOpen.count(key);
+      size_t hidden = 0; std::string names;
+      for (size_t i = 0; i < rows.size(); i++) {
+        if (all || i < kMainRows || n->get(rows[i]->name) != rows[i]->def) { propRow(n, *rows[i]); continue; }
+        if (++hidden <= 2) names += (hidden > 1 ? ", " : "") + rows[i]->label;
+      }
+      if (lng && (hidden || s_moreOpen.count(key))) { ImGui::PushID(key.c_str()); ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(hidden ? ui::col::accent : ui::col::textDim));
+        std::string lbl = hidden ? "Ещё " + std::to_string(hidden) + " " + propsWord(hidden) + ": " + names + (hidden > 2 ? "…" : "") : std::string("Свернуть дополнительные свойства");
+        if (ImGui::Selectable(lbl.c_str())) { if (hidden) s_moreOpen.insert(key); else s_moreOpen.erase(key); }
+        ImGui::PopStyleColor(); ImGui::PopID(); }
       if (!g.empty()) ImGui::Unindent(6 * s);
     }
     if (isNode && s_propFilter.empty()) {

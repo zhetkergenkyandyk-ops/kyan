@@ -479,7 +479,11 @@ static void contextMenu(SceneTab* t) {
 // пустая сцена: с чего начать
 static void emptyScenePanel(ImVec2 pos, ImVec2 av) {
   float s = ui::scale(); float W = std::min(av.x - 40 * s, 760 * s); if (W < 300 * s) return;
+  // продолжить работу: главная сцена проекта и недавние — в один щелчок
+  std::vector<std::string> rec; if (!S.cfg.mainScene.empty() && fs::exists(project::abs(S.cfg.mainScene))) rec.push_back(S.cfg.mainScene);
+  for (auto& r : S.recentScenes) if (rec.size() < 5 && std::find(rec.begin(), rec.end(), r) == rec.end() && fs::exists(project::abs(r))) rec.push_back(r);
   float cardW = (W - 3 * 12 * s) / 4, cardH = 132 * s; float H = 70 * s + cardH + 18 * s + 40 * s + ImGui::GetFrameHeight() + 16 * s;
+  if (!rec.empty()) H += ImGui::GetFrameHeight() + 14 * s;
   ImVec2 o{pos.x + (av.x - W) * .5f, pos.y + std::max(20 * s, (av.y - H) * .5f)};
   ImDrawList* dl = s_dl;
   dl->AddRectFilled({o.x - 20 * s, o.y - 18 * s}, {o.x + W + 20 * s, o.y + H}, IM_COL32(9, 14, 24, 215), 14 * s);
@@ -522,8 +526,18 @@ static void emptyScenePanel(ImVec2 pos, ImVec2 av) {
   ui::tooltip("Готовая сцена, где видны все эффекты рендера: лучи солнца в дымке, тени ламп, отражения, металлы, свечение");
   ImGui::SameLine(); if (ImGui::Button("Витрина природы")) starterScene(5);
   ui::tooltip("Скалы из миллионов треугольников (кластерная геометрия), трава и лес на ветру, люди с анимацией, объёмный непрямой свет и виртуальные тени.\nПервое открытие — несколько секунд: строятся кластеры скал");
-  int k = 0; for (auto& rs : S.recentScenes) { if (k++ >= 4) break; ImGui::SameLine(); ImGui::PushID(k);
-    if (ImGui::SmallButton(fs::stem(rs).c_str())) { std::string x = rs; openScene(x); ImGui::PopID(); break; } ui::tooltip(rs.c_str()); ImGui::PopID(); }
+  if (!rec.empty()) {
+    y += ImGui::GetFrameHeight() + 14 * s; float lw = ImGui::CalcTextSize("Продолжить:").x;
+    dl->AddText({o.x, y + (ImGui::GetFrameHeight() - ImGui::GetFontSize()) * .5f}, ui::col::textDim, "Продолжить:");
+    ImGui::SetCursorScreenPos({o.x + lw + 12 * s, y});
+    for (size_t i = 0; i < rec.size(); i++) {
+      if (i) ImGui::SameLine(0, 6 * s);
+      std::string lbl = fs::stem(rec[i]) + (rec[i] == S.cfg.mainScene ? "  (главная)" : "");
+      if (ImGui::GetCursorScreenPos().x + ImGui::CalcTextSize(lbl.c_str()).x + 20 * s > o.x + W) break;   // не вылезать за рамку
+      ImGui::PushID((int)i); bool go = ImGui::Button(lbl.c_str()); ui::tooltip(rec[i].c_str()); ImGui::PopID();
+      if (go) { std::string x = rec[i]; openScene(x); break; }
+    }
+  }
 }
 
 // ---------------- вьюпорт ----------------

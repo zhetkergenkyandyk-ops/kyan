@@ -9,6 +9,7 @@ static uint64_t s_renameId = 0; static std::string s_renameBuf; static bool s_re
 static std::string s_filter;
 static uint64_t s_scrollTo = 0;
 static bool s_openInst = false;
+void requestInstance() { s_openInst = true; }
 
 static bool canHide(const Node* n) { return n->is("Node3D") || n->is("Control"); }
 static bool matches(Node* n, const std::string& f) {
