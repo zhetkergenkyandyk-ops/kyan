@@ -4,6 +4,8 @@
 #include <cstring>
 #include <algorithm>
 #include <map>
+#include <chrono>
+#include <cstdio>
 #include "gen_spv.inc"
 #ifdef _WIN32
 #include <windows.h>
@@ -325,6 +327,32 @@ static bool loadLoader() {
 }
 static bool hasExt(const std::vector<VkExtensionProperties>& v, const char* n) { for (auto& e : v) if (!std::strcmp(e.extensionName, n)) return true; return false; }
 
+// ---- кэш конвейеров на диске: со второго запуска шейдеры не компилируются заново (старт редактора и игры быстрее) ----
+static VkPipelineCache s_pcache = VK_NULL_HANDLE; static int s_pcQuiet = -1, s_pipeN = 0; static double s_pipeMs = 0; static size_t s_pcLoaded = 0;
+static std::string pcachePath() { return fs::join(fs::configDir(), "pipelines.bin"); }
+static void pcacheLoad() {
+  std::vector<uint8_t> data; VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+  const char* off = getenv("QUANTA_NO_PCACHE");
+  if (!(off && *off == '1') && fs::readBytes(pcachePath(), data) && data.size() >= 16 + VK_UUID_SIZE) {
+    // заголовок: длина, версия, производитель, устройство, UUID — кэш другой видеокарты или драйвера не подаём (драйвер начнёт с нуля)
+    uint32_t hl, ver, ven, did; std::memcpy(&hl, &data[0], 4); std::memcpy(&ver, &data[4], 4); std::memcpy(&ven, &data[8], 4); std::memcpy(&did, &data[12], 4);
+    if (hl >= 16 + VK_UUID_SIZE && ver == VK_PIPELINE_CACHE_HEADER_VERSION_ONE && ven == props.vendorID && did == props.deviceID && !std::memcmp(&data[16], props.pipelineCacheUUID, VK_UUID_SIZE)) {
+      ci.initialDataSize = data.size(); ci.pInitialData = data.data(); s_pcLoaded = data.size(); }
+  }
+  if (vkCreatePipelineCache(dev, &ci, nullptr, &s_pcache) != VK_SUCCESS) {
+    ci.initialDataSize = 0; ci.pInitialData = nullptr; s_pcLoaded = 0; if (vkCreatePipelineCache(dev, &ci, nullptr, &s_pcache) != VK_SUCCESS) s_pcache = VK_NULL_HANDLE; }
+}
+void savePipelineCache() {
+  if (!s_pcache || s_pcQuiet < 0) return;
+  s_pcQuiet = -1;
+  size_t n = 0; if (vkGetPipelineCacheData(dev, s_pcache, &n, nullptr) != VK_SUCCESS || !n) return;
+  std::vector<uint8_t> d(n); if (vkGetPipelineCacheData(dev, s_pcache, &n, d.data()) != VK_SUCCESS) return;
+  fs::mkdirs(fs::configDir()); std::string p = pcachePath(), tmp = p + ".tmp";
+  if (fs::writeBytes(tmp, d.data(), n)) { std::remove(p.c_str()); if (std::rename(tmp.c_str(), p.c_str()) != 0) fs::writeBytes(p, d.data(), n); }
+  static bool told = false;
+  if (!told) { told = true; logf("Vulkan: конвейеров %d, создание %.0f мс%s; кэш конвейеров сохранён (%zu КБ)", s_pipeN, s_pipeMs, s_pcLoaded ? " (из кэша на диске)" : "", n / 1024); }
+}
+static double nowMs() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 bool init(GLFWwindow* win, bool vsync) {
   s_win = win; s_vsync = vsync;
   if (!loadLoader()) { logf("Vulkan: загрузчик не найден — обновите драйвер видеокарты"); return false; }
@@ -450,6 +478,7 @@ bool init(GLFWwindow* win, bool vsync) {
     vkCreateDescriptorSetLayout(dev, &li, nullptr, &s_set1L);
   }
   {
+    pcacheLoad();
     VkDescriptorSetLayout sl[2] = {s_set0L, s_set1L}; VkPushConstantRange pr{all, 0, 128};
     VkPipelineLayoutCreateInfo li{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO}; li.setLayoutCount = 2; li.pSetLayouts = sl; li.pushConstantRangeCount = 1; li.pPushConstantRanges = &pr;
     vkCreatePipelineLayout(dev, &li, nullptr, &layout);
@@ -519,6 +548,7 @@ static void prepareSlot() {
 }
 void endFrame(Image& fin) {
   Frame& F = s_f[s_cur]; VkCommandBuffer c = F.cmd;
+  if (s_pcQuiet >= 0 && ++s_pcQuiet > 120) savePipelineCache();   // новые конвейеры — на диск, когда их создание затихло
   // финальная картинка → swapchain (блит с масштабом)
   Image sc; sc.img = s_scImg[s_img]; sc.fmt = s_scFmt; sc.w = s_scExt.width; sc.h = s_scExt.height;
   transition(c, fin, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
@@ -587,13 +617,17 @@ VkPipeline graphics(const PipeDesc& d) {
   VkPipelineRenderingCreateInfo ri{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO}; ri.colorAttachmentCount = (uint32_t)d.colors.size(); ri.pColorAttachmentFormats = d.colors.data(); ri.depthAttachmentFormat = d.depth;
   VkGraphicsPipelineCreateInfo pc{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO}; pc.pNext = &ri; pc.stageCount = (uint32_t)ns; pc.pStages = st; pc.pVertexInputState = &vi; pc.pInputAssemblyState = &ia;
   pc.pViewportState = &vp; pc.pRasterizationState = &rs; pc.pMultisampleState = &ms; pc.pDepthStencilState = &ds; pc.pColorBlendState = &bs; pc.pDynamicState = &dy; pc.layout = layout;
-  VkPipeline p = VK_NULL_HANDLE; if (vkCreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &pc, nullptr, &p) != VK_SUCCESS) logf("Vulkan: конвейер %s/%s не создан", d.vs.c_str(), d.fs.c_str());
+  double t0 = nowMs();
+  VkPipeline p = VK_NULL_HANDLE; if (vkCreateGraphicsPipelines(dev, s_pcache, 1, &pc, nullptr, &p) != VK_SUCCESS) logf("Vulkan: конвейер %s/%s не создан", d.vs.c_str(), d.fs.c_str());
+  s_pipeMs += nowMs() - t0; s_pipeN++; s_pcQuiet = 0;
   return p;
 }
 VkPipeline compute(const std::string& cs) {
   VkPipelineShaderStageCreateInfo st{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}; st.stage = VK_SHADER_STAGE_COMPUTE_BIT; st.module = module(cs); st.pName = "main"; if (!st.module) return VK_NULL_HANDLE;
   VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO}; ci.stage = st; ci.layout = layout;
-  VkPipeline p = VK_NULL_HANDLE; if (vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &ci, nullptr, &p) != VK_SUCCESS) logf("Vulkan: вычислительный конвейер %s не создан", cs.c_str());
+  double t0 = nowMs();
+  VkPipeline p = VK_NULL_HANDLE; if (vkCreateComputePipelines(dev, s_pcache, 1, &ci, nullptr, &p) != VK_SUCCESS) logf("Vulkan: вычислительный конвейер %s не создан", cs.c_str());
+  s_pipeMs += nowMs() - t0; s_pipeN++; s_pcQuiet = 0;
   return p;
 }
 void beginPass(VkCommandBuffer c, std::initializer_list<Att> colors, Att* depth, uint32_t w, uint32_t h) {

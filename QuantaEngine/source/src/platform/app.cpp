@@ -8,15 +8,18 @@ Input in;
 GLFWwindow* win = nullptr;
 int width = 1280, height = 720;
 bool hidden = false;
-static bool s_locked = false, s_fs = false;
+static bool s_locked = false, s_fs = false; static double s_lastInput = 0;   // время последнего ввода (экономия кадров в редакторе)
 static int s_wx = 100, s_wy = 100, s_ww = 1280, s_wh = 720;
 
-static void onKey(GLFWwindow*, int k, int, int action, int) { if (k >= 0 && k < 512) { if (action == GLFW_PRESS) in.key[k] = in.hit[k] = true; else if (action == GLFW_RELEASE) in.key[k] = false; } }
-static void onMb(GLFWwindow*, int b, int action, int) { if (b >= 0 && b < 8) { in.mb[b] = action == GLFW_PRESS; if (in.mb[b]) in.mhit[b] = true; } }
-static void onScroll(GLFWwindow*, double, double y) { in.wheel += y; }
-static void onChar(GLFWwindow*, unsigned c) { if (in.ntyped < 32) in.typed[in.ntyped++] = c; }
-static void onSize(GLFWwindow*, int w, int h) { width = w; height = h; }
-static void onFocus(GLFWwindow*, int f) { if (!f) { for (bool& k : in.key) k = false; } }
+static void touch() { s_lastInput = glfwGetTime(); }
+static void onKey(GLFWwindow*, int k, int, int action, int) { touch(); if (k >= 0 && k < 512) { if (action == GLFW_PRESS) in.key[k] = in.hit[k] = true; else if (action == GLFW_RELEASE) in.key[k] = false; } }
+static void onMb(GLFWwindow*, int b, int action, int) { touch(); if (b >= 0 && b < 8) { in.mb[b] = action == GLFW_PRESS; if (in.mb[b]) in.mhit[b] = true; } }
+static void onScroll(GLFWwindow*, double, double y) { touch(); in.wheel += y; }
+static void onChar(GLFWwindow*, unsigned c) { touch(); if (in.ntyped < 32) in.typed[in.ntyped++] = c; }
+static void onSize(GLFWwindow*, int w, int h) { touch(); width = w; height = h; }
+static void onFocus(GLFWwindow*, int f) { touch(); if (!f) { for (bool& k : in.key) k = false; } }
+static void onCursor(GLFWwindow*, double, double) { touch(); }
+static void onRefresh(GLFWwindow*) { touch(); }   // окно открылось из-под другого — перерисовать
 
 
 bool create(int w, int h, bool fullscreen, bool hiddenWindow, const char* title) {
@@ -30,17 +33,17 @@ bool create(int w, int h, bool fullscreen, bool hiddenWindow, const char* title)
   s_fs = mon != nullptr; s_ww = w; s_wh = h;
   glfwGetFramebufferSize(win, &width, &height);
   glfwSetKeyCallback(win, onKey); glfwSetMouseButtonCallback(win, onMb); glfwSetScrollCallback(win, onScroll); glfwSetCharCallback(win, onChar);
-  glfwSetFramebufferSizeCallback(win, onSize); glfwSetWindowFocusCallback(win, onFocus);
+  glfwSetFramebufferSizeCallback(win, onSize); glfwSetWindowFocusCallback(win, onFocus); glfwSetCursorPosCallback(win, onCursor); glfwSetWindowRefreshCallback(win, onRefresh);
   glfwGetCursorPos(win, &in.mx, &in.my);
   return true;
 }
-void poll() {
+void poll(double wait) {
   for (int i = 0; i < 512; i++) in.prevKey[i] = in.key[i];
   for (int i = 0; i < 8; i++) in.prevMb[i] = in.mb[i];
   for (int i = 0; i < 16; i++) in.prevPb[i] = in.pb[i];
   in.wheel = 0; in.ntyped = 0;
   for (bool& h : in.hit) h = false; for (bool& h : in.mhit) h = false;
-  glfwPollEvents();
+  if (wait > 0) glfwWaitEventsTimeout(wait); else glfwPollEvents();
   double x, y; glfwGetCursorPos(win, &x, &y); in.dx = x - in.mx; in.dy = y - in.my; in.mx = x; in.my = y;
   in.pad = false;
   for (int j = GLFW_JOYSTICK_1; j <= GLFW_JOYSTICK_4; j++) {
@@ -57,6 +60,9 @@ void poll() {
 bool shouldClose() { return glfwWindowShouldClose(win); }
 bool minimized() { int w = 0, h = 0; glfwGetFramebufferSize(win, &w, &h); return w == 0 || h == 0 || glfwGetWindowAttrib(win, GLFW_ICONIFIED); }
 void waitEvents(double s) { glfwWaitEventsTimeout(s); }
+bool focused() { return win && glfwGetWindowAttrib(win, GLFW_FOCUSED); }
+double lastInput() { return s_lastInput; }
+bool anyDown() { for (bool k : in.key) if (k) return true; for (bool b : in.mb) if (b) return true; return false; }
 void requestClose() { glfwSetWindowShouldClose(win, 1); }
 bool vsync = true;
 void swap() {}

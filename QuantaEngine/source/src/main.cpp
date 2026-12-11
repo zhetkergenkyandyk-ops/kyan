@@ -85,7 +85,7 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
     if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot); break; }
   }
   if (passCnt) { printf("GPU: %.2f мс/кадр (%d кадров)\n", gpuSum / passCnt, passCnt); for (auto& p : passes) printf("  %-24s %8.2f мс\n", p.first.c_str(), p.second / passCnt); fflush(stdout); }
-  gpu::waitIdle(); R.reset(); return 0;
+  gpu::waitIdle(); gpu::savePipelineCache(); R.reset(); return 0;
 }
 
 
@@ -166,7 +166,7 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
       for (auto& m : mk) { bool found = false; for (auto& p : passes) if (p.first == m.first) { p.second += m.second; found = true; break; } if (!found) passes.push_back({m.first, m.second}); }
     }
   }
-  gpu::waitIdle();
+  gpu::waitIdle(); gpu::savePipelineCache();
   printf("\n=== Quanta bench: %dx%d (рендер %d%%), объектов %d, огней %d, кадров %d, камера %s%s%s, качество %d ===\n", w, h, (int)std::lround(rscale * 100), n, k, cnt, still ? "стоит" : "летит", fx ? ", все эффекты" : "", s_benchCity ? ", город" : "", s_benchQ);
   printf("  кадр (всего):          %8.2f мс\n", sFrame / cnt);
   printf("  сбор сцены (ЦП):       %8.2f мс\n", sCollect / cnt);
@@ -262,7 +262,11 @@ int main(int argc, char** argv) {
   bool pendingTest = !manager && (!focus.empty() || !cmd.empty());
   gpu::Image uiImg; int f = 0; double last = app::time(); std::string title;
   while (true) {
-    app::poll();
+    // экономия: менеджер проектов и редактор без изменений ждут ввода, а не рисуют кадр за кадром (снимки и тесты — без ожидания)
+    double wait = 0; if (!hidden && shot.empty() && !pendingTest) {
+      if (manager) wait = app::anyDown() || app::time() - app::lastInput() < .6 ? 0 : app::focused() ? .25 : .5;
+      else wait = ed::idleWait(); }
+    app::poll(wait);
     if (manager && app::shouldClose()) break;
     if (app::minimized()) { app::waitEvents(.1); continue; }
     double now = app::time(); float dt = (float)std::min(now - last, .25); last = now; if (hidden) dt = 1 / 60.f;
@@ -293,5 +297,5 @@ int main(int argc, char** argv) {
     if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot); break; }
     if (!manager && ed::wantsQuit()) break;
   }
-  gpu::waitIdle(); if (!manager) ed::shutdown(); ui::shutdown(); return 0;
+  gpu::waitIdle(); gpu::savePipelineCache(); if (!manager) ed::shutdown(); ui::shutdown(); return 0;
 }

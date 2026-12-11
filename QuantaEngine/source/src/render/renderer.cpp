@@ -164,20 +164,27 @@ bool PickResult::worldAt(float u, float v, vec3& p) const {
   p = vec3(q.x, q.y, q.z) / q.w; return true;
 }
 
-static void allocView(View* v) {
-  int ow = v->w, oh = v->h;
-  v->rw = std::max(8, (int)std::lround(ow * v->scale)); v->rh = std::max(8, (int)std::lround(oh * v->scale));
+// цели до TAA — во внутреннем разрешении (масштаб рендера). Пересоздаются без ожидания видеокарты (старые удаляются отложенно,
+// когда записанные команды их уже не читают) и без сброса истории: TAA копит картинку в разрешении выхода, поэтому
+// динамическое разрешение меняет масштаб на лету без мерцания. Фроксели, HiZ и цель копии прозрачных пересоздаются сами по размеру.
+static void allocInternal(View* v) {
+  v->rw = std::max(8, (int)std::lround(v->w * v->scale)); v->rh = std::max(8, (int)std::lround(v->h * v->scale));
   int w = v->rw, h = v->rh;
-  for (gpu::Image* im : {&v->alb, &v->nrm, &v->vel, &v->em, &v->depth, &v->hdr, &v->ao[0], &v->ao[1], &v->gi[0], &v->gi[1], &v->ssr, &v->taa[0], &v->taa[1], &v->dofOut, &v->fwdCopy, &v->out, &v->lumLog, &v->lum[0], &v->lum[1]}) gpu::destroy(*im);
-  for (auto& b : v->bloom) gpu::destroy(b);
-  for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt, &v->hiz[0], &v->hiz[1]}) gpu::destroy(*im); v->volValid = false; v->hizPrevOK = false;
-  for (auto& m : v->hizMeta) m.valid = false; v->hizUse.valid = false;
+  for (gpu::Image* im : {&v->alb, &v->nrm, &v->vel, &v->em, &v->depth, &v->hdr, &v->ao[0], &v->ao[1], &v->gi[0], &v->gi[1], &v->ssr}) gpu::destroy(*im);
+  v->volValid = false; v->hizPrevOK = false; for (auto& m : v->hizMeta) m.valid = false; v->hizUse.valid = false;
   v->alb = gpu::image(w, h, F_ALB, U_RT); v->nrm = gpu::image(w, h, F_NRM, U_RT); v->vel = gpu::image(w, h, F_VEL, U_RT); v->em = gpu::image(w, h, F_EM, U_RT);
   v->depth = gpu::image(w, h, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
   int hw = std::max(w / 2, 1), hh = std::max(h / 2, 1);   // AO — в половинном разрешении (в 4 раза меньше работы)
   v->hdr = gpu::image(w, h, F_HDR, U_RT); v->ao[0] = gpu::image(hw, hh, F_AO, U_RT | VK_IMAGE_USAGE_TRANSFER_DST_BIT); v->ao[1] = gpu::image(hw, hh, F_AO, U_RT);
   v->ssr = gpu::image(hw, hh, F_HDR, U_RT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
   for (int i = 0; i < 2; i++) v->gi[i] = gpu::image(hw, hh, F_HDR, U_RT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);   // непрямой свет   // отражения — тоже в половинном
+}
+static void allocView(View* v) {
+  int ow = v->w, oh = v->h;
+  for (gpu::Image* im : {&v->taa[0], &v->taa[1], &v->dofOut, &v->fwdCopy, &v->out, &v->lumLog, &v->lum[0], &v->lum[1]}) gpu::destroy(*im);
+  for (auto& b : v->bloom) gpu::destroy(b);
+  for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt, &v->hiz[0], &v->hiz[1]}) gpu::destroy(*im);
+  allocInternal(v);
   // история TAA и всё после неё — в разрешении выхода (TAA восстанавливает его из уменьшенной картинки)
   for (int i = 0; i < 2; i++) v->taa[i] = gpu::image(ow, oh, F_HDR, U_RT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
   v->out = gpu::image(ow, oh, F_OUT, U_RT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
@@ -211,7 +218,7 @@ void viewSize(View* v, int& w, int& h) { w = v ? v->w : 0; h = v ? v->h : 0; }
 void resetHistory(View* v) { if (v) v->reset = true; }
 void setScale(View* v, float s) {
   if (!v) return; s = clampf(s, .25f, 1.f); if (std::fabs(s - v->scale) < 1e-3f) return;
-  v->scale = s; if (v->w > 0) { gpu::waitIdle(); allocView(v); }
+  v->scale = s; if (v->w > 0) allocInternal(v);   // история TAA сохраняется: смена масштаба на лету не мерцает
 }
 float viewScale(View* v) { return v ? v->scale : 1.f; }
 void setQuality(View* v, int q) { if (v) v->quality = std::min(std::max(q, 0), 3); }

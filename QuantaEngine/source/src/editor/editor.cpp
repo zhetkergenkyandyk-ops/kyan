@@ -494,6 +494,14 @@ static void settingsWindow() {
         ui::tooltip("Высокое и ультра — с виртуальными тенями солнца и объёмным непрямым светом (если включены в сцене); среднее и низкое — быстрее, для слабых видеокарт.\nКластерная геометрия (скалы, крупные модели): ошибка упрощения на экране — до 1 пикселя на высоком и ультра, 2 на среднем, 3 на низком");
         row("Масштаб рендера 3D"); { int pct = (int)std::lround(c.renderScale * 100); if (ImGui::SliderInt("##rs", &pct, 50, 100, "%d%%")) { c.renderScale = pct / 100.f; ch = true; } }
         ui::tooltip("Игра считает 3D в меньшем разрешении, а сглаживание (TAA) восстанавливает полное: 75% — почти без потери чёткости и заметно быстрее");
+        row("Динамическое разрешение"); ch |= ImGui::Checkbox("##dr", &c.dynamicRes);
+        ui::tooltip("Когда видеокарта не успевает к целевой частоте кадров, игра сама снижает масштаб рендера (шагами по 5%), а когда успевает — возвращает.\nСглаживание (TAA) сохраняет историю, поэтому смена масштаба не мерцает. Помогает, когда упираетесь в видеокарту, а не в процессор");
+        if (c.dynamicRes) {
+          row("Целевая частота кадров"); { const int fv[] = {30, 60, 90, 120, 144}; const char* fn[] = {"30", "60", "90", "120", "144"}; int cur = 1; for (int i = 0; i < 5; i++) if (c.targetFps == fv[i]) cur = i;
+            if (ImGui::Combo("##tf", &cur, fn, 5)) { c.targetFps = fv[cur]; ch = true; } }
+          row("Наименьший масштаб"); { int pct = (int)std::lround(c.minScale * 100); if (ImGui::SliderInt("##mins", &pct, 25, 100, "%d%%")) { c.minScale = pct / 100.f; ch = true; } }
+          ui::tooltip("Ниже этого масштаба динамическое разрешение не опускается. Наибольший — «Масштаб рендера 3D» выше");
+        }
         row("Цвет фона (без WorldEnvironment)"); ch |= ImGui::ColorEdit4("##cc", &c.clearColor.x, ImGuiColorEditFlags_NoAlpha);
         ImGui::EndTable();
       }
@@ -842,6 +850,16 @@ void requestClose() {
     else if (b == 1) S.quit = true; });
 }
 bool wantsQuit() { return S.quit; }
+// экономия процессора и видеокарты, когда в редакторе ничего не меняется: после ввода ещё ~0,6 с рисуется каждый кадр
+// (выбор мышью приходит с видеокарты через кадры, подсказки и анимации интерфейса), потом — окно в фоне: до 10 кадров/с,
+// «Реалтайм» выключен: кадр по вводу и 4 раза в секунду. Запущенная игра рисуется всегда
+double idleWait() {
+  if (S.game && !S.game->paused) return 0;
+  if (app::anyDown() || app::time() - app::lastInput() < .6) return 0;
+  if (!app::focused()) return .1;
+  if (!S.realtime) return .25;
+  return 0;
+}
 bool wantsManager() { bool r = S.manager; if (r) { saveEditorState(); S.manager = false; S.game.reset(); } return r; }
 void shutdown() { saveEditorState(); S.game.reset(); }
 

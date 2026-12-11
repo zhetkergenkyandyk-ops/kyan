@@ -58,7 +58,7 @@ struct State {
   bool winSettings = false, winExport = false, winAbout = false, winDocs = false, winEditorSettings = false, winQuickOpen = false;
   std::string docsFocus;
   // вьюпорт
-  bool previewSun = true, previewEnv = true, showGrid = true, showGizmos = true, showStats = false; int debugMode = 0; int viewQuality = 2; float viewScale = 1;   // масштаб рендера вьюпорта
+  bool previewSun = true, previewEnv = true, showGrid = true, showGizmos = true, showStats = false, realtime = true; int debugMode = 0; int viewQuality = 2; float viewScale = 1;   // масштаб рендера вьюпорта
   int tool = 1; bool localSpace = false, snap = false; float snapT = 1, snapR = 15, snapS = .1f; bool camPreview = false;
   float flySpeed = 4; world::Preview pv;
   // оболочка: панели и инструменты

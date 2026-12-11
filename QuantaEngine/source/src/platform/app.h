@@ -24,10 +24,13 @@ extern GLFWwindow* win;
 extern int width, height;      // размер буфера кадра
 extern bool hidden;            // тест без окна
 bool create(int w, int h, bool fullscreen, bool hiddenWindow, const char* title);
-void poll();
+void poll(double wait = 0);   // wait > 0 — ждать ввода до wait секунд (редактор без изменений не рисует лишних кадров)
 bool shouldClose();
 bool minimized();          // окно свёрнуто — не рисуем
 void waitEvents(double s);
+bool focused();            // окно в фокусе
+double lastInput();        // время (app::time) последнего ввода: клавиши, мышь, колесо, размер, фокус
+bool anyDown();            // зажата клавиша или кнопка мыши
 void requestClose();
 void swap();
 void setVsync(bool on);

@@ -11,6 +11,7 @@ bool wantsQuit();                            // закрыть программ�
 bool wantsManager();                         // вернуться в менеджер проектов
 void requestClose();                         // окно закрывают — спросить про несохранённое
 std::string title();
+double idleWait();                           // сколько можно ждать ввода перед следующим кадром (0 — рисовать сразу)
 // снимки для проверки: открыть демо-сцену и вкладку
 void testSetup(int workspace, bool play);
 }

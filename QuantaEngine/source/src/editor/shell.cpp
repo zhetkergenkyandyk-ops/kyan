@@ -96,6 +96,7 @@ static std::vector<Cmd>& cmds() {
     {"Вид", "Рабочая область «Скрипт»", "Ctrl+F3", "Script", [] { S.ws = 2; }, nullptr},
     {"Вид", "Рабочая область «Игра»", "Ctrl+F4", "PlayStart", [] { S.ws = 3; }, nullptr},
     {"Вид", "Сетка вьюпорта вкл/выкл", "", "Grid", [] { S.showGrid = !S.showGrid; }, nullptr},
+    {"Вид", "Реалтайм вьюпорта вкл/выкл", "", "View3D", [] { S.realtime = !S.realtime; }, nullptr},
     {"Вид", "Статистика кадра во вьюпорте", "", "Ruler", [] { S.showStats = !S.showStats; }, nullptr},
     {"Вид", "Полноэкранный режим", "Shift+F11", "ExternalLink", [] { app::toggleFullscreen(); }, nullptr},
     {"Вид", "Сбросить расположение панелей", "", "Panels2", [] { S.resetLayout = true; }, nullptr},
@@ -417,6 +418,8 @@ void profilerPanel() {
   for (int i = 0; i < 3; i++) { ImVec2 q = ImGui::GetCursorScreenPos(); dl->AddRectFilled({q.x, q.y + 4 * s}, {q.x + 10 * s, q.y + 14 * s}, cs[i], 2); ImGui::Dummy({14 * s, 1}); ImGui::SameLine(); ImGui::Text("%s: %.2f мс", nm[i], v[i]); }
   ImGui::Text("Память Lua: %.1f МБ", lapi::memoryKB(R) / 1024.0); ImGui::Text("Живых объектов: %d   Кадров физики: %llu", (int)R->nodes.size(), (unsigned long long)R->physFrames);
   ImGui::Text("Время игры: %.1f с   Ошибок скриптов: %d", R->time, R->errorsTotal);
+  if (R->cfg.dynamicRes) ImGui::Text("Масштаб рендера: %d%% (динамический, цель %d кадров/с)", (int)std::lround(R->dynScale * 100), R->cfg.targetFps);
+  else ImGui::TextDisabled("Масштаб рендера: %d%%", (int)std::lround(R->cfg.renderScale * 100));
 }
 
 // ---------------- Консоль Lua ----------------
@@ -522,7 +525,8 @@ void renderPanel() {
   const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)", "Кластеры (цвета)"};
   for (int i = 0; i < 8; i++) { if (ImGui::RadioButton(dm[i], S.debugMode == i)) S.debugMode = i; if (i % 2 == 0) ImGui::SameLine(170 * s); }
   ImGui::Checkbox("Сетка", &S.showGrid); ImGui::SameLine(170 * s); ImGui::Checkbox("Значки и формы", &S.showGizmos);
-  ImGui::Checkbox("Статистика кадра", &S.showStats);
+  ImGui::Checkbox("Статистика кадра", &S.showStats); ImGui::SameLine(170 * s); ImGui::Checkbox("Реалтайм", &S.realtime);
+  ui::tooltip("Выключено — вьюпорт рисуется по вводу (и 4 раза в секунду), а не каждый кадр: меньше нагрузка, когда вы ничего не делаете");
   { static bool cg = true; if (ImGui::Checkbox("Проверка кластеров видеокартой", &cg)) rnd::setClusterGPU(cg);
     ui::tooltip("Кластерная геометрия (скалы, крупные модели): кластеры, закрытые другими, отбрасывает видеокарта — по глубине прошлого кадра,\nзатем отброшенные перепроверяются по глубине этого. Выключите для сравнения: рисуются все кластеры, выбранные по детализации"); }
   ImGui::Spacing();

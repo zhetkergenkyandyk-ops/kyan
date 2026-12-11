@@ -67,7 +67,8 @@ bool loadSettings(const std::string& dir, Settings& s) {
     if (sec == "application") { if (k == "config/name") s.name = x.s; else if (k == "run/main_scene") s.mainScene = x.s; else if (k == "config/description") s.description = x.s; }
     else if (sec == "display") { if (k == "window/width") s.width = (int)x.num(); else if (k == "window/height") s.height = (int)x.num(); else if (k == "window/fullscreen") s.fullscreen = x.truthy(); else if (k == "window/vsync") s.vsync = x.truthy(); }
     else if (sec == "physics") { if (k == "gravity") s.gravity = (float)x.num(); }
-    else if (sec == "rendering") { if (k == "clear_color") s.clearColor = x.v; else if (k == "render_scale") s.renderScale = std::min(std::max((float)x.num(), .25f), 1.f); else if (k == "quality") s.quality = std::min(std::max((int)x.num(), 0), 3); }
+    else if (sec == "rendering") { if (k == "clear_color") s.clearColor = x.v; else if (k == "render_scale") s.renderScale = std::min(std::max((float)x.num(), .25f), 1.f); else if (k == "quality") s.quality = std::min(std::max((int)x.num(), 0), 3);
+      else if (k == "dynamic_resolution") s.dynamicRes = x.truthy(); else if (k == "target_fps") s.targetFps = std::min(std::max((int)x.num(), 20), 360); else if (k == "min_render_scale") s.minScale = std::min(std::max((float)x.num(), .25f), 1.f); }
     else if (sec == "input") s.actions.push_back({k, strList(v)});
     else if (sec == "autoload") s.autoload.push_back({k, x.s});
   }
@@ -79,7 +80,8 @@ bool saveSettings(const std::string& dir, const Settings& s) {
   if (!s.description.empty()) o += "config/description = " + Var::Str(s.description).text() + "\n";
   o += "run/main_scene = " + Var::Str(s.mainScene).text() + "\n\n[display]\nwindow/width = " + std::to_string(s.width) + "\nwindow/height = " + std::to_string(s.height) +
        "\nwindow/fullscreen = " + (s.fullscreen ? "true" : "false") + "\nwindow/vsync = " + (s.vsync ? "true" : "false") + "\n\n[physics]\ngravity = " + Var::Float(s.gravity).text() +
-       "\n\n[rendering]\nclear_color = " + Var::Color(s.clearColor).text() + "\nrender_scale = " + Var::Float(s.renderScale).text() + "\nquality = " + std::to_string(s.quality) + "\n\n[input]\n";
+       "\n\n[rendering]\nclear_color = " + Var::Color(s.clearColor).text() + "\nrender_scale = " + Var::Float(s.renderScale).text() + "\nquality = " + std::to_string(s.quality) +
+       (s.dynamicRes ? "\ndynamic_resolution = true\ntarget_fps = " + std::to_string(s.targetFps) + "\nmin_render_scale = " + Var::Float(s.minScale).text() : std::string()) + "\n\n[input]\n";
   for (auto& a : s.actions) { o += a.first + " = ["; for (size_t i = 0; i < a.second.size(); i++) o += (i ? ", " : "") + Var::Str(a.second[i]).text(); o += "]\n"; }
   if (!s.autoload.empty()) { o += "\n[autoload]\n"; for (auto& a : s.autoload) o += a.first + " = " + Var::Str(a.second).text() + "\n"; }
   return fs::writeText(fs::join(dir, "project.quanta"), o);
@@ -315,8 +317,27 @@ void Runtime::update(const FrameIn& f) {
       waiting.clear(); timers.clear(); world.clear(); scene = std::move(ns); scenePath = p; registerNode(scene.get()); enterTree(scene.get()); }
   }
 }
+// динамическое разрешение: время кадра видеокарты держится в бюджете целевого FPS (с запасом 8%), масштаб меняется шагами по 5%.
+// Время примерно пропорционально числу пикселей (масштаб²): цель — масштаб·√(бюджет/время). Вверх — только если целый шаг
+// укладывается в бюджет (иначе масштаб качался бы туда-обратно); после смены первые кадры пропускаются — замеры отстают на FRAMES кадров
+static float dynamicScale(Runtime& R) {
+  const Settings& c = R.cfg; float hi = c.renderScale, lo = std::min(c.minScale, hi);
+  if (!c.dynamicRes) { R.dynScale = hi; R.dynGpu = 0; R.dynTick = 0; return hi; }
+  if (R.dynScale <= 0 || R.dynScale > hi) R.dynScale = hi;
+  if (R.dynScale < lo) R.dynScale = lo;
+  float g = gpu::gpuMs(); R.dynTick++;
+  if (R.dynTick > 4 && g > 0) R.dynGpu = R.dynGpu > 0 ? R.dynGpu * .8f + g * .2f : g;
+  if (R.dynTick < 20 || R.dynGpu <= 0) return R.dynScale;
+  float budget = 1000.f / std::max(c.targetFps, 20) * .92f, k = budget / R.dynGpu;
+  float tgt = R.dynScale * std::sqrt(clampf(k, .3f, 2.f)), ns = R.dynScale;
+  if (k < .97f) ns = std::min(std::floor(tgt * 20.f + 1e-3f) / 20.f, R.dynScale - .05f);
+  else if (k > 1.04f) ns = std::max(std::floor(tgt * 20.f + 1e-3f) / 20.f, R.dynScale);
+  ns = clampf(ns, lo, hi);
+  if (std::fabs(ns - R.dynScale) > 1e-3f) { R.dynScale = ns; R.dynGpu = 0; R.dynTick = 0; } else R.dynTick = 5;
+  return R.dynScale;
+}
 void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
-  rnd::setScale(v, cfg.renderScale); rnd::setQuality(v, cfg.quality);
+  rnd::setScale(v, dynamicScale(*this)); rnd::setQuality(v, cfg.quality);
   auto r0 = std::chrono::steady_clock::now();
   world::collect(scene.get(), frame, nullptr);
   if (!frame.hasEnv) { frame.env.bg = 2; vec4 cc = cfg.clearColor; frame.env.clear = {std::pow(cc.x, 2.2f), std::pow(cc.y, 2.2f), std::pow(cc.z, 2.2f)}; frame.env.tonemap = 0; }

@@ -272,6 +272,7 @@ static void toolbar(SceneTab* t) {
     if (ImGui::MenuItem("Сбросить камеру")) c = Cam();
     ImGui::Separator();
     ImGui::MenuItem("Сетка", nullptr, &S.showGrid); ImGui::MenuItem("Значки и формы", nullptr, &S.showGizmos); ImGui::MenuItem("Статистика кадра", nullptr, &S.showStats);
+    ImGui::MenuItem("Реалтайм", nullptr, &S.realtime); ui::tooltip("Включено — вьюпорт обновляется каждый кадр: частицы, вода и анимации идут сами.\nВыключено — кадр рисуется по движению мыши и клавишам (и 4 раза в секунду): меньше нагрузка на видеокарту и батарею.\nОкно редактора в фоне в любом случае рисуется не чаще 10 кадров в секунду");
     if (ImGui::BeginMenu("Режим отображения")) { const char* m[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)", "Кластеры (цвета)"};
       for (int i = 0; i < 8; i++) if (ImGui::MenuItem(m[i], nullptr, S.debugMode == i)) S.debugMode = i; ImGui::EndMenu(); }
     ImGui::Separator(); ImGui::SetNextItemWidth(140 * s); ImGui::SliderFloat("Поле зрения", &c.fov, 20, 120, "%.0f°");
@@ -749,6 +750,7 @@ void viewport3d(VkCommandBuffer c) {
     s_dl->AddText(tp, col, txt.c_str()); tp.y += ts.y + 6 * s; };
   label(prevCam ? "Камера: " + prevCam->name : cm.ortho ? "Ортогональная" : "Перспектива", IM_COL32(225, 228, 235, 255));
   if (s_flying) label("Полёт: WASD, Q/E — вниз/вверх, Shift — быстрее, колесо — скорость " + std::to_string((int)std::round(S.flySpeed)) + " м/с", IM_COL32(255, 214, 120, 255));
+  if (!S.realtime && !S.game) label("Реалтайм выключен (Вид → Реалтайм)", IM_COL32(255, 214, 120, 255));
   if (S.showStats) { auto st = rnd::lastStats(); char b[160]; snprintf(b, sizeof b, "Кадр: %.1f мс (%.0f к/с)   GPU: %.2f мс   Вызовов: %d   Треугольников: %d", S.dt * 1000, 1 / std::max(S.dt, 1e-4f), gpu::gpuMs(), st.draws, st.tris); label(b, IM_COL32(200, 230, 255, 255)); }
   if (!r && !S.game) emptyScenePanel(s_pos, av);
   s_dl->PopClipRect();
