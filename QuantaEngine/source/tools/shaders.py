@@ -19,6 +19,7 @@ V = [  # (имя, файл, определения)
   ('mesh_vx.vert', 'mesh.vert', ['VOXEL']), ('mesh_vx.frag', 'mesh.frag', ['VOXEL']), ('vx_clear.comp', 'vx.comp', ['CLEAR']), ('vx_inject.comp', 'vx.comp', []), ('vx_mip.comp', 'vx.comp', ['MIP']), ('vxgi.frag', 'vxgi.frag', []),
   ('vsm_mark.comp', 'vsm_mark.comp', []),
   ('clu_cull.comp', 'clu_cull.comp', []),
+  ('gpart.comp', 'gpart.comp', []), ('gpart_bb.vert', 'gpart_bb.vert', []), ('gpart_bb.frag', 'gpart_bb.frag', []), ('gpart_mesh.vert', 'gpart_mesh.vert', []),
   ('imgui.vert', 'imgui.vert', []), ('imgui.frag', 'imgui.frag', []),
 ]
 deps = ''.join(open(os.path.join(SRC, f)).read() for f in sorted(os.listdir(SRC)) if f.endswith('.glsl'))

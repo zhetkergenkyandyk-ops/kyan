@@ -43,12 +43,76 @@ static void stepOne(Node* n, float dt) {
   for (auto& p : e.ps) { p.age += dt; p.vel = p.vel + g * dt; if (damp > 0) p.vel = p.vel * std::max(0.f, 1 - damp * dt); p.pos = p.pos + p.vel * dt; }
   e.ps.erase(std::remove_if(e.ps.begin(), e.ps.end(), [](const P& p) { return p.age >= p.life; }), e.ps.end());
 }
+// ---- GPUParticles3D: часы испускателя (сами частицы — на видеокарте) ----
+// Часы испускания идут, только пока испускатель включён (однократный выброс случается при включении, даже если оно позже начала);
+// шаг движения — всегда (уже рождённые долетают). Часы — в double и отсчитываются от начала цикла: точность не падает за часы игры.
+struct GClock { double t = -1e-3; float dt = 0; uint32_t step = 0, gen = 1; mat4 M, prevM; bool hasM = false; uint64_t seen = 0; double motion = 0; };
+static std::unordered_map<uint64_t, GClock> s_gc;   // по Node::serial: у копии сцены в игре — свои часы
+static uint64_t s_gcTick = 0;
+static void stepClock(Node* n, float dt) {
+  GClock& k = s_gc[n->serial]; k.seen = s_gcTick;
+  float sdt = std::max(dt * n->f("speed_scale"), 0.f);
+  mat4 G = n->global();
+  if (!k.hasM) { k.M = k.prevM = G; k.hasM = true; } else { k.prevM = k.M; k.M = G; }
+  if (sdt <= 0) return;   // остановлено — видеокарта не делает шаг, частицы стоят
+  if (n->b("emitting")) k.t += sdt;
+  k.dt = sdt; k.motion += sdt; k.step++;
+}
 void step(Node* root, float dt) {
   if (!root || dt <= 0) return;
-  root->walk([&](Node* q) { if (q->type == "CPUParticles3D" && !q->freed) stepOne(q, std::min(dt, .1f)); });
+  s_gcTick++;
+  root->walk([&](Node* q) { if (q->freed) return; if (q->type == "CPUParticles3D") stepOne(q, std::min(dt, .1f)); else if (q->type == "GPUParticles3D") stepClock(q, std::min(dt, .1f)); });
+  if ((s_gcTick & 255) == 0) for (auto it = s_gc.begin(); it != s_gc.end();) if (it->second.seen + 600 < s_gcTick) it = s_gc.erase(it); else ++it;
 }
-void restart(Node* n) { s_em.erase(n->id); }
-int alive(Node* n) { auto it = s_em.find(n->id); return it == s_em.end() ? 0 : (int)it->second.ps.size(); }
+void restart(Node* n) {
+  s_em.erase(n->id);
+  auto it = s_gc.find(n->serial); if (it != s_gc.end()) { uint32_t g = it->second.gen + 1; it->second = GClock(); it->second.gen = g; }
+}
+int alive(Node* n) {
+  if (n->type == "GPUParticles3D") { auto it = s_gc.find(n->serial); return it == s_gc.end() ? 0 : std::max(rnd::particleCount(n->serial), 0); }
+  auto it = s_em.find(n->id); return it == s_em.end() ? 0 : (int)it->second.ps.size();
+}
+void emitter(Node* n, const mat4& G, world::Frame& F) {
+  auto lin = [](float x) { return std::pow(std::max(x, 0.f), 2.2f); };
+  auto it = s_gc.find(n->serial); GClock* k = it == s_gc.end() ? nullptr : &it->second;
+  rnd::Emitter e; e.key = n->serial; e.amount = (uint32_t)std::max(n->i("amount"), 1);
+  e.lifetime = std::max(n->f("lifetime"), .01f);
+  // часы: номер цикла начала шага и время от его начала (так float хватает надолго)
+  double t1 = k ? k->t : -1e-3, t0 = k ? t1 - (n->b("emitting") ? (double)k->dt : 0.0) : t1;
+  if (k && k->step == 0) t0 = t1;
+  double cyc = std::floor(t0 / e.lifetime); e.cycle = (int)std::max(std::min(cyc, 2e9), -2e9);
+  e.t0 = (float)(t0 - cyc * e.lifetime); e.t1 = (float)(t1 - cyc * e.lifetime); e.dt = k ? k->dt : 0; e.time = k ? (float)std::fmod(k->motion, 3600.0) : 0;
+  e.step = k ? k->step : 0; e.gen = k ? k->gen : 1;
+  e.M = k ? k->M : G; e.prevM = k ? k->prevM : G;
+  e.emitting = n->b("emitting"); e.oneShot = n->b("one_shot"); e.lifeRand = n->f("randomness"); e.explosiveness = n->f("explosiveness");
+  e.shape = n->i("emission_shape"); e.radius = n->f("emission_radius"); e.box = n->v3("emission_box");
+  e.dir = n->v3("direction"); e.spread = n->f("spread"); e.vmin = n->f("initial_velocity_min"); e.vmax = std::max(e.vmin, n->f("initial_velocity_max"));
+  e.gravity = n->v3("gravity"); e.damping = n->f("damping"); e.turbulence = n->f("turbulence"); e.turbScale = 1.f / std::max(n->f("turbulence_size"), .01f);
+  e.collide = n->b("collide_floor"); e.floorY = n->f("floor_height"); e.bounce = n->f("bounce"); e.friction = n->f("friction");
+  e.mode = std::min(std::max(n->i("draw_mode"), 0), 3);
+  e.scale0 = n->f("scale_start"); e.scale1 = n->f("scale_end"); e.sizeRand = n->f("size_randomness");
+  vec4 c0 = n->c("color_start"), c1 = n->c("color_end");
+  e.col0 = {lin(c0.x), lin(c0.y), lin(c0.z), c0.w}; e.col1 = {lin(c1.x), lin(c1.y), lin(c1.z), c1.w};
+  e.emission = n->f("emission_energy"); e.lit = n->b("lit"); e.softness = n->f("softness"); e.stretch = n->f("stretch"); e.spin = n->f("spin");
+  std::string tex = n->s("texture"); e.tex = tex.empty() || e.mode >= 2 ? 0 : world::texture(tex, true);
+  e.seed = (uint32_t)(n->id * 2654435761u) | 1u;
+  // где могут оказаться частицы: испускатель ± размер формы + путь за жизнь (скорость, гравитация, вихри) + размер частицы
+  vec3 o = G.pos(); float sc = std::max(std::max(length(G.col(0)), length(G.col(1))), length(G.col(2)));
+  float shapeR = e.shape == 2 ? length(e.box) * .5f : e.shape == 0 ? 0.f : e.radius;
+  float L = e.lifetime, reach = shapeR * sc + e.vmax * L + .5f * length(e.gravity) * L * L + e.turbulence * L * L * .5f + std::max(e.scale0, e.scale1) + e.stretch * e.vmax;
+  if (k) { vec3 pm = k->prevM.pos(); o = (o + pm) * .5f; reach += length(G.pos() - pm) * .5f; }
+  reach = std::min(reach, 1e5f); e.bounds = {o - vec3(reach), o + vec3(reach)};
+  if (e.collide) e.bounds.lo.y = std::max(e.bounds.lo.y, e.floorY - std::max(e.scale0, e.scale1));
+  if (e.mode >= 2) {
+    GpuMesh* m = e.mode == 2 ? meshes::get("pt_sphere", [] { return meshes::sphere(.5f, 1, 10, 6); }) : meshes::get("pt_box", [] { return meshes::box({1, 1, 1}); });
+    if (m) e.mesh = {m->buf.buf, 0, m->iOff, m->count};
+  }
+  // «заместитель» в списке рисунков: без геометрии, несёт материал частиц-сеток и номер для выбора мышью
+  rnd::Draw d; d.count = 0; d.buf = e.mesh.buf; d.M = G; d.prevM = G; d.box = e.bounds; d.castShadow = false;
+  d.mat.albedo = {1, 1, 1, 1}; d.mat.rough = .6f; d.mat.emission = vec3(e.emission, e.emission, e.emission); d.mat.flags = 256;
+  e.draw = (int)F.draws.size(); F.draws.push_back(d); F.drawNodes.push_back(n);
+  F.emitters.push_back(e);
+}
 void draws(Node* n, const mat4& G, world::Frame& F) {
   (void)G; auto it = s_em.find(n->id); if (it == s_em.end() || it->second.ps.empty()) return;
   bool sph = n->i("particle_mesh") == 1;

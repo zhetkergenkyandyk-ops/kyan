@@ -326,7 +326,7 @@ void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
     cam.view = inverse(G); cam.pos = G.pos(); cam.fov = cn->f("fov"); cam.znear = cn->f("near"); cam.zfar = cn->f("far"); cam.ortho = cn->i("projection") == 1; cam.size = cn->f("size");
   } else { cam.pos = {0, 2, 6}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0}); }
   view = cam.view; proj = rnd::projection(cam, (float)w / std::max(h, 1));
-  rnd::Overlay ov; rnd::render(c, v, slot, cam, frame.draws, frame.lights, frame.sun, frame.env, (float)time, dt, ov);
+  rnd::Overlay ov; rnd::render(c, v, slot, cam, frame.draws, frame.lights, frame.sun, frame.env, (float)time, dt, ov, &frame.emitters);
   msRender = msRender * .9f + (float)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - r0).count() * .1f;
 }
 void Runtime::drawHud(ImDrawList* dl, ImVec2 o, ImVec2 sz) {

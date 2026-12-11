@@ -157,7 +157,7 @@ static rnd::Material matOf(const Node* n);
 // Пересобирается, только когда меняются свойства (Node::ver) или матрица (Node::tver) — раньше всё читалось заново каждый кадр.
 struct RC {
   uint32_t ver = 0, tver = 0; uint64_t gen = 0;
-  enum Kind { OTHER, MESH, MODEL, PARTICLES, SUN, LAMP, ENV, CAMERA, HUMANOID, GRASS, TREE } kind = OTHER;
+  enum Kind { OTHER, MESH, MODEL, PARTICLES, GPARTICLES, SUN, LAMP, ENV, CAMERA, HUMANOID, GRASS, TREE } kind = OTHER;
   // растительность: сетки (трава — 4 варианта плитки; деревья — вариант × уровень × [древесина, листва]) и места экземпляров в координатах узла
   std::vector<GpuMesh*> vm; std::vector<mat4> vInst; std::vector<uint16_t> vVar; rnd::Material mat2; float thinFar = 0, vegH = 0;
   // анимация (переживает пересборку кэша: свойства анимированного персонажа меняются каждый кадр)
@@ -218,6 +218,7 @@ static RC& rcOf(Node* n) {
       r.mat2 = rnd::Material(); r.mat2.tAlb = veg::leafTexture(type); r.mat2.flags = 1 | 8 | 32 | 64; r.mat2.alphaCut = .5f; r.mat2.rough = .68f; r.mat2.doubleSided = true; r.mat2.wind = r.mat.wind;
       r.vegH = H; forestLayout(n, r.vInst, r.vVar);
     } else if (t == "CPUParticles3D") r.kind = RC::PARTICLES;
+    else if (t == "GPUParticles3D") r.kind = RC::GPARTICLES;
     else if (t == "DirectionalLight3D") { r.kind = RC::SUN; rnd::Sun& s = r.sun; s.on = true; s.color = lin3(n->c("light_color")); s.energy = n->f("light_energy");
       s.shadows = n->b("shadow_enabled"); s.angular = n->f("light_angular_distance"); s.maxDist = n->f("directional_shadow_max_distance"); s.bias = n->f("shadow_bias"); s.pcss = n->b("shadow_soft"); s.vsm = n->b("shadow_virtual"); }
     else if (t == "OmniLight3D" || t == "SpotLight3D") { r.kind = RC::LAMP; rnd::Light& L = r.light; bool spot = t == "SpotLight3D"; L.type = spot ? 1 : 0; L.color = lin3(n->c("light_color"));
@@ -374,6 +375,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
           F.draws.push_back(d); F.drawNodes.push_back(n); } }
       n->prevGlobal = G; n->hasPrev = true; break; }
     case RC::PARTICLES: particles::draws(n, G, F); break;
+    case RC::GPARTICLES: particles::emitter(n, G, F); break;
     case RC::SUN: if (!F.hasSun) { F.hasSun = true; F.sun = rc.sun; F.sun.dir = normalize(G.col(2)); } break;
     case RC::LAMP: { rnd::Light L = rc.light; L.pos = G.pos(); L.dir = normalize(-G.col(2)); F.lights.push_back(L); break; }
     case RC::ENV: if (!F.hasEnv) { F.hasEnv = true; F.env = rc.env; } break;
@@ -385,7 +387,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
 void collect(Node* root, Frame& F, const Preview* pv) {
   // память векторов сохраняется между кадрами
   s_now = nowSec();
-  F.draws.clear(); F.drawNodes.clear(); F.lights.clear(); F.bones.clear(); F.boneFix.clear(); F.sun = rnd::Sun(); F.env = rnd::Env(); F.hasSun = F.hasEnv = false; F.camera = F.firstCamera = nullptr;
+  F.draws.clear(); F.drawNodes.clear(); F.lights.clear(); F.emitters.clear(); F.bones.clear(); F.boneFix.clear(); F.sun = rnd::Sun(); F.env = rnd::Env(); F.hasSun = F.hasEnv = false; F.camera = F.firstCamera = nullptr;
   if (!root) return;
   walk(root, mat4(), false, F);
   for (auto& bf : F.boneFix) if (bf.first < F.draws.size()) F.draws[bf.first].bones = F.bones.data() + bf.second;   // вектор костей больше не растёт

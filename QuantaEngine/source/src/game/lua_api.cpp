@@ -587,6 +587,7 @@ static std::vector<Method>& methods() {
     {"play", "AudioStreamPlayer3D", m_play, "play(с_секунды=0)", "Воспроизвести звук в точке объекта."}, {"stop", "AudioStreamPlayer3D", m_astop, "stop()", "Остановить звук."},
     {"is_playing", "AudioStreamPlayer3D", m_is_playing, "is_playing()", "Играет ли звук."}, {"get_playback_position", "AudioStreamPlayer3D", m_play_pos, "get_playback_position()", "Позиция воспроизведения, с."},
     {"restart", "CPUParticles3D", m_prestart, "restart()", "Начать испускание заново (удобно для однократных взрывов)."},
+    {"restart", "GPUParticles3D", m_prestart, "restart()", "Начать испускание заново (удобно для однократных взрывов)."},
     {"is_colliding", "RayCast3D", m_rc_colliding, "is_colliding()", "Упирается ли луч во что-то."},
     {"get_collision_point", "RayCast3D", m_rc_point, "get_collision_point()", "Точка попадания (Vector3)."},
     {"get_collision_normal", "RayCast3D", m_rc_normal, "get_collision_normal()", "Нормаль поверхности в точке попадания."},

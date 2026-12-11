@@ -58,6 +58,7 @@ struct View {
 };
 
 static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ, pVoxel, pVxClear, pVxInject, pVxMip, pVxGI, pVsmMark, pCluCull;
+static VkPipeline pPartSim = VK_NULL_HANDLE, pPartBB = VK_NULL_HANDLE, pPartMesh = VK_NULL_HANDLE, pPartMeshPick = VK_NULL_HANDLE;   // частицы на видеокарте
 static VkPipeline pMeshPick = VK_NULL_HANDLE, pMeshDSPick = VK_NULL_HANDLE, pFwdPick = VK_NULL_HANDLE, pFwdDSPick = VK_NULL_HANDLE, pOutline = VK_NULL_HANDLE, pSelMask = VK_NULL_HANDLE; static bool s_pickPipes = false;   // только для вьюпорта редактора (создаются при первом выборе)
 static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano, vsmDummy;
 static const int PSRES = 512, PSLOTS = 4;   // атлас теней ламп: 4 места по 6 граней
@@ -111,6 +112,11 @@ void init() {
   pVsmMark = gpu::compute("vsm_mark.comp");
   pCluCull = gpu::multiDraw ? gpu::compute("clu_cull.comp") : VK_NULL_HANDLE;
   vsmDummy = gpu::image(4, 4, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+  // частицы на видеокарте: шаг, спрайты (без буфера глубины: мягкость считается по глубине сцены), сетки в GBuffer
+  pPartSim = gpu::compute("gpart.comp");
+  { gpu::PipeDesc b; b.vs = "gpart_bb.vert"; b.fs = "gpart_bb.frag"; b.colors = {F_HDR}; b.blend = gpu::B_PREMUL; pPartBB = gpu::graphics(b); }
+  { gpu::PipeDesc m; m.vs = "gpart_mesh.vert"; m.fs = "mesh.frag"; m.colors = gb; m.depth = F_D; m.depthTest = m.depthWrite = true; m.cmp = VK_COMPARE_OP_GREATER;
+    m.cull = VK_CULL_MODE_BACK_BIT; m.front = VK_FRONT_FACE_COUNTER_CLOCKWISE; m.vl = gpu::VL_MODEL; pPartMesh = gpu::graphics(m); }
   s_inited = true;
 }
 void shutdown() {}
@@ -122,6 +128,8 @@ static void pickPipes() {
   if (gpu::indepBlend) {   // прозрачные: цвет смешивается, номер — нет
     gpu::PipeDesc f; f.vs = "mesh.vert"; f.fs = "mesh_fwd_pick.frag"; f.colors = {F_HDR, F_PICK}; f.depth = F_D; f.depthTest = true; f.depthWrite = false; f.cmp = VK_COMPARE_OP_GREATER;
     f.cull = VK_CULL_MODE_BACK_BIT; f.front = VK_FRONT_FACE_COUNTER_CLOCKWISE; f.vl = gpu::VL_MODEL; f.blend = gpu::B_PREMUL; pFwdPick = gpu::graphics(f); f.cull = VK_CULL_MODE_NONE; pFwdDSPick = gpu::graphics(f); }
+  { gpu::PipeDesc m; m.vs = "gpart_mesh.vert"; m.fs = "mesh_pick.frag"; m.colors = {F_ALB, F_NRM, F_VEL, F_EM, F_PICK}; m.depth = F_D; m.depthTest = m.depthWrite = true; m.cmp = VK_COMPARE_OP_GREATER;
+    m.cull = VK_CULL_MODE_BACK_BIT; m.front = VK_FRONT_FACE_COUNTER_CLOCKWISE; m.vl = gpu::VL_MODEL; pPartMeshPick = gpu::graphics(m); }   // частицы-сетки: номер — их испускателя
   pOutline = fsPipe("outline.frag", F_OUT, gpu::B_ALPHA);
   // маска для обводки: только выделенные и наведённые, ближайшая глубина; флаги объединяются (MAX), обе стороны граней
   { gpu::PipeDesc s; s.vs = "mesh_sel.vert"; s.fs = "mesh_sel.frag"; s.colors = {F_SELM}; s.depth = F_D; s.depthTest = s.depthWrite = true; s.cmp = VK_COMPARE_OP_GREATER;
@@ -340,8 +348,80 @@ static mat4 s_casVP[4]; static uint64_t s_casSig[4] = {}; static int s_casRes = 
 struct PSlot { uint64_t id = 0; bool used = false; uint64_t sig[6] = {}; mat4 vp[6]; };
 static PSlot s_ps[PSLOTS];
 
+// ---- частицы на видеокарте: буферы испускателей живут между кадрами; шаг — раз на шаг часов испускателя (сколько бы видов его ни рисовали) ----
+struct EmGPU { mat4 M, PM; vec4 t, sp, shp, dirE, vel, grav, col0, col1, look, look2, coll; int32_t u[4], u2[4]; vec4 mot; };   // gpart.glsl, привязка 27
+struct GEm {
+  gpu::Buffer parts, alive, args, rb[gpu::FRAMES]; bool rbOK[gpu::FRAMES] = {};   // ячейки (32 байта), список живых, команды indirect, счётчик → процессор
+  uint32_t amount = 0, step = 0, gen = 0; bool fresh = true; uint64_t simFrame = ~0ull, used = 0; float dt = 0; int count = -1;
+};
+struct EmDraw { const Emitter* e; GEm* g; gpu::Desc pd; bool visible; float dist; };
+static std::unordered_map<uint64_t, GEm> s_gem;
+static const uint32_t PART_MAX = 4u << 20;   // ячеек на испускатель (4 млн — 128 МБ)
+int particleCount(uint64_t key) { auto it = s_gem.find(key); return it == s_gem.end() ? -1 : it->second.count; }
+static gpu::Desc bufD(int b, const gpu::Buffer& B, VkDeviceSize range = VK_WHOLE_SIZE) { gpu::Desc d; d.binding = b; d.buf = B.buf; d.off = 0; d.range = range; return d; }
+static void freeGEm(GEm& g) { gpu::destroy(g.parts); gpu::destroy(g.alive); gpu::destroy(g.args); for (auto& b : g.rb) gpu::destroy(b); }
+static void simParticles(VkCommandBuffer c, const std::vector<Emitter>& ems, std::vector<EmDraw>& out) {
+  uint64_t fno = meshes::frameNo(); int fi = gpu::frame();
+  static uint64_t lastGC = 0;
+  if (fno > lastGC + 120) { lastGC = fno; for (auto it = s_gem.begin(); it != s_gem.end();) if (it->second.used + 600 < fno) { freeGEm(it->second); it = s_gem.erase(it); } else ++it; }
+  static std::vector<size_t> todo; todo.clear();
+  for (const Emitter& e : ems) {
+    uint32_t n = std::min(e.amount, PART_MAX); if (!n) continue;
+    GEm& g = s_gem[e.key];
+    if (g.amount != n || !g.parts.buf) {
+      freeGEm(g); g = GEm();
+      g.parts = gpu::buffer((VkDeviceSize)n * 32, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false, n > (1u << 17));
+      g.alive = gpu::buffer((VkDeviceSize)n * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, false, n > (1u << 20));
+      g.args = gpu::buffer(64, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, false);
+      for (auto& b : g.rb) b = gpu::buffer(16, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true);
+      if (!g.parts.buf || !g.alive.buf || !g.args.buf) { freeGEm(g); g = GEm(); logf("Частицы: нет памяти видеокарты на %u частиц", n); continue; }
+      g.amount = n; g.gen = e.gen;
+    }
+    if (g.rbOK[fi] && g.rb[fi].map) g.count = (int)*(const uint32_t*)g.rb[fi].map;   // записано FRAMES кадров назад — видеокарта уже закончила
+    if (g.gen != e.gen) { g.gen = e.gen; g.fresh = true; }
+    g.used = fno;
+    if (g.fresh || g.step != e.step) { g.step = e.step; g.simFrame = fno; g.dt = e.dt; todo.push_back(out.size()); }
+    EmGPU P{}; P.M = e.M; P.PM = e.prevM;
+    float L = std::max(e.lifetime, .01f);
+    P.t = {e.t0, e.t1, g.simFrame == fno ? e.dt : 0.f, L};
+    P.sp = {clampf(e.lifeRand, 0, 1), clampf(e.explosiveness, 0, 1), clampf(e.spread, 0, PI), (float)e.shape};
+    P.shp = {e.shape == 2 ? e.box.x : e.radius, e.box.y, e.box.z, e.oneShot ? 1.f : 0.f};
+    P.dirE = vec4(e.dir, e.emitting ? 1.f : 0.f);
+    P.vel = {e.vmin, std::max(e.vmin, e.vmax), std::max(e.damping, 0.f), std::max(e.turbulence, 0.f)};
+    P.grav = vec4(e.gravity, std::max(e.turbScale, 1e-3f));
+    P.col0 = e.col0; P.col1 = e.col1;
+    P.look = {std::max(e.scale0, 0.f), std::max(e.scale1, 0.f), std::max(e.emission, 0.f), (float)e.mode};
+    P.look2 = {std::max(e.softness, .001f), std::max(e.stretch, 0.f), e.spin, clampf(e.sizeRand, 0, 1)};
+    P.coll = {e.floorY, clampf(e.bounce, 0, 1), std::max(e.friction, 0.f), e.collide ? 1.f : 0.f};
+    P.u[0] = (int32_t)n; P.u[1] = (int32_t)e.seed; P.u[2] = e.cycle; P.u[3] = std::max(e.draw, 0);
+    P.u2[0] = (int32_t)e.tex; P.u2[1] = e.lit ? 1 : 0;
+    P.mot = {g.simFrame == fno ? g.dt : 0.f, std::fmod(e.time, 3600.f), 0, 0};
+    gpu::Slice sl = gpu::scratch(sizeof(EmGPU), 256); std::memcpy(sl.ptr, &P, sizeof(P));
+    gpu::Desc pd; pd.binding = 27; pd.buf = sl.buf; pd.off = sl.off; pd.range = sizeof(EmGPU);
+    out.push_back({&e, &g, pd, true, 0});
+  }
+  if (todo.empty() || !pPartSim) return;
+  gpu::memoryBarrier(c);   // прошлые чтения (рисование прошлых кадров) — до перезаписи
+  for (size_t k : todo) {
+    GEm& g = *out[k].g; const Emitter& e = *out[k].e;
+    if (g.fresh) { vkCmdFillBuffer(c, g.parts.buf, 0, VK_WHOLE_SIZE, 0); g.fresh = false; }
+    uint32_t init[16] = {6, e.mode == 1 ? g.amount : 0u, 0, 0, e.mesh.count, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};   // спрайты: 6 вершин; сетки: индексы сетки; экземпляры — после шага (дым — все ячейки по порядку)
+    vkCmdUpdateBuffer(c, g.args.buf, 0, sizeof(init), init);
+  }
+  gpu::memoryBarrier(c);
+  gpu::bindPipe(c, pPartSim, true);
+  for (size_t k : todo) {
+    GEm& g = *out[k].g;
+    gpu::Desc ds[4] = {out[k].pd, bufD(30, g.parts), bufD(31, g.alive), bufD(26, g.args)}; gpu::bind(c, ds, 4, true);
+    vkCmdDispatch(c, (g.amount + 255) / 256, 1, 1);
+  }
+  gpu::memoryBarrier(c);
+  for (size_t k : todo) { GEm& g = *out[k].g; VkBufferCopy r{48, 0, 4}; vkCmdCopyBuffer(c, g.args.buf, g.rb[fi].buf, 1, &r); g.rbOK[fi] = true; }
+  gpu::memoryBarrier(c);
+}
+
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
-            const Sun& sunIn, const Env& envIn, float time, float dt, const Overlay& ov) {
+            const Sun& sunIn, const Env& envIn, float time, float dt, const Overlay& ov, const std::vector<Emitter>* emitters) {
   if (!v || v->w <= 0) return;
   init();
   s_stats = Stats();
@@ -513,6 +593,14 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     float ac[2] = {m.alphaCut, m.albedo.w * d.tint.w}; uint64_t acw; std::memcpy(&acw, ac, 8); dHash[i] = mix64(h, acw);
   }
   gpu::Desc instD; instD.binding = 24; instD.buf = inst.buf; instD.off = inst.off; instD.range = std::max<size_t>(nd, 1) * sizeof(Inst);
+  // ---- частицы на видеокарте: шаг (вычислительный шейдер) и что из них видно этому виду ----
+  static std::vector<EmDraw> emList; emList.clear();
+  if (emitters && !emitters->empty()) {
+    gpu::gpuMark(c, "кадр: начало"); simParticles(c, *emitters, emList); gpu::gpuMark(c, "частицы: шаг");
+    for (auto& ed : emList) { const AABB& b = ed.e->bounds;
+      ed.visible = !b.valid() || boxInFrustum(fr, b, cam.ortho ? 4 : 5); ed.dist = b.valid() ? length((b.lo + b.hi) * .5f - cam.pos) : 0.f;
+      s_stats.emitters++; s_stats.particles += std::max(ed.g->count, 0); }
+  }
   static std::vector<Item> items; MeshRef tmp;
   auto shadowPipe = [](const Draw& d) { return (d.mat.flags & 1) ? 2 : d.closed ? 0 : 1; };
   VkPipeline shPipes[3] = {pShadow, pShadowDS, pShadowA};
@@ -844,6 +932,13 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     else gpu::beginPass(c, {a0, a1, a2, a3}, &da, W, H);
     s_stats.draws = drawItems(c, items, gp, instD, gpc);
     if (!cluC.empty()) drawClu(0);
+    for (auto& ed : emList) {   // частицы-сетки: экземпляры — живые частицы (их число записала видеокарта)
+      const Emitter& e = *ed.e; VkPipeline pp = pk ? pPartMeshPick : pPartMesh;
+      if (e.mode < 2 || !ed.visible || !e.mesh.count || e.draw < 0 || !pp) continue;
+      gpu::bindPipe(c, pp); gpu::Desc ds[4] = {instD, ed.pd, bufD(30, ed.g->parts), bufD(31, ed.g->alive)}; gpu::bind(c, ds, 4); gpu::push(c, &gpc, sizeof(gpc));
+      vkCmdBindVertexBuffers(c, 0, 1, &e.mesh.buf, &e.mesh.vOff); vkCmdBindIndexBuffer(c, e.mesh.buf, e.mesh.iOff, VK_INDEX_TYPE_UINT32);
+      vkCmdDrawIndexedIndirect(c, ed.g->args.buf, 16, 1, 20); s_stats.draws++;
+    }
     gpu::endPass(c);
   }
   // иерархическая глубина этого кадра: отсечение объектов на процессоре (буфер читается через FRAMES кадров) и кластеров на видеокарте
@@ -1118,7 +1213,25 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       gpu::gpuMark(c, "прозрачные");
     }
   }
-  gpu::gpuMark(c, "освещение");
+  // ---- частицы-спрайты: поверх освещённой картинки (до TAA и свечения), от дальних испускателей к ближним ----
+  if (!emList.empty()) gpu::gpuMark(c, "освещение");
+  {
+    static std::vector<const EmDraw*> bb; bb.clear();
+    for (auto& ed : emList) if (ed.e->mode < 2 && ed.visible) bb.push_back(&ed);
+    if (!bb.empty() && pPartBB) {
+      std::sort(bb.begin(), bb.end(), [](const EmDraw* a, const EmDraw* b) { return a->dist > b->dist; });
+      gpu::Desc tx[3] = {T(7, v->depth, gpu::S_NEAREST_CLAMP), T(8, shadowMap, gpu::S_SHADOW), T(10, envCube)};
+      for (auto& d : tx) gpu::transition(c, *d.im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      gpu::Att a{&v->hdr, -1, false}; gpu::beginPass(c, {a}, nullptr, W, H);
+      gpu::bindPipe(c, pPartBB);
+      for (const EmDraw* ed : bb) {
+        gpu::Desc ds[6] = {ed->pd, bufD(30, ed->g->parts), bufD(31, ed->g->alive), tx[0], tx[1], tx[2]}; gpu::bind(c, ds, 6);
+        vkCmdDrawIndirect(c, ed->g->args.buf, 0, 1, 16); s_stats.draws++;
+      }
+      gpu::endPass(c); gpu::gpuMark(c, "частицы");
+    }
+  }
+  if (emList.empty()) gpu::gpuMark(c, "освещение");
   // ---- выбор мышью: запрошенная область буфера номеров → память процессора (прочитается через FRAMES кадров) ----
   if (pk && v->pickWant) {
     int fi = gpu::frame();

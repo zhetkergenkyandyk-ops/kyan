@@ -5,6 +5,7 @@
 //   экспортированная игра        (пак встроен в exe или лежит рядом как .pck) — сразу игра
 // Проверка без окна: --shot файл.png --frames N [--ws 0..3] [--play] [--select путь] [--script res://x.lua] [--demo папка]
 // Замер физики (без окна): --bench-physics N [--bench-steps 360]
+// Замер частиц: --bench … --bench-particles N [--bench-particles-cpu] (облако из N частиц на видеокарте или на процессоре)
 // Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..3] [--bench-no-occlusion] [--shot файл.png]
 // Стартовая сцена в редакторе (для снимков): --starter 0..4, открыть сцену проекта: --open res://x.tscn
 // Консольные команды (.vzm, .nsub): см. cli.h — --vzm2glb, --vzm-list, --vzm-extract, --nsub-build, --nsub2glb, --nsub-check
@@ -15,6 +16,7 @@
 #include "render/mesh.h"
 #include "scene/node.h"
 #include "scene/world.h"
+#include "scene/particles.h"
 #include "editor/ui.h"
 #include "editor/editor.h"
 #include "editor/ed.h"
@@ -90,7 +92,8 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
 // ---------------- замер производительности (--bench) ----------------
 // Тяжёлая сцена: n объектов (кубы, шары, цилиндры с разными материалами) в группах, k точечных огней, солнце с тенями,
 // SSAO, SSR, свечение, туман. Камера облетает сцену. Печатает среднее время ЦП/GPU и разбивку GPU по проходам.
-static bool s_benchCity = false; static int s_benchQ = 2;   // --bench-city: кварталы высоких домов, камера идёт по улице (проверка отсечения закрытых)
+static bool s_benchCity = false; static int s_benchQ = 2;
+static int s_benchParts = 0; static bool s_benchPartsCPU = false;   // --bench-particles N [--bench-particles-cpu]: облако частиц в центре (на видеокарте или на процессоре)   // --bench-city: кварталы высоких домов, камера идёт по улице (проверка отсечения закрытых)
 static std::unique_ptr<Node> benchScene(int n, int k, bool lampShadows, bool night, bool fx) {
   auto root = makeNode("Node3D", "Bench");
   auto env = makeNode("WorldEnvironment", "Окружение");
@@ -117,6 +120,12 @@ static std::unique_ptr<Node> benchScene(int n, int k, bool lampShadows, bool nig
     int mi = made % 8; m->set("albedo_color", Var::Color(cols[mi])); m->set("roughness", Var::Float(mi == 4 ? .15f : .55f)); m->set("metallic", Var::Float(mi == 4 ? 1.f : 0.f));
     group->add(std::move(m));
   }
+  if (s_benchParts > 0) {
+    auto p = makeNode(s_benchPartsCPU ? "CPUParticles3D" : "GPUParticles3D", "Частицы"); p->set("position", Var::Vec3({0, 3, 0})); p->set("amount", Var::Int(s_benchParts));
+    p->set("lifetime", Var::Float(1)); p->set("randomness", Var::Float(0)); p->set("emission_shape", Var::Int(1)); p->set("emission_radius", Var::Float(6)); p->set("spread", Var::Float(3.1416f));
+    p->set("initial_velocity_min", Var::Float(.5f)); p->set("initial_velocity_max", Var::Float(2)); p->set("gravity", Var::Vec3({0, -.5f, 0}));
+    p->set("scale_start", Var::Float(.08f)); p->set("scale_end", Var::Float(.02f)); root->add(std::move(p));
+  }
   if (s_benchCity) for (int bz = -4; bz <= 4; bz++) for (int bx = -4; bx <= 4; bx++) {
     auto b = makeNode("MeshInstance3D", "Дом"); float hgt = 6 + rnd01() * 14; b->set("mesh", Var::Int(1)); b->set("size", Var::Vec3({9, hgt, 9}));
     b->set("position", Var::Vec3({bx * 13.f, hgt * .5f, bz * 13.f})); b->set("albedo_color", Var::Color({.7f, .68f, .64f, 1})); b->set("roughness", Var::Float(.8f)); root->add(std::move(b));
@@ -141,11 +150,12 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
     app::poll();
     auto t0 = std::chrono::steady_clock::now();
     VkCommandBuffer c = gpu::beginFrame();
+    if (s_benchParts > 0) particles::step(sc.get(), 1 / 60.f);
     world::collect(sc.get(), fr, nullptr);
     auto t1 = std::chrono::steady_clock::now();
     float t = still ? 0.f : f / 60.f; rnd::Camera cam; cam.pos = {std::cos(t * .3f) * 30, 14, std::sin(t * .3f) * 30}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0});
     if (s_benchCity) { cam.pos = {6.5f, 1.8f, 40.f - t * 6.f}; cam.view = lookAt(cam.pos, cam.pos + vec3(.25f, -.04f, -1), {0, 1, 0}); }
-    rnd::render(c, view, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, t, 1 / 60.f, rnd::Overlay());
+    rnd::render(c, view, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, t, 1 / 60.f, rnd::Overlay(), &fr.emitters);
     auto t2 = std::chrono::steady_clock::now();
     gpu::endFrame(*rnd::viewImage(view)); meshes::nextFrame(); world::tick();
     auto t3 = std::chrono::steady_clock::now();
@@ -164,6 +174,7 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
   printf("  GPU:                   %8.2f мс\n", sGpu / cnt);
   printf("  вызовов отрисовки: %d (тени %d), объектов в кадре: %d, скрыто другими: %d, треугольников: %d\n", st.draws, st.shadowDraws, st.objects, st.occluded, st.tris);
   printf("  каскадов перерисовано: %d из 4, ламп с тенями: %d (граней перерисовано %d)\n", st.cascadesDrawn, st.lightShadows, st.lightShadowsDrawn);
+  if (s_benchParts > 0) printf("  частицы (%s): %d, живых на видеокарте: %d\n", s_benchPartsCPU ? "процессор" : "видеокарта", s_benchParts, st.particles);
   for (auto& p : passes) { int cps = 0; for (unsigned char ch : p.first) if ((ch & 0xC0) != 0x80) cps++; printf("    %s%*s %8.3f мс\n", p.first.c_str(), std::max(0, 20 - cps), "", p.second / cnt); }
   fflush(stdout);
   if (!shot.empty()) saveShot(*rnd::viewImage(view), shot);
@@ -217,6 +228,7 @@ int main(int argc, char** argv) {
     else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
     else if (a == "--bench-scale") benchScale = (float)atof(next().c_str()); else if (a == "--bench-fx") benchFx = true; else if (a == "--bench-city") s_benchCity = true; else if (a == "--bench-quality") s_benchQ = atoi(next().c_str()); else if (a == "--bench-no-occlusion") rnd::setOcclusion(false);
     else if (a == "--bench-size") { std::string v = next(); sscanf(v.c_str(), "%dx%d", &benchW, &benchH); }
+    else if (a == "--bench-particles") s_benchParts = atoi(next().c_str()); else if (a == "--bench-particles-cpu") s_benchPartsCPU = true;
     else if (a == "--bench-physics") benchPhys = atoi(next().c_str()); else if (a == "--bench-steps") benchSteps = atoi(next().c_str());
     else if (fs::exists(fs::join(a, "project.quanta"))) path = a;
   }

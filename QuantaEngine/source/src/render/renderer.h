@@ -57,6 +57,30 @@ struct Env {
   float sharpen = .25f, vignette = 0;
   float windDir = 30, windStrength = 1, windSpeed = 1;                                                        // ветер: трава и деревья (направление — градусы)
 };
+// частицы на видеокарте (GPUParticles3D): частицы живут в буферах видеокарты (шаг — вычислительный шейдер, рисование — indirect),
+// процессор только ведёт часы испускателя. Каждая ячейка рождается раз в цикл (цикл = время жизни) со своей фазой.
+struct Emitter {
+  uint64_t key = 0;                    // постоянный номер испускателя (его буферы на видеокарте)
+  uint32_t step = 0, gen = 0;          // step изменился — видеокарта делает шаг (иначе только рисует); gen изменился — все частицы гаснут
+  uint32_t amount = 0; int cycle = 0;  // ячеек; номер цикла, от которого отсчитаны t0, t1
+  float t0 = 0, t1 = 0, dt = 0, time = 0;   // часы испускания до и после шага (с, от начала цикла cycle); шаг движения; время для турбулентности
+  mat4 M, prevM;                       // испускатель сейчас и на прошлом шаге
+  bool emitting = true, oneShot = false;
+  float lifetime = 1, lifeRand = 0, explosiveness = 0;
+  int shape = 0; float radius = .5f; vec3 box{1, 1, 1}; vec3 dir{0, 1, 0}; float spread = .5f, vmin = 2, vmax = 4;
+  vec3 gravity{0, -9.8f, 0}; float damping = 0, turbulence = 0, turbScale = 1;
+  bool collide = false; float floorY = 0, bounce = .3f, friction = .3f;
+  int mode = 0;                        // 0 — спрайты со сложением (огонь, искры), 1 — спрайты с прозрачностью (дым, пыль), 2 — сферы, 3 — кубы (сетки — в GBuffer)
+  float scale0 = .1f, scale1 = .02f, sizeRand = 0; vec4 col0{1, 1, 1, 1}, col1{1, 1, 1, 0};   // цвета линейные, a — непрозрачность
+  float emission = 2;                  // спрайты со сложением — яркость; остальные — доля своего света (сетки: свечение = цвет × сила)
+  bool lit = true;                     // спрайты с прозрачностью: свет неба и солнца с тенью
+  float softness = .4f, stretch = 0, spin = 0; uint32_t tex = 0;   // мягкость у поверхностей (м), растяжение по скорости (с), вращение (рад/с), текстура спрайта
+  uint32_t seed = 1;
+  MeshRef mesh;                        // сетка частицы (виды 2, 3)
+  AABB bounds;                         // где могут оказаться частицы (отсечение по пирамиде вида)
+  int draw = -1;                       // номер «заместителя» в списке рисунков (без геометрии): материал сеток и номер для выбора мышью
+};
+int particleCount(uint64_t key);       // живых частиц испускателя (с задержкой в несколько кадров; −1 — неизвестно)
 struct Camera { mat4 view; vec3 pos; float fov = 75, znear = .05f, zfar = 4000; bool ortho = false; float size = 10; };
 struct Overlay { bool grid = false; int debug = 0; };   // debug: 0 обычный, 1 без освещения, 2 нормали, 3 освещение, 4 AO
 struct View;
@@ -94,10 +118,11 @@ void setQuality(View* v, int q);        // пресет качества: 0 ни
 int viewQuality(View* v);             // отсечение объектов, закрытых другими (по глубине прошлых кадров)
 // рисует вид в его итоговую картинку; slot — номер блока кадра (каждому виду в кадре — свой)
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
-            const Sun& sun, const Env& env, float time, float dt, const Overlay& ov);
+            const Sun& sun, const Env& env, float time, float dt, const Overlay& ov, const std::vector<Emitter>* emitters = nullptr);
 mat4 projection(const Camera& cam, float aspect);   // без дрожания, Y перевёрнут (Vulkan)
 struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0, giVoxelized = 0, giInjected = 0, vsmPages = 0, vsmDrawn = 0, vsmReq = 0, vsmDynObjs = 0;
   int cluObjects = 0, cluCand = 0, cluCandTris = 0, cluDrawn = 0, cluTris = 0; bool cluGPU = false;   // кластерная геометрия: объектов, кластеров после выбора уровня, видимых после проверки глубины (с задержкой в 2 кадра)
+  int emitters = 0, particles = 0;   // частицы на видеокарте: испускателей в кадре и живых частиц (с задержкой в несколько кадров)
   float vsmBias = 0; };   // draws — вызовы (после объединения), objects — объекты
 Stats lastStats();
 }

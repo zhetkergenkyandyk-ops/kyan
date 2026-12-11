@@ -9,6 +9,7 @@ struct Frame {
   std::vector<rnd::Draw> draws; std::vector<Node*> drawNodes;   // drawNodes[i] — узел draws[i]
   std::vector<mat4> bones; std::vector<std::pair<uint32_t, uint32_t>> boneFix;   // кости скелетов кадра; (рисунок → смещение) до привязки указателей
   std::vector<rnd::Light> lights; rnd::Sun sun; rnd::Env env;
+  std::vector<rnd::Emitter> emitters;                    // частицы на видеокарте (GPUParticles3D)
   bool hasSun = false, hasEnv = false; Node* camera = nullptr; Node* firstCamera = nullptr;
 };
 struct Preview {                                         // солнце и окружение предпросмотра (если в сцене их нет)

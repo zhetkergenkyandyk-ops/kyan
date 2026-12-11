@@ -129,10 +129,10 @@ static bool demo(const std::string& dir, std::string* err) {
     m->set("rotation", Var::Vec3({PI / 2, 0, 0})); m->set("albedo_color", Var::Color({1, .76f, .22f, 1})); m->set("metallic", Var::Float(1)); m->set("roughness", Var::Float(.28));
     m->set("emission", Var::Color({1, .55f, .1f, 1})); m->set("emission_energy", Var::Float(.35));
     auto s = makeNode("CollisionShape3D", "Форма"); s->set("shape", Var::Int(1)); s->set("radius", Var::Float(.5));
-    auto sp = makeNode("CPUParticles3D", "Искры"); sp->set("emitting", Var::Bool(false)); sp->set("one_shot", Var::Bool(true)); sp->set("explosiveness", Var::Float(1));
-    sp->set("amount", Var::Int(28)); sp->set("lifetime", Var::Float(.7)); sp->set("spread", Var::Float(PI)); sp->set("initial_velocity_min", Var::Float(2)); sp->set("initial_velocity_max", Var::Float(4.5));
-    sp->set("gravity", Var::Vec3({0, -6, 0})); sp->set("scale_start", Var::Float(.09)); sp->set("scale_end", Var::Float(0)); sp->set("particle_mesh", Var::Int(0));
-    sp->set("color_start", Var::Color({1, .9f, .4f, 1})); sp->set("color_end", Var::Color({1, .5f, .1f, 1})); sp->set("emission_energy", Var::Float(4));
+    auto sp = makeNode("GPUParticles3D", "Искры"); sp->set("emitting", Var::Bool(false)); sp->set("one_shot", Var::Bool(true)); sp->set("explosiveness", Var::Float(1));
+    sp->set("amount", Var::Int(60)); sp->set("lifetime", Var::Float(.7)); sp->set("spread", Var::Float(PI)); sp->set("initial_velocity_min", Var::Float(2)); sp->set("initial_velocity_max", Var::Float(4.5));
+    sp->set("gravity", Var::Vec3({0, -6, 0})); sp->set("scale_start", Var::Float(.09)); sp->set("scale_end", Var::Float(.02)); sp->set("stretch", Var::Float(.03f));
+    sp->set("color_start", Var::Color({1, .9f, .4f, 1})); sp->set("color_end", Var::Color({1, .5f, .1f, 0})); sp->set("emission_energy", Var::Float(5));
     auto au = makeNode("AudioStreamPlayer3D", "Звук"); au->set("stream", Var::Str("res://sounds/coin.wav")); au->set("volume_db", Var::Float(-4)); au->set("unit_size", Var::Float(4));
     c->add(std::move(m)); c->add(std::move(s)); c->add(std::move(sp)); c->add(std::move(au));
     if (!fs::writeText(fs::join(dir, "coin.tscn"), saveScene(c.get()))) { if (err) *err = "не записан coin.tscn"; project::dir = keep; return false; }
@@ -153,10 +153,10 @@ static bool demo(const std::string& dir, std::string* err) {
     auto m = makeNode("MeshInstance3D", "Сетка"); m->set("mesh", Var::Int(4)); m->set("height", Var::Float(4)); m->set("top_radius", Var::Float(.45)); m->set("bottom_radius", Var::Float(.55)); m->set("albedo_color", Var::Color({.82f, .8f, .74f, 1}));
     auto s = makeNode("CollisionShape3D", "Форма"); s->set("shape", Var::Int(3)); s->set("radius", Var::Float(.55)); s->set("height", Var::Float(4));
     if (i < 2) {   // огонь на колоннах: частицы + свет
-      auto f = makeNode("CPUParticles3D", "Огонь"); f->set("position", Var::Vec3({0, 2.15f, 0})); f->set("amount", Var::Int(40)); f->set("lifetime", Var::Float(.9));
-      f->set("emission_shape", Var::Int(1)); f->set("emission_radius", Var::Float(.22)); f->set("spread", Var::Float(.35)); f->set("initial_velocity_min", Var::Float(.6)); f->set("initial_velocity_max", Var::Float(1.6));
-      f->set("gravity", Var::Vec3({0, 1.2f, 0})); f->set("scale_start", Var::Float(.22)); f->set("scale_end", Var::Float(.02)); f->set("color_start", Var::Color({1, .78f, .3f, 1})); f->set("color_end", Var::Color({.9f, .22f, .05f, 1}));
-      f->set("emission_energy", Var::Float(5));
+      auto f = makeNode("GPUParticles3D", "Огонь"); f->set("position", Var::Vec3({0, 2.15f, 0})); f->set("amount", Var::Int(400)); f->set("lifetime", Var::Float(.9));
+      f->set("emission_shape", Var::Int(1)); f->set("emission_radius", Var::Float(.18)); f->set("spread", Var::Float(.3)); f->set("initial_velocity_min", Var::Float(.5)); f->set("initial_velocity_max", Var::Float(1.3));
+      f->set("gravity", Var::Vec3({0, 1.3f, 0})); f->set("scale_start", Var::Float(.3)); f->set("scale_end", Var::Float(.04)); f->set("color_start", Var::Color({1, .7f, .25f, 1})); f->set("color_end", Var::Color({.9f, .2f, .04f, 0}));
+      f->set("turbulence", Var::Float(2)); f->set("turbulence_size", Var::Float(.5)); f->set("softness", Var::Float(.12)); f->set("emission_energy", Var::Float(4));
       auto l = makeNode("OmniLight3D", "Свет"); l->set("position", Var::Vec3({0, 2.6f, 0})); l->set("light_color", Var::Color({1, .62f, .3f, 1})); l->set("light_energy", Var::Float(2.5)); l->set("omni_range", Var::Float(7));
       p->add(std::move(f)); p->add(std::move(l)); }
     p->add(std::move(m)); p->add(std::move(s)); lvl->add(std::move(p)); }
@@ -439,7 +439,7 @@ static void pageTemplates(float s) {
   struct T { int id; const char* icon; const char* name; const char* desc; const char* items[6]; } ts[] = {
     {0, "New", "Пустой проект", "Только настройки проекта и действия ввода по умолчанию. Для тех, кто хочет собрать всё сам.", {"project.quanta", "действия WASD / Пробел / геймпад", "папка .quanta", nullptr}},
     {1, "CharacterBody3D", "Демо 3D-платформер", "Игрок на CharacterBody3D, 7 монет, колонны с огнём, частицы, звук монеты, HUD, твины и сигналы.",
-     {"main.tscn, player.tscn, coin.tscn", "скрипты Lua: игрок, монета, интерфейс", "CPUParticles3D и OmniLight3D", "AudioStreamPlayer3D + звук .wav", "WorldEnvironment: небо, туман, свечение", nullptr}},
+     {"main.tscn, player.tscn, coin.tscn", "скрипты Lua: игрок, монета, интерфейс", "GPUParticles3D и OmniLight3D", "AudioStreamPlayer3D + звук .wav", "WorldEnvironment: небо, туман, свечение", nullptr}},
   };
   float W = ImGui::GetContentRegionAvail().x; float cw = std::min(460 * s, (W - 16 * s) * .5f), ch = 300 * s;
   for (int i = 0; i < 2; i++) {
@@ -483,7 +483,7 @@ static void pageFeatures(float s) {
     {"RigidBody3D", "Физика", "StaticBody3D, CharacterBody3D, RigidBody3D, Area3D, RayCast3D; слои и маски столкновений, move_and_slide."},
     {"Script", "Скрипты Lua 5.4", "_ready/_process/_physics_process/_input, сигналы, группы, таймеры, Tween, автозагрузка, встроенный редактор кода."},
     {"AudioStreamPlayer3D", "Звук", "AudioStreamPlayer и 3D-звук с затуханием по расстоянию, громкость в дБ, высота, цикл; wav/mp3/flac."},
-    {"CPUParticles3D", "Частицы", "Эмиттеры точка/сфера/куб/кольцо, конус разброса, гравитация, затухание, градиент цвета и размера, одиночный выброс; число частиц не ограничено."},
+    {"GPUParticles3D", "Частицы", "На видеокарте: сотни тысяч частиц почти без нагрузки на процессор; мягкие спрайты с объёмным светом, сферы и кубы, вихри, отскок от пола; готовые эффекты — огонь, дым, искры, взрыв, магия, снег, дождь."},
     {"Control", "Интерфейс игры", "Label, Button, ColorRect, ProgressBar, TextureRect; якоря и растяжение, шрифты, модуляция."},
     {"AnimationPlayer", "Твины", "Tween: свойства, интервалы, вызовы, параллель, циклы; плавность sine/back/elastic/bounce."},
     {"Debug", "Отладка", "Удалённое дерево объектов во время игры, Lua-консоль, профайлер (скрипты/физика/рендер), режимы отображения буферов."},

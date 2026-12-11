@@ -149,8 +149,8 @@ static void drawGizmos(Node* root) {
     if (!S.showGizmos) return;
     const char* icon = nullptr;
     if (n->type == "DirectionalLight3D") icon = "GizmoDirLight"; else if (n->type == "OmniLight3D") icon = "GizmoLight"; else if (n->type == "SpotLight3D") icon = "GizmoSpotLight"; else if (n->type == "Camera3D") icon = "GizmoCamera";
-    else if (n->type == "AudioStreamPlayer3D") icon = "GizmoListener"; else if (n->type == "CPUParticles3D") icon = "GizmoParticles";
-    if (icon && n->fromInstance && !sel && (n->type == "AudioStreamPlayer3D" || n->type == "CPUParticles3D")) icon = nullptr;   // не загромождать экземпляры
+    else if (n->type == "AudioStreamPlayer3D") icon = "GizmoListener"; else if (n->type == "CPUParticles3D" || n->type == "GPUParticles3D") icon = "GizmoParticles";
+    if (icon && n->fromInstance && !sel && (n->type == "AudioStreamPlayer3D" || n->type == "CPUParticles3D" || n->type == "GPUParticles3D")) icon = nullptr;   // не загромождать экземпляры
     mat4 G = n->global();
     if (n->type == "RayCast3D") { vec3 t = n->v3("target_position"); vec3 o = G.pos(), e = o + G.col(0) * t.x + G.col(1) * t.y + G.col(2) * t.z;
       line3(o, e, n->b("enabled") ? IM_COL32(255, 150, 60, 230) : IM_COL32(150, 150, 150, 160), sel ? 2.5f : 1.6f); }
@@ -472,7 +472,7 @@ static void finishBoxSelect(const rnd::PickResult* pr, const PickFrame* f) {
     for (auto& ch : n->children) rec(ch.get());
     if (n == r || !n->spatial() || (pixels && s_drawn.count(n->id))) return;
     AABB w = world::worldBox(n);
-    bool helper = n->is("Light3D") || n->is("Camera3D") || n->type == "Marker3D" || n->type == "AudioStreamPlayer3D" || n->type == "CPUParticles3D" || n->type == "RayCast3D";
+    bool helper = n->is("Light3D") || n->is("Camera3D") || n->type == "Marker3D" || n->type == "AudioStreamPlayer3D" || n->type == "CPUParticles3D" || n->type == "GPUParticles3D" || n->type == "RayCast3D";
     if (!w.valid() && !helper) return;   // пустые группы (Node3D) — нет: иначе рамка хватала бы и группу, и её детей
     vec3 c = w.valid() ? (w.lo + w.hi) * .5f : n->global().pos(); ImVec2 sp; if (!toScreen(c, sp) || xformPoint(s_V, c).z > -s_near) return;
     if (sp.x >= a.x && sp.x <= b.x && sp.y >= a.y && sp.y <= b.y) put(n, false); };
@@ -734,7 +734,7 @@ void viewport3d(VkCommandBuffer c) {
     } else if (inVp && !prevCam && !s_flying) rnd::pickRequest(S.view3d, (mp.x - R - s_pos.x) / av.x, (mp.y - R - s_pos.y) / av.y, (mp.x + R - s_pos.x) / av.x, (mp.y + R - s_pos.y) / av.y, s_pickTag);
   }
   rnd::Overlay ov; ov.grid = S.showGrid && !prevCam; ov.debug = S.debugMode;
-  rnd::render(c, S.view3d, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, (float)S.time, S.dt, ov);
+  rnd::render(c, S.view3d, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, (float)S.time, S.dt, ov, &fr.emitters);
   s_dl->AddImage(ui::tex(rnd::viewTex(S.view3d)), s_pos, {s_pos.x + av.x, s_pos.y + av.y});
   s_dl->PushClipRect(s_pos, {s_pos.x + av.x, s_pos.y + av.y}, true);
   if (r && !prevCam) drawGizmos(r); else s_icons.clear();

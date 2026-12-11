@@ -244,7 +244,36 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   if (id == "spot") { auto l = makeNode("SpotLight3D", "Прожектор"); l->set("rotation", Var::Vec3({-PI / 2, 0, 0})); l->set("spot_range", Var::Float(8)); l->set("shadow_enabled", Var::Bool(true)); return l; }
   if (id == "env") return makeNode("WorldEnvironment", "Окружение");
   if (id == "camera") { auto c = makeNode("Camera3D", "Камера"); c->set("current", Var::Bool(true)); return c; }
-  if (id == "particles") return makeNode("CPUParticles3D", "Частицы");
+  // готовые эффекты на видеокарте (GPUParticles3D с подобранными настройками)
+  auto fx = [](const char* name, int amount, float life, int mode, vec4 c0, vec4 c1, float s0, float s1, float energy) {
+    auto n = makeNode("GPUParticles3D", name); n->set("amount", Var::Int(amount)); n->set("lifetime", Var::Float(life)); n->set("draw_mode", Var::Int(mode));
+    n->set("color_start", Var::Color(c0)); n->set("color_end", Var::Color(c1)); n->set("scale_start", Var::Float(s0)); n->set("scale_end", Var::Float(s1)); n->set("emission_energy", Var::Float(energy)); return n; };
+  auto D = [](float deg) { return Var::Float(deg * PI / 180); };
+  if (id == "fx_fire") { auto n = fx("Огонь", 900, 1.1f, 0, {1, .55f, .15f, 1}, {.8f, .12f, .02f, 0}, .38f, .06f, 3.5f);
+    n->set("emission_shape", Var::Int(1)); n->set("emission_radius", Var::Float(.22f)); n->set("spread", D(14)); n->set("initial_velocity_min", Var::Float(.5f)); n->set("initial_velocity_max", Var::Float(1.3f));
+    n->set("gravity", Var::Vec3({0, 1.4f, 0})); n->set("turbulence", Var::Float(2.5f)); n->set("turbulence_size", Var::Float(.6f)); n->set("softness", Var::Float(.15f)); n->set("spin", D(40)); return n; }
+  if (id == "fx_smoke") { auto n = fx("Дым", 260, 5, 1, {.6f, .6f, .62f, .4f}, {.78f, .78f, .8f, 0}, .5f, 2.6f, 0);
+    n->set("emission_shape", Var::Int(1)); n->set("emission_radius", Var::Float(.3f)); n->set("spread", D(18)); n->set("initial_velocity_min", Var::Float(.4f)); n->set("initial_velocity_max", Var::Float(.9f));
+    n->set("gravity", Var::Vec3({0, .35f, 0})); n->set("damping", Var::Float(.25f)); n->set("turbulence", Var::Float(.8f)); n->set("turbulence_size", Var::Float(2)); n->set("spin", D(25)); n->set("softness", Var::Float(.6f)); return n; }
+  if (id == "fx_sparks") { auto n = fx("Искры", 500, 1.3f, 0, {1, .85f, .45f, 1}, {1, .3f, .05f, 0}, .05f, .02f, 7);
+    n->set("spread", D(55)); n->set("initial_velocity_min", Var::Float(3)); n->set("initial_velocity_max", Var::Float(7)); n->set("stretch", Var::Float(.035f));
+    n->set("collide_floor", Var::Bool(true)); n->set("bounce", Var::Float(.45f)); n->set("friction", Var::Float(.6f)); n->set("size_randomness", Var::Float(.5f)); return n; }
+  if (id == "fx_explosion") { auto n = fx("Взрыв", 1600, 1, 0, {1, .75f, .35f, 1}, {.5f, .08f, .02f, 0}, .55f, .08f, 8);
+    n->set("one_shot", Var::Bool(true)); n->set("explosiveness", Var::Float(1)); n->set("emission_shape", Var::Int(1)); n->set("emission_radius", Var::Float(.3f)); n->set("spread", D(180));
+    n->set("initial_velocity_min", Var::Float(3)); n->set("initial_velocity_max", Var::Float(9)); n->set("damping", Var::Float(2.5f)); n->set("gravity", Var::Vec3({0, -2, 0}));
+    n->set("turbulence", Var::Float(3)); n->set("randomness", Var::Float(.5f)); return n; }
+  if (id == "fx_magic") { auto n = fx("Магия", 900, 2, 0, {.35f, .6f, 1, 1}, {.8f, .3f, 1, 0}, .12f, 0, 5);
+    n->set("emission_shape", Var::Int(3)); n->set("emission_radius", Var::Float(.8f)); n->set("spread", D(10)); n->set("initial_velocity_min", Var::Float(.3f)); n->set("initial_velocity_max", Var::Float(.8f));
+    n->set("gravity", Var::Vec3({0, .5f, 0})); n->set("turbulence", Var::Float(3)); n->set("turbulence_size", Var::Float(.5f)); return n; }
+  if (id == "fx_snow") { auto n = fx("Снег", 24000, 14, 1, {1, 1, 1, .9f}, {1, 1, 1, .9f}, .06f, .06f, .15f);
+    n->set("position", Var::Vec3({0, 12, 0})); n->set("emission_shape", Var::Int(2)); n->set("emission_box", Var::Vec3({30, .5f, 30})); n->set("direction", Var::Vec3({0, -1, 0})); n->set("spread", D(10));
+    n->set("initial_velocity_min", Var::Float(.6f)); n->set("initial_velocity_max", Var::Float(1.1f)); n->set("gravity", Var::Vec3({0, 0, 0})); n->set("turbulence", Var::Float(.6f)); n->set("turbulence_size", Var::Float(3));
+    n->set("collide_floor", Var::Bool(true)); n->set("bounce", Var::Float(0)); n->set("friction", Var::Float(10)); n->set("randomness", Var::Float(0)); n->set("size_randomness", Var::Float(.5f)); return n; }
+  if (id == "fx_rain") { auto n = fx("Дождь", 30000, 1.25f, 1, {.75f, .8f, .9f, .4f}, {.75f, .8f, .9f, .4f}, .018f, .018f, .1f);
+    n->set("position", Var::Vec3({0, 14, 0})); n->set("emission_shape", Var::Int(2)); n->set("emission_box", Var::Vec3({30, .5f, 30})); n->set("direction", Var::Vec3({0, -1, 0})); n->set("spread", D(2));
+    n->set("initial_velocity_min", Var::Float(9)); n->set("initial_velocity_max", Var::Float(10)); n->set("stretch", Var::Float(.03f)); n->set("randomness", Var::Float(0)); n->set("softness", Var::Float(.05f)); return n; }
+  if (id == "particles") return makeNode("GPUParticles3D", "Частицы");
+  if (id == "particles_cpu") return makeNode("CPUParticles3D", "Частицы (процессор)");
   if (id == "audio") return makeNode("AudioStreamPlayer3D", "Звук");
   if (id == "marker") return makeNode("Marker3D", "Метка");
   if (id == "ray") return makeNode("RayCast3D", "Луч");
@@ -284,7 +313,15 @@ const std::vector<QuickItem>& quickItems() {
     {"env", "WorldEnvironment", "Окружение (небо)", "Свет и мир", "Небо, туман, облака, тонмаппинг, отражения и непрямой свет — общие настройки картинки сцены.", "небо туман облака атмосфера environment sky"},
     {"camera", "Camera3D", "Камера из текущего вида", "Прочее", "Камера смотрит так же, как сейчас вьюпорт, и становится камерой игры.", "вид обзор camera"},
     {"empty", "Node3D", "Пустой объект", "Прочее", "Пустой Node3D — папка-группа для других объектов.", "группа папка контейнер node3d empty"},
-    {"particles", "CPUParticles3D", "Частицы", "Прочее", "Частицы: искры, дым, пыль, взрывы, магия.", "огонь дым искры эффект particles"},
+    {"particles", "GPUParticles3D", "Частицы", "Эффекты", "Частицы на видеокарте: сотни тысяч без нагрузки на процессор. Настройте под свой эффект.", "эффект particles gpu частицы"},
+    {"fx_fire", "GPUParticles3D", "Огонь", "Эффекты", "Пламя костра или факела: светящиеся языки поднимаются и клубятся.", "пламя костёр факел огонь fire flame"},
+    {"fx_smoke", "GPUParticles3D", "Дым", "Эффекты", "Клубы дыма: растут, тают и освещаются солнцем и небом.", "дым пар туман smoke steam"},
+    {"fx_sparks", "GPUParticles3D", "Искры", "Эффекты", "Искры с хвостами: разлетаются, падают и отскакивают от пола.", "искры сварка sparks"},
+    {"fx_explosion", "GPUParticles3D", "Взрыв", "Эффекты", "Однократная вспышка огня. Повтор — restart() из скрипта.", "взрыв бах граната explosion blast"},
+    {"fx_magic", "GPUParticles3D", "Магия", "Эффекты", "Кольцо светящихся частиц, кружащихся вверх: портал, лечение, телепорт.", "магия портал аура magic aura"},
+    {"fx_snow", "GPUParticles3D", "Снег", "Эффекты", "Снегопад на площади 30×30 м: 24 тысячи снежинок с вихрями ветра.", "снег погода зима snow weather"},
+    {"fx_rain", "GPUParticles3D", "Дождь", "Эффекты", "Ливень на площади 30×30 м: 30 тысяч капель с растяжением по скорости.", "дождь ливень погода rain weather"},
+    {"particles_cpu", "CPUParticles3D", "Частицы (процессор)", "Эффекты", "Старые частицы на процессоре: для совместимости и небольших количеств.", "cpu particles процессор"},
     {"audio", "AudioStreamPlayer3D", "Звук 3D", "Прочее", "Источник звука в пространстве: громкость зависит от расстояния до слушателя.", "звук музыка шум audio sound"},
     {"marker", "Marker3D", "Метка", "Прочее", "Метка в 3D: точки появления, цели, пути.", "точка спавн цель marker"},
     {"ray", "RayCast3D", "Луч", "Прочее", "Луч: проверяет, во что упирается (земля под ногами, прицел, видимость врага).", "рейкаст прицел raycast ray"},
