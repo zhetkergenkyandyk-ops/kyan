@@ -363,7 +363,12 @@ bool ClassDef::isA(std::string_view base) const { buildFlat(this); for (const Cl
 static std::atomic<uint64_t> s_nextId{1};
 uint64_t newNodeId() { return s_nextId++; }
 static const Var s_nil;
-const ClassDef* Node::cls() const { if (!cdef || cdefType != type) { cdef = classdb::get(type); cdefType = type; } return cdef; }
+// тип меняется только при создании узла и через смену типа (там touch() меняет tver), поэтому строки сравниваются, лишь когда сменился tver
+const ClassDef* Node::cls() const {
+  if (cdef && cdefT == tver) return cdef;
+  if (!cdef || cdefType != type) { cdef = classdb::get(type); cdefType = type; }
+  cdefT = tver; return cdef;
+}
 bool Node::is(std::string_view c) const { const ClassDef* d = cls(); return d && d->isA(c); }
 const Var& Node::get(std::string_view k) const {
   auto it = p.find(k); if (it != p.end()) return it->second;
@@ -397,14 +402,49 @@ void decompose(const mat4& m, vec3& pos, vec3& rot, vec3& scl) {
   if (std::fabs(m12) < .99999f) { rot.x = std::asin(clampf(-m12, -1, 1)); rot.y = std::atan2(R(0, 2), R(2, 2)); rot.z = std::atan2(R(1, 0), R(1, 1)); }
   else { rot.x = m12 < 0 ? PI * .5f : -PI * .5f; rot.y = std::atan2(-R(2, 0), R(0, 0)); rot.z = 0; }
 }
-mat4 Node::local() const { return spatial() ? eulerTRS(v3("position"), v3("rotation"), v3("scale")) : mat4(); }
-mat4 Node::global() const {
-  if (!spatial()) return mat4();
-  mat4 m = local(); for (const Node* q = parent; q; q = q->parent) if (q->spatial()) { m = q->local() * m; } else break;
-  return m;
+bool Node::spatial() const { const ClassDef* d = cls(); if (d != spCls) { spCls = d; spV = d && d->isA("Node3D"); } return spV; }
+mat4 Node::local() const {
+  bool sp = spatial();
+  if (lcT != tver || lcSp != sp) {
+    if (!sp) lcM = mat4();
+    else {
+      vec3 p = v3("position"), r = v3("rotation"), s = v3("scale");
+      // eulerTRS = translate(p)·R·S: столбец сдвига — ровно p, остальное от p не зависит (те же биты, что и полный пересчёт)
+      if (lcRS && lcSp && r.x == lcR.x && r.y == lcR.y && r.z == lcR.z && s.x == lcS.x && s.y == lcS.y && s.z == lcS.z) { lcM.m[12] = p.x; lcM.m[13] = p.y; lcM.m[14] = p.z; }
+      else { lcM = eulerTRS(p, r, s); lcR = r; lcS = s; lcRS = true; }
+    }
+    lcT = tver; lcSp = sp;
+  }
+  return lcM;
 }
+static inline uint64_t mixSig(uint64_t h, uint64_t v) { v *= 0x9e3779b97f4a7c15ull; v ^= v >> 29; h ^= v; h *= 0xbf58476d1ce4e5b9ull; return h ^ (h >> 31); }
+// подпись = своя версия положения + подпись родителя (Node3D) и его serial: меняется, если сдвинут кто-то из предков или сменился родитель
+const mat4& Node::globalRef() const {
+  static const mat4 I;
+  if (!spatial()) return I;
+  const Node* P = parent && parent->spatial() ? parent : nullptr;
+  uint64_t s = 0x6a09e667f3bcc909ull;
+  if (P) { P->globalRef(); s = mixSig(mixSig(s, P->gcSig), P->serial); }
+  s = mixSig(s, (uint64_t)tver << 1 | 1) | 1;   // 0 — «ещё не считали»
+  if (s != gcSig) { gcM = P ? P->gcM * local() : local(); gcSig = s; }
+  return gcM;
+}
+mat4 Node::global() const { return globalRef(); }
 void Node::setLocal(const mat4& m) { vec3 a, b, c; decompose(m, a, b, c); set("position", Var::Vec3(a)); set("rotation", Var::Vec3(b)); set("scale", Var::Vec3(c)); }
 void Node::setGlobal(const mat4& g) { mat4 pg = parent && parent->spatial() ? parent->global() : mat4(); setLocal(inverse(pg) * g); }
+void Node::setGlobalPos(vec3 p) {
+  vec3 lp = p;
+  if (parent && parent->spatial()) {
+    const mat4& G = parent->globalRef(); static const mat4 I;
+    if (std::memcmp(G.m, I.m, sizeof I.m) != 0) {   // родитель не в начале координат: lp = G⁻¹·p (аффинная — достаточно обратной 3×3)
+      vec3 a = G.col(0), b = G.col(1), c = G.col(2), d = p - G.pos();
+      vec3 bc = cross(b, c), ca = cross(c, a), ab = cross(a, b); float det = dot(a, bc);
+      if (std::fabs(det) > 1e-20f) lp = vec3(dot(d, bc), dot(d, ca), dot(d, ab)) / det;
+      else { mat4 L = inverse(G); lp = xformPoint(L, p); }
+    }
+  }
+  set("position", Var::Vec3(lp));
+}
 Node* Node::add(std::unique_ptr<Node> n, int at) {
   Node* r = n.get(); r->parent = this; std::string nm = r->name; uniqueName(nm); r->name = nm;
   if (at < 0 || at > (int)children.size()) children.push_back(std::move(n)); else children.insert(children.begin() + at, std::move(n));

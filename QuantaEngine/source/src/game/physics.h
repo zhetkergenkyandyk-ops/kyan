@@ -22,6 +22,8 @@ struct Body {
   std::vector<Shape> shapes; AABB box;
   std::vector<uint64_t> stamp;       // из чего собрано: узлы, их id и версии (ver/tver) — совпало, и sync тело не пересобирает
   bool dirty = false;                // формы сдвинуты шагом — при sync пересобрать
+  // свойства тела на время одного step (скрипты внутри шага не работают, поэтому читаются один раз, а не на каждый контакт)
+  float mass = 1, bounce = 0, friction = 1, gscale = 1, damp = 0; bool freeze = false; uint32_t pstep = 0;
 };
 struct State {               // состояние тела между шагами
   bool onFloor = false, onWall = false, onCeil = false; vec3 floorN{0, 1, 0}, wallN; int sleep = 0;
@@ -51,6 +53,17 @@ struct World {
   std::vector<Body> prev; std::vector<uint64_t> scratch; size_t stateSeen = 0;
   std::unordered_map<uint64_t, int> index; std::unordered_map<const Node*, int> where; bool dupIds = false;
   BoxTree statics; std::vector<int> dyn; bool staticMoved = false;
+  // широкая фаза подвижных тел: равномерная сетка по коробкам с запасом. Тело, вышедшее за свою коробку, попадает в loose
+  // (их перебирают всегда) — поэтому кандидаты те же, что у полного перебора, а сетка перестраивается лениво (после sync).
+  struct DynGrid {
+    float inv = .5f; bool built = false;
+    std::vector<std::pair<uint64_t, int>> ent;   // (ключ ячейки, тело), по ключу
+    std::vector<AABB> reg; std::vector<uint8_t> st;   // по индексу тела: коробка в сетке; 0 — не в сетке, 1 — в сетке, 2 — loose
+    std::vector<int> loose; std::vector<uint32_t> mark; uint32_t stamp = 0;
+  };
+  mutable DynGrid grid; uint32_t stepNo = 0;
+  void buildGrid() const;
+  void noteMoved(int bi);                      // формы тела сдвинуты шагом: если вышло из своей коробки — в loose
   void reindex();
   void buildTree();
   void candidates(const AABB& q, int skip, std::vector<int>& out) const;   // тела (не области), чья коробка пересекает q, по возрастанию индекса

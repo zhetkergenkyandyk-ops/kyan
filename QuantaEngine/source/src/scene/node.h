@@ -8,6 +8,7 @@
 #include <functional>
 #include <string_view>
 #include <unordered_map>
+#include <atomic>
 
 struct Var {
   enum T : uint8_t { NIL, BOOL, INT, FLOAT, VEC2, VEC3, COLOR, STRING } t = NIL;
@@ -86,6 +87,13 @@ struct Node {
   uint32_t ver = 1, tver = 1;
   mutable std::shared_ptr<void> rcache;        // кэш рендера (заполняет world)
   void touch() { ver++; tver++; }              // после прямой правки p или type
+  // кэш матриц: local — по tver, global — по подписи цепочки предков (их serial и tver; serial не повторяется даже у узла,
+  // созданного на месте удалённого). Раньше каждый вызов global() заново считал синусы и косинусы всех предков.
+  const uint64_t serial = nextSerial();
+  mutable mat4 lcM, gcM; mutable uint64_t gcSig = 0; mutable uint32_t lcT = 0; mutable bool lcSp = false, lcRS = false;
+  mutable vec3 lcR, lcS;                       // поворот и масштаб, из которых посчитан lcM: сдвиг без поворота — без синусов
+  mutable const ClassDef* spCls = nullptr; mutable bool spV = false; mutable uint32_t cdefT = 0;
+  static uint64_t nextSerial() { static std::atomic<uint64_t> s{1}; return s++; }
 
   const ClassDef* cls() const;                 // описание класса (кэшируется по type)
   const Var& get(std::string_view k) const;
@@ -97,10 +105,12 @@ struct Node {
   vec4 c(std::string_view k) const { return get(k).v; }
   const std::string& s(std::string_view k) const { return get(k).s; }
   bool is(std::string_view cls) const;
-  bool spatial() const { return is("Node3D"); }
+  bool spatial() const;                        // is("Node3D"), кэшируется по классу
   mat4 local() const;
   mat4 global() const;
+  const mat4& globalRef() const;               // то же для узла Node3D (без копии); для остальных — единичная
   void setGlobal(const mat4& g);
+  void setGlobalPos(vec3 p);                   // только положение в мире (поворот и масштаб не трогаются и не пересчитываются)
   void setLocal(const mat4& m);
   Node* add(std::unique_ptr<Node> n, int at = -1);
   std::unique_ptr<Node> detach();

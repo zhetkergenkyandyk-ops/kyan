@@ -4,6 +4,7 @@
 //   quanta --run <папка>         запустить игру проекта
 //   экспортированная игра        (пак встроен в exe или лежит рядом как .pck) — сразу игра
 // Проверка без окна: --shot файл.png --frames N [--ws 0..3] [--play] [--select путь] [--script res://x.lua] [--demo папка]
+// Замер физики (без окна): --bench-physics N [--bench-steps 360]
 // Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..3] [--bench-no-occlusion] [--shot файл.png]
 // Стартовая сцена в редакторе (для снимков): --starter 0..4, открыть сцену проекта: --open res://x.tscn
 // Консольные команды (.vzm, .nsub): см. cli.h — --vzm2glb, --vzm-list, --vzm-extract, --nsub-build, --nsub2glb, --nsub-check
@@ -169,10 +170,44 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
   rnd::freeView(view); return 0;
 }
 
+// ---------------- замер физики (--bench-physics N [--bench-steps 360]) ----------------
+// N твёрдых тел (ящики и шары, каждый четвёртый — шар) падают кучей на пол; печатает время сборки тел (sync) и шага (step) на ЦП.
+// Без окна и видеокарты. Положения в конце — подпись, чтобы сравнивать результаты до и после оптимизаций.
+static int runPhysBench(int n, int steps) {
+  classdb::init();
+  auto root = makeNode("Node3D", "Bench");
+  { auto fl = makeNode("StaticBody3D", "Пол"); auto cs = makeNode("CollisionShape3D", "Форма"); cs->set("shape", Var::Int(0)); cs->set("size", Var::Vec3({400, 1, 400}));
+    fl->add(std::move(cs)); fl->set("position", Var::Vec3({0, -.5f, 0})); root->add(std::move(fl)); }
+  int side = std::max(1, (int)std::ceil(std::sqrt(n / 6.f))); uint32_t rng = 777;
+  auto rnd01 = [&]() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) / 16777216.f; };
+  std::vector<Node*> bodies;
+  for (int i = 0; i < n; i++) {
+    int x = i % side, z = (i / side) % side, y = i / (side * side); bool ball = i % 4 == 3;
+    auto b = makeNode("RigidBody3D", ball ? "Мяч" : "Ящик"); auto cs = makeNode("CollisionShape3D", "Форма");
+    cs->set("shape", Var::Int(ball ? 1 : 0)); if (ball) cs->set("radius", Var::Float(.45f)); else cs->set("size", Var::Vec3({.9f, .9f, .9f}));
+    b->add(std::move(cs)); b->set("position", Var::Vec3({(x - side * .5f) * 1.25f + rnd01() * .2f, .6f + y * 1.15f, (z - side * .5f) * 1.25f + rnd01() * .2f}));
+    bodies.push_back(root->add(std::move(b)));
+  }
+  phys::World w; double tSync = 0, tStep = 0, tLast = 0; int lastN = std::min(steps, 120);
+  auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+  for (int s = 0; s < steps; s++) {
+    auto t0 = std::chrono::steady_clock::now(); w.sync(root.get());
+    auto t1 = std::chrono::steady_clock::now(); w.step(1 / 60.f);
+    auto t2 = std::chrono::steady_clock::now(); tSync += ms(t0, t1); tStep += ms(t1, t2); if (s >= steps - lastN) tLast += ms(t0, t2);
+  }
+  double sig = 0; int awake = 0; for (Node* b : bodies) { vec3 p = b->global().pos(); sig += p.x * 1.3 + p.y * 7.1 + p.z * .7; if (length(b->v3("linear_velocity")) > .05f) awake++; }
+  printf("\n=== Quanta bench physics: тел %d, шагов %d (1/60 с) ===\n", n, steps);
+  printf("  sync (сборка тел):     %8.3f мс/шаг\n", tSync / steps);
+  printf("  step (тела и области): %8.3f мс/шаг\n", tStep / steps);
+  printf("  последние %d шагов:    %8.3f мс/шаг (куча улеглась)\n", lastN, tLast / lastN);
+  printf("  подпись положений: %.4f, в движении: %d\n", sig, awake);
+  fflush(stdout); return 0;
+}
+
 int main(int argc, char** argv) {
   { int r = cli::run(argc, argv); if (r >= 0) return r; }   // консольные команды — без окна
   std::string shot, path, run, demo, select, script, focus, cmd, openSc; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
-  int bench = 0, benchN = 1500, benchK = 128, benchW = 1280, benchH = 720, starter = -1; bool benchStatic = false, benchLampSh = false, benchNight = false, benchFx = false; float benchScale = 1;
+  int bench = 0, benchN = 1500, benchK = 128, benchW = 1280, benchH = 720, starter = -1, benchPhys = 0, benchSteps = 360; bool benchStatic = false, benchLampSh = false, benchNight = false, benchFx = false; float benchScale = 1;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i]; auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
     if (a == "--shot") shot = next(); else if (a == "--frames") frames = atoi(next().c_str()); else if (a == "--path" || a == "-e") path = next();
@@ -182,8 +217,10 @@ int main(int argc, char** argv) {
     else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
     else if (a == "--bench-scale") benchScale = (float)atof(next().c_str()); else if (a == "--bench-fx") benchFx = true; else if (a == "--bench-city") s_benchCity = true; else if (a == "--bench-quality") s_benchQ = atoi(next().c_str()); else if (a == "--bench-no-occlusion") rnd::setOcclusion(false);
     else if (a == "--bench-size") { std::string v = next(); sscanf(v.c_str(), "%dx%d", &benchW, &benchH); }
+    else if (a == "--bench-physics") benchPhys = atoi(next().c_str()); else if (a == "--bench-steps") benchSteps = atoi(next().c_str());
     else if (fs::exists(fs::join(a, "project.quanta"))) path = a;
   }
+  if (benchPhys > 0) return runPhysBench(benchPhys, std::max(benchSteps, 1));
   if (bench > 0) return runBench(bench, benchN, benchK, benchW, benchH, shot, benchStatic, benchLampSh, benchNight, benchScale, benchFx);
   bool hidden = !shot.empty();
   // экспортированная игра: пак внутри exe или рядом

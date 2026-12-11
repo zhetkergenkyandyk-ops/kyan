@@ -198,7 +198,7 @@ void World::sync(Node* root) {
   prev.clear();   // остались тела узлов, которых больше нет
   if (structChanged) reindex();
   if (structChanged || treeDirty) buildTree();
-  staticMoved = false;
+  staticMoved = false; grid.built = false;   // коробки могли измениться — сетка подвижных перестроится при первом запросе
   if (structChanged || state.size() != stateSeen) {
     for (auto it = state.begin(); it != state.end();) { if (!index.count(it->first)) it = state.erase(it); else ++it; }
     stateSeen = state.size(); }
@@ -213,7 +213,7 @@ template <class F> void World::eachById(uint64_t id, F&& f) const {   // все 
 }
 void World::clear() {
   bodies.clear(); prev.clear(); state.clear(); index.clear(); where.clear(); dupIds = false;
-  statics.nodes.clear(); statics.idx.clear(); dyn.clear(); staticMoved = false; stateSeen = 0;
+  statics.nodes.clear(); statics.idx.clear(); dyn.clear(); staticMoved = false; stateSeen = 0; grid = DynGrid();
 }
 void World::forgetFreed() {
   for (size_t i = 0; i < bodies.size(); i++) { Body& b = bodies[i]; if (!b.n || !b.n->freed) continue;
@@ -254,24 +254,77 @@ void World::buildTree() {
   statics.nodes.reserve(statics.idx.size() / 2 + 2); splitTree(statics, bodies, C, 0, (int)statics.idx.size());
 }
 // тела (не области, не пустые), прошедшие проверки, — по возрастанию индекса, то есть в том же порядке, что и полный перебор
-template <class NodeOk, class BodyOk> static void gather(const World& w, NodeOk&& nodeOk, BodyOk&& bodyOk, int skip, std::vector<int>& out) {
+static bool movable(const Body& b) { return b.n && b.kind >= 0 && b.kind != 3 && !b.shapes.empty(); }
+template <class NodeOk, class BodyOk> static void gatherStatics(const World& w, NodeOk&& nodeOk, BodyOk&& bodyOk, int skip, std::vector<int>& out) {
   out.clear();
-  if (w.staticMoved) {   // статическое тело сдвинуто move_and_slide — до sync дерево статики устарело, перебираем всё
-    for (int i = 0; i < (int)w.bodies.size(); i++) { const Body& b = w.bodies[i]; if (i != skip && b.n && b.kind >= 0 && b.kind != 3 && !b.shapes.empty() && bodyOk(b)) out.push_back(i); }
-    return; }
   if (!w.statics.nodes.empty()) { int st[128]; int sp = 0; st[sp++] = 0;   // глубина дерева не больше log2(числа тел), стека хватает
     while (sp) { const BoxTree::N& nd = w.statics.nodes[st[--sp]]; if (!nodeOk(nd)) continue;
       if (nd.l < 0) { for (int i = nd.first; i < nd.first + nd.count; i++) { int bi = w.statics.idx[i]; const Body& b = w.bodies[bi]; if (bi != skip && b.n && b.kind == 0 && bodyOk(b)) out.push_back(bi); } }
       else { st[sp++] = nd.l; st[sp++] = nd.r; } } }
-  size_t ns = out.size(); if (ns > 1) std::sort(out.begin(), out.end());
-  for (int bi : w.dyn) { const Body& b = w.bodies[bi]; if (bi != skip && b.n && b.kind >= 0 && b.kind != 3 && !b.shapes.empty() && bodyOk(b)) out.push_back(bi); }
+  if (out.size() > 1) std::sort(out.begin(), out.end());
+}
+template <class NodeOk, class BodyOk> static void gather(const World& w, NodeOk&& nodeOk, BodyOk&& bodyOk, int skip, std::vector<int>& out) {
+  out.clear();
+  if (w.staticMoved) {   // статическое тело сдвинуто move_and_slide — до sync дерево статики устарело, перебираем всё
+    for (int i = 0; i < (int)w.bodies.size(); i++) { const Body& b = w.bodies[i]; if (i != skip && movable(b) && bodyOk(b)) out.push_back(i); }
+    return; }
+  gatherStatics(w, nodeOk, bodyOk, skip, out);
+  size_t ns = out.size();
+  for (int bi : w.dyn) { const Body& b = w.bodies[bi]; if (bi != skip && movable(b) && bodyOk(b)) out.push_back(bi); }
   if (ns && ns < out.size()) std::inplace_merge(out.begin(), out.begin() + ns, out.end());
 }
+// ---- сетка подвижных тел ----
+static const int GRID_MIN = 48;   // меньше подвижных — перебор быстрее сетки
+static bool finiteBox(const AABB& b) { for (int a = 0; a < 3; a++) if (!(std::fabs(b.lo[a]) < 1e7f) || !(std::fabs(b.hi[a]) < 1e7f) || b.lo[a] > b.hi[a]) return false; return true; }
+static inline uint64_t cellKey(int64_t x, int64_t y, int64_t z) { return ((uint64_t)(x & 0x1FFFFF) << 42) | ((uint64_t)(y & 0x1FFFFF) << 21) | (uint64_t)(z & 0x1FFFFF); }
+static inline bool cellRange(const AABB& b, float inv, int64_t lo[3], int64_t hi[3], int maxCells) {
+  int64_t n = 1;
+  for (int a = 0; a < 3; a++) { lo[a] = (int64_t)std::floor(b.lo[a] * inv); hi[a] = (int64_t)std::floor(b.hi[a] * inv); n *= hi[a] - lo[a] + 1; if (n > maxCells) return false; }
+  return true;
+}
+void World::buildGrid() const {
+  DynGrid& G = grid; G.ent.clear(); G.loose.clear();
+  G.reg.assign(bodies.size(), AABB()); G.st.assign(bodies.size(), 0); G.mark.assign(bodies.size(), 0); G.stamp = 0;
+  std::vector<float> ext; ext.reserve(dyn.size());   // размер ячейки — две средние (по медиане) величины тела
+  for (int bi : dyn) { const AABB& b = bodies[bi].box; if (finiteBox(b)) ext.push_back(std::max(b.hi.x - b.lo.x, std::max(b.hi.y - b.lo.y, b.hi.z - b.lo.z))); }
+  float cs = 2; if (!ext.empty()) { std::nth_element(ext.begin(), ext.begin() + ext.size() / 2, ext.end()); cs = clampf(ext[ext.size() / 2] * 2, .25f, 64.f); }
+  G.inv = 1 / cs; float margin = cs * .25f;
+  for (int bi : dyn) { const Body& b = bodies[bi]; if (!movable(b)) continue;
+    AABB r = b.box; r.lo -= vec3(margin); r.hi += vec3(margin); int64_t lo[3], hi[3];
+    if (!finiteBox(b.box) || !cellRange(r, G.inv, lo, hi, 64)) { G.st[bi] = 2; G.loose.push_back(bi); continue; }   // огромные и «битые» — всегда перебираются
+    G.st[bi] = 1; G.reg[bi] = r;
+    for (int64_t x = lo[0]; x <= hi[0]; x++) for (int64_t y = lo[1]; y <= hi[1]; y++) for (int64_t z = lo[2]; z <= hi[2]; z++) G.ent.push_back({cellKey(x, y, z), bi});
+  }
+  std::sort(G.ent.begin(), G.ent.end()); G.built = true;
+}
+void World::noteMoved(int bi) {
+  DynGrid& G = grid; if (!G.built || bi < 0 || bi >= (int)G.st.size() || G.st[bi] != 1) return;
+  const AABB& b = bodies[bi].box; const AABB& r = G.reg[bi];
+  if (b.lo.x >= r.lo.x && b.lo.y >= r.lo.y && b.lo.z >= r.lo.z && b.hi.x <= r.hi.x && b.hi.y <= r.hi.y && b.hi.z <= r.hi.z) return;
+  G.st[bi] = 2; G.loose.push_back(bi);
+  if (G.loose.size() > 64) G.built = false;   // много вышедших — перестроить при следующем запросе
+}
 void World::candidates(const AABB& q, int skip, std::vector<int>& out) const {
-  gather(*this, [&](const BoxTree::N& nd) { return TriMesh::ov(nd.b, q); }, [&](const Body& b) { return TriMesh::ov(q, b.box); }, skip, out);
+  auto nodeOk = [&](const BoxTree::N& nd) { return TriMesh::ov(nd.b, q); }; auto bodyOk = [&](const Body& b) { return TriMesh::ov(q, b.box); };
+  int64_t lo[3], hi[3]; static const bool noGrid = getenv("QUANTA_PHYS_NOGRID") != nullptr;   // проверка: полный перебор должен дать то же самое
+  if (noGrid || staticMoved || (int)dyn.size() < GRID_MIN || !finiteBox(q)) { gather(*this, nodeOk, bodyOk, skip, out); return; }
+  if (!grid.built) buildGrid();
+  if (!cellRange(q, grid.inv, lo, hi, 256)) { gather(*this, nodeOk, bodyOk, skip, out); return; }   // запрос размером с полмира — перебор
+  gatherStatics(*this, nodeOk, bodyOk, skip, out);
+  DynGrid& G = grid; size_t ns = out.size();
+  if (++G.stamp == 0) { std::fill(G.mark.begin(), G.mark.end(), 0u); G.stamp = 1; }
+  auto test = [&](int bi) { if (G.mark[bi] == G.stamp) return; G.mark[bi] = G.stamp; const Body& b = bodies[bi]; if (bi != skip && movable(b) && bodyOk(b)) out.push_back(bi); };
+  for (int64_t x = lo[0]; x <= hi[0]; x++) for (int64_t y = lo[1]; y <= hi[1]; y++) for (int64_t z = lo[2]; z <= hi[2]; z++) {
+    uint64_t k = cellKey(x, y, z);
+    for (auto it = std::lower_bound(G.ent.begin(), G.ent.end(), std::pair<uint64_t, int>(k, INT32_MIN)); it != G.ent.end() && it->first == k; ++it) test(it->second);
+  }
+  for (int bi : G.loose) test(bi);
+  if (out.size() - ns > 1) std::sort(out.begin() + ns, out.end());
+  if (ns && ns < out.size()) std::inplace_merge(out.begin(), out.begin() + ns, out.end());
 }
 static void moveShapes(Body& b, vec3 d) { b.dirty = true; for (auto& s : b.shapes) { s.R.m[12] += d.x; s.R.m[13] += d.y; s.R.m[14] += d.z; s.box.lo += d; s.box.hi += d; } b.box.lo += d; b.box.hi += d; }
-static void setGlobalPos(Node* n, vec3 p) { mat4 G = n->global(); G.m[12] = p.x; G.m[13] = p.y; G.m[14] = p.z; n->setGlobal(G); }
+// только положение: раньше матрица раскладывалась заново (поворот через asin/atan2 — медленно, и поворот понемногу «плыл»)
+static void setGlobalPos(Node* n, vec3 p) { n->setGlobalPos(p); }
 
 // ---------------- персонаж ----------------
 bool World::moveAndSlide(Node* n, float dt) {
@@ -299,36 +352,42 @@ bool World::moveAndSlide(Node* n, float dt) {
       if (other && other->kind == 2 && !other->n->b("freeze")) {   // толкаем твёрдое тело
         vec3 lv = other->n->v3("linear_velocity"); float m = std::max(other->n->f("mass"), .05f); vec3 hv = -bn; hv.y = std::min(hv.y, 0.f);
         other->n->set("linear_velocity", Var::Vec3(lv + hv * (std::min(length(vel), 6.f) * .6f / m + .5f))); state[other->n->id].sleep = 0; }
-      pos += push; moveShapes(*me, push);
+      pos += push; moveShapes(*me, push); noteMoved(mi);
     }
   };
-  for (int s = 0; s < steps; s++) { vec3 d = vel * (dt / steps); pos += d; moveShapes(*me, d); resolve(false); }
+  for (int s = 0; s < steps; s++) { vec3 d = vel * (dt / steps); pos += d; moveShapes(*me, d); noteMoved(mi); resolve(false); }
   // прилипание к полу (спуск по склонам и ступенькам)
   if (wasFloor && !S.onFloor && vel.y <= .01f) {
     float snap = .12f + length(vec3(vel.x, 0, vel.z)) * dt * 1.2f; vec3 sv(0, -snap, 0); vec3 save = pos;
-    pos += sv; moveShapes(*me, sv); bool f0 = S.onFloor; resolve(true);
-    if (!S.onFloor) { vec3 back = save - pos; pos = save; moveShapes(*me, back); S.onFloor = f0; }
+    pos += sv; moveShapes(*me, sv); noteMoved(mi); bool f0 = S.onFloor; resolve(true);
+    if (!S.onFloor) { vec3 back = save - pos; pos = save; moveShapes(*me, back); noteMoved(mi); S.onFloor = f0; }
   }
   setGlobalPos(n, pos); n->set("velocity", Var::Vec3(vel)); (void)start;
   return collided;
 }
 
 // ---------------- твёрдые тела и области ----------------
+// свойства тела — один раз за шаг (и заново после сигналов: обработчик в Lua мог их поменять)
+static inline void params(Body& b, uint32_t sn) {
+  if (b.pstep == sn) return; b.pstep = sn; const Node* n = b.n;
+  b.freeze = n->b("freeze"); b.mass = n->f("mass"); b.bounce = n->f("bounce"); b.friction = n->f("friction"); b.gscale = n->f("gravity_scale"); b.damp = n->f("linear_damp");
+}
 void World::step(float dt) {
   std::vector<int> cand; std::vector<uint64_t> touch; std::vector<std::pair<uint64_t, Node*>> now;
+  ++stepNo;
   for (size_t bi = 0; bi < bodies.size(); bi++) {
     Body& b = bodies[bi];
     if (b.kind != 2 || b.shapes.empty()) continue;
-    Node* n = b.n; if (n->b("freeze")) continue;
+    Node* n = b.n; params(b, stepNo); if (b.freeze) continue;
     State& S = st(n); vec3 vel = n->v3("linear_velocity");
     if (S.sleep > 60 && length(vel) < .05f) continue;
-    vel += gravity * n->f("gravity_scale") * dt; vel = vel * std::max(0.f, 1 - n->f("linear_damp") * dt);
+    vel += gravity * b.gscale * dt; vel = vel * std::max(0.f, 1 - b.damp * dt);
     float minDim = 1e9f; for (auto& s : b.shapes) minDim = std::min(minDim, s.type == 0 ? std::min(s.half.x, std::min(s.half.y, s.half.z)) : s.r);
     int steps = clampi((int)std::ceil(length(vel) * dt / std::max(minDim * .5f, .02f)), 1, 16);
-    vec3 pos = n->global().pos(); float invM = 1 / std::max(n->f("mass"), .001f); float bounce = n->f("bounce"), fr = n->f("friction");
+    vec3 pos = n->global().pos(); float invM = 1 / std::max(b.mass, .001f); float bounce = b.bounce, fr = b.friction;
     bool ground = false; vec3 groundN(0, 1, 0); touch.clear();
     for (int s = 0; s < steps; s++) {
-      vec3 d = vel * (dt / steps); pos += d; moveShapes(b, d);
+      vec3 d = vel * (dt / steps); pos += d; moveShapes(b, d); noteMoved((int)bi);
       for (int it = 0; it < 4; it++) {
         vec3 bn; float bd = 0; Body* other = nullptr;
         candidates(b.box, (int)bi, cand);
@@ -336,17 +395,17 @@ void World::step(float dt) {
           for (auto& os : o.shapes) { vec3 nn; float dd; if (deepest(ms, os, nn, dd) && dd > bd) { bd = dd; bn = nn; other = &o; } } }
         if (bd <= 1e-5f) break;
         addId(touch, other->n->id);
-        vec3 ov(0, 0, 0); float invB = 0;
-        if (other->kind == 2 && !other->n->b("freeze")) { ov = other->n->v3("linear_velocity"); invB = 1 / std::max(other->n->f("mass"), .001f); }
-        float share = invM / (invM + invB); vec3 push = bn * (bd * share); pos += push; moveShapes(b, push);
-        if (invB > 0) { vec3 opush = -bn * (bd * (1 - share)); moveShapes(*other, opush); setGlobalPos(other->n, other->n->global().pos() + opush); }
+        vec3 ov(0, 0, 0); float invB = 0; params(*other, stepNo);
+        if (other->kind == 2 && !other->freeze) { ov = other->n->v3("linear_velocity"); invB = 1 / std::max(other->mass, .001f); }
+        float share = invM / (invM + invB); vec3 push = bn * (bd * share); pos += push; moveShapes(b, push); noteMoved((int)bi);
+        if (invB > 0) { vec3 opush = -bn * (bd * (1 - share)); moveShapes(*other, opush); noteMoved((int)(other - bodies.data())); setGlobalPos(other->n, other->n->global().pos() + opush); }
         vec3 rv = vel - ov; float vn = dot(rv, bn);
         if (vn < 0) {
-          float e = vn < -1.f ? std::max(bounce, invB > 0 ? other->n->f("bounce") : (other->kind == 0 ? other->n->f("bounce") : 0.f)) : 0.f;
+          float e = vn < -1.f ? std::max(bounce, invB > 0 ? other->bounce : (other->kind == 0 ? other->bounce : 0.f)) : 0.f;
           float j = -(1 + e) * vn / (invM + invB); vel += bn * (j * invM);
           if (invB > 0) { other->n->set("linear_velocity", Var::Vec3(ov - bn * (j * invB))); state[other->n->id].sleep = 0; }
           vec3 vt = rv - bn * dot(rv, bn); float vtl = length(vt);
-          float mu = other->kind == 0 ? std::sqrt(fr * other->n->f("friction")) : fr;
+          float mu = other->kind == 0 ? std::sqrt(fr * other->friction) : fr;
           if (vtl > 1e-6f) { float dv = std::min(vtl, mu * std::fabs(j) * invM * 1.f); vel -= vt / vtl * dv; }
         }
         if (bn.y > .6f) { ground = true; groundN = bn; }
@@ -359,8 +418,10 @@ void World::step(float dt) {
     }
     S.sleep = (ground && length(vel) < .08f) ? S.sleep + 1 : 0;
     setGlobalPos(n, pos); n->set("linear_velocity", Var::Vec3(vel));
-    if (emit) { for (uint64_t id : touch) if (!hasId(S.touching, id)) eachById(id, [&](Node* o) { emit(n, "body_entered", o); });
-      for (uint64_t id : S.touching) if (!hasId(touch, id)) eachById(id, [&](Node* o) { emit(n, "body_exited", o); }); }   // раньше body_exited не было вовсе
+    if (emit) { bool sent = false;
+      for (uint64_t id : touch) if (!hasId(S.touching, id)) eachById(id, [&](Node* o) { emit(n, "body_entered", o); sent = true; });
+      for (uint64_t id : S.touching) if (!hasId(touch, id)) eachById(id, [&](Node* o) { emit(n, "body_exited", o); sent = true; });   // раньше body_exited не было вовсе
+      if (sent) ++stepNo; }   // обработчик мог поменять массу, заморозку… — дальше читать заново
     S.touching = touch;
   }
   // области
