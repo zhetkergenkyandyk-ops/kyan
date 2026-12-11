@@ -45,7 +45,7 @@ static void dropFiles(const std::string& f, Node* target) {
   std::string e = fs::ext(f);
   if (e == ".tscn") instanceScene(f, target);
   else if (e == ".lua") { if (target) { target->script = f; changed("Прикреплён скрипт"); } }
-  else if (e == ".glb" || e == ".gltf") { Node* n = addNode("MeshInstance3D", target); if (n) { n->name = fs::stem(f); if (n->parent) { std::string nm = n->name; n->name = ""; n->parent->uniqueName(nm); n->name = nm; }
+  else if (isModelFile(f)) { Node* n = addNode("MeshInstance3D", target); if (n) { n->name = fs::stem(f); if (n->parent) { std::string nm = n->name; n->name = ""; n->parent->uniqueName(nm); n->name = nm; }
       n->set("mesh", Var::Int(9)); n->set("mesh_file", Var::Str(f)); } }
   else if (e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".tga" || e == ".bmp") { if (target && target->type == "MeshInstance3D") { target->set("albedo_texture", Var::Str(f)); changed("Назначена текстура"); } }
 }

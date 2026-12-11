@@ -13,7 +13,7 @@ list(FILTER LUA_SRC EXCLUDE REGEX ".*/(lua|luac|onelua|ltests)\\.c$")
 set(IMGUI_SRC ${TP}/imgui/imgui.cpp ${TP}/imgui/imgui_draw.cpp ${TP}/imgui/imgui_tables.cpp ${TP}/imgui/imgui_widgets.cpp
   ${TP}/imgui/imgui_stdlib.cpp ${TP}/imgui/imgui_stacklayout.cpp ${TP}/imgui/backends/imgui_impl_glfw.cpp ${TP}/imguizmo/ImGuizmo.cpp
   ${TP}/texteditor/TextEditor.cpp ${TP}/texteditor/LanguageDefinitions.cpp)
-add_library(quanta_tp STATIC ${LUA_SRC} ${IMGUI_SRC})
+add_library(quanta_tp STATIC ${LUA_SRC} ${IMGUI_SRC} ${TP}/meshoptimizer/simplifier.cpp ${TP}/meshoptimizer/allocator.cpp)
 target_include_directories(quanta_tp PUBLIC ${TP} ${TP}/imgui ${TP}/imgui/backends ${TP}/imguizmo ${TP}/texteditor ${TP}/lua ${TP}/vulkan)
 target_compile_definitions(quanta_tp PUBLIC GLFW_INCLUDE_NONE IMGUI_DEFINE_MATH_OPERATORS)
 if(WIN32)
@@ -45,3 +45,6 @@ else()
   target_link_libraries(quanta PRIVATE glfw Threads::Threads dl m)
 endif()
 target_compile_options(quanta PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-O2 -Wno-unused-result -Wno-missing-field-initializers>)
+# .vzm: арифметика должна совпадать с JS-декодером побитово — без слияния умножения со сложением (FMA)
+# .nsub: уточнение считается одинаково в сборщике и в движке на любой машине
+set_source_files_properties(${CMAKE_SOURCE_DIR}/src/render/vzm.cpp ${CMAKE_SOURCE_DIR}/src/render/nsub.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")

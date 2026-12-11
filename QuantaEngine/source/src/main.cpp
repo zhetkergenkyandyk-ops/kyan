@@ -6,6 +6,7 @@
 // Проверка без окна: --shot файл.png --frames N [--ws 0..3] [--play] [--select путь] [--script res://x.lua] [--demo папка]
 // Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..3] [--bench-no-occlusion] [--shot файл.png]
 // Стартовая сцена в редакторе (для снимков): --starter 0..4, открыть сцену проекта: --open res://x.tscn
+// Консольные команды (.vzm, .nsub): см. cli.h — --vzm2glb, --vzm-list, --vzm-extract, --nsub-build, --nsub2glb, --nsub-check
 #include "core/util.h"
 #include "platform/app.h"
 #include "gfx/vk.h"
@@ -17,6 +18,7 @@
 #include "editor/editor.h"
 #include "editor/ed.h"
 #include "game/runtime.h"
+#include "cli.h"
 #include <GLFW/glfw3.h>
 #include <stb_image.h>
 #include <stb_image_write.h>
@@ -168,6 +170,7 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
 }
 
 int main(int argc, char** argv) {
+  { int r = cli::run(argc, argv); if (r >= 0) return r; }   // консольные команды — без окна
   std::string shot, path, run, demo, select, script, focus, cmd, openSc; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
   int bench = 0, benchN = 1500, benchK = 128, benchW = 1280, benchH = 720, starter = -1; bool benchStatic = false, benchLampSh = false, benchNight = false, benchFx = false; float benchScale = 1;
   for (int i = 1; i < argc; i++) {

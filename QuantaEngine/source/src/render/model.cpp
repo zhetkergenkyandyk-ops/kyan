@@ -1,13 +1,16 @@
 #include "model.h"
 #include "mesh.h"
 #include "../core/util.h"
+#include "vzm.h"
+#include "nsub.h"
 #include <cgltf.h>
-#include <stb_image.h>
 #include <thread>
 #include <map>
 #include <cstring>
 #include <atomic>
 #include <functional>
+#include <cctype>
+#include <tuple>
 
 static GLuint s_white = 0, s_flat = 0, s_mr = 0, s_black = 0;
 static GLuint mk1(uint8_t r, uint8_t g, uint8_t b, uint8_t a, bool srgb) { uint8_t px[4] = {r, g, b, a}; return texFromRGBA(px, 1, 1, srgb, false); }
@@ -50,6 +53,32 @@ static uint64_t fnv64(const uint8_t* p, size_t n, uint64_t h = 14695981039346656
   return h;
 }
 
+bool isModelFile(const std::string& path) { std::string e = fs::ext(path); return e == ".glb" || e == ".gltf" || e == ".vzm" || e == ".nsub"; }
+const char* modelFilePatterns() { return "*.glb *.gltf *.vzm *.nsub"; }
+
+// данные аксессора целиком внутри буфера: cgltf_accessor_read_* границ не проверяет, битый файл читал бы чужую память
+bool gltfAccessorOK(const cgltf_accessor* a) {
+  if (!a) return false;
+  if (a->count == 0) return true;
+  if (a->buffer_view) {
+    const cgltf_buffer_view* v = a->buffer_view;
+    if (!v->data && (!v->buffer || !v->buffer->data || v->offset > v->buffer->size || v->size > v->buffer->size - v->offset)) return false;
+    cgltf_size es = cgltf_calc_size(a->type, a->component_type), st = a->stride ? a->stride : es;
+    if (!es || a->offset > v->size || es > v->size - a->offset) return false;
+    if ((a->count - 1) > (v->size - a->offset - es) / st) return false;
+  }
+  if (a->is_sparse) {
+    const cgltf_accessor_sparse& sp = a->sparse; cgltf_size is = cgltf_component_size(sp.indices_component_type), vs = cgltf_calc_size(a->type, a->component_type);
+    if (!sp.indices_buffer_view || !sp.values_buffer_view || !is || !sp.indices_buffer_view->buffer || !sp.values_buffer_view->buffer) return false;
+    for (auto [bv, off, es] : {std::make_tuple(sp.indices_buffer_view, sp.indices_byte_offset, is), std::make_tuple(sp.values_buffer_view, sp.values_byte_offset, vs)}) {
+      if (!bv->buffer->data || bv->offset > bv->buffer->size || bv->size > bv->buffer->size - bv->offset || off > bv->size || sp.count > (bv->size - off) / es) return false;
+    }
+  }
+  return true;
+}
+// картинка текстуры: основная или из EXT_texture_webp
+static cgltf_image* texImage(const cgltf_texture* t) { return t ? (t->image ? t->image : t->webp_image) : nullptr; }
+
 static cgltf_result qRead(const cgltf_memory_options*, const cgltf_file_options*, const char* path, cgltf_size* size, void** data) {
   std::vector<uint8_t> b; if (!fs::readBytes(path, b)) return cgltf_result_file_not_found;
   void* p = malloc(b.size() ? b.size() : 1); if (!b.empty()) memcpy(p, b.data(), b.size()); *size = b.size(); *data = p; return cgltf_result_success;
@@ -58,6 +87,21 @@ static void qRelease(const cgltf_memory_options*, const cgltf_file_options*, voi
 std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
   auto it = s_cache.find(path); if (it != s_cache.end()) if (auto sp = it->second.lock()) return sp;
   std::vector<uint8_t> bytes; if (!fs::readBytes(path, bytes)) { logf("нет модели %s", path.c_str()); return nullptr; }
+  {   // .vzm → GLB в памяти (картинки остаются в своих форматах — их раскодирует decodeImage ниже, параллельно)
+    bool glbOrGltf = bytes.size() >= 4 && !std::memcmp(bytes.data(), "glTF", 4);
+    for (size_t i = 0; !glbOrGltf && i < bytes.size() && i < 64; i++) { if (bytes[i] == '{') glbOrGltf = true; else if (!isspace(bytes[i]) && bytes[i] != 0xEF && bytes[i] != 0xBB && bytes[i] != 0xBF) break; }
+    if (fs::ext(path) == ".nsub" || (!glbOrGltf && bytes.size() >= 4 && !std::memcmp(bytes.data(), "NSUB", 4))) {   // база + уровни уточнения → сетка
+      double t0 = nowSec(); std::vector<uint8_t> glb; std::string err, info;
+      if (!nsub::toGlb(bytes.data(), bytes.size(), glb, err, -1, &info)) { logf("NSUB: %s — %s", path.c_str(), err.c_str()); return nullptr; }
+      logf("NSUB: %s — %s, %.0f мс", path.c_str(), info.c_str(), (nowSec() - t0) * 1000);
+      bytes.swap(glb);
+    } else if (fs::ext(path) == ".vzm" || (!glbOrGltf && vzm::isVzm(bytes.data(), bytes.size()))) {
+      double t0 = nowSec(); std::vector<uint8_t> glb; std::string err;
+      if (!vzm::toGlb(bytes.data(), bytes.size(), glb, err, false)) { logf("VZM: %s — %s", path.c_str(), err.c_str()); return nullptr; }
+      logf("VZM: %s распакован за %.0f мс (%zu → %zu байт)", path.c_str(), (nowSec() - t0) * 1000, bytes.size(), glb.size());
+      bytes.swap(glb);
+    }
+  }
   cgltf_options opt{}; opt.file.read = qRead; opt.file.release = qRelease; cgltf_data* d = nullptr;
   if (cgltf_parse(&opt, bytes.data(), bytes.size(), &d) != cgltf_result_success) { logf("glTF: ошибка %s", path.c_str()); return nullptr; }
   if (cgltf_load_buffers(&opt, d, path.c_str()) != cgltf_result_success) { logf("glTF: буферы %s", path.c_str()); cgltf_free(d); return nullptr; }
@@ -65,7 +109,7 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
 
   // ---- картинки: какие цветовые, какие данные; декод параллельно ----
   size_t nimg = d->images_count; std::vector<int> srgb(nimg, -1);
-  auto mark = [&](cgltf_texture* t, int s) { if (t && t->image) { size_t i = t->image - d->images; if (srgb[i] < 0) srgb[i] = s; } };
+  auto mark = [&](cgltf_texture* t, int s) { if (cgltf_image* im = texImage(t)) { size_t i = im - d->images; if (srgb[i] < 0) srgb[i] = s; } };
   for (size_t i = 0; i < d->materials_count; i++) {
     cgltf_material& m = d->materials[i];
     mark(m.pbr_metallic_roughness.base_color_texture.texture, 1); mark(m.emissive_texture.texture, 1);
@@ -86,7 +130,8 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
       if (!fs::readBytes(rp, ext[i])) logf("нет текстуры %s", rp.c_str());
       continue;
     }
-    if (!im.buffer_view) continue;
+    if (!im.buffer_view || !im.buffer_view->buffer->data) continue;
+    if (im.buffer_view->offset > im.buffer_view->buffer->size || im.buffer_view->size > im.buffer_view->buffer->size - im.buffer_view->offset || !im.buffer_view->size) continue;
     const uint8_t* p = (const uint8_t*)im.buffer_view->buffer->data + im.buffer_view->offset;
     size_t n = im.buffer_view->size; uint64_t h = fnv64(p, std::min<size_t>(n, 65536)); h = fnv64(p + n - std::min<size_t>(n, 65536), std::min<size_t>(n, 65536), h ^ n);
     key[i] = h * 2 + (srgb[i] == 1 ? 1 : 0);
@@ -98,16 +143,18 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
     for (int k = 0; k < nt; k++) th.emplace_back([&]() {
       for (;;) {
         size_t i = next++; if (i >= nimg) break; cgltf_image& im = d->images[i]; if (gltex[i]) continue;
-        if (!ext[i].empty()) { int c; dec[i].px = stbi_load_from_memory(ext[i].data(), (int)ext[i].size(), &dec[i].w, &dec[i].h, &c, 4); continue; }
-        if (!im.buffer_view) continue;
-        const uint8_t* p = (const uint8_t*)im.buffer_view->buffer->data + im.buffer_view->offset; int c;
-        dec[i].px = stbi_load_from_memory(p, (int)im.buffer_view->size, &dec[i].w, &dec[i].h, &c, 4);
+        // PNG/JPEG/…, WebP, свои форматы .vzm (VZI/VZJ/VZL, поканальные); в памяти — RGBA8
+        if (!ext[i].empty()) { dec[i].px = vzm::decodeImage(ext[i].data(), ext[i].size(), &dec[i].w, &dec[i].h); continue; }
+        if (!im.buffer_view || !im.buffer_view->buffer->data) continue;
+        const cgltf_buffer_view* bv = im.buffer_view; if (bv->offset > bv->buffer->size || bv->size > bv->buffer->size - bv->offset) continue;
+        std::string err; dec[i].px = vzm::decodeImage((const uint8_t*)bv->buffer->data + bv->offset, bv->size, &dec[i].w, &dec[i].h, &err);
+        if (!dec[i].px) logf("картинка %zu в %s не читается: %s", i, path.c_str(), err.c_str());
       }
     });
     for (auto& t : th) t.join();
   }
-  for (size_t i = 0; i < nimg; i++) if (dec[i].px) { gltex[i] = texFromRGBA(dec[i].px, dec[i].w, dec[i].h, srgb[i] == 1); stbi_image_free(dec[i].px); if (key[i]) s_texCache[key[i]] = gltex[i]; }
-  auto tex = [&](cgltf_texture* t, GLuint def) { if (t && t->image) { GLuint g = gltex[t->image - d->images]; if (g) return g; } return def; };
+  for (size_t i = 0; i < nimg; i++) if (dec[i].px) { gltex[i] = texFromRGBA(dec[i].px, dec[i].w, dec[i].h, srgb[i] == 1); free(dec[i].px); if (key[i]) s_texCache[key[i]] = gltex[i]; }
+  auto tex = [&](cgltf_texture* t, GLuint def) { if (cgltf_image* im = texImage(t)) { GLuint g = gltex[im - d->images]; if (g) return g; } return def; };
 
   // ---- материалы ----
   for (size_t i = 0; i < d->materials_count; i++) {
@@ -148,8 +195,10 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
         else if (A.type == cgltf_attribute_type_weights && A.index == 0) aw = A.data;
         else if (A.type == cgltf_attribute_type_color && A.index == 0) ad = A.data;   // цвет вершин
       }
-      if (!ap) continue;
+      if (!ap || !gltfAccessorOK(ap)) { if (ap) logf("%s: примитив пропущен — позиции за пределами буфера", path.c_str()); continue; }
       size_t nv = ap->count; std::vector<Vertex> V(nv); Prim P;
+      for (cgltf_accessor** q : {&an, &at, &aj, &aw, &ad}) if (*q && (!gltfAccessorOK(*q) || (*q)->count < nv)) { logf("%s: испорченный атрибут вершин пропущен", path.c_str()); *q = nullptr; }
+      if (pr.indices && !gltfAccessorOK(pr.indices)) { logf("%s: примитив пропущен — индексы за пределами буфера", path.c_str()); continue; }
       for (size_t v = 0; v < nv; v++) {
         float f[4] = {0, 0, 0, 0}; Vertex& vx = V[v];
         cgltf_accessor_read_float(ap, v, f, 3); vx.px = f[0]; vx.py = f[1]; vx.pz = f[2]; P.box.add({f[0], f[1], f[2]});
@@ -166,6 +215,9 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
       std::vector<uint32_t> I;
       if (pr.indices) { I.resize(pr.indices->count); for (size_t k = 0; k < I.size(); k++) I[k] = (uint32_t)cgltf_accessor_read_index(pr.indices, k); }
       else { I.resize(nv); for (size_t k = 0; k < nv; k++) I[k] = (uint32_t)k; }
+      I.resize(I.size() / 3 * 3);
+      { bool bad = false; for (uint32_t x : I) if (x >= nv) { bad = true; break; }
+        if (bad || I.empty()) { if (bad) logf("%s: примитив пропущен — индекс вершины вне диапазона", path.c_str()); continue; } }
       if (!an) {   // нормали по граням
         for (size_t k = 0; k + 2 < I.size(); k += 3) {
           Vertex &a = V[I[k]], &b = V[I[k + 1]], &c = V[I[k + 2]];
@@ -205,7 +257,7 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
   // ---- скины ----
   for (size_t i = 0; i < d->skins_count; i++) {
     cgltf_skin& s = d->skins[i]; Skin S;
-    for (size_t j = 0; j < s.joints_count; j++) { S.joints.push_back((int)(s.joints[j] - d->nodes)); mat4 m; if (s.inverse_bind_matrices) cgltf_accessor_read_float(s.inverse_bind_matrices, j, m.m, 16); S.ibm.push_back(m); }
+    for (size_t j = 0; j < s.joints_count; j++) { S.joints.push_back((int)(s.joints[j] - d->nodes)); mat4 m; if (s.inverse_bind_matrices && j < s.inverse_bind_matrices->count && gltfAccessorOK(s.inverse_bind_matrices)) cgltf_accessor_read_float(s.inverse_bind_matrices, j, m.m, 16); S.ibm.push_back(m); }
     M->skins.push_back(S);
   }
   // ---- анимации ----
@@ -217,7 +269,9 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
       if (path < 0) continue;
       Channel C; C.node = (int)(ch.target_node - d->nodes); C.path = path;
       C.interp = ch.sampler->interpolation == cgltf_interpolation_type_step ? 1 : ch.sampler->interpolation == cgltf_interpolation_type_cubic_spline ? 2 : 0;
-      cgltf_accessor* in = ch.sampler->input; cgltf_accessor* out = ch.sampler->output; C.t.resize(in->count);
+      cgltf_accessor* in = ch.sampler->input; cgltf_accessor* out = ch.sampler->output;
+      if (!gltfAccessorOK(in) || !gltfAccessorOK(out) || !in->count || out->count < in->count * (C.interp == 2 ? 3 : 1)) { logf("%s: испорченный канал анимации пропущен", M->name.c_str()); continue; }
+      C.t.resize(in->count);
       for (size_t k = 0; k < in->count; k++) cgltf_accessor_read_float(in, k, &C.t[k], 1);
       int n = path == 1 ? 4 : 3; C.v.resize(out->count * n);
       for (size_t k = 0; k < out->count; k++) cgltf_accessor_read_float(out, k, &C.v[k * n], n);

@@ -207,7 +207,7 @@ static void dropTarget(Node* root) {
     if (h) pt = ro + rd * t; else if (rd.y < -1e-3f) pt = ro + rd * (-ro.y / rd.y); else pt = ro + rd * 5.f;
     auto place = [&](Node* n) { if (!n || !n->spatial()) return; mat4 G = n->global(); G.m[12] = pt.x; G.m[13] = pt.y; G.m[14] = pt.z; n->setGlobal(G); };
     if (e == ".tscn") { Node* n = instanceScene(f, root); place(n); }
-    else if (e == ".glb" || e == ".gltf") { Node* n = addNode("MeshInstance3D", root); if (n) { std::string nm = fs::stem(f); if (n->parent) { n->name = ""; n->parent->uniqueName(nm); } n->name = nm;
+    else if (isModelFile(f)) { Node* n = addNode("MeshInstance3D", root); if (n) { std::string nm = fs::stem(f); if (n->parent) { n->name = ""; n->parent->uniqueName(nm); } n->name = nm;
         n->set("mesh", Var::Int(9)); n->set("mesh_file", Var::Str(f)); place(n); } }
     else if ((e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".tga" || e == ".bmp") && hit) { Node* m = hit; if (m->type == "MeshInstance3D" && !m->fromInstance) { m->set("albedo_texture", Var::Str(f)); select(m); changed("Назначена текстура"); } }
     else if (e == ".lua" && hit) { Node* m = pickRoot(hit); m->script = f; select(m); changed("Прикреплён скрипт"); }

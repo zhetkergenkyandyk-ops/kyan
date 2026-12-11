@@ -176,7 +176,7 @@ void toolbarRow() {
     if (tbButton("tinst", "Instance", "Добавить экземпляр сцены", false, has)) ImGui::OpenPopup("tb_inst");
     { std::string o; if (quickPick("tb_inst", ".tscn", o)) instanceScene(o, selected()); }
     if (tbButton("tscr", "ScriptCreate", "Прикрепить скрипт к выделенному объекту", false, selected() != nullptr)) attachScriptDialog(selected());
-    if (tbButton("timp", "Load", "Импортировать модели и текстуры…")) { auto r = pickExternalFile("Импорт в проект", "*.glb *.gltf *.png *.jpg *.jpeg *.tga *.bmp *.wav *.mp3 *.flac *.lua *.tscn"); if (!r.empty()) importExternal({r}, S.fsDir); }
+    if (tbButton("timp", "Load", "Импортировать модели и текстуры…")) { auto r = pickExternalFile("Импорт в проект", "*.glb *.gltf *.vzm *.nsub *.png *.jpg *.jpeg *.tga *.bmp *.webp *.wav *.mp3 *.flac *.lua *.tscn"); if (!r.empty()) importExternal({r}, S.fsDir); }
     tbSep();
     // переключатели вида
     const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Освещение", "AO", "Непрямой свет", "Виртуальные тени", "Кластеры"};
@@ -315,7 +315,7 @@ void statusBar() {
 static std::string s_adir = "res://"; static float s_tile = 84; static int s_atype = 0; static char s_afilter[96] = "";
 static int fileKind(const std::string& f) {   // 1 сцены, 2 скрипты, 3 модели, 4 текстуры, 5 аудио, 6 прочее
   std::string e = fs::ext(f);
-  if (e == ".tscn") return 1; if (e == ".lua") return 2; if (e == ".glb" || e == ".gltf" || e == ".obj") return 3;
+  if (e == ".tscn") return 1; if (e == ".lua") return 2; if (isModelFile(e) || e == ".obj") return 3;
   if (e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".tga" || e == ".bmp" || e == ".hdr") return 4;
   if (e == ".wav" || e == ".ogg" || e == ".mp3") return 5; return 6;
 }

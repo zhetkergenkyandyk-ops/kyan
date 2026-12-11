@@ -233,7 +233,7 @@ static void walk(const std::string& d, ProjInfo& pi, int depth) {
     pi.files++; pi.bytes += e.size; std::string x = fs::ext(e.name);
     if (x == ".tscn") pi.scenes++; else if (x == ".lua") pi.scripts++;
     else if (x == ".png" || x == ".jpg" || x == ".jpeg" || x == ".tga" || x == ".bmp" || x == ".hdr") pi.images++;
-    else if (x == ".glb" || x == ".gltf" || x == ".obj" || x == ".fbx") pi.models++;
+    else if (isModelFile(x) || x == ".obj" || x == ".fbx") pi.models++;
     else if (x == ".wav" || x == ".mp3" || x == ".ogg" || x == ".flac") pi.sounds++;
     int64_t m = fs::mtimeUnix(p); if (m > pi.mtime) pi.mtime = m;
   }

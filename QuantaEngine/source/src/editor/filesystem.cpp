@@ -54,7 +54,7 @@ void openResFile(const std::string& f) {
   std::string e = fs::ext(f);
   if (e == ".tscn") openScene(f);
   else if (e == ".lua" || e == ".txt" || e == ".md" || e == ".json" || e == ".cfg") openScript(f);
-  else if (e == ".glb" || e == ".gltf") { if (Node* r = root()) { Node* n = addNode("MeshInstance3D", r); n->name = fs::stem(f); n->set("mesh", Var::Int(9)); n->set("mesh_file", Var::Str(f)); } else notice("Откройте или создайте сцену, затем перетащите модель во вьюпорт."); }
+  else if (isModelFile(f)) { if (Node* r = root()) { Node* n = addNode("MeshInstance3D", r); n->name = fs::stem(f); n->set("mesh", Var::Int(9)); n->set("mesh_file", Var::Str(f)); } else notice("Откройте или создайте сцену, затем перетащите модель во вьюпорт."); }
   else if (e == ".quanta") S.winSettings = true;
   else if (e == ".wav" || e == ".mp3" || e == ".flac") { if (audio::previewing()) audio::stopPreview(); else if (audio::preview(f)) showToast("Звук: " + f + " (повторный двойной щелчок — стоп)"); }
 }
@@ -72,7 +72,7 @@ void resFileMenu(const std::string& f, bool dir) {
       if (ImGui::MenuItem("Сцену…")) openName(1, f);
       if (ImGui::MenuItem("Скрипт…")) openName(2, f);
       ImGui::EndMenu(); }
-    if (ImGui::MenuItem("Импортировать файлы сюда…")) { auto r = pfd::open_file("Импорт в проект", fs::home(), {"Модели, текстуры, скрипты", "*.glb *.gltf *.png *.jpg *.jpeg *.tga *.bmp *.lua *.tscn", "Все файлы", "*"}, pfd::opt::multiselect).result();
+    if (ImGui::MenuItem("Импортировать файлы сюда…")) { auto r = pfd::open_file("Импорт в проект", fs::home(), {"Модели, текстуры, скрипты", "*.glb *.gltf *.vzm *.nsub *.png *.jpg *.jpeg *.tga *.bmp *.webp *.lua *.tscn", "Все файлы", "*"}, pfd::opt::multiselect).result();
       if (!r.empty()) importExternal(r, f); }
   }
   ImGui::Separator();

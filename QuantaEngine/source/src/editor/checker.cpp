@@ -30,7 +30,7 @@ std::vector<Issue> checkScene(Node* r) {
     if (t == "MeshInstance3D") {
       vec4 e = n->c("emission"); if ((e.x + e.y + e.z) > 0 && n->f("emission_energy") > 0) emissive++;
       if (n->i("transparency") == 2) blend++;
-      if (n->i("mesh") == 9 && n->s("mesh_file").empty()) add(1, n, "Модель не выбрана: объект невидим", "Укажите «Файл модели» (.glb / .gltf)");
+      if (n->i("mesh") == 9 && n->s("mesh_file").empty()) add(1, n, "Модель не выбрана: объект невидим", "Укажите «Файл модели» (.glb / .gltf / .vzm / .nsub)");
       if (n->i("mesh") == 10) {   // скала: кластерная геометрия
         int dt = n->i("rock_detail"); vec3 sz = n->v3("size"); char k[160];
         snprintf(k, sizeof k, "%.3f %.3f %.3f %d %d %.3f", sz.x, sz.y, sz.z, dt, n->i("rock_seed"), n->f("rock_roughness")); rockKinds.insert(k);

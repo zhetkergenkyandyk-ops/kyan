@@ -40,8 +40,16 @@ struct Model {
   int findNode(const std::string& n) const { auto it = nodeByName.find(n); return it == nodeByName.end() ? -1 : it->second; }
   int findAnim(const std::string& n) const { for (size_t i = 0; i < anims.size(); i++) if (anims[i].name == n) return (int)i; return -1; }
 };
-// загрузка (кэш по пути); keepCPU — сохранить вершины для коллизий
+// загрузка (кэш по пути); keepCPU — сохранить вершины для коллизий.
+// Форматы: .glb/.gltf, .vzm (Volnorez, распаковка в C++), .nsub (поверхность с уровнями подразбиения).
 std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU = false);
+// файл модели, которую понимает loadModel (по расширению)
+bool isModelFile(const std::string& path);
+// расширения моделей для диалогов выбора файла ("*.glb *.gltf *.vzm *.nsub")
+const char* modelFilePatterns();
+// данные аксессора glTF целиком внутри буфера (cgltf_accessor_read_* границ не проверяет)
+struct cgltf_accessor;
+bool gltfAccessorOK(const cgltf_accessor* a);
 void sampleChannel(const Channel& c, float t, float* out);
 // единичные текстуры по умолчанию
 GLuint whiteTex(); GLuint flatNormalTex(); GLuint defaultMRTex(); GLuint blackTex();

@@ -226,7 +226,7 @@ const char* classTitle(const std::string& type) { const ClassDef* c = classdb::g
 const char* fileIcon(const std::string& p) {
   std::string e = fs::ext(p);
   if (e == ".tscn" || e == ".scn") return "PackedScene"; if (e == ".lua") return "Script"; if (e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".tga" || e == ".bmp") return "ImageTexture";
-  if (e == ".glb" || e == ".gltf") return "Mesh"; if (e == ".wav" || e == ".mp3" || e == ".flac" || e == ".ogg") return "AudioStreamPlayer"; if (e == ".quanta") return "Tools"; if (e == ".txt" || e == ".md" || e == ".json" || e == ".cfg") return "TextFile";
+  if (isModelFile(e)) return "Mesh"; if (e == ".wav" || e == ".mp3" || e == ".flac" || e == ".ogg") return "AudioStreamPlayer"; if (e == ".quanta") return "Tools"; if (e == ".txt" || e == ".md" || e == ".json" || e == ".cfg") return "TextFile";
   return "File";
 }
 bool toolButton(const char* id, const char* icon, const char* tip, bool active) { return ui::iconButton(id, icon, tip, active); }
@@ -646,7 +646,7 @@ static void mainMenu() {
       if (ImGui::MenuItem("Настройки проекта…")) S.winSettings = true;
       if (ImGui::MenuItem("Экспорт…")) S.winExport = true;
       ImGui::Separator();
-      if (ImGui::MenuItem("Импортировать файлы…")) { auto r = pfd::open_file("Импорт в проект", fs::home(), {"Модели и текстуры", "*.glb *.gltf *.png *.jpg *.jpeg *.tga *.bmp *.wav *.mp3 *.flac *.lua *.tscn", "Все файлы", "*"}, pfd::opt::multiselect).result(); if (!r.empty()) importExternal(r, S.fsDir); }
+      if (ImGui::MenuItem("Импортировать файлы…")) { auto r = pfd::open_file("Импорт в проект", fs::home(), {"Модели и текстуры", "*.glb *.gltf *.vzm *.nsub *.png *.jpg *.jpeg *.tga *.bmp *.webp *.wav *.mp3 *.flac *.lua *.tscn", "Все файлы", "*"}, pfd::opt::multiselect).result(); if (!r.empty()) importExternal(r, S.fsDir); }
       if (ImGui::MenuItem("Открыть папку проекта")) openFolderExternally(S.projDir);
       ImGui::Separator();
       if (ImGui::MenuItem("Выйти в список проектов")) { if (std::any_of(S.tabs.begin(), S.tabs.end(), [](auto& x) { return x->dirty() && x->root; }) || scriptsDirty())
