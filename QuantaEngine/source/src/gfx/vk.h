@@ -44,6 +44,7 @@ extern VkPhysicalDeviceProperties props;
 extern bool rtSupported;           // аппаратные лучи: ускоряющие структуры + ray query
 extern bool fragStores;            // запись в storage-картинки из фрагментного шейдера (вокселизация)
 extern bool multiDraw;             // много косвенных вызовов одной командой и firstInstance в них (кластерная геометрия)
+extern bool indepBlend;            // разное смешивание у целей одного прохода (прозрачные + номера объектов)
 extern std::string deviceName;
 
 struct Buffer { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize off = 0, size = 0; uint8_t* map = nullptr; VkDeviceAddress addr = 0; VkDeviceMemory own = VK_NULL_HANDLE;

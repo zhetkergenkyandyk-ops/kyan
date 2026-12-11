@@ -10,7 +10,7 @@
 
 namespace rnd {
 static const VkFormat F_ALB = VK_FORMAT_R8G8B8A8_SRGB, F_NRM = VK_FORMAT_R16G16B16A16_SFLOAT, F_VEL = VK_FORMAT_R16G16_SFLOAT, F_EM = VK_FORMAT_R16G16B16A16_SFLOAT,
-  F_D = VK_FORMAT_D32_SFLOAT, F_HDR = VK_FORMAT_R16G16B16A16_SFLOAT, F_AO = VK_FORMAT_R16G16_SFLOAT, F_OUT = VK_FORMAT_R8G8B8A8_UNORM;
+  F_D = VK_FORMAT_D32_SFLOAT, F_HDR = VK_FORMAT_R16G16B16A16_SFLOAT, F_AO = VK_FORMAT_R16G16_SFLOAT, F_OUT = VK_FORMAT_R8G8B8A8_UNORM, F_PICK = VK_FORMAT_R32G32_UINT;
 static const VkImageUsageFlags U_RT = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 
 struct FrameUBO {
@@ -49,9 +49,14 @@ struct View {
   std::vector<VsmPage> vsmPh; std::vector<int> vsmSlot; uint64_t vsmG = 0; float vsmZN = 0, vsmZF = 0, vsmBias = 0; uint32_t vsmTick = 0;
   // кластерная геометрия: команды рисования (два прохода) и счётчики видимых (читаются через FRAMES кадров)
   gpu::Buffer cluCmd[gpu::FRAMES], cluStat[gpu::FRAMES]; bool cluStatOK[gpu::FRAMES] = {};
+  // выбор мышью (вьюпорт редактора): номер рисунка + глубина в каждом пикселе; запрошенная область → буфер процессора (читается через FRAMES кадров)
+  bool pick = false; gpu::Image pickImg; gpu::Buffer pickBuf[gpu::FRAMES]; PickResult pickRes;
+  struct PickMeta { int x = 0, y = 0, w = 0, h = 0, rw = 0, rh = 0; mat4 invVP; uint32_t tag = 0; bool valid = false; } pickMeta[gpu::FRAMES];
+  bool pickWant = false; float pu0 = 0, pv0 = 0, pu1 = 0, pv1 = 0; uint32_t pickTag = 0;
 };
 
 static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ, pVoxel, pVxClear, pVxInject, pVxMip, pVxGI, pVsmMark, pCluCull;
+static VkPipeline pMeshPick = VK_NULL_HANDLE, pMeshDSPick = VK_NULL_HANDLE, pFwdPick = VK_NULL_HANDLE, pFwdDSPick = VK_NULL_HANDLE, pOutline = VK_NULL_HANDLE; static bool s_pickPipes = false;   // только для вьюпорта редактора (создаются при первом выборе)
 static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano, vsmDummy;
 static const int PSRES = 512, PSLOTS = 4;   // атлас теней ламп: 4 места по 6 граней
 static std::vector<VkImageView> envFaceViews;   // [mip*6 + face]
@@ -107,6 +112,44 @@ void init() {
   s_inited = true;
 }
 void shutdown() {}
+// конвейеры выбора мышью: те же, что G-буфер и прозрачные, плюс цель с номерами рисунков; обводка — поверх итоговой картинки
+static void pickPipes() {
+  s_pickPipes = true;
+  gpu::PipeDesc d; d.vs = "mesh.vert"; d.fs = "mesh_pick.frag"; d.colors = {F_ALB, F_NRM, F_VEL, F_EM, F_PICK}; d.depth = F_D; d.depthTest = d.depthWrite = true; d.cmp = VK_COMPARE_OP_GREATER;
+  d.cull = VK_CULL_MODE_BACK_BIT; d.front = VK_FRONT_FACE_COUNTER_CLOCKWISE; d.vl = gpu::VL_MODEL; pMeshPick = gpu::graphics(d); d.cull = VK_CULL_MODE_NONE; pMeshDSPick = gpu::graphics(d);
+  if (gpu::indepBlend) {   // прозрачные: цвет смешивается, номер — нет
+    gpu::PipeDesc f; f.vs = "mesh.vert"; f.fs = "mesh_fwd_pick.frag"; f.colors = {F_HDR, F_PICK}; f.depth = F_D; f.depthTest = true; f.depthWrite = false; f.cmp = VK_COMPARE_OP_GREATER;
+    f.cull = VK_CULL_MODE_BACK_BIT; f.front = VK_FRONT_FACE_COUNTER_CLOCKWISE; f.vl = gpu::VL_MODEL; f.blend = gpu::B_PREMUL; pFwdPick = gpu::graphics(f); f.cull = VK_CULL_MODE_NONE; pFwdDSPick = gpu::graphics(f); }
+  pOutline = fsPipe("outline.frag", F_OUT, gpu::B_ALPHA);
+  if (!pMeshPick || !pMeshDSPick) { pMeshPick = pMeshDSPick = VK_NULL_HANDLE; logf("Выбор мышью: буфер номеров недоступен — выбор лучом на процессоре"); }
+}
+void setPicking(View* v, bool on) {
+  if (!v || v->pick == on) return; v->pick = on;
+  if (!on) { gpu::destroy(v->pickImg); for (auto& b : v->pickBuf) gpu::destroy(b); for (auto& m : v->pickMeta) m.valid = false; v->pickRes = PickResult(); }
+}
+void pickRequest(View* v, float u0, float v0, float u1, float v1, uint32_t tag) {
+  if (!v || !v->pick) return;
+  v->pickWant = true; v->pu0 = std::min(u0, u1); v->pv0 = std::min(v0, v1); v->pu1 = std::max(u0, u1); v->pv1 = std::max(v0, v1); v->pickTag = tag;
+}
+const PickResult& pickResult(View* v) { static PickResult none; return v ? v->pickRes : none; }
+bool PickResult::covers(float u, float v) const {
+  if (!valid || rw <= 0 || rh <= 0) return false;
+  int px = (int)std::floor(u * rw), py = (int)std::floor(v * rh); return px >= x && py >= y && px < x + w && py < y + h;
+}
+bool PickResult::at(float u, float v, uint32_t& draw, float& depth) const {
+  if (!valid || rw <= 0 || rh <= 0) return false;
+  int px = (int)std::floor(u * rw), py = (int)std::floor(v * rh);
+  if (px < x || py < y || px >= x + w || py >= y + h) return false;
+  size_t k = ((size_t)(py - y) * w + (px - x)) * 2; if (k + 1 >= this->px.size()) return false;
+  uint32_t id = this->px[k]; if (!id) return false;
+  draw = id - 1; std::memcpy(&depth, &this->px[k + 1], 4); return true;
+}
+bool PickResult::worldAt(float u, float v, vec3& p) const {
+  uint32_t d; float z; if (!at(u, v, d, z) || z <= 0) return false;
+  float nx = (std::floor(u * rw) + .5f) / rw * 2.f - 1.f, ny = (std::floor(v * rh) + .5f) / rh * 2.f - 1.f;
+  vec4 q = invVP * vec4(nx, ny, z, 1.f); if (std::fabs(q.w) < 1e-12f) return false;
+  p = vec3(q.x, q.y, q.z) / q.w; return true;
+}
 
 static void allocView(View* v) {
   int ow = v->w, oh = v->h;
@@ -142,6 +185,7 @@ void freeView(View* v) {
   for (auto& b : v->cluCmd) gpu::destroy(b); for (auto& b : v->cluStat) gpu::destroy(b);
   for (gpu::Image* im : {&v->vxAlb, &v->vxNrm, &v->vxEm, &v->vxRad, &v->vxSh, &v->vsmAtlas, &v->vsmStage, &v->vsmDyn}) gpu::destroy(*im);
   gpu::destroy(v->vsmReq); for (auto& b : v->vsmHost) gpu::destroy(b);
+  gpu::destroy(v->pickImg); for (auto& b : v->pickBuf) gpu::destroy(b);
   if (v->outTex) gpu::freeTex(v->outTex); delete v;
 }
 void resize(View* v, int w, int h) {
@@ -306,6 +350,16 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   if (s_casRes != shadowRes) { for (auto& sg : s_casSig) sg = 0; s_casRes = shadowRes; }
   int W = v->rw, H = v->rh; float aspect = (float)W / H;   // всё до TAA — во внутреннем разрешении
   gpu::bindFrameSlot(c, slot);
+  if (v->pick) {   // выбор мышью: цель номеров во внутреннем разрешении; область, скопированная FRAMES кадров назад, уже готова
+    if (!s_pickPipes) pickPipes();
+    if (!v->pickImg.img || (int)v->pickImg.w != W || (int)v->pickImg.h != H) { gpu::destroy(v->pickImg); v->pickImg = gpu::image(W, H, F_PICK, U_RT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
+    int fi = gpu::frame(); auto& pm = v->pickMeta[fi];
+    if (pm.valid && v->pickBuf[fi].map) {
+      PickResult& r = v->pickRes; r.valid = true; r.tag = pm.tag; r.x = pm.x; r.y = pm.y; r.w = pm.w; r.h = pm.h; r.rw = pm.rw; r.rh = pm.rh; r.invVP = pm.invVP;
+      const uint32_t* src = (const uint32_t*)v->pickBuf[fi].map; r.px.assign(src, src + (size_t)pm.w * pm.h * 2);
+    }
+    pm.valid = false;
+  }
   Sun sun = sunQ; sun.dir = normalize(sun.dir);
   // ---- матрицы ----
   mat4 proj = projection(cam, aspect);
@@ -709,7 +763,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   static std::vector<CluCand> cluC; static std::vector<CluReg> cluR; static std::vector<uint32_t> cluIds; static std::vector<clu::Hit> cluHits;
   cluC.clear(); cluR.clear(); cluIds.clear();
   gpu::Slice cluS{}; gpu::Desc cluIdD; cluIdD.binding = 25; bool cluGPU = false; const int fiC = gpu::frame();
-  VkPipeline gp[2] = {pMesh, pMeshDS}; PCMesh gpc{mat4(), vec4(0, 0, 0, 0)};
+  const bool pk = v->pick && pMeshPick && v->pickImg.img;   // вьюпорт редактора: ещё цель с номерами рисунков
+  VkPipeline gp[2] = {pk ? pMeshPick : pMesh, pk ? pMeshDSPick : pMeshDS}; PCMesh gpc{mat4(), vec4(0, 0, 0, 0)};
   auto drawClu = [&](int pass) {   // команды прохода pass (их записала видеокарта); без неё — все выбранные кластеры напрямую
     gpu::Desc ds[3] = {instD, cluIdD, s_boneD}; uint32_t lim = std::max<uint32_t>(gpu::props.limits.maxDrawIndirectCount, 1u);
     for (const CluReg& R : cluR) {
@@ -780,7 +835,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     }
     VkClearValue z{}; gpu::Att a0{&v->alb, -1, true, z}, a1{&v->nrm, -1, true, z}, a2{&v->vel, -1, true, z}, a3{&v->em, -1, true, z};
     gpu::Att da{&v->depth, -1, true}; da.cv.depthStencil = {0.f, 0};
-    gpu::beginPass(c, {a0, a1, a2, a3}, &da, W, H);
+    if (pk) { gpu::Att ap{&v->pickImg, -1, true, z}; gpu::beginPass(c, {a0, a1, a2, a3, ap}, &da, W, H); }
+    else gpu::beginPass(c, {a0, a1, a2, a3}, &da, W, H);
     s_stats.draws = drawItems(c, items, gp, instD, gpc);
     if (!cluC.empty()) drawClu(0);
     gpu::endPass(c);
@@ -799,7 +855,9 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
         b.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT; b.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;   // счётчики читаются процессором через FRAMES кадров
         VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO}; di.memoryBarrierCount = 1; di.pMemoryBarriers = &b; vkCmdPipelineBarrier2(c, &di); }
       gpu::Att b0{&v->alb, -1, false}, b1{&v->nrm, -1, false}, b2{&v->vel, -1, false}, b3{&v->em, -1, false}, bd{&v->depth, -1, false};
-      gpu::beginPass(c, {b0, b1, b2, b3}, &bd, W, H); drawClu(1); gpu::endPass(c);
+      if (pk) { gpu::Att bp{&v->pickImg, -1, false}; gpu::beginPass(c, {b0, b1, b2, b3, bp}, &bd, W, H); }
+      else gpu::beginPass(c, {b0, b1, b2, b3}, &bd, W, H);
+      drawClu(1); gpu::endPass(c);
       fsPass(c, hz, pHiZ, {T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &hp, sizeof(hp));   // глубина — уже с дорисованным
     }
     if (s_occlusion) {
@@ -1041,11 +1099,13 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       gpu::Desc rd; rd.binding = 25; rd.buf = rs.buf; rd.off = rs.off; rd.range = fwd.size() * 4;
       gpu::Desc fds[] = {T(0, v->fwdCopy), T(8, shadowMap, gpu::S_SHADOW), T(9, shadowMap, gpu::S_NEAREST_CLAMP), T(10, envCube), T(16, *volImg), instD, rd, ld, cd, s_boneD};
       for (auto& d : fds) if (d.binding < 20 && d.im) gpu::transition(c, *d.im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-      gpu::Att a{&v->hdr, -1, false}; gpu::Att da{&v->depth, -1, false}; gpu::beginPass(c, {a}, &da, W, H);
+      const bool fpk = pk && pFwdPick;   // прозрачные тоже выбираются мышью (номер — во вторую цель)
+      gpu::Att a{&v->hdr, -1, false}; gpu::Att da{&v->depth, -1, false};
+      if (fpk) { gpu::Att ap{&v->pickImg, -1, false}; gpu::beginPass(c, {a, ap}, &da, W, H); } else gpu::beginPass(c, {a}, &da, W, H);
       int cur = -1; PCMesh pc{mat4(), vec4(0, 0, 0, 0)};
       for (size_t k = 0; k < fwd.size(); k++) {
         const Draw& d = draws[fwd[k].draw]; int pi = d.mat.doubleSided ? 1 : 0; const MeshRef& mr = meshAt(fwd[k].draw, d, lodOf[fwd[k].draw], tmp);
-        if (pi != cur) { gpu::bindPipe(c, pi ? pFwdDS : pFwd); gpu::bind(c, fds, 10); gpu::push(c, &pc, sizeof(pc)); cur = pi; }
+        if (pi != cur) { gpu::bindPipe(c, fpk ? (pi ? pFwdDSPick : pFwdPick) : (pi ? pFwdDS : pFwd)); gpu::bind(c, fds, 10); gpu::push(c, &pc, sizeof(pc)); cur = pi; }
         vkCmdBindVertexBuffers(c, 0, 1, &mr.buf, &mr.vOff); vkCmdBindIndexBuffer(c, mr.buf, mr.iOff, VK_INDEX_TYPE_UINT32);
         vkCmdDrawIndexed(c, mr.count, 1, 0, 0, (uint32_t)k); s_stats.tris += mr.count / 3;
       }
@@ -1054,6 +1114,22 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     }
   }
   gpu::gpuMark(c, "освещение");
+  // ---- выбор мышью: запрошенная область буфера номеров → память процессора (прочитается через FRAMES кадров) ----
+  if (pk && v->pickWant) {
+    int fi = gpu::frame();
+    int x0 = std::min(std::max((int)std::floor(v->pu0 * W), 0), W - 1), y0 = std::min(std::max((int)std::floor(v->pv0 * H), 0), H - 1);
+    int x1 = std::min(std::max((int)std::ceil(v->pu1 * W), x0 + 1), W), y1 = std::min(std::max((int)std::ceil(v->pv1 * H), y0 + 1), H);
+    int pw = x1 - x0, ph = y1 - y0; VkDeviceSize need = (VkDeviceSize)pw * ph * 8;
+    if (v->pickBuf[fi].size < need) { gpu::destroy(v->pickBuf[fi]); v->pickBuf[fi] = gpu::buffer(std::max<VkDeviceSize>(need, 64 * 1024), VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, true); }
+    gpu::transition(c, v->pickImg, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    VkBufferImageCopy bc{}; bc.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}; bc.imageOffset = {x0, y0, 0}; bc.imageExtent = {(uint32_t)pw, (uint32_t)ph, 1};
+    vkCmdCopyImageToBuffer(c, v->pickImg.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, v->pickBuf[fi].buf, 1, &bc);
+    { VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2}; b.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT; b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+      b.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT; b.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
+      VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO}; di.memoryBarrierCount = 1; di.pMemoryBarriers = &b; vkCmdPipelineBarrier2(c, &di); }
+    auto& pm = v->pickMeta[fi]; pm.x = x0; pm.y = y0; pm.w = pw; pm.h = ph; pm.rw = W; pm.rh = H; pm.invVP = F.invViewProj; pm.tag = v->pickTag; pm.valid = true;
+    v->pickWant = false;
+  }
   // ---- TAA ----
   { struct { int reset; float pad; vec2 out; } pc{v->reset ? 1 : 0, 0, {(float)v->w, (float)v->h}};
     fsPass(c, curTAA, pTAA, {T(0, v->hdr), T(1, prevTAA), T(2, v->vel, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &pc, sizeof(pc)); }
@@ -1099,6 +1175,16 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   if (ov.grid) {
     struct { float plane; int axis; float step0, opacity; } pc{0, 0, 1, 1};
     fsPass(c, v->out, pGrid, {T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &pc, sizeof(pc));
+  }
+  // ---- обводка выделенного и наведённого (редактор) ----
+  if (pk && pOutline && nd) {
+    bool any = false; for (size_t i = 0; i < nd && !any; i++) any = draws[i].outline != 0;
+    if (any) {
+      gpu::Slice ss = gpu::scratch(nd * 4, 256); uint32_t* sp = (uint32_t*)ss.ptr; for (size_t i = 0; i < nd; i++) sp[i] = draws[i].outline;
+      gpu::Desc sd; sd.binding = 26; sd.buf = ss.buf; sd.off = ss.off; sd.range = nd * 4;
+      struct { vec4 cs, ch; vec2 texel; int count, pad; } opc{{1.f, .57f, .12f, 1.f}, {.82f, .9f, 1.f, .8f}, {1.f / v->w, 1.f / v->h}, (int)nd, 0};
+      fsPass(c, v->out, pOutline, {T(0, v->pickImg, gpu::S_NEAREST_CLAMP), sd}, &opc, sizeof(opc));
+    }
   }
   gpu::gpuMark(c, "финал");
   gpu::transition(c, v->out, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);

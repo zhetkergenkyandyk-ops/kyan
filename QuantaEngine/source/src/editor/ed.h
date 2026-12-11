@@ -63,7 +63,7 @@ struct State {
   float flySpeed = 4; world::Preview pv;
   // оболочка: панели и инструменты
   // по умолчанию открыто только нужное каждый день; остальное — «Вид → Панели» или кнопка «Панели» слева
-  bool pAssets = false, pProfiler = false, pConsole = false, pRender = false, pSearch = false, pTodo = false, pStats = false, pCheck = false;
+  bool pAssets = false, pProfiler = false, pConsole = false, pRender = false, pSearch = false, pTodo = false, pStats = false, pCheck = false, pParts = true;
   bool pNode = true, pHistory = false, pDebugger = false;  // «События», «История», «Отладчик» (открывается сам при ошибке в игре)
   bool winPalette = false, zen = false; int toastN = 0; std::string toast; double toastT = -10;
   std::vector<float> frameHist; std::vector<std::string> consoleHist; struct CLine { int kind; std::string text; }; std::vector<CLine> console;
@@ -152,7 +152,9 @@ void openInspectorFor(Node* n);
 // предпросмотр окна игры (рамка в 2D)
 vec2 gameSize();
 // быстрое создание (create.cpp)
-struct QuickItem { const char* id; const char* icon; const char* title; const char* group; };
+struct QuickItem { const char* id; const char* icon; const char* title; const char* group; const char* desc = ""; const char* tags = ""; };   // tags — слова для поиска
+void partsPanel();                                         // панель «Части»: плитки с поиском, щелчок — создать, перетаскивание во вьюпорт — поставить
+bool fuzzyMatch(const std::string& hay, const std::string& q);   // все слова запроса есть в строке (без учёта регистра, кириллица тоже)
 const std::vector<QuickItem>& quickItems();
 Node* ensureRoot3D();                                      // корень 3D-сцены (создаётся, если сцена пуста)
 Node* quickCreate(const std::string& id, const vec3* at = nullptr, bool surface = true);   // at — точка в мире (иначе перед камерой)

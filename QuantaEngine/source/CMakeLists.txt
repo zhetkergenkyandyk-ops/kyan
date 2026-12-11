@@ -29,7 +29,9 @@ target_link_libraries(quanta PRIVATE quanta_tp)
 # шейдеры GLSL → SPIR-V → src/gfx/gen_spv.inc (встроены в exe)
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
-  add_custom_target(shaders ALL COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/shaders.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} COMMENT "SPIR-V")
+  # BYPRODUCTS — чтобы ninja знал, что gen_spv.inc меняется, и пересобирал зависящий от него файл в том же запуске
+  add_custom_target(shaders ALL COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/shaders.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    BYPRODUCTS ${CMAKE_SOURCE_DIR}/src/gfx/gen_spv.inc COMMENT "SPIR-V")
   add_dependencies(quanta shaders)
 endif()
 if(WIN32)

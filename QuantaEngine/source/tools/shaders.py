@@ -8,6 +8,7 @@ TMP = os.path.join(ROOT, 'build_spv'); os.makedirs(TMP, exist_ok=True)
 V = [  # (имя, файл, определения)
   ('fs.vert', 'fs.vert', []),
   ('mesh.vert', 'mesh.vert', []), ('mesh.frag', 'mesh.frag', []), ('mesh_sh.vert', 'mesh.vert', ['SHADOW']), ('mesh_sh.frag', 'mesh.frag', ['SHADOW']), ('mesh_fwd.frag', 'mesh.frag', ['FORWARD']), ('copy_depth.frag', 'copy.frag', []), ('hiz.frag', 'hiz.frag', []),
+  ('mesh_pick.frag', 'mesh.frag', ['PICK']), ('mesh_fwd_pick.frag', 'mesh.frag', ['FORWARD', 'PICK']), ('outline.frag', 'outline.frag', []),
   ('light.frag', 'light.frag', []),
   ('lut_t.frag', 'skylut.frag', ['TRANSMITTANCE']), ('lut_m.frag', 'skylut.frag', ['MULTISCAT']), ('lut_s.frag', 'skylut.frag', ['SKYVIEW']),
   ('skycube.frag', 'skycube.frag', []), ('prefilter.frag', 'prefilter.frag', []),

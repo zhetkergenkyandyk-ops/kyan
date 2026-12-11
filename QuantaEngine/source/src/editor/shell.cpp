@@ -38,6 +38,7 @@ static bool fuzzy(const std::string& hay, const std::string& q) {   // все с
   std::string h = low(hay); std::stringstream ss(low(q)); std::string w;
   while (ss >> w) if (h.find(w) == std::string::npos) return false; return true;
 }
+bool fuzzyMatch(const std::string& hay, const std::string& q) { return fuzzy(hay, q); }
 static float textW(const char* t, float size) { return ui::fontMain->CalcTextSizeA(size, FLT_MAX, 0, t).x; }
 static int nodeCount(Node* r) { int n = 0; if (r) r->walk([&](Node*) { n++; }); return n; }
 
@@ -48,7 +49,8 @@ static std::vector<PanelDef>& panels() {
     {"Ассеты", "###assets", &S.pAssets, "FileThumbnail", "Ассеты"}, {"Профайлер", "###prof", &S.pProfiler, "Ruler", "Профиль"},
     {"Консоль", "###console", &S.pConsole, "Keyboard", "Консоль"}, {"Рендер", "###render", &S.pRender, "Environment", "Рендер"},
     {"Поиск", "###search", &S.pSearch, "Search", "Поиск"}, {"Задачи", "###todo", &S.pTodo, "ListSelect", "Задачи"},
-    {"Статистика", "###stats", &S.pStats, "Grid", "Стат."}, {"Проверка сцены", "###check", &S.pCheck, "StatusWarning", "Проверка"}};
+    {"Статистика", "###stats", &S.pStats, "Grid", "Стат."}, {"Проверка сцены", "###check", &S.pCheck, "StatusWarning", "Проверка"},
+    {"Части", "###parts", &S.pParts, "PrimCube", "Части"}};
   return p;
 }
 static std::string s_focusPanel;
@@ -612,10 +614,12 @@ void statsPanel() {
 void drawExtraPanels() {
   if (S.frameHist.size() >= 240) S.frameHist.erase(S.frameHist.begin());
   S.frameHist.push_back(S.dt * 1000);
-  void (*fns[])() = {assetsPanel, profilerPanel, consolePanel, renderPanel, searchPanel, todoPanel, statsPanel, checkerPanel};
+  void (*fns[])() = {assetsPanel, profilerPanel, consolePanel, renderPanel, searchPanel, todoPanel, statsPanel, checkerPanel, partsPanel};
   auto& P = panels();
   for (size_t i = 0; i < P.size(); i++) {
     if (!*P[i].open) continue; std::string name = std::string(P[i].title) + P[i].id;
+    // новая панель в старой раскладке (editor_layout.ini без неё) — во вкладки рядом с «Журналом», а не отдельным окном
+    if (ImGuiWindow* j = ImGui::FindWindowByName("Журнал###out")) if (j->DockId && !ImGui::FindWindowSettingsByID(ImHashStr(name.c_str()))) ImGui::SetNextWindowDockID(j->DockId, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(name.c_str(), P[i].open)) fns[i](); ImGui::End();
   }
   if (!s_focusPanel.empty()) { ImGui::SetWindowFocus(s_focusPanel.c_str()); s_focusPanel.clear(); }
@@ -626,6 +630,7 @@ static void panelItem(const char* id, const char* label, const char* key = nullp
   for (auto& p : panels()) if (!strcmp(p.id, id)) { if (ImGui::MenuItem(label, key, *p.open)) togglePanel(p); return; }
 }
 void panelsMenu() {
+  panelItem("###parts", "Части (из чего собрать игру)");
   if (ImGui::MenuItem("Иерархия")) s_focusPanel = "###scene";
   if (ImGui::MenuItem("Свойства")) s_focusPanel = "###insp";
   if (ImGui::MenuItem("Проект (файлы)")) s_focusPanel = "###fs";
@@ -646,7 +651,7 @@ void panelsMenu() {
 }
 // открытые панели в editor_state.cfg проекта: «node,console,…» (id без ###)
 std::string openPanelsList() {
-  std::string r; auto add = [&](bool f, const char* id) { if (!f) return; if (!r.empty()) r += ","; r += id + 3; };
+  std::string r = "v8"; auto add = [&](bool f, const char* id) { if (!f) return; if (!r.empty()) r += ","; r += id + 3; };   // v8 — список знает о панели «Части»
   add(S.pNode, "###node"); add(S.pHistory, "###hist"); add(S.pDebugger, "###dbg");
   for (auto& p : panels()) add(*p.open, p.id);
   return r;
@@ -654,7 +659,8 @@ std::string openPanelsList() {
 void setOpenPanels(const std::string& list) {
   std::string l = "," + list + ","; auto has = [&](const char* id) { return l.find(std::string(",") + (id + 3) + ",") != std::string::npos; };
   S.pNode = has("###node"); S.pHistory = has("###hist"); S.pDebugger = has("###dbg");
-  for (auto& p : panels()) *p.open = has(p.id);
+  bool v8 = l.find(",v8,") != std::string::npos;
+  for (auto& p : panels()) *p.open = has(p.id) || (!v8 && !strcmp(p.id, "###parts"));   // проекты 0.7 — «Части» открыты
 }
 void testConsole(const std::string& code) {
   std::string out; S.console.push_back({0, code}); bool ok = lapi::exec(S.game.get(), code, nullptr, out); S.console.push_back({ok ? 1 : 2, out}); openPanel("###console");

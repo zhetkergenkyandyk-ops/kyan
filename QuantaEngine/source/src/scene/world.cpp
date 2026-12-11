@@ -5,6 +5,7 @@
 #include "../core/util.h"
 #include "../gfx/res.h"
 #include "../render/model.h"
+#include "../core/bvh.h"
 #include <map>
 #include <cstdio>
 #include <stb_image.h>
@@ -411,23 +412,29 @@ static bool rayBox(vec3 ro, vec3 rd, const AABB& b, float& t) {
     t0 = std::max(t0, a); t1 = std::min(t1, c); if (t0 > t1) return false; }
   t = t0; return true;
 }
-bool raycast(Node* root, vec3 ro, vec3 rd, Node** hit, float* tOut, bool editor, const std::function<bool(const Node*)>& skip) {
+bool raycast(Node* root, vec3 ro, vec3 rd, Node** hit, float* tOut, bool editor, const std::function<bool(const Node*)>& skip, int mode) {
   float best = 1e30f; Node* bn = nullptr;
   root->walk([&](Node* n) {
     if (n->freed) return;
+    if (mode == RAY_HELPERS && !(n->is("Light3D") || n->is("Camera3D") || n->is("Marker3D") || n->type == "CollisionShape3D")) return;
     if (skip) for (const Node* q = n; q; q = q->parent) if (skip(q)) return;
     bool vis = true; for (Node* q = n; q; q = q->parent) if (q->spatial() && !q->b("visible")) { vis = false; break; }
     if (!vis) return;
     mat4 G = n->global(); mat4 IG = inverse(G); vec3 lo = xformPoint(IG, ro), ld = xformDir(IG, rd);
-    auto test = [&](const std::vector<vec3>& pos, const std::vector<uint32_t>& idx, const mat4& M) {
-      mat4 IM = inverse(M); vec3 o = xformPoint(IM, lo), d = xformDir(IM, ld);
-      for (size_t i = 0; i + 2 < idx.size(); i += 3) { float t; if (rayTri(o, d, pos[idx[i]], pos[idx[i + 1]], pos[idx[i + 2]], t)) {
-        vec3 wp = xformPoint(G * M, o + d * t); float wt = dot(wp - ro, rd); if (wt > 0 && wt < best) { best = wt; bn = n; } } }
+    // треугольники — через BVH сетки (строится один раз): миллион треугольников скалы — микросекунды, а не перебор каждый кадр.
+    // Преобразования аффинные, поэтому параметр луча в своих координатах — то же расстояние, что и в мире
+    auto test = [&](std::shared_ptr<bvh::Tree>& tr, const std::vector<vec3>& pos, const std::vector<uint32_t>& idx, const mat4& M) {
+      if (idx.size() < 3 || pos.empty()) return;
+      if (!tr) { tr = std::make_shared<bvh::Tree>(); tr->build(pos.data(), idx.data(), (uint32_t)(idx.size() / 3)); }
+      mat4 IM = inverse(M); vec3 o = xformPoint(IM, lo), d = xformDir(IM, ld); float t;
+      if (tr->ray(o, d, best, t) && t > 0 && t < best) { best = t; bn = n; }
     };
     if (n->type == "MeshInstance3D") {
-      if (n->i("mesh") == 9) { if (auto m = modelOf(n->s("mesh_file"))) for (size_t ni = 0; ni < m->nodes.size(); ni++) { if (m->nodes[ni].mesh < 0) continue;
-          for (int pi : m->meshPrims[m->nodes[ni].mesh]) test(m->prims[pi].cpuPos, m->prims[pi].cpuIdx, m->restGlobal[ni]); } }
-      else if (GpuMesh* g = meshOf(n)) { float t; if (rayBox(lo, ld, g->box, t)) test(g->pos, g->idx, mat4()); }
+      if (n->i("mesh") == 9) { if (auto m = modelOf(n->s("mesh_file"))) { float tb; if (m->box.valid() && !rayBox(lo, ld, m->box, tb)) return;   // мимо рамки модели — треугольники не нужны
+          for (size_t ni = 0; ni < m->nodes.size(); ni++) { if (m->nodes[ni].mesh < 0) continue;
+            for (int pi : m->meshPrims[m->nodes[ni].mesh]) { Prim& pr = m->prims[pi]; float tp; if (pr.box.valid() && !rayBox(xformPoint(inverse(m->restGlobal[ni]), lo), xformDir(inverse(m->restGlobal[ni]), ld), pr.box, tp)) continue;
+              test(pr.tree, pr.cpuPos, pr.cpuIdx, m->restGlobal[ni]); } } } }
+      else if (GpuMesh* g = meshOf(n)) { float t; if (rayBox(lo, ld, g->box, t) && t < best) test(g->tree, g->pos, g->idx, mat4()); }
     } else if (n->type == "Humanoid3D" || (editor && n->type == "Grass3D")) {
       // человек — по рамке тела; трава — по рамке поля (чуть дальше настоящей поверхности, чтобы предметы на поле выигрывали)
       AABB b = localBox(n); if (n->type == "Humanoid3D") { b.lo.x *= .6f; b.hi.x *= .6f; }

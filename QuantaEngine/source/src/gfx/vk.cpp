@@ -17,7 +17,7 @@ PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
 
 namespace gpu {
 VkInstance inst = VK_NULL_HANDLE; VkPhysicalDevice phys = VK_NULL_HANDLE; VkDevice dev = VK_NULL_HANDLE; VkQueue queue = VK_NULL_HANDLE; uint32_t qfam = 0;
-VkPhysicalDeviceProperties props{}; bool rtSupported = false, fragStores = false, multiDraw = false; std::string deviceName;
+VkPhysicalDeviceProperties props{}; bool rtSupported = false, fragStores = false, multiDraw = false, indepBlend = false; std::string deviceName;
 VkSampler samplers[S_COUNT]{}; VkPipelineLayout layout = VK_NULL_HANDLE;
 static VkSurfaceKHR s_surf = VK_NULL_HANDLE; static GLFWwindow* s_win = nullptr; static bool s_vsync = true;
 static VkSwapchainKHR s_sc = VK_NULL_HANDLE; static std::vector<VkImage> s_scImg; static VkFormat s_scFmt; static VkExtent2D s_scExt; static bool s_scDirty = false;
@@ -394,6 +394,7 @@ bool init(GLFWwindow* win, bool vsync) {
   e2.features.samplerAnisotropy = f2.features.samplerAnisotropy; e2.features.shaderInt64 = f2.features.shaderInt64; e2.features.depthClamp = f2.features.depthClamp;
   e2.features.independentBlend = f2.features.independentBlend; e2.features.fragmentStoresAndAtomics = f2.features.fragmentStoresAndAtomics; e2.features.imageCubeArray = f2.features.imageCubeArray;
   fragStores = f2.features.fragmentStoresAndAtomics == VK_TRUE;
+  indepBlend = f2.features.independentBlend == VK_TRUE;
   e2.features.multiDrawIndirect = f2.features.multiDrawIndirect; e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
   multiDraw = f2.features.multiDrawIndirect && f2.features.drawIndirectFirstInstance && !getenv("QUANTA_NOMDI");
   std::vector<const char*> dex{VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME};
@@ -571,8 +572,10 @@ VkPipeline graphics(const PipeDesc& d) {
   VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO}; ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
   VkPipelineDepthStencilStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO}; ds.depthTestEnable = d.depthTest; ds.depthWriteEnable = d.depthWrite; ds.depthCompareOp = d.cmp;
   std::vector<VkPipelineColorBlendAttachmentState> cb(d.colors.size());
-  for (auto& b : cb) {
-    b = {}; b.colorWriteMask = 0xF;
+  auto intFmt = [](VkFormat f) { return f == VK_FORMAT_R32_UINT || f == VK_FORMAT_R32G32_UINT || f == VK_FORMAT_R32G32B32A32_UINT || f == VK_FORMAT_R16_UINT || f == VK_FORMAT_R8_UINT || f == VK_FORMAT_R32_SINT; };
+  for (size_t i = 0; i < cb.size(); i++) {
+    auto& b = cb[i]; b = {}; b.colorWriteMask = 0xF;
+    if (intFmt(d.colors[i])) continue;   // целочисленные цели (номера объектов) не смешиваются
     if (d.blend == B_ALPHA) { b.blendEnable = VK_TRUE; b.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA; b.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; b.colorBlendOp = VK_BLEND_OP_ADD; b.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; b.alphaBlendOp = VK_BLEND_OP_ADD; }
     if (d.blend == B_ADD) { b.blendEnable = VK_TRUE; b.srcColorBlendFactor = b.dstColorBlendFactor = VK_BLEND_FACTOR_ONE; b.colorBlendOp = VK_BLEND_OP_ADD; b.srcAlphaBlendFactor = b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE; b.alphaBlendOp = VK_BLEND_OP_ADD; }
     if (d.blend == B_PREMUL) { b.blendEnable = VK_TRUE; b.srcColorBlendFactor = VK_BLEND_FACTOR_ONE; b.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; b.colorBlendOp = VK_BLEND_OP_ADD; b.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; b.alphaBlendOp = VK_BLEND_OP_ADD; }

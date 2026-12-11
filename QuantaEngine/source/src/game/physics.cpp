@@ -1,40 +1,19 @@
 #include "physics.h"
 #include "../scene/world.h"
 #include "../core/util.h"
+#include "../core/bvh.h"
 #include <algorithm>
 #include <cstring>
 
 namespace phys {
-// ---------------- треугольники с BVH ----------------
+// ---------------- треугольники с BVH (общий построитель core/bvh.h: тот же, что у лучей редактора) ----------------
 struct TriMesh {
-  std::vector<vec3> v;                 // по 3 вершины на треугольник (мир)
-  struct BN { AABB b; int l = -1, r = -1, first = 0, count = 0; };
-  std::vector<BN> nodes; std::vector<int> idx; AABB box;
+  std::vector<vec3> v;                 // по 3 вершины на треугольник (мир); после build() не меняется — дерево ссылается на него
+  bvh::Tree tree; AABB box;
   int ntri() const { return (int)v.size() / 3; }
-  void build() {
-    int n = ntri(); idx.resize(n); for (int i = 0; i < n; i++) idx[i] = i;
-    nodes.clear(); nodes.reserve(n * 2 / 3 + 2); box = AABB(); for (auto& p : v) box.add(p);
-    if (n) split(0, n);
-  }
-  int split(int first, int count) {
-    BN nd; nd.first = first; nd.count = count; AABB cb;
-    for (int i = first; i < first + count; i++) { int t = idx[i]; for (int k = 0; k < 3; k++) nd.b.add(v[t * 3 + k]); cb.add((v[t * 3] + v[t * 3 + 1] + v[t * 3 + 2]) / 3.f); }
-    int me = (int)nodes.size(); nodes.push_back(nd);
-    if (count <= 4) return me;
-    vec3 ext = cb.hi - cb.lo; int ax = ext.x > ext.y ? (ext.x > ext.z ? 0 : 2) : (ext.y > ext.z ? 1 : 2);
-    int mid = first + count / 2;
-    std::nth_element(idx.begin() + first, idx.begin() + mid, idx.begin() + first + count, [&](int a, int b) {
-      return v[a * 3][ax] + v[a * 3 + 1][ax] + v[a * 3 + 2][ax] < v[b * 3][ax] + v[b * 3 + 1][ax] + v[b * 3 + 2][ax]; });
-    int l = split(first, mid - first), r = split(mid, first + count - mid);
-    nodes[me].l = l; nodes[me].r = r; nodes[me].count = 0; return me;
-  }
-  static bool ov(const AABB& a, const AABB& b) { return a.lo.x <= b.hi.x && a.hi.x >= b.lo.x && a.lo.y <= b.hi.y && a.hi.y >= b.lo.y && a.lo.z <= b.hi.z && a.hi.z >= b.lo.z; }
-  template <class F> void query(const AABB& q, F&& f) const {
-    if (nodes.empty()) return;
-    int st[64]; int sp = 0; st[sp++] = 0;
-    while (sp) { const BN& n = nodes[st[--sp]]; if (!ov(n.b, q)) continue;
-      if (n.l < 0) { for (int i = n.first; i < n.first + n.count; i++) f(idx[i]); } else if (sp < 62) { st[sp++] = n.l; st[sp++] = n.r; } }
-  }
+  void build() { tree.build(v.data(), nullptr, (uint32_t)ntri()); box = tree.box; }
+  static bool ov(const AABB& a, const AABB& b) { return bvh::Tree::overlap(a, b); }
+  template <class F> void query(const AABB& q, F&& f) const { tree.query(q, [&](uint32_t t) { f((int)t); }); }
 };
 
 static void setCol(mat4& R, int c, vec3 v) { R.m[c * 4] = v.x; R.m[c * 4 + 1] = v.y; R.m[c * 4 + 2] = v.z; }
@@ -437,8 +416,8 @@ bool World::raycast(vec3 from, vec3 to, Hit& h, const std::vector<uint64_t>& exc
     for (auto& s : b.shapes) {
       float t = -1; vec3 nrm;
       if (s.type == 0) { vec3 nl; t = rayBoxL(toLocal(s.R, from), {dot(rd, s.R.col(0)), dot(rd, s.R.col(1)), dot(rd, s.R.col(2))}, s.half, nl); nrm = toWorldDir(s.R, nl); }
-      else if (s.type == 4) { if (!s.tm) continue; AABB q; q.add(from); q.add(from + rd * best);
-        s.tm->query(q, [&](int ti) { const vec3* tr = &s.tm->v[ti * 3]; float tt; if (world::rayTri(from, rd, tr[0], tr[1], tr[2], tt) && tt < best && (t < 0 || tt < t)) { t = tt; nrm = normalize(cross(tr[1] - tr[0], tr[2] - tr[0])); if (dot(nrm, rd) > 0) nrm = -nrm; } }); }
+      else if (s.type == 4) { if (!s.tm) continue; float tt; uint32_t ti;   // луч по BVH: ближние узлы первыми, дальние отсекаются
+        if (s.tm->tree.ray(from, rd, best, tt, &ti)) { const vec3* tr = &s.tm->v[ti * 3]; t = tt; nrm = normalize(cross(tr[1] - tr[0], tr[2] - tr[0])); if (dot(nrm, rd) > 0) nrm = -nrm; } }
       else { vec3 a, bb; float r; core(s, a, bb, r); t = rayCapsule(from, rd, a, bb, r); if (t >= 0) { vec3 p = from + rd * t; nrm = normalize(p - closestSeg(a, bb, p)); } }
       if (t >= 0 && t < best) { best = t; any = true; h.t = t; h.pos = from + rd * t; h.normal = nrm; h.collider = b.n; }
     }

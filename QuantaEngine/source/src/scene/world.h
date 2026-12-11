@@ -23,7 +23,8 @@ void textureSize(const std::string& res, int& w, int& h);   // размер за
 GpuMesh* meshOf(const Node* n);                         // процедурная сетка (или nullptr)
 AABB localBox(const Node* n);                           // границы сетки/формы в своих координатах
 AABB worldBox(const Node* n);
-bool raycast(Node* root, vec3 ro, vec3 rd, Node** hit, float* t, bool editor, const std::function<bool(const Node*)>& skip = nullptr);   // skip — пропустить узел (и его ветку)
+enum RayMode { RAY_ALL = 0, RAY_HELPERS = 1 };   // RAY_HELPERS — только то, чего нет в буфере номеров рисунков: значки света/камер/меток и формы столкновений
+bool raycast(Node* root, vec3 ro, vec3 rd, Node** hit, float* t, bool editor, const std::function<bool(const Node*)>& skip = nullptr, int mode = RAY_ALL);   // skip — пропустить узел (и его ветку)
 bool rayTri(vec3 ro, vec3 rd, vec3 a, vec3 b, vec3 c, float& t);
 void triangles(const Node* meshInstance, std::vector<vec3>& out);   // треугольники сетки в своих координатах (по 3 точки)
 void tick();                                            // раз в кадр: проверка изменённых файлов

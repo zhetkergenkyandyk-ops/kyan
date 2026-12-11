@@ -8,6 +8,7 @@
 #include <imgui_internal.h>
 #include <algorithm>
 #include <cstring>
+#include <unordered_set>
 
 namespace ed {
 static ImVec2 s_pos, s_size{1, 1};        // экранный прямоугольник картинки
@@ -22,6 +23,13 @@ static uint64_t s_hoverId = 0;
 static bool s_dragArmed = false, s_dragging = false; static vec3 s_dragGrab; static float s_dragBottom0 = 0; static vec3 s_dragDelta{0, 0, 0};
 static std::map<uint64_t, mat4> s_dragG0; static uint64_t s_dragLead = 0;
 static bool s_rmbArmed = false, s_ctxRequest = false; static double s_rmbT = 0; static float s_rmbMove = 0; static vec3 s_ctxPt{0, 0, 0};
+// выбор по видеокарте (как hit proxies в UE): рендер пишет номер рисунка в каждый пиксель, область под курсором приходит
+// через пару кадров; здесь — для кадров «в пути»: рисунок → узел и камера того кадра
+struct PickFrame { uint32_t tag = 0; std::vector<uint64_t> ids; mat4 V, P; };
+static PickFrame s_pf[4]; static uint32_t s_pickTag = 0;
+static std::unordered_set<uint64_t> s_drawn;   // узлы (и их предки), у которых в этом кадре есть рисунки — им хватает обводки
+static bool s_gizmoDrawn = false;              // гизмо рисовалось в этом кадре (иначе ImGuizmo помнит старое положение и «съедает» щелчки)
+static bool gizmoOver() { return s_gizmoDrawn && (ImGuizmo::IsOver() || ImGuizmo::IsUsing()); }
 
 static mat4 glPersp(float fovy, float aspect, float n, float f) { mat4 r = mat4::zero(); float t = 1 / std::tan(fovy * .5f); r.m[0] = t / aspect; r.m[5] = t; r.m[10] = -(f + n) / (f - n); r.m[11] = -1; r.m[14] = -2 * f * n / (f - n); return r; }
 static mat4 glOrtho(float hw, float hh, float n, float f) { mat4 r; r.m[0] = 1 / hw; r.m[5] = 1 / hh; r.m[10] = -2 / (f - n); r.m[14] = -(f + n) / (f - n); return r; }
@@ -197,14 +205,35 @@ static void axisGizmo(Cam& c) {
   if (hit >= 0) ui::tooltip("Щелчок — вид вдоль оси");
 }
 
-// ---------------- перетаскивание файлов во вьюпорт ----------------
+// ---------------- перетаскивание файлов и частей во вьюпорт ----------------
+static bool s_dropMark = false; static vec3 s_dropPt; static const char* s_dropTitle = "";
+static void drawDropMark() {
+  if (!s_dropMark) return; s_dropMark = false; ImVec2 sp; float s = ui::scale();
+  if (!toScreen(s_dropPt, sp) || xformPoint(s_V, s_dropPt).z > -s_near) return;
+  s_dl->AddCircleFilled(sp, 5 * s, IM_COL32(255, 145, 30, 235)); s_dl->AddCircle(sp, 14 * s, IM_COL32(255, 145, 30, 210), 0, 2 * s);
+  ImVec2 tp{sp.x + 20 * s, sp.y - ImGui::GetTextLineHeight() * .5f}; ImVec2 ts = ImGui::CalcTextSize(s_dropTitle);
+  s_dl->AddRectFilled({tp.x - 5 * s, tp.y - 2 * s}, {tp.x + ts.x + 5 * s, tp.y + ts.y + 2 * s}, IM_COL32(16, 20, 32, 200), 4 * s);
+  s_dl->AddText(tp, IM_COL32(255, 255, 255, 235), s_dropTitle);
+}
 static void dropTarget(Node* root) {
   if (!ImGui::BeginDragDropTarget()) return;
-  if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QFILE")) {
-    std::string f((const char*)p->Data, p->DataSize - 1); std::string e = fs::ext(f);
+  // точка под курсором: поверхность, иначе пол (y = 0), иначе 5 м перед камерой
+  auto dropPoint = [&](Node** hitOut) {
     vec3 ro, rd; rayFrom(ImGui::GetMousePos(), ro, rd); Node* hit = nullptr; float t = 0; vec3 pt;
     bool h = root && world::raycast(root, ro, rd, &hit, &t, true);
     if (h) pt = ro + rd * t; else if (rd.y < -1e-3f) pt = ro + rd * (-ro.y / rd.y); else pt = ro + rd * 5.f;
+    if (hitOut) *hitOut = h ? hit : nullptr; return pt;
+  };
+  // часть из панели «Части»: пока тянем — метка на месте будущего объекта, отпустили — объект встаёт туда
+  if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QPART", ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
+    std::string id((const char*)p->Data, p->DataSize - 1); vec3 pt = dropPoint(nullptr);
+    s_dropMark = true; s_dropPt = pt; s_dropTitle = "";   // метку рисуем поверх картинки вьюпорта (она ещё не нарисована)
+    for (const QuickItem& q : quickItems()) if (id == q.id) { s_dropTitle = q.title; break; }
+    if (p->IsDelivery()) { quickCreate(id, &pt, true); ImGui::SetWindowFocus(); s_dropMark = false; }
+  }
+  if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QFILE")) {
+    std::string f((const char*)p->Data, p->DataSize - 1); std::string e = fs::ext(f);
+    Node* hit = nullptr; vec3 pt = dropPoint(&hit);
     auto place = [&](Node* n) { if (!n || !n->spatial()) return; mat4 G = n->global(); G.m[12] = pt.x; G.m[13] = pt.y; G.m[14] = pt.z; n->setGlobal(G); };
     if (e == ".tscn") { Node* n = instanceScene(f, root); place(n); }
     else if (isModelFile(f)) { Node* n = addNode("MeshInstance3D", root); if (n) { std::string nm = fs::stem(f); if (n->parent) { n->name = ""; n->parent->uniqueName(nm); } n->name = nm;
@@ -277,7 +306,7 @@ static bool centerHit(ImVec2 m) {
 }
 // ---------------- гизмо преобразования ----------------
 static void transformGizmo(SceneTab* t) {
-  Node* p = selected(); S.gizmoUsing = false;
+  Node* p = selected(); S.gizmoUsing = false; s_gizmoDrawn = false;
   if (!p || !p->spatial() || p->fromInstance) { s_wasUsing = false; return; }
   ImGuizmo::SetDrawlist(s_dl); ImGuizmo::SetRect(s_pos.x, s_pos.y, s_size.x, s_size.y); ImGuizmo::SetOrthographic(t->cam.ortho);
   ImGuizmo::SetScreenMoveEnabled(false);   // центр гизмо обрабатывает picking(): перетаскивание по поверхностям
@@ -288,7 +317,7 @@ static void transformGizmo(SceneTab* t) {
   bool snap = S.snap != ImGui::GetIO().KeyCtrl; float sv[3];
   float st = S.tool == 2 ? S.snapR : S.tool == 3 ? S.snapS : S.snapT; sv[0] = sv[1] = sv[2] = st;
   mat4 G = p->global(); if (!s_wasUsing) s_G0p = G;
-  bool ch = ImGuizmo::Manipulate(s_V.m, s_P.m, op, mode, G.m, nullptr, snap ? sv : nullptr);
+  bool ch = ImGuizmo::Manipulate(s_V.m, s_P.m, op, mode, G.m, nullptr, snap ? sv : nullptr); s_gizmoDrawn = true;
   bool using_ = ImGuizmo::IsUsing(); S.gizmoUsing = using_;
   if (using_ && !s_wasUsing) { s_G0.clear(); for (Node* n : topSelection()) if (n->spatial() && !n->fromInstance) s_G0[n->id] = n->global(); s_G0p = s_G0.count(p->id) ? s_G0[p->id] : p->global(); s_primary = p->id; }
   if (ch && using_) {
@@ -311,12 +340,35 @@ static Node* pickTarget(Node* hit, bool drill) {
   }
   return n;
 }
-// что под курсором: значки света и камер (по экрану), затем сетки и формы (лучом)
-static Node* hitAt(Node* r, ImVec2 m, vec3* pt = nullptr) {
+// узел под точкой экрана по буферу номеров рисунков (ответ прошлых кадров). exact — только если камера с тех пор не двигалась.
+// false — ответа нет (точка вне скопированной области, кадр устарел или камера сдвинулась): нужен луч на процессоре
+static bool gpuPick(ImVec2 m, bool exact, Node*& hit, vec3* pt) {
+  hit = nullptr; if (!S.view3d) return false;
+  const rnd::PickResult& pr = rnd::pickResult(S.view3d); if (!pr.valid || s_pickTag - pr.tag > 8) return false;
+  const PickFrame* f = nullptr; for (auto& q : s_pf) if (q.tag && q.tag == pr.tag) f = &q; if (!f) return false;
+  if (exact && (std::memcmp(&f->V, &s_V, sizeof(mat4)) || std::memcmp(&f->P, &s_P, sizeof(mat4)))) return false;
+  float u = (m.x - s_pos.x) / s_size.x, v = (m.y - s_pos.y) / s_size.y;
+  if (!pr.covers(u, v)) return false;
+  uint32_t d = 0; float z = 0; if (!pr.at(u, v, d, z) || d >= f->ids.size()) return true;   // пусто (небо)
+  hit = findId(f->ids[d]); if (hit && pt && !pr.worldAt(u, v, *pt)) *pt = hit->global().pos();
+  return true;
+}
+// что под курсором: значки света и камер (по экрану), затем буфер номеров видеокарты (точно по пикселям: скелеты, ветер,
+// листва с прозрачностью) и формы без сетки; если ответа видеокарты нет — луч по треугольникам на процессоре.
+// hover — для подсветки: старый ответ видеокарты годится, а луч по всем треугольникам каждый кадр не пускается
+static Node* hitAt(Node* r, ImVec2 m, vec3* pt = nullptr, bool hover = false) {
   float best = 20 * ui::scale(); Node* hit = nullptr;
   for (auto& ic : s_icons) { float dd = std::sqrt((ic.p.x - m.x) * (ic.p.x - m.x) + (ic.p.y - m.y) * (ic.p.y - m.y)); if (dd < best) { best = dd; hit = ic.n; } }
   if (hit) { if (pt) *pt = hit->global().pos(); return hit; }
   vec3 ro, rd; rayFrom(m, ro, rd); float tt = 0;
+  Node* g = nullptr; vec3 gp{0, 0, 0};
+  if (gpuPick(m, !hover, g, &gp)) {
+    float tg = g ? dot(gp - ro, rd) : 1e30f; Node* h = nullptr;
+    if (world::raycast(r, ro, rd, &h, &tt, true, nullptr, world::RAY_HELPERS) && tt < tg) { if (pt) *pt = ro + rd * tt; return h; }
+    if (g && pt) *pt = gp;
+    return g;
+  }
+  if (hover && rnd::pickResult(S.view3d).valid) return nullptr;   // ответ видеокарты придёт через кадр
   if (world::raycast(r, ro, rd, &hit, &tt, true)) { if (pt) *pt = ro + rd * tt; return hit; }
   return nullptr;
 }
@@ -385,11 +437,75 @@ static void moveSelectionTo(vec3 p) {
   if (k) changed("Перемещено в точку");
 }
 
+// ---------------- выделение рамкой ----------------
+// Сетки — по буферу номеров видеокарты: выделяется то, что действительно видно в рамке (а не всё, чей габарит её задел).
+// Объекты без своих рисунков (свет, камеры, метки, формы, зоны, звук) — по центру внутри рамки.
+// «Фон» — объект, чей экранный габарит целиком накрывает рамку (пол, большая стена позади), — не выделяется,
+// если в рамку попало что-то ещё: рамка поверх пола берёт ящики, а не пол.
+struct BoxPending { bool on = false; ImVec2 a, b; bool add = false; uint32_t tag = 0; int frames = 0; };
+static BoxPending s_box;
+static bool screenRect(const AABB& w, ImVec2& lo, ImVec2& hi) {   // false — габарит позади камеры или пересекает её плоскость
+  lo = {1e9f, 1e9f}; hi = {-1e9f, -1e9f};
+  for (int i = 0; i < 8; i++) { vec3 c{i & 1 ? w.hi.x : w.lo.x, i & 2 ? w.hi.y : w.lo.y, i & 4 ? w.hi.z : w.lo.z};
+    if (xformPoint(s_V, c).z > -s_near) return false; ImVec2 sp; if (!toScreen(c, sp)) return false;
+    lo.x = std::min(lo.x, sp.x); lo.y = std::min(lo.y, sp.y); hi.x = std::max(hi.x, sp.x); hi.y = std::max(hi.y, sp.y); }
+  return true;
+}
+static void finishBoxSelect(const rnd::PickResult* pr, const PickFrame* f) {
+  s_box.on = false; Node* r = root(); if (!r) return;
+  ImVec2 a = s_box.a, b = s_box.b; if (!s_box.add) deselect();
+  std::vector<Node*> got; std::vector<char> viaPixels;
+  auto put = [&](Node* n, bool px) { Node* q = pickTarget(n, false); if (!q || q == r) return;
+    auto it = std::find(got.begin(), got.end(), q); if (it == got.end()) { got.push_back(q); viaPixels.push_back(px); } };
+  bool pixels = pr && f;
+  if (pixels) {   // номера рисунков во всех пикселях рамки
+    int x0 = std::max(pr->x, (int)std::floor((a.x - s_pos.x) / s_size.x * pr->rw)), x1 = std::min(pr->x + pr->w, (int)std::ceil((b.x - s_pos.x) / s_size.x * pr->rw));
+    int y0 = std::max(pr->y, (int)std::floor((a.y - s_pos.y) / s_size.y * pr->rh)), y1 = std::min(pr->y + pr->h, (int)std::ceil((b.y - s_pos.y) / s_size.y * pr->rh));
+    std::vector<char> seen(f->ids.size(), 0);
+    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { uint32_t d = pr->px[((size_t)(y - pr->y) * pr->w + (x - pr->x)) * 2]; if (d && d - 1 < seen.size()) seen[d - 1] = 1; }
+    std::unordered_set<uint64_t> want; for (size_t i = 0; i < seen.size(); i++) if (seen[i] && f->ids[i]) want.insert(f->ids[i]);
+    if (!want.empty()) r->walk([&](Node* n) { if (want.count(n->id)) put(n, true); });
+  }
+  // без своих рисунков (или ответа видеокарты нет) — по центру в рамке
+  std::function<void(Node*)> rec = [&](Node* n) {
+    if (n->freed || (n->spatial() && !n->b("visible"))) return;   // скрытая ветка не выделяется
+    for (auto& ch : n->children) rec(ch.get());
+    if (n == r || !n->spatial() || (pixels && s_drawn.count(n->id))) return;
+    AABB w = world::worldBox(n);
+    bool helper = n->is("Light3D") || n->is("Camera3D") || n->type == "Marker3D" || n->type == "AudioStreamPlayer3D" || n->type == "CPUParticles3D" || n->type == "RayCast3D";
+    if (!w.valid() && !helper) return;   // пустые группы (Node3D) — нет: иначе рамка хватала бы и группу, и её детей
+    vec3 c = w.valid() ? (w.lo + w.hi) * .5f : n->global().pos(); ImVec2 sp; if (!toScreen(c, sp) || xformPoint(s_V, c).z > -s_near) return;
+    if (sp.x >= a.x && sp.x <= b.x && sp.y >= a.y && sp.y <= b.y) put(n, false); };
+  rec(r);
+  for (auto& ic : s_icons) if (ic.p.x >= a.x && ic.p.x <= b.x && ic.p.y >= a.y && ic.p.y <= b.y) put(ic.n, false);
+  // фон: экранный габарит накрывает всю рамку — не брать, если есть что-то ещё
+  std::vector<char> bg(got.size(), 0); bool other = false;
+  for (size_t i = 0; i < got.size(); i++) {
+    if (!viaPixels[i]) { other = true; continue; }
+    AABB w = branchBox(got[i]); ImVec2 lo, hi;
+    bg[i] = !screenRect(w, lo, hi) || (lo.x <= a.x && lo.y <= a.y && hi.x >= b.x && hi.y >= b.y);
+    if (!bg[i]) other = true;
+  }
+  // часть уже взятого объекта (камера игрока, лампа внутри торшера) отдельно не выделяется
+  std::unordered_set<Node*> keep; for (size_t i = 0; i < got.size(); i++) if (!(other && bg[i])) keep.insert(got[i]);
+  for (size_t i = 0; i < got.size(); i++) {
+    Node* q = got[i]; if (!keep.count(q)) continue;
+    bool inner = false; for (Node* p = q->parent; p && !inner; p = p->parent) inner = keep.count(p) > 0;
+    if (!inner && !isSelected(q)) select(q, true);
+  }
+}
+
 static void picking(SceneTab* t, bool hovered) {
   ImGuiIO& io = ImGui::GetIO(); Node* r = t->root.get();
+  if (s_box.on) {
+    const rnd::PickResult& pr = rnd::pickResult(S.view3d); const PickFrame* f = nullptr;
+    if (pr.valid && pr.tag >= s_box.tag) for (auto& q : s_pf) if (q.tag && q.tag == pr.tag) f = &q;
+    if (f) finishBoxSelect(&pr, f);
+    else if (++s_box.frames > 12 || !r || (hovered && ImGui::IsMouseClicked(0))) finishBoxSelect(nullptr, nullptr);   // ответа нет (или уже новый щелчок) — по центрам
+  }
   if (hovered && ImGui::IsMouseClicked(0) && !io.KeyAlt) {
     bool center = centerHit(io.MousePos);
-    s_lmbArmed = true; s_pressOnGizmo = !center && (ImGuizmo::IsOver() || ImGuizmo::IsUsing()); s_pressPos = io.MousePos; s_boxSel = false; s_dragArmed = false; s_dragging = false;
+    s_lmbArmed = true; s_pressOnGizmo = !center && gizmoOver(); s_pressPos = io.MousePos; s_boxSel = false; s_dragArmed = false; s_dragging = false;
     // нажатие на уже выделенный объект (или его часть) — его можно тащить мышью
     if (!s_pressOnGizmo && r) { vec3 pt; Node* h = hitAt(r, io.MousePos, &pt); Node* q = h; while (q && !isSelected(q)) q = q->parent;
       if (center) { q = selected(); pt = q->global().pos(); }   // центр гизмо выделенного объекта — тоже «взять и тащить»
@@ -416,13 +532,11 @@ static void picking(SceneTab* t, bool hovered) {
   s_dragArmed = false;
   bool add = io.KeyCtrl || io.KeyShift;
   if (!r) return;
-  if (s_boxSel) {
-    ImVec2 a{std::min(s_pressPos.x, io.MousePos.x), std::min(s_pressPos.y, io.MousePos.y)}, b{std::max(s_pressPos.x, io.MousePos.x), std::max(s_pressPos.y, io.MousePos.y)};
-    if (!add) deselect(); std::vector<Node*> got;
-    r->walk([&](Node* n) { if (n == r || !n->spatial()) return; bool pickable = n->type == "MeshInstance3D" || n->is("Light3D") || n->type == "Camera3D" || n->type == "Marker3D" || n->type == "AudioStreamPlayer3D" || n->type == "CPUParticles3D" || n->type == "RayCast3D"; if (!pickable) return;
-      AABB w = world::worldBox(n); vec3 c = w.valid() ? (w.lo + w.hi) * .5f : n->global().pos(); ImVec2 sp; if (!toScreen(c, sp) || xformPoint(s_V, c).z > -s_near) return;
-      if (sp.x >= a.x && sp.x <= b.x && sp.y >= a.y && sp.y <= b.y) { Node* q = pickTarget(n, false); if (q && std::find(got.begin(), got.end(), q) == got.end()) got.push_back(q); } });
-    for (Node* n : got) if (!isSelected(n)) select(n, true);
+  if (s_boxSel) {   // ответ видеокарты по всей рамке придёт через кадр-другой — тогда и выделить (finishBoxSelect)
+    s_boxSel = false;
+    s_box.on = true; s_box.a = {std::max(std::min(s_pressPos.x, io.MousePos.x), s_pos.x), std::max(std::min(s_pressPos.y, io.MousePos.y), s_pos.y)};
+    s_box.b = {std::min(std::max(s_pressPos.x, io.MousePos.x), s_pos.x + s_size.x), std::min(std::max(s_pressPos.y, io.MousePos.y), s_pos.y + s_size.y)};
+    s_box.add = add; s_box.tag = s_pickTag + 1; s_box.frames = 0;   // со следующего кадра копируется ровно эта рамка
     return;
   }
   Node* hit = pickTarget(hitAt(r, io.MousePos), !add);
@@ -432,13 +546,16 @@ static void picking(SceneTab* t, bool hovered) {
 // подсветка объекта под курсором и его имя
 static void hoverHighlight(SceneTab* t, bool hovered) {
   s_hoverId = 0; Node* r = t->root.get();
-  if (!r || !hovered || s_flying || s_orbit || s_pan || s_dragging || s_boxSel || ImGuizmo::IsUsing() || ImGuizmo::IsOver() || ImGui::GetIO().KeyAlt) return;
-  Node* h = pickTarget(hitAt(r, ImGui::GetIO().MousePos), true); if (!h || h == r) return;
+  if (!r || !hovered || s_flying || s_orbit || s_pan || s_dragging || s_boxSel || gizmoOver() || ImGui::GetIO().KeyAlt) return;
+  if (const ImGuiPayload* p = ImGui::GetDragDropPayload()) if (p->IsDataType("QPART")) return;   // тянем часть — подсветка мешает видеть точку
+  Node* h = pickTarget(hitAt(r, ImGui::GetIO().MousePos, nullptr, true), true); if (!h || h == r) return;
   s_hoverId = h->id; if (isSelected(h)) return;
   AABB b = branchBox(h); if (!b.valid()) return;
-  vec3 c[8]; for (int i = 0; i < 8; i++) c[i] = {i & 1 ? b.hi.x : b.lo.x, i & 2 ? b.hi.y : b.lo.y, i & 4 ? b.hi.z : b.lo.z};
-  ImU32 col = IM_COL32(255, 255, 255, 120);
-  for (int i = 0; i < 8; i++) for (int ax = 0; ax < 3; ax++) { int j = i ^ (1 << ax); if (j > i) line3(c[i], c[j], col, 1.2f); }
+  if (!s_drawn.count(h->id)) {   // у объекта нет своих рисунков (форма, метка): обводки не будет — рамка
+    vec3 c[8]; for (int i = 0; i < 8; i++) c[i] = {i & 1 ? b.hi.x : b.lo.x, i & 2 ? b.hi.y : b.lo.y, i & 4 ? b.hi.z : b.lo.z};
+    ImU32 col = IM_COL32(255, 255, 255, 120);
+    for (int i = 0; i < 8; i++) for (int ax = 0; ax < 3; ax++) { int j = i ^ (1 << ax); if (j > i) line3(c[i], c[j], col, 1.2f); }
+  }
   ImVec2 sp; vec3 top{(b.lo.x + b.hi.x) * .5f, b.hi.y, (b.lo.z + b.hi.z) * .5f};
   if (toScreen(top, sp) && xformPoint(s_V, top).z < -s_near) {
     std::string lbl = h->name; float s = ui::scale(); ImVec2 ts = ImGui::CalcTextSize(lbl.c_str()); ImVec2 p{sp.x - ts.x * .5f, sp.y - ts.y - 10 * s};
@@ -594,6 +711,28 @@ void viewport3d(VkCommandBuffer c) {
   world::Frame fr; world::Preview pv = S.pv; pv.sun = S.previewSun; pv.env = S.previewEnv;
   if (r) world::collect(r, fr, &pv); else world::collect(nullptr, fr, &pv);
   rnd::setScale(S.view3d, S.viewScale); rnd::setQuality(S.view3d, S.viewQuality); rnd::resize(S.view3d, (int)av.x, (int)av.y);
+  rnd::setPicking(S.view3d, true);
+  { // рисунок → узел для этого кадра; обводка: выделенные (и всё внутри выделенных) и наведённый в прошлом кадре
+    PickFrame& pf = s_pf[++s_pickTag & 3]; pf.tag = s_pickTag; pf.V = s_V; pf.P = s_P; pf.ids.resize(fr.draws.size());
+    SceneTab* tb = tab(); std::unordered_set<uint64_t> sel; if (tb && !prevCam) sel.insert(tb->sel.begin(), tb->sel.end());
+    if (r) sel.erase(r->id);   // выделенный корень — не обводить всю сцену
+    s_drawn.clear();
+    for (size_t i = 0; i < fr.draws.size(); i++) {
+      Node* n = i < fr.drawNodes.size() ? fr.drawNodes[i] : nullptr; pf.ids[i] = n ? n->id : 0; if (!n) continue;
+      uint8_t o = 0; bool known = false;
+      for (Node* q = n; q; q = q->parent) { if (!known && !s_drawn.insert(q->id).second) known = true; if (sel.count(q->id)) o |= 1; if (q->id == s_hoverId) o |= 2; if (known && o == 3) break; }
+      fr.draws[i].outline = prevCam ? 0 : o;
+    }
+    // область под курсором (и вокруг — на случай движения мыши); при рамке выделения не нужна
+    ImVec2 mp = io.MousePos; float R = 24 * s;
+    bool inVp = mp.x >= s_pos.x && mp.y >= s_pos.y && mp.x < s_pos.x + av.x && mp.y < s_pos.y + av.y;
+    if (s_box.on) rnd::pickRequest(S.view3d, (s_box.a.x - s_pos.x) / av.x, (s_box.a.y - s_pos.y) / av.y, (s_box.b.x - s_pos.x) / av.x, (s_box.b.y - s_pos.y) / av.y, s_pickTag);
+    else if (s_boxSel && ImGui::IsMouseDown(0)) {   // рамка выделения: вся её область (к отпусканию кнопки ответ уже почти готов)
+      float ax = std::max(std::min(s_pressPos.x, mp.x), s_pos.x), ay = std::max(std::min(s_pressPos.y, mp.y), s_pos.y);
+      float bx = std::min(std::max(s_pressPos.x, mp.x), s_pos.x + av.x), by = std::min(std::max(s_pressPos.y, mp.y), s_pos.y + av.y);
+      rnd::pickRequest(S.view3d, (ax - s_pos.x) / av.x, (ay - s_pos.y) / av.y, (bx - s_pos.x) / av.x, (by - s_pos.y) / av.y, s_pickTag);
+    } else if (inVp && !prevCam && !s_flying) rnd::pickRequest(S.view3d, (mp.x - R - s_pos.x) / av.x, (mp.y - R - s_pos.y) / av.y, (mp.x + R - s_pos.x) / av.x, (mp.y + R - s_pos.y) / av.y, s_pickTag);
+  }
   rnd::Overlay ov; ov.grid = S.showGrid && !prevCam; ov.debug = S.debugMode;
   rnd::render(c, S.view3d, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, (float)S.time, S.dt, ov);
   s_dl->AddImage(ui::tex(rnd::viewTex(S.view3d)), s_pos, {s_pos.x + av.x, s_pos.y + av.y});
@@ -601,6 +740,7 @@ void viewport3d(VkCommandBuffer c) {
   if (r && !prevCam) drawGizmos(r); else s_icons.clear();
   if (!prevCam) transformGizmo(t);
   if (!prevCam) hoverHighlight(t, hovered);
+  drawDropMark();
   picking(t, hovered);
   if (!prevCam) axisGizmo(cm);
   // надписи

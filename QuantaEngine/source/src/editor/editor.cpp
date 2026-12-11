@@ -728,13 +728,15 @@ static void buildLayout(ImGuiID id) {
   ImGui::DockBuilderDockWindow("Проект###fs", bottomL);
   ImGui::DockBuilderDockWindow("Свойства###insp", right); ImGui::DockBuilderDockWindow("События###node", right); ImGui::DockBuilderDockWindow("История###hist", right);
   ImGui::DockBuilderDockWindow("Рендер###render", right);
-  ImGui::DockBuilderDockWindow("Ассеты###assets", bottom); ImGui::DockBuilderDockWindow("Журнал###out", bottom); ImGui::DockBuilderDockWindow("Консоль###console", bottom);
+  ImGui::DockBuilderDockWindow("Части###parts", bottom); ImGui::DockBuilderDockWindow("Ассеты###assets", bottom); ImGui::DockBuilderDockWindow("Журнал###out", bottom); ImGui::DockBuilderDockWindow("Консоль###console", bottom);
   ImGui::DockBuilderDockWindow("Отладчик###dbg", bottom); ImGui::DockBuilderDockWindow("Поиск###search", bottom); ImGui::DockBuilderDockWindow("Задачи###todo", bottom);
   ImGui::DockBuilderDockWindow("Профайлер###prof", bottom); ImGui::DockBuilderDockWindow("Статистика###stats", bottom); ImGui::DockBuilderDockWindow("Проверка сцены###check", bottom);
   ImGui::DockBuilderDockWindow("###main", center);
   if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(center)) n->LocalFlags |= ImGuiDockNodeFlags_NoTabBar | ImGuiDockNodeFlags_NoDockingOverMe;
-  if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(right)) n->SelectedTabId = ImHashStr("Свойства###insp");
-  if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(bottom)) n->SelectedTabId = ImHashStr("Журнал###out");
+  // у вкладки в доке свой номер (TabId окна = GetID("#TAB") внутри окна), а не номер самого окна
+  auto tabOf = [](const char* w) { return ImHashStr("#TAB", 0, ImHashStr(w)); };
+  if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(right)) n->SelectedTabId = tabOf("Свойства###insp");
+  if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(bottom)) n->SelectedTabId = tabOf(S.pParts ? "Части###parts" : "Журнал###out");
   ImGui::DockBuilderFinish(id);
 }
 static int s_focusFrames = 0;
@@ -865,8 +867,13 @@ void frame(VkCommandBuffer c, float dt) {
   { static size_t seen = 0; size_t ne = S.game ? S.game->errors.size() : 0; if (ne > seen) S.pDebugger = true; seen = ne; }   // новая ошибка в игре — показать отладчик
   if (S.pDebugger) { if (ImGui::Begin(dbgT.c_str(), &S.pDebugger)) debuggerPanel(); ImGui::End(); }
   drawExtraPanels();
-  if (s_focusFrames > 0 && --s_focusFrames == 0)   // выбрать вкладки по умолчанию: «Журнал» снизу, «Свойства» справа
-    for (const char* w : {"Журнал###out", "Проект###fs", "Свойства###insp", "Иерархия###scene", "###main"}) ImGui::SetWindowFocus(w);
+  if (s_focusFrames > 0 && --s_focusFrames == 0) {   // выбрать вкладки по умолчанию: «Части» (или «Журнал») снизу, «Свойства» справа
+    for (const char* w : {S.pParts ? "Части###parts" : "Журнал###out", "Проект###fs", "Свойства###insp", "Иерархия###scene", "###main"}) ImGui::SetWindowFocus(w);
+    // SetWindowFocus вкладку в доке не переключает (выбирается только вкладка последнего окна с фокусом) — просим панель вкладок напрямую
+    for (const char* name : {S.pParts ? "Части###parts" : "Журнал###out", "Свойства###insp"})
+      if (ImGuiWindow* w = ImGui::FindWindowByName(name))
+        if (w->DockNode && w->DockNode->TabBar) w->DockNode->TabBar->NextSelectedTabId = w->TabId;
+  }
   // игра обновляется, даже если её вкладка не видна
   if (S.game && S.ws != 3) { game::Runtime::FrameIn fi; fi.dt = dt; fi.size = {800, 450}; S.game->update(fi); }
   createDialog(); scriptDialogs(); fsDialogs(); settingsWindow(); exportWindow(); aboutWindow(); editorSettings(); docsWindow(); quickOpen();

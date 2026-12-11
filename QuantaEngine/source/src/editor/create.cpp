@@ -255,19 +255,39 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
 static std::unique_ptr<Node> build(const std::string& id) { auto n = buildRaw(id); if (n && !n->children.empty()) n->editorExpanded = false; return n; }
 
 const std::vector<QuickItem>& quickItems() {
+  // описание — подсказка при наведении; tags — дополнительные слова для поиска (синонимы, английские имена классов)
   static const std::vector<QuickItem> v = {
-    {"cube", "PrimCube", "Куб", "Фигуры"}, {"sphere", "PrimSphere", "Сфера", "Фигуры"}, {"capsule", "PrimCapsule", "Капсула", "Фигуры"},
-    {"cylinder", "PrimCylinder", "Цилиндр", "Фигуры"}, {"plane", "PrimPlane", "Плоскость", "Фигуры"}, {"torus", "PrimTorus", "Тор", "Фигуры"},
-    {"prism", "PrimPrism", "Призма", "Фигуры"}, {"glass", "PrimCube", "Стекло", "Фигуры"}, {"water", "PrimPlane", "Вода", "Фигуры"},
-    {"crate", "RigidBody3D", "Ящик (можно взять)", "Физика"}, {"ball", "PrimSphere", "Мяч (можно взять)", "Физика"},
-    {"floor", "StaticBody3D", "Пол", "Физика"}, {"wall", "StaticBody3D", "Стена", "Физика"}, {"area", "Area3D", "Зона-триггер", "Физика"},
-    {"player", "CharacterBody3D", "Игрок (управление + E)", "Игровые"}, {"lamp_switch", "Interact", "Лампа с выключателем", "Игровые"},
-    {"humanoid", "Humanoid3D", "Человек (анимации)", "Игровые"},
-    {"grass", "Grass3D", "Трава", "Природа"}, {"tree", "Tree3D", "Дерево", "Природа"}, {"forest", "Tree3D", "Лес", "Природа"}, {"rock", "PrimRock", "Скала (детальная)", "Природа"},
-    {"sun", "DirectionalLight3D", "Солнце", "Свет и мир"}, {"omni", "OmniLight3D", "Лампочка", "Свет и мир"}, {"spot", "SpotLight3D", "Прожектор", "Свет и мир"},
-    {"env", "WorldEnvironment", "Окружение (небо)", "Свет и мир"},
-    {"camera", "Camera3D", "Камера из текущего вида", "Прочее"}, {"empty", "Node3D", "Пустой объект", "Прочее"}, {"particles", "CPUParticles3D", "Частицы", "Прочее"},
-    {"audio", "AudioStreamPlayer3D", "Звук 3D", "Прочее"}, {"marker", "Marker3D", "Метка", "Прочее"}, {"ray", "RayCast3D", "Луч", "Прочее"},
+    {"cube", "PrimCube", "Куб", "Фигуры", "Основа для стен, ступеней, платформ и ящиков.", "коробка блок кирпич box cube"},
+    {"sphere", "PrimSphere", "Сфера", "Фигуры", "Шар. Удобно проверять материалы: металл, глянец, свечение.", "шар мяч sphere ball"},
+    {"capsule", "PrimCapsule", "Капсула", "Фигуры", "Капсула высотой 2 м — заготовка персонажа.", "персонаж человек capsule"},
+    {"cylinder", "PrimCylinder", "Цилиндр", "Фигуры", "Цилиндр высотой 2 м: колонны, бочки, столбы, трубы.", "колонна бочка столб труба cylinder"},
+    {"plane", "PrimPlane", "Плоскость", "Фигуры", "Плоскость 10×10 м: пол, земля, площадка.", "пол земля площадка plane"},
+    {"torus", "PrimTorus", "Тор", "Фигуры", "Тор (бублик): кольца, шины, украшения.", "кольцо бублик шина torus"},
+    {"prism", "PrimPrism", "Призма", "Фигуры", "Треугольная призма: крыши, пандусы, клинья.", "крыша пандус клин prism"},
+    {"glass", "PrimCube", "Стекло", "Фигуры", "Стеклянная панель 2×2 м с преломлением: окна, витрины, перегородки.", "окно витрина прозрачный glass"},
+    {"water", "PrimPlane", "Вода", "Фигуры", "Водная гладь 8×8 м: рябь, преломление, глубина.", "озеро пруд бассейн море water"},
+    {"crate", "RigidBody3D", "Ящик (можно взять)", "Физика", "Твёрдое тело: падает и толкается. Игрок берёт его на E и бросает левой кнопкой мыши.", "коробка предмет физика rigidbody crate box"},
+    {"ball", "PrimSphere", "Мяч (можно взять)", "Физика", "Упругий мяч: прыгает и катится, игрок может взять его на E.", "шар предмет физика rigidbody ball"},
+    {"floor", "StaticBody3D", "Пол", "Физика", "Неподвижный пол 30×30 м со столкновениями — на нём стоят игрок и предметы.", "земля основа staticbody floor ground"},
+    {"wall", "StaticBody3D", "Стена", "Физика", "Неподвижная стена 4×2,5 м со столкновениями.", "преграда забор staticbody wall"},
+    {"area", "Area3D", "Зона-триггер", "Физика", "Невидимая зона: сигналы body_entered / body_exited, когда в неё входят тела. Двери, ловушки, финиш.", "триггер область датчик area trigger"},
+    {"player", "CharacterBody3D", "Игрок (управление + E)", "Игровые", "Игрок от первого лица: WASD — ходьба, мышь — обзор, Пробел — прыжок, Shift — бег, E — взять или использовать, ЛКМ — бросить.", "персонаж герой управление камера characterbody player fps"},
+    {"lamp_switch", "Interact", "Лампа с выключателем", "Игровые", "Торшер со светом и тенями. Игрок включает и выключает его на E — пример интерактивного объекта (функция _interact).", "свет выключатель интерактив кнопка lamp switch"},
+    {"humanoid", "Humanoid3D", "Человек (анимации)", "Игровые", "Человек со скелетом: сам переключает «стоит / идёт / бежит / прыжок» по скорости. Для NPC и игрока.", "нпс npc персонаж манекен скелет humanoid"},
+    {"grass", "Grass3D", "Трава", "Природа", "Поле травы 12×12 м: тысячи травинок качаются на ветру, вдали редеют.", "луг газон поле grass"},
+    {"tree", "Tree3D", "Дерево", "Природа", "Дерево: ствол, ветви и листва строятся по параметрам (лиственное, ель, берёза).", "ель берёза сосна tree"},
+    {"forest", "Tree3D", "Лес", "Природа", "Лес из 60 деревьев в круге радиусом 25 м; вдали — упрощённые варианты.", "деревья роща forest"},
+    {"rock", "PrimRock", "Скала (детальная)", "Природа", "Процедурная скала из сотен тысяч треугольников; вдали сама упрощается (кластерная геометрия).", "камень валун утёс гора rock stone"},
+    {"sun", "DirectionalLight3D", "Солнце", "Свет и мир", "Солнце: направленный свет с тенями на всю сцену.", "свет день directional sun light"},
+    {"omni", "OmniLight3D", "Лампочка", "Свет и мир", "Точечный свет с тенями, радиус 6 м.", "свет лампа фонарь omni light"},
+    {"spot", "SpotLight3D", "Прожектор", "Свет и мир", "Конус света с тенями, светит вниз.", "свет фонарь луч spot light"},
+    {"env", "WorldEnvironment", "Окружение (небо)", "Свет и мир", "Небо, туман, облака, тонмаппинг, отражения и непрямой свет — общие настройки картинки сцены.", "небо туман облака атмосфера environment sky"},
+    {"camera", "Camera3D", "Камера из текущего вида", "Прочее", "Камера смотрит так же, как сейчас вьюпорт, и становится камерой игры.", "вид обзор camera"},
+    {"empty", "Node3D", "Пустой объект", "Прочее", "Пустой Node3D — папка-группа для других объектов.", "группа папка контейнер node3d empty"},
+    {"particles", "CPUParticles3D", "Частицы", "Прочее", "Частицы: искры, дым, пыль, взрывы, магия.", "огонь дым искры эффект particles"},
+    {"audio", "AudioStreamPlayer3D", "Звук 3D", "Прочее", "Источник звука в пространстве: громкость зависит от расстояния до слушателя.", "звук музыка шум audio sound"},
+    {"marker", "Marker3D", "Метка", "Прочее", "Метка в 3D: точки появления, цели, пути.", "точка спавн цель marker"},
+    {"ray", "RayCast3D", "Луч", "Прочее", "Луч: проверяет, во что упирается (земля под ногами, прицел, видимость врага).", "рейкаст прицел raycast ray"},
   };
   return v;
 }
@@ -439,15 +459,178 @@ void starterScene(int kind) {
   showToast(kind == 0 ? "Готов 3D-мир" : "Готов игровой уровень — нажмите F6, чтобы поиграть");
 }
 
+// ---------------- меню «+ Создать» и панель «Части» ----------------
+// группы частей в порядке появления в quickItems()
+static std::vector<const char*> quickGroups() {
+  std::vector<const char*> g;
+  for (auto& q : quickItems()) if (std::find_if(g.begin(), g.end(), [&](const char* x) { return !strcmp(x, q.group); }) == g.end()) g.push_back(q.group);
+  return g;
+}
+static bool partMatch(const QuickItem& q, const char* query) {
+  if (!query[0]) return true;
+  return fuzzyMatch(std::string(q.title) + " " + q.group + " " + q.tags + " " + q.id + " " + q.icon, query);
+}
+static void partTooltip(const QuickItem& q, const char* hint) {
+  if (!ImGui::BeginItemTooltip()) return;
+  ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22);
+  ImGui::PushFont(ui::fontBold); ImGui::TextUnformatted(q.title); ImGui::PopFont();
+  if (q.desc[0]) ImGui::TextUnformatted(q.desc);
+  if (hint) ImGui::TextDisabled("%s", hint);
+  ImGui::PopTextWrapPos(); ImGui::EndTooltip();
+}
+// строка меню: щёлкается вся строка целиком (значок тоже), а не только текст
+static bool menuRow(const QuickItem& q, bool highlight, const char* extra = nullptr) {
+  float s = ui::scale(); ImGui::PushID(q.id);
+  float h = ImGui::GetTextLineHeight() + 6 * s;
+  bool r = ImGui::Selectable("##row", highlight, ImGuiSelectableFlags_None, {0, h});
+  ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax(); ImDrawList* dl = ImGui::GetWindowDrawList();
+  ui::Icon ic = ui::icon(q.icon); float is = 16 * s, iy = a.y + (h - is) * .5f;
+  if (ic.ok) dl->AddImage(ic.tex, {a.x + 2 * s, iy}, {a.x + 2 * s + is, iy + is}, ic.uv0, ic.uv1);
+  float ty = a.y + (h - ImGui::GetTextLineHeight()) * .5f;
+  dl->AddText({a.x + is + 8 * s, ty}, ImGui::GetColorU32(ImGuiCol_Text), q.title);
+  if (extra) { float w = ImGui::CalcTextSize(extra).x; dl->AddText({b.x - w - 4 * s, ty}, ImGui::GetColorU32(ImGuiCol_TextDisabled), extra); }
+  partTooltip(q, nullptr);
+  ImGui::PopID(); return r;
+}
+// разбить группы на k столбцов подряд так, чтобы самый высокий столбец был как можно ниже
+static std::vector<int> splitColumns(const std::vector<int>& h, int k) {
+  int n = (int)h.size(); k = std::max(1, std::min(k, n));
+  std::vector<int> pre(n + 1, 0); for (int i = 0; i < n; i++) pre[i + 1] = pre[i] + h[i];
+  const int INF = 1 << 29; std::vector<std::vector<int>> dp(k + 1, std::vector<int>(n + 1, INF)), cut(k + 1, std::vector<int>(n + 1, 0));
+  dp[0][0] = 0;
+  for (int c = 1; c <= k; c++) for (int i = 1; i <= n; i++) for (int j = c - 1; j < i; j++) {
+    if (dp[c - 1][j] >= INF) continue; int v = std::max(dp[c - 1][j], pre[i] - pre[j]); if (v < dp[c][i]) { dp[c][i] = v; cut[c][i] = j; } }
+  std::vector<int> starts(k); int i = n; for (int c = k; c >= 1; c--) { starts[c - 1] = cut[c][i]; i = cut[c][i]; }
+  return starts;
+}
+
 bool quickCreateMenu(const vec3* at) {
-  bool r = false; std::vector<const char*> groups;
-  for (auto& q : quickItems()) if (std::find_if(groups.begin(), groups.end(), [&](const char* g) { return !strcmp(g, q.group); }) == groups.end()) groups.push_back(q.group);
-  for (const char* g : groups) {
-    if (!ImGui::BeginMenu(g)) continue;
-    for (auto& q : quickItems()) { if (strcmp(q.group, g)) continue; ImGui::PushID(q.id);
-      ui::image(q.icon); ImGui::SameLine(); if (ImGui::MenuItem(q.title)) { quickCreate(q.id, at); r = true; } ImGui::PopID(); }
-    ImGui::EndMenu();
+  float s = ui::scale(); bool r = false;
+  static char q[64] = ""; static int cur = 0;
+  auto& items = quickItems(); auto groups = quickGroups();
+  // ширина столбца — по самому длинному названию
+  float colW = 0; for (auto& it : items) colW = std::max(colW, ImGui::CalcTextSize(it.title).x); colW += 34 * s;
+  int rows = 0; for (auto& it : items) { (void)it; rows++; } rows += (int)groups.size();
+  int ncol = std::max(1, std::min(4, (rows + 15) / 16));
+  float tableW = ncol * colW + (ncol - 1) * ImGui::GetStyle().ItemSpacing.x;
+
+  if (ImGui::IsWindowAppearing()) { q[0] = 0; cur = 0; ImGui::SetKeyboardFocusHere(); }
+  ImGui::SetNextItemWidth(tableW);
+  bool enter = ImGui::InputTextWithHint("##qsearch", "Поиск: ящик, свет, игрок…", q, sizeof q, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+  bool typing = ImGui::IsItemActive();
+  ImGui::Spacing();
+  if (q[0]) {   // плоский список совпадений; ↑/↓ — выбор, Enter — создать
+    std::vector<const QuickItem*> m; for (auto& it : items) if (partMatch(it, q)) m.push_back(&it);
+    if (m.empty()) { ImGui::TextDisabled("Ничего не найдено"); return false; }
+    if (typing && ImGui::IsKeyPressed(ImGuiKey_DownArrow)) cur++;
+    if (typing && ImGui::IsKeyPressed(ImGuiKey_UpArrow)) cur--;
+    cur = std::max(0, std::min(cur, (int)m.size() - 1));
+    if (ImGui::BeginChild("##qres", {tableW, std::min((float)m.size(), 14.f) * (ImGui::GetTextLineHeight() + 6 * s + ImGui::GetStyle().ItemSpacing.y)}, ImGuiChildFlags_None, ImGuiWindowFlags_NoNav)) {
+      for (int i = 0; i < (int)m.size(); i++) if (menuRow(*m[i], i == cur, m[i]->group)) { quickCreate(m[i]->id, at); r = true; }
+    }
+    ImGui::EndChild();
+    if (enter && !r) { quickCreate(m[cur]->id, at); r = true; ImGui::CloseCurrentPopup(); }
+    return r;
   }
+  cur = 0;
+  // без запроса — все части сразу, по группам в столбцах (никаких вложенных подменю, которые закрываются при движении мыши)
+  std::vector<int> gh; for (const char* g : groups) { int c = 1; for (auto& it : items) if (!strcmp(it.group, g)) c++; gh.push_back(c); }
+  std::vector<int> st = splitColumns(gh, ncol); ncol = (int)st.size();
+  if (ImGui::BeginTable("##qcols", ncol, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoPadOuterX)) {
+    for (int c = 0; c < ncol; c++) ImGui::TableSetupColumn("##c", ImGuiTableColumnFlags_WidthFixed, colW);
+    ImGui::TableNextRow();
+    for (int c = 0; c < ncol; c++) {
+      ImGui::TableSetColumnIndex(c);
+      int g1 = c + 1 < ncol ? st[c + 1] : (int)groups.size();
+      for (int gi = st[c]; gi < g1; gi++) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(ui::col::accent)); ImGui::SeparatorText(groups[gi]); ImGui::PopStyleColor();
+        for (auto& it : items) if (!strcmp(it.group, groups[gi]) && menuRow(it, false)) { quickCreate(it.id, at); r = true; }
+      }
+    }
+    ImGui::EndTable();
+  }
+  ImGui::TextDisabled("Наведите на часть — подсказка. Все части с картинками — панель «Части».");
   return r;
+}
+
+// название под плиткой: по словам, до двух строк, по центру
+static void tileText(ImDrawList* dl, ImVec2 p, float w, const char* t, ImU32 col) {
+  ImFont* f = ImGui::GetFont(); float fs = ImGui::GetFontSize(); const char* e = t + strlen(t);
+  for (int l = 0; l < 2 && t < e; l++) {
+    const char* br = l == 1 ? e : f->CalcWordWrapPositionA(fs / f->FontSize, t, e, w);
+    std::string line(t, br);
+    if (l == 1) {   // вторая строка не влезла — многоточие
+      while (!line.empty() && f->CalcTextSizeA(fs, FLT_MAX, 0, line.c_str()).x > w) {
+        size_t k = line.size() - 1; while (k > 0 && ((unsigned char)line[k] & 0xC0) == 0x80) k--; line.erase(k);
+        if (f->CalcTextSizeA(fs, FLT_MAX, 0, (line + "…").c_str()).x <= w) { line += "…"; break; } }
+    }
+    while (!line.empty() && line.back() == ' ') line.pop_back();
+    float lw = f->CalcTextSizeA(fs, FLT_MAX, 0, line.c_str()).x;
+    dl->AddText(f, fs, {p.x + (w - lw) * .5f, p.y + l * fs}, col, line.c_str());
+    t = br; while (t < e && (*t == ' ' || *t == '\n')) t++;
+  }
+}
+static bool chip(const char* label, bool active) {
+  float s = ui::scale();
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 10 * s); ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8 * s, 2 * s});
+  ImGui::PushStyleColor(ImGuiCol_Button, active ? ui::v4(IM_COL32(30, 110, 150, 255)) : ui::v4(IM_COL32(255, 255, 255, 14)));
+  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? ui::v4(IM_COL32(40, 140, 185, 255)) : ui::v4(IM_COL32(255, 255, 255, 34)));
+  bool r = ImGui::Button(label);
+  ImGui::PopStyleColor(2); ImGui::PopStyleVar(2); return r;
+}
+
+void partsPanel() {
+  float s = ui::scale(); ImGuiStyle& st = ImGui::GetStyle();
+  static char q[64] = ""; static int cat = 0;   // 0 — все группы
+  auto& items = quickItems(); auto groups = quickGroups();
+  if (cat > (int)groups.size()) cat = 0;
+  // поиск и категории в одну строку (с переносом, если панель узкая)
+  ImGui::SetNextItemWidth(std::min(220 * s, ImGui::GetContentRegionAvail().x));
+  ImGui::InputTextWithHint("##psearch", "Поиск частей…", q, sizeof q);
+  float right = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+  for (int i = 0; i <= (int)groups.size(); i++) {
+    const char* lb = i == 0 ? "Все" : groups[i - 1];
+    float w = ImGui::CalcTextSize(lb).x + 16 * s;
+    ImGui::SameLine(); if (ImGui::GetItemRectMax().x + st.ItemSpacing.x + w > right) ImGui::NewLine();
+    ImGui::PushID(i); if (chip(lb, cat == i)) cat = i; ImGui::PopID();
+  }
+  ImGui::Separator();
+  if (!ImGui::BeginChild("##tiles", {0, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_NoNav)) { ImGui::EndChild(); return; }
+  const float tw = 86 * s, th = 80 * s, gap = 6 * s, is = 32 * s;
+  float avail = ImGui::GetContentRegionAvail().x;
+  int perRow = std::max(1, (int)((avail + gap) / (tw + gap)));
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const char* hint = "Щелчок — создать перед камерой.\nПеретащите во вьюпорт — поставить в точку под курсором.";
+  int shown = 0;
+  for (int g = 0; g < (int)groups.size(); g++) {
+    if (cat && cat != g + 1) continue;
+    std::vector<const QuickItem*> list; for (auto& it : items) if (!strcmp(it.group, groups[g]) && partMatch(it, q)) list.push_back(&it);
+    if (list.empty()) continue;
+    if (!q[0]) { ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(ui::col::accent)); ImGui::SeparatorText(groups[g]); ImGui::PopStyleColor(); }
+    for (size_t i = 0; i < list.size(); i++) {
+      const QuickItem& it = *list[i];
+      if (i % perRow) ImGui::SameLine(0, gap);
+      ImGui::PushID(it.id);
+      ImVec2 p = ImGui::GetCursorScreenPos();
+      bool click = ImGui::InvisibleButton("##tile", {tw, th});
+      bool hov = ImGui::IsItemHovered(), act = ImGui::IsItemActive();
+      dl->AddRectFilled(p, {p.x + tw, p.y + th}, act ? IM_COL32(54, 214, 245, 60) : hov ? IM_COL32(255, 255, 255, 30) : IM_COL32(255, 255, 255, 10), 6 * s);
+      if (hov) dl->AddRect(p, {p.x + tw, p.y + th}, IM_COL32(54, 214, 245, 140), 6 * s);
+      ui::Icon ic = ui::icon(it.icon, true);
+      ImVec2 i0{p.x + (tw - is) * .5f, p.y + 8 * s};
+      if (ic.ok) dl->AddImage(ic.tex, i0, {i0.x + is, i0.y + is}, ic.uv0, ic.uv1);
+      tileText(dl, {p.x + 4 * s, p.y + 8 * s + is + 5 * s}, tw - 8 * s, it.title, ImGui::GetColorU32(ImGuiCol_Text));
+      if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoDisableHover)) {
+        ImGui::SetDragDropPayload("QPART", it.id, strlen(it.id) + 1);
+        ui::image(it.icon); ImGui::SameLine(); ImGui::TextUnformatted(it.title);
+        ImGui::TextDisabled("Отпустите во вьюпорте — объект встанет под курсор");
+        ImGui::EndDragDropSource();
+      } else partTooltip(it, hint);
+      if (click) quickCreate(it.id);
+      ImGui::PopID(); shown++;
+    }
+  }
+  if (!shown) ImGui::TextDisabled(q[0] ? "Ничего не найдено. Попробуйте другое слово: «свет», «физика», «игрок»…" : "Нет частей в этой группе.");
+  ImGui::EndChild();
 }
 }

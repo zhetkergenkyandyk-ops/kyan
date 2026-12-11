@@ -11,6 +11,7 @@ struct MeshData { std::vector<Vertex> v; std::vector<uint32_t> i; AABB box; };
 struct GpuMesh {
   gpu::Buffer buf; VkDeviceSize iOff = 0; uint32_t count = 0; AABB box;
   std::vector<vec3> pos; std::vector<uint32_t> idx;   // для выбора мышью и столкновений
+  std::shared_ptr<bvh::Tree> tree;   // BVH по pos/idx для лучей (строится при первом луче)
   uint64_t lastUse = 0;
   std::shared_ptr<clu::Mesh> clu;   // кластерная геометрия (тяжёлые сетки): индексы в буфере — кластеры всех уровней и срезы
 };

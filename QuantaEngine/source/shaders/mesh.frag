@@ -1,5 +1,6 @@
 // GBuffer: 0 — альбедо + AO, 1 — нормаль (окт) + шероховатость + металл, 2 — скорость, 3 — свечение + флаги
 // Вариант SHADOW — только отсечение по альфе (непрозрачные тени рисуются вовсе без фрагментного шейдера).
+// Вариант PICK (вьюпорт редактора) — ещё одна цель: номер рисунка + 1 и глубина (выбор мышью и обводка, как hit proxies в UE).
 #include "common.glsl"
 #include "pc_mesh.glsl"
 layout(location = 0) in vec3 vWP; layout(location = 1) in vec3 vN; layout(location = 2) in vec2 vUV; layout(location = 3) in vec4 vCol;
@@ -8,6 +9,9 @@ layout(location = 8) flat in uint vI; layout(location = 9) flat in uint vK;
 #if defined(FORWARD)
 // прозрачные (стекло, вода): прямое освещение поверх готовой картинки; фон для преломления — копия HDR (a — линейная глубина)
 layout(location = 0) out vec4 oCol;
+#ifdef PICK
+layout(location = 1) out uvec2 oPick;
+#endif
 layout(set = 1, binding = 0) uniform sampler2D tScene; layout(set = 1, binding = 10) uniform samplerCube tEnv;
 #include "lighting.glsl"
 #elif defined(VOXEL)
@@ -16,6 +20,9 @@ layout(set = 1, binding = 20, rgba8) uniform writeonly image3D vxAlb; layout(set
 layout(set = 1, binding = 22, rgba16f) uniform writeonly image3D vxEm;
 #elif !defined(SHADOW)
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec2 o2; layout(location = 3) out vec4 o3;
+#ifdef PICK
+layout(location = 4) out uvec2 oPick;
+#endif
 #endif
 int gFlags; vec4 gUV;
 mat3 cotangent(vec3 N, vec3 p, vec2 uv) {
@@ -105,6 +112,9 @@ void main() {
   if (uFogCol.w > 0.5) { vec3 c = res.rgb / max(res.a, 1e-3); res.rgb = applyFog(c, P, cam) * res.a; }
   if (uVolZ.w > 0.5) { vec4 vl = volAt(suv, vd); res.rgb = res.rgb * vl.a + vl.rgb * res.a; }
   oCol = res;
+#ifdef PICK
+  oPick = uvec2(vI + 1u, floatBitsToUint(gl_FragCoord.z));
+#endif
 #elif defined(VOXEL)
   int lv = int(pc.lightPos.x + 0.5); vec4 L = uVxL[lv]; int R = int(uVx.x + 0.5);
   ivec3 c = ivec3(floor((vWP - L.xyz) / L.w));
@@ -140,5 +150,8 @@ void main() {
   float fl = (gFlags & 2) != 0 ? 1.0 : (gFlags & 64) != 0 ? 0.25 : 0.0;   // 1 — без освещения, ¼ — листва (свет просвечивает)
   if (fl > 0.5) em = a.rgb;   // без освещения: цвет как есть
   o3 = dbgC ? vec4(0.0) : vec4(em, fl);
+#ifdef PICK
+  oPick = uvec2(vI + 1u, floatBitsToUint(gl_FragCoord.z));
+#endif
 #endif
 }

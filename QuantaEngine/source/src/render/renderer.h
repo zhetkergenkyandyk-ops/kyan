@@ -27,6 +27,7 @@ struct Draw {
   const clu::Mesh* clu = nullptr;      // кластерная геометрия: индексы buf/iOff — кластеры всех уровней, count — исходный уровень
   const mat4* bones = nullptr; int nBones = 0;   // скелет: nBones матриц кадра, сразу за ними — столько же прошлого кадра
   float thinFar = 0; uint32_t thinUnit = 0;      // прореживание вдаль (трава): рисуется доля элементов по thinUnit индексов, к thinFar — ноль
+  uint8_t outline = 0;                 // редактор: 1 — выделен (оранжевая обводка), 2 — под курсором, 3 — и то и другое
 };
 struct Light {
   int type = 0; vec3 pos, dir{0, -1, 0}, color{1, 1, 1}; float energy = 1, range = 5, atten = 1, angle = 45, angleAtt = 1;
@@ -58,6 +59,22 @@ struct Env {
 };
 struct Camera { mat4 view; vec3 pos; float fov = 75, znear = .05f, zfar = 4000; bool ortho = false; float size = 10; };
 struct Overlay { bool grid = false; int debug = 0; };   // debug: 0 обычный, 1 без освещения, 2 нормали, 3 освещение, 4 AO
+struct View;
+// выбор мышью по видеокарте (вьюпорт редактора): каждый пиксель знает номер рисунка (Draw) и глубину.
+// Область под курсором копируется в память процессора и приходит через FRAMES кадров (без остановки видеокарты).
+struct PickResult {
+  bool valid = false; uint32_t tag = 0;      // tag — что передал pickRequest (номер кадра редактора: по нему ищется список рисунков)
+  int x = 0, y = 0, w = 0, h = 0, rw = 0, rh = 0;   // область в пикселях внутреннего разрешения rw×rh
+  mat4 invVP;                                // обратная матрица вида·проекции того кадра (глубина → точка в мире)
+  std::vector<uint32_t> px;                  // по 2 числа на пиксель: номер рисунка + 1 (0 — пусто) и глубина (биты float, обратный Z)
+  // номер рисунка в точке u, v (доли вида 0..1) и глубина; false — вне области или пусто
+  bool covers(float u, float v) const;            // точка u, v (доли вида) — внутри скопированной области
+  bool at(float u, float v, uint32_t& draw, float& depth) const;
+  bool worldAt(float u, float v, vec3& p) const;   // точка поверхности в мире (по глубине)
+};
+void setPicking(View* v, bool on);                 // завести буфер номеров (только для вьюпорта редактора)
+void pickRequest(View* v, float u0, float v0, float u1, float v1, uint32_t tag);   // какую область скопировать в этом кадре (доли вида)
+const PickResult& pickResult(View* v);             // последний готовый результат
 
 struct View;
 void init();

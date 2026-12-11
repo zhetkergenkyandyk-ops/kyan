@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include "../gfx/res.h"
 #include "cluster.h"
+namespace bvh { struct Tree; }
 
 struct Material {
   GLuint albedo = 0, normal = 0, mr = 0, emissive = 0, occl = 0;
@@ -21,6 +22,7 @@ struct Prim {
   int count = 0; int mat = 0; bool skinned = false; AABB box;
   gpu::AS blas; int rtGeom = -1;   // ускоряющая структура (строится по требованию) и запись в таблице геометрии для лучей
   std::vector<vec3> cpuPos; std::vector<uint32_t> cpuIdx;   // для коллизий (по желанию)
+  std::shared_ptr<bvh::Tree> tree;   // BVH для лучей (строится при первом луче)
   std::shared_ptr<clu::Mesh> clu;   // кластерная геометрия (тяжёлые части без скелета)
 };
 struct MNode { std::string name; int parent = -1, mesh = -1, skin = -1; vec3 t{0, 0, 0}; quat r; vec3 s{1, 1, 1}; bool hasMatrix = false; mat4 matrix; std::vector<int> children; };
