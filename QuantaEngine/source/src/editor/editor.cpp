@@ -490,11 +490,21 @@ static void settingsWindow() {
         if (toolButton("pickms", "Load", "Выбрать сцену")) ImGui::OpenPopup("pick_ms"); { std::string o; if (quickPick("pick_ms", ".tscn", o)) { c.mainScene = o; ch = true; } }
         row("Ширина окна"); ch |= ImGui::InputInt("##w", &c.width, 16); row("Высота окна"); ch |= ImGui::InputInt("##h", &c.height, 16);
         row("Полный экран"); ch |= ImGui::Checkbox("##fs", &c.fullscreen);
-        row("Частота кадров"); { const int fv[] = {0, -1, 30, 60, 120, 144, 240}; const char* fn[] = {"Без ограничения", "Вертикальная синхронизация", "Не больше 30", "Не больше 60", "Не больше 120", "Не больше 144", "Не больше 240"};
-          int cur = 0; for (int i = 0; i < 7; i++) if (c.frameLimit == fv[i]) cur = i;
-          if (ImGui::Combo("##fl", &cur, fn, 7)) { c.frameLimit = fv[cur]; ch = true; } }
+        row("Частота кадров"); { const int fv[] = {0, -1, -2, 30, 60, 120, 144, 240}; const int nf = 8;
+          const char* fn[] = {"Без ограничения", "Вертикальная синхронизация", "G-Sync/FreeSync: на 3 ниже частоты монитора", "Не больше 30", "Не больше 60", "Не больше 120", "Не больше 144", "Не больше 240", "Своё значение"};
+          int cur = nf; for (int i = 0; i < nf; i++) if (c.frameLimit == fv[i]) cur = i;
+          if (ImGui::Combo("##fl", &cur, fn, nf + 1)) { c.frameLimit = cur < nf ? fv[cur] : 58; ch = true; }
+          if (cur == nf) { row("Не больше, кадров/с"); int v = std::max(c.frameLimit, 1); if (ImGui::InputInt("##flv", &v, 1, 10)) { c.frameLimit = std::min(std::max(v, 20), 1000); ch = true; } } }
         ui::tooltip("Без ограничения — столько кадров, сколько тянут видеокарта и процессор (без разрывов картинки, если видеокарта умеет показ MAILBOX).\n"
-                    "Вертикальная синхронизация — не чаще частоты монитора. «Не больше N» — для ноутбуков и тихой работы");
+                    "Вертикальная синхронизация — ровно с частотой монитора, без разрывов; лучший выбор для обычного монитора.\n"
+                    "G-Sync/FreeSync — синхронизация и точный ограничитель на 3 кадра ниже частоты монитора (на 60 Гц — 57, на 144 Гц — 141): как связка RTSS + G-Sync,\n"
+                    "кадр ровный и без задержки синхронизации. Только для мониторов с переменной частотой — на обычном раз в треть секунды повторится кадр.\n"
+                    "«Не больше N» и «Своё значение» — точный ограничитель (сон + ожидание на ядре, точность ~0,02 мс): ровное время кадра, тише вентиляторы");
+        row("Ровный шаг времени"); ch |= ImGui::Checkbox("##fp", &c.framePacing);
+        ui::tooltip("При ограничении кадров (синхронизация, G-Sync/FreeSync, «Не больше N») время кадра для анимации, скриптов и физики — ровно период,\n"
+                    "а не замер часов: дрожание часов и ожиданий на десятые доли миллисекунды не превращается в дрожание движения. Разница с настоящим временем возвращается понемногу");
+        row("Статистика кадра в игре"); ch |= ImGui::Checkbox("##fst", &c.frameStats);
+        ui::tooltip("Поверх игры: частота кадров, 1% и 0,1% low (средняя частота самых медленных кадров — то, что видно как рывки), худший кадр и график времени кадра");
         row("Гравитация, м/с²"); ch |= ImGui::DragFloat("##gr", &c.gravity, .05f, 0, 100);
         row("Сглаживание физики"); ch |= ImGui::Checkbox("##pi", &c.physInterp);
         ui::tooltip("Физика считается 60 раз в секунду. Когда кадров больше (или меньше), положения тел, персонажей и камеры\nмежду шагами интерполируются — движение плавное при любой частоте кадров. Телепорт (скачок больше 5 м) не сглаживается;\nиз Lua — node:reset_physics_interpolation()");
@@ -503,7 +513,8 @@ static void settingsWindow() {
                       "Кино — «Ультра (RT)», и AO, непрямой свет и отражения считаются в полном разрешении (вчетверо больше лучей), геометрия детальнее: для мощных видеокарт и роликов"); }
         ui::tooltip("Высокое и ультра — с виртуальными тенями солнца и объёмным непрямым светом (если включены в сцене); среднее и низкое — быстрее, для слабых видеокарт.\nКластерная геометрия (скалы, крупные модели): ошибка упрощения на экране — до 1 пикселя на высоком и ультра, 2 на среднем, 3 на низком");
         row("Масштаб рендера 3D"); { int pct = (int)std::lround(c.renderScale * 100); if (ImGui::SliderInt("##rs", &pct, 50, 200, "%d%%")) { c.renderScale = pct / 100.f; ch = true; } }
-        ui::tooltip("Меньше 100% — игра считает 3D в меньшем разрешении, а сглаживание (TAA) восстанавливает полное: 75% — почти без потери чёткости и заметно быстрее.\n"
+        ui::tooltip("Меньше 100% — игра считает 3D в меньшем разрешении, а временной апскейл (TAAU) собирает полное из нескольких кадров:\n"
+                    "67% — режим «Качество» (как у DLSS/FSR): почти без потери чёткости и примерно вдвое меньше пикселей; 58% — «Баланс»; 50% — «Производительность».\n"
                     "Больше 100% — суперсэмплинг: картинка считается крупнее и уменьшается до экрана — чище тонкие детали и края, видеокарта загружена сильнее.\n"
                     "Внутреннее разрешение — не больше 3840×2160 (если экран меньше 4K)");
         row("Динамическое разрешение"); ch |= ImGui::Checkbox("##dr", &c.dynamicRes);
@@ -815,7 +826,7 @@ static void quickOpen() {
 static int s_prefQ = -2; static float s_prefScale = -1, s_prefFly = -1; static double s_prefCheck = 0;
 static void saveEditorPrefs() {
   std::string o = "ui_scale = " + Var::Float(S.uiScale).text() + "\nvsync = " + (S.vsync ? "true" : "false") + "\nbackground_economy = " + (S.bgEconomy ? "true" : "false") +
-                  "\nview_quality = " + std::to_string(S.viewQuality) + "\nview_scale = " + Var::Float(S.viewScale).text() + "\nfly_speed = " + Var::Float(S.flySpeed).text() + "\n";
+                  "\nview_quality = " + std::to_string(S.viewQuality) + "\nview_scale = " + Var::Float(S.viewScale).text() + "\nview_scale_v = 2" + "\nfly_speed = " + Var::Float(S.flySpeed).text() + "\n";
   fs::mkdirs(fs::configDir()); fs::writeText(fs::join(fs::configDir(), "editor_settings.cfg"), o);
   s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed;
 }
@@ -829,7 +840,9 @@ static void loadEditorPrefs() {
   S.vsync = kv["vsync"] == "true"; S.bgEconomy = kv["background_economy"] == "true";
   if (S.viewQuality < 0 && kv.count("view_quality")) S.viewQuality = std::min(std::max((int)num("view_quality", 4), 0), 5);   // --quality из командной строки важнее
   if (S.viewQuality < 0) S.viewQuality = rnd::rtAvailable() ? 4 : 3;   // по умолчанию — лучшее, что тянет видеокарта
-  if (S.viewScale < 0) S.viewScale = kv.count("view_scale") ? num("view_scale", 0) : 0;   // --view-scale из командной строки важнее; по умолчанию — «Авто»
+  // --view-scale из командной строки важнее. По умолчанию — 100%: видеокарта рисует столько кадров, сколько может.
+  // «Авто» из файлов до 0.8 (там он стоял сам по умолчанию и держал 60 к/с) не переносится — только выбранный заново
+  if (S.viewScale < 0) S.viewScale = kv.count("view_scale") && (kv.count("view_scale_v") || num("view_scale", 0) > 0) ? num("view_scale", 1) : 1;
   S.viewScale = S.viewScale <= 0 ? 0.f : clampf(S.viewScale, .5f, 2.f);
   if (kv.count("fly_speed")) S.flySpeed = clampf(num("fly_speed", 4), .2f, 200);
   s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed;
@@ -851,6 +864,15 @@ static void editorSettings() {
     if (ImGui::Checkbox("Экономить ресурсы, когда окно не активно", &S.bgEconomy)) saveEditorPrefs();
     ui::tooltip("Выключено (по умолчанию) — редактор в фоне работает на полной скорости.\nВключено — пока окно не в фокусе, не больше 10 кадров в секунду (для ноутбуков)");
     ImGui::TextDisabled("Показ кадров: %s", gpu::presentName());
+    { static std::string plan; static bool slow = false; static double at = -10; if (ImGui::GetTime() - at > 3) { plan = app::powerPlan(&slow); at = ImGui::GetTime(); }   // схема меняется редко
+      if (!plan.empty()) {
+        ImGui::TextDisabled("Электропитание: %s", plan.c_str());
+        if (slow) { ImGui::TextColored(ui::v4(IM_COL32(255, 214, 120, 255)), "Экономная схема: ядра засыпают и сбрасывают частоту — отсюда редкие «иглы» во времени кадра.");
+#ifdef _WIN32
+          if (ImGui::Button("Включить «Высокую производительность»")) { app::setHighPerformancePlan(); at = -10; }
+          ui::tooltip("Схема Windows «Высокая производительность»: процессор не сбрасывает частоту между кадрами — ровнее 1% low.\nНа ноутбуке от батареи — быстрее разряд. Вернуть: Панель управления → Электропитание");
+#endif
+        } } }
     if (ImGui::Button("Сохранить")) saveEditorPrefs();
   }
   ImGui::End();
@@ -910,8 +932,8 @@ bool wantsQuit() { return S.quit; }
 double idleWait() {
   if (S.game && !S.game->paused) return 0;
   if (app::anyDown() || app::time() - app::lastInput() < .6) return 0;
-  if (!app::focused()) return S.bgEconomy ? .1 : (S.realtime ? 0 : .25);
-  if (!S.realtime) return .25;
+  if (!app::focused()) return S.bgEconomy ? .1 : (S.realtime ? 0 : .05);
+  if (!S.realtime) return .05;   // без «Реалтайм» — 20 к/с в покое, а не 4: вьюпорт не «замирает»
   return 0;
 }
 bool wantsManager() { bool r = S.manager; if (r) { saveEditorState(); S.manager = false; S.game.reset(); } return r; }

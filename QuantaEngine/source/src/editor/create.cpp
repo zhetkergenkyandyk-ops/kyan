@@ -242,6 +242,8 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   if (id == "sun") { auto l = makeNode("DirectionalLight3D", "Солнце"); l->set("rotation", Var::Vec3({-50 * PI / 180, -30 * PI / 180, 0})); return l; }
   if (id == "omni") { auto l = makeNode("OmniLight3D", "Лампочка"); l->set("omni_range", Var::Float(6)); l->set("shadow_enabled", Var::Bool(true)); return l; }
   if (id == "spot") { auto l = makeNode("SpotLight3D", "Прожектор"); l->set("rotation", Var::Vec3({-PI / 2, 0, 0})); l->set("spot_range", Var::Float(8)); l->set("shadow_enabled", Var::Bool(true)); return l; }
+  if (id == "rect") { auto l = makeNode("RectLight3D", "Световая панель"); l->set("position", Var::Vec3({0, 2.5f, 0})); l->set("rotation", Var::Vec3({-PI / 2, 0, 0}));
+    l->set("area_width", Var::Float(1.2f)); l->set("area_height", Var::Float(.6f)); l->set("light_energy", Var::Float(3)); l->set("shadow_enabled", Var::Bool(true)); return l; }
   if (id == "env") return makeNode("WorldEnvironment", "Окружение");
   if (id == "camera") { auto c = makeNode("Camera3D", "Камера"); c->set("current", Var::Bool(true)); return c; }
   // готовые эффекты на видеокарте (GPUParticles3D с подобранными настройками)
@@ -295,21 +297,13 @@ const std::vector<QuickItem>& quickItems() {
     {"prism", "PrimPrism", "Призма", "Фигуры", "Треугольная призма: крыши, пандусы, клинья.", "крыша пандус клин prism"},
     {"glass", "PrimCube", "Стекло", "Фигуры", "Стеклянная панель 2×2 м с преломлением: окна, витрины, перегородки.", "окно витрина прозрачный glass"},
     {"water", "PrimPlane", "Вода", "Фигуры", "Водная гладь 8×8 м: рябь, преломление, глубина.", "озеро пруд бассейн море water"},
-    {"crate", "RigidBody3D", "Ящик (можно взять)", "Физика", "Твёрдое тело: падает и толкается. Игрок берёт его на E и бросает левой кнопкой мыши.", "коробка предмет физика rigidbody crate box"},
-    {"ball", "PrimSphere", "Мяч (можно взять)", "Физика", "Упругий мяч: прыгает и катится, игрок может взять его на E.", "шар предмет физика rigidbody ball"},
     {"floor", "StaticBody3D", "Пол", "Физика", "Неподвижный пол 30×30 м со столкновениями — на нём стоят игрок и предметы.", "земля основа staticbody floor ground"},
     {"wall", "StaticBody3D", "Стена", "Физика", "Неподвижная стена 4×2,5 м со столкновениями.", "преграда забор staticbody wall"},
     {"area", "Area3D", "Зона-триггер", "Физика", "Невидимая зона: сигналы body_entered / body_exited, когда в неё входят тела. Двери, ловушки, финиш.", "триггер область датчик area trigger"},
-    {"player", "CharacterBody3D", "Игрок (управление + E)", "Игровые", "Игрок от первого лица: WASD — ходьба, мышь — обзор, Пробел — прыжок, Shift — бег, E — взять или использовать, ЛКМ — бросить.", "персонаж герой управление камера characterbody player fps"},
-    {"lamp_switch", "Interact", "Лампа с выключателем", "Игровые", "Торшер со светом и тенями. Игрок включает и выключает его на E — пример интерактивного объекта (функция _interact).", "свет выключатель интерактив кнопка lamp switch"},
-    {"humanoid", "Humanoid3D", "Человек (анимации)", "Игровые", "Человек со скелетом: сам переключает «стоит / идёт / бежит / прыжок» по скорости. Для NPC и игрока.", "нпс npc персонаж манекен скелет humanoid"},
-    {"grass", "Grass3D", "Трава", "Природа", "Поле травы 12×12 м: тысячи травинок качаются на ветру, вдали редеют.", "луг газон поле grass"},
-    {"tree", "Tree3D", "Дерево", "Природа", "Дерево: ствол, ветви и листва строятся по параметрам (лиственное, ель, берёза).", "ель берёза сосна tree"},
-    {"forest", "Tree3D", "Лес", "Природа", "Лес из 60 деревьев в круге радиусом 25 м; вдали — упрощённые варианты.", "деревья роща forest"},
-    {"rock", "PrimRock", "Скала (детальная)", "Природа", "Процедурная скала из сотен тысяч треугольников; вдали сама упрощается (кластерная геометрия).", "камень валун утёс гора rock stone"},
     {"sun", "DirectionalLight3D", "Солнце", "Свет и мир", "Солнце: направленный свет с тенями на всю сцену.", "свет день directional sun light"},
     {"omni", "OmniLight3D", "Лампочка", "Свет и мир", "Точечный свет с тенями, радиус 6 м.", "свет лампа фонарь omni light"},
     {"spot", "SpotLight3D", "Прожектор", "Свет и мир", "Конус света с тенями, светит вниз.", "свет фонарь луч spot light"},
+    {"rect", "RectLight3D", "Световая панель", "Свет и мир", "Площадной свет 1,2×0,6 м: мягкие тени и блики в форме панели. Окна, софтбоксы, экраны, лампы дневного света.", "свет панель окно софтбокс площадной area rect light"},
     {"env", "WorldEnvironment", "Окружение (небо)", "Свет и мир", "Небо, туман, облака, тонмаппинг, отражения и непрямой свет — общие настройки картинки сцены.", "небо туман облака атмосфера environment sky"},
     {"camera", "Camera3D", "Камера из текущего вида", "Прочее", "Камера смотрит так же, как сейчас вьюпорт, и становится камерой игры.", "вид обзор camera"},
     {"empty", "Node3D", "Пустой объект", "Прочее", "Пустой Node3D — папка-группа для других объектов.", "группа папка контейнер node3d empty"},
@@ -378,11 +372,11 @@ void starterScene(int kind) {
   }
   if (kind == 4) {   // витрина графики: низкое солнце сквозь колоннаду, лучи в дымке, металлы, отражения, лампы с тенями
     auto r = makeNode("Node3D", "Витрина"); t->root = std::move(r); Node* root = t->root.get(); root->editorExpanded = true;
-    auto e = makeNode("WorldEnvironment", "Окружение"); e->set("sky_type", Var::Int(1)); e->set("turbidity", Var::Float(1.6f)); e->set("tonemap_mode", Var::Int(5));
+    auto e = makeNode("WorldEnvironment", "Окружение"); e->set("sky_type", Var::Int(1)); e->set("turbidity", Var::Float(1.6f)); e->set("tonemap_mode", Var::Int(4));
     e->set("volumetric_fog_enabled", Var::Bool(true)); e->set("volumetric_fog_density", Var::Float(.01f)); e->set("volumetric_fog_length", Var::Float(40));
     e->set("ssr_enabled", Var::Bool(true)); e->set("glow_intensity", Var::Float(1.1f)); e->set("ssil_enabled", Var::Bool(true));
     e->set("clouds_enabled", Var::Bool(true)); e->set("clouds_coverage", Var::Float(.5f)); e->set("clouds_shadows", Var::Bool(false));   // низкое солнце: тени облаков закрыли бы лучи
-    e->set("film_grain", Var::Float(.15f)); e->set("chromatic_aberration", Var::Float(.4f)); e->set("vignette", Var::Float(.35f));
+    e->set("film_grain", Var::Float(.15f)); e->set("chromatic_aberration", Var::Float(.2f)); e->set("vignette", Var::Float(.4f));
     root->add(std::move(e));
     auto sun = makeNode("DirectionalLight3D", "Солнце"); sun->set("rotation", Var::Vec3({-13 * PI / 180, 212 * PI / 180, 0})); sun->set("light_color", Var::Color({1, .86f, .68f, 1}));
     sun->set("light_energy", Var::Float(1.3f)); root->add(std::move(sun));
@@ -427,7 +421,7 @@ void starterScene(int kind) {
   }
   if (kind == 5) {   // витрина природы: скалы из кластеров (миллионы треугольников), трава и лес на ветру, люди; объёмный GI, виртуальные тени
     auto r = makeNode("Node3D", "Природа"); t->root = std::move(r); Node* root = t->root.get(); root->editorExpanded = true;
-    auto e = makeNode("WorldEnvironment", "Окружение"); e->set("sky_type", Var::Int(1)); e->set("turbidity", Var::Float(2.2f)); e->set("tonemap_mode", Var::Int(5));
+    auto e = makeNode("WorldEnvironment", "Окружение"); e->set("sky_type", Var::Int(1)); e->set("turbidity", Var::Float(2.2f)); e->set("tonemap_mode", Var::Int(4));
     e->set("ssil_enabled", Var::Bool(true)); e->set("gi_method", Var::Int(1)); e->set("gi_distance", Var::Float(60));
     e->set("clouds_enabled", Var::Bool(true)); e->set("clouds_coverage", Var::Float(.42f));
     e->set("volumetric_fog_enabled", Var::Bool(true)); e->set("volumetric_fog_density", Var::Float(.004f)); e->set("volumetric_fog_length", Var::Float(80));

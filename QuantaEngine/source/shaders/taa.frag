@@ -40,7 +40,7 @@ void main() {
   vec2 ts = uRes.zw;
   if (pc.uOut.x < uRes.x - 0.5) {   // ---- суперсэмплинг: вход больше выхода ----
     vec2 uv = gl_FragCoord.xy / pc.uOut;                 // центр пикселя выхода (сцена без дрожания)
-    vec2 pIn = (uv + uJitter.xy * 0.5) * uRes.xy - 0.5;  // где он во входной картинке (дрожание кадра учтено)
+    vec2 pIn = (uv - uJitter.xy * 0.5) * uRes.xy - 0.5;  // где он во входной картинке: дрожание сдвигает картинку на −j/2 (w = −z у проекции)
     ivec2 ip = ivec2(floor(pIn + 0.5)), mxI = ivec2(uRes.xy) - 1; float kin = uRes.x / pc.uOut.x;   // kin — пикселей входа на пиксель выхода (1..2)
     vec3 m1 = vec3(0), m2 = vec3(0); float wsum = 0.0;
     for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
@@ -76,13 +76,13 @@ void main() {
   }
   // ---- временное масштабирование ----
   vec2 uv = gl_FragCoord.xy / pc.uOut;                 // центр пикселя выхода (сцена без дрожания)
-  vec2 pIn = (uv + uJitter.xy * 0.5) * uRes.xy - 0.5;  // где он во входной картинке (дрожание кадра учтено)
+  vec2 pIn = (uv - uJitter.xy * 0.5) * uRes.xy - 0.5;  // где он во входной картинке: дрожание сдвигает картинку на −j/2 (w = −z у проекции)
   ivec2 ip = ivec2(floor(pIn + 0.5)), mxI = ivec2(uRes.xy) - 1; float k = pc.uOut.x * uRes.z;   // k — пикселей выхода на пиксель входа
   vec3 sum = vec3(0), m1 = vec3(0), m2 = vec3(0); float wsum = 0.0, wmax = 0.0, msum = 0.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     ivec2 q = clamp(ip + ivec2(x, y), ivec2(0), mxI);
     vec3 c = tm(max(texelFetch(tCur, q, 0).rgb, 0.0));
-    vec2 di = vec2(q) - pIn; vec2 d = di * k; float w = exp(-2.2 * dot(d, d));   // вес восстановления — по расстоянию в пикселях выхода
+    vec2 di = vec2(q) - pIn; vec2 d = di * k; float w = exp(-5.0 * dot(d, d));   // вес восстановления — по расстоянию в пикселях выхода (узкий: не «мылит»)
     sum += c * w; wsum += w; wmax = max(wmax, w);
     float wm = exp(-dot(di, di)); vec3 cy = toY(c); m1 += cy * wm; m2 += cy * cy * wm; msum += wm;   // рамка истории — по ближайшим выборкам (меньше шлейфов)
   }
@@ -94,8 +94,8 @@ void main() {
   vec4 H = histCR(prevUV); float hw = clamp(H.a, 0.0, 16.0);
   vec3 h = clipBox(toY(tm(H.rgb)), m1, sd, 1.0);
   if (any(lessThan(prevUV, vec2(0))) || any(greaterThan(prevUV, vec2(1)))) hw = 0.0;
-  float speed = length(bv * pc.uOut); float cap = mix(6.0, 2.5, saturate(speed / 16.0));
-  float wc = max(wmax, 0.02); hw = min(hw, cap);
+  float speed = length(bv * pc.uOut); float cap = mix(10.0, 2.5, saturate(speed / 16.0));
+  float wc = clamp(wsum, 0.02, 1.0); hw = min(hw, cap);   // доверие текущему кадру — сколько его выборок рядом с пикселем выхода
   vec3 res = (h * hw + toY(cur) * wc) / (hw + wc);
   oCol = vec4(itm(fromY(res)), min(hw + wc, cap));
 }

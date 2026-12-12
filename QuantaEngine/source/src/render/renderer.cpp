@@ -3,6 +3,7 @@
 #include "../core/util.h"
 #include "cloudnoise.h"
 #include "../core/jobs.h"
+#include "ltc_data.inc"
 #include <cstring>
 #include <cstdlib>
 #include <cmath>
@@ -23,13 +24,15 @@ struct FrameUBO {
   vec4 vxL[4], vx;   // объёмный GI: уровни вокселей (угол, размер вокселя) и параметры
   mat4 vsmV; vec4 vsmW[10], vsm, vsmZ, vsmD;   // виртуальные тени: поворот света, окна уровней, параметры, карта подвижных
   vec4 rt;                                     // аппаратные лучи: тени, отражения, непрямой свет и AO, дальность лучей GI
+  vec4 ltc;                                    // bindless: таблицы LTC (площадной свет), первый слой глубины атласа ламп, мягкие тени ламп по размеру
+  vec4 tune;                                   // x — сдвиг мипов текстур (апскейл)
 };
 static_assert(sizeof(FrameUBO) <= gpu::UBO_SLOT, "UBO");
 // экземпляр: матрицы + материал (раньше материал шёл в push-константах, и каждый объект был отдельным вызовом)
 struct Inst { mat4 M, P; vec4 tint; uint32_t tex[4]; vec4 albedo, emission, rmac, uv; int32_t flags[4]; };
 static_assert(sizeof(Inst) == 240, "Inst");
 struct PCMesh { mat4 vp; vec4 lightPos; };
-struct GLight { vec4 posRange, color, dirCos, params; };
+struct GLight { vec4 posRange, color, dirCos, params, axX, axY; };   // как Light в shaders/lights.glsl
 
 // виртуальные тени солнца: 10 уровней-окон по 32×32 страницы (128² текселей), каждый уровень вдвое крупнее; атлас 4096² — 1024 страницы
 static const int VSM_P = 128, VSM_W = 32, VSM_NL = 10, VSM_AP = 32, VSM_NP = VSM_AP * VSM_AP, VSM_SP = 8, VSM_DR = 2048;   // VSM_SP² страниц — за кадр (рисуются в малую цель и копируются в атлас)
@@ -67,6 +70,7 @@ static VkPipeline pPartSim = VK_NULL_HANDLE, pPartBB = VK_NULL_HANDLE, pPartMesh
 static VkPipeline pLightRT = VK_NULL_HANDLE, pRtGI = VK_NULL_HANDLE, pRtRefl = VK_NULL_HANDLE, pRtSkin = VK_NULL_HANDLE;   // аппаратные лучи (если устройство умеет)
 static VkPipeline pMeshPick = VK_NULL_HANDLE, pMeshDSPick = VK_NULL_HANDLE, pFwdPick = VK_NULL_HANDLE, pFwdDSPick = VK_NULL_HANDLE, pOutline = VK_NULL_HANDLE, pSelMask = VK_NULL_HANDLE; static bool s_pickPipes = false;   // только для вьюпорта редактора (создаются при первом выборе)
 static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano, vsmDummy;
+static gpu::Image ltcTex[2]; static uint32_t s_ltc[2] = {0, 0}, s_psRaw = 0; static bool s_psRawOK = false;   // площадной свет (LTC); слои атласа ламп в bindless (PCSS)
 static const int PSRES = 512, PSLOTS = 4;   // атлас теней ламп: 4 места по 6 граней
 static std::vector<VkImageView> envFaceViews;   // [mip*6 + face]
 static const int CUBE = 128; static int cubeMips = 1, envMips = 6;
@@ -105,6 +109,12 @@ void init() {
   }
   shadowMap = gpu::image(shadowRes, shadowRes, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, 1, 4);
   pointShadow = gpu::image(PSRES, PSRES, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, 1, PSLOTS * 6);
+  // глубина граней атласа ламп — ещё и в bindless (обычная выборка: средняя глубина заслоняющих для мягких теней по размеру лампы)
+  s_psRawOK = true;
+  for (int l = 0; l < PSLOTS * 6; l++) { uint32_t t = gpu::addTex(pointShadow.layerViews[l], gpu::S_NEAREST_CLAMP); if (l == 0) s_psRaw = t; else if (t != s_psRaw + (uint32_t)l) s_psRawOK = false; }
+  // таблицы LTC для площадного света (64×64, половинная точность)
+  for (int i = 0; i < 2; i++) { ltcTex[i] = gpu::image(64, 64, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    gpu::uploadImage(ltcTex[i], i ? (const void*)kLTC2 : (const void*)kLTC1, sizeof(kLTC1), false); s_ltc[i] = gpu::addTex(ltcTex[i].view, gpu::S_LINEAR_CLAMP); }
   pVolInject = gpu::compute("vol_inject.comp"); pVolInt = gpu::compute("vol_int.comp");
   volDummy = gpu::image3D(4, 4, 4, F_HDR, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT);
   { gpu::PipeDesc f; f.vs = "mesh.vert"; f.fs = "mesh_fwd.frag"; f.colors = {F_HDR}; f.depth = F_D; f.depthTest = true; f.depthWrite = false; f.cmp = VK_COMPARE_OP_GREATER;
@@ -366,6 +376,7 @@ static float boxDist(const AABB& b, vec3 p) {   // расстояние от т�
 }
 static inline uint64_t mix64(uint64_t h, uint64_t v) { v *= 0x9e3779b97f4a7c15ull; v ^= v >> 29; h ^= v; h *= 0xbf58476d1ce4e5b9ull; return h ^ (h >> 31); }
 static uint64_t hashWords(const void* p, size_t n, uint64_t h) { const uint8_t* b = (const uint8_t*)p; for (size_t i = 0; i + 8 <= n; i += 8) { uint64_t w; std::memcpy(&w, b + i, 8); h = mix64(h, w); } return h; }
+float lightReach(const Light& L) { return L.type == 2 ? L.range + .5f * std::sqrt(L.width * L.width + L.height * L.height) : L.range; }
 static mat4 perspZO(float fovy, float n, float f) {   // обычный Z (0 — ближняя), для теней ламп
   float t = 1.f / std::tan(fovy * .5f); mat4 r = mat4::zero(); r.m[0] = t; r.m[5] = t; r.m[10] = f / (n - f); r.m[11] = -1; r.m[14] = n * f / (n - f); return r;
 }
@@ -621,7 +632,9 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   // ---- матрицы ----
   mat4 proj = projection(cam, aspect);
   vec2 jit{0, 0};
-  if (!v->reset || v->frame > 0) { int i = (int)(v->frame % 8) + 1; jit = {(halton(i, 2) - .5f) * 2.f / W, (halton(i, 3) - .5f) * 2.f / H}; }
+  // дрожание (Халтон 2, 3): при масштабировании фаз больше — 8 × (выход/вход)², как советуют FSR 2 и DLSS, иначе мелкие сдвиги пикселя выхода не покрываются
+  int jPh = std::clamp((int)std::ceil(8.f * ((float)v->w / W) * ((float)v->h / H) - .01f), 8, 32);
+  if (!v->reset || v->frame > 0) { int i = (int)(v->frame % jPh) + 1; jit = {(halton(i, 2) - .5f) * 2.f / W, (halton(i, 3) - .5f) * 2.f / H}; }
   mat4 projJ = proj; if (cam.ortho) { projJ.m[12] += jit.x; projJ.m[13] += jit.y; } else { projJ.m[8] += jit.x; projJ.m[9] += jit.y; }
   mat4 vpNJ = proj * cam.view, vp = projJ * cam.view;
   if (v->reset || !v->hasPrev) v->prevVP = vpNJ;
@@ -672,6 +685,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   bool vxOn = env.ssil && env.giMethod == 1 && env.ssilIntensity > 0 && pVoxel && pVxInject && !rtFx;
   if (rtFx) { F.ssao.w = 1.f; F.ssr.x = 0.f; }   // AO — из лучей непрямого света (всегда), отражения — лучами вместо SSR
   F.rt = {rtSh ? 1.f : 0.f, rtFx ? 1.f : 0.f, rtFx ? 1.f : 0.f, clampf(env.rtDist, 10.f, 500.f)};
+  F.ltc = {(float)s_ltc[0], (float)s_ltc[1], (float)s_psRaw, s_psRawOK && q >= 2 ? 1.f : 0.f};   // мягкие тени ламп по размеру — с «Высокого»
+  F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, 0, 0, 0};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
   float vxVs0 = 2.f * clampf(env.giDistance, 8.f, 400.f) / (float)(VXR << (VXNL - 1));
   vec3 vxWant[VXNL];
   if (vxOn) {
@@ -984,8 +999,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   static std::vector<int> lslot; lslot.assign(nl, -1);
   {
     struct Cand { int li; float score; }; std::vector<Cand> cand;
-    for (size_t i = 0; i < nl; i++) { const Light& L = lights[i]; if (!L.shadow || L.energy <= 0 || L.range <= 0) continue; if (!fr.sphere(L.pos, L.range)) continue;
-      cand.push_back({(int)i, length(L.pos - cam.pos) - L.range}); }
+    for (size_t i = 0; i < nl; i++) { const Light& L = lights[i]; if (!L.shadow || L.energy <= 0 || L.range <= 0) continue; if (!fr.sphere(L.pos, lightReach(L))) continue;
+      cand.push_back({(int)i, length(L.pos - cam.pos) - lightReach(L)}); }
     if (rtSh && !volOn && !vxOn) cand.clear();   // тени ламп — лучами; атлас нужен только туману и объёмному GI
     std::sort(cand.begin(), cand.end(), [](const Cand& a, const Cand& b) { return a.score < b.score; });
     if (cand.size() > (size_t)PSLOTS) cand.resize(PSLOTS);
@@ -997,8 +1012,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     static const vec3 fdir[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     static const vec3 fup[6] = {{0, 1, 0}, {0, 1, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, 1, 0}};
     for (auto& cd : cand) {
-      const Light& L = lights[cd.li]; PSlot& S = s_ps[lslot[cd.li]]; bool spot = L.type == 1; int faces = spot ? 1 : 6;
-      float zn = std::max(.02f, L.range * .004f), zf = L.range;
+      const Light& L = lights[cd.li]; PSlot& S = s_ps[lslot[cd.li]]; bool spot = L.type == 1; int faces = spot ? 1 : 6;   // площадной — куб из центра
+      float zf = std::max(lightReach(L), .01f), zn = std::max(.02f, zf * .004f);   // как в шейдере (средняя глубина заслоняющих)
       float fov = spot ? std::min(2.f * std::min(L.angle, 89.f) * PI / 180.f + .08f, 3.0f) : 2.f * std::atan(1.f + 6.f / PSRES);
       mat4 P = perspZO(fov, zn, zf);
       for (int f = 0; f < faces; f++) {
@@ -1180,9 +1195,16 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   // ---- огни для шейдеров (освещение, лучи, туман): params.w — место в атласе теней; −0.5 — тень есть, но без атласа (лучами), −1 — без тени ----
   gpu::Slice ls = gpu::scratch(std::max<size_t>(nl, 1) * sizeof(GLight), 256);
   for (size_t i = 0; i < nl; i++) { const Light& L = lights[i]; GLight g;
-    g.posRange = vec4(L.pos, std::max(L.range, .01f)); g.color = vec4(L.color * (L.energy * PI), std::max(L.shadowBias, 0.f));
+    g.posRange = vec4(L.pos, std::max(lightReach(L), .01f)); g.color = vec4(L.color * (L.energy * PI), std::max(L.shadowBias, 0.f));
     float outer = std::cos(std::min(L.angle, 89.9f) * PI / 180.f), inner = std::cos(std::min(L.angle, 89.9f) * PI / 180.f * (1.f - std::min(L.angleAtt, 1.f) * .5f));
-    g.dirCos = vec4(normalize(L.dir), outer); g.params = {inner, (float)L.type, std::max(L.atten, .001f), lslot[i] >= 0 ? (float)lslot[i] : (L.shadow ? -.5f : -1.f)};
+    vec3 dir = normalize(L.dir);
+    g.dirCos = vec4(dir, outer); g.params = {inner, (float)L.type, L.godotFalloff ? std::max(L.atten, .001f) : 0.f, lslot[i] >= 0 ? (float)lslot[i] : (L.shadow ? -.5f : -1.f)};
+    g.axX = vec4(0, 0, 0, std::max(L.size, 0.f)); g.axY = vec4(0, 0, 0, 0);
+    if (L.type == 2) {   // полуоси; обход углов в шейдере — против часовой, если смотреть со стороны света: cross(Y, X) — туда, куда светит
+      vec3 X = normalize(L.axisX) * (std::max(L.width, .01f) * .5f), Y = normalize(L.axisY) * (std::max(L.height, .01f) * .5f);
+      if (dot(cross(Y, X), dir) < 0) X = X * -1.f;
+      g.axX = vec4(X, std::max(L.size, 0.f)); g.axY = vec4(Y, L.twoSided ? 1.f : 0.f);
+    }
     std::memcpy(ls.ptr + i * sizeof(GLight), &g, sizeof(g)); }
   gpu::Desc ld; ld.binding = 26; ld.buf = ls.buf; ld.off = ls.off; ld.range = std::max<size_t>(nl, 1) * sizeof(GLight);
   // ---- непрямой свет и AO лучами (половинное разрешение): один луч на пиксель, накопление по кадрам (история — без размытия),
@@ -1248,7 +1270,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     auto sliceOf = [&](float z) { return std::min(std::max((int)std::floor(std::log2(std::max(z, 1e-4f)) * sScale + sBias), 0), NS - 1); };
     static std::vector<uint32_t> ccount; ccount.assign(nC, 0);
     struct Rect { int li, x0, x1, y0, y1, s0, s1; }; static std::vector<Rect> rects; rects.clear();
-    for (size_t i = 0; i < nl; i++) { const Light& L = lights[i]; float r = std::max(L.range, .01f);
+    for (size_t i = 0; i < nl; i++) { const Light& L = lights[i]; float r = std::max(lightReach(L), .01f);
       if (L.energy <= 0 || !fr.sphere(L.pos, r)) continue;
       vec3 vc = xformPoint(cam.view, L.pos); float zc = -vc.z;
       Rect R{(int)i, 0, tX - 1, 0, tY - 1, sliceOf(zc - r), sliceOf(zc + r)};
@@ -1357,7 +1379,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       v->vxRR = (v->vxRR + budget) % VXNL;
       for (int k = 0; k < nRev; k++) inj[revox[k]] = true;
       static std::vector<uint32_t> vli; vli.clear();
-      for (size_t i = 0; i < nl; i++) { const Light& L = lights[i]; if (L.energy <= 0 || L.range <= 0 || boxDist(big, L.pos) > L.range) continue; vli.push_back((uint32_t)i); }
+      for (size_t i = 0; i < nl; i++) { const Light& L = lights[i]; if (L.energy <= 0 || L.range <= 0 || boxDist(big, L.pos) > lightReach(L)) continue; vli.push_back((uint32_t)i); }
       if (vli.size() > 64) { std::sort(vli.begin(), vli.end(), [&](uint32_t a, uint32_t b) { return length(lights[a].pos - cam.pos) < length(lights[b].pos - cam.pos); }); vli.resize(64); }
       gpu::Slice lis = gpu::scratch(std::max<size_t>(vli.size(), 1) * 4, 256); if (!vli.empty()) std::memcpy(lis.ptr, vli.data(), vli.size() * 4);
       gpu::Desc lld; lld.binding = 27; lld.buf = lis.buf; lld.off = lis.off; lld.range = std::max<size_t>(vli.size(), 1) * 4;
@@ -1491,7 +1513,9 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   if (env.glow && v->nBloom > 0) {
     for (int i = 0; i < v->nBloom; i++) {
       gpu::Image& src = i == 0 ? curTAA : v->bloom[i - 1];
-      struct { vec2 tx; int first; float rad; float thr; } pc{{1.f / src.w, 1.f / src.h}, i == 0 ? 1 : 0, 1, env.glowThreshold};
+      // рассеяние: порога нет (ореол — у всего, но слабый), а «светлячки» гасятся мягче — иначе блики солнца на металле не дали бы ореола;
+      // сложение — как раньше: порог и полное подавление (rad у первого уровня — сила подавления)
+      struct { vec2 tx; int first; float rad; float thr; } pc{{1.f / src.w, 1.f / src.h}, i == 0 ? 1 : 0, env.glowMode == 0 ? std::max(env.exposure, .01f) / 16.f : 1.f, env.glowMode == 0 ? 0.f : env.glowThreshold};
       fsPass(c, v->bloom[i], pBDown, {T(0, src)}, &pc, sizeof(pc));
     }
     for (int i = v->nBloom - 1; i > 0; i--) {
@@ -1502,9 +1526,12 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   gpu::gpuMark(c, "экспоз.+свечение");
   // ---- финал ----
   {
-    struct { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen, vignette; vec2 texel; float chromatic, grain, motionBlur, dof; } pc{
-      env.glow && v->nBloom > 0 ? env.glowIntensity * .25f : 0.f, env.exposure, env.white, env.tonemap, env.adjust ? env.bright : 1.f, env.adjust ? env.contrast : 1.f, env.adjust ? env.satur : 1.f,
-      env.autoExposure ? 1 : 0, std::min(env.sharpen + (v->scale < .99f ? .4f * (1.f - v->scale) : 0.f), 1.f), env.vignette, {1.f / v->w, 1.f / v->h}, std::max(env.chromatic, 0.f), std::max(env.grain, 0.f), v->reset ? 0.f : clampf(env.motionBlur, 0.f, 1.f), dofOn ? 1.f : 0.f};
+    bool glowOn = env.glow && v->nBloom > 0;
+    struct { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen, vignette; vec2 texel; float chromatic, grain, motionBlur, dof, bloomMix, bloomNorm; } pc{
+      glowOn && env.glowMode == 1 ? env.glowIntensity * .25f : 0.f, env.exposure, env.white, env.tonemap, env.adjust ? env.bright : 1.f, env.adjust ? env.contrast : 1.f, env.adjust ? env.satur : 1.f,
+      env.autoExposure ? 1 : 0, std::min(env.sharpen + (v->scale < .99f ? .4f * (1.f - v->scale) : 0.f), 1.f), std::max(env.vignette, 0.f), {1.f / v->w, 1.f / v->h}, std::max(env.chromatic, 0.f), std::max(env.grain, 0.f),
+      v->reset ? 0.f : clampf(env.motionBlur, 0.f, 1.f), dofOn ? 1.f : 0.f,
+      glowOn && env.glowMode == 0 ? clampf(env.glowIntensity * .05f, 0.f, .6f) : 0.f, glowOn ? 1.f / v->nBloom : 0.f};   // рассеяние: доля света в ореол; ореол — среднее уровней
     gpu::Image& bl = v->nBloom > 0 ? v->bloom[0] : v->ao[0];
     fsPass(c, v->out, pPost, {T(0, curTAA), T(4, dofOn ? v->dofOut : bl), T(1, bl), T(2, lumCur), T(3, v->vel, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &pc, sizeof(pc));
   }

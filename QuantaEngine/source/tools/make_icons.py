@@ -182,6 +182,7 @@ ic('DirectionalLight3D', 'light', C(12, 8, 3.5, True), L(12, 1.8, 12, 2.8), L(6,
    L(7.5, 14.5, 6, 21), L(12, 14.5, 12, 21), L(16.5, 14.5, 18, 21))
 ic('OmniLight3D', 'light', P(BULB, True), L(9.5, 19.5, 14.5, 19.5), L(10.5, 22, 13.5, 22))
 ic('SpotLight3D', 'light', C(12, 5.5, 2.8, True), P('M9.6 7.2L4.5 19'), P('M14.4 7.2L19.5 19'), E(12, 19, 7.5, 2.2, True))
+ic('RectLight3D', 'light', R(4, 3.5, 16, 8, 1.6, True), L(7, 15, 5.5, 20.5), L(12, 15, 12, 20.5), L(17, 15, 18.5, 20.5))
 ic('WorldEnvironment', 'light', C(12, 12, 9, True), E(12, 12, 4, 9), L(3, 12, 21, 12), P('M4.5 7.5h15M4.5 16.5h15'))
 # физика
 ic('StaticBody3D', 'phys', R(5, 4, 14, 11, 2.5, True), L(3, 19, 21, 19), L(6, 19, 4, 21.5), L(10, 19, 8, 21.5), L(14, 19, 12, 21.5), L(18, 19, 16, 21.5))
@@ -222,7 +223,7 @@ def gizmo(body, col):
             '<g transform="translate(12 12) scale(.66) translate(-12 -12)">%s</g>' % body.replace('fill="{F}"', 'fill="%s" fill-opacity=".45"' % col).replace('{C}', '#ffffff'))
 GIZMO = {
     'GizmoLight': (I['OmniLight3D'][1], COL['light']), 'GizmoDirLight': (I['DirectionalLight3D'][1], COL['light']),
-    'GizmoSpotLight': (I['SpotLight3D'][1], COL['light']), 'GizmoCamera': (I['Camera3D'][1], COL['n3d']),
+    'GizmoSpotLight': (I['SpotLight3D'][1], COL['light']), 'GizmoRectLight': (I['RectLight3D'][1], COL['light']), 'GizmoCamera': (I['Camera3D'][1], COL['n3d']),
     'GizmoListener': (I['AudioStreamPlayer'][1], COL['audio']), 'GizmoParticles': (I['CPUParticles3D'][1], COL['audio']),
 }
 

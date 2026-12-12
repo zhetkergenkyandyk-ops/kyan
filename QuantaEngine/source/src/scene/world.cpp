@@ -10,6 +10,10 @@
 #include "../core/jobs.h"
 #include <map>
 #include <cstdio>
+#include <mutex>
+#include <thread>
+#include <atomic>
+#include <algorithm>
 #include <stb_image.h>
 
 namespace world {
@@ -20,11 +24,42 @@ static double s_lastCheck = 0, s_now = 0;
 static uint64_t s_gen = 1;   // растёт, когда что-то выгружено (текстуры, модели, сетки): кэши объектов тогда пересобираются
 static Node* s_root = nullptr;   // корень сцены, которую сейчас собирают (трава и деревья ищут под собой ландшафт)
 
+// ---- горячая перезагрузка текстур и моделей ----
+// Изменился файл на диске — запись кэша выбрасывается и загрузится заново. Проверка — в фоновом потоке раз в секунду:
+// в основном потоке сотни запросов к диску (на Windows — десятки микросекунд каждый) давали бы «иглу» во времени кадра каждую секунду.
+// Состояние — в куче и не освобождается: фоновый поток живёт до конца программы
+namespace {
+struct Watch { std::string key, path; int64_t mt; bool model; };
+struct WatchState { std::mutex m; std::vector<Watch> list; std::vector<std::pair<std::string, bool>> changed; };
+WatchState* watchState() {
+  static WatchState* ws = [] {
+    auto* p = new WatchState();
+    std::thread([p] {
+      for (;;) {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        std::vector<Watch> snap; { std::lock_guard<std::mutex> g(p->m); snap = p->list; }
+        std::vector<std::pair<std::string, bool>> ch;
+        for (auto& w : snap) if (fs::mtime(w.path) != w.mt) ch.push_back({w.key, w.model});
+        if (ch.empty()) continue;
+        std::lock_guard<std::mutex> g(p->m);
+        for (auto& c : ch) { p->changed.push_back(c);
+          p->list.erase(std::remove_if(p->list.begin(), p->list.end(), [&](const Watch& w) { return w.key == c.first && w.model == c.second; }), p->list.end()); }
+      }
+    }).detach();
+    return p;
+  }();
+  return ws;
+}
+void watchFile(const std::string& key, const std::string& path, int64_t mt, bool model) {
+  WatchState* w = watchState(); std::lock_guard<std::mutex> g(w->m); w->list.push_back({key, path, mt, model});
+}
+}
+
 uint32_t texture(const std::string& res, bool srgb) {
   if (res.empty()) return 0;
   std::string key = res + (srgb ? "#s" : "#l");
   auto it = s_tex.find(key); if (it != s_tex.end()) return it->second.idx;
-  std::string a = project::abs(res); TexEntry e; e.srgb = srgb; e.mt = fs::mtime(a);
+  std::string a = project::abs(res); TexEntry e; e.srgb = srgb; e.mt = fs::mtime(a); watchFile(key, a, e.mt, false);
   std::vector<uint8_t> b;
   if (fs::readBytes(a, b)) { int w, h, c; uint8_t* px = stbi_load_from_memory(b.data(), (int)b.size(), &w, &h, &c, 4);
     if (px) { e.idx = texFromRGBA(px, w, h, srgb); e.w = w; e.h = h; stbi_image_free(px); } else logw("не удалось прочитать картинку %s", res.c_str()); }
@@ -35,16 +70,22 @@ void textureSize(const std::string& res, int& w, int& h) { w = h = 0; for (const
 static std::shared_ptr<Model> modelOf(const std::string& res) {
   auto it = s_models.find(res); if (it != s_models.end()) return it->second.first;
   std::string a = project::abs(res); auto m = loadModel(a, true);
-  s_models[res] = {m, fs::mtime(a)}; return m;
+  int64_t mt = fs::mtime(a); s_models[res] = {m, mt}; watchFile(res, a, mt, true); return m;
 }
 void tick() {
   terrain::tick();
-  double t = nowSec(); if (t - s_lastCheck < 1.0) return; s_lastCheck = t;
-  for (auto it = s_tex.begin(); it != s_tex.end();) {
-    std::string res = it->first.substr(0, it->first.size() - 2); int64_t mt = fs::mtime(project::abs(res));
-    if (mt != it->second.mt) { if (it->second.idx) gpu::freeTex(it->second.idx); it = s_tex.erase(it); s_gen++; } else ++it;
+  static std::string projDir = project::dir;
+  if (projDir != project::dir) {   // другой проект: те же res:// — уже другие файлы
+    projDir = project::dir; for (auto& t : s_tex) if (t.second.idx) gpu::freeTex(t.second.idx);
+    s_tex.clear(); s_models.clear(); s_gen++; WatchState* w = watchState(); std::lock_guard<std::mutex> g(w->m); w->list.clear(); w->changed.clear();
   }
-  for (auto it = s_models.begin(); it != s_models.end();) { int64_t mt = fs::mtime(project::abs(it->first)); if (mt != it->second.second) { it = s_models.erase(it); s_gen++; } else ++it; }
+  double t = nowSec(); if (t - s_lastCheck < 1.0) return; s_lastCheck = t;
+  std::vector<std::pair<std::string, bool>> ch; { WatchState* w = watchState(); std::lock_guard<std::mutex> g(w->m); ch.swap(w->changed); }
+  for (auto& c : ch) {
+    if (c.second) s_models.erase(c.first);
+    else { auto it = s_tex.find(c.first); if (it != s_tex.end()) { if (it->second.idx) gpu::freeTex(it->second.idx); s_tex.erase(it); } }
+    s_gen++;
+  }
   if (meshes::collect() > 0) s_gen++;
 }
 
@@ -232,8 +273,11 @@ static RC& rcOf(Node* n) {
     else if (t == "GPUParticles3D") r.kind = RC::GPARTICLES;
     else if (t == "DirectionalLight3D") { r.kind = RC::SUN; rnd::Sun& s = r.sun; s.on = true; s.color = lin3(n->c("light_color")); s.energy = n->f("light_energy");
       s.shadows = n->b("shadow_enabled"); s.angular = n->f("light_angular_distance"); s.maxDist = n->f("directional_shadow_max_distance"); s.bias = n->f("shadow_bias"); s.pcss = n->b("shadow_soft"); s.vsm = n->b("shadow_virtual"); }
-    else if (t == "OmniLight3D" || t == "SpotLight3D") { r.kind = RC::LAMP; rnd::Light& L = r.light; bool spot = t == "SpotLight3D"; L.type = spot ? 1 : 0; L.color = lin3(n->c("light_color"));
-      L.energy = n->f("light_energy"); L.range = n->f(spot ? "spot_range" : "omni_range"); L.atten = n->f(spot ? "spot_attenuation" : "omni_attenuation");
+    else if (t == "OmniLight3D" || t == "SpotLight3D" || t == "RectLight3D") { r.kind = RC::LAMP; rnd::Light& L = r.light; bool spot = t == "SpotLight3D", rect = t == "RectLight3D";
+      L.type = rect ? 2 : spot ? 1 : 0; L.color = lin3(n->c("light_color")); L.energy = n->f("light_energy");
+      L.range = n->f(rect ? "area_range" : spot ? "spot_range" : "omni_range"); L.atten = rect ? 1.f : n->f(spot ? "spot_attenuation" : "omni_attenuation");
+      L.godotFalloff = !rect && n->i("light_falloff") == 1; L.size = rect ? 0.f : n->f("light_size");
+      L.width = rect ? n->f("area_width") : 0.f; L.height = rect ? n->f("area_height") : 0.f; L.twoSided = rect && n->b("area_two_sided");
       L.angle = n->f("spot_angle"); L.angleAtt = n->f("spot_angle_attenuation"); L.shadow = n->b("shadow_enabled"); L.shadowBias = n->f("shadow_bias"); L.id = n->id; }
     else if (t == "WorldEnvironment") { r.kind = RC::ENV; r.env = envFrom(n); }
     else if (t == "Camera3D") { r.kind = RC::CAMERA; r.current = n->b("current"); }
@@ -271,7 +315,7 @@ rnd::Env envFrom(const Node* w) {
   e.tonemap = w->i("tonemap_mode"); e.exposure = w->f("tonemap_exposure"); e.white = w->f("tonemap_white"); e.autoExposure = w->b("auto_exposure");
   e.ssr = w->b("ssr_enabled"); e.ssrSteps = w->i("ssr_max_steps"); e.ssrThickness = w->f("ssr_depth_tolerance"); e.ssrFade = w->f("ssr_fade");
   e.ssao = w->b("ssao_enabled"); e.ssaoRadius = w->f("ssao_radius"); e.ssaoIntensity = w->f("ssao_intensity"); e.ssaoPower = w->f("ssao_power");
-  e.glow = w->b("glow_enabled"); e.glowIntensity = w->f("glow_intensity"); e.glowThreshold = w->f("glow_hdr_threshold");
+  e.glow = w->b("glow_enabled"); e.glowIntensity = w->f("glow_intensity"); e.glowThreshold = w->f("glow_hdr_threshold"); e.glowMode = w->i("glow_mode");
   e.fog = w->b("fog_enabled"); e.fogColor = lin3(w->c("fog_light_color")); e.fogDensity = w->f("fog_density"); e.fogSunScatter = w->f("fog_sun_scatter");
   e.fogHeight = w->f("fog_height"); e.fogHeightDensity = w->f("fog_height_density");
   e.adjust = w->b("adjustment_enabled"); e.bright = w->f("adjustment_brightness"); e.contrast = w->f("adjustment_contrast"); e.satur = w->f("adjustment_saturation");
@@ -439,7 +483,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
     case RC::PARTICLES: particles::draws(n, G, F); break;
     case RC::GPARTICLES: particles::emitter(n, G, F); break;
     case RC::SUN: if (!F.hasSun) { F.hasSun = true; F.sun = rc.sun; F.sun.dir = normalize(G.col(2)); } break;
-    case RC::LAMP: { rnd::Light L = rc.light; L.pos = G.pos(); L.dir = normalize(-G.col(2)); F.lights.push_back(L); break; }
+    case RC::LAMP: { rnd::Light L = rc.light; L.pos = G.pos(); L.dir = normalize(-G.col(2)); L.axisX = normalize(G.col(0)); L.axisY = normalize(G.col(1)); F.lights.push_back(L); break; }
     case RC::ENV: if (!F.hasEnv) { F.hasEnv = true; F.env = rc.env; } break;
     case RC::CAMERA: if (!F.firstCamera) { F.firstCamera = n; s_firstCamG = G; } if (!F.camera && rc.current) { F.camera = n; F.cameraG = G; } break;
     default: break;

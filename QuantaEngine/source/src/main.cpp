@@ -31,6 +31,12 @@
 #include <chrono>
 #include "editor/gen_logo.inc"
 
+#ifdef _WIN32
+// ноутбуки с двумя видеокартами (NVIDIA Optimus, AMD PowerXpress): драйвер запускает программу на дискретной видеокарте,
+// а не на встроенной — иначе кадров мало, а «большая» видеокарта простаивает
+extern "C" { __declspec(dllexport) unsigned long NvOptimusEnablement = 1; __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1; }
+#endif
+
 static void setWindowIcon() {
   std::vector<GLFWimage> imgs; std::vector<stbi_uc*> px;
   for (int i = 0; i < 6; i++) { int w, h, c; stbi_uc* p = stbi_load_from_memory(kAppIcons[i], (int)kAppIconSizes[i], &w, &h, &c, 4); if (!p) continue; px.push_back(p); imgs.push_back({w, h, p}); }
@@ -75,12 +81,24 @@ static std::string readEdPref(const char* key) {
 }
 static float readUiScale() { std::string v = readEdPref("ui_scale"); float s = v.empty() ? 0.f : (float)atof(v.c_str()); return s >= .5f && s <= 3 ? s : 0.f; }
 
+// ровный шаг времени: кадр, пришедший почти в срок, получает ровно период (или целое число периодов, если кадр пропущен) —
+// движение не дрожит от неточности часов и ожиданий. Набежавшая разница с настоящим временем возвращается понемногу (до 5% периода за кадр)
+static double pacedDt(double raw, double per) {
+  static double debt = 0; double k = std::round(raw / per), dt = raw;
+  if (k >= 1 && k <= 4 && std::fabs(raw - k * per) < per * .2) dt = k * per;
+  debt += raw - dt; double fix = std::min(std::max(debt, -per * .05), per * .05); dt += fix; debt -= fix;
+  if (std::fabs(debt) > per * 4) { dt += debt; debt = 0; }   // слишком разошлись (долгий кадр) — вернуть сразу
+  return std::max(dt, 0.0);
+}
 // ---------------- игра (экспорт или --run) ----------------
+static int s_quitAfter = 0;   // --quit-after N: выйти после N кадров и напечатать ровность кадра (проверка ограничителя в обычном окне)
 static int runGame(const std::string& dir, const std::string& shot, int frames, bool hidden) {
   project::dir = dir; game::Settings cfg; game::loadSettings(dir, cfg);
   if (!app::create(cfg.width, cfg.height, cfg.fullscreen && shot.empty(), hidden, cfg.name.c_str())) return 1;
   setWindowIcon();
-  if (!gpu::init(app::win, cfg.frameLimit == -1)) return 2;
+  if (!gpu::init(app::win, cfg.frameLimit == -1 || cfg.frameLimit == -2)) return 2;   // -2: синхронизация + ограничение чуть ниже частоты монитора (G-Sync/FreeSync)
+  if (!hidden) { app::tuneForGames(true); bool slow = false; std::string pp = app::powerPlan(&slow);
+    if (!pp.empty()) logf(slow ? "Электропитание: %s — для ровного кадра (1%% low) лучше «Высокая производительность»" : "Электропитание: %s", pp.c_str()); }
   rnd::init(); classdb::init();
   if (!ui::init(app::win, 1.f, "")) return 3;
   game::hud::font = ui::fontHud;
@@ -90,11 +108,16 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
   if (!cfg.mainScene.empty()) sc = loadSceneFile(project::abs(cfg.mainScene), &err);
   std::string fatal = sc ? "" : (cfg.mainScene.empty() ? "В проекте не выбрана главная сцена." : "Не удалось загрузить " + cfg.mainScene + ": " + err);
   if (sc) R->start(std::move(sc), cfg.mainScene);
-  int f = 0; double last = app::time();
+  int f = 0; double last = app::time(), refresh = app::refreshRate(), refreshAt = last;
   const bool passEnv = getenv("QUANTA_PASSES") != nullptr; std::vector<std::pair<std::string, double>> passes; int passCnt = 0; double gpuSum = 0;
   while (!app::shouldClose()) {
     app::poll(); if (app::minimized()) { app::waitEvents(.1); continue; }
-    double now = app::time(); float dt = (float)std::min(now - last, .1); last = now; if (hidden) dt = 1 / 60.f;
+    double now = app::time(), raw = std::min(now - last, .1); last = now;
+    if (now - refreshAt > 2) { refresh = app::refreshRate(); refreshAt = now; }   // окно могли перенести на другой монитор
+    // ограничение: N кадров, или на 3 ниже частоты монитора (с G-Sync/FreeSync так нет ни задержки синхронизации, ни разрывов)
+    double cap = cfg.frameLimit > 0 ? cfg.frameLimit : cfg.frameLimit == -2 ? std::max(refresh - 3, 24.0) : 0;
+    double per = cap > 0 ? 1 / cap : cfg.frameLimit == -1 ? 1 / refresh : 0;
+    float dt = (float)(cfg.framePacing && per > 0 ? pacedDt(raw, per) : raw); if (hidden) dt = 1 / 60.f;
     VkCommandBuffer c = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);
     if ((int)uiImg.w != sw || (int)uiImg.h != sh) { gpu::waitIdle(); gpu::destroy(uiImg); uiImg = gpu::image(sw, sh, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
     ui::newFrame();
@@ -104,16 +127,28 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
       R->update(fi); if (R->quit) break;
       rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt);
       dl->AddImage(ui::tex(rnd::viewTex(view)), {0, 0}, sz); R->drawHud(dl, {0, 0}, sz);
+      if (cfg.frameStats) ui::frameStats(ImGui::GetForegroundDrawList(), {12, 10}, 1.f);   // «Статистика кадра» из настроек проекта
     } else { dl->AddRectFilled({0, 0}, sz, IM_COL32(20, 22, 28, 255)); dl->AddText({40, 40}, IM_COL32(255, 140, 140, 255), fatal.c_str()); }
     ui::render(c, uiImg, {0, 0, 0, 1});
     gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
-    if (!hidden && cfg.frameLimit > 0) app::pace(cfg.frameLimit);   // «Не больше N кадров» из настроек проекта
+    if (!hidden && cap > 0) app::pace(cap);   // «Не больше N кадров» или «на 3 ниже частоты монитора» из настроек проекта
+    static std::vector<double> paceT; if (s_quitAfter > 0) paceT.push_back(app::time());   // проверка: моменты начала кадров после ограничителя
+    if (shot.empty()) f++;
     if (passEnv && !shot.empty() && f >= frames / 2) {   // QUANTA_PASSES=1: время проходов GPU (вторая половина кадров)
       for (auto& m : gpu::gpuMarks()) { bool found = false; for (auto& p : passes) if (p.first == m.first) { p.second += m.second; found = true; break; } if (!found) passes.push_back({m.first, m.second}); }
       passCnt++; gpuSum += gpu::gpuMs();
     }
     if (passEnv) { auto st = rnd::lastStats(); if (st.vsmReq || st.vsmPages) printf("кадр %d: вирт. тени — запрошено %d, готово %d, нарисовано %d, смещение %.2f, подвижных в своей карте %d\n", f, st.vsmReq, st.vsmPages, st.vsmDrawn, st.vsmBias, st.vsmDynObjs); }
-    if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot); break; }
+    if (s_quitAfter > 0 && f + 1 >= s_quitAfter && shot.empty()) { auto L = gpu::frameLows();
+      printf("Кадры: %.1f к/с, 1%% low %.1f, 0,1%% low %.1f, худший %.2f мс (%d кадров)\n", L.avgFps, L.low1, L.low01, L.maxMs, L.n);
+      float v[1024]; int n = gpu::frameHistory(v, 1024); double mn = 1e9, mx = 0, sum = 0, sq = 0; for (int i = 8; i < n; i++) { mn = std::min(mn, (double)v[i]); mx = std::max(mx, (double)v[i]); sum += v[i]; sq += v[i] * v[i]; }
+      if (n > 9) { double m = sum / (n - 8); printf("Время кадра: среднее %.3f мс, от %.3f до %.3f, разброс (σ) %.3f мс\n", m, mn, mx, std::sqrt(std::max(sq / (n - 8) - m * m, 0.0))); }
+      if (paceT.size() > 20) { double a = 1e9, b = 0, sm = 0, sq2 = 0; int k = 0;
+        for (size_t i = 11; i < paceT.size(); i++) { double d = (paceT[i] - paceT[i - 1]) * 1000; a = std::min(a, d); b = std::max(b, d); sm += d; sq2 += d * d; k++; }
+        double m = sm / k; printf("Начало кадров (после ограничителя): среднее %.4f мс, от %.4f до %.4f, разброс (σ) %.4f мс\n", m, a, b, std::sqrt(std::max(sq2 / k - m * m, 0.0))); }
+      fflush(stdout); break; }
+    if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot);
+      auto L = gpu::frameLows(); printf("Кадры: %.1f к/с, 1%% low %.1f, 0,1%% low %.1f, худший %.2f мс (%d кадров)\n", L.avgFps, L.low1, L.low01, L.maxMs, L.n); fflush(stdout); break; }
   }
   if (passCnt) { printf("GPU: %.2f мс/кадр (%d кадров)\n", gpuSum / passCnt, passCnt); for (auto& p : passes) printf("  %-24s %8.2f мс\n", p.first.c_str(), p.second / passCnt); fflush(stdout); }
   gpu::waitIdle(); gpu::savePipelineCache(); R.reset(); return 0;
@@ -255,6 +290,7 @@ int main(int argc, char** argv) {
     if (a == "--shot") shot = next(); else if (a == "--frames") frames = atoi(next().c_str()); else if (a == "--path" || a == "-e") path = next();
     else if (a == "--run") run = next(); else if (a == "--demo") demo = next(); else if (a == "--ws") ws = atoi(next().c_str()); else if (a == "--play") play = true;
     else if (a == "--select") select = next(); else if (a == "--open") openSc = next(); else if (a == "--script") script = next(); else if (a == "--manager") pmOnly = true; else if (a == "--focus") focus = next(); else if (a == "--console") cmd = next(); else if (a == "--scale") scale = (float)atof(next().c_str());
+    else if (a == "--quit-after") s_quitAfter = atoi(next().c_str());
     else if (a == "--bench") bench = atoi(next().c_str()); else if (a == "--bench-objects") benchN = atoi(next().c_str()); else if (a == "--bench-lights") benchK = atoi(next().c_str());
     else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
     else if (a == "--bench-scale") benchScale = (float)atof(next().c_str()); else if (a == "--bench-fx") benchFx = true; else if (a == "--bench-city") s_benchCity = true; else if (a == "--bench-quality") s_benchQ = atoi(next().c_str()); else if (a == "--bench-no-occlusion") rnd::setOcclusion(false);
@@ -298,6 +334,7 @@ int main(int argc, char** argv) {
   if (!manager && !script.empty()) ed::openScript(script, 0);
   bool pendingTest = !manager && (!focus.empty() || !cmd.empty());
   int f = 0; double last = app::time(); std::string title;
+  if (!hidden) app::tuneForGames(false);   // Windows 11: без «экономии» EcoQoS, когда редактор не на переднем плане
   while (true) {
     // экономия: менеджер проектов и редактор без изменений ждут ввода, а не рисуют кадр за кадром (снимки и тесты — без ожидания)
     double wait = 0; if (!hidden && shot.empty() && !pendingTest) {

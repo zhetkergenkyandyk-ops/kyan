@@ -40,9 +40,9 @@ mat3 cotangent(vec3 N, vec3 p, vec2 uv) {
 vec4 tri(uint t, vec3 p, vec3 n) {
   vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z);
   vec2 s = gUV.xy; vec2 o = gUV.zw;
-  return texture(TEX(t), p.zy * s + o) * w.x + texture(TEX(t), p.xz * s + o) * w.y + texture(TEX(t), p.xy * s + o) * w.z;
+  return texture(TEX(t), p.zy * s + o, uTune.x) * w.x + texture(TEX(t), p.xz * s + o, uTune.x) * w.y + texture(TEX(t), p.xy * s + o, uTune.x) * w.z;
 }
-vec4 samp(uint t) { if (t == 0u) return vec4(1); return (gFlags & 4) != 0 ? tri(t, vLP, vLN) : texture(TEX(t), vUV); }
+vec4 samp(uint t) { if (t == 0u) return vec4(1); return (gFlags & 4) != 0 ? tri(t, vLP, vLN) : texture(TEX(t), vUV, uTune.x); }
 void main() {
   gFlags = inst[vI].flags.x; gUV = inst[vI].uvXform; uvec4 tx = inst[vI].tex; vec4 rmac = inst[vI].rmac;
   vec4 a = samp(tx.x) * inst[vI].albedo;
@@ -83,10 +83,11 @@ void main() {
   uint hd = clu[(cs * tY + cy) * tX + cx]; uint off = hd >> 8u, cnt = hd & 255u;
   for (uint k = 0u; k < cnt; k++) {
     Light Lt = lights[clu[off + k]]; vec3 dl = Lt.posRange.xyz - P; float d2 = dot(dl, dl); float r = Lt.posRange.w; if (d2 > r * r) continue;
-    float d = sqrt(d2); vec3 l = dl / max(d, 1e-4);
-    float att = min(pow(max(1.0 - d / r, 0.0), Lt.params.z) / max(d2, 0.0001), 1e4);
-    if (Lt.params.y > 0.5) att *= smoothstep(Lt.dirCos.w, Lt.params.x, dot(-l, Lt.dirCos.xyz));
-    if (att > 0.0) { lit += shade(N, V, l, diffC, vec3(0), aa, rough, Lt.color.rgb * att); spec += shade(N, V, l, vec3(0), f0, aa, rough, Lt.color.rgb * att); }
+    float d = sqrt(d2); vec3 l = dl / max(d, 1e-4); vec3 all, sp;   // блик отдельно: он не гаснет на прозрачном
+    if (lampRect(Lt)) { all = rectLight(Lt, P, N, V, diffC, f0, rough, 1.0); sp = rectLight(Lt, P, N, V, vec3(0), f0, rough, 1.0); }
+    else { float att = lampFalloff(Lt, d2) * lampCone(Lt, l); if (att <= 0.0) continue;
+      all = shadeSphere(N, V, dl, Lt.axX.w, diffC, f0, aa, rough, Lt.color.rgb * att, vec3(1), 1.0); sp = shadeSphere(N, V, dl, Lt.axX.w, vec3(0), f0, aa, rough, Lt.color.rgb * att, vec3(1), 1.0); }
+    lit += max(all - sp, 0.0); spec += sp;
   }
   // окружение: рассеянный свет и отражение неба (Френель — по углу взгляда)
   float mips = uAtmo.w; int ambMode = int(uAmb.w + 0.5);

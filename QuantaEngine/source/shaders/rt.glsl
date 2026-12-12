@@ -76,9 +76,7 @@ vec3 rtShadeHit(RtHit h, vec3 sky, float amb) {
   for (int k = 0; k < nL; k++) {
     Light Lt = lights[k]; vec3 dl = Lt.posRange.xyz - h.P; float d2 = dot(dl, dl); float r = Lt.posRange.w; if (d2 > r * r) continue;
     float dd = sqrt(d2); vec3 l = dl / max(dd, 1e-4); float nl = dot(h.N, l); if (nl <= 0.0) continue;
-    float att = min(pow(max(1.0 - dd / r, 0.0), Lt.params.z) / max(d2, 0.0001), 1e4);
-    if (Lt.params.y > 0.5) att *= smoothstep(Lt.dirCos.w, Lt.params.x, dot(-l, Lt.dirCos.xyz));
-    c += h.alb * Lt.color.rgb * (att * nl / PI);
+    c += h.alb * Lt.color.rgb * (lampAttSimple(Lt, l, d2) * nl / PI);
   }
   c += h.alb * sky * amb;
   return c;

@@ -35,7 +35,7 @@ extern PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr;
 
 struct GLFWwindow;
 namespace gpu {
-constexpr int FRAMES = 2;          // кадров в полёте
+constexpr int FRAMES = 3;          // кадров в полёте: процессор готовит следующие кадры, пока видеокарта рисует — она не простаивает
 constexpr uint32_t MAXTEX = 4096;  // bindless-текстур
 constexpr int UBO_SLOTS = 4;       // блоков кадра (видов) в одном кадре
 constexpr uint32_t UBO_SLOT = 2048;
@@ -94,6 +94,11 @@ void addWaitMs(double ms);         // ожидание вне Vulkan (ввод, 
 float frameMs();
 float waitMs();
 float cpuMs();                     // кадр минус ожидание: работа процессора
+// ровность кадра: история времени последних 1024 кадров; средняя частота, 1% и 0,1% low (средняя частота самых медленных кадров), худший кадр
+struct FrameLows { float avgFps = 0, low1 = 0, low01 = 0, maxMs = 0; int n = 0; };
+FrameLows frameLows();
+int frameHistory(float* out, int max);   // последние кадры (мс), по порядку; возвращает число
+void resetFrameHistory();                // начать счёт заново (смена режима, загрузка сцены)
 // временный хост-буфер на кадр (экземпляры, кости, частицы, UI)
 struct Slice { VkBuffer buf; VkDeviceSize off; uint8_t* ptr; VkDeviceAddress addr; };
 Slice scratch(VkDeviceSize n, VkDeviceSize align = 256);

@@ -4,6 +4,7 @@
 #include <imgui_impl_glfw.h>
 #include <stb_image.h>
 #include <cstring>
+#include <algorithm>
 #include <unordered_map>
 #include <GLFW/glfw3.h>
 
@@ -183,4 +184,26 @@ bool iconButton(const char* id, const char* iconName, const char* tip, bool acti
   ImGui::PopID(); return r;
 }
 void tooltip(const char* t) { if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", t); }
+float frameStats(ImDrawList* dl, ImVec2 pos, float s, float graphW) {
+  static gpu::FrameLows L; static double at = -1; double now = ImGui::GetTime();
+  if (now - at > .5 || now < at) { L = gpu::frameLows(); at = now; }   // пересчёт дважды в секунду — цифры не мельтешат
+  char b[160];
+  if (L.n < 2) snprintf(b, sizeof b, "Кадров пока мало для 1%% low");
+  else snprintf(b, sizeof b, "%.0f к/с   1%% low: %.0f   0,1%% low: %.0f   худший кадр: %.1f мс", L.avgFps, L.low1, L.low01, L.maxMs);
+  ImVec2 ts = ImGui::CalcTextSize(b); float gw = graphW > 0 ? graphW : std::max(ts.x, 260 * s), gh = 46 * s, pad = 4 * s;
+  dl->AddRectFilled({pos.x - pad, pos.y - pad * .5f}, {pos.x + gw + pad, pos.y + ts.y + gh + pad * 2.5f}, IM_COL32(20, 22, 28, 170), 3 * s);
+  ImU32 tc = L.n >= 2 && L.low1 < L.avgFps * .7f ? IM_COL32(255, 214, 120, 255) : IM_COL32(200, 230, 255, 255);   // 1% low сильно ниже среднего — заметные рывки
+  dl->AddText(pos, tc, b);
+  float v[1024]; int n = gpu::frameHistory(v, 1024); int show = std::min(n, std::max((int)(gw / (2 * s)), 8)); if (show < 2) return ts.y + gh + pad * 2;
+  const float* w = v + (n - show);
+  float med[1024]; std::copy(w, w + show, med); std::nth_element(med, med + show / 2, med + show); float m = std::max(med[show / 2], .1f);
+  float top = std::max(m * 2.5f, 1.f);   // шкала: 2,5 медианы — пики видны, а обычные кадры — на одной высоте
+  ImVec2 g0{pos.x, pos.y + ts.y + pad}; float bw = gw / show;
+  dl->AddLine({g0.x, g0.y + gh - gh * m / top}, {g0.x + gw, g0.y + gh - gh * m / top}, IM_COL32(255, 255, 255, 40));   // медиана
+  for (int i = 0; i < show; i++) {
+    float h = std::min(w[i] / top, 1.f) * gh; ImU32 c = w[i] > m * 2 ? IM_COL32(255, 90, 80, 230) : w[i] > m * 1.5f ? IM_COL32(255, 200, 90, 220) : IM_COL32(110, 200, 140, 200);
+    dl->AddRectFilled({g0.x + i * bw, g0.y + gh - h}, {g0.x + (i + 1) * bw - (bw > 2 ? 1 : 0), g0.y + gh}, c);
+  }
+  return ts.y + gh + pad * 2.5f;
+}
 }

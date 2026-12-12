@@ -866,6 +866,9 @@ static void buildAPI(lua_State* L) {
 // ---------------- жизненный цикл ----------------
 void open(Runtime* R) {
   lua_State* L = luaL_newstate(); R->L = L;
+  // сборщик мусора — поколенческий (Lua 5.4): короткоживущие таблицы и строки скриптов собираются мелкими быстрыми проходами,
+  // без длинных пауз полного обхода — меньше редких «игл» во времени кадра
+  lua_gc(L, LUA_GCGEN, 0, 0);
   lua_pushlightuserdata(L, R); lua_rawsetp(L, LUA_REGISTRYINDEX, &K_R);
   buildAPI(L);
 }

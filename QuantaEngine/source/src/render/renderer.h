@@ -30,9 +30,14 @@ struct Draw {
   uint8_t outline = 0;                 // редактор: 1 — выделен (оранжевая обводка), 2 — под курсором, 3 — и то и другое
 };
 struct Light {
-  int type = 0; vec3 pos, dir{0, -1, 0}, color{1, 1, 1}; float energy = 1, range = 5, atten = 1, angle = 45, angleAtt = 1;
+  int type = 0;                         // 0 точечный, 1 прожектор, 2 площадной (прямоугольник; светит вдоль dir)
+  vec3 pos, dir{0, -1, 0}, color{1, 1, 1}; float energy = 1, range = 5, atten = 1, angle = 45, angleAtt = 1;
+  float size = .1f;                     // радиус источника (м): мягкость теней и ширина бликов
+  bool godotFalloff = false;            // затухание как в Godot ((1 − d/r)^atten / d²) вместо физического (1/d² с плавным окном)
+  vec3 axisX{1, 0, 0}, axisY{0, 1, 0}; float width = 1, height = .5f; bool twoSided = false;   // площадной: оси (единичные) и размеры (м)
   bool shadow = false; float shadowBias = 1; uint64_t id = 0;   // id — для стабильного места в атласе теней
 };
+float lightReach(const Light& L);       // радиус влияния вокруг pos (площадной — дальность + полудиагональ)
 struct Sun { bool on = false; vec3 dir{.4f, .8f, .3f}; vec3 color{1, 1, 1}; float energy = 1; bool shadows = true; float angular = .5f; float maxDist = 100; float bias = 1; bool pcss = true; bool vsm = true; };   // vsm — виртуальные тени (страницы по запросу пикселей)
 struct Env {
   int bg = 1;                      // 0 физическое небо, 1 процедурное, 2 цвет
@@ -41,7 +46,7 @@ struct Env {
   float mie = 1, turbidity = 1.2f; vec3 physGround{.1f, .07f, .034f};
   int ambSource = 0; vec3 ambColor{0, 0, 0}; float ambEnergy = 1, reflEnergy = 1;
   int tonemap = 0; float exposure = 1, white = 1;
-  bool glow = false; float glowIntensity = .8f, glowThreshold = 1, glowBloom = 0;
+  bool glow = false; int glowMode = 0; float glowIntensity = .8f, glowThreshold = 1, glowBloom = 0;   // glowMode: 0 рассеяние в объективе (энергия сохраняется), 1 сложение (порог)
   bool ssao = false; float ssaoRadius = 1, ssaoIntensity = 2, ssaoPower = 1.5f;
   bool ssr = false; int ssrSteps = 64; float ssrThickness = .5f, ssrFade = .15f;
   bool fog = false; vec3 fogColor{.518f, .553f, .608f}; float fogDensity = .01f, fogHeight = 0, fogHeightDensity = 0, fogSunScatter = 0;

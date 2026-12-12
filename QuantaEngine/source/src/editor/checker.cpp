@@ -25,8 +25,8 @@ std::vector<Issue> checkScene(Node* r) {
     if (t == "Camera3D") { cams++; if (n->b("current")) curCams++; }
     if (t == "WorldEnvironment") envs++;
     if (t == "DirectionalLight3D") { suns++; lights++; if (n->f("light_energy") <= 0) add(2, n, "Солнце с нулевой энергией ничего не освещает", "Поставьте «Энергия» больше 0 или удалите"); }
-    if (t == "OmniLight3D" || t == "SpotLight3D") { lights++; if (n->b("shadow_enabled")) shadowLamps++;
-      float rng = n->f(t == "OmniLight3D" ? "omni_range" : "spot_range"); if (rng <= 0 || n->f("light_energy") <= 0) add(2, n, "Лампа не светит: нулевая дальность или энергия"); }
+    if (t == "OmniLight3D" || t == "SpotLight3D" || t == "RectLight3D") { lights++; if (n->b("shadow_enabled")) shadowLamps++;
+      float rng = n->f(t == "OmniLight3D" ? "omni_range" : t == "SpotLight3D" ? "spot_range" : "area_range"); if (rng <= 0 || n->f("light_energy") <= 0) add(2, n, "Лампа не светит: нулевая дальность или энергия"); }
     if (t == "MeshInstance3D") {
       vec4 e = n->c("emission"); if ((e.x + e.y + e.z) > 0 && n->f("emission_energy") > 0) emissive++;
       if (n->i("transparency") == 2) blend++;

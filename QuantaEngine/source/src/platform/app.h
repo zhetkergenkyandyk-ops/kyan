@@ -28,7 +28,12 @@ void poll(double wait = 0);   // wait > 0 — ждать ввода до wait с
 bool shouldClose();
 bool minimized();          // окно свёрнуто — не рисуем
 void waitEvents(double s);
-void pace(int fps);        // ограничитель кадров: в конце кадра — ждать до срока (fps <= 0 — без ограничения)
+void pace(double fps);     // точный ограничитель кадров: в конце кадра — ждать до срока (fps <= 0 — без ограничения)
+void sleepUntil(double t); // точное ожидание до момента t (по app::time): сон + ожидание на ядре
+double refreshRate();      // частота монитора, на котором окно (Гц)
+void tuneForGames(bool game);   // Windows: без «экономии» EcoQoS и огрубления таймера; для игры — MMCSS «Games» и экран не гаснет
+std::string powerPlan(bool* slow);   // схема электропитания (Windows) или регулятор частоты ЦП (Linux); slow — экономная
+bool setHighPerformancePlan();  // Windows: включить «Высокую производительность» (по кнопке пользователя)
 bool focused();            // окно в фокусе
 double lastInput();        // время (app::time) последнего ввода: клавиши, мышь, колесо, размер, фокус
 bool anyDown();            // зажата клавиша или кнопка мыши

@@ -148,7 +148,7 @@ static void drawGizmos(Node* root) {
     if (n->type == "CollisionShape3D" && vis) { L.clear(); phys::shapeLines(n, L); ImU32 c = n->b("disabled") ? C_SHAPE_OFF : sel ? IM_COL32(120, 210, 255, 255) : C_SHAPE; for (size_t i = 0; i + 1 < L.size(); i += 2) line3(L[i], L[i + 1], c, sel ? 1.8f : 1.2f); }
     if (!S.showGizmos) return;
     const char* icon = nullptr;
-    if (n->type == "DirectionalLight3D") icon = "GizmoDirLight"; else if (n->type == "OmniLight3D") icon = "GizmoLight"; else if (n->type == "SpotLight3D") icon = "GizmoSpotLight"; else if (n->type == "Camera3D") icon = "GizmoCamera";
+    if (n->type == "DirectionalLight3D") icon = "GizmoDirLight"; else if (n->type == "OmniLight3D") icon = "GizmoLight"; else if (n->type == "SpotLight3D") icon = "GizmoSpotLight"; else if (n->type == "RectLight3D") icon = "GizmoRectLight"; else if (n->type == "Camera3D") icon = "GizmoCamera";
     else if (n->type == "AudioStreamPlayer3D") icon = "GizmoListener"; else if (n->type == "CPUParticles3D" || n->type == "GPUParticles3D") icon = "GizmoParticles";
     if (icon && n->fromInstance && !sel && (n->type == "AudioStreamPlayer3D" || n->type == "CPUParticles3D" || n->type == "GPUParticles3D")) icon = nullptr;   // не загромождать экземпляры
     mat4 G = n->global();
@@ -162,6 +162,13 @@ static void drawGizmos(Node* root) {
     if (sel && n->type == "DirectionalLight3D") { vec3 o = G.pos(), dir = normalize(-G.col(2)); line3(o, o + dir * 2, C_LIGHT, 2); vec3 r = normalize(G.col(0)) * .15f, u = normalize(G.col(1)) * .15f; vec3 tip = o + dir * 2;
       line3(tip, tip - dir * .3f + r, C_LIGHT, 2); line3(tip, tip - dir * .3f - r, C_LIGHT, 2); line3(tip, tip - dir * .3f + u, C_LIGHT, 2); line3(tip, tip - dir * .3f - u, C_LIGHT, 2); }
     if (sel && n->type == "OmniLight3D") { vec3 o = G.pos(); float r = n->f("omni_range"); circle3(o, {1, 0, 0}, {0, 1, 0}, r, C_LIGHT); circle3(o, {1, 0, 0}, {0, 0, 1}, r, C_LIGHT); circle3(o, {0, 1, 0}, {0, 0, 1}, r, C_LIGHT); }
+    if (n->type == "RectLight3D" && (sel || !n->fromInstance)) {   // панель видна всегда (её форма — это и есть свет), направление и дальность — у выделенной
+      vec3 o = G.pos(), X = normalize(G.col(0)) * (n->f("area_width") * .5f), Y = normalize(G.col(1)) * (n->f("area_height") * .5f), f = normalize(-G.col(2));
+      ImU32 cc = sel ? C_LIGHT : IM_COL32(255, 214, 120, 120); float w = sel ? 2.f : 1.2f;
+      line3(o - X - Y, o + X - Y, cc, w); line3(o + X - Y, o + X + Y, cc, w); line3(o + X + Y, o - X + Y, cc, w); line3(o - X + Y, o - X - Y, cc, w);
+      if (sel) { float R = n->f("area_range"); line3(o, o + f * std::min(R, 2.f), C_LIGHT, 2);
+        for (vec3 c : {o - X - Y, o + X - Y, o + X + Y, o - X + Y}) line3(c, c + f * std::min(R, 2.f) * .35f, C_LIGHT, 1);
+        if (n->b("area_two_sided")) line3(o, o - f * std::min(R, 2.f) * .5f, C_LIGHT, 1); } }
     if (sel && n->type == "SpotLight3D") { vec3 o = G.pos(), f = normalize(-G.col(2)), r = normalize(G.col(0)), u = normalize(G.col(1)); float R = n->f("spot_range"), a = n->f("spot_angle") * PI / 180;
       float rad = std::sin(a) * R, dd = std::cos(a) * R; circle3(o + f * dd, r, u, rad, C_LIGHT); for (int i = 0; i < 4; i++) { float t = i * TAU / 4; line3(o, o + f * dd + (r * std::cos(t) + u * std::sin(t)) * rad, C_LIGHT); } }
     if (icon) { ImVec2 p; vec3 o = G.pos(); if (toScreen(o, p) && xformPoint(s_V, o).z < -s_near) { float is = 34 * s; ui::Icon ic = ui::icon(icon);
@@ -630,7 +637,7 @@ static void emptyScenePanel(ImVec2 pos, ImVec2 av) {
   y += cardH + 18 * s;
   dl->AddText({o.x, y + 4 * s}, ui::col::textDim, "Или сразу объект:");
   ImGui::SetCursorScreenPos({o.x + ImGui::CalcTextSize("Или сразу объект:").x + 12 * s, y});
-  const char* quick[][3] = {{"cube", "PrimCube", "Куб"}, {"sphere", "PrimSphere", "Сфера"}, {"player", "CharacterBody3D", "Игрок"}, {"crate", "RigidBody3D", "Ящик"}, {"sun", "DirectionalLight3D", "Солнце"}};
+  const char* quick[][3] = {{"cube", "PrimCube", "Куб"}, {"sphere", "PrimSphere", "Сфера"}, {"omni", "OmniLight3D", "Лампочка"}, {"floor", "StaticBody3D", "Пол"}, {"sun", "DirectionalLight3D", "Солнце"}};
   for (auto& q : quick) { ImGui::PushID(q[0]); ui::Icon ic = ui::icon(q[1]);
     ImVec2 p = ImGui::GetCursorScreenPos(); float bw = ImGui::CalcTextSize(q[2]).x + 40 * s, bh = ImGui::GetFrameHeight();
     if (ImGui::InvisibleButton("##q", {bw, bh})) quickCreate(q[0]);
@@ -715,7 +722,7 @@ void viewport3d(VkCommandBuffer c) {
   if (r) world::collect(r, fr, &pv); else world::collect(nullptr, fr, &pv);
   // масштаб: «Авто» (0) — не меньше 100%, а пока видеокарта успевает к 60 к/с, выше (суперсэмплинг) — до границы для этого размера вида (200% в 1080p)
   { static rnd::AutoScale as; if (S.viewScale > 0) as = rnd::AutoScale();
-    rnd::setScale(S.view3d, S.viewScale > 0 ? S.viewScale : rnd::autoScale(as, 1.f, rnd::maxScale(S.view3d), 60)); }
+    rnd::setScale(S.view3d, S.viewScale > 0 ? S.viewScale : rnd::autoScale(as, 1.f, rnd::maxScale(S.view3d), std::max(60, (int)std::lround(app::refreshRate())))); }
   rnd::setQuality(S.view3d, S.viewQuality); rnd::resize(S.view3d, (int)av.x, (int)av.y);
   rnd::setPicking(S.view3d, true);
   { // рисунок → узел для этого кадра; обводка: выделенные (и всё внутри выделенных) и наведённый в прошлом кадре
@@ -760,7 +767,8 @@ void viewport3d(VkCommandBuffer c) {
     auto st = rnd::lastStats(); float fm = std::max(gpu::frameMs(), 1e-3f), cpu = gpu::cpuMs(), g = gpu::gpuMs();
     const char* lim = gpu::vsyncOn() && g < fm * .85f && cpu < fm * .85f ? "синхронизация с монитором" : g >= cpu ? "видеокарта" : "процессор";
     char b[256]; snprintf(b, sizeof b, "Кадр: %.1f мс (%.0f к/с)   ЦП: %.2f мс   GPU: %.2f мс   упор: %s", fm, 1000.f / fm, cpu, g, lim); label(b, IM_COL32(200, 230, 255, 255));
-    snprintf(b, sizeof b, "Вызовов: %d   Треугольников: %d   Масштаб рендера: %d%%%s   Показ: %s", st.draws, st.tris, (int)std::lround(rnd::viewScale(S.view3d) * 100), S.viewScale > 0 ? "" : " (авто)", gpu::presentName()); label(b, IM_COL32(200, 230, 255, 255)); }
+    snprintf(b, sizeof b, "Вызовов: %d   Треугольников: %d   Масштаб рендера: %d%%%s   Показ: %s", st.draws, st.tris, (int)std::lround(rnd::viewScale(S.view3d) * 100), S.viewScale > 0 ? "" : " (авто)", gpu::presentName()); label(b, IM_COL32(200, 230, 255, 255));
+    tp.y += ui::frameStats(s_dl, tp, s) + 4 * s; }   // ровность кадра: 1% low и график
   if (!r && !S.game) emptyScenePanel(s_pos, av);
   s_dl->PopClipRect();
   contextMenu(t);

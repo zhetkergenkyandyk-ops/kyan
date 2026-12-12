@@ -6,6 +6,7 @@
 #include <map>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include "gen_spv.inc"
 #ifdef _WIN32
 #include <windows.h>
@@ -26,6 +27,7 @@ static VkPresentModeKHR s_mode = VK_PRESENT_MODE_FIFO_KHR; static int s_modeLogg
 // время процессора: ожидание за кадр (захват картинки, забор кадра в полёте, показ, ввод, ограничитель) и длина кадра
 using Clk = std::chrono::steady_clock;
 static double s_waitAcc = 0; static float s_waitLast = 0, s_frameLast = 0; static Clk::time_point s_lastEnd; static bool s_haveEnd = false;
+static float s_hist[1024]; static int s_histN = 0, s_histHead = 0;   // время последних кадров (мс): 1% low, график
 static inline double msSince(Clk::time_point t) { return std::chrono::duration<double, std::milli>(Clk::now() - t).count(); }
 static VkSwapchainKHR s_sc = VK_NULL_HANDLE; static std::vector<VkImage> s_scImg; static VkFormat s_scFmt; static VkExtent2D s_scExt; static bool s_scDirty = false;
 static VkDescriptorSetLayout s_set0L = VK_NULL_HANDLE, s_set1L = VK_NULL_HANDLE; static VkDescriptorPool s_pool = VK_NULL_HANDLE;
@@ -405,10 +407,12 @@ bool init(GLFWwindow* win, bool vsync) {
     if (!hasExt(e, VK_KHR_SWAPCHAIN_EXTENSION_NAME) || !hasExt(e, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME)) continue;
     int sc = p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 3 : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 2 : 1;
     if (hasExt(e, VK_KHR_RAY_QUERY_EXTENSION_NAME)) sc += 1;
+    logf("Vulkan: видеокарта %u — %s%s", i, p.deviceName, p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? " (дискретная)" : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? " (встроенная)" : "");
+    if (const char* g = getenv("QUANTA_GPU")) if (atoi(g) == (int)i) sc += 100;   // QUANTA_GPU=<номер> — выбрать видеокарту вручную
     if (sc > bestScore) { bestScore = sc; best = (int)i; }
   }
   if (best < 0) { logf("Vulkan: нет видеокарты с Vulkan 1.3"); return false; }
-  phys = devs[best]; vkGetPhysicalDeviceProperties(phys, &props); deviceName = props.deviceName; vkGetPhysicalDeviceMemoryProperties(phys, &s_mem);
+  phys = devs[best]; vkGetPhysicalDeviceProperties(phys, &props); deviceName = props.deviceName; vkGetPhysicalDeviceMemoryProperties(phys, &s_mem); logf("Vulkan: рисует %s", props.deviceName);
   uint32_t nq = 0; vkGetPhysicalDeviceQueueFamilyProperties(phys, &nq, nullptr); std::vector<VkQueueFamilyProperties> qf(nq); vkGetPhysicalDeviceQueueFamilyProperties(phys, &nq, qf.data());
   bool qok = false;
   for (uint32_t i = 0; i < nq; i++) { VkBool32 pres = VK_FALSE; vkGetPhysicalDeviceSurfaceSupportKHR(phys, i, s_surf, &pres); if ((qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && (qf[i].queueFlags & VK_QUEUE_COMPUTE_BIT) && pres) { qfam = i; qok = true; break; } }
@@ -596,8 +600,25 @@ void endFrame(Image& fin) {
   reapDead(false);
   s_cur = (s_cur + 1) % FRAMES; prepareSlot();
   Clk::time_point t = Clk::now();
-  if (s_haveEnd) { s_frameLast = (float)std::chrono::duration<double, std::milli>(t - s_lastEnd).count(); s_waitLast = (float)std::min<double>(s_waitAcc, s_frameLast); }
+  if (s_haveEnd) { s_frameLast = (float)std::chrono::duration<double, std::milli>(t - s_lastEnd).count(); s_waitLast = (float)std::min<double>(s_waitAcc, s_frameLast);
+    s_hist[s_histHead] = s_frameLast; s_histHead = (s_histHead + 1) & 1023; s_histN = std::min(s_histN + 1, 1024); }
   s_waitAcc = 0; s_lastEnd = t; s_haveEnd = true;
+}
+int frameHistory(float* out, int max) {
+  int n = std::min(s_histN, max);
+  for (int i = 0; i < n; i++) out[i] = s_hist[(s_histHead - n + i + 1024) & 1023];
+  return n;
+}
+void resetFrameHistory() { s_histN = 0; s_haveEnd = false; }
+// «1% low» — средняя частота самого медленного 1% кадров (как в CapFrameX и MSI Afterburner): она и видна глазу как рывки
+FrameLows frameLows() {
+  FrameLows r; float v[1024]; int n = frameHistory(v, 1024); r.n = n; if (n < 2) return r;
+  double sum = 0; for (int i = 0; i < n; i++) sum += v[i];
+  r.avgFps = (float)(n * 1000.0 / std::max(sum, 1e-6));
+  std::sort(v, v + n, [](float a, float b) { return a > b; });
+  auto low = [&](int k) { k = std::max(k, 1); double s2 = 0; for (int i = 0; i < k; i++) s2 += v[i]; return (float)(k * 1000.0 / std::max(s2, 1e-6)); };
+  r.low1 = low(n / 100); r.low01 = low(n / 1000); r.maxMs = v[0];
+  return r;
 }
 
 // ---------- конвейеры ----------
