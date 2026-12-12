@@ -1,0 +1,123 @@
+// Quanta: запуск игры — дерево узлов, скрипты Lua, физика, таймеры, ввод, интерфейс поверх игры.
+// Используется и внутри редактора (вкладка «Игра»), и в экспортированной игре.
+#pragma once
+#include "../scene/node.h"
+#include "../scene/world.h"
+#include "physics.h"
+#include <imgui.h>
+#include <unordered_map>
+#include <map>
+#include <set>
+#include <unordered_set>
+
+struct lua_State;
+namespace game {
+// ---------------- настройки проекта (project.quanta) ----------------
+struct Settings {
+  std::string name = "Новый проект", mainScene, description;
+  int width = 1152, height = 648; bool fullscreen = false;
+  int frameLimit = 0;      // частота кадров: 0 — без ограничения (сколько тянет видеокарта), -1 — вертикальная синхронизация,
+                           // -2 — синхронизация и на 3 кадра ниже частоты монитора (G-Sync/FreeSync), N — не больше N кадров/с
+  bool framePacing = true; // ровный шаг времени: при ограничении кадров время кадра для анимации и физики — ровно период (дрожание часов не дёргает движение)
+  bool frameStats = false; // поверх игры: частота кадров, 1% и 0,1% low, график времени кадра
+  float gravity = 9.8f; vec4 clearColor{.3f, .3f, .3f, 1};
+  bool physInterp = true;  // сглаживание физики: между шагами физики (60 в секунду) положения тел и персонажей интерполируются — плавно при любой частоте кадров
+  int quality = 4;         // качество графики: 0 низкое, 1 среднее, 2 высокое, 3 ультра, 4 ультра с лучами, 5 кино
+  float renderScale = 1;   // масштаб рендера 3D (0.5..2): меньше — быстрее (TAA восстанавливает полное разрешение), больше 1 — суперсэмплинг
+  bool dynamicRes = false; int targetFps = 60; float minScale = .5f;   // динамическое разрешение: масштаб снижается до minScale, пока видеокарта не успевает к целевому FPS, а с запасом растёт до renderScale
+  std::vector<std::pair<std::string, std::vector<std::string>>> actions;   // действие → клавиши («W», «Space», «Mouse Left», «Pad A», «Pad LX-»)
+  std::vector<std::pair<std::string, std::string>> autoload;              // имя → res://скрипт.lua (глобальные синглтоны)
+};
+void defaultActions(Settings& s);
+bool loadSettings(const std::string& projectDir, Settings& s);
+bool saveSettings(const std::string& projectDir, const Settings& s);
+std::string keyName(int code);
+int keyCode(const std::string& name);       // -1 — неизвестно
+std::vector<std::string> allKeyNames();
+
+// ---------------- события ввода ----------------
+struct InputEvent { int type = 0; int code = 0; bool pressed = false, echo = false; vec2 pos, rel; };   // type: 0 клавиша, 1 кнопка мыши, 2 движение мыши, 3 колесо
+
+struct ScriptError { std::string file; int line = 0; std::string msg; int count = 1; double time = 0; };
+
+// ---------------- интерфейс поверх игры (Control) ----------------
+namespace hud {
+struct Rect { ImVec2 a, b; };
+Rect rectOf(const Node* c, ImVec2 origin, ImVec2 size, float scale);
+// рисует все Control-узлы дерева; при interactive — кнопки реагируют на мышь (pressed → emit)
+void draw(ImDrawList* dl, Node* root, ImVec2 origin, ImVec2 size, float scale, bool interactive,
+          const std::function<void(Node*, const char*)>& emit, ImVec2 mouse, bool mouseDown, bool mouseReleased);
+extern ImFont* font;   // крупный шрифт для надписей игры
+}
+
+struct Runtime {
+  Settings cfg;
+  std::unique_ptr<Node> scene; std::string scenePath;           // текущая сцена (корень дерева)
+  std::vector<std::unique_ptr<Node>> orphans;                    // созданы скриптом, ещё не в дереве
+  std::vector<std::unique_ptr<Node>> autoloads;                  // синглтоны
+  std::unordered_map<uint64_t, Node*> nodes;                     // все живые узлы
+  lua_State* L = nullptr;
+  phys::World world;
+  // ввод (состояние для игры)
+  bool key[1024] = {}, prevKey[1024] = {};
+  // «только что нажато/отпущено» для _physics_process: копится между шагами физики, чтобы нажатие
+  // не срабатывало по нескольку раз за кадр (несколько шагов) и не терялось (кадр без шага физики)
+  bool physJustP[1024] = {}, physJustR[1024] = {}; vec2 mouse, motion; float wheel = 0; int mouseMode = 0;   // 0 видимый, 1 скрытый, 2 захвачен
+  float axis[8] = {}; std::vector<InputEvent> events;
+  bool focused = false;
+  // время
+  double time = 0; float physAcc = 0; uint64_t frames = 0, physFrames = 0; float fps = 0, timeScale = 1;
+  bool paused = false, quit = false, started = false, embedded = true;
+  std::string changeTo; bool reload = false;
+  // кадр
+  rnd::Camera cam; mat4 view, proj; ImVec2 vpPos, vpSize{1, 1}; world::Frame frame;
+  std::vector<ScriptError> errors; int errorsTotal = 0;
+  // таймеры узлов Timer
+  struct TimerSt { double left = 0; bool running = false; };
+  std::unordered_map<uint64_t, TimerSt> timers;
+  std::set<uint64_t> noProcess, noPhysics;                      // set_process(false)
+  struct Pending { int ref = -1; double wake = 0; uint64_t node = 0; };
+  std::vector<Pending> waiting;                                  // сопрограммы, ждущие время
+  std::vector<int> threadPool;
+  struct Delayed { double at; int fn; };
+  std::vector<Delayed> delayed;                                  // create_timer(t, f)
+  struct RayRes { bool hit = false; vec3 pos, normal; uint64_t collider = 0; };
+  std::unordered_map<uint64_t, RayRes> rays; void updateRay(Node* n); bool wasPaused = false;
+  float msScripts = 0, msPhysics = 0, msRender = 0;                // профайлер (сглаженные мс за кадр)
+  rnd::AutoScale dyn;                                               // динамическое разрешение: текущий масштаб, сглаженное время видеокарты
+  float stepDt = 1 / 60.f; bool inPhysics = false;              // шаг текущего вызова (_process / _physics_process)
+  // сглаживание физики: узлы, сдвинутые последним шагом физики (local до и после шага, tver после); при рисовании — промежуточное
+  // положение по доле накопленного времени до следующего шага. Сдвинутые после шага (в _process, из Lua) рисуются как есть
+  struct Interp { uint32_t tver = 0; mat4 a, b; };
+  std::unordered_map<uint64_t, Interp> interp; std::unordered_map<const Node*, mat4> interpL;
+  struct InterpPre { uint64_t id; uint32_t tver; mat4 local; }; std::vector<InterpPre> interpPre;
+  std::unordered_set<uint64_t> interpSkip; bool interpTick = false;   // сброшены (телепорт) во время шага — этот шаг не сглаживается
+  void interpBefore(); void interpAfter(); void interpFrame();
+  void resetInterpolation(Node* n) { interp.erase(n->id); if (interpTick) interpSkip.insert(n->id); }
+
+  Runtime(); ~Runtime();
+  bool start(std::unique_ptr<Node> root, const std::string& path);   // дерево — копия сцены
+  struct FrameIn { ImVec2 pos, size; bool focused = false, hovered = false; float dt = 1 / 60.f; };
+  void update(const FrameIn& f);
+  void render(VkCommandBuffer c, rnd::View* v, int slot, float dt);
+  void drawHud(ImDrawList* dl, ImVec2 origin, ImVec2 size);
+  void stop();
+  // дерево
+  Node* addChild(Node* parent, Node* child);                      // child — из сирот
+  void enterTree(Node* n);                                        // скрипты, _ready (дети раньше родителей)
+  void queueFree(Node* n);
+  void flushFree();
+  void registerNode(Node* n);
+  void forget(Node* n);
+  void emitSignal(Node* n, const std::string& sig, Node* arg = nullptr);
+  void error(const std::string& msg);
+  bool actionPressed(const std::string& a, float* strength = nullptr) const;
+  bool actionJust(const std::string& a, bool pressed) const;
+  bool keyDown(int code) const;
+  Node* currentCamera();
+  void changeScene(const std::string& path);
+  std::vector<uint64_t> pendingFree; bool weLocked = false, escReleased = false;
+  bool mouseDownPrev = false;
+};
+extern Runtime* active;   // текущая запущенная игра (для привязок)
+}

@@ -1,0 +1,375 @@
+// Quanta Engine — точка входа.
+//   quanta                       менеджер проектов → редактор
+//   quanta --path <папка>        открыть проект в редакторе
+//   quanta --run <папка>         запустить игру проекта
+//   экспортированная игра        (пак встроен в exe или лежит рядом как .pck) — сразу игра
+// Проверка без окна: --shot файл.png --frames N [--ws 0..3] [--play] [--select путь] [--script res://x.lua] [--demo папка]
+// Замер физики (без окна): --bench-physics N [--bench-steps 360]
+// Замер частиц: --bench … --bench-particles N [--bench-particles-cpu] (облако из N частиц на видеокарте или на процессоре)
+// Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..5] [--bench-no-occlusion] [--shot файл.png]
+// Стартовая сцена в редакторе (для снимков): --starter 0..5, открыть сцену проекта: --open res://x.tscn
+// Качество вьюпорта редактора и замера: --quality 0..5 (4 — «Ультра (RT)»: тени, отражения и непрямой свет лучами; 5 — «Кино»)
+// Вьюпорт: --stats (статистика кадра: ЦП, GPU, что ограничивает кадр), --view-scale 0.5..2 (масштаб рендера; 0 — «Авто»)
+// Консольные команды (.vzm, .nsub): см. cli.h — --vzm2glb, --vzm-list, --vzm-extract, --nsub-build, --nsub2glb, --nsub-check
+#include "core/util.h"
+#include "platform/app.h"
+#include "gfx/vk.h"
+#include "render/renderer.h"
+#include "render/mesh.h"
+#include "scene/node.h"
+#include "scene/world.h"
+#include "scene/particles.h"
+#include "editor/ui.h"
+#include "editor/editor.h"
+#include "editor/ed.h"
+#include "game/runtime.h"
+#include "cli.h"
+#include <GLFW/glfw3.h>
+#include <stb_image.h>
+#include <stb_image_write.h>
+#include <cstring>
+#include <chrono>
+#include "editor/gen_logo.inc"
+
+#ifdef _WIN32
+// ноутбуки с двумя видеокартами (NVIDIA Optimus, AMD PowerXpress): драйвер запускает программу на дискретной видеокарте,
+// а не на встроенной — иначе кадров мало, а «большая» видеокарта простаивает
+extern "C" { __declspec(dllexport) unsigned long NvOptimusEnablement = 1; __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1; }
+#endif
+
+static void setWindowIcon() {
+  std::vector<GLFWimage> imgs; std::vector<stbi_uc*> px;
+  for (int i = 0; i < 6; i++) { int w, h, c; stbi_uc* p = stbi_load_from_memory(kAppIcons[i], (int)kAppIconSizes[i], &w, &h, &c, 4); if (!p) continue; px.push_back(p); imgs.push_back({w, h, p}); }
+  if (!imgs.empty()) glfwSetWindowIcon(app::win, (int)imgs.size(), imgs.data());
+  for (auto* p : px) stbi_image_free(p);
+}
+static void saveShot(gpu::Image& img, const std::string& shot) {
+  std::vector<uint8_t> px; gpu::readback(img, px);
+  for (size_t i = 3; i < px.size(); i += 4) px[i] = 255;
+  stbi_write_png(shot.c_str(), img.w, img.h, 4, px.data(), img.w * 4); logf("Снимок: %s", shot.c_str());
+}
+// заставка при запуске редактора: логотип, версия и что сейчас грузится (пока создаются конвейеры рендера и открывается проект)
+static void splash(gpu::Image& uiImg, const char* status, float progress) {
+  for (int k = 0; k < 2; k++) {                          // два кадра: картинка точно попадает на экран при двойной буферизации
+    app::poll(0); if (app::minimized()) return;
+    VkCommandBuffer c = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);
+    if ((int)uiImg.w != sw || (int)uiImg.h != sh) { gpu::waitIdle(); gpu::destroy(uiImg); uiImg = gpu::image(sw, sh, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
+    ui::newFrame();
+    ImDrawList* dl = ImGui::GetForegroundDrawList(); ImVec2 W = ImGui::GetIO().DisplaySize; float s = ui::scale();
+    dl->AddRectFilledMultiColor({0, 0}, W, IM_COL32(16, 26, 44, 255), IM_COL32(16, 26, 44, 255), IM_COL32(7, 11, 20, 255), IM_COL32(7, 11, 20, 255));
+    ui::Icon lg = ui::icon("LogoFull"); float lw = std::min(300 * s, W.y * .42f), lh = lg.ok ? lw * lg.h / std::max(lg.w, 1.f) : lw;
+    float textH = 70 * s, y0 = (W.y - lh - textH) * .5f; ImVec2 ctr{W.x * .5f, y0 + lh * .42f};
+    for (int i = 0; i < 24; i++) dl->AddCircleFilled(ctr, lw * (1.05f - i * .035f), IM_COL32(54, 150, 245, 4), 64);   // мягкое свечение за эмблемой
+    if (lg.ok) dl->AddImage(lg.tex, {(W.x - lw) * .5f, y0}, {(W.x + lw) * .5f, y0 + lh}, lg.uv0, lg.uv1);
+    auto center = [&](const char* t, float y, ImU32 col) { ImVec2 ts = ImGui::CalcTextSize(t); dl->AddText({(W.x - ts.x) * .5f, y}, col, t); };
+    float y = y0 + lh + 18 * s;
+    center("версия " QUANTA_VERSION "  •  Vulkan 1.3", y, IM_COL32(130, 140, 160, 255));
+    float bw = 220 * s, bx = (W.x - bw) * .5f, by = y + 30 * s;                         // полоска загрузки: доля — сколько шагов уже пройдено
+    dl->AddRectFilled({bx, by}, {bx + bw, by + 3 * s}, IM_COL32(255, 255, 255, 22), 2 * s);
+    dl->AddRectFilledMultiColor({bx, by}, {bx + bw * progress, by + 3 * s}, ui::col::accent, ui::col::accent2, ui::col::accent2, ui::col::accent);
+    center(status, by + 12 * s, IM_COL32(200, 208, 222, 255));
+    ui::render(c, uiImg, {0, 0, 0, 1});
+    gpu::endFrame(uiImg);
+  }
+}
+// настройка редактора из editor_settings.cfg (до создания окна и Vulkan): пусто — нет такой
+static std::string readEdPref(const char* key) {
+  std::string cfg, k = std::string(key) + " = "; if (!fs::readText(fs::join(fs::configDir(), "editor_settings.cfg"), cfg)) return "";
+  size_t p = cfg.find(k); while (p != std::string::npos && p > 0 && cfg[p - 1] != '\n') p = cfg.find(k, p + 1);
+  if (p == std::string::npos) return ""; size_t e = cfg.find('\n', p); std::string v = cfg.substr(p + k.size(), e == std::string::npos ? std::string::npos : e - p - k.size());
+  while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back(); return v;
+}
+static float readUiScale() { std::string v = readEdPref("ui_scale"); float s = v.empty() ? 0.f : (float)atof(v.c_str()); return s >= .5f && s <= 3 ? s : 0.f; }
+
+// ровный шаг времени: кадр, пришедший почти в срок, получает ровно период (или целое число периодов, если кадр пропущен) —
+// движение не дрожит от неточности часов и ожиданий. Набежавшая разница с настоящим временем возвращается понемногу (до 5% периода за кадр)
+static double pacedDt(double raw, double per) {
+  static double debt = 0; double k = std::round(raw / per), dt = raw;
+  if (k >= 1 && k <= 4 && std::fabs(raw - k * per) < per * .2) dt = k * per;
+  debt += raw - dt; double fix = std::min(std::max(debt, -per * .05), per * .05); dt += fix; debt -= fix;
+  if (std::fabs(debt) > per * 4) { dt += debt; debt = 0; }   // слишком разошлись (долгий кадр) — вернуть сразу
+  return std::max(dt, 0.0);
+}
+// ---------------- игра (экспорт или --run) ----------------
+static int s_quitAfter = 0;   // --quit-after N: выйти после N кадров и напечатать ровность кадра (проверка ограничителя в обычном окне)
+static int runGame(const std::string& dir, const std::string& shot, int frames, bool hidden) {
+  project::dir = dir; game::Settings cfg; game::loadSettings(dir, cfg);
+  if (!app::create(cfg.width, cfg.height, cfg.fullscreen && shot.empty(), hidden, cfg.name.c_str())) return 1;
+  setWindowIcon();
+  if (!gpu::init(app::win, cfg.frameLimit == -1 || cfg.frameLimit == -2)) return 2;   // -2: синхронизация + ограничение чуть ниже частоты монитора (G-Sync/FreeSync)
+  if (!hidden) { app::tuneForGames(true); bool slow = false; std::string pp = app::powerPlan(&slow);
+    if (!pp.empty()) logf(slow ? "Электропитание: %s — для ровного кадра (1%% low) лучше «Высокая производительность»" : "Электропитание: %s", pp.c_str()); }
+  rnd::init(); classdb::init();
+  if (!ui::init(app::win, 1.f, "")) return 3;
+  game::hud::font = ui::fontHud;
+  rnd::View* view = rnd::newView(); gpu::Image uiImg;
+  auto R = std::make_unique<game::Runtime>(); R->cfg = cfg; R->embedded = false;
+  std::string err; std::unique_ptr<Node> sc;
+  if (!cfg.mainScene.empty()) sc = loadSceneFile(project::abs(cfg.mainScene), &err);
+  std::string fatal = sc ? "" : (cfg.mainScene.empty() ? "В проекте не выбрана главная сцена." : "Не удалось загрузить " + cfg.mainScene + ": " + err);
+  if (sc) R->start(std::move(sc), cfg.mainScene);
+  int f = 0; double last = app::time(), refresh = app::refreshRate(), refreshAt = last;
+  const bool passEnv = getenv("QUANTA_PASSES") != nullptr; std::vector<std::pair<std::string, double>> passes; int passCnt = 0; double gpuSum = 0;
+  while (!app::shouldClose()) {
+    app::poll(); if (app::minimized()) { app::waitEvents(.1); continue; }
+    double now = app::time(), raw = std::min(now - last, .1); last = now;
+    if (now - refreshAt > 2) { refresh = app::refreshRate(); refreshAt = now; }   // окно могли перенести на другой монитор
+    // ограничение: N кадров, или на 3 ниже частоты монитора (с G-Sync/FreeSync так нет ни задержки синхронизации, ни разрывов)
+    double cap = cfg.frameLimit > 0 ? cfg.frameLimit : cfg.frameLimit == -2 ? std::max(refresh - 3, 24.0) : 0;
+    double per = cap > 0 ? 1 / cap : cfg.frameLimit == -1 ? 1 / refresh : 0;
+    float dt = (float)(cfg.framePacing && per > 0 ? pacedDt(raw, per) : raw); if (hidden) dt = 1 / 60.f;
+    VkCommandBuffer c = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);
+    if ((int)uiImg.w != sw || (int)uiImg.h != sh) { gpu::waitIdle(); gpu::destroy(uiImg); uiImg = gpu::image(sw, sh, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
+    ui::newFrame();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList(); ImVec2 sz = ImGui::GetIO().DisplaySize;
+    if (fatal.empty()) {
+      game::Runtime::FrameIn fi; fi.pos = {0, 0}; fi.size = sz; fi.focused = glfwGetWindowAttrib(app::win, GLFW_FOCUSED) || hidden; fi.hovered = true; fi.dt = dt;
+      R->update(fi); if (R->quit) break;
+      rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt);
+      dl->AddImage(ui::tex(rnd::viewTex(view)), {0, 0}, sz); R->drawHud(dl, {0, 0}, sz);
+      if (cfg.frameStats) ui::frameStats(ImGui::GetForegroundDrawList(), {12, 10}, 1.f);   // «Статистика кадра» из настроек проекта
+    } else { dl->AddRectFilled({0, 0}, sz, IM_COL32(20, 22, 28, 255)); dl->AddText({40, 40}, IM_COL32(255, 140, 140, 255), fatal.c_str()); }
+    ui::render(c, uiImg, {0, 0, 0, 1});
+    gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
+    if (!hidden && cap > 0) app::pace(cap);   // «Не больше N кадров» или «на 3 ниже частоты монитора» из настроек проекта
+    static std::vector<double> paceT; if (s_quitAfter > 0) paceT.push_back(app::time());   // проверка: моменты начала кадров после ограничителя
+    if (shot.empty()) f++;
+    if (passEnv && !shot.empty() && f >= frames / 2) {   // QUANTA_PASSES=1: время проходов GPU (вторая половина кадров)
+      for (auto& m : gpu::gpuMarks()) { bool found = false; for (auto& p : passes) if (p.first == m.first) { p.second += m.second; found = true; break; } if (!found) passes.push_back({m.first, m.second}); }
+      passCnt++; gpuSum += gpu::gpuMs();
+    }
+    if (passEnv) { auto st = rnd::lastStats(); if (st.vsmReq || st.vsmPages) printf("кадр %d: вирт. тени — запрошено %d, готово %d, нарисовано %d, смещение %.2f, подвижных в своей карте %d\n", f, st.vsmReq, st.vsmPages, st.vsmDrawn, st.vsmBias, st.vsmDynObjs); }
+    if (s_quitAfter > 0 && f + 1 >= s_quitAfter && shot.empty()) { auto L = gpu::frameLows();
+      printf("Кадры: %.1f к/с, 1%% low %.1f, 0,1%% low %.1f, худший %.2f мс (%d кадров)\n", L.avgFps, L.low1, L.low01, L.maxMs, L.n);
+      float v[1024]; int n = gpu::frameHistory(v, 1024); double mn = 1e9, mx = 0, sum = 0, sq = 0; for (int i = 8; i < n; i++) { mn = std::min(mn, (double)v[i]); mx = std::max(mx, (double)v[i]); sum += v[i]; sq += v[i] * v[i]; }
+      if (n > 9) { double m = sum / (n - 8); printf("Время кадра: среднее %.3f мс, от %.3f до %.3f, разброс (σ) %.3f мс\n", m, mn, mx, std::sqrt(std::max(sq / (n - 8) - m * m, 0.0))); }
+      if (paceT.size() > 20) { double a = 1e9, b = 0, sm = 0, sq2 = 0; int k = 0;
+        for (size_t i = 11; i < paceT.size(); i++) { double d = (paceT[i] - paceT[i - 1]) * 1000; a = std::min(a, d); b = std::max(b, d); sm += d; sq2 += d * d; k++; }
+        double m = sm / k; printf("Начало кадров (после ограничителя): среднее %.4f мс, от %.4f до %.4f, разброс (σ) %.4f мс\n", m, a, b, std::sqrt(std::max(sq2 / k - m * m, 0.0))); }
+      fflush(stdout); break; }
+    if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot);
+      auto L = gpu::frameLows(); printf("Кадры: %.1f к/с, 1%% low %.1f, 0,1%% low %.1f, худший %.2f мс (%d кадров)\n", L.avgFps, L.low1, L.low01, L.maxMs, L.n); fflush(stdout); break; }
+  }
+  if (passCnt) { printf("GPU: %.2f мс/кадр (%d кадров)\n", gpuSum / passCnt, passCnt); for (auto& p : passes) printf("  %-24s %8.2f мс\n", p.first.c_str(), p.second / passCnt); fflush(stdout); }
+  gpu::waitIdle(); gpu::savePipelineCache(); R.reset(); return 0;
+}
+
+
+// ---------------- замер производительности (--bench) ----------------
+// Тяжёлая сцена: n объектов (кубы, шары, цилиндры с разными материалами) в группах, k точечных огней, солнце с тенями,
+// SSAO, SSR, свечение, туман. Камера облетает сцену. Печатает среднее время ЦП/GPU и разбивку GPU по проходам.
+static bool s_benchCity = false; static int s_benchQ = 2;
+static int s_benchParts = 0; static bool s_benchPartsCPU = false;   // --bench-particles N [--bench-particles-cpu]: облако частиц в центре (на видеокарте или на процессоре)   // --bench-city: кварталы высоких домов, камера идёт по улице (проверка отсечения закрытых)
+static std::unique_ptr<Node> benchScene(int n, int k, bool lampShadows, bool night, bool fx) {
+  auto root = makeNode("Node3D", "Bench");
+  auto env = makeNode("WorldEnvironment", "Окружение");
+  env->set("ssao_enabled", Var::Bool(true)); env->set("ssr_enabled", Var::Bool(true)); env->set("glow_enabled", Var::Bool(true)); env->set("fog_enabled", Var::Bool(true));
+  env->set("fog_density", Var::Float(.004f)); env->set("tonemap_mode", Var::Int(4));
+  if (fx) {   // --bench-fx: всё новое сразу (лучи света, непрямой свет, облака, размытие движения)
+    env->set("volumetric_fog_enabled", Var::Bool(true)); env->set("volumetric_fog_density", Var::Float(.02f)); env->set("ssil_enabled", Var::Bool(true));
+    env->set("background_mode", Var::Int(2)); env->set("sky_type", Var::Int(1)); env->set("clouds_enabled", Var::Bool(true)); env->set("motion_blur", Var::Float(.5f));
+    env->set("dof_enabled", Var::Bool(true)); env->set("dof_focus_distance", Var::Float(28)); env->set("dof_blur_amount", Var::Float(.6f));
+  }
+  root->add(std::move(env));
+  auto sun = makeNode("DirectionalLight3D", "Солнце"); sun->set("rotation", Var::Vec3({-40 * PI / 180, -30 * PI / 180, 0})); sun->set("shadow_enabled", Var::Bool(true));
+  if (night) sun->set("light_energy", Var::Float(0)); root->add(std::move(sun));
+  auto gr = makeNode("MeshInstance3D", "Земля"); gr->set("mesh", Var::Int(5)); gr->set("plane_size", Var::Vec2(160, 160)); gr->set("albedo_color", Var::Color({.45f, .47f, .5f, 1})); gr->set("roughness", Var::Float(.6f)); root->add(std::move(gr));
+  const vec4 cols[8] = {{.9f, .3f, .25f, 1}, {.25f, .6f, .9f, 1}, {.95f, .8f, .3f, 1}, {.3f, .8f, .4f, 1}, {.8f, .8f, .82f, 1}, {.6f, .35f, .85f, 1}, {.95f, .55f, .2f, 1}, {.2f, .2f, .22f, 1}};
+  int side = std::max(1, (int)std::ceil(std::sqrt((float)n))); float step = 2.6f; uint32_t rng = 12345;
+  auto rnd01 = [&]() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) / 16777216.f; };
+  Node* group = nullptr; int made = 0;
+  for (int z = 0; z < side && made < n; z++) for (int x = 0; x < side && made < n; x++, made++) {
+    if (made % 64 == 0) { auto g = makeNode("Node3D", "Группа"); group = root->add(std::move(g)); }
+    auto m = makeNode("MeshInstance3D", "Объект"); int kind = made % 3; m->set("mesh", Var::Int(kind == 0 ? 1 : kind == 1 ? 2 : 4));
+    m->set("position", Var::Vec3({(x - side * .5f) * step, kind == 1 ? .5f : .5f + rnd01() * .6f, (z - side * .5f) * step}));
+    m->set("rotation", Var::Vec3({0, rnd01() * 6.28f, 0}));
+    int mi = made % 8; m->set("albedo_color", Var::Color(cols[mi])); m->set("roughness", Var::Float(mi == 4 ? .15f : .55f)); m->set("metallic", Var::Float(mi == 4 ? 1.f : 0.f));
+    group->add(std::move(m));
+  }
+  if (s_benchParts > 0) {
+    auto p = makeNode(s_benchPartsCPU ? "CPUParticles3D" : "GPUParticles3D", "Частицы"); p->set("position", Var::Vec3({0, 3, 0})); p->set("amount", Var::Int(s_benchParts));
+    p->set("lifetime", Var::Float(1)); p->set("randomness", Var::Float(0)); p->set("emission_shape", Var::Int(1)); p->set("emission_radius", Var::Float(6)); p->set("spread", Var::Float(3.1416f));
+    p->set("initial_velocity_min", Var::Float(.5f)); p->set("initial_velocity_max", Var::Float(2)); p->set("gravity", Var::Vec3({0, -.5f, 0}));
+    p->set("scale_start", Var::Float(.08f)); p->set("scale_end", Var::Float(.02f)); root->add(std::move(p));
+  }
+  if (s_benchCity) for (int bz = -4; bz <= 4; bz++) for (int bx = -4; bx <= 4; bx++) {
+    auto b = makeNode("MeshInstance3D", "Дом"); float hgt = 6 + rnd01() * 14; b->set("mesh", Var::Int(1)); b->set("size", Var::Vec3({9, hgt, 9}));
+    b->set("position", Var::Vec3({bx * 13.f, hgt * .5f, bz * 13.f})); b->set("albedo_color", Var::Color({.7f, .68f, .64f, 1})); b->set("roughness", Var::Float(.8f)); root->add(std::move(b));
+  }
+  for (int i = 0; i < k; i++) {
+    auto l = makeNode("OmniLight3D", "Огонь"); float a = rnd01() * 6.28f, r = rnd01() * side * step * .5f;
+    l->set("position", Var::Vec3({std::cos(a) * r, 1.2f + rnd01(), std::sin(a) * r})); l->set("omni_range", Var::Float(5 + rnd01() * 4)); l->set("light_energy", Var::Float(2));
+    l->set("light_color", Var::Color({.5f + rnd01() * .5f, .5f + rnd01() * .5f, .5f + rnd01() * .5f, 1})); l->set("shadow_enabled", Var::Bool(lampShadows));
+    if (night) l->set("light_energy", Var::Float(8)); root->add(std::move(l));
+  }
+  return root;
+}
+static int runBench(int frames, int n, int k, int w, int h, const std::string& shot, bool still, bool lampShadows, bool night, float rscale, bool fx) {
+  if (!app::create(w, h, false, true, "Quanta Bench")) return 1;
+  if (!gpu::init(app::win, false)) return 2;
+  rnd::init(); classdb::init();
+  std::unique_ptr<Node> sc = benchScene(n, k, lampShadows, night, fx);
+  rnd::View* view = rnd::newView(); rnd::setScale(view, rscale); rnd::setQuality(view, s_benchQ); rnd::resize(view, w, h);
+  world::Frame fr; int warm = 20; double sCollect = 0, sRender = 0, sFrame = 0, sGpu = 0; int cnt = 0;
+  std::vector<std::pair<std::string, double>> passes; rnd::Stats st;
+  for (int f = 0; f < warm + frames; f++) {
+    app::poll();
+    auto t0 = std::chrono::steady_clock::now();
+    VkCommandBuffer c = gpu::beginFrame();
+    if (s_benchParts > 0) particles::step(sc.get(), 1 / 60.f);
+    world::collect(sc.get(), fr, nullptr);
+    auto t1 = std::chrono::steady_clock::now();
+    float t = still ? 0.f : f / 60.f; rnd::Camera cam; cam.pos = {std::cos(t * .3f) * 30, 14, std::sin(t * .3f) * 30}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0});
+    if (s_benchCity) { cam.pos = {6.5f, 1.8f, 40.f - t * 6.f}; cam.view = lookAt(cam.pos, cam.pos + vec3(.25f, -.04f, -1), {0, 1, 0}); }
+    rnd::render(c, view, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, t, 1 / 60.f, rnd::Overlay(), &fr.emitters);
+    auto t2 = std::chrono::steady_clock::now();
+    gpu::endFrame(*rnd::viewImage(view)); meshes::nextFrame(); world::tick();
+    auto t3 = std::chrono::steady_clock::now();
+    if (f >= warm) {
+      cnt++; auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+      sCollect += ms(t0, t1); sRender += ms(t1, t2); sFrame += ms(t0, t3); sGpu += gpu::gpuMs(); st = rnd::lastStats();
+      const auto& mk = gpu::gpuMarks();
+      for (auto& m : mk) { bool found = false; for (auto& p : passes) if (p.first == m.first) { p.second += m.second; found = true; break; } if (!found) passes.push_back({m.first, m.second}); }
+    }
+  }
+  gpu::waitIdle(); gpu::savePipelineCache();
+  printf("\n=== Quanta bench: %dx%d (рендер %d%%), объектов %d, огней %d, кадров %d, камера %s%s%s, качество %d ===\n", w, h, (int)std::lround(rscale * 100), n, k, cnt, still ? "стоит" : "летит", fx ? ", все эффекты" : "", s_benchCity ? ", город" : "", s_benchQ);
+  printf("  кадр (всего):          %8.2f мс\n", sFrame / cnt);
+  printf("  сбор сцены (ЦП):       %8.2f мс\n", sCollect / cnt);
+  printf("  запись команд (ЦП):    %8.2f мс\n", sRender / cnt);
+  printf("  GPU:                   %8.2f мс\n", sGpu / cnt);
+  printf("  вызовов отрисовки: %d (тени %d), объектов в кадре: %d, скрыто другими: %d, треугольников: %d\n", st.draws, st.shadowDraws, st.objects, st.occluded, st.tris);
+  printf("  каскадов перерисовано: %d из 4, ламп с тенями: %d (граней перерисовано %d)\n", st.cascadesDrawn, st.lightShadows, st.lightShadowsDrawn);
+  if (s_benchParts > 0) printf("  частицы (%s): %d, живых на видеокарте: %d\n", s_benchPartsCPU ? "процессор" : "видеокарта", s_benchParts, st.particles);
+  for (auto& p : passes) { int cps = 0; for (unsigned char ch : p.first) if ((ch & 0xC0) != 0x80) cps++; printf("    %s%*s %8.3f мс\n", p.first.c_str(), std::max(0, 20 - cps), "", p.second / cnt); }
+  fflush(stdout);
+  if (!shot.empty()) saveShot(*rnd::viewImage(view), shot);
+  rnd::freeView(view); return 0;
+}
+
+// ---------------- замер физики (--bench-physics N [--bench-steps 360]) ----------------
+// N твёрдых тел (ящики и шары, каждый четвёртый — шар) падают кучей на пол; печатает время сборки тел (sync) и шага (step) на ЦП.
+// Без окна и видеокарты. Положения в конце — подпись, чтобы сравнивать результаты до и после оптимизаций.
+static int runPhysBench(int n, int steps) {
+  classdb::init();
+  auto root = makeNode("Node3D", "Bench");
+  { auto fl = makeNode("StaticBody3D", "Пол"); auto cs = makeNode("CollisionShape3D", "Форма"); cs->set("shape", Var::Int(0)); cs->set("size", Var::Vec3({400, 1, 400}));
+    fl->add(std::move(cs)); fl->set("position", Var::Vec3({0, -.5f, 0})); root->add(std::move(fl)); }
+  int side = std::max(1, (int)std::ceil(std::sqrt(n / 6.f))); uint32_t rng = 777;
+  auto rnd01 = [&]() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) / 16777216.f; };
+  std::vector<Node*> bodies;
+  for (int i = 0; i < n; i++) {
+    int x = i % side, z = (i / side) % side, y = i / (side * side); bool ball = i % 4 == 3;
+    auto b = makeNode("RigidBody3D", ball ? "Мяч" : "Ящик"); auto cs = makeNode("CollisionShape3D", "Форма");
+    cs->set("shape", Var::Int(ball ? 1 : 0)); if (ball) cs->set("radius", Var::Float(.45f)); else cs->set("size", Var::Vec3({.9f, .9f, .9f}));
+    b->add(std::move(cs)); b->set("position", Var::Vec3({(x - side * .5f) * 1.25f + rnd01() * .2f, .6f + y * 1.15f, (z - side * .5f) * 1.25f + rnd01() * .2f}));
+    bodies.push_back(root->add(std::move(b)));
+  }
+  phys::World w; double tSync = 0, tStep = 0, tLast = 0; int lastN = std::min(steps, 120);
+  auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+  for (int s = 0; s < steps; s++) {
+    auto t0 = std::chrono::steady_clock::now(); w.sync(root.get());
+    auto t1 = std::chrono::steady_clock::now(); w.step(1 / 60.f);
+    auto t2 = std::chrono::steady_clock::now(); tSync += ms(t0, t1); tStep += ms(t1, t2); if (s >= steps - lastN) tLast += ms(t0, t2);
+  }
+  double sig = 0; int awake = 0; for (Node* b : bodies) { vec3 p = b->global().pos(); sig += p.x * 1.3 + p.y * 7.1 + p.z * .7; if (length(b->v3("linear_velocity")) > .05f) awake++; }
+  printf("\n=== Quanta bench physics: тел %d, шагов %d (1/60 с) ===\n", n, steps);
+  printf("  sync (сборка тел):     %8.3f мс/шаг\n", tSync / steps);
+  printf("  step (тела и области): %8.3f мс/шаг\n", tStep / steps);
+  printf("  последние %d шагов:    %8.3f мс/шаг (куча улеглась)\n", lastN, tLast / lastN);
+  printf("  подпись положений: %.4f, в движении: %d\n", sig, awake);
+  fflush(stdout); return 0;
+}
+
+int main(int argc, char** argv) {
+  { int r = cli::run(argc, argv); if (r >= 0) return r; }   // консольные команды — без окна
+  std::string shot, path, run, demo, select, script, focus, cmd, openSc; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
+  int bench = 0, benchN = 1500, benchK = 128, benchW = 1280, benchH = 720, starter = -1, benchPhys = 0, benchSteps = 360; bool benchStatic = false, benchLampSh = false, benchNight = false, benchFx = false; float benchScale = 1;
+  for (int i = 1; i < argc; i++) {
+    std::string a = argv[i]; auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
+    if (a == "--shot") shot = next(); else if (a == "--frames") frames = atoi(next().c_str()); else if (a == "--path" || a == "-e") path = next();
+    else if (a == "--run") run = next(); else if (a == "--demo") demo = next(); else if (a == "--ws") ws = atoi(next().c_str()); else if (a == "--play") play = true;
+    else if (a == "--select") select = next(); else if (a == "--open") openSc = next(); else if (a == "--script") script = next(); else if (a == "--manager") pmOnly = true; else if (a == "--focus") focus = next(); else if (a == "--console") cmd = next(); else if (a == "--scale") scale = (float)atof(next().c_str());
+    else if (a == "--quit-after") s_quitAfter = atoi(next().c_str());
+    else if (a == "--bench") bench = atoi(next().c_str()); else if (a == "--bench-objects") benchN = atoi(next().c_str()); else if (a == "--bench-lights") benchK = atoi(next().c_str());
+    else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
+    else if (a == "--bench-scale") benchScale = (float)atof(next().c_str()); else if (a == "--bench-fx") benchFx = true; else if (a == "--bench-city") s_benchCity = true; else if (a == "--bench-quality") s_benchQ = atoi(next().c_str()); else if (a == "--bench-no-occlusion") rnd::setOcclusion(false);
+    else if (a == "--bench-size") { std::string v = next(); sscanf(v.c_str(), "%dx%d", &benchW, &benchH); }
+    else if (a == "--quality") { int q = std::min(std::max(atoi(next().c_str()), 0), 5); ed::S.viewQuality = q; s_benchQ = q; }
+    else if (a == "--stats") ed::S.showStats = true; else if (a == "--view-scale") ed::S.viewScale = (float)atof(next().c_str());
+    else if (a == "--bench-particles") s_benchParts = atoi(next().c_str()); else if (a == "--bench-particles-cpu") s_benchPartsCPU = true;
+    else if (a == "--bench-physics") benchPhys = atoi(next().c_str()); else if (a == "--bench-steps") benchSteps = atoi(next().c_str());
+    else if (fs::exists(fs::join(a, "project.quanta"))) path = a;
+  }
+  if (benchPhys > 0) return runPhysBench(benchPhys, std::max(benchSteps, 1));
+  if (bench > 0) return runBench(bench, benchN, benchK, benchW, benchH, shot, benchStatic, benchLampSh, benchNight, benchScale, benchFx);
+  bool hidden = !shot.empty();
+  // экспортированная игра: пак внутри exe или рядом
+  std::string exe = fs::exePath(); uint64_t off = fs::embeddedPackOffset(exe); std::string pck = fs::join(fs::parent(exe), fs::stem(exe) + ".pck");
+  if (path.empty() && run.empty() && demo.empty() && !pmOnly && ((off && fs::mountPack(exe, off)) || (fs::exists(pck) && fs::mountPack(pck, 0)))) return runGame("pck://", shot, frames, hidden);
+  if (!run.empty()) return runGame(fs::normalize(run), shot, frames, hidden);
+  if (!demo.empty()) { if (!fs::exists(fs::join(demo, "project.quanta"))) { std::string err; if (!pm::createProject(demo, "Демо Quanta", 1, &err)) { loge("%s", err.c_str()); return 4; } } path = demo; }
+
+  // редактор
+  if (!app::create(1600, 900, false, hidden, "Quanta Engine")) return 1;
+  setWindowIcon();
+  if (!hidden) glfwMaximizeWindow(app::win);
+  // редактор: по умолчанию без вертикальной синхронизации — кадров столько, сколько тянет видеокарта (Настройки редактора → Производительность)
+  if (!gpu::init(app::win, readEdPref("vsync") == "true")) return 2;
+  if (scale <= 0) scale = readUiScale();
+  if (scale <= 0) { float sx = 1, sy = 1; glfwGetWindowContentScale(app::win, &sx, &sy); scale = std::max(1.f, std::round(sx * 4) / 4); }
+  std::string ini = hidden ? "" : fs::join(fs::configDir(), "editor_layout.ini"); fs::mkdirs(fs::configDir());
+  if (!ui::init(app::win, scale, ini)) return 3;         // интерфейс — раньше рендера: заставка видна, пока создаются конвейеры
+  game::hud::font = ui::fontHud;
+  gpu::Image uiImg;
+  if (!hidden) splash(uiImg, "Загрузка рендера…", .35f);
+  rnd::init(); classdb::init();
+  bool manager = true;
+  if (!path.empty()) { if (!hidden) splash(uiImg, "Открываю проект…", .8f);
+    if (ed::openProject(fs::normalize(path))) manager = false; else loge("Не найден проект: %s", path.c_str()); }
+  if (!manager && starter >= 0) ed::starterScene(starter);
+  if (!manager && !openSc.empty()) ed::openScene(openSc);
+  if (!manager && (ws >= 0 || play)) ed::testSetup(ws < 0 ? 1 : ws, play);
+  if (!manager && !select.empty()) { if (Node* r = ed::root()) if (Node* n = select == "." ? r : r->find(select)) ed::select(n); }
+  if (!manager && !script.empty()) ed::openScript(script, 0);
+  bool pendingTest = !manager && (!focus.empty() || !cmd.empty());
+  int f = 0; double last = app::time(); std::string title;
+  if (!hidden) app::tuneForGames(false);   // Windows 11: без «экономии» EcoQoS, когда редактор не на переднем плане
+  while (true) {
+    // экономия: менеджер проектов и редактор без изменений ждут ввода, а не рисуют кадр за кадром (снимки и тесты — без ожидания)
+    double wait = 0; if (!hidden && shot.empty() && !pendingTest) {
+      if (manager) wait = app::anyDown() || app::time() - app::lastInput() < .6 ? 0 : app::focused() ? .25 : .5;
+      else wait = ed::idleWait(); }
+    app::poll(wait);
+    if (manager && app::shouldClose()) break;
+    if (app::minimized()) { app::waitEvents(.1); continue; }
+    double now = app::time(); float dt = (float)std::min(now - last, .25); last = now; if (hidden) dt = 1 / 60.f;
+    VkCommandBuffer c = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);
+    if ((int)uiImg.w != sw || (int)uiImg.h != sh) { gpu::waitIdle(); gpu::destroy(uiImg); uiImg = gpu::image(sw, sh, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
+    ui::newFrame();
+    if (manager) {
+      pm::frame(dt); std::string dir; bool runIt = false;
+      if (pm::chosen(dir, runIt)) {
+        if (runIt) { std::string cmd = "\"" + exe + "\" --run \"" + dir + "\"";
+#ifdef _WIN32
+          cmd = "start \"\" " + cmd;
+#else
+          cmd += " &";
+#endif
+          if (system(cmd.c_str())) {} }
+        else if (ed::openProject(dir)) manager = false;
+      }
+    } else {
+      if (pendingTest && f == 25) { if (!focus.empty()) ed::openPanel(focus.c_str()); if (!cmd.empty()) ed::testConsole(cmd); pendingTest = false; }
+      ed::frame(c, dt);
+      if (ed::wantsManager()) { manager = true; }
+    }
+    std::string t = manager ? "Quanta Engine — Менеджер проектов" : ed::title();
+    if (t != title) { title = t; glfwSetWindowTitle(app::win, title.c_str()); }
+    ui::render(c, uiImg, ui::v4(ui::col::dark2));
+    gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
+    if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot); break; }
+    if (!manager && ed::wantsQuit()) break;
+  }
+  gpu::waitIdle(); gpu::savePipelineCache(); if (!manager) ed::shutdown(); ui::shutdown(); return 0;
+}
