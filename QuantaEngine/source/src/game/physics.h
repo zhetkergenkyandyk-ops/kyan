@@ -51,6 +51,8 @@ struct World {
 
   // внутреннее: прошлый список тел (для повторного использования), поиск по id и по узлу, BVH статики
   std::vector<Body> prev; std::vector<uint64_t> scratch; size_t stateSeen = 0;
+  struct SyncItem { Node* n = nullptr; int kind = 0, src = -1, wasKind = -2; bool wasEmpty = true; uint8_t mode = 2; std::vector<uint64_t> stamp; Body fresh; };   // mode: 0 взять готовое, 1 собрано в потоке, 2 собрать в sync
+  std::vector<SyncItem> items;
   std::unordered_map<uint64_t, int> index; std::unordered_map<const Node*, int> where; bool dupIds = false;
   BoxTree statics; std::vector<int> dyn; bool staticMoved = false;
   // широкая фаза подвижных тел: равномерная сетка по коробкам с запасом. Тело, вышедшее за свою коробку, попадает в loose
@@ -68,6 +70,20 @@ struct World {
   void buildTree();
   void candidates(const AABB& q, int skip, std::vector<int>& out) const;   // тела (не области), чья коробка пересекает q, по возрастанию индекса
   template <class F> void eachById(uint64_t id, F&& f) const;
+
+  // многопоточный шаг: пространство режется на полосы вдоль самой длинной оси, ширина полосы не меньше коробки тела
+  // с запасом на движение за шаг. Тело целиком в полосе k — «нутро» k, на границе k и k+1 — «стык» k. Тела нутра
+  // достают только до своей полосы и соседних стыков, стыки — до двух полос и соседних стыков. Поэтому за пять
+  // проходов (нутро чётных полос, нечётных, стыки k mod 3 = 0, 1, 2) все задачи одного прохода не пересекаются
+  // и считаются в разных потоках. Порядок тел задан полосами, а не числом потоков: на 2 и на 16 ядрах — тот же итог.
+  struct Lane { std::vector<int> cand, loose; std::vector<uint32_t> mark; uint32_t stamp = 0; };
+  std::vector<Lane> lanesMT; std::vector<int> reg, regOrder, regStart; std::vector<AABB> ebox; std::vector<uint8_t> esc, done;
+  std::vector<State*> stp; std::vector<std::vector<uint64_t>> touchMT; std::vector<std::vector<std::pair<uint64_t, Node*>>> areaMT;
+  float mtMargin = 1;                          // растёт, если тело вышло за свою коробку с запасом
+  int lastRegions = 0, lastLanes = 1;          // для диагностики: сколько полос и потоков было в прошлом шаге
+  bool stepParallel(float dt);
+  void candidatesMT(const AABB& q, int skip, int my, Lane& L, std::vector<int>& out) const;
+  template <class C> bool solveRigid(size_t bi, float dt, C& c, std::vector<int>& cand, std::vector<uint64_t>& touch);
 };
 // формы для отрисовки в редакторе (каркас): точки отрезков в мировых координатах
 void shapeLines(const Node* shape, std::vector<vec3>& lines);

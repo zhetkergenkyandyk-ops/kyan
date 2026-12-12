@@ -283,6 +283,7 @@ static int runPhysBench(int n, int steps) {
   printf("  step (тела и области): %8.3f мс/шаг\n", tStep / steps);
   printf("  последние %d шагов:    %8.3f мс/шаг (куча улеглась)\n", lastN, tLast / lastN);
   printf("  подпись положений: %.4f, в движении: %d\n", sig, awake);
+  printf("  потоков: %d, полос в последнем шаге: %d (QUANTA_PHYS_MT=0 — один поток)\n", w.lastLanes, w.lastRegions);
   fflush(stdout); return 0;
 }
 

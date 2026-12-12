@@ -2,6 +2,9 @@
 #include "../scene/world.h"
 #include "../core/util.h"
 #include "../core/bvh.h"
+#include "../core/jobs.h"
+#include <atomic>
+#include <numeric>
 #include <algorithm>
 #include <cstring>
 
@@ -180,25 +183,50 @@ Body* World::body(Node* n) { auto it = where.find(n); return it != where.end() &
 void World::sync(Node* root) {
   prev.swap(bodies); bodies.clear(); bodies.reserve(prev.size());
   bool structChanged = false, treeDirty = false; size_t k = 0;
+  // 1) обход дерева (один поток): какие узлы — тела и из какого прошлого тела их можно взять.
+  // Заодно прогреваются кэши типа и матриц предков: дальше потоки их только читают
+  if (items.size() < prev.size() + 16) items.resize(prev.size() + 16);
+  size_t ni = 0;
   auto visit = [&](Node* n) {
+    n->spatial();
     if (n->freed || !n->is("CollisionObject3D")) return;
-    int kind = kindOf(n); stampOf(n, kind, scratch);
-    Body* src = nullptr;
-    if (k < prev.size() && prev[k].n == n) src = &prev[k];
-    else { structChanged = true; auto it = where.find(n); if (it != where.end() && it->second < (int)prev.size() && prev[it->second].n == n) src = &prev[it->second]; }
+    if (n->parent) n->parent->global();
+    int src = -1;
+    if (k < prev.size() && prev[k].n == n) src = (int)k;
+    else { structChanged = true; auto it = where.find(n); if (it != where.end() && it->second < (int)prev.size() && prev[it->second].n == n) src = it->second; }
     k++;
-    if (src && !src->dirty && src->kind == kind && src->stamp == scratch) { bodies.push_back(std::move(*src)); src->n = nullptr; return; }
-    int wasKind = src ? src->kind : -2; bool wasEmpty = !src || src->shapes.empty();
-    bodies.emplace_back(); Body& b = bodies.back(); if (src) { b = std::move(*src); src->n = nullptr; }
-    buildBody(b, n, kind); b.stamp = scratch;
-    if (wasKind == 0 || kind == 0 || wasKind != kind || wasEmpty != b.shapes.empty()) treeDirty = true;
+    if (ni == items.size()) items.resize(items.size() * 2);
+    SyncItem& I = items[ni++]; I.n = n; I.kind = kindOf(n); I.src = src; I.mode = 2;
   };
   if (root) walkTree(root, visit);
+  // 2) подписи и сборка подвижных тел — в потоках (каждый пишет только своё тело и узлы его форм);
+  // статика собирается в одном потоке: её треугольники берутся из общего кэша
+  auto prep = [&](size_t i) { SyncItem& I = items[i]; stampOf(I.n, I.kind, I.stamp);
+    Body* src = I.src >= 0 ? &prev[I.src] : nullptr;
+    if (src && !src->dirty && src->kind == I.kind && src->stamp == I.stamp) { I.mode = 0; return; }
+    if (I.kind == 0 || (src && src->kind == 0)) { I.mode = 2; return; }
+    I.mode = 1; I.wasKind = src ? src->kind : -2; I.wasEmpty = !src || src->shapes.empty();
+    Body& b = src ? *src : I.fresh; buildBody(b, I.n, I.kind); b.stamp = I.stamp; };
+  if (ni >= 256) jobs::each(ni, 64, prep); else for (size_t i = 0; i < ni; i++) prep(i);
+  // 3) по порядку обхода — в список тел
+  for (size_t i = 0; i < ni; i++) { SyncItem& I = items[i]; Body* src = I.src >= 0 ? &prev[I.src] : nullptr;
+    if (I.mode == 0) { bodies.push_back(std::move(*src)); src->n = nullptr; continue; }
+    if (I.mode == 1) { bodies.push_back(src ? std::move(*src) : std::move(I.fresh)); if (src) src->n = nullptr; else I.fresh = Body();
+      if (I.wasKind == 0 || I.kind == 0 || I.wasKind != I.kind || I.wasEmpty != bodies.back().shapes.empty()) treeDirty = true; continue; }
+    int wasKind = src ? src->kind : -2; bool wasEmpty = !src || src->shapes.empty();
+    bodies.emplace_back(); Body& b = bodies.back(); if (src) { b = std::move(*src); src->n = nullptr; }
+    buildBody(b, I.n, I.kind); b.stamp = I.stamp;
+    if (wasKind == 0 || I.kind == 0 || wasKind != I.kind || wasEmpty != b.shapes.empty()) treeDirty = true;
+  }
   if (k != prev.size()) structChanged = true;
   prev.clear();   // остались тела узлов, которых больше нет
   if (structChanged) reindex();
   if (structChanged || treeDirty) buildTree();
-  staticMoved = false; grid.built = false;   // коробки могли измениться — сетка подвижных перестроится при первом запросе
+  staticMoved = false;
+  // сетка подвижных: при смене состава тел — перестроить при первом запросе; иначе остаётся, а тела, вышедшие из своих
+  // ячеек, уходят в loose (как в шаге) — те же кандидаты, но без сортировки всей сетки каждый шаг
+  if (structChanged || treeDirty || !grid.built || grid.st.size() != bodies.size()) grid.built = false;
+  else for (int bi : dyn) noteMoved(bi);
   if (structChanged || state.size() != stateSeen) {
     for (auto it = state.begin(); it != state.end();) { if (!index.count(it->first)) it = state.erase(it); else ++it; }
     stateSeen = state.size(); }
@@ -304,9 +332,10 @@ void World::noteMoved(int bi) {
   G.st[bi] = 2; G.loose.push_back(bi);
   if (G.loose.size() > 64) G.built = false;   // много вышедших — перестроить при следующем запросе
 }
+static const bool s_noGrid = getenv("QUANTA_PHYS_NOGRID") != nullptr;   // проверка: полный перебор должен дать то же самое
 void World::candidates(const AABB& q, int skip, std::vector<int>& out) const {
   auto nodeOk = [&](const BoxTree::N& nd) { return TriMesh::ov(nd.b, q); }; auto bodyOk = [&](const Body& b) { return TriMesh::ov(q, b.box); };
-  int64_t lo[3], hi[3]; static const bool noGrid = getenv("QUANTA_PHYS_NOGRID") != nullptr;   // проверка: полный перебор должен дать то же самое
+  int64_t lo[3], hi[3]; const bool noGrid = s_noGrid;
   if (noGrid || staticMoved || (int)dyn.size() < GRID_MIN || !finiteBox(q)) { gather(*this, nodeOk, bodyOk, skip, out); return; }
   if (!grid.built) buildGrid();
   if (!cellRange(q, grid.inv, lo, hi, 256)) { gather(*this, nodeOk, bodyOk, skip, out); return; }   // запрос размером с полмира — перебор
@@ -372,38 +401,37 @@ static inline void params(Body& b, uint32_t sn) {
   if (b.pstep == sn) return; b.pstep = sn; const Node* n = b.n;
   b.freeze = n->b("freeze"); b.mass = n->f("mass"); b.bounce = n->f("bounce"); b.friction = n->f("friction"); b.gscale = n->f("gravity_scale"); b.damp = n->f("linear_damp");
 }
-void World::step(float dt) {
-  std::vector<int> cand; std::vector<uint64_t> touch; std::vector<std::pair<uint64_t, Node*>> now;
-  ++stepNo;
-  for (size_t bi = 0; bi < bodies.size(); bi++) {
+// одно твёрдое тело за шаг. C — откуда брать кандидатов, состояние и куда сообщать о сдвиге: в одном потоке — общая
+// сетка (как раньше), в нескольких — своя для острова. false — тело не считалось (заморожено или спит)
+template <class C> bool World::solveRigid(size_t bi, float dt, C& c, std::vector<int>& cand, std::vector<uint64_t>& touch) {
     Body& b = bodies[bi];
-    if (b.kind != 2 || b.shapes.empty()) continue;
-    Node* n = b.n; params(b, stepNo); if (b.freeze) continue;
-    State& S = st(n); vec3 vel = n->v3("linear_velocity");
-    if (S.sleep > 60 && length(vel) < .05f) continue;
+    Node* n = b.n; c.param(b); if (b.freeze) return false;
+    State& S = c.st(bi); vec3 vel = n->v3("linear_velocity");
+    if (S.sleep > 60 && length(vel) < .05f) return false;
     vel += gravity * b.gscale * dt; vel = vel * std::max(0.f, 1 - b.damp * dt);
     float minDim = 1e9f; for (auto& s : b.shapes) minDim = std::min(minDim, s.type == 0 ? std::min(s.half.x, std::min(s.half.y, s.half.z)) : s.r);
     int steps = clampi((int)std::ceil(length(vel) * dt / std::max(minDim * .5f, .02f)), 1, 16);
     vec3 pos = n->global().pos(); float invM = 1 / std::max(b.mass, .001f); float bounce = b.bounce, fr = b.friction;
     bool ground = false; vec3 groundN(0, 1, 0); touch.clear();
     for (int s = 0; s < steps; s++) {
-      vec3 d = vel * (dt / steps); pos += d; moveShapes(b, d); noteMoved((int)bi);
+      vec3 d = vel * (dt / steps); pos += d; moveShapes(b, d); c.moved((int)bi);
       for (int it = 0; it < 4; it++) {
         vec3 bn; float bd = 0; Body* other = nullptr;
-        candidates(b.box, (int)bi, cand);
+        c.cand(b.box, (int)bi, cand);
         for (auto& ms : b.shapes) for (int oi : cand) { Body& o = bodies[oi];
           for (auto& os : o.shapes) { vec3 nn; float dd; if (deepest(ms, os, nn, dd) && dd > bd) { bd = dd; bn = nn; other = &o; } } }
         if (bd <= 1e-5f) break;
         addId(touch, other->n->id);
-        vec3 ov(0, 0, 0); float invB = 0; params(*other, stepNo);
+        vec3 ov(0, 0, 0); float invB = 0; c.param(*other);
         if (other->kind == 2 && !other->freeze) { ov = other->n->v3("linear_velocity"); invB = 1 / std::max(other->mass, .001f); }
-        float share = invM / (invM + invB); vec3 push = bn * (bd * share); pos += push; moveShapes(b, push); noteMoved((int)bi);
-        if (invB > 0) { vec3 opush = -bn * (bd * (1 - share)); moveShapes(*other, opush); noteMoved((int)(other - bodies.data())); setGlobalPos(other->n, other->n->global().pos() + opush); }
+        float share = invM / (invM + invB); vec3 push = bn * (bd * share); pos += push; moveShapes(b, push); c.moved((int)bi);
+        int oi = (int)(other - bodies.data());
+        if (invB > 0) { vec3 opush = -bn * (bd * (1 - share)); moveShapes(*other, opush); c.moved(oi); setGlobalPos(other->n, other->n->global().pos() + opush); }
         vec3 rv = vel - ov; float vn = dot(rv, bn);
         if (vn < 0) {
           float e = vn < -1.f ? std::max(bounce, invB > 0 ? other->bounce : (other->kind == 0 ? other->bounce : 0.f)) : 0.f;
           float j = -(1 + e) * vn / (invM + invB); vel += bn * (j * invM);
-          if (invB > 0) { other->n->set("linear_velocity", Var::Vec3(ov - bn * (j * invB))); state[other->n->id].sleep = 0; }
+          if (invB > 0) { other->n->set("linear_velocity", Var::Vec3(ov - bn * (j * invB))); c.wake(oi); }
           vec3 vt = rv - bn * dot(rv, bn); float vtl = length(vt);
           float mu = other->kind == 0 ? std::sqrt(fr * other->friction) : fr;
           if (vtl > 1e-6f) { float dv = std::min(vtl, mu * std::fabs(j) * invM * 1.f); vel -= vt / vtl * dv; }
@@ -418,23 +446,185 @@ void World::step(float dt) {
     }
     S.sleep = (ground && length(vel) < .08f) ? S.sleep + 1 : 0;
     setGlobalPos(n, pos); n->set("linear_velocity", Var::Vec3(vel));
-    if (emit) { bool sent = false;
-      for (uint64_t id : touch) if (!hasId(S.touching, id)) eachById(id, [&](Node* o) { emit(n, "body_entered", o); sent = true; });
-      for (uint64_t id : S.touching) if (!hasId(touch, id)) eachById(id, [&](Node* o) { emit(n, "body_exited", o); sent = true; });   // раньше body_exited не было вовсе
-      if (sent) ++stepNo; }   // обработчик мог поменять массу, заморозку… — дальше читать заново
-    S.touching = touch;
+    return true;
+}
+
+// ---- многопоточный шаг ----
+// кандидаты для задачи полосы my: общая сетка только читается, подвижные тела дальних полос пропускаются (их коробки
+// в это время меняют другие потоки), вышедшие из своей ячейки сетки тела — в L.loose. my < 0 — без отбора (области)
+void World::candidatesMT(const AABB& q, int skip, int my, Lane& L, std::vector<int>& out) const {
+  const int reach = (my & 1) ? 2 : 1;   // нутро — до соседних стыков, стык — до соседних стыков и обеих полос
+  auto foreign = [&](int bi) { return my >= 0 && reg[bi] >= 0 && std::abs(reg[bi] - my) > reach; };
+  auto nodeOk = [&](const BoxTree::N& nd) { return TriMesh::ov(nd.b, q); }; auto bodyOk = [&](const Body& b) { return TriMesh::ov(q, b.box); };
+  int64_t lo[3], hi[3];
+  bool useGrid = !s_noGrid && !staticMoved && (int)dyn.size() >= GRID_MIN && finiteBox(q) && grid.built && cellRange(q, grid.inv, lo, hi, 256);
+  if (!useGrid) {
+    out.clear();
+    if (staticMoved) { for (int i = 0; i < (int)bodies.size(); i++) { if (i == skip || foreign(i)) continue; const Body& b = bodies[i]; if (movable(b) && bodyOk(b)) out.push_back(i); } return; }
+    gatherStatics(*this, nodeOk, bodyOk, skip, out); size_t ns = out.size();
+    for (int bi : dyn) { if (bi == skip || foreign(bi)) continue; const Body& b = bodies[bi]; if (movable(b) && bodyOk(b)) out.push_back(bi); }
+    if (ns && ns < out.size()) std::inplace_merge(out.begin(), out.begin() + ns, out.end());
+    return;
   }
-  // области
-  for (size_t ai = 0; ai < bodies.size(); ai++) {
+  gatherStatics(*this, nodeOk, bodyOk, skip, out);
+  const DynGrid& G = grid; size_t ns = out.size();
+  if (L.mark.size() != bodies.size()) { L.mark.assign(bodies.size(), 0u); L.stamp = 0; }
+  if (++L.stamp == 0) { std::fill(L.mark.begin(), L.mark.end(), 0u); L.stamp = 1; }
+  auto test = [&](int bi) { if (L.mark[bi] == L.stamp) return; L.mark[bi] = L.stamp; if (bi == skip || foreign(bi)) return; const Body& b = bodies[bi]; if (movable(b) && bodyOk(b)) out.push_back(bi); };
+  for (int64_t x = lo[0]; x <= hi[0]; x++) for (int64_t y = lo[1]; y <= hi[1]; y++) for (int64_t z = lo[2]; z <= hi[2]; z++) {
+    uint64_t k = cellKey(x, y, z);
+    for (auto it = std::lower_bound(G.ent.begin(), G.ent.end(), std::pair<uint64_t, int>(k, INT32_MIN)); it != G.ent.end() && it->first == k; ++it) test(it->second);
+  }
+  for (int bi : G.loose) test(bi);
+  for (int bi : L.loose) test(bi);
+  if (out.size() - ns > 1) std::sort(out.begin() + ns, out.end());
+  if (ns && ns < out.size()) std::inplace_merge(out.begin(), out.begin() + ns, out.end());
+}
+static inline bool inside(const AABB& b, const AABB& r) { return b.lo.x >= r.lo.x && b.lo.y >= r.lo.y && b.lo.z >= r.lo.z && b.hi.x <= r.hi.x && b.hi.y <= r.hi.y && b.hi.z <= r.hi.z; }
+
+bool World::stepParallel(float dt) {
+  static const int envMT = [] { const char* e = getenv("QUANTA_PHYS_MT"); return e ? atoi(e) : -1; }();
+  lastRegions = 0; lastLanes = 1;
+  if (envMT == 0 || jobs::threads() < 2) return false;
+  const int N = (int)bodies.size();
+  // кто может сдвинуться: незамороженные твёрдые тела с формами (спящие тоже — их могут толкнуть)
+  std::vector<int> part; part.reserve(dyn.size());
+  int nd = 0; for (int bi : dyn) if (bodies[bi].kind == 2) nd++;
+  if (nd < (envMT > 0 ? 2 : 64)) return false;   // мало тел — пул дороже, чем выигрыш
+  // свойства всех тел (статика тоже) и коробки с запасом на движение за шаг — в потоках: каждый читает только свой узел
+  if ((int)ebox.size() < N) ebox.resize(N);
+  jobs::each(N, 128, [&](size_t i) { Body& b = bodies[i]; if (!b.n || b.kind < 0) return; params(b, stepNo);
+    if (b.kind != 2 || b.shapes.empty() || b.freeze) return;
+    vec3 v = b.n->v3("linear_velocity") + gravity * b.gscale * dt; float be = 0;
+    for (int a = 0; a < 3; a++) be = std::max(be, b.box.hi[a] - b.box.lo[a]);
+    float m = (length(v) * dt * 1.5f + .02f + be * .1f) * mtMargin;
+    AABB e = b.box; e.lo -= vec3(m); e.hi += vec3(m); ebox[i] = e; });
+  for (int bi = 0; bi < N; bi++) { Body& b = bodies[bi]; if (b.kind == 2 && !b.shapes.empty() && b.n && !b.freeze) part.push_back(bi); }
+  if ((int)part.size() < (envMT > 0 ? 2 : 64)) return false;
+  AABB cb; float ext[3] = {0, 0, 0};
+  for (int bi : part) { const AABB& e = ebox[bi]; if (!finiteBox(e)) return false;   // «битое» тело — один поток
+    cb.add(e.lo * .5f + e.hi * .5f); for (int a = 0; a < 3; a++) ext[a] = std::max(ext[a], e.hi[a] - e.lo[a]); }
+  // ось — с наибольшим разбросом в числе полос
+  int ax = 0; float best = -1;   // полоса — не уже самой большой коробки с запасом: тело лежит не больше чем в двух
+  for (int a = 0; a < 3; a++) { float r = (cb.hi[a] - cb.lo[a]) / std::max(ext[a], 1e-4f); if (r > best) { best = r; ax = a; } }
+  float w = std::max(ext[ax], (cb.hi[ax] - cb.lo[ax]) / 48.f), lo0 = cb.lo[ax] - ext[ax];
+  int S = (int)((cb.hi[ax] + ext[ax] - lo0) / w) + 1;
+  if (S < 6) return false;   // всё в двух-трёх полосах — параллелить нечего
+  // тело внутри другого подвижного тела: сдвиг родителя меняет ребёнка — только один поток
+  reg.assign(N, -1); for (int bi : part) reg[bi] = 0;
+  for (int bi : part) for (Node* q = bodies[bi].n->parent; q; q = q->parent) { auto it = where.find(q); if (it != where.end() && it->second < N && reg[it->second] >= 0) return false; }
+  for (int bi : part) { const AABB& e = ebox[bi];
+    int a = (int)std::floor((e.lo[ax] - lo0) / w), b = (int)std::floor((e.hi[ax] - lo0) / w);
+    a = clampi(a, 0, S - 1); b = clampi(b, 0, S - 1);
+    if (b - a > 1) return false;   // не должно быть (w не меньше коробки), но на всякий случай
+    reg[bi] = a == b ? 2 * a : 2 * a + 1; }
+  const int R = 2 * S;
+  regStart.assign(R + 1, 0); for (int bi : part) regStart[reg[bi] + 1]++;
+  for (int r = 0; r < R; r++) regStart[r + 1] += regStart[r];
+  regOrder.resize(part.size()); { std::vector<int> fill(regStart.begin(), regStart.end() - 1); for (int bi : part) regOrder[fill[reg[bi]]++] = bi; }
+  // до потоков: состояния (std::map в потоках не растёт), свойства всех тел, матрицы родителей, сетка подвижных
+  if ((int)stp.size() < N) stp.resize(N);
+  for (int bi : part) { Node* n = bodies[bi].n; stp[bi] = &st(n); n->global(); if (n->parent) n->parent->global(); }
+  if (!s_noGrid && !staticMoved && (int)dyn.size() >= GRID_MIN && !grid.built) buildGrid();
+  esc.assign(N, 0); done.assign(N, 0); if ((int)touchMT.size() < N) touchMT.resize(N);
+  int nl = std::min(jobs::threads(), S); if ((int)lanesMT.size() < nl) lanesMT.resize(nl);
+  lastLanes = nl; lastRegions = S;
+  std::atomic<bool> escaped{false};
+  struct Ctx {
+    World& w; Lane& L; int my = -1; std::atomic<bool>& escaped;
+    void param(Body&) {}   // уже прочитаны
+    State& st(size_t bi) { return *w.stp[bi]; }
+    void wake(int oi) { if (w.reg[oi] >= 0) w.stp[oi]->sleep = 0; }
+    void cand(const AABB& q, int skip, std::vector<int>& out) { w.candidatesMT(q, skip, my, L, out); }
+    void moved(int bi) {
+      const AABB& b = w.bodies[bi].box;
+      if (!inside(b, w.ebox[bi])) escaped.store(true, std::memory_order_relaxed);
+      const DynGrid& G = w.grid;
+      if (G.built && bi < (int)G.st.size() && G.st[bi] == 1 && !w.esc[bi] && !inside(b, G.reg[bi])) { w.esc[bi] = 1; L.loose.push_back(bi); }
+    }
+  };
+  std::vector<int> tasks;
+  for (int phase = 0; phase < 5; phase++) {
+    tasks.clear();   // нутро: чётные, нечётные полосы; стыки: k mod 3
+    for (int k = 0; k < S; k++) { int r = phase < 2 ? 2 * k : 2 * k + 1; bool on = phase < 2 ? k % 2 == phase : k % 3 == phase - 2;
+      if (on && r < R && regStart[r + 1] > regStart[r]) tasks.push_back(r); }
+    if (tasks.empty()) continue;
+    std::atomic<size_t> next{0};
+    jobs::lanes(std::min<size_t>(nl, tasks.size()), [&](size_t lane) {
+      Lane& L = lanesMT[lane]; Ctx c{*this, L, -1, escaped};
+      for (size_t t; (t = next.fetch_add(1)) < tasks.size();) {
+        int r = tasks[t]; c.my = r; L.loose.clear();
+        for (int k = regStart[r]; k < regStart[r + 1]; k++) { int bi = regOrder[k];
+          done[bi] = solveRigid((size_t)bi, dt, c, L.cand, touchMT[bi]) ? 1 : 0; }
+      }
+    });
+    // между проходами: общая сетка узнаёт о сдвигах (следующий проход читает её)
+    for (int r : tasks) for (int d = -2; d <= 2; d++) { int rr = r + d; if (rr < 0 || rr >= R) continue;
+      for (int k = regStart[rr]; k < regStart[rr + 1]; k++) { int bi = regOrder[k]; if (esc[bi]) { esc[bi] = 0; noteMoved(bi); } } }
+    if (!grid.built && !s_noGrid && !staticMoved && (int)dyn.size() >= GRID_MIN) buildGrid();
+  }
+  if (escaped.load()) mtMargin = std::min(mtMargin * 1.5f, 8.f); else if (mtMargin > 1) mtMargin = std::max(1.f, mtMargin * .98f);
+  // сигналы — по порядку тел, как в одном потоке
+  for (int bi : part) { if (!done[bi]) continue; Node* n = bodies[bi].n; State& S2 = *stp[bi]; auto& touch = touchMT[bi];
+    if (emit) { bool sent = false;
+      for (uint64_t id : touch) if (!hasId(S2.touching, id)) eachById(id, [&](Node* o) { emit(n, "body_entered", o); sent = true; });
+      for (uint64_t id : S2.touching) if (!hasId(touch, id)) eachById(id, [&](Node* o) { emit(n, "body_exited", o); sent = true; });
+      if (sent) ++stepNo; }
+    S2.touching = touch; }
+  return true;
+}
+
+void World::step(float dt) {
+  std::vector<int> cand; std::vector<uint64_t> touch; std::vector<std::pair<uint64_t, Node*>> now;
+  ++stepNo;
+  if (!stepParallel(dt)) {
+    struct Ctx {   // один поток — общая сетка и ленивое чтение свойств, как было
+      World& w;
+      void param(Body& b) { params(b, w.stepNo); }
+      State& st(size_t bi) { return w.st(w.bodies[bi].n); }
+      void wake(int oi) { w.state[w.bodies[oi].n->id].sleep = 0; }
+      void cand(const AABB& q, int skip, std::vector<int>& out) { w.candidates(q, skip, out); }
+      void moved(int bi) { w.noteMoved(bi); }
+    } c{*this};
+    for (size_t bi = 0; bi < bodies.size(); bi++) {
+      Body& b = bodies[bi];
+      if (b.kind != 2 || b.shapes.empty()) continue;
+      if (!solveRigid(bi, dt, c, cand, touch)) continue;
+      Node* n = b.n; State& S = st(n);
+      if (emit) { bool sent = false;
+        for (uint64_t id : touch) if (!hasId(S.touching, id)) eachById(id, [&](Node* o) { emit(n, "body_entered", o); sent = true; });
+        for (uint64_t id : S.touching) if (!hasId(touch, id)) eachById(id, [&](Node* o) { emit(n, "body_exited", o); sent = true; });   // раньше body_exited не было вовсе
+        if (sent) ++stepNo; }   // обработчик мог поменять массу, заморозку… — дальше читать заново
+      S.touching = touch;
+    }
+  }
+  // области: пересечения считаются заранее (в нескольких потоках, если областей много), сигналы — по порядку
+  auto overlapsOf = [&](size_t ai, std::vector<int>& cand, std::vector<std::pair<uint64_t, Node*>>& now, Lane* L) {
     Body& a = bodies[ai];
-    if (a.kind != 3 || !a.n->b("monitoring")) continue;
-    now.clear(); candidates(a.box, (int)ai, cand);
+    now.clear(); if (L) candidatesMT(a.box, (int)ai, -1, *L, cand); else candidates(a.box, (int)ai, cand);
     for (int oi : cand) { Body& o = bodies[oi]; bool hit = false;
       for (auto& as : a.shapes) { for (auto& os : o.shapes) { vec3 nn; float dd; if (as.type != 4 && deepest(as, os, nn, dd)) { hit = true; break; } if (os.type != 4 && deepest(os, as, nn, dd)) { hit = true; break; } } if (hit) break; }
       if (hit) now.push_back({o.n->id, o.n}); }
     // по возрастанию id; при повторе id остаётся последнее тело (как было с std::map)
     std::stable_sort(now.begin(), now.end(), [](const std::pair<uint64_t, Node*>& x, const std::pair<uint64_t, Node*>& y) { return x.first < y.first; });
     size_t w = 0; for (size_t i = 0; i < now.size(); i++) { if (w && now[w - 1].first == now[i].first) now[w - 1] = now[i]; else now[w++] = now[i]; } now.resize(w);
+  };
+  std::vector<int> areas; for (size_t ai = 0; ai < bodies.size(); ai++) if (bodies[ai].kind == 3 && bodies[ai].n->b("monitoring")) areas.push_back((int)ai);
+  auto& pre = areaMT; std::vector<uint8_t> have(bodies.size(), 0);
+  if (areas.size() >= 32 && jobs::threads() > 1) {
+    if (!s_noGrid && !staticMoved && (int)dyn.size() >= GRID_MIN && !grid.built) buildGrid();
+    if (pre.size() < bodies.size()) pre.resize(bodies.size());
+    int nl = std::min(jobs::threads(), (int)areas.size()); if ((int)lanesMT.size() < nl) lanesMT.resize(nl);
+    std::atomic<size_t> next{0};
+    jobs::lanes(nl, [&](size_t lane) { Lane& L = lanesMT[lane];
+      L.loose.clear();
+      for (size_t t; (t = next.fetch_add(1)) < areas.size();) overlapsOf(areas[t], L.cand, pre[areas[t]], &L); });
+    for (int ai : areas) have[ai] = 1;
+  }
+  for (size_t ai = 0; ai < bodies.size(); ai++) {
+    Body& a = bodies[ai];
+    if (a.kind != 3 || !a.n->b("monitoring")) continue;
+    if (have[ai]) now.swap(pre[ai]); else overlapsOf(ai, cand, now, nullptr);
     auto inNow = [&](uint64_t id) { return std::binary_search(now.begin(), now.end(), std::pair<uint64_t, Node*>(id, nullptr), [](const std::pair<uint64_t, Node*>& x, const std::pair<uint64_t, Node*>& y) { return x.first < y.first; }); };
     State& S = st(a.n);
     if (emit) { for (auto& e : now) if (!hasId(S.overlaps, e.first)) emit(a.n, "body_entered", e.second);

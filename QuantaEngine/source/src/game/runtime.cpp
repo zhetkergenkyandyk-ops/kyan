@@ -351,9 +351,10 @@ void Runtime::update(const FrameIn& f) {
 std::string Runtime::perfLine() const {
   float fm = std::max(gpu::frameMs(), 1e-3f), cpu = gpu::cpuMs(), g = gpu::gpuMs();
   const char* lim = g >= cpu * .9f ? "видеокарта" : msUpdate > msRender ? (msPhysics >= msScripts ? "процессор: физика" : "процессор: скрипты") : "процессор: рендер (запись команд)";
-  char b[320];
-  snprintf(b, sizeof b, "Кадр %.1f мс: скрипты %.1f, физика %.1f (%d из %d шаг. по %.1f мс), рендер %.1f, GPU %.1f — упор: %s%s",
-           fm, msScripts, msPhysics, lastSteps, maxSteps, msStep, msRender, g, lim,
+  char b[384], th[48] = "";
+  if (world.lastLanes > 1) snprintf(th, sizeof th, ", потоков %d", world.lastLanes);
+  snprintf(b, sizeof b, "Кадр %.1f мс: скрипты %.1f, физика %.1f (%d из %d шаг. по %.1f мс%s), рендер %.1f, GPU %.1f — упор: %s%s",
+           fm, msScripts, msPhysics, lastSteps, maxSteps, msStep, th, msRender, g, lim,
            physSpeed < .97f ? (physSpeed < .5f ? "; физика замедлена (не успевает)" : "; физика чуть замедлена") : "");
   return b;
 }
