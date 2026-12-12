@@ -60,6 +60,9 @@ void gameWorkspace(VkCommandBuffer c) {
   dl->AddImage(ui::tex(rnd::viewTex(S.gameView)), pos, {pos.x + sz.x, pos.y + sz.y});
   dl->PushClipRect(pos, {pos.x + sz.x, pos.y + sz.y}, true);
   R->drawHud(dl, pos, sz);
+  if (S.showStats) {   // «Статистика кадра»: на что уходит кадр игры и что его ограничивает
+    std::string pl = R->perfLine(); ImVec2 ts = ImGui::CalcTextSize(pl.c_str()); ImVec2 p{pos.x + 10 * s, pos.y + sz.y - ts.y - 46 * s};
+    dl->AddRectFilled({p.x - 4 * s, p.y - 2 * s}, {p.x + ts.x + 4 * s, p.y + ts.y + 2 * s}, IM_COL32(20, 22, 28, 170), 3 * s); dl->AddText(p, IM_COL32(200, 230, 255, 255), pl.c_str()); }
   if (S.showPolys) { auto ps = rnd::viewStats(S.gameView); ui::polyCounter(dl, {pos.x + sz.x, pos.y + sz.y}, ps.tris, ps.sceneTris, s); }   // правый нижний угол окна игры
   if (R->paused) { const char* t = "ПАУЗА"; ImGui::PushFont(ui::fontBold); ImVec2 ts = ImGui::CalcTextSize(t); dl->AddRectFilled({pos.x + sz.x * .5f - ts.x, pos.y + 12 * s}, {pos.x + sz.x * .5f + ts.x, pos.y + 20 * s + ts.y}, IM_COL32(0, 0, 0, 150), 4);
     dl->AddText({pos.x + (sz.x - ts.x) * .5f, pos.y + 16 * s}, IM_COL32(255, 220, 120, 255), t); ImGui::PopFont(); }

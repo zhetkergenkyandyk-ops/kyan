@@ -85,6 +85,13 @@ struct Runtime {
   struct RayRes { bool hit = false; vec3 pos, normal; uint64_t collider = 0; };
   std::unordered_map<uint64_t, RayRes> rays; void updateRay(Node* n); bool wasPaused = false;
   float msScripts = 0, msPhysics = 0, msRender = 0;                // профайлер (сглаженные мс за кадр)
+  // бюджет физики (см. update): средний шаг, шагов в прошлом кадре и разрешено сейчас; доля настоящего времени, которую физика успевает
+  float msStep = 0, msUpdate = 0, physSpeed = 1, physLost = 0; int lastSteps = 0, maxSteps = 6; double speedReal = 0;
+  // строка для «Статистики кадра»: на что уходит кадр на процессоре и что его ограничивает
+  std::string perfLine() const;
+  // подсказка в журнал, если кадров мало, а упор — в один поток процессора (не чаще раза в 30 с); вызывается раз в кадр
+  void perfHint();
+  double hintAt = -100, slowSince = -1;
   rnd::AutoScale dyn;                                               // динамическое разрешение: текущий масштаб, сглаженное время видеокарты
   float stepDt = 1 / 60.f; bool inPhysics = false;              // шаг текущего вызова (_process / _physics_process)
   // сглаживание физики: узлы, сдвинутые последним шагом физики (local до и после шага, tver после); при рисовании — промежуточное

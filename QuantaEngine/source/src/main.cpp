@@ -125,9 +125,13 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
     if (fatal.empty()) {
       game::Runtime::FrameIn fi; fi.pos = {0, 0}; fi.size = sz; fi.focused = glfwGetWindowAttrib(app::win, GLFW_FOCUSED) || hidden; fi.hovered = true; fi.dt = dt;
       R->update(fi); if (R->quit) break;
+      { static const bool perfEnv = getenv("QUANTA_PERF") != nullptr; static double perfAt = 0;   // QUANTA_PERF=1: раз в секунду — на что уходит кадр
+        if (perfEnv && now - perfAt > 1) { perfAt = now; logf("%s", R->perfLine().c_str()); } }
       rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt);
       dl->AddImage(ui::tex(rnd::viewTex(view)), {0, 0}, sz); R->drawHud(dl, {0, 0}, sz);
-      if (cfg.frameStats) ui::frameStats(ImGui::GetForegroundDrawList(), {12, 10}, 1.f);   // «Статистика кадра» из настроек проекта
+      if (cfg.frameStats) { ImDrawList* fg = ImGui::GetForegroundDrawList(); float hgt = ui::frameStats(fg, {12, 10}, 1.f);   // «Статистика кадра» из настроек проекта
+        std::string pl = R->perfLine(); ImVec2 ts = ImGui::CalcTextSize(pl.c_str()); ImVec2 p{12, 10 + hgt + 6};   // на что уходит кадр и что его ограничивает
+        fg->AddRectFilled({p.x - 4, p.y - 2}, {p.x + ts.x + 4, p.y + ts.y + 2}, IM_COL32(20, 22, 28, 170), 3); fg->AddText(p, IM_COL32(200, 230, 255, 255), pl.c_str()); }
       if (cfg.polyCounter) { auto ps = rnd::viewStats(view); ui::polyCounter(ImGui::GetForegroundDrawList(), sz, ps.tris, ps.sceneTris, 1.f); }   // счётчик полигонов — правый нижний угол
     } else { dl->AddRectFilled({0, 0}, sz, IM_COL32(20, 22, 28, 255)); dl->AddText({40, 40}, IM_COL32(255, 140, 140, 255), fatal.c_str()); }
     ui::render(c, uiImg, {0, 0, 0, 1});

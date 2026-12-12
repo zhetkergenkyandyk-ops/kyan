@@ -258,6 +258,7 @@ bool Runtime::start(std::unique_ptr<Node> root, const std::string& path) {
 
 void Runtime::update(const FrameIn& f) {
   // время кадра — всегда настоящее (секунды), а не «один кадр»: скорость игры не зависит от частоты кадров
+  auto updStart = std::chrono::steady_clock::now();
   double clockNow = app::time();
   float frameDt = f.dt >= 0 ? f.dt : clockPrev < 0 ? 0.f : (float)(clockNow - clockPrev); clockPrev = clockNow;
   float dt = std::min(frameDt, .1f) * timeScale;
@@ -293,7 +294,15 @@ void Runtime::update(const FrameIn& f) {
     if (!events.empty()) { auto ids = snapshot(); std::reverse(ids.begin(), ids.end());
       for (auto& e : events) each(ids, [&](Node* n) { lapi::callInput(this, n, e); }); }
     physAcc += dt; int steps = 0; const float h = 1 / 60.f; double tS = 0, tP = 0;
-    while (physAcc >= h && steps < 6) {
+    // бюджет физики: шагов за кадр — сколько помещается в PHYS_BUDGET_MS по замеру среднего шага (не больше 6).
+    // Раньше всегда до 6: если шаг дорогой (тысячи тел, тяжёлые скрипты), долгий кадр требовал ещё больше шагов, тот кадр
+    // становился ещё дольше — «спираль»: 6 шагов по 40 мс = 4 к/с, а процессор занят одним потоком (~20% общей загрузки),
+    // видеокарта простаивает. Теперь кадр короткий, видеокарта получает больше кадров, а физика, которая не успевает
+    // за настоящим временем, просто идёт медленнее (как в Unity — «Maximum Allowed Timestep»)
+    const float PHYS_BUDGET_MS = 25.f;
+    maxSteps = msStep > 0 ? clampi((int)(PHYS_BUDGET_MS / msStep), 1, 6) : 6;
+    while (physAcc >= h && steps < maxSteps) {
+      auto tStep = std::chrono::steady_clock::now();
       physAcc -= h; steps++; if (cfg.physInterp) interpBefore(); world.sync(scene.get()); stepDt = h; inPhysics = true;
       auto t0 = std::chrono::steady_clock::now();
       auto ids = snapshot(); each(ids, [&](Node* n) { if (!noPhysics.count(n->id)) lapi::callDt(this, n, "_physics_process", h); });
@@ -304,8 +313,12 @@ void Runtime::update(const FrameIn& f) {
       if (cfg.physInterp) interpAfter();
       auto t2 = std::chrono::steady_clock::now();
       tS += std::chrono::duration<double, std::milli>(t1 - t0).count(); tP += std::chrono::duration<double, std::milli>(t2 - t1).count();
+      float one = (float)std::chrono::duration<double, std::milli>(t2 - tStep).count();   // шаг целиком: сборка тел, _physics_process, шаг, лучи
+      msStep = msStep > 0 ? msStep * .8f + one * .2f : one;
     }
-    if (steps == 6) physAcc = 0;
+    // не успели — лишнее время выбрасывается (дробная часть шага остаётся: сглаживание не дёргается)
+    if (physAcc >= h) { physLost += physAcc - std::fmod(physAcc, h); physAcc = std::fmod(physAcc, h); }
+    lastSteps = steps;
     auto t3 = std::chrono::steady_clock::now();
     stepDt = dt; auto ids = snapshot(); each(ids, [&](Node* n) { if (!noProcess.count(n->id)) lapi::callDt(this, n, "_process", dt); });
     tS += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t3).count();
@@ -319,6 +332,10 @@ void Runtime::update(const FrameIn& f) {
   if (paused != wasPaused) { audio::setPaused(this, paused); wasPaused = paused; }
   audio::update(this, inverse(cam.view));
   frames++; if (frameDt > 0) fps = fps <= 0 ? 1 / frameDt : fps * .95f + (1 / frameDt) * .05f;
+  // скорость физики относительно настоящего времени за последнюю секунду (меньше 1 — процессор не успевает за физикой)
+  speedReal += dt; if (speedReal >= 1) { physSpeed = clampf(1 - physLost / (float)speedReal, 0, 1); physLost = 0; speedReal = 0; }
+  msUpdate = msUpdate * .9f + (float)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - updStart).count() * .1f;
+  if (!paused && !app::hidden) perfHint();
   flushFree();
   if (!changeTo.empty() || reload) {
     std::string p = reload ? scenePath : changeTo; changeTo.clear(); reload = false; std::string err;
@@ -327,6 +344,26 @@ void Runtime::update(const FrameIn& f) {
     else { if (scene) { std::vector<Node*> sub; scene->walk([&](Node* q) { sub.push_back(q); }); for (Node* q : sub) lapi::call(this, q, "_exit_tree"); forget(scene.get()); scene.reset(); }
       waiting.clear(); timers.clear(); world.clear(); scene = std::move(ns); scenePath = p; registerNode(scene.get()); enterTree(scene.get()); }
   }
+}
+// ---------------- что ограничивает кадр ----------------
+// Кадр на процессоре: обновление игры (скрипты, физика) и запись команд рендера идут в основном потоке. Пока он занят,
+// видеокарта ждёт, а в диспетчере задач процессор загружен слабо (один поток из многих) — так выглядят «4 к/с при 20% ЦП и 7% GPU»
+std::string Runtime::perfLine() const {
+  float fm = std::max(gpu::frameMs(), 1e-3f), cpu = gpu::cpuMs(), g = gpu::gpuMs();
+  const char* lim = g >= cpu * .9f ? "видеокарта" : msUpdate > msRender ? (msPhysics >= msScripts ? "процессор: физика" : "процессор: скрипты") : "процессор: рендер (запись команд)";
+  char b[320];
+  snprintf(b, sizeof b, "Кадр %.1f мс: скрипты %.1f, физика %.1f (%d из %d шаг. по %.1f мс), рендер %.1f, GPU %.1f — упор: %s%s",
+           fm, msScripts, msPhysics, lastSteps, maxSteps, msStep, msRender, g, lim,
+           physSpeed < .97f ? (physSpeed < .5f ? "; физика замедлена (не успевает)" : "; физика чуть замедлена") : "");
+  return b;
+}
+void Runtime::perfHint() {
+  double now = app::time(); float fm = gpu::frameMs(); bool slow = fm > 1000.f / 20 && gpu::gpuMs() < fm * .5f;   // меньше 20 к/с, видеокарта свободна больше половины кадра
+  if (!slow) { slowSince = -1; return; }
+  if (slowSince < 0) slowSince = now;
+  if (now - slowSince < 3 || now - hintAt < 30) return;
+  hintAt = now;
+  logw("Мало кадров (%.0f к/с), а видеокарта почти свободна: кадр упирается в основной поток процессора. %s", 1000.f / fm, perfLine().c_str());
 }
 // ---------------- сглаживание физики ----------------
 // Физика — 60 шагов в секунду, а кадров может быть сколько угодно (без ограничения — сотни). Без сглаживания тела, персонаж и камера
