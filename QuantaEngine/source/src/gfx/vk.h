@@ -87,6 +87,13 @@ void* frameSlot(int slot);          // блок кадра для вида slot 
 void bindFrameSlot(VkCommandBuffer c, int slot);
 bool resized(int& w, int& h);
 void setVsync(bool on);           // пересоздать swapchain при смене
+bool vsyncOn();
+const char* presentName();         // режим показа кадров (для статистики): «без ограничения», «вертикальная синхронизация»
+// время кадра на процессоре: кадр (между концами кадров) и сколько из него ушло на ожидание (видеокарты, показа, ввода, ограничителя)
+void addWaitMs(double ms);         // ожидание вне Vulkan (ввод, ограничитель кадров) — тоже не работа процессора
+float frameMs();
+float waitMs();
+float cpuMs();                     // кадр минус ожидание: работа процессора
 // временный хост-буфер на кадр (экземпляры, кости, частицы, UI)
 struct Slice { VkBuffer buf; VkDeviceSize off; uint8_t* ptr; VkDeviceAddress addr; };
 Slice scratch(VkDeviceSize n, VkDeviceSize align = 256);

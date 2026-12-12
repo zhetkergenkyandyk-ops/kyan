@@ -11,7 +11,9 @@ void main() {
   float t = (pc.plane - ro.y) / rd.y; if (t <= 0.0) discard;
   vec3 P = ro + rd * t;
   vec4 c = uViewProjNJ * vec4(P, 1.0); float pd = c.z / c.w;
-  float sd = texture(gDepth, vUV).r; float occl = sd > pd * 1.0005 ? 1.0 : 0.0;   // сцена ближе (обратный Z)
+  // сцена ближе (обратный Z). Допуск — на наклон глубины за пиксель: глубина сцены может быть другого разрешения (масштаб рендера)
+  // и с дрожанием TAA, и пол на высоте сетки иначе закрывал бы её полосами
+  float sd = texture(gDepth, vUV).r; float occl = sd > pd * 1.0005 + fwidth(pd) * 1.5 ? 1.0 : 0.0;
   float dist = uJitter.w > 0.5 ? 10.0 : length(P - uCamPos.xyz); float h = max(abs(uCamPos.y - pc.plane), 1.0);
   // уровень детализации сетки: по высоте камеры
   float lvl = floor(log(h) / log(10.0)); float s0 = pc.step0 * pow(10.0, max(lvl, 0.0)); float k = fract(log(h) / log(10.0));

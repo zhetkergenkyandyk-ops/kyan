@@ -1,5 +1,6 @@
 // Сцена → то, что рисует рендер: сетки, материалы, свет, окружение; текстуры и модели проекта; выбор лучом
 #pragma once
+#include <unordered_map>
 #include "node.h"
 #include <functional>
 #include "../render/renderer.h"
@@ -11,6 +12,9 @@ struct Frame {
   std::vector<rnd::Light> lights; rnd::Sun sun; rnd::Env env;
   std::vector<rnd::Emitter> emitters;                    // частицы на видеокарте (GPUParticles3D)
   bool hasSun = false, hasEnv = false; Node* camera = nullptr; Node* firstCamera = nullptr;
+  mat4 cameraG;                                          // матрица камеры такой, какой её нарисовали (со сглаживанием физики)
+  // сглаживание физики (игра): local узлов между двумя шагами физики — вместо их настоящего local (только для рисования)
+  const std::unordered_map<const Node*, mat4>* interp = nullptr;
 };
 struct Preview {                                         // солнце и окружение предпросмотра (если в сцене их нет)
   bool sun = true, env = true;

@@ -483,6 +483,7 @@ static int m_is_on_ceiling(lua_State* L) { NODE; lua_pushboolean(L, needRT(L)->w
 static int m_get_floor_normal(lua_State* L) { NODE; push3(L, needRT(L)->world.st(n).floorN); return 1; }
 static int m_get_wall_normal(lua_State* L) { NODE; push3(L, needRT(L)->world.st(n).wallN); return 1; }
 // RigidBody3D
+static int m_reset_physics_interpolation(lua_State* L) { NODE; Runtime* R = needRT(L); n->walk([&](Node* q) { R->resetInterpolation(q); }); return 0; }
 static int m_apply_impulse(lua_State* L) { NODE; Runtime* R = needRT(L); vec3 j = check3(L, 2); n->set("linear_velocity", Var::Vec3(n->v3("linear_velocity") + j / std::max(n->f("mass"), .001f))); R->world.st(n).sleep = 0; return 0; }
 static int m_apply_force(lua_State* L) { NODE; Runtime* R = needRT(L); vec3 f = check3(L, 2); n->set("linear_velocity", Var::Vec3(n->v3("linear_velocity") + f * (R->stepDt / std::max(n->f("mass"), .001f)))); R->world.st(n).sleep = 0; return 0; }
 // Area3D
@@ -572,6 +573,7 @@ static std::vector<Method>& methods() {
     {"is_on_ceiling", "CharacterBody3D", m_is_on_ceiling, "is_on_ceiling()", "Упёрся ли в потолок."},
     {"get_floor_normal", "CharacterBody3D", m_get_floor_normal, "get_floor_normal()", "Нормаль пола."},
     {"get_wall_normal", "CharacterBody3D", m_get_wall_normal, "get_wall_normal()", "Нормаль стены."},
+    {"reset_physics_interpolation", "Node3D", m_reset_physics_interpolation, "reset_physics_interpolation()", "После телепорта: не сглаживать перемещение (объект и его дети сразу на новом месте)."},
     {"apply_impulse", "RigidBody3D", m_apply_impulse, "apply_impulse(импульс)", "Толчок (меняет скорость на импульс/массу)."},
     {"apply_central_impulse", "RigidBody3D", m_apply_impulse, "apply_central_impulse(импульс)", "То же, что apply_impulse."},
     {"apply_force", "RigidBody3D", m_apply_force, "apply_force(сила)", "Сила на текущий шаг."},

@@ -65,9 +65,11 @@ bool loadSettings(const std::string& dir, Settings& s) {
     std::string k = line.substr(0, eq), v = line.substr(eq + 1); while (!k.empty() && k.back() == ' ') k.pop_back(); while (!v.empty() && v[0] == ' ') v.erase(0, 1);
     Var x = Var::parse(v);
     if (sec == "application") { if (k == "config/name") s.name = x.s; else if (k == "run/main_scene") s.mainScene = x.s; else if (k == "config/description") s.description = x.s; }
-    else if (sec == "display") { if (k == "window/width") s.width = (int)x.num(); else if (k == "window/height") s.height = (int)x.num(); else if (k == "window/fullscreen") s.fullscreen = x.truthy(); else if (k == "window/vsync") s.vsync = x.truthy(); }
-    else if (sec == "physics") { if (k == "gravity") s.gravity = (float)x.num(); }
-    else if (sec == "rendering") { if (k == "clear_color") s.clearColor = x.v; else if (k == "render_scale") s.renderScale = std::min(std::max((float)x.num(), .25f), 1.f); else if (k == "quality") s.quality = std::min(std::max((int)x.num(), 0), 4);
+    else if (sec == "display") { if (k == "window/width") s.width = (int)x.num(); else if (k == "window/height") s.height = (int)x.num(); else if (k == "window/fullscreen") s.fullscreen = x.truthy();
+      // window/vsync (0.7) не читается: 0.7 записывал true во все проекты, а теперь по умолчанию кадры без ограничения
+      else if (k == "window/frame_limit") s.frameLimit = std::min(std::max((int)x.num(), -1), 1000); }
+    else if (sec == "physics") { if (k == "gravity") s.gravity = (float)x.num(); else if (k == "interpolation") s.physInterp = x.truthy(); }
+    else if (sec == "rendering") { if (k == "clear_color") s.clearColor = x.v; else if (k == "render_scale") s.renderScale = std::min(std::max((float)x.num(), .25f), 2.f); else if (k == "quality") s.quality = std::min(std::max((int)x.num(), 0), 5);
       else if (k == "dynamic_resolution") s.dynamicRes = x.truthy(); else if (k == "target_fps") s.targetFps = std::min(std::max((int)x.num(), 20), 360); else if (k == "min_render_scale") s.minScale = std::min(std::max((float)x.num(), .25f), 1.f); }
     else if (sec == "input") s.actions.push_back({k, strList(v)});
     else if (sec == "autoload") s.autoload.push_back({k, x.s});
@@ -79,7 +81,8 @@ bool saveSettings(const std::string& dir, const Settings& s) {
   std::string o = "; Проект Quanta Engine\n\n[application]\nconfig/name = " + Var::Str(s.name).text() + "\n";
   if (!s.description.empty()) o += "config/description = " + Var::Str(s.description).text() + "\n";
   o += "run/main_scene = " + Var::Str(s.mainScene).text() + "\n\n[display]\nwindow/width = " + std::to_string(s.width) + "\nwindow/height = " + std::to_string(s.height) +
-       "\nwindow/fullscreen = " + (s.fullscreen ? "true" : "false") + "\nwindow/vsync = " + (s.vsync ? "true" : "false") + "\n\n[physics]\ngravity = " + Var::Float(s.gravity).text() +
+       "\nwindow/fullscreen = " + (s.fullscreen ? "true" : "false") + "\n; частота кадров: 0 — без ограничения, -1 — вертикальная синхронизация, N — не больше N кадров в секунду\nwindow/frame_limit = " + std::to_string(s.frameLimit) +
+       "\n\n[physics]\ngravity = " + Var::Float(s.gravity).text() + "\ninterpolation = " + (s.physInterp ? "true" : "false") +
        "\n\n[rendering]\nclear_color = " + Var::Color(s.clearColor).text() + "\nrender_scale = " + Var::Float(s.renderScale).text() + "\nquality = " + std::to_string(s.quality) +
        (s.dynamicRes ? "\ndynamic_resolution = true\ntarget_fps = " + std::to_string(s.targetFps) + "\nmin_render_scale = " + Var::Float(s.minScale).text() : std::string()) + "\n\n[input]\n";
   for (auto& a : s.actions) { o += a.first + " = ["; for (size_t i = 0; i < a.second.size(); i++) o += (i ? ", " : "") + Var::Str(a.second[i]).text(); o += "]\n"; }
@@ -284,13 +287,14 @@ void Runtime::update(const FrameIn& f) {
       for (auto& e : events) each(ids, [&](Node* n) { lapi::callInput(this, n, e); }); }
     physAcc += dt; int steps = 0; const float h = 1 / 60.f; double tS = 0, tP = 0;
     while (physAcc >= h && steps < 6) {
-      physAcc -= h; steps++; world.sync(scene.get()); stepDt = h; inPhysics = true;
+      physAcc -= h; steps++; if (cfg.physInterp) interpBefore(); world.sync(scene.get()); stepDt = h; inPhysics = true;
       auto t0 = std::chrono::steady_clock::now();
       auto ids = snapshot(); each(ids, [&](Node* n) { if (!noPhysics.count(n->id)) lapi::callDt(this, n, "_physics_process", h); });
       auto t1 = std::chrono::steady_clock::now();
       inPhysics = false; memset(physJustP, 0, sizeof physJustP); memset(physJustR, 0, sizeof physJustR);
       world.sync(scene.get()); world.step(h); physFrames++;
       scene->walk([&](Node* q) { if (q->type == "RayCast3D" && !q->freed) updateRay(q); });
+      if (cfg.physInterp) interpAfter();
       auto t2 = std::chrono::steady_clock::now();
       tS += std::chrono::duration<double, std::milli>(t1 - t0).count(); tP += std::chrono::duration<double, std::milli>(t2 - t1).count();
     }
@@ -317,33 +321,67 @@ void Runtime::update(const FrameIn& f) {
       waiting.clear(); timers.clear(); world.clear(); scene = std::move(ns); scenePath = p; registerNode(scene.get()); enterTree(scene.get()); }
   }
 }
-// динамическое разрешение: время кадра видеокарты держится в бюджете целевого FPS (с запасом 8%), масштаб меняется шагами по 5%.
-// Время примерно пропорционально числу пикселей (масштаб²): цель — масштаб·√(бюджет/время). Вверх — только если целый шаг
-// укладывается в бюджет (иначе масштаб качался бы туда-обратно); после смены первые кадры пропускаются — замеры отстают на FRAMES кадров
-static float dynamicScale(Runtime& R) {
-  const Settings& c = R.cfg; float hi = c.renderScale, lo = std::min(c.minScale, hi);
-  if (!c.dynamicRes) { R.dynScale = hi; R.dynGpu = 0; R.dynTick = 0; return hi; }
-  if (R.dynScale <= 0 || R.dynScale > hi) R.dynScale = hi;
-  if (R.dynScale < lo) R.dynScale = lo;
-  float g = gpu::gpuMs(); R.dynTick++;
-  if (R.dynTick > 4 && g > 0) R.dynGpu = R.dynGpu > 0 ? R.dynGpu * .8f + g * .2f : g;
-  if (R.dynTick < 20 || R.dynGpu <= 0) return R.dynScale;
-  float budget = 1000.f / std::max(c.targetFps, 20) * .92f, k = budget / R.dynGpu;
-  float tgt = R.dynScale * std::sqrt(clampf(k, .3f, 2.f)), ns = R.dynScale;
-  if (k < .97f) ns = std::min(std::floor(tgt * 20.f + 1e-3f) / 20.f, R.dynScale - .05f);
-  else if (k > 1.04f) ns = std::max(std::floor(tgt * 20.f + 1e-3f) / 20.f, R.dynScale);
-  ns = clampf(ns, lo, hi);
-  if (std::fabs(ns - R.dynScale) > 1e-3f) { R.dynScale = ns; R.dynGpu = 0; R.dynTick = 0; } else R.dynTick = 5;
-  return R.dynScale;
+// ---------------- сглаживание физики ----------------
+// Физика — 60 шагов в секунду, а кадров может быть сколько угодно (без ограничения — сотни). Без сглаживания тела, персонаж и камера
+// стояли бы на месте несколько кадров подряд и прыгали на следующем шаге. Поэтому рисуется промежуточное положение между двумя
+// последними шагами (как physics interpolation в Godot и Unity): отставание — не больше шага (16,7 мс), зато движение плавное
+void Runtime::interpBefore() {
+  interpPre.clear(); interpSkip.clear(); interpTick = true; if (!scene) return;
+  scene->walk([&](Node* q) { if (!q->freed && q->spatial()) interpPre.push_back({q->id, q->tver, q->local()}); });
+}
+void Runtime::interpAfter() {
+  for (auto& p : interpPre) {
+    auto it = nodes.find(p.id); if (it == nodes.end() || it->second->freed) { interp.erase(p.id); continue; }
+    Node* q = it->second;
+    if (interpSkip.count(p.id)) { interp.erase(p.id); continue; }                                            // телепорт: reset_physics_interpolation()
+    if (q->tver != p.tver) { Interp& I = interp[p.id]; I.tver = q->tver; I.a = p.local; I.b = q->local(); }   // сдвинут этим шагом
+    else interp.erase(p.id);                                                                                 // стоит — рисуется как есть
+  }
+  interpPre.clear(); interpSkip.clear(); interpTick = false;
+}
+// промежуточная матрица: положение и масштаб — по прямой, поворот — по дуге. Скачок больше 5 м или поворот больше 90° — телепорт
+static bool lerpTRS(const mat4& a, const mat4& b, float t, mat4& out) {
+  vec3 pa = a.pos(), pb = b.pos(); if (length(pb - pa) > 5.f) return false;
+  vec3 sa{length(a.col(0)), length(a.col(1)), length(a.col(2))}, sb{length(b.col(0)), length(b.col(1)), length(b.col(2))};
+  auto det3 = [](const mat4& m) { return dot(m.col(0), cross(m.col(1), m.col(2))); };
+  if (sa.x < 1e-6f || sa.y < 1e-6f || sa.z < 1e-6f || sb.x < 1e-6f || sb.y < 1e-6f || sb.z < 1e-6f || det3(a) < 0 || det3(b) < 0) {   // вырожденный или зеркальный: поэлементно
+    for (int i = 0; i < 16; i++) out.m[i] = a.m[i] + (b.m[i] - a.m[i]) * t; return true; }
+  quat qa = quatFromMat(a), qb = quatFromMat(b);
+  float d = std::fabs(qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w); if (d < .7071f) return false;   // больше 90°
+  out = fromQuat(slerp(qa, qb, t)); vec3 sc = sa + (sb - sa) * t;
+  for (int k = 0; k < 3; k++) for (int i = 0; i < 3; i++) out.m[k * 4 + i] *= sc[k];
+  vec3 p = pa + (pb - pa) * t; out.m[12] = p.x; out.m[13] = p.y; out.m[14] = p.z; out.m[15] = 1;
+  return true;
+}
+void Runtime::interpFrame() {
+  interpL.clear();
+  if (!cfg.physInterp || interp.empty()) return;
+  float a = clampf(physAcc * 60.f, 0.f, 1.f);   // доля пути до следующего шага физики (шаг — 1/60 с)
+  for (auto it = interp.begin(); it != interp.end();) {
+    auto nit = nodes.find(it->first);
+    if (nit == nodes.end() || nit->second->freed || nit->second->tver != it->second.tver) { it = interp.erase(it); continue; }   // удалён или сдвинут после шага
+    mat4 L; if (lerpTRS(it->second.a, it->second.b, a, L)) interpL[nit->second] = L;
+    ++it;
+  }
+}
+
+// динамическое разрешение: общий регулятор рендера (тот же, что у «Авто» во вьюпорте). Верх — масштаб рендера проекта
+// (до 200%: запас видеокарты уходит на чёткость), низ — min_render_scale
+static float dynamicScale(Runtime& R, rnd::View* v) {
+  const Settings& c = R.cfg; float hi = std::min(c.renderScale, rnd::maxScale(v));
+  if (!c.dynamicRes) { R.dyn = rnd::AutoScale(); return c.renderScale; }
+  return rnd::autoScale(R.dyn, c.minScale, hi, c.targetFps);
 }
 void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
-  rnd::setScale(v, dynamicScale(*this)); rnd::setQuality(v, cfg.quality);
+  rnd::setScale(v, dynamicScale(*this, v)); rnd::setQuality(v, cfg.quality);
   auto r0 = std::chrono::steady_clock::now();
-  world::collect(scene.get(), frame, nullptr);
+  interpFrame(); frame.interp = interpL.empty() ? nullptr : &interpL;
+  world::collect(scene.get(), frame, nullptr); frame.interp = nullptr;
   if (!frame.hasEnv) { frame.env.bg = 2; vec4 cc = cfg.clearColor; frame.env.clear = {std::pow(cc.x, 2.2f), std::pow(cc.y, 2.2f), std::pow(cc.z, 2.2f)}; frame.env.tonemap = 0; }
   int w, h; rnd::viewSize(v, w, h); cam = rnd::Camera();
-  if (Node* cn = frame.camera) {
-    mat4 G = cn->global(); for (int k = 0; k < 3; k++) { vec3 a = G.col(k); float l = length(a); if (l > 1e-6f) for (int i = 0; i < 3; i++) G.m[k * 4 + i] /= l; }
+  if (frame.camera) {
+    Node* cn = frame.camera; mat4 G = frame.cameraG;   // как нарисована: со сглаживанием физики (камера на персонаже не дёргается)
+    for (int k = 0; k < 3; k++) { vec3 a = G.col(k); float l = length(a); if (l > 1e-6f) for (int i = 0; i < 3; i++) G.m[k * 4 + i] /= l; }
     cam.view = inverse(G); cam.pos = G.pos(); cam.fov = cn->f("fov"); cam.znear = cn->f("near"); cam.zfar = cn->f("far"); cam.ortho = cn->i("projection") == 1; cam.size = cn->f("size");
   } else { cam.pos = {0, 2, 6}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0}); }
   view = cam.view; proj = rnd::projection(cam, (float)w / std::max(h, 1));

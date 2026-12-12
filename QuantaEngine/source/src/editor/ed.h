@@ -58,7 +58,10 @@ struct State {
   bool winSettings = false, winExport = false, winAbout = false, winDocs = false, winEditorSettings = false, winQuickOpen = false;
   std::string docsFocus;
   // вьюпорт
-  bool previewSun = true, previewEnv = true, showGrid = true, showGizmos = true, showStats = false, realtime = true; int debugMode = 0; int viewQuality = 2; float viewScale = 1;   // масштаб рендера вьюпорта
+  bool previewSun = true, previewEnv = true, showGrid = true, showGizmos = true, showStats = false, realtime = true; int debugMode = 0;
+  int viewQuality = -1;   // качество вьюпорта (−1 — ещё не выбрано: «Ультра (RT)», без лучей — «Ультра»); запоминается в editor_settings.cfg
+  float viewScale = -1;   // масштаб рендера вьюпорта (до 2 — суперсэмплинг; 0 — «Авто»: запас видеокарты — на чёткость; −1 — ещё не выбран); запоминается
+  bool vsync = false, bgEconomy = false;   // настройки редактора: вертикальная синхронизация, экономия в фоне (обе выключены — без ограничений)
   int tool = 1; bool localSpace = false, snap = false; float snapT = 1, snapR = 15, snapS = .1f; bool camPreview = false;
   float flySpeed = 4; world::Preview pv;
   // оболочка: панели и инструменты

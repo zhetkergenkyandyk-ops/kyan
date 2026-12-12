@@ -20,6 +20,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <thread>
+#include "../core/jobs.h"
 #include <unordered_map>
 
 
@@ -347,7 +348,8 @@ struct Grid {   // равномерная сетка ячеек со списк�
   }
 };
 template <class Fn> void parallel(size_t n, int threads, Fn&& fn) {
-  int nt = threads > 0 ? threads : (int)std::max(1u, std::thread::hardware_concurrency()); nt = (int)std::max<size_t>(1, std::min<size_t>(nt, (n + 255) / 256));
+  if (threads <= 0) { jobs::parallelFor(n, 256, fn); return; }   // по умолчанию — пул (все ядра); заданное число потоков — как раньше
+  int nt = threads; nt = (int)std::max<size_t>(1, std::min<size_t>(nt, (n + 255) / 256));
   std::atomic<size_t> next{0}; const size_t chunk = 256;
   auto work = [&]() { for (;;) { size_t b = next.fetch_add(chunk); if (b >= n) break; fn(b, std::min(n, b + chunk)); } };
   std::vector<std::thread> th; for (int i = 1; i < nt; i++) th.emplace_back(work); work(); for (auto& t : th) t.join();

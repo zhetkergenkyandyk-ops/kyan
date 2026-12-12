@@ -2,6 +2,19 @@
 #include "../gfx/vk.h"
 #include <GLFW/glfw3.h>
 #include "../core/util.h"
+#include <algorithm>
+#include <chrono>
+#include <thread>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <mmsystem.h>
+#endif
 
 namespace app {
 Input in;
@@ -43,7 +56,8 @@ void poll(double wait) {
   for (int i = 0; i < 16; i++) in.prevPb[i] = in.pb[i];
   in.wheel = 0; in.ntyped = 0;
   for (bool& h : in.hit) h = false; for (bool& h : in.mhit) h = false;
-  if (wait > 0) glfwWaitEventsTimeout(wait); else glfwPollEvents();
+  if (wait > 0) { double t0 = glfwGetTime(); glfwWaitEventsTimeout(wait); gpu::addWaitMs((glfwGetTime() - t0) * 1000); }   // ожидание ввода — не работа процессора
+  else glfwPollEvents();
   double x, y; glfwGetCursorPos(win, &x, &y); in.dx = x - in.mx; in.dy = y - in.my; in.mx = x; in.my = y;
   in.pad = false;
   for (int j = GLFW_JOYSTICK_1; j <= GLFW_JOYSTICK_4; j++) {
@@ -60,6 +74,21 @@ void poll(double wait) {
 bool shouldClose() { return glfwWindowShouldClose(win); }
 bool minimized() { int w = 0, h = 0; glfwGetFramebufferSize(win, &w, &h); return w == 0 || h == 0 || glfwGetWindowAttrib(win, GLFW_ICONIFIED); }
 void waitEvents(double s) { glfwWaitEventsTimeout(s); }
+// ограничитель: кадры не чаще fps в секунду. Сон — почти до срока, остаток — короткими уступками потока (точность ~0,1 мс).
+// На Windows шаг системного таймера по умолчанию 15,6 мс — для ограничителя он переводится в 1 мс
+void pace(int fps) {
+  static double last = 0;
+  if (fps <= 0) { last = 0; return; }
+#ifdef _WIN32
+  static bool period = false; if (!period) { timeBeginPeriod(1); period = true; }
+#endif
+  double per = 1.0 / fps, now = glfwGetTime(), target = last + per;
+  if (last <= 0 || target < now - per) target = now;   // первый кадр или отстали больше чем на кадр — отсчёт заново
+  double t0 = now;
+  for (;;) { double left = target - glfwGetTime(); if (left <= 0) break;
+    if (left > .0025) std::this_thread::sleep_for(std::chrono::microseconds((long long)((left - .002) * 1e6))); else std::this_thread::yield(); }
+  last = std::max(target, t0); gpu::addWaitMs((glfwGetTime() - t0) * 1000);
+}
 bool focused() { return win && glfwGetWindowAttrib(win, GLFW_FOCUSED); }
 double lastInput() { return s_lastInput; }
 bool anyDown() { for (bool k : in.key) if (k) return true; for (bool b : in.mb) if (b) return true; return false; }

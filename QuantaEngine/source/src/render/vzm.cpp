@@ -17,6 +17,7 @@
 #include <new>
 #include <stdexcept>
 #include <thread>
+#include "../core/jobs.h"
 
 namespace vzm {
 namespace {
@@ -751,14 +752,11 @@ std::vector<uint8_t> decodeGlb(const Files& F, bool png) {
     jobs.push_back(std::move(jb));
   }
   if (png) {   // экспорт: свои форматы и WebP → PNG (параллельно)
-    std::atomic<size_t> next{0}; auto work = [&]() {
-      for (;;) { size_t i = next++; if (i >= jobs.size()) break; ImgJob& jb = jobs[i];
+    ::jobs::each(jobs.size(), 1, [&](size_t i) { ImgJob& jb = jobs[i];   // по всем ядрам, по картинке на задачу
         try {
           if (jb.decode) { jb.b = toPng(decodeOwn(jb.b.data(), jb.b.size())); jb.mime = "image/png"; }
           else if (jb.mime == "image/webp") { int w, h; uint8_t* px = webpDecode(jb.b.data(), jb.b.size(), &w, &h); if (px) { Img im; im.w = w; im.h = h; im.d.assign(px, px + (size_t)w * h * 4); free(px); jb.b = toPng(im); jb.mime = "image/png"; } }
-        } catch (const std::exception& ex) { jb.err = ex.what(); } } };
-    unsigned nt = std::max(1u, std::min<unsigned>(8, std::thread::hardware_concurrency())); nt = (unsigned)std::min<size_t>(nt, jobs.size());
-    std::vector<std::thread> th; for (unsigned k = 1; k < nt; k++) th.emplace_back(work); work(); for (auto& t : th) t.join();
+        } catch (const std::exception& ex) { jb.err = ex.what(); } });
     for (auto& jb : jobs) if (!jb.err.empty()) fail("картинка: " + jb.err);
   }
   for (auto& jb : jobs) { jb.I->set("bufferView", Json::number(out.push(jb.b.data(), jb.b.size()))); jb.I->set("mimeType", Json::string(jb.mime)); jb.I->erase("uri"); }

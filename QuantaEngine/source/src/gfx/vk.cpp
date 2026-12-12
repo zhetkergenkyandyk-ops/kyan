@@ -22,6 +22,11 @@ VkInstance inst = VK_NULL_HANDLE; VkPhysicalDevice phys = VK_NULL_HANDLE; VkDevi
 VkPhysicalDeviceProperties props{}; bool rtSupported = false, fragStores = false, multiDraw = false, indepBlend = false; std::string deviceName;
 VkSampler samplers[S_COUNT]{}; VkPipelineLayout layout = VK_NULL_HANDLE;
 static VkSurfaceKHR s_surf = VK_NULL_HANDLE; static GLFWwindow* s_win = nullptr; static bool s_vsync = true;
+static VkPresentModeKHR s_mode = VK_PRESENT_MODE_FIFO_KHR; static int s_modeLogged = -1;
+// время процессора: ожидание за кадр (захват картинки, забор кадра в полёте, показ, ввод, ограничитель) и длина кадра
+using Clk = std::chrono::steady_clock;
+static double s_waitAcc = 0; static float s_waitLast = 0, s_frameLast = 0; static Clk::time_point s_lastEnd; static bool s_haveEnd = false;
+static inline double msSince(Clk::time_point t) { return std::chrono::duration<double, std::milli>(Clk::now() - t).count(); }
 static VkSwapchainKHR s_sc = VK_NULL_HANDLE; static std::vector<VkImage> s_scImg; static VkFormat s_scFmt; static VkExtent2D s_scExt; static bool s_scDirty = false;
 static VkDescriptorSetLayout s_set0L = VK_NULL_HANDLE, s_set1L = VK_NULL_HANDLE; static VkDescriptorPool s_pool = VK_NULL_HANDLE;
 static VkPhysicalDeviceMemoryProperties s_mem{};
@@ -294,8 +299,11 @@ static void createSwapchain() {
   uint32_t n = 0; vkGetPhysicalDeviceSurfaceFormatsKHR(phys, s_surf, &n, nullptr); std::vector<VkSurfaceFormatKHR> fmts(n); vkGetPhysicalDeviceSurfaceFormatsKHR(phys, s_surf, &n, fmts.data());
   VkSurfaceFormatKHR f = fmts[0]; for (auto& x : fmts) if (x.format == VK_FORMAT_B8G8R8A8_UNORM || x.format == VK_FORMAT_R8G8B8A8_UNORM) { f = x; break; }
   uint32_t pm = 0; vkGetPhysicalDeviceSurfacePresentModesKHR(phys, s_surf, &pm, nullptr); std::vector<VkPresentModeKHR> modes(pm); vkGetPhysicalDeviceSurfacePresentModesKHR(phys, s_surf, &pm, modes.data());
+  // без синхронизации: MAILBOX — кадры без ограничения и без разрывов (показывается последний готовый), иначе IMMEDIATE
   VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
   if (!s_vsync) for (auto m : modes) { if (m == VK_PRESENT_MODE_MAILBOX_KHR) { mode = m; break; } if (m == VK_PRESENT_MODE_IMMEDIATE_KHR) mode = m; }
+  s_mode = mode;
+  if (s_modeLogged != (int)mode) { s_modeLogged = (int)mode; logf("Vulkan: показ кадров — %s", presentName()); }
   VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR}; ci.surface = s_surf; ci.minImageCount = std::max(caps.minImageCount, 3u); if (caps.maxImageCount) ci.minImageCount = std::min(ci.minImageCount, caps.maxImageCount);
   ci.imageFormat = f.format; ci.imageColorSpace = f.colorSpace; ci.imageExtent = ext; ci.imageArrayLayers = 1; ci.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
   ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE; ci.preTransform = caps.currentTransform; ci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR; ci.presentMode = mode; ci.clipped = VK_TRUE; ci.oldSwapchain = s_sc;
@@ -308,6 +316,15 @@ static void createSwapchain() {
   s_scDirty = false;
 }
 void setVsync(bool on) { if (on != s_vsync) { s_vsync = on; s_scDirty = true; } }
+bool vsyncOn() { return s_vsync; }
+const char* presentName() {
+  switch (s_mode) { case VK_PRESENT_MODE_MAILBOX_KHR: return "без ограничения (MAILBOX, без разрывов)"; case VK_PRESENT_MODE_IMMEDIATE_KHR: return "без ограничения (IMMEDIATE)";
+    case VK_PRESENT_MODE_FIFO_RELAXED_KHR: return "вертикальная синхронизация (FIFO_RELAXED)"; default: return s_vsync ? "вертикальная синхронизация (FIFO)" : "вертикальная синхронизация (FIFO): других режимов нет"; }
+}
+void addWaitMs(double ms) { if (ms > 0) s_waitAcc += ms; }
+float frameMs() { return s_frameLast; }
+float waitMs() { return s_waitLast; }
+float cpuMs() { return std::max(s_frameLast - s_waitLast, 0.f); }
 bool resized(int& w, int& h) { w = (int)s_scExt.width; h = (int)s_scExt.height; return true; }
 
 // ---------- инициализация ----------
@@ -521,7 +538,9 @@ void shutdown() { if (!dev) return; vkDeviceWaitIdle(dev); reapDead(true); }
 VkCommandBuffer beginFrame() {
   Frame& F = s_f[s_cur];
   if (s_scDirty) { vkDeviceWaitIdle(dev); createSwapchain(); }
+  Clk::time_point tw = Clk::now();
   VkResult r = vkAcquireNextImageKHR(dev, s_sc, UINT64_MAX, F.acq, VK_NULL_HANDLE, &s_img);
+  s_waitAcc += msSince(tw);
   if (r == VK_ERROR_OUT_OF_DATE_KHR) { vkDeviceWaitIdle(dev); createSwapchain(); vkAcquireNextImageKHR(dev, s_sc, UINT64_MAX, F.acq, VK_NULL_HANDLE, &s_img); }
   else if (r == VK_SUBOPTIMAL_KHR) s_scDirty = true;
   VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -533,7 +552,9 @@ VkCommandBuffer beginFrame() {
 }
 static void prepareSlot() {
   Frame& F = s_f[s_cur];
+  Clk::time_point tw = Clk::now();
   vkWaitForFences(dev, 1, &F.fence, VK_TRUE, UINT64_MAX);
+  s_waitAcc += msSince(tw);
   for (auto& b : F.scratchOld) destroy(b); F.scratchOld.clear();   // кадр в этом слоте завершён — прежние буферы больше не нужны
   if (s_tsOk && s_nMarks[s_cur] > 1) {
     int n = s_nMarks[s_cur]; uint64_t ts[MAXMARKS];
@@ -568,10 +589,15 @@ void endFrame(Image& fin) {
   si.signalSemaphoreInfoCount = 1; si.pSignalSemaphoreInfos = &sig;
   vkResetFences(dev, 1, &F.fence); vkQueueSubmit2(queue, 1, &si, F.fence);
   VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR}; pi.waitSemaphoreCount = 1; pi.pWaitSemaphores = &s_done[s_img]; pi.swapchainCount = 1; pi.pSwapchains = &s_sc; pi.pImageIndices = &s_img;
+  Clk::time_point tw = Clk::now();
   VkResult r = vkQueuePresentKHR(queue, &pi); if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) s_scDirty = true;
+  s_waitAcc += msSince(tw);
   int fw, fh; glfwGetFramebufferSize(s_win, &fw, &fh); if ((uint32_t)fw != s_scExt.width || (uint32_t)fh != s_scExt.height) s_scDirty = true;
   reapDead(false);
   s_cur = (s_cur + 1) % FRAMES; prepareSlot();
+  Clk::time_point t = Clk::now();
+  if (s_haveEnd) { s_frameLast = (float)std::chrono::duration<double, std::milli>(t - s_lastEnd).count(); s_waitLast = (float)std::min<double>(s_waitAcc, s_frameLast); }
+  s_waitAcc = 0; s_lastEnd = t; s_haveEnd = true;
 }
 
 // ---------- конвейеры ----------

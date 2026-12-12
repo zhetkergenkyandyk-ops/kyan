@@ -6,9 +6,10 @@
 // Проверка без окна: --shot файл.png --frames N [--ws 0..3] [--play] [--select путь] [--script res://x.lua] [--demo папка]
 // Замер физики (без окна): --bench-physics N [--bench-steps 360]
 // Замер частиц: --bench … --bench-particles N [--bench-particles-cpu] (облако из N частиц на видеокарте или на процессоре)
-// Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..4] [--bench-no-occlusion] [--shot файл.png]
+// Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..5] [--bench-no-occlusion] [--shot файл.png]
 // Стартовая сцена в редакторе (для снимков): --starter 0..5, открыть сцену проекта: --open res://x.tscn
-// Качество вьюпорта редактора и замера: --quality 0..4 (4 — «Ультра (RT)»: тени, отражения и непрямой свет лучами)
+// Качество вьюпорта редактора и замера: --quality 0..5 (4 — «Ультра (RT)»: тени, отражения и непрямой свет лучами; 5 — «Кино»)
+// Вьюпорт: --stats (статистика кадра: ЦП, GPU, что ограничивает кадр), --view-scale 0.5..2 (масштаб рендера; 0 — «Авто»)
 // Консольные команды (.vzm, .nsub): см. cli.h — --vzm2glb, --vzm-list, --vzm-extract, --nsub-build, --nsub2glb, --nsub-check
 #include "core/util.h"
 #include "platform/app.h"
@@ -65,17 +66,21 @@ static void splash(gpu::Image& uiImg, const char* status, float progress) {
     gpu::endFrame(uiImg);
   }
 }
-static float readUiScale() {
-  std::string cfg; if (fs::readText(fs::join(fs::configDir(), "editor_settings.cfg"), cfg)) { size_t p = cfg.find("ui_scale = "); if (p != std::string::npos) { float s = (float)atof(cfg.c_str() + p + 11); if (s >= .5f && s <= 3) return s; } }
-  return 0;
+// настройка редактора из editor_settings.cfg (до создания окна и Vulkan): пусто — нет такой
+static std::string readEdPref(const char* key) {
+  std::string cfg, k = std::string(key) + " = "; if (!fs::readText(fs::join(fs::configDir(), "editor_settings.cfg"), cfg)) return "";
+  size_t p = cfg.find(k); while (p != std::string::npos && p > 0 && cfg[p - 1] != '\n') p = cfg.find(k, p + 1);
+  if (p == std::string::npos) return ""; size_t e = cfg.find('\n', p); std::string v = cfg.substr(p + k.size(), e == std::string::npos ? std::string::npos : e - p - k.size());
+  while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back(); return v;
 }
+static float readUiScale() { std::string v = readEdPref("ui_scale"); float s = v.empty() ? 0.f : (float)atof(v.c_str()); return s >= .5f && s <= 3 ? s : 0.f; }
 
 // ---------------- игра (экспорт или --run) ----------------
 static int runGame(const std::string& dir, const std::string& shot, int frames, bool hidden) {
   project::dir = dir; game::Settings cfg; game::loadSettings(dir, cfg);
   if (!app::create(cfg.width, cfg.height, cfg.fullscreen && shot.empty(), hidden, cfg.name.c_str())) return 1;
   setWindowIcon();
-  if (!gpu::init(app::win, cfg.vsync)) return 2;
+  if (!gpu::init(app::win, cfg.frameLimit == -1)) return 2;
   rnd::init(); classdb::init();
   if (!ui::init(app::win, 1.f, "")) return 3;
   game::hud::font = ui::fontHud;
@@ -102,6 +107,7 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
     } else { dl->AddRectFilled({0, 0}, sz, IM_COL32(20, 22, 28, 255)); dl->AddText({40, 40}, IM_COL32(255, 140, 140, 255), fatal.c_str()); }
     ui::render(c, uiImg, {0, 0, 0, 1});
     gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
+    if (!hidden && cfg.frameLimit > 0) app::pace(cfg.frameLimit);   // «Не больше N кадров» из настроек проекта
     if (passEnv && !shot.empty() && f >= frames / 2) {   // QUANTA_PASSES=1: время проходов GPU (вторая половина кадров)
       for (auto& m : gpu::gpuMarks()) { bool found = false; for (auto& p : passes) if (p.first == m.first) { p.second += m.second; found = true; break; } if (!found) passes.push_back({m.first, m.second}); }
       passCnt++; gpuSum += gpu::gpuMs();
@@ -253,7 +259,8 @@ int main(int argc, char** argv) {
     else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
     else if (a == "--bench-scale") benchScale = (float)atof(next().c_str()); else if (a == "--bench-fx") benchFx = true; else if (a == "--bench-city") s_benchCity = true; else if (a == "--bench-quality") s_benchQ = atoi(next().c_str()); else if (a == "--bench-no-occlusion") rnd::setOcclusion(false);
     else if (a == "--bench-size") { std::string v = next(); sscanf(v.c_str(), "%dx%d", &benchW, &benchH); }
-    else if (a == "--quality") { int q = std::min(std::max(atoi(next().c_str()), 0), 4); ed::S.viewQuality = q; s_benchQ = q; }
+    else if (a == "--quality") { int q = std::min(std::max(atoi(next().c_str()), 0), 5); ed::S.viewQuality = q; s_benchQ = q; }
+    else if (a == "--stats") ed::S.showStats = true; else if (a == "--view-scale") ed::S.viewScale = (float)atof(next().c_str());
     else if (a == "--bench-particles") s_benchParts = atoi(next().c_str()); else if (a == "--bench-particles-cpu") s_benchPartsCPU = true;
     else if (a == "--bench-physics") benchPhys = atoi(next().c_str()); else if (a == "--bench-steps") benchSteps = atoi(next().c_str());
     else if (fs::exists(fs::join(a, "project.quanta"))) path = a;
@@ -271,7 +278,8 @@ int main(int argc, char** argv) {
   if (!app::create(1600, 900, false, hidden, "Quanta Engine")) return 1;
   setWindowIcon();
   if (!hidden) glfwMaximizeWindow(app::win);
-  if (!gpu::init(app::win, true)) return 2;
+  // редактор: по умолчанию без вертикальной синхронизации — кадров столько, сколько тянет видеокарта (Настройки редактора → Производительность)
+  if (!gpu::init(app::win, readEdPref("vsync") == "true")) return 2;
   if (scale <= 0) scale = readUiScale();
   if (scale <= 0) { float sx = 1, sy = 1; glfwGetWindowContentScale(app::win, &sx, &sy); scale = std::max(1.f, std::round(sx * 4) / 4); }
   std::string ini = hidden ? "" : fs::join(fs::configDir(), "editor_layout.ini"); fs::mkdirs(fs::configDir());

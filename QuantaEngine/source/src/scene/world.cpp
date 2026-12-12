@@ -6,6 +6,7 @@
 #include "../gfx/res.h"
 #include "../render/model.h"
 #include "../core/bvh.h"
+#include "../core/jobs.h"
 #include <map>
 #include <cstdio>
 #include <stb_image.h>
@@ -275,11 +276,14 @@ rnd::Env envFrom(const Node* w) {
   return e;
 }
 
+static mat4 s_firstCamG;   // матрица первой камеры обхода (если ни одна не текущая)
 static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
   if (n->freed) return;
   RC& rc = rcOf(n);
   bool sp = rc.spatial; if (!rc.visible) return;
-  mat4 G = sp ? (parentSpatial ? parentG * rc.local : rc.local) : parentG;
+  const mat4* L = &rc.local;   // сглаживание физики: между шагами физики узел рисуется в промежуточном положении (дети — вместе с ним)
+  if (F.interp && sp) { auto it = F.interp->find(n); if (it != F.interp->end()) L = &it->second; }
+  mat4 G = sp ? (parentSpatial ? parentG * *L : *L) : parentG;
   switch (rc.kind) {
     case RC::MESH: case RC::MODEL: {
       mat4 prev = n->hasPrev ? n->prevGlobal : G;
@@ -360,26 +364,38 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
       A.prevM = M; n->prevGlobal = G; n->hasPrev = true; } break;
     case RC::GRASS: {   // плитки поля: одна сетка на много мест (инстансинг), вдали — прореживание в рендере
       mat4 prev = n->hasPrev ? n->prevGlobal : G; float e = rc.mat.wind * 1.3f + .05f;
-      for (size_t i = 0; i < rc.vInst.size(); i++) { GpuMesh* g = rc.vm[rc.vVar[i] & 3]; if (!g || !g->count) continue;
-        rnd::Draw d; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G * rc.vInst[i]; d.prevM = prev * rc.vInst[i]; d.mat = rc.mat;
+      auto make = [&](size_t i, GpuMesh* g, rnd::Draw& d) {
+        d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G * rc.vInst[i]; d.prevM = prev * rc.vInst[i]; d.mat = rc.mat;
         d.castShadow = rc.castShadow; AABB lb = g->box; lb.lo = lb.lo - vec3(e, 0, e); lb.hi = lb.hi + vec3(e, 0, e); d.box = xformBox(lb, d.M);
-        d.thinFar = rc.thinFar; d.thinUnit = veg::BLADE_IDX; F.draws.push_back(d); F.drawNodes.push_back(n); }
+        d.thinFar = rc.thinFar; d.thinUnit = veg::BLADE_IDX; };
+      bool allOk = rc.vm.size() >= 4; for (int v = 0; v < 4 && allOk; v++) allOk = rc.vm[v] && rc.vm[v]->count;
+      if (allOk && rc.vInst.size() > 2048) {   // большое поле: рисунки — по всем ядрам (место каждого известно заранее)
+        size_t base = F.draws.size(), cnt = rc.vInst.size(); F.draws.resize(base + cnt); F.drawNodes.resize(base + cnt, n);
+        jobs::each(cnt, 512, [&](size_t i) { make(i, rc.vm[rc.vVar[i] & 3], F.draws[base + i]); });
+      } else for (size_t i = 0; i < rc.vInst.size(); i++) { GpuMesh* g = rc.vm[rc.vVar[i] & 3]; if (!g || !g->count) continue;
+        rnd::Draw d; make(i, g, d); F.draws.push_back(d); F.drawNodes.push_back(n); }
       n->prevGlobal = G; n->hasPrev = true; break; }
     case RC::TREE: {    // деревья: древесина и листва, у каждой — два упрощённых варианта для дали
       mat4 prev = n->hasPrev ? n->prevGlobal : G; int nv = std::max((int)rc.vm.size() / 6, 1); float e = rc.mat.wind * 1.2f;
-      for (size_t i = 0; i < rc.vInst.size(); i++) { int v = rc.vVar[i] % nv; mat4 M = G * rc.vInst[i], PM = prev * rc.vInst[i];
+      auto make = [&](size_t i, int v, int part, GpuMesh* g, rnd::Draw& d) {
+        mat4 M = G * rc.vInst[i]; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = M; d.prevM = prev * rc.vInst[i]; d.mat = part ? rc.mat2 : rc.mat;
+        d.castShadow = rc.castShadow; d.closed = part == 0; AABB lb = g->box; lb.lo = lb.lo - vec3(e, 0, e); lb.hi = lb.hi + vec3(e, e * .3f, e); d.box = xformBox(lb, M);
+        for (int l = 1; l <= 2; l++) { GpuMesh* gl = rc.vm[(size_t)(v * 3 + l) * 2 + part]; if (gl && gl->count) d.lod[d.nLod++] = {gl->buf.buf, 0, gl->iOff, gl->count}; } };
+      bool allOk = rc.vm.size() >= (size_t)nv * 6; for (int v = 0; v < nv && allOk; v++) for (int part = 0; part < 2; part++) { GpuMesh* g = rc.vm[(size_t)(v * 3) * 2 + part]; allOk = allOk && g && g->count; }
+      if (allOk && rc.vInst.size() > 1024) {   // большой лес: рисунки — по всем ядрам (у каждого дерева ровно два)
+        size_t base = F.draws.size(), cnt = rc.vInst.size(); F.draws.resize(base + cnt * 2); F.drawNodes.resize(base + cnt * 2, n);
+        jobs::each(cnt, 256, [&](size_t i) { int v = rc.vVar[i] % nv;
+          for (int part = 0; part < 2; part++) make(i, v, part, rc.vm[(size_t)(v * 3) * 2 + part], F.draws[base + i * 2 + part]); });
+      } else for (size_t i = 0; i < rc.vInst.size(); i++) { int v = rc.vVar[i] % nv;
         for (int part = 0; part < 2; part++) { GpuMesh* g = rc.vm[(size_t)(v * 3) * 2 + part]; if (!g || !g->count) continue;
-          rnd::Draw d; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = M; d.prevM = PM; d.mat = part ? rc.mat2 : rc.mat;
-          d.castShadow = rc.castShadow; d.closed = part == 0; AABB lb = g->box; lb.lo = lb.lo - vec3(e, 0, e); lb.hi = lb.hi + vec3(e, e * .3f, e); d.box = xformBox(lb, M);
-          for (int l = 1; l <= 2; l++) { GpuMesh* gl = rc.vm[(size_t)(v * 3 + l) * 2 + part]; if (gl && gl->count) d.lod[d.nLod++] = {gl->buf.buf, 0, gl->iOff, gl->count}; }
-          F.draws.push_back(d); F.drawNodes.push_back(n); } }
+          rnd::Draw d; make(i, v, part, g, d); F.draws.push_back(d); F.drawNodes.push_back(n); } }
       n->prevGlobal = G; n->hasPrev = true; break; }
     case RC::PARTICLES: particles::draws(n, G, F); break;
     case RC::GPARTICLES: particles::emitter(n, G, F); break;
     case RC::SUN: if (!F.hasSun) { F.hasSun = true; F.sun = rc.sun; F.sun.dir = normalize(G.col(2)); } break;
     case RC::LAMP: { rnd::Light L = rc.light; L.pos = G.pos(); L.dir = normalize(-G.col(2)); F.lights.push_back(L); break; }
     case RC::ENV: if (!F.hasEnv) { F.hasEnv = true; F.env = rc.env; } break;
-    case RC::CAMERA: if (!F.firstCamera) F.firstCamera = n; if (!F.camera && rc.current) F.camera = n; break;
+    case RC::CAMERA: if (!F.firstCamera) { F.firstCamera = n; s_firstCamG = G; } if (!F.camera && rc.current) { F.camera = n; F.cameraG = G; } break;
     default: break;
   }
   for (size_t i = 0; i < n->children.size(); i++) walk(n->children[i].get(), G, sp || parentSpatial, F);
@@ -391,7 +407,7 @@ void collect(Node* root, Frame& F, const Preview* pv) {
   if (!root) return;
   walk(root, mat4(), false, F);
   for (auto& bf : F.boneFix) if (bf.first < F.draws.size()) F.draws[bf.first].bones = F.bones.data() + bf.second;   // вектор костей больше не растёт
-  if (!F.camera) F.camera = F.firstCamera;
+  if (!F.camera && F.firstCamera) { F.camera = F.firstCamera; F.cameraG = s_firstCamG; }
   if (pv) {
     if (!F.hasSun && pv->sun) { F.sun.on = true; float alt = pv->sunAlt * PI / 180, az = pv->sunAz * PI / 180;   // солнце предпросмотра
       F.sun.dir = normalize(vec3(std::cos(alt) * std::sin(az), std::sin(alt), std::cos(alt) * std::cos(az))); F.sun.energy = pv->sunEnergy; F.sun.color = pv->sunColor; F.sun.shadows = pv->sunShadows; F.sun.maxDist = pv->shadowDist; }

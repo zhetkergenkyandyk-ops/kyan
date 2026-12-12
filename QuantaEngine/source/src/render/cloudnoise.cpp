@@ -1,6 +1,7 @@
 #include "cloudnoise.h"
 #include <cmath>
 #include <thread>
+#include "../core/jobs.h"
 #include <algorithm>
 static inline uint32_t h3(int x, int y, int z, uint32_t s) { uint32_t h = (uint32_t)x * 73856093u ^ (uint32_t)y * 19349663u ^ (uint32_t)z * 83492791u ^ s * 2654435761u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; return h; }
 static inline float hf(uint32_t h) { return (h & 0xFFFFFF) / 16777216.f; }
@@ -26,9 +27,8 @@ static float vnoise(float x, float y, float z, int F, uint32_t seed) {
 }
 void genCloudNoise(int N, std::vector<uint8_t>& out) {
   out.assign((size_t)N * N * N * 4, 0);
-  int nt = std::max(1u, std::min(16u, std::thread::hardware_concurrency())); std::vector<std::thread> th;
-  for (int t = 0; t < nt; t++) th.emplace_back([&, t] {
-    for (int z = t; z < N; z += nt) for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+  jobs::each((size_t)N, 1, [&](size_t zi) { int z = (int)zi;   // по слою на задачу, по всем ядрам
+    for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
       float u = (x + .5f) / N, v = (y + .5f) / N, w = (z + .5f) / N;
       float per = vnoise(u, v, w, 4, 1) * .5f + vnoise(u, v, w, 8, 2) * .25f + vnoise(u, v, w, 16, 3) * .125f + vnoise(u, v, w, 32, 4) * .0625f; per /= .9375f;
       float wf = worley(u, v, w, 4, 11) * .625f + worley(u, v, w, 8, 12) * .25f + worley(u, v, w, 16, 13) * .125f;
@@ -40,5 +40,4 @@ void genCloudNoise(int N, std::vector<uint8_t>& out) {
       uint8_t* o = &out[(((size_t)z * N + y) * N + x) * 4];
       o[0] = (uint8_t)(pw * 255 + .5f); o[1] = (uint8_t)(std::clamp(g, 0.f, 1.f) * 255 + .5f); o[2] = (uint8_t)(std::clamp(b, 0.f, 1.f) * 255 + .5f); o[3] = (uint8_t)(std::clamp(a, 0.f, 1.f) * 255 + .5f);
     } });
-  for (auto& t : th) t.join();
 }

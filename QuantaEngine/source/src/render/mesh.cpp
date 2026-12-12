@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstring>
 #include <thread>
+#include "../core/jobs.h"
 #include <unordered_map>
 
 namespace meshes {
@@ -168,17 +169,13 @@ MeshData rock(vec3 size, int detail, int seed, float rough) {
   vec3 pn[6]; float pd[6];
   for (int k = 0; k < 6; k++) { pn[k] = normalize(vec3(hash3(k, 1, seed, sd) * 2 - 1, hash3(k, 2, seed, sd) * 2 - 1.3f, hash3(k, 3, seed, sd) * 2 - 1)); pd[k] = .62f + .22f * hash3(k, 4, seed, sd); }
   std::vector<float> H(P.size());
-  unsigned nth = std::max(1u, std::min(8u, std::thread::hardware_concurrency())); std::vector<std::thread> th;
-  for (unsigned w = 0; w < nth; w++) th.emplace_back([&, w]() {
-    for (size_t i = w; i < P.size(); i += nth) {
+  jobs::each(P.size(), 512, [&](size_t i) {   // по всем ядрам
       vec3 p = P[i], o = p + off;
       float h = (fbm(o * 1.3f, 4, sd) - .5f) * .55f + (ridged(o * 3.1f, 5, sd) - .35f) * .22f * rough + (fbm(o * 11.f, 4, sd + 50) - .5f) * .05f * rough;
       vec3 q = p * (1 + h);
       for (int k = 0; k < 6; k++) { float s = dot(q, pn[k]) - pd[k]; if (s > 0) q = q - pn[k] * (s * .88f); }
       if (q.y < -.55f) q.y = -.55f + (q.y + .55f) * .25f;   // низ приплюснут: камень лежит, а не стоит на острие
-      P[i] = q; H[i] = h;
-    } });
-  for (auto& x : th) x.join();
+      P[i] = q; H[i] = h; });
   m.v.resize(P.size()); std::vector<vec3> nrm(P.size(), vec3(0, 0, 0));
   for (size_t k = 0; k + 2 < m.i.size(); k += 3) { uint32_t a = m.i[k], b = m.i[k + 1], c = m.i[k + 2]; vec3 n = cross(P[b] - P[a], P[c] - P[a]); nrm[a] += n; nrm[b] += n; nrm[c] += n; }
   float hmin = 1e9f, hmax = -1e9f; for (float h : H) { hmin = std::min(hmin, h); hmax = std::max(hmax, h); }

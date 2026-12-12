@@ -28,6 +28,7 @@ void poll(double wait = 0);   // wait > 0 — ждать ввода до wait с
 bool shouldClose();
 bool minimized();          // окно свёрнуто — не рисуем
 void waitEvents(double s);
+void pace(int fps);        // ограничитель кадров: в конце кадра — ждать до срока (fps <= 0 — без ограничения)
 bool focused();            // окно в фокусе
 double lastInput();        // время (app::time) последнего ввода: клавиши, мышь, колесо, размер, фокус
 bool anyDown();            // зажата клавиша или кнопка мыши

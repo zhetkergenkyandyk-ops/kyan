@@ -191,7 +191,7 @@ void menuBarTools() {
     dl->AddRect(p, {p.x + cw, p.y + bh}, hv ? ui::col::accent : ui::col::border, 6 * s);
     ui::Icon ic = ui::icon("Environment"); float is = 14 * s;
     if (ic.ok) dl->AddImage(ic.tex, {p.x + 8 * s, p.y + (bh - is) * .5f}, {p.x + 8 * s + is, p.y + (bh + is) * .5f}, ic.uv0, ic.uv1);
-    dl->AddText({p.x + 28 * s, p.y + (bh - ImGui::GetFontSize()) * .5f}, S.viewQuality == 4 ? ui::col::accent2 : ui::col::text, lab.c_str());
+    dl->AddText({p.x + 28 * s, p.y + (bh - ImGui::GetFontSize()) * .5f}, S.viewQuality >= 4 ? ui::col::accent2 : ui::col::text, lab.c_str());
     float ax = p.x + cw - 12 * s, ay = p.y + bh * .5f;
     dl->AddTriangleFilled({ax - 4 * s, ay - 2 * s}, {ax + 4 * s, ay - 2 * s}, {ax, ay + 3 * s}, ui::col::textDim);
     s_bx = p.x + cw + 2 * s;
@@ -434,7 +434,7 @@ void profilerPanel() {
   for (int i = 0; i < 3; i++) { ImVec2 q = ImGui::GetCursorScreenPos(); dl->AddRectFilled({q.x, q.y + 4 * s}, {q.x + 10 * s, q.y + 14 * s}, cs[i], 2); ImGui::Dummy({14 * s, 1}); ImGui::SameLine(); ImGui::Text("%s: %.2f мс", nm[i], v[i]); }
   ImGui::Text("Память Lua: %.1f МБ", lapi::memoryKB(R) / 1024.0); ImGui::Text("Живых объектов: %d   Кадров физики: %llu", (int)R->nodes.size(), (unsigned long long)R->physFrames);
   ImGui::Text("Время игры: %.1f с   Ошибок скриптов: %d", R->time, R->errorsTotal);
-  if (R->cfg.dynamicRes) ImGui::Text("Масштаб рендера: %d%% (динамический, цель %d кадров/с)", (int)std::lround(R->dynScale * 100), R->cfg.targetFps);
+  if (R->cfg.dynamicRes) ImGui::Text("Масштаб рендера: %d%% (динамический, цель %d кадров/с)", (int)std::lround(R->dyn.scale * 100), R->cfg.targetFps);
   else ImGui::TextDisabled("Масштаб рендера: %d%%", (int)std::lround(R->cfg.renderScale * 100));
 }
 
@@ -492,42 +492,50 @@ void consolePanel() {
 // ---------------- Рендер ----------------
 // Одно и то же — в панели «Рендер», в меню «Рендер» и под кнопкой качества в верхней строке (как «Масштабируемость» в UE5):
 // сверху качество и лучи, ниже отображение, затем окружение сцены и предпросмотра, в конце — видеокарта.
-static const char* const kQualityName[5] = {"Низкое", "Среднее", "Высокое", "Ультра", "Ультра (RT)"};
-static const char* const kQualityTip[5] = {
+static const char* const kQualityName[6] = {"Низкое", "Среднее", "Высокое", "Ультра", "Ультра (RT)", "Кино"};
+static const char* const kQualityTip[6] = {
   "Без SSAO, отражений, непрямого света, лучей в тумане и облаков — для слабых видеокарт",
   "Без экранного непрямого света, мягких и виртуальных теней",
   "Как настроено в «Окружении» сцены, с виртуальными тенями солнца",
   "Карта теней 4096, детальнее виртуальные тени, вдвое больше шагов отражений",
-  "Тени, отражения, непрямой свет и AO аппаратными лучами (RTX, RX 6000 и новее); без них — как «Ультра»"};
-const char* qualityName(int q) { return kQualityName[std::min(std::max(q, 0), 4)]; }
+  "Тени, отражения, непрямой свет и AO аппаратными лучами (RTX, RX 6000 и новее); без них — как «Ультра»",
+  "«Ультра (RT)», но AO, непрямой свет и отражения в полном разрешении (а не в половинном) и точнее геометрия — для сильных видеокарт, тяжелее раза в полтора-два"};
+const char* qualityName(int q) { return kQualityName[std::min(std::max(q, 0), 5)]; }
 void renderPanel() {
   float s = ui::scale(); world::Preview& P = S.pv;
   Node* we = nullptr; Node* sun = nullptr; if (Node* r = root()) r->walk([&](Node* q) { if (!we && q->type == "WorldEnvironment") we = q; if (!sun && q->type == "DirectionalLight3D") sun = q; });
   auto lbl = [&](const char* t) { ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("%s", t); ImGui::SameLine(140 * s); ImGui::SetNextItemWidth(-1); };
-  // ---- качество: пять кнопок (в узкой панели — список) ----
+  // ---- качество: шесть кнопок в ряд (в узкой панели — два ряда по три, в совсем узкой — список) ----
   sectionHeader("Качество вьюпорта", "Environment");
-  { float gap = 4 * s, avail = ImGui::GetContentRegionAvail().x, w = (avail - gap * 4) / 5;
+  { float gap = 4 * s, avail = ImGui::GetContentRegionAvail().x, need = ImGui::CalcTextSize(kQualityName[4]).x + 10 * s;
+    int per = (avail - gap * 5) / 6 >= need ? 6 : (avail - gap * 2) / 3 >= need ? 3 : 0; float w = per ? (avail - gap * (per - 1)) / per : 0;
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {4 * s, 5 * s});
-    if (w >= ImGui::CalcTextSize(kQualityName[4]).x + 10 * s) {
-      for (int i = 0; i < 5; i++) {
-        if (i) ImGui::SameLine(0, gap);
+    if (per) {
+      for (int i = 0; i < 6; i++) {
+        if (i % per) ImGui::SameLine(0, gap);
         bool on = S.viewQuality == i;
         if (on) { ImGui::PushStyleColor(ImGuiCol_Button, ui::v4(ui::col::accent)); ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ui::v4(ui::col::accent)); ImGui::PushStyleColor(ImGuiCol_ButtonActive, ui::v4(ui::col::accent)); ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(.03f, .08f, .13f, 1)); }
         ImGui::PushID(i); if (ImGui::Button(kQualityName[i], {w, 0})) S.viewQuality = i; ImGui::PopID();
         if (on) ImGui::PopStyleColor(4);
         ui::tooltip(kQualityTip[i]);
       }
-    } else { ImGui::SetNextItemWidth(-1); ImGui::Combo("##vq", &S.viewQuality, kQualityName, 5); }
+    } else { ImGui::SetNextItemWidth(-1); ImGui::Combo("##vq", &S.viewQuality, kQualityName, 6); }
     ImGui::PopStyleVar(); }
-  ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(ui::col::textDim)); ImGui::TextWrapped("%s.", kQualityTip[std::min(std::max(S.viewQuality, 0), 4)]); ImGui::PopStyleColor();
+  ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(ui::col::textDim)); ImGui::TextWrapped("%s.", kQualityTip[std::min(std::max(S.viewQuality, 0), 5)]); ImGui::PopStyleColor();
   { rnd::Stats st = rnd::lastStats(); const char* rn[] = {"выключены", "тени", "тени, отражения, непрямой свет и AO"};
     if (!rnd::rtAvailable()) ImGui::TextDisabled("Аппаратные лучи: видеокарта их не поддерживает");
-    else if (!st.rtMode && S.viewQuality == 4 && !st.objects) ImGui::Text("Лучи в кадре: ждут объектов — в сцене пока нечего трассировать");
+    else if (!st.rtMode && S.viewQuality >= 4 && !st.objects) ImGui::Text("Лучи в кадре: ждут объектов — в сцене пока нечего трассировать");
     else ImGui::Text("Лучи в кадре: %s", rn[std::min(std::max(st.rtMode, 0), 2)]);
-    if (rnd::rtAvailable() && !st.rtMode) ui::tooltip("Включите качество «Ультра (RT)» или «Трассировку лучей» в окружении сцены (или предпросмотра ниже)"); }
-  { const char* rs[] = {"100% (родное)", "85%", "75%", "67%", "50%"}; const float rv[] = {1, .85f, .75f, .67f, .5f}; int cur = 0; for (int i = 0; i < 5; i++) if (std::fabs(S.viewScale - rv[i]) < .01f) cur = i;
-    lbl("Масштаб рендера"); if (ImGui::Combo("##vsc", &cur, rs, 5)) S.viewScale = rv[cur];
-    ui::tooltip("Вьюпорт считает 3D в меньшем разрешении, а TAA восстанавливает полное — быстрее на слабой видеокарте"); }
+    if (rnd::rtAvailable() && !st.rtMode) ui::tooltip("Включите качество «Ультра (RT)» или «Кино», или «Трассировку лучей» в окружении сцены (или предпросмотра ниже)"); }
+  { char al[64]; snprintf(al, sizeof al, "Авто — сейчас %d%%", (int)std::lround(rnd::viewScale(S.view3d) * 100));
+    const char* rs[] = {S.viewScale <= 0 && S.view3d ? al : "Авто (запас — на чёткость)", "200% (суперсэмплинг)", "150%", "125%", "100% (родное)", "85%", "75%", "67%", "50%"};
+    const float rv[] = {0, 2, 1.5f, 1.25f, 1, .85f, .75f, .67f, .5f}; const int n = 9; int cur = 4;
+    for (int i = 0; i < n; i++) if (std::fabs(S.viewScale - rv[i]) < .01f) cur = i;
+    lbl("Масштаб рендера"); if (ImGui::Combo("##vsc", &cur, rs, n)) S.viewScale = rv[cur];
+    ui::tooltip("Больше 100% — суперсэмплинг: 3D считается в большем разрешении и сводится к экрану — чище края и мелкие детали, но тяжелее "
+                "(не больше 4K по числу пикселей: в 1440p до ~150%). Меньше 100% — быстрее: TAA восстанавливает полное разрешение.\n"
+                "«Авто» (по умолчанию) поднимает масштаб выше 100%, пока видеокарта успевает к 60 кадрам в секунду: весь её запас уходит на чёткость, до 200%. "
+                "Ниже 100% «Авто» не опускается"); }
   { const char* dm[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)", "Кластеры (цвета)"};
     lbl("Режим отображения"); ImGui::Combo("##dbg", &S.debugMode, dm, 8);
     ui::tooltip("Что показывает вьюпорт: готовую картинку или отдельные составляющие (для настройки света и проверки сцены)"); }

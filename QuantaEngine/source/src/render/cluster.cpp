@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <thread>
+#include "../core/jobs.h"
 
 namespace clu {
 namespace {
@@ -280,12 +281,12 @@ void groupClusters(const std::vector<CT>& C, const std::vector<int>& ids, std::v
   for (auto& g : gp) if (!g.empty()) { groups.emplace_back(); for (int m : g) groups.back().push_back(ids[m]); }
 }
 
+// по «дорожкам» пула: у каждой своя память для рабочих данных, работа — из общего счётчика
 template<class F> void parallelFor(size_t n, std::vector<Scratch>& SS, F&& f) {
   std::atomic<size_t> next{0}; size_t nt = std::min(SS.size(), n);
   auto work = [&](Scratch* S) { for (;;) { size_t i = next++; if (i >= n) break; f(i, *S); } };
   if (nt <= 1) { work(&SS[0]); return; }
-  std::vector<std::thread> th; for (size_t k = 1; k < nt; k++) th.emplace_back(work, &SS[k]);
-  work(&SS[0]); for (auto& t : th) t.join();
+  jobs::lanes(nt, [&](size_t k) { work(&SS[k]); });
 }
 }   // namespace
 
@@ -297,7 +298,9 @@ bool build(const float* pos, size_t stride, size_t nv, const uint32_t* idx, size
     if (a >= nv || b >= nv || c >= nv || a == b || b == c || a == c) continue;
     tris.push_back({{a, b, c}}); }
   if (tris.size() < (size_t)MAXTRI * 4) return false;
-  unsigned hw = std::thread::hardware_concurrency(); size_t nth = std::max(1u, std::min(8u, hw ? hw : 1u));
+  // дорожек — по ядрам (до 16), но рабочие данные всех дорожек — не больше ~512 МБ (у огромной сетки — меньше дорожек)
+  size_t nth = std::min<size_t>(std::max(jobs::threads(), 1), 16), perLane = nv * sizeof(int) + (4u << 20);   // vloc на всю сетку + куски
+  nth = std::max<size_t>(1, std::min(nth, (size_t)(512u << 20) / perLane));
   std::vector<Scratch> SS(nth); for (auto& s : SS) s.vloc.assign(nv, -1);
   // исходный уровень: треугольники по кривой Мортона, куски по 32 тыс. делятся на кластеры параллельно
   { AABB bb; for (auto& t : tris) bb.add((P[t.v[0]] + P[t.v[1]] + P[t.v[2]]) * (1.f / 3.f));

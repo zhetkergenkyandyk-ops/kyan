@@ -5,6 +5,7 @@
 #include "nsub.h"
 #include <cgltf.h>
 #include <thread>
+#include "../core/jobs.h"
 #include <map>
 #include <cstring>
 #include <atomic>
@@ -137,22 +138,15 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
     key[i] = h * 2 + (srgb[i] == 1 ? 1 : 0);
     auto f = s_texCache.find(key[i]); if (f != s_texCache.end()) gltex[i] = f->second;
   }
-  {
-    std::vector<std::thread> th; std::atomic<size_t> next{0};
-    int nt = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
-    for (int k = 0; k < nt; k++) th.emplace_back([&]() {
-      for (;;) {
-        size_t i = next++; if (i >= nimg) break; cgltf_image& im = d->images[i]; if (gltex[i]) continue;
+  jobs::each(nimg, 1, [&](size_t i) {   // картинки — по всем ядрам, по одной на задачу
+        cgltf_image& im = d->images[i]; if (gltex[i]) return;
         // PNG/JPEG/…, WebP, свои форматы .vzm (VZI/VZJ/VZL, поканальные); в памяти — RGBA8
-        if (!ext[i].empty()) { dec[i].px = vzm::decodeImage(ext[i].data(), ext[i].size(), &dec[i].w, &dec[i].h); continue; }
-        if (!im.buffer_view || !im.buffer_view->buffer->data) continue;
-        const cgltf_buffer_view* bv = im.buffer_view; if (bv->offset > bv->buffer->size || bv->size > bv->buffer->size - bv->offset) continue;
+        if (!ext[i].empty()) { dec[i].px = vzm::decodeImage(ext[i].data(), ext[i].size(), &dec[i].w, &dec[i].h); return; }
+        if (!im.buffer_view || !im.buffer_view->buffer->data) return;
+        const cgltf_buffer_view* bv = im.buffer_view; if (bv->offset > bv->buffer->size || bv->size > bv->buffer->size - bv->offset) return;
         std::string err; dec[i].px = vzm::decodeImage((const uint8_t*)bv->buffer->data + bv->offset, bv->size, &dec[i].w, &dec[i].h, &err);
         if (!dec[i].px) logf("картинка %zu в %s не читается: %s", i, path.c_str(), err.c_str());
-      }
-    });
-    for (auto& t : th) t.join();
-  }
+  });
   for (size_t i = 0; i < nimg; i++) if (dec[i].px) { gltex[i] = texFromRGBA(dec[i].px, dec[i].w, dec[i].h, srgb[i] == 1); free(dec[i].px); if (key[i]) s_texCache[key[i]] = gltex[i]; }
   auto tex = [&](cgltf_texture* t, GLuint def) { if (cgltf_image* im = texImage(t)) { GLuint g = gltex[im - d->images]; if (g) return g; } return def; };
 

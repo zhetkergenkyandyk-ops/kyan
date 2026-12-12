@@ -6,6 +6,7 @@
 #include <imgui_internal.h>
 #include <GLFW/glfw3.h>
 #include <pfd/portable_file_dialogs.h>
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <algorithm>
@@ -488,15 +489,25 @@ static void settingsWindow() {
         row("Главная сцена"); ImGui::SetNextItemWidth(-34 * ui::scale()); ch |= ImGui::InputText("##ms", &c.mainScene); ImGui::SameLine();
         if (toolButton("pickms", "Load", "Выбрать сцену")) ImGui::OpenPopup("pick_ms"); { std::string o; if (quickPick("pick_ms", ".tscn", o)) { c.mainScene = o; ch = true; } }
         row("Ширина окна"); ch |= ImGui::InputInt("##w", &c.width, 16); row("Высота окна"); ch |= ImGui::InputInt("##h", &c.height, 16);
-        row("Полный экран"); ch |= ImGui::Checkbox("##fs", &c.fullscreen); row("Вертикальная синхронизация"); ch |= ImGui::Checkbox("##vs", &c.vsync);
+        row("Полный экран"); ch |= ImGui::Checkbox("##fs", &c.fullscreen);
+        row("Частота кадров"); { const int fv[] = {0, -1, 30, 60, 120, 144, 240}; const char* fn[] = {"Без ограничения", "Вертикальная синхронизация", "Не больше 30", "Не больше 60", "Не больше 120", "Не больше 144", "Не больше 240"};
+          int cur = 0; for (int i = 0; i < 7; i++) if (c.frameLimit == fv[i]) cur = i;
+          if (ImGui::Combo("##fl", &cur, fn, 7)) { c.frameLimit = fv[cur]; ch = true; } }
+        ui::tooltip("Без ограничения — столько кадров, сколько тянут видеокарта и процессор (без разрывов картинки, если видеокарта умеет показ MAILBOX).\n"
+                    "Вертикальная синхронизация — не чаще частоты монитора. «Не больше N» — для ноутбуков и тихой работы");
         row("Гравитация, м/с²"); ch |= ImGui::DragFloat("##gr", &c.gravity, .05f, 0, 100);
-        row("Качество графики"); { const char* qn[] = {"Низкое", "Среднее", "Высокое", "Ультра", "Ультра (RT)"}; if (ImGui::Combo("##gq", &c.quality, qn, 5)) ch = true;
-          ui::tooltip("Ультра (RT) — всё лучами (тени, отражения, непрямой свет и AO) на видеокартах с аппаратными лучами (GeForce RTX, Radeon RX 6000 и новее);\nбез них — как «Ультра»"); }
+        row("Сглаживание физики"); ch |= ImGui::Checkbox("##pi", &c.physInterp);
+        ui::tooltip("Физика считается 60 раз в секунду. Когда кадров больше (или меньше), положения тел, персонажей и камеры\nмежду шагами интерполируются — движение плавное при любой частоте кадров. Телепорт (скачок больше 5 м) не сглаживается;\nиз Lua — node:reset_physics_interpolation()");
+        row("Качество графики"); { const char* qn[] = {"Низкое", "Среднее", "Высокое", "Ультра", "Ультра (RT)", "Кино"}; if (ImGui::Combo("##gq", &c.quality, qn, 6)) ch = true;
+          ui::tooltip("Ультра (RT) — всё лучами (тени, отражения, непрямой свет и AO) на видеокартах с аппаратными лучами (GeForce RTX, Radeon RX 6000 и новее);\nбез них — как «Ультра».\n"
+                      "Кино — «Ультра (RT)», и AO, непрямой свет и отражения считаются в полном разрешении (вчетверо больше лучей), геометрия детальнее: для мощных видеокарт и роликов"); }
         ui::tooltip("Высокое и ультра — с виртуальными тенями солнца и объёмным непрямым светом (если включены в сцене); среднее и низкое — быстрее, для слабых видеокарт.\nКластерная геометрия (скалы, крупные модели): ошибка упрощения на экране — до 1 пикселя на высоком и ультра, 2 на среднем, 3 на низком");
-        row("Масштаб рендера 3D"); { int pct = (int)std::lround(c.renderScale * 100); if (ImGui::SliderInt("##rs", &pct, 50, 100, "%d%%")) { c.renderScale = pct / 100.f; ch = true; } }
-        ui::tooltip("Игра считает 3D в меньшем разрешении, а сглаживание (TAA) восстанавливает полное: 75% — почти без потери чёткости и заметно быстрее");
+        row("Масштаб рендера 3D"); { int pct = (int)std::lround(c.renderScale * 100); if (ImGui::SliderInt("##rs", &pct, 50, 200, "%d%%")) { c.renderScale = pct / 100.f; ch = true; } }
+        ui::tooltip("Меньше 100% — игра считает 3D в меньшем разрешении, а сглаживание (TAA) восстанавливает полное: 75% — почти без потери чёткости и заметно быстрее.\n"
+                    "Больше 100% — суперсэмплинг: картинка считается крупнее и уменьшается до экрана — чище тонкие детали и края, видеокарта загружена сильнее.\n"
+                    "Внутреннее разрешение — не больше 3840×2160 (если экран меньше 4K)");
         row("Динамическое разрешение"); ch |= ImGui::Checkbox("##dr", &c.dynamicRes);
-        ui::tooltip("Когда видеокарта не успевает к целевой частоте кадров, игра сама снижает масштаб рендера (шагами по 5%), а когда успевает — возвращает.\nСглаживание (TAA) сохраняет историю, поэтому смена масштаба не мерцает. Помогает, когда упираетесь в видеокарту, а не в процессор");
+        ui::tooltip("Игра держит целевую частоту кадров: когда видеокарта не успевает, масштаб рендера снижается (шагами по 5%), а запас — тратится на чёткость,\nвплоть до «Масштаба рендера 3D» (в том числе выше 100% — суперсэмплинг). Сглаживание (TAA) сохраняет историю, поэтому смена масштаба не мерцает");
         if (c.dynamicRes) {
           row("Целевая частота кадров"); { const int fv[] = {30, 60, 90, 120, 144}; const char* fn[] = {"30", "60", "90", "120", "144"}; int cur = 1; for (int i = 0; i < 5; i++) if (c.targetFps == fv[i]) cur = i;
             if (ImGui::Combo("##tf", &cur, fn, 5)) { c.targetFps = fv[cur]; ch = true; } }
@@ -800,15 +811,47 @@ static void quickOpen() {
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
   std::string o; if (quickPick("quick_open", ".tscn,.lua", o)) { if (fs::ext(o) == ".lua") openScript(o); else openScene(o); }
 }
+// ---------------- настройки редактора (общие для всех проектов: editor_settings.cfg в папке настроек) ----------------
+static int s_prefQ = -2; static float s_prefScale = -1, s_prefFly = -1; static double s_prefCheck = 0;
+static void saveEditorPrefs() {
+  std::string o = "ui_scale = " + Var::Float(S.uiScale).text() + "\nvsync = " + (S.vsync ? "true" : "false") + "\nbackground_economy = " + (S.bgEconomy ? "true" : "false") +
+                  "\nview_quality = " + std::to_string(S.viewQuality) + "\nview_scale = " + Var::Float(S.viewScale).text() + "\nfly_speed = " + Var::Float(S.flySpeed).text() + "\n";
+  fs::mkdirs(fs::configDir()); fs::writeText(fs::join(fs::configDir(), "editor_settings.cfg"), o);
+  s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed;
+}
+static void loadEditorPrefs() {
+  static bool done = false; if (done) return; done = true;
+  std::string cfg; std::map<std::string, std::string> kv;
+  if (fs::readText(fs::join(fs::configDir(), "editor_settings.cfg"), cfg)) { std::stringstream ss(cfg); std::string line;
+    while (std::getline(ss, line)) { if (!line.empty() && line.back() == '\r') line.pop_back(); size_t eq = line.find(" = "); if (eq != std::string::npos) kv[line.substr(0, eq)] = line.substr(eq + 3); } }
+  auto num = [&](const char* k, float def) { auto it = kv.find(k); return it == kv.end() ? def : (float)atof(it->second.c_str()); };
+  if (kv.count("ui_scale")) S.uiScale = num("ui_scale", 1);
+  S.vsync = kv["vsync"] == "true"; S.bgEconomy = kv["background_economy"] == "true";
+  if (S.viewQuality < 0 && kv.count("view_quality")) S.viewQuality = std::min(std::max((int)num("view_quality", 4), 0), 5);   // --quality из командной строки важнее
+  if (S.viewQuality < 0) S.viewQuality = rnd::rtAvailable() ? 4 : 3;   // по умолчанию — лучшее, что тянет видеокарта
+  if (S.viewScale < 0) S.viewScale = kv.count("view_scale") ? num("view_scale", 0) : 0;   // --view-scale из командной строки важнее; по умолчанию — «Авто»
+  S.viewScale = S.viewScale <= 0 ? 0.f : clampf(S.viewScale, .5f, 2.f);
+  if (kv.count("fly_speed")) S.flySpeed = clampf(num("fly_speed", 4), .2f, 200);
+  s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed;
+}
 static void editorSettings() {
+  // качество и масштаб вьюпорта, скорость полёта меняются в других местах — запоминаются через секунду после смены
+  if (app::time() > s_prefCheck + 1) { s_prefCheck = app::time(); if (s_prefQ != -2 && (S.viewQuality != s_prefQ || S.viewScale != s_prefScale || S.flySpeed != s_prefFly) && !app::anyDown()) saveEditorPrefs(); }
   if (!S.winEditorSettings) return;
-  ImGui::SetNextWindowSize({460 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
+  ImGui::SetNextWindowSize({480 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
   if (ImGui::Begin("Настройки редактора###edset", &S.winEditorSettings, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoResize)) {
     float sc = S.uiScale; ImGui::SetNextItemWidth(200 * ui::scale());
     if (ImGui::SliderFloat("Масштаб интерфейса", &sc, .75f, 2.5f, "%.2f")) S.uiScale = sc;
+    if (ImGui::IsItemDeactivatedAfterEdit()) saveEditorPrefs();
     ImGui::TextDisabled("Применится после перезапуска редактора.");
-    if (ImGui::IsItemDeactivatedAfterEdit() || ImGui::Button("Сохранить")) fs::writeText(fs::join(fs::configDir(), "editor_settings.cfg"), "ui_scale = " + Var::Float(S.uiScale).text() + "\n");
     ImGui::SliderFloat("Скорость полёта камеры", &S.flySpeed, .5f, 50, "%.1f м/с");
+    ImGui::SeparatorText("Производительность");
+    if (ImGui::Checkbox("Вертикальная синхронизация", &S.vsync)) { gpu::setVsync(S.vsync); saveEditorPrefs(); }
+    ui::tooltip("Выключено (по умолчанию) — редактор рисует столько кадров, сколько тянет видеокарта, без разрывов картинки (показ MAILBOX).\nВключено — не чаще частоты монитора: меньше нагрузка и нагрев");
+    if (ImGui::Checkbox("Экономить ресурсы, когда окно не активно", &S.bgEconomy)) saveEditorPrefs();
+    ui::tooltip("Выключено (по умолчанию) — редактор в фоне работает на полной скорости.\nВключено — пока окно не в фокусе, не больше 10 кадров в секунду (для ноутбуков)");
+    ImGui::TextDisabled("Показ кадров: %s", gpu::presentName());
+    if (ImGui::Button("Сохранить")) saveEditorPrefs();
   }
   ImGui::End();
 }
@@ -830,7 +873,7 @@ bool openProject(const std::string& dir) {
   S.projDir = fs::normalize(dir); project::dir = S.projDir; game::loadSettings(S.projDir, S.cfg); S.fsDir = "res://"; S.fsGen++;
   if (!S.view3d) { S.view3d = rnd::newView(); S.gameView = rnd::newView(); S.preview = rnd::newView(); }
   std::string st; std::string current; std::vector<std::string> open; bool panelsSaved = false;
-  { std::string cfg; if (fs::readText(fs::join(fs::configDir(), "editor_settings.cfg"), cfg)) { size_t p = cfg.find("ui_scale = "); if (p != std::string::npos) S.uiScale = (float)atof(cfg.c_str() + p + 11); } }
+  loadEditorPrefs();
   if (fs::readText(fs::join(S.projDir, ".quanta/editor_state.cfg"), st)) {
     std::stringstream ss(st); std::string line;
     while (std::getline(ss, line)) { size_t eq = line.find(" = "); if (eq == std::string::npos) continue; std::string k = line.substr(0, eq); Var v = Var::parse(line.substr(eq + 3));
@@ -861,18 +904,18 @@ void requestClose() {
     else if (b == 1) S.quit = true; });
 }
 bool wantsQuit() { return S.quit; }
-// экономия процессора и видеокарты, когда в редакторе ничего не меняется: после ввода ещё ~0,6 с рисуется каждый кадр
-// (выбор мышью приходит с видеокарты через кадры, подсказки и анимации интерфейса), потом — окно в фоне: до 10 кадров/с,
-// «Реалтайм» выключен: кадр по вводу и 4 раза в секунду. Запущенная игра рисуется всегда
+// ожидание между кадрами редактора. По умолчанию его нет: редактор рисует столько кадров, сколько тянет видеокарта, и в фоне тоже.
+// Экономия — только по выбору: «Экономить ресурсы, когда окно не активно» (в фоне до 10 кадров/с) и выключенный «Реалтайм»
+// (кадр по вводу и 4 раза в секунду). После ввода ещё ~0,6 с рисуется каждый кадр. Запущенная игра рисуется всегда
 double idleWait() {
   if (S.game && !S.game->paused) return 0;
   if (app::anyDown() || app::time() - app::lastInput() < .6) return 0;
-  if (!app::focused()) return .1;
+  if (!app::focused()) return S.bgEconomy ? .1 : (S.realtime ? 0 : .25);
   if (!S.realtime) return .25;
   return 0;
 }
 bool wantsManager() { bool r = S.manager; if (r) { saveEditorState(); S.manager = false; S.game.reset(); } return r; }
-void shutdown() { saveEditorState(); S.game.reset(); }
+void shutdown() { saveEditorState(); if (s_prefQ != -2) saveEditorPrefs(); S.game.reset(); }
 
 void frame(VkCommandBuffer c, float dt) {
   S.dt = dt; S.time += dt; flushLog();

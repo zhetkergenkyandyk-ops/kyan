@@ -272,7 +272,7 @@ static void toolbar(SceneTab* t) {
     if (ImGui::MenuItem("Сбросить камеру")) c = Cam();
     ImGui::Separator();
     ImGui::MenuItem("Сетка", nullptr, &S.showGrid); ImGui::MenuItem("Значки и формы", nullptr, &S.showGizmos); ImGui::MenuItem("Статистика кадра", nullptr, &S.showStats);
-    ImGui::MenuItem("Реалтайм", nullptr, &S.realtime); ui::tooltip("Включено — вьюпорт обновляется каждый кадр: частицы, вода и анимации идут сами.\nВыключено — кадр рисуется по движению мыши и клавишам (и 4 раза в секунду): меньше нагрузка на видеокарту и батарею.\nОкно редактора в фоне в любом случае рисуется не чаще 10 кадров в секунду");
+    ImGui::MenuItem("Реалтайм", nullptr, &S.realtime); ui::tooltip("Включено — вьюпорт обновляется каждый кадр: частицы, вода и анимации идут сами.\nВыключено — кадр рисуется по движению мыши и клавишам (и 4 раза в секунду): меньше нагрузка на видеокарту и батарею.\nОкно в фоне замедляется, только если включено «Экономить ресурсы, когда окно не активно» (Настройки редактора)");
     if (ImGui::BeginMenu("Режим отображения")) { const char* m[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)", "Кластеры (цвета)"};
       for (int i = 0; i < 8; i++) if (ImGui::MenuItem(m[i], nullptr, S.debugMode == i)) S.debugMode = i; ImGui::EndMenu(); }
     ImGui::Separator(); ImGui::SetNextItemWidth(140 * s); ImGui::SliderFloat("Поле зрения", &c.fov, 20, 120, "%.0f°");
@@ -713,7 +713,10 @@ void viewport3d(VkCommandBuffer c) {
   // рендер
   world::Frame fr; world::Preview pv = S.pv; pv.sun = S.previewSun; pv.env = S.previewEnv;
   if (r) world::collect(r, fr, &pv); else world::collect(nullptr, fr, &pv);
-  rnd::setScale(S.view3d, S.viewScale); rnd::setQuality(S.view3d, S.viewQuality); rnd::resize(S.view3d, (int)av.x, (int)av.y);
+  // масштаб: «Авто» (0) — не меньше 100%, а пока видеокарта успевает к 60 к/с, выше (суперсэмплинг) — до границы для этого размера вида (200% в 1080p)
+  { static rnd::AutoScale as; if (S.viewScale > 0) as = rnd::AutoScale();
+    rnd::setScale(S.view3d, S.viewScale > 0 ? S.viewScale : rnd::autoScale(as, 1.f, rnd::maxScale(S.view3d), 60)); }
+  rnd::setQuality(S.view3d, S.viewQuality); rnd::resize(S.view3d, (int)av.x, (int)av.y);
   rnd::setPicking(S.view3d, true);
   { // рисунок → узел для этого кадра; обводка: выделенные (и всё внутри выделенных) и наведённый в прошлом кадре
     PickFrame& pf = s_pf[++s_pickTag & 3]; pf.tag = s_pickTag; pf.V = s_V; pf.P = s_P; pf.ids.resize(fr.draws.size());
@@ -753,7 +756,11 @@ void viewport3d(VkCommandBuffer c) {
   label(prevCam ? "Камера: " + prevCam->name : cm.ortho ? "Ортогональная" : "Перспектива", IM_COL32(225, 228, 235, 255));
   if (s_flying) label("Полёт: WASD, Q/E — вниз/вверх, Shift — быстрее, колесо — скорость " + std::to_string((int)std::round(S.flySpeed)) + " м/с", IM_COL32(255, 214, 120, 255));
   if (!S.realtime && !S.game) label("Реалтайм выключен (Вид → Реалтайм)", IM_COL32(255, 214, 120, 255));
-  if (S.showStats) { auto st = rnd::lastStats(); char b[160]; snprintf(b, sizeof b, "Кадр: %.1f мс (%.0f к/с)   GPU: %.2f мс   Вызовов: %d   Треугольников: %d", S.dt * 1000, 1 / std::max(S.dt, 1e-4f), gpu::gpuMs(), st.draws, st.tris); label(b, IM_COL32(200, 230, 255, 255)); }
+  if (S.showStats) {   // что ограничивает кадр: видеокарта, процессор или синхронизация с монитором
+    auto st = rnd::lastStats(); float fm = std::max(gpu::frameMs(), 1e-3f), cpu = gpu::cpuMs(), g = gpu::gpuMs();
+    const char* lim = gpu::vsyncOn() && g < fm * .85f && cpu < fm * .85f ? "синхронизация с монитором" : g >= cpu ? "видеокарта" : "процессор";
+    char b[256]; snprintf(b, sizeof b, "Кадр: %.1f мс (%.0f к/с)   ЦП: %.2f мс   GPU: %.2f мс   упор: %s", fm, 1000.f / fm, cpu, g, lim); label(b, IM_COL32(200, 230, 255, 255));
+    snprintf(b, sizeof b, "Вызовов: %d   Треугольников: %d   Масштаб рендера: %d%%%s   Показ: %s", st.draws, st.tris, (int)std::lround(rnd::viewScale(S.view3d) * 100), S.viewScale > 0 ? "" : " (авто)", gpu::presentName()); label(b, IM_COL32(200, 230, 255, 255)); }
   if (!r && !S.game) emptyScenePanel(s_pos, av);
   s_dl->PopClipRect();
   contextMenu(t);

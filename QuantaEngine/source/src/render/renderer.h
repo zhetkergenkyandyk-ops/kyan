@@ -111,14 +111,19 @@ uint32_t viewTex(View* v);              // bindless-индекс итогово�
 gpu::Image* viewImage(View* v);
 void viewSize(View* v, int& w, int& h);
 void resetHistory(View* v);
-void setScale(View* v, float s);       // масштаб рендера 0.25..1 (внутреннее разрешение; TAA восстанавливает полное)
-float viewScale(View* v);
+void setScale(View* v, float s);       // масштаб рендера 0.25..2: меньше 1 — TAA восстанавливает полное разрешение, больше 1 — суперсэмплинг
+float viewScale(View* v);               // действующий масштаб (с учётом maxScale)
+float maxScale(View* v);                // верхняя граница масштаба для размера вида: внутренняя картинка не больше 4K (200% в 1080p, ~150% в 1440p)
+// автомасштаб (динамическое разрешение): держит время кадра видеокарты в бюджете целевой частоты кадров,
+// масштаб — между lo и hi (выше 1 — суперсэмплинг: запас видеокарты уходит на чёткость)
+struct AutoScale { float scale = 0, gpu = 0; int tick = 0; };
+float autoScale(AutoScale& a, float lo, float hi, int targetFps);
 void setOcclusion(bool on);
 void setClusterGPU(bool on);            // кластерная геометрия: проверка видимости кластеров на видеокарте (выкл — только выбор уровня на процессоре)
-void setQuality(View* v, int q);        // пресет качества: 0 низкое, 1 среднее, 2 высокое (как задано в сцене), 3 ультра, 4 ультра с лучами (RT: всё)
+void setQuality(View* v, int q);        // пресет качества: 0 низкое, 1 среднее, 2 высокое (как задано в сцене), 3 ультра, 4 ультра с лучами (RT: всё), 5 кино (эффекты в полном разрешении)
 bool rtAvailable();                     // видеокарта умеет аппаратные лучи (и они не выключены QUANTA_NORT=1)
 void rtForget(VkBuffer b);              // буфер сетки удаляется: забыть её ускоряющие структуры
-int viewQuality(View* v);             // отсечение объектов, закрытых другими (по глубине прошлых кадров)
+int viewQuality(View* v);
 // рисует вид в его итоговую картинку; slot — номер блока кадра (каждому виду в кадре — свой)
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
             const Sun& sun, const Env& env, float time, float dt, const Overlay& ov, const std::vector<Emitter>* emitters = nullptr);

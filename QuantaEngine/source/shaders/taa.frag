@@ -2,6 +2,8 @@
 // Если картинка считается в меньшем разрешении (масштаб рендера < 100%), проход восстанавливает полное разрешение
 // (временное масштабирование, как TAAU/FSR 2): выборки текущего кадра с учётом дрожания взвешиваются по расстоянию
 // до пикселя выхода, а вес накопленной истории хранится в альфе.
+// Если в большем (масштаб > 100%, суперсэмплинг), пиксели входа под пикселем выхода сводятся фильтром (до 5×5),
+// рамка истории считается по тем же выборкам, накопление — как у обычного TAA.
 #include "common.glsl"
 layout(push_constant) uniform PC { int uReset; float pad; vec2 uOut; } pc;   // uOut — размер выхода (пиксели)
 layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
@@ -36,6 +38,28 @@ vec3 clipBox(vec3 h, vec3 m1, vec3 sd, float g) {
 }
 void main() {
   vec2 ts = uRes.zw;
+  if (pc.uOut.x < uRes.x - 0.5) {   // ---- суперсэмплинг: вход больше выхода ----
+    vec2 uv = gl_FragCoord.xy / pc.uOut;                 // центр пикселя выхода (сцена без дрожания)
+    vec2 pIn = (uv + uJitter.xy * 0.5) * uRes.xy - 0.5;  // где он во входной картинке (дрожание кадра учтено)
+    ivec2 ip = ivec2(floor(pIn + 0.5)), mxI = ivec2(uRes.xy) - 1; float kin = uRes.x / pc.uOut.x;   // kin — пикселей входа на пиксель выхода (1..2)
+    vec3 m1 = vec3(0), m2 = vec3(0); float wsum = 0.0;
+    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+      ivec2 q = clamp(ip + ivec2(x, y), ivec2(0), mxI);
+      vec3 cy = toY(tm(max(texelFetch(tCur, q, 0).rgb, 0.0)));
+      vec2 d = (vec2(q) - pIn) / kin; float w = exp(-2.2 * dot(d, d));   // вес — по расстоянию в пикселях выхода (тот же, что у масштабирования)
+      m1 += cy * w; m2 += cy * cy * w; wsum += w;
+    }
+    m1 /= max(wsum, 1e-6); m2 /= max(wsum, 1e-6); vec3 cur = m1;   // отфильтрованный кадр (YCoCg) — он же среднее для рамки истории
+    if (pc.uReset == 1) { oCol = vec4(itm(fromY(cur)), 1); return; }
+    float best; vec2 bv = closestVel((vec2(ip) + 0.5) * ts, ts, best); vec2 prevUV = reproject(uv, bv, best);
+    vec3 sd = sqrt(max(m2 - m1 * m1, 0.0));
+    vec3 h = clipBox(toY(tm(histCR(prevUV).rgb)), m1, sd, 1.25);
+    float wgt = 0.9;
+    if (any(lessThan(prevUV, vec2(0))) || any(greaterThan(prevUV, vec2(1)))) wgt = 0.0;
+    float speed = length(bv * pc.uOut); wgt *= mix(1.0, 0.8, saturate(speed / 30.0));
+    oCol = vec4(itm(fromY(mix(cur, h, wgt))), 1);
+    return;
+  }
   if (pc.uOut.x <= uRes.x + 0.5) {   // ---- полное разрешение: классический TAA ----
     vec3 cur = tm(max(texture(tCur, vUV).rgb, 0.0));
     if (pc.uReset == 1) { oCol = vec4(itm(cur), 1); return; }

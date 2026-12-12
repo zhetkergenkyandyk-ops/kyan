@@ -8,17 +8,20 @@
 #include <unordered_map>
 #include <map>
 #include <set>
+#include <unordered_set>
 
 struct lua_State;
 namespace game {
 // ---------------- настройки проекта (project.quanta) ----------------
 struct Settings {
   std::string name = "Новый проект", mainScene, description;
-  int width = 1152, height = 648; bool fullscreen = false, vsync = true;
+  int width = 1152, height = 648; bool fullscreen = false;
+  int frameLimit = 0;      // частота кадров: 0 — без ограничения (сколько тянет видеокарта), -1 — вертикальная синхронизация, N — не больше N кадров/с
   float gravity = 9.8f; vec4 clearColor{.3f, .3f, .3f, 1};
-  int quality = 2;         // качество графики: 0 низкое, 1 среднее, 2 высокое, 3 ультра
-  float renderScale = 1;   // масштаб рендера 3D (0.5..1): меньше — быстрее, TAA восстанавливает полное разрешение
-  bool dynamicRes = false; int targetFps = 60; float minScale = .5f;   // динамическое разрешение: масштаб снижается до minScale, пока видеокарта не успевает к целевому FPS
+  bool physInterp = true;  // сглаживание физики: между шагами физики (60 в секунду) положения тел и персонажей интерполируются — плавно при любой частоте кадров
+  int quality = 4;         // качество графики: 0 низкое, 1 среднее, 2 высокое, 3 ультра, 4 ультра с лучами, 5 кино
+  float renderScale = 1;   // масштаб рендера 3D (0.5..2): меньше — быстрее (TAA восстанавливает полное разрешение), больше 1 — суперсэмплинг
+  bool dynamicRes = false; int targetFps = 60; float minScale = .5f;   // динамическое разрешение: масштаб снижается до minScale, пока видеокарта не успевает к целевому FPS, а с запасом растёт до renderScale
   std::vector<std::pair<std::string, std::vector<std::string>>> actions;   // действие → клавиши («W», «Space», «Mouse Left», «Pad A», «Pad LX-»)
   std::vector<std::pair<std::string, std::string>> autoload;              // имя → res://скрипт.lua (глобальные синглтоны)
 };
@@ -78,8 +81,16 @@ struct Runtime {
   struct RayRes { bool hit = false; vec3 pos, normal; uint64_t collider = 0; };
   std::unordered_map<uint64_t, RayRes> rays; void updateRay(Node* n); bool wasPaused = false;
   float msScripts = 0, msPhysics = 0, msRender = 0;                // профайлер (сглаженные мс за кадр)
-  float dynScale = 0, dynGpu = 0; int dynTick = 0;                  // динамическое разрешение: текущий масштаб, сглаженное время видеокарты
+  rnd::AutoScale dyn;                                               // динамическое разрешение: текущий масштаб, сглаженное время видеокарты
   float stepDt = 1 / 60.f; bool inPhysics = false;              // шаг текущего вызова (_process / _physics_process)
+  // сглаживание физики: узлы, сдвинутые последним шагом физики (local до и после шага, tver после); при рисовании — промежуточное
+  // положение по доле накопленного времени до следующего шага. Сдвинутые после шага (в _process, из Lua) рисуются как есть
+  struct Interp { uint32_t tver = 0; mat4 a, b; };
+  std::unordered_map<uint64_t, Interp> interp; std::unordered_map<const Node*, mat4> interpL;
+  struct InterpPre { uint64_t id; uint32_t tver; mat4 local; }; std::vector<InterpPre> interpPre;
+  std::unordered_set<uint64_t> interpSkip; bool interpTick = false;   // сброшены (телепорт) во время шага — этот шаг не сглаживается
+  void interpBefore(); void interpAfter(); void interpFrame();
+  void resetInterpolation(Node* n) { interp.erase(n->id); if (interpTick) interpSkip.insert(n->id); }
 
   Runtime(); ~Runtime();
   bool start(std::unique_ptr<Node> root, const std::string& path);   // дерево — копия сцены
