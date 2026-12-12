@@ -2,6 +2,7 @@
 #include "particles.h"
 #include "humanoid.h"
 #include "vegetation.h"
+#include "terrain.h"
 #include "../core/util.h"
 #include "../gfx/res.h"
 #include "../render/model.h"
@@ -17,6 +18,7 @@ static std::map<std::string, TexEntry> s_tex;
 static std::map<std::string, std::pair<std::shared_ptr<Model>, int64_t>> s_models;
 static double s_lastCheck = 0, s_now = 0;
 static uint64_t s_gen = 1;   // растёт, когда что-то выгружено (текстуры, модели, сетки): кэши объектов тогда пересобираются
+static Node* s_root = nullptr;   // корень сцены, которую сейчас собирают (трава и деревья ищут под собой ландшафт)
 
 uint32_t texture(const std::string& res, bool srgb) {
   if (res.empty()) return 0;
@@ -36,6 +38,7 @@ static std::shared_ptr<Model> modelOf(const std::string& res) {
   s_models[res] = {m, fs::mtime(a)}; return m;
 }
 void tick() {
+  terrain::tick();
   double t = nowSec(); if (t - s_lastCheck < 1.0) return; s_lastCheck = t;
   for (auto it = s_tex.begin(); it != s_tex.end();) {
     std::string res = it->first.substr(0, it->first.size() - 2); int64_t mt = fs::mtime(project::abs(res));
@@ -136,8 +139,11 @@ static veg::TreeParams treeParams(const Node* n, int variant) {
   return p;
 }
 
+static const AABB* vegSnapBox(const Node* n);   // ниже (после RC): коробка травы и деревьев, посаженных на ландшафт, или nullptr
 AABB localBox(const Node* n) {
   AABB b;
+  if (n->type == "Terrain3D") return terrain::localBox(n);
+  if (n->type == "Grass3D" || n->type == "Tree3D") if (const AABB* sb = vegSnapBox(n)) return *sb;   // посажены на ландшафт
   if (n->type == "Humanoid3D") { float s = std::max(n->f("height"), .1f) / 1.8f; b.add(vec3(-.45f, 0, -.3f) * s); b.add(vec3(.45f, 1.85f, .3f) * s); return b; }
   if (n->type == "Grass3D") { vec4 sz = n->get("size").v; float h = n->f("blade_height") * 1.4f; b.add({-sz.x * .5f, 0, -sz.y * .5f}); b.add({sz.x * .5f, h, sz.y * .5f}); return b; }
   if (n->type == "Tree3D") { bool forest = n->i("count") > 1; float sm = 1 + (forest ? n->f("size_random") : 0.f), H = n->f("height") * sm, cr = n->f("height") * .45f * n->f("crown_size") * sm, R = forest ? n->f("area_radius") : 0.f;
@@ -158,9 +164,11 @@ static rnd::Material matOf(const Node* n);
 // Пересобирается, только когда меняются свойства (Node::ver) или матрица (Node::tver) — раньше всё читалось заново каждый кадр.
 struct RC {
   uint32_t ver = 0, tver = 0; uint64_t gen = 0;
-  enum Kind { OTHER, MESH, MODEL, PARTICLES, GPARTICLES, SUN, LAMP, ENV, CAMERA, HUMANOID, GRASS, TREE } kind = OTHER;
+  enum Kind { OTHER, MESH, MODEL, PARTICLES, GPARTICLES, SUN, LAMP, ENV, CAMERA, HUMANOID, GRASS, TREE, TERRAIN } kind = OTHER;
   // растительность: сетки (трава — 4 варианта плитки; деревья — вариант × уровень × [древесина, листва]) и места экземпляров в координатах узла
   std::vector<GpuMesh*> vm; std::vector<mat4> vInst; std::vector<uint16_t> vVar; rnd::Material mat2; float thinFar = 0, vegH = 0;
+  // на ландшафте: исходная раскладка (y = 0) и подпись земли, под которую посажены vInst; snapBox — границы посаженного
+  std::vector<mat4> vBase; std::vector<uint16_t> vVarBase; uint64_t gSig = 0; AABB snapBox;
   // анимация (переживает пересборку кэша: свойства анимированного персонажа меняются каждый кадр)
   struct Anim { double last = -1; float t = 0, phase = 0, yaw = 0; vec3 lastPos, vel; bool init = false; int clip = -1;
     std::vector<mat4> prevBones, globals, prevGlobals; mat4 prevM; } anim;
@@ -170,6 +178,7 @@ struct RC {
   std::shared_ptr<Model> model; bool own = false;
   rnd::Light light; rnd::Sun sun; rnd::Env env; bool current = false;
 };
+static const AABB* vegSnapBox(const Node* n) { if (!n->rcache) return nullptr; const RC* rc = (const RC*)n->rcache.get(); return rc->snapBox.valid() ? &rc->snapBox : nullptr; }
 static RC& rcOf(Node* n) {
   RC* rc = (RC*)n->rcache.get();
   if (!rc) { auto sp = std::make_shared<RC>(); rc = sp.get(); n->rcache = sp; }
@@ -203,7 +212,7 @@ static RC& rcOf(Node* n) {
         gp.base.x, gp.base.y, gp.base.z, gp.tip.x, gp.tip.y, gp.tip.z, gp.dry.x, gp.dry.y, gp.dry.z, gp.dryAmount, gp.colorRand, gp.flowers, gp.flower.x, gp.flower.y, gp.flower.z, gp.seed);
       for (int v = 0; v < 4; v++) r.vm.push_back(meshes::get(std::string(k) + "|" + std::to_string(v), [&]() { return veg::grassTile(gp, v); }));
       r.mat = rnd::Material(); r.mat.flags = 8 | 32 | 64; r.mat.rough = .78f; r.mat.doubleSided = true; r.mat.wind = .45f * gp.height * std::max(n->f("wind_strength"), 0.f);
-      r.thinFar = std::max(n->f("lod_distance"), 1.f); r.vegH = gp.height; grassLayout(n, r.vInst, r.vVar);
+      r.thinFar = std::max(n->f("lod_distance"), 1.f); r.vegH = gp.height; grassLayout(n, r.vInst, r.vVar); r.vBase = r.vInst; r.vVarBase = r.vVar;
     } else if (t == "Tree3D") {
       r.kind = RC::TREE; r.castShadow = n->b("cast_shadow"); int nv = std::min(std::max(n->i("count"), 1), 4);
       for (int v = 0; v < nv; v++) { veg::TreeParams tp = treeParams(n, v);
@@ -217,8 +226,9 @@ static RC& rcOf(Node* n) {
       int type = std::min(std::max(n->i("tree_type"), 0), 2); float H = std::max(n->f("height"), .5f), ws = std::max(n->f("wind_strength"), 0.f);
       r.mat = rnd::Material(); r.mat.tAlb = veg::barkTexture(type); r.mat.tNrm = veg::barkNormal(type); r.mat.normalScale = 1; r.mat.flags = 8 | 32; r.mat.rough = .92f; r.mat.wind = .045f * H * ws;
       r.mat2 = rnd::Material(); r.mat2.tAlb = veg::leafTexture(type); r.mat2.flags = 1 | 8 | 32 | 64; r.mat2.alphaCut = .5f; r.mat2.rough = .68f; r.mat2.doubleSided = true; r.mat2.wind = r.mat.wind;
-      r.vegH = H; forestLayout(n, r.vInst, r.vVar);
-    } else if (t == "CPUParticles3D") r.kind = RC::PARTICLES;
+      r.vegH = H; forestLayout(n, r.vInst, r.vVar); r.vBase = r.vInst; r.vVarBase = r.vVar;
+    } else if (t == "Terrain3D") { r.kind = RC::TERRAIN; r.castShadow = n->b("cast_shadow"); r.mat = terrain::material(n); }
+    else if (t == "CPUParticles3D") r.kind = RC::PARTICLES;
     else if (t == "GPUParticles3D") r.kind = RC::GPARTICLES;
     else if (t == "DirectionalLight3D") { r.kind = RC::SUN; rnd::Sun& s = r.sun; s.on = true; s.color = lin3(n->c("light_color")); s.energy = n->f("light_energy");
       s.shadows = n->b("shadow_enabled"); s.angular = n->f("light_angular_distance"); s.maxDist = n->f("directional_shadow_max_distance"); s.bias = n->f("shadow_bias"); s.pcss = n->b("shadow_soft"); s.vsm = n->b("shadow_virtual"); }
@@ -277,6 +287,39 @@ rnd::Env envFrom(const Node* w) {
 }
 
 static mat4 s_firstCamG;   // матрица первой камеры обхода (если ни одна не текущая)
+// трава и деревья на ландшафте: каждая плитка травы (каждое дерево) — на высоте рельефа под ней, плитка ещё и наклоняется по склону.
+// На крутом и там, где слой 1 («трава») не лежит, — не растут. Пересчёт — только когда рельеф правили или двигали (terrain::groundGen)
+// или сдвинули само поле.
+static uint64_t matSig(const mat4& M) { uint64_t h = 1469598103934665603ull; const uint8_t* b = (const uint8_t*)M.m; for (size_t i = 0; i < sizeof M.m; i++) { h ^= b[i]; h *= 1099511628211ull; } return h; }
+static void snapToGround(const Node* n, RC& rc, const mat4& G, bool grass) {
+  rc.vInst.clear(); rc.vVar.clear(); rc.snapBox = AABB();
+  vec3 up = G.col(1), ax = G.col(0), az = G.col(2); float upy = std::fabs(up.y) > 1e-4f ? up.y : 1e-4f;
+  float cr = grass ? veg::TILE * .5f : n->f("height") * .45f * n->f("crown_size"), top = grass ? rc.vegH * 1.4f : rc.vegH;
+  for (size_t i = 0; i < rc.vBase.size(); i++) {
+    mat4 M = rc.vBase[i]; vec3 c = M.pos(), wp = xformPoint(G, c); float h, gw = 1; vec3 nw;
+    if (terrain::groundAt(s_root, wp, h, &nw, &gw)) {
+      if (nw.y < (grass ? .72f : .62f) || gw < (grass ? .45f : .3f)) continue;
+      M.m[13] += (h - wp.y) / upy;
+      if (grass) {   // сдвиг по склону: травинки остаются вертикальными, основание плитки ложится на землю
+        float gx = -nw.x / std::max(nw.y, .2f), gz = -nw.z / std::max(nw.y, .2f);
+        mat4 S; S.m[1] = (gx * ax.x + gz * ax.z) / upy; S.m[9] = (gx * az.x + gz * az.z) / upy;
+        mat4 R0 = M; R0.m[12] = R0.m[13] = R0.m[14] = 0; M = translate(M.pos()) * S * R0;
+      }
+    }
+    rc.vInst.push_back(M); rc.vVar.push_back(rc.vVarBase[i]);
+    float sc = grass ? 1.f : length(M.col(0)); vec3 p = M.pos();
+    rc.snapBox.add(p - vec3(cr * sc, grass ? cr * 1.2f : 0.f, cr * sc)); rc.snapBox.add(p + vec3(cr * sc, top * sc + (grass ? cr * 1.2f : 0.f), cr * sc));
+  }
+}
+static void groundFollow(const Node* n, RC& rc, const mat4& G, bool grass) {
+  if (rc.vBase.empty()) return;
+  uint64_t sig = terrain::anyIn(s_root) ? matSig(G) ^ ((uint64_t)terrain::groundGen() << 1) ^ 1 : 0;
+  if (sig == rc.gSig) return;
+  rc.gSig = sig;
+  if (sig) snapToGround(n, rc, G, grass); else { rc.vInst = rc.vBase; rc.vVar = rc.vVarBase; rc.snapBox = AABB(); }
+}
+struct TerrainDraw { Node* n; mat4 G, prev; RC* rc; };
+static std::vector<TerrainDraw> s_terr;   // ландшафты кадра: рисуются после обхода, когда известна камера
 static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
   if (n->freed) return;
   RC& rc = rcOf(n);
@@ -363,6 +406,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
       F.boneFix.push_back({(uint32_t)F.draws.size(), off}); F.draws.push_back(d); F.drawNodes.push_back(n);
       A.prevM = M; n->prevGlobal = G; n->hasPrev = true; } break;
     case RC::GRASS: {   // плитки поля: одна сетка на много мест (инстансинг), вдали — прореживание в рендере
+      groundFollow(n, rc, G, true);
       mat4 prev = n->hasPrev ? n->prevGlobal : G; float e = rc.mat.wind * 1.3f + .05f;
       auto make = [&](size_t i, GpuMesh* g, rnd::Draw& d) {
         d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G * rc.vInst[i]; d.prevM = prev * rc.vInst[i]; d.mat = rc.mat;
@@ -376,6 +420,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
         rnd::Draw d; make(i, g, d); F.draws.push_back(d); F.drawNodes.push_back(n); }
       n->prevGlobal = G; n->hasPrev = true; break; }
     case RC::TREE: {    // деревья: древесина и листва, у каждой — два упрощённых варианта для дали
+      groundFollow(n, rc, G, false);
       mat4 prev = n->hasPrev ? n->prevGlobal : G; int nv = std::max((int)rc.vm.size() / 6, 1); float e = rc.mat.wind * 1.2f;
       auto make = [&](size_t i, int v, int part, GpuMesh* g, rnd::Draw& d) {
         mat4 M = G * rc.vInst[i]; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = M; d.prevM = prev * rc.vInst[i]; d.mat = part ? rc.mat2 : rc.mat;
@@ -390,6 +435,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
         for (int part = 0; part < 2; part++) { GpuMesh* g = rc.vm[(size_t)(v * 3) * 2 + part]; if (!g || !g->count) continue;
           rnd::Draw d; make(i, v, part, g, d); F.draws.push_back(d); F.drawNodes.push_back(n); } }
       n->prevGlobal = G; n->hasPrev = true; break; }
+    case RC::TERRAIN: { mat4 prev = n->hasPrev ? n->prevGlobal : G; s_terr.push_back({n, G, prev, &rc}); n->prevGlobal = G; n->hasPrev = true; break; }
     case RC::PARTICLES: particles::draws(n, G, F); break;
     case RC::GPARTICLES: particles::emitter(n, G, F); break;
     case RC::SUN: if (!F.hasSun) { F.hasSun = true; F.sun = rc.sun; F.sun.dir = normalize(G.col(2)); } break;
@@ -404,10 +450,17 @@ void collect(Node* root, Frame& F, const Preview* pv) {
   // память векторов сохраняется между кадрами
   s_now = nowSec();
   F.draws.clear(); F.drawNodes.clear(); F.lights.clear(); F.emitters.clear(); F.bones.clear(); F.boneFix.clear(); F.sun = rnd::Sun(); F.env = rnd::Env(); F.hasSun = F.hasEnv = false; F.camera = F.firstCamera = nullptr;
+  bool viewKnown = F.viewKnown; F.viewKnown = false;
   if (!root) return;
+  s_root = root; s_terr.clear(); terrain::beginScene(root);
   walk(root, mat4(), false, F);
   for (auto& bf : F.boneFix) if (bf.first < F.draws.size()) F.draws[bf.first].bones = F.bones.data() + bf.second;   // вектор костей больше не растёт
   if (!F.camera && F.firstCamera) { F.camera = F.firstCamera; F.cameraG = s_firstCamG; }
+  if (!s_terr.empty()) {   // ландшафт: детализация кусков — по расстоянию от того, кто смотрит (камера — такой, какой её нарисовали)
+    vec3 view = viewKnown ? F.viewPos : F.camera ? F.cameraG.pos() : s_terr[0].G.pos() + vec3(0, 50, 0);
+    for (auto& t : s_terr) terrain::draws(t.n, t.G, t.prev, view, t.rc->mat, t.rc->castShadow, F.draws, F.drawNodes);
+    s_terr.clear();
+  }
   if (pv) {
     if (!F.hasSun && pv->sun) { F.sun.on = true; float alt = pv->sunAlt * PI / 180, az = pv->sunAz * PI / 180;   // солнце предпросмотра
       F.sun.dir = normalize(vec3(std::cos(alt) * std::sin(az), std::sin(alt), std::cos(alt) * std::cos(az))); F.sun.energy = pv->sunEnergy; F.sun.color = pv->sunColor; F.sun.shadows = pv->sunShadows; F.sun.maxDist = pv->shadowDist; }
@@ -459,7 +512,9 @@ bool raycast(Node* root, vec3 ro, vec3 rd, Node** hit, float* tOut, bool editor,
       float t; if (b.valid() && rayBox(lo, ld, b, t)) { vec3 wp = xformPoint(G, lo + ld * t); float wt = dot(wp - ro, rd) + (n->type == "Grass3D" ? .05f : 0.f); if (wt > 0 && wt < best) { best = wt; bn = n; } }
     } else if (editor && n->type == "Tree3D") {
       // деревья: ствол и крона — две рамки на каждое дерево леса
-      std::vector<mat4> inst; std::vector<uint16_t> var; forestLayout(n, inst, var); float H = n->f("height"), tr = n->f("trunk_radius") * 1.6f, cr = H * .32f * n->f("crown_size");
+      std::vector<mat4> inst; std::vector<uint16_t> var; float H = n->f("height"), tr = n->f("trunk_radius") * 1.6f, cr = H * .32f * n->f("crown_size");
+      if (n->rcache && !((const RC*)n->rcache.get())->vBase.empty()) inst = ((const RC*)n->rcache.get())->vInst;   // как нарисовано (на ландшафте — посажены на рельеф)
+      else forestLayout(n, inst, var);
       AABB trunk, crown; trunk.add({-tr, 0, -tr}); trunk.add({tr, H * .7f, tr}); crown.add({-cr, H * .38f, -cr}); crown.add({cr, H, cr});
       for (auto& M : inst) { mat4 IM = inverse(M); vec3 o = xformPoint(IM, lo), d = xformDir(IM, ld);
         for (const AABB* bx : {&trunk, &crown}) { float t; if (rayBox(o, d, *bx, t)) { vec3 wp = xformPoint(G * M, o + d * t); float wt = dot(wp - ro, rd); if (wt > 0 && wt < best) { best = wt; bn = n; } } } }
@@ -468,6 +523,8 @@ bool raycast(Node* root, vec3 ro, vec3 rd, Node** hit, float* tOut, bool editor,
       float r = n->is("CollisionShape3D") ? 0 : .35f; if (r <= 0) return;
       vec3 c = G.pos(); vec3 oc = ro - c; float b = dot(oc, rd), cc = dot(oc, oc) - r * r, h = b * b - cc; if (h < 0) return;
       float t = -b - std::sqrt(h); if (t > 0 && t < best) { best = t; bn = n; }
+    } else if (n->type == "Terrain3D") {
+      float t; if (terrain::raycast(n, G, ro, rd, best, t) && t > 0 && t < best) { best = t; bn = n; }
     } else if (editor && n->type == "CollisionShape3D") {
       // форма без сетки: по её границам (чуть дальше настоящей сетки, чтобы та выигрывала)
       AABB b = localBox(n); float t; if (b.valid() && rayBox(lo, ld, b, t)) { vec3 wp = xformPoint(G, lo + ld * t); float wt = dot(wp - ro, rd) + .02f; if (wt > 0 && wt < best) { best = wt; bn = n; } }

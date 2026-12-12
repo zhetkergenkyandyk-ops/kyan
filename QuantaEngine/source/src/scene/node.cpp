@@ -6,6 +6,7 @@
 #include <atomic>
 #include <string_view>
 #include <unordered_set>
+#include <chrono>
 
 // ---------------- значения ----------------
 bool Var::operator==(const Var& o) const {
@@ -354,6 +355,34 @@ void init() {
     { auto& p = F(c, "area_radius", "Радиус леса", 15, 1, 2000, .1f, "Лес"); p.hint = "м"; p.visible = [](const Node& n) { return n.i("count") > 1; }; }
     F(c, "size_random", "Разброс размера", .25f, 0, .8f, .01f, "Лес").visible = [](const Node& n) { return n.i("count") > 1; };
     F(c, "wind_strength", "Сила ветра", 1, 0, 4, .01f, "Ветер"); B(c, "cast_shadow", "Отбрасывает тень", true, "Дерево"); }
+  // ландшафт: карта высот с генератором, кистями и четырьмя слоями покраски (scene/terrain.cpp)
+  { auto& c = def("Terrain3D", "Node3D", "Terrain3D", "Ландшафт: холмы, горы, остров или долина с озером строятся по параметрам, дальше правятся кистями "
+      "(поднять, опустить, сгладить, покрасить). Вдали рисуется проще; трава и деревья садятся на рельеф, по нему ходят и ездят.", true);
+    E(c, "generator", "Рельеф", "Холмы,Горы,Остров,Долина с озером,Плато,Ровный", 0, "Рельеф");
+    F(c, "size", "Сторона", 256, 8, 16384, 1, "Рельеф").hint = "м";
+    E(c, "resolution", "Детализация", "129×129,257×257,513×513,1025×1025,2049×2049", 2, "Рельеф").tip = "Точек высоты по стороне: больше — мельче подробности и больше памяти (2049×2049 — около 35 МБ)";
+    F(c, "height", "Высота гор", 40, .1f, 4000, .1f, "Рельеф").hint = "м";
+    I(c, "seed", "Зерно случайности", 1, 0, 99999, "Рельеф");
+    F(c, "roughness", "Неровность", .5f, 0, 1, .01f, "Рельеф");
+    F(c, "erosion", "Эрозия", .5f, 0, 1, .01f, "Рельеф").tip = "Размыв водой: русла, осыпи и наносы в низинах";
+    E(c, "slope_layer", "Склоны покрывает", "Ничего,Слой 1,Слой 2,Слой 3,Слой 4", 2, "Склоны").tip = "Этот слой сам ложится на крутые склоны — и после правки кистями";
+    { auto& p = F(c, "slope_angle", "Круче чем", 38 * PI / 180, 10 * PI / 180, 80 * PI / 180, .01f, "Склоны"); p.degrees = true; p.visible = [](const Node& n) { return n.i("slope_layer") > 0; }; }
+    static const char* kLayer[4] = {"Слой 1 · трава", "Слой 2 · скалы", "Слой 3 · песок", "Слой 4 · снег"};
+    const float tile[4] = {4, 7, 3, 5}, rough[4] = {.85f, .72f, .9f, .55f};
+    for (int k = 0; k < 4; k++) { std::string p = "layer" + std::to_string(k + 1) + "_";
+      FILEP(c, (p + "texture").c_str(), "Текстура", IMG, kLayer[k]).tip = "Своя картинка слоя (альфа — высота для смешивания). Пусто — встроенная";
+      FILEP(c, (p + "normal").c_str(), "Карта нормалей", IMG, kLayer[k]);
+      F(c, (p + "tile").c_str(), "Повтор через", tile[k], .1f, 500, .05f, kLayer[k]).hint = "м";
+      C(c, (p + "tint").c_str(), "Оттенок", {1, 1, 1, 1}, kLayer[k]);
+      F(c, (p + "roughness").c_str(), "Шероховатость", rough[k], .03f, 1, .01f, kLayer[k]); }
+    F(c, "lod_distance", "Подробно до", 60, 5, 2000, 1, "Отрисовка").hint = "м";
+    c.props.back().tip = "Ближе — полная детализация; дальше рельеф рисуется проще (в 2, 4 и 8 раз)";
+    F(c, "normal_strength", "Рельефность текстур", 1, 0, 3, .01f, "Отрисовка");
+    B(c, "cast_shadow", "Отбрасывает тень", true, "Отрисовка");
+    B(c, "collision", "Столкновения", true, "Физика").tip = "По ландшафту ходят персонажи, катятся тела и ездят машины";
+    FILEP(c, "data_file", "Файл рельефа", "*.terrain", "Данные").tip = "Записывается сам при сохранении сцены, если рельеф правили кистями. Нетронутый рельеф строится по параметрам — файла не нужно";
+    { auto& p = I(c, "data_rev", "Правка", 0, 0, 2000000000, "Данные"); p.visible = [](const Node&) { return false; }; }
+    { auto& p = P(c, "data_id", "Номер данных", PT::String, Var::Str(""), "Данные"); p.visible = [](const Node&) { return false; }; } }
   { auto& c = def("RayCast3D", "Node3D", "RayCast3D", "Луч: каждый кадр физики проверяет, во что упирается (земля под ногами, прицел, видимость врага).", true);
     B(c, "enabled", "Включён", true); V3(c, "target_position", "Конец луча", {0, -1, 0}); B(c, "exclude_parent", "Не видеть родителя", true); }
   // понятные названия для редактора (в скриптах по-прежнему имена классов: is_class("RigidBody3D"), new("Label")…)
@@ -364,7 +393,7 @@ void init() {
     {"CharacterBody3D", "Персонаж"}, {"RigidBody3D", "Физическое тело"}, {"Area3D", "Триггер-зона"}, {"CollisionShape3D", "Коллайдер"},
     {"Control", "Интерфейс"}, {"Label", "Надпись"}, {"Button", "Кнопка"}, {"ColorRect", "Цветная плашка"}, {"ProgressBar", "Полоса прогресса"},
     {"TextureRect", "Картинка"}, {"AudioStreamPlayer", "Звук"}, {"AudioStreamPlayer3D", "3D-звук"}, {"CPUParticles3D", "Частицы (процессор)"}, {"GPUParticles3D", "Частицы"}, {"RayCast3D", "Луч"},
-    {"Humanoid3D", "Человек"}, {"Grass3D", "Трава"}, {"Tree3D", "Дерево / лес"}};
+    {"Humanoid3D", "Человек"}, {"Grass3D", "Трава"}, {"Tree3D", "Дерево / лес"}, {"Terrain3D", "Ландшафт"}};
   for (auto& c : s_classes) { c->title = c->name; for (auto& t : kTitles) if (c->name == t[0]) c->title = t[1]; }
   for (auto& c : s_classes) ::buildFlat(c.get());
 }
@@ -532,7 +561,11 @@ std::string Node::pathTo(const Node* t) const {
 void Node::walk(const std::function<void(Node*)>& f) { f(this); for (size_t i = 0; i < children.size(); i++) children[i]->walk(f); }
 
 std::unique_ptr<Node> makeNode(const std::string& type, const std::string& name) {
-  auto n = std::make_unique<Node>(); n->id = newNodeId(); n->type = classdb::get(type) ? type : "Node"; n->name = name.empty() ? n->type : name; return n;
+  auto n = std::make_unique<Node>(); n->id = newNodeId(); n->type = classdb::get(type) ? type : "Node"; n->name = name.empty() ? n->type : name;
+  if (n->type == "Terrain3D") {   // номер данных рельефа — сразу (не повторяется между сессиями: сцены с разными ландшафтами не делят данные)
+    static uint64_t k = 0; uint64_t h = (uint64_t)std::chrono::high_resolution_clock::now().time_since_epoch().count() * 0x9E3779B97F4A7C15ull ^ (++k * 0xC2B2AE3D27D4EB4Full) ^ (uint64_t)(uintptr_t)n.get();
+    h ^= h >> 31; h *= 0xBF58476D1CE4E5B9ull; h ^= h >> 29; char b[24]; snprintf(b, sizeof b, "%016llx", (unsigned long long)h); n->p["data_id"] = Var::Str(b); }
+  return n;
 }
 std::unique_ptr<Node> cloneNode(const Node* s, bool keepIds) {
   auto n = std::make_unique<Node>(); n->id = keepIds ? s->id : newNodeId(); n->name = s->name; n->type = s->type; n->p = s->p; n->script = s->script; n->scriptVars = s->scriptVars;

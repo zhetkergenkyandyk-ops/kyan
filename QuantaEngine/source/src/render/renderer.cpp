@@ -553,6 +553,7 @@ static bool rtBuild(VkCommandBuffer c, View* v, const std::vector<Draw>& draws, 
     RtInst t{}; t.vtx[0] = (uint32_t)g.va; t.vtx[1] = (uint32_t)(g.va >> 32); t.idx[0] = (uint32_t)g.ia; t.idx[1] = (uint32_t)(g.ia >> 32);
     t.tex = m.tAlb; t.nv = g.nv; t.alphaCut = (m.flags & 1) ? m.alphaCut : -1.f; t.ntri = g.cnt / 3;
     t.albedo = vec4(m.albedo.x * d.tint.x, m.albedo.y * d.tint.y, m.albedo.z * d.tint.z, m.albedo.w * d.tint.w); t.uv = m.uv; t.emission = vec4(m.emission, (float)m.tEm);
+    if (m.kind == 2) { t.tex = 0; t.alphaCut = -2.f; t.albedo = vec4(1, 1, 1, 1); t.emission = vec4(0, 0, 0, 0); }   // ландшафт: цвет для лучей — в вершинах (средний по слоям), поля материала заняты слоями
     tab.push_back(t);
   }
   // уборка: давно не нужные BLAS и скелетные копии
@@ -740,7 +741,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   jobs::each(nd, 256, [&](size_t i) {
     const Draw& d = draws[i]; const Material& m = d.mat;
     Inst I; I.M = d.M; I.P = d.prevM; I.tint = d.tint; I.tex[0] = m.tAlb; I.tex[1] = m.tNrm; I.tex[2] = m.tORM; I.tex[3] = m.tEm;
-    I.albedo = m.albedo; I.emission = vec4(m.emission, m.tNrm ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags | (m.doubleSided ? 128 : 0); I.flags[1] = (m.flags & 32) ? (int)(clampf(m.wind, 0.f, 100.f) * 1000.f) : (int)(clampf(m.refract, 0.f, 1.f) * 1000.f); I.flags[2] = m.kind; I.flags[3] = 0;
+    I.albedo = m.albedo; I.emission = vec4(m.emission, (m.tNrm || m.kind == 2) ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags | (m.doubleSided ? 128 : 0); I.flags[1] = (m.flags & 32) ? (int)(clampf(m.wind, 0.f, 100.f) * 1000.f) : (int)(clampf(m.refract, 0.f, 1.f) * 1000.f); I.flags[2] = m.kind; I.flags[3] = 0;
     if (d.bones && d.nBones > 0) I.flags[3] = (int)((boneOff.find(d.bones)->second.first + 1u) | ((uint32_t)d.nBones << 20));   // find, не []: из потоков только чтение
     std::memcpy(inst.ptr + i * sizeof(Inst), &I, sizeof(Inst));
     s_cnt[i] = d.count;

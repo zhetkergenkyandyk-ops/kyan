@@ -15,6 +15,7 @@ struct Frame {
   mat4 cameraG;                                          // матрица камеры такой, какой её нарисовали (со сглаживанием физики)
   // сглаживание физики (игра): local узлов между двумя шагами физики — вместо их настоящего local (только для рисования)
   const std::unordered_map<const Node*, mat4>* interp = nullptr;
+  vec3 viewPos; bool viewKnown = false;                  // откуда смотрят (вьюпорт редактора): детализация ландшафта; иначе — камера сцены
 };
 struct Preview {                                         // солнце и окружение предпросмотра (если в сцене их нет)
   bool sun = true, env = true;
