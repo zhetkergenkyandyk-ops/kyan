@@ -68,7 +68,8 @@ bool loadSettings(const std::string& dir, Settings& s) {
     else if (sec == "display") { if (k == "window/width") s.width = (int)x.num(); else if (k == "window/height") s.height = (int)x.num(); else if (k == "window/fullscreen") s.fullscreen = x.truthy();
       // window/vsync (0.7) не читается: 0.7 записывал true во все проекты, а теперь по умолчанию кадры без ограничения
       else if (k == "window/frame_limit") s.frameLimit = std::min(std::max((int)x.num(), -2), 1000);
-      else if (k == "window/frame_pacing") s.framePacing = x.truthy(); else if (k == "debug/frame_stats") s.frameStats = x.truthy(); }
+      else if (k == "window/frame_pacing") s.framePacing = x.truthy(); else if (k == "debug/frame_stats") s.frameStats = x.truthy();
+      else if (k == "debug/poly_counter") s.polyCounter = x.truthy(); }
     else if (sec == "physics") { if (k == "gravity") s.gravity = (float)x.num(); else if (k == "interpolation") s.physInterp = x.truthy(); }
     else if (sec == "rendering") { if (k == "clear_color") s.clearColor = x.v; else if (k == "render_scale") s.renderScale = std::min(std::max((float)x.num(), .25f), 2.f); else if (k == "quality") s.quality = std::min(std::max((int)x.num(), 0), 5);
       else if (k == "dynamic_resolution") s.dynamicRes = x.truthy(); else if (k == "target_fps") s.targetFps = std::min(std::max((int)x.num(), 20), 360); else if (k == "min_render_scale") s.minScale = std::min(std::max((float)x.num(), .25f), 1.f); }
@@ -84,7 +85,7 @@ bool saveSettings(const std::string& dir, const Settings& s) {
   o += "run/main_scene = " + Var::Str(s.mainScene).text() + "\n\n[display]\nwindow/width = " + std::to_string(s.width) + "\nwindow/height = " + std::to_string(s.height) +
        "\nwindow/fullscreen = " + (s.fullscreen ? "true" : "false") +
        "\n; частота кадров: 0 — без ограничения, -1 — вертикальная синхронизация, -2 — синхронизация и на 3 ниже частоты монитора (G-Sync/FreeSync), N — не больше N кадров в секунду\nwindow/frame_limit = " + std::to_string(s.frameLimit) +
-       (s.framePacing ? std::string() : "\nwindow/frame_pacing = false") + (s.frameStats ? "\ndebug/frame_stats = true" : std::string()) +
+       (s.framePacing ? std::string() : "\nwindow/frame_pacing = false") + (s.frameStats ? "\ndebug/frame_stats = true" : std::string()) + "\ndebug/poly_counter = " + (s.polyCounter ? "true" : "false") +
        "\n\n[physics]\ngravity = " + Var::Float(s.gravity).text() + "\ninterpolation = " + (s.physInterp ? "true" : "false") +
        "\n\n[rendering]\nclear_color = " + Var::Color(s.clearColor).text() + "\nrender_scale = " + Var::Float(s.renderScale).text() + "\nquality = " + std::to_string(s.quality) +
        (s.dynamicRes ? "\ndynamic_resolution = true\ntarget_fps = " + std::to_string(s.targetFps) + "\nmin_render_scale = " + Var::Float(s.minScale).text() : std::string()) + "\n\n[input]\n";
@@ -256,7 +257,10 @@ bool Runtime::start(std::unique_ptr<Node> root, const std::string& path) {
 }
 
 void Runtime::update(const FrameIn& f) {
-  float dt = std::min(f.dt, .1f) * timeScale;
+  // время кадра — всегда настоящее (секунды), а не «один кадр»: скорость игры не зависит от частоты кадров
+  double clockNow = app::time();
+  float frameDt = f.dt >= 0 ? f.dt : clockPrev < 0 ? 0.f : (float)(clockNow - clockPrev); clockPrev = clockNow;
+  float dt = std::min(frameDt, .1f) * timeScale;
   vpPos = f.pos; vpSize = f.size; focused = f.focused;
   memcpy(prevKey, key, sizeof key); events.clear();
   // ввод: только когда окно игры в фокусе
@@ -314,7 +318,7 @@ void Runtime::update(const FrameIn& f) {
   }
   if (paused != wasPaused) { audio::setPaused(this, paused); wasPaused = paused; }
   audio::update(this, inverse(cam.view));
-  frames++; fps = fps * .95f + (f.dt > 0 ? 1 / f.dt : 60) * .05f;
+  frames++; if (frameDt > 0) fps = fps <= 0 ? 1 / frameDt : fps * .95f + (1 / frameDt) * .05f;
   flushFree();
   if (!changeTo.empty() || reload) {
     std::string p = reload ? scenePath : changeTo; changeTo.clear(); reload = false; std::string err;

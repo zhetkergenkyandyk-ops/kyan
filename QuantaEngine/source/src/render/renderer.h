@@ -137,6 +137,8 @@ struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObje
   int cluObjects = 0, cluCand = 0, cluCandTris = 0, cluDrawn = 0, cluTris = 0; bool cluGPU = false;   // кластерная геометрия: объектов, кластеров после выбора уровня, видимых после проверки глубины (с задержкой в 2 кадра)
   int emitters = 0, particles = 0;   // частицы на видеокарте: испускателей в кадре и живых частиц (с задержкой в несколько кадров)
   int rtMode = 0, rtInstances = 0, rtBlas = 0;   // лучи: режим кадра (0 — без лучей), экземпляров в TLAS, сеток с BLAS
-  float vsmBias = 0; };   // draws — вызовы (после объединения), objects — объекты
-Stats lastStats();
+  long long sceneTris = 0;                        // полигонов (треугольников) во всех объектах вида при полной детализации — до отсечения и LOD
+  float vsmBias = 0; };   // draws — вызовы (после объединения), objects — объекты; tris — треугольников нарисовано в кадре (после отсечения и LOD, с частицами)
+Stats lastStats();                      // статистика последнего нарисованного вида (любого)
+Stats viewStats(View* v);               // статистика последнего кадра этого вида (вьюпорт и окно игры рисуются в одном кадре — у каждого свои цифры)
 }

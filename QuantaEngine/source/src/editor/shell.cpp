@@ -98,6 +98,7 @@ static std::vector<Cmd>& cmds() {
     {"Вид", "Сетка вьюпорта вкл/выкл", "", "Grid", [] { S.showGrid = !S.showGrid; }, nullptr},
     {"Вид", "Реалтайм вьюпорта вкл/выкл", "", "View3D", [] { S.realtime = !S.realtime; }, nullptr},
     {"Вид", "Статистика кадра во вьюпорте", "", "Ruler", [] { S.showStats = !S.showStats; }, nullptr},
+    {"Вид", "Счётчик полигонов вкл/выкл", "", "Ruler", [] { S.showPolys = !S.showPolys; }, nullptr},
     {"Вид", "Полноэкранный режим", "Shift+F11", "ExternalLink", [] { app::toggleFullscreen(); }, nullptr},
     {"Вид", "Сбросить расположение панелей", "", "Panels2", [] { S.resetLayout = true; }, nullptr},
     {"Проект", "Настройки проекта…", "", "Tools", [] { S.winSettings = true; }, nullptr},
@@ -543,6 +544,8 @@ void renderPanel() {
   ImGui::Checkbox("Сетка", &S.showGrid); ImGui::SameLine(170 * s); ImGui::Checkbox("Значки и формы", &S.showGizmos);
   ImGui::Checkbox("Статистика кадра", &S.showStats); ImGui::SameLine(170 * s); ImGui::Checkbox("Реалтайм", &S.realtime);
   ui::tooltip("Выключено — вьюпорт рисуется по вводу (и 4 раза в секунду), а не каждый кадр: меньше нагрузка, когда вы ничего не делаете");
+  ImGui::Checkbox("Счётчик полигонов", &S.showPolys);
+  ui::tooltip("В правом нижнем углу вьюпорта и окна игры: сколько полигонов (треугольников) нарисовано в кадре — после отсечения невидимого и LOD,\nи сколько их во всей сцене при полной детализации");
   ImGui::Spacing();
   // ---- окружение сцены ----
   if (ImGui::CollapsingHeader("Окружение и солнце сцены", ImGuiTreeNodeFlags_DefaultOpen)) {

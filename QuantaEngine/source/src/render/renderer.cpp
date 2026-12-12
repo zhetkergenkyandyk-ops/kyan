@@ -63,6 +63,7 @@ struct View {
   gpu::AS tlas; uint32_t tlasCap = 0; gpu::Image rtAO[2], rtGI[2], rtRefl[2]; int rtCur = 0; uint32_t rtSeen = 0; bool rtValid = false;
   struct PickMeta { int x = 0, y = 0, w = 0, h = 0, rw = 0, rh = 0; mat4 invVP; uint32_t tag = 0; bool valid = false; } pickMeta[gpu::FRAMES];
   bool pickWant = false; float pu0 = 0, pv0 = 0, pu1 = 0, pv1 = 0; uint32_t pickTag = 0;
+  Stats stats;   // статистика последнего кадра этого вида (счётчик полигонов)
 };
 
 static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ, pVoxel, pVxClear, pVxInject, pVxMip, pVxGI, pVsmMark, pCluCull;
@@ -80,6 +81,7 @@ static Stats s_stats; static bool s_occlusion = true, s_cluGPU = true;
 void setOcclusion(bool on) { s_occlusion = on; }
 void setClusterGPU(bool on) { s_cluGPU = on; }
 Stats lastStats() { return s_stats; }
+Stats viewStats(View* v) { return v ? v->stats : Stats(); }
 
 static uint64_t hashBytes(const void* p, size_t n, uint64_t h = 1469598103934665603ull) { const uint8_t* b = (const uint8_t*)p; for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 1099511628211ull; } return h; }
 
@@ -587,6 +589,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   if (!v || v->w <= 0) return;
   init();
   s_stats = Stats();
+  for (const Draw& d : draws) s_stats.sceneTris += d.count / 3;   // полигонов в сцене: каждый объект целиком (у кластерных — исходная сетка)
   // ---- пресет качества: отключает дорогие эффекты сцены (низкое, среднее) или поднимает точность (ультра) ----
   Env env = envIn; Sun sunQ = sunIn; int q = v->quality; s_renderCalls++;
   // аппаратные лучи: «ультра (RT)» — всё лучами, иначе — как задано в окружении; на низком и среднем — без лучей
@@ -783,7 +786,10 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     gpu::gpuMark(c, "кадр: начало"); simParticles(c, *emitters, emList); gpu::gpuMark(c, "частицы: шаг");
     for (auto& ed : emList) { const AABB& b = ed.e->bounds;
       ed.visible = !b.valid() || boxInFrustum(fr, b, cam.ortho ? 4 : 5); ed.dist = b.valid() ? length((b.lo + b.hi) * .5f - cam.pos) : 0.f;
-      s_stats.emitters++; s_stats.particles += std::max(ed.g->count, 0); }
+      s_stats.emitters++; s_stats.particles += std::max(ed.g->count, 0);
+      // полигоны частиц: спрайт — 2 треугольника, сфера или куб — треугольники сетки (живых — с задержкой в несколько кадров)
+      long long pt = (long long)std::max(ed.g->count, 0) * (ed.e->mode >= 2 ? ed.e->mesh.count / 3 : 2u);
+      s_stats.sceneTris += pt; if (ed.visible) s_stats.tris += (int)std::min(pt, 2000000000LL); }
   }
   static std::vector<Item> items; MeshRef tmp;
   auto shadowPipe = [](const Draw& d) { return (d.mat.flags & 1) ? 2 : d.closed ? 0 : 1; };
@@ -1567,5 +1573,6 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   gpu::gpuMark(c, "финал");
   gpu::transition(c, v->out, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
   v->prevVP = vpNJ; v->hasPrev = true; v->reset = false; v->frame++; v->cur ^= 1;
+  v->stats = s_stats;
 }
 }

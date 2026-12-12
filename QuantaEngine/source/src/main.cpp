@@ -128,6 +128,7 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
       rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt);
       dl->AddImage(ui::tex(rnd::viewTex(view)), {0, 0}, sz); R->drawHud(dl, {0, 0}, sz);
       if (cfg.frameStats) ui::frameStats(ImGui::GetForegroundDrawList(), {12, 10}, 1.f);   // «Статистика кадра» из настроек проекта
+      if (cfg.polyCounter) { auto ps = rnd::viewStats(view); ui::polyCounter(ImGui::GetForegroundDrawList(), sz, ps.tris, ps.sceneTris, 1.f); }   // счётчик полигонов — правый нижний угол
     } else { dl->AddRectFilled({0, 0}, sz, IM_COL32(20, 22, 28, 255)); dl->AddText({40, 40}, IM_COL32(255, 140, 140, 255), fatal.c_str()); }
     ui::render(c, uiImg, {0, 0, 0, 1});
     gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();

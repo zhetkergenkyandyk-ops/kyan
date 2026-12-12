@@ -206,4 +206,23 @@ float frameStats(ImDrawList* dl, ImVec2 pos, float s, float graphW) {
   }
   return ts.y + gh + pad * 2.5f;
 }
+// 1234567 → «1 234 567»
+static void groupDigits(long long n, char* out, size_t cap) {
+  char t[32]; snprintf(t, sizeof t, "%lld", std::max(n, 0LL)); size_t L = strlen(t), o = 0;
+  for (size_t i = 0; i < L && o + 2 < cap; i++) { if (i && (L - i) % 3 == 0) out[o++] = ' '; out[o++] = t[i]; }
+  out[o] = 0;
+}
+void polyCounter(ImDrawList* dl, ImVec2 br, long long frameTris, long long sceneTris, float s) {
+  const char* lab[2] = {"Полигонов в кадре", "в сцене"}; char num[2][40]; groupDigits(frameTris, num[0], sizeof num[0]); groupDigits(sceneTris, num[1], sizeof num[1]);
+  float lw = 0, nw = 0, lh = ImGui::GetTextLineHeight();
+  for (int i = 0; i < 2; i++) { lw = std::max(lw, ImGui::CalcTextSize(lab[i]).x); nw = std::max(nw, ImGui::CalcTextSize(num[i]).x); }
+  float pad = 6 * s, gap = 10 * s, m = 8 * s, bw = lw + gap + nw + pad * 2, bh = lh * 2 + 2 * s + pad * 2;
+  ImVec2 a{br.x - m - bw, br.y - m - bh};
+  dl->AddRectFilled(a, {a.x + bw, a.y + bh}, IM_COL32(20, 22, 28, 170), 3 * s);
+  for (int i = 0; i < 2; i++) {
+    float y = a.y + pad + i * (lh + 2 * s);
+    dl->AddText({a.x + pad + lw - ImGui::CalcTextSize(lab[i]).x, y}, IM_COL32(150, 160, 178, 255), lab[i]);                // подписи — по правому краю своего столбца
+    dl->AddText({a.x + bw - pad - ImGui::CalcTextSize(num[i]).x, y}, i == 0 ? IM_COL32(200, 230, 255, 255) : IM_COL32(170, 190, 215, 255), num[i]);   // числа — по правому краю
+  }
+}
 }

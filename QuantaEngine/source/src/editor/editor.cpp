@@ -505,6 +505,8 @@ static void settingsWindow() {
                     "а не замер часов: дрожание часов и ожиданий на десятые доли миллисекунды не превращается в дрожание движения. Разница с настоящим временем возвращается понемногу");
         row("Статистика кадра в игре"); ch |= ImGui::Checkbox("##fst", &c.frameStats);
         ui::tooltip("Поверх игры: частота кадров, 1% и 0,1% low (средняя частота самых медленных кадров — то, что видно как рывки), худший кадр и график времени кадра");
+        row("Счётчик полигонов в игре"); ch |= ImGui::Checkbox("##pc", &c.polyCounter);
+        ui::tooltip("В правом нижнем углу запущенной игры (отдельное окно и экспорт): полигонов нарисовано в кадре и всего в сцене.\nДля выпуска игры — выключите. Во вкладке «Игра» редактора счётчик включается в «Вид → Счётчик полигонов»");
         row("Гравитация, м/с²"); ch |= ImGui::DragFloat("##gr", &c.gravity, .05f, 0, 100);
         row("Сглаживание физики"); ch |= ImGui::Checkbox("##pi", &c.physInterp);
         ui::tooltip("Физика считается 60 раз в секунду. Когда кадров больше (или меньше), положения тел, персонажей и камеры\nмежду шагами интерполируются — движение плавное при любой частоте кадров. Телепорт (скачок больше 5 м) не сглаживается;\nиз Lua — node:reset_physics_interpolation()");
@@ -823,12 +825,13 @@ static void quickOpen() {
   std::string o; if (quickPick("quick_open", ".tscn,.lua", o)) { if (fs::ext(o) == ".lua") openScript(o); else openScene(o); }
 }
 // ---------------- настройки редактора (общие для всех проектов: editor_settings.cfg в папке настроек) ----------------
-static int s_prefQ = -2; static float s_prefScale = -1, s_prefFly = -1; static double s_prefCheck = 0;
+static int s_prefQ = -2, s_prefPolys = -1; static float s_prefScale = -1, s_prefFly = -1; static double s_prefCheck = 0;
 static void saveEditorPrefs() {
   std::string o = "ui_scale = " + Var::Float(S.uiScale).text() + "\nvsync = " + (S.vsync ? "true" : "false") + "\nbackground_economy = " + (S.bgEconomy ? "true" : "false") +
-                  "\nview_quality = " + std::to_string(S.viewQuality) + "\nview_scale = " + Var::Float(S.viewScale).text() + "\nview_scale_v = 2" + "\nfly_speed = " + Var::Float(S.flySpeed).text() + "\n";
+                  "\nview_quality = " + std::to_string(S.viewQuality) + "\nview_scale = " + Var::Float(S.viewScale).text() + "\nview_scale_v = 2" + "\nfly_speed = " + Var::Float(S.flySpeed).text() +
+                  "\npoly_counter = " + (S.showPolys ? "true" : "false") + "\n";
   fs::mkdirs(fs::configDir()); fs::writeText(fs::join(fs::configDir(), "editor_settings.cfg"), o);
-  s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed;
+  s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed; s_prefPolys = S.showPolys;
 }
 static void loadEditorPrefs() {
   static bool done = false; if (done) return; done = true;
@@ -845,11 +848,12 @@ static void loadEditorPrefs() {
   if (S.viewScale < 0) S.viewScale = kv.count("view_scale") && (kv.count("view_scale_v") || num("view_scale", 0) > 0) ? num("view_scale", 1) : 1;
   S.viewScale = S.viewScale <= 0 ? 0.f : clampf(S.viewScale, .5f, 2.f);
   if (kv.count("fly_speed")) S.flySpeed = clampf(num("fly_speed", 4), .2f, 200);
-  s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed;
+  if (kv.count("poly_counter")) S.showPolys = kv["poly_counter"] == "true";   // нет ключа (настройки до 0.8.1) — счётчик включён
+  s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed; s_prefPolys = S.showPolys;
 }
 static void editorSettings() {
-  // качество и масштаб вьюпорта, скорость полёта меняются в других местах — запоминаются через секунду после смены
-  if (app::time() > s_prefCheck + 1) { s_prefCheck = app::time(); if (s_prefQ != -2 && (S.viewQuality != s_prefQ || S.viewScale != s_prefScale || S.flySpeed != s_prefFly) && !app::anyDown()) saveEditorPrefs(); }
+  // качество и масштаб вьюпорта, скорость полёта, счётчик полигонов меняются в других местах — запоминаются через секунду после смены
+  if (app::time() > s_prefCheck + 1) { s_prefCheck = app::time(); if (s_prefQ != -2 && (S.viewQuality != s_prefQ || S.viewScale != s_prefScale || S.flySpeed != s_prefFly || (int)S.showPolys != s_prefPolys) && !app::anyDown()) saveEditorPrefs(); }
   if (!S.winEditorSettings) return;
   ImGui::SetNextWindowSize({480 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
   if (ImGui::Begin("Настройки редактора###edset", &S.winEditorSettings, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoResize)) {

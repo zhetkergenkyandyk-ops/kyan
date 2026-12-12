@@ -20,6 +20,7 @@ struct Settings {
                            // -2 — синхронизация и на 3 кадра ниже частоты монитора (G-Sync/FreeSync), N — не больше N кадров/с
   bool framePacing = true; // ровный шаг времени: при ограничении кадров время кадра для анимации и физики — ровно период (дрожание часов не дёргает движение)
   bool frameStats = false; // поверх игры: частота кадров, 1% и 0,1% low, график времени кадра
+  bool polyCounter = true; // поверх игры: счётчик полигонов в правом нижнем углу (в кадре и в сцене)
   float gravity = 9.8f; vec4 clearColor{.3f, .3f, .3f, 1};
   bool physInterp = true;  // сглаживание физики: между шагами физики (60 в секунду) положения тел и персонажей интерполируются — плавно при любой частоте кадров
   int quality = 4;         // качество графики: 0 низкое, 1 среднее, 2 высокое, 3 ультра, 4 ультра с лучами, 5 кино
@@ -97,8 +98,11 @@ struct Runtime {
 
   Runtime(); ~Runtime();
   bool start(std::unique_ptr<Node> root, const std::string& path);   // дерево — копия сцены
-  struct FrameIn { ImVec2 pos, size; bool focused = false, hovered = false; float dt = 1 / 60.f; };
+  // dt — время кадра в секундах. Меньше 0 (по умолчанию) — Runtime сам меряет время между вызовами update по часам.
+  // Раньше по умолчанию было 1/60: забытый dt привязывал время игры к числу кадров (при 240 к/с — в 4 раза быстрее)
+  struct FrameIn { ImVec2 pos, size; bool focused = false, hovered = false; float dt = -1; };
   void update(const FrameIn& f);
+  double clockPrev = -1;                                          // для FrameIn::dt < 0: время прошлого update (app::time)
   void render(VkCommandBuffer c, rnd::View* v, int slot, float dt);
   void drawHud(ImDrawList* dl, ImVec2 origin, ImVec2 size);
   void stop();

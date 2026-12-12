@@ -437,7 +437,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
       A.lastPos = pos;
       float sc = length(vec3(G.col(0))) * rc.height / 1.8f; float spd = std::sqrt(A.vel.x * A.vel.x + A.vel.z * A.vel.z);
       if (!rc.faceMotion) A.yaw = nodeYaw;
-      else if (spd > .25f) { float want = std::atan2(-A.vel.x, -A.vel.z), d = want - A.yaw; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; A.yaw += d * std::min(1.f, dt * 9.f); }
+      else if (spd > .25f) { float want = std::atan2(-A.vel.x, -A.vel.z), d = want - A.yaw; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; A.yaw += d * (1 - std::exp(-dt * 9.f)); }   // экспонента, а не min(1, dt·9): одинаково при любой частоте кадров
       A.t += dt * rc.animSpeed;
       mat4 bones[humanoid::NB]; humanoid::pose(rc.animMode, spd / std::max(sc, .05f), A.vel.y / std::max(sc, .05f), A.t, dt * rc.animSpeed, A.phase, bones);
       mat4 M = translate(pos) * rotY(A.yaw) * scale({sc, sc, sc});

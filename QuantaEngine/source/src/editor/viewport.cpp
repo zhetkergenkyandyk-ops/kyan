@@ -279,6 +279,7 @@ static void toolbar(SceneTab* t) {
     if (ImGui::MenuItem("Сбросить камеру")) c = Cam();
     ImGui::Separator();
     ImGui::MenuItem("Сетка", nullptr, &S.showGrid); ImGui::MenuItem("Значки и формы", nullptr, &S.showGizmos); ImGui::MenuItem("Статистика кадра", nullptr, &S.showStats);
+    ImGui::MenuItem("Счётчик полигонов", nullptr, &S.showPolys);
     ImGui::MenuItem("Реалтайм", nullptr, &S.realtime); ui::tooltip("Включено — вьюпорт обновляется каждый кадр: частицы, вода и анимации идут сами.\nВыключено — кадр рисуется по движению мыши и клавишам (и 4 раза в секунду): меньше нагрузка на видеокарту и батарею.\nОкно в фоне замедляется, только если включено «Экономить ресурсы, когда окно не активно» (Настройки редактора)");
     if (ImGui::BeginMenu("Режим отображения")) { const char* m[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)", "Кластеры (цвета)"};
       for (int i = 0; i < 8; i++) if (ImGui::MenuItem(m[i], nullptr, S.debugMode == i)) S.debugMode = i; ImGui::EndMenu(); }
@@ -764,11 +765,12 @@ void viewport3d(VkCommandBuffer c) {
   if (s_flying) label("Полёт: WASD, Q/E — вниз/вверх, Shift — быстрее, колесо — скорость " + std::to_string((int)std::round(S.flySpeed)) + " м/с", IM_COL32(255, 214, 120, 255));
   if (!S.realtime && !S.game) label("Реалтайм выключен (Вид → Реалтайм)", IM_COL32(255, 214, 120, 255));
   if (S.showStats) {   // что ограничивает кадр: видеокарта, процессор или синхронизация с монитором
-    auto st = rnd::lastStats(); float fm = std::max(gpu::frameMs(), 1e-3f), cpu = gpu::cpuMs(), g = gpu::gpuMs();
+    auto st = rnd::viewStats(S.view3d); float fm = std::max(gpu::frameMs(), 1e-3f), cpu = gpu::cpuMs(), g = gpu::gpuMs();
     const char* lim = gpu::vsyncOn() && g < fm * .85f && cpu < fm * .85f ? "синхронизация с монитором" : g >= cpu ? "видеокарта" : "процессор";
     char b[256]; snprintf(b, sizeof b, "Кадр: %.1f мс (%.0f к/с)   ЦП: %.2f мс   GPU: %.2f мс   упор: %s", fm, 1000.f / fm, cpu, g, lim); label(b, IM_COL32(200, 230, 255, 255));
     snprintf(b, sizeof b, "Вызовов: %d   Треугольников: %d   Масштаб рендера: %d%%%s   Показ: %s", st.draws, st.tris, (int)std::lround(rnd::viewScale(S.view3d) * 100), S.viewScale > 0 ? "" : " (авто)", gpu::presentName()); label(b, IM_COL32(200, 230, 255, 255));
     tp.y += ui::frameStats(s_dl, tp, s) + 4 * s; }   // ровность кадра: 1% low и график
+  if (S.showPolys && r) { auto ps = rnd::viewStats(S.view3d); ui::polyCounter(s_dl, {s_pos.x + av.x, s_pos.y + av.y}, ps.tris, ps.sceneTris, s); }   // правый нижний угол
   if (!r && !S.game) emptyScenePanel(s_pos, av);
   s_dl->PopClipRect();
   contextMenu(t);

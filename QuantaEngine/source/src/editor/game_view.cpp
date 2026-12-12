@@ -47,7 +47,12 @@ void gameWorkspace(VkCommandBuffer c) {
   if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && !app::cursorLocked() && ImGui::IsMouseClicked(0) && !hovered) s_focused = false;
   // пока игра в фокусе, клавиатура не управляет интерфейсом редактора
   if (s_focused) io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard; else io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-  game::Runtime::FrameIn fi; fi.pos = pos; fi.size = sz; fi.focused = s_focused && !io.WantTextInput && !ImGui::GetTopMostPopupModal();   // открыт диалог — мышь и клавиатура у редактора fi.hovered = hovered || app::cursorLocked(); fi.dt = S.dt;
+  game::Runtime::FrameIn fi; fi.pos = pos; fi.size = sz;
+  fi.focused = s_focused && !io.WantTextInput && !ImGui::GetTopMostPopupModal();   // открыт диалог — мышь и клавиатура у редактора
+  fi.hovered = hovered || app::cursorLocked();
+  // настоящее время кадра. Раньше эта строка была в хвосте комментария выше и не выполнялась: игра во вкладке «Игра»
+  // получала шаг по умолчанию 1/60 с на каждый кадр — при 240 к/с время, физика, анимации и таймеры шли в 4 раза быстрее
+  fi.dt = S.dt;
   R->update(fi);
   if (!S.game) return;   // игра могла завершиться (get_tree():quit())
   rnd::resize(S.gameView, (int)sz.x, (int)sz.y);
@@ -55,6 +60,7 @@ void gameWorkspace(VkCommandBuffer c) {
   dl->AddImage(ui::tex(rnd::viewTex(S.gameView)), pos, {pos.x + sz.x, pos.y + sz.y});
   dl->PushClipRect(pos, {pos.x + sz.x, pos.y + sz.y}, true);
   R->drawHud(dl, pos, sz);
+  if (S.showPolys) { auto ps = rnd::viewStats(S.gameView); ui::polyCounter(dl, {pos.x + sz.x, pos.y + sz.y}, ps.tris, ps.sceneTris, s); }   // правый нижний угол окна игры
   if (R->paused) { const char* t = "ПАУЗА"; ImGui::PushFont(ui::fontBold); ImVec2 ts = ImGui::CalcTextSize(t); dl->AddRectFilled({pos.x + sz.x * .5f - ts.x, pos.y + 12 * s}, {pos.x + sz.x * .5f + ts.x, pos.y + 20 * s + ts.y}, IM_COL32(0, 0, 0, 150), 4);
     dl->AddText({pos.x + (sz.x - ts.x) * .5f, pos.y + 16 * s}, IM_COL32(255, 220, 120, 255), t); ImGui::PopFont(); }
   if (!s_focused) { const char* t = "Щёлкните по игре, чтобы управлять ею"; ImVec2 ts = ImGui::CalcTextSize(t); ImVec2 a{pos.x + (sz.x - ts.x) * .5f, pos.y + sz.y - ts.y - 18 * s};

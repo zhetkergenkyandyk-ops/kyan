@@ -59,6 +59,7 @@ struct State {
   std::string docsFocus;
   // вьюпорт
   bool previewSun = true, previewEnv = true, showGrid = true, showGizmos = true, showStats = false, realtime = true; int debugMode = 0;
+  bool showPolys = true;  // счётчик полигонов в правом нижнем углу вьюпорта и окна игры; запоминается в editor_settings.cfg
   int viewQuality = -1;   // качество вьюпорта (−1 — ещё не выбрано: «Ультра (RT)», без лучей — «Ультра»); запоминается в editor_settings.cfg
   float viewScale = -1;   // масштаб рендера вьюпорта (до 2 — суперсэмплинг; 0 — «Авто»: запас видеокарты — на чёткость; −1 — ещё не выбран); запоминается
   bool vsync = false, bgEconomy = false;   // настройки редактора: вертикальная синхронизация, экономия в фоне (обе выключены — без ограничений)

@@ -25,6 +25,8 @@ void tooltip(const char* text);
 // ровность кадра поверх картинки: частота, 1% и 0,1% low, худший кадр и график времени последних кадров (полоски выше 1,5× медианы — жёлтые, выше 2× — красные).
 // Возвращает высоту нарисованного
 float frameStats(ImDrawList* dl, ImVec2 pos, float s, float graphW = 0);
+// счётчик полигонов в правом нижнем углу (br — правый нижний угол вида): нарисовано в кадре (после отсечения и LOD) и всего в сцене
+void polyCounter(ImDrawList* dl, ImVec2 br, long long frameTris, long long sceneTris, float s);
 
 namespace col {
 extern ImU32 base, dark1, dark2, dark3, accent, accent2, text, textDim, border, sel, axisX, axisY, axisZ;
