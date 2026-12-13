@@ -26,6 +26,19 @@ target_compile_options(quanta_tp PRIVATE -O2 -w)
 add_executable(quanta ${SRC})
 target_include_directories(quanta PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(quanta PRIVATE quanta_tp)
+# Assimp 6 — модели других форматов (FBX, OBJ, DAE, 3DS, BLEND, STL, PLY, X, 3MF, LWO, MD2/MD5, IFC и др.):
+# сцена Assimp переводится в GLB в памяти и дальше грузится тем же путём, что и .glb (src/render/import.cpp).
+# glTF читает cgltf, поэтому импортёр glTF в Assimp выключен; экспорт и утилиты не собираются.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+foreach(o ASSIMP_BUILD_TESTS ASSIMP_BUILD_ASSIMP_TOOLS ASSIMP_BUILD_SAMPLES ASSIMP_INSTALL ASSIMP_WARNINGS_AS_ERRORS ASSIMP_BUILD_DRACO
+          ASSIMP_BUILD_USE_CCACHE ASSIMP_BUILD_GLTF_IMPORTER ASSIMP_INJECT_DEBUG_POSTFIX ASSIMP_BUILD_DOCS ASSIMP_OPT_BUILD_PACKAGES)
+  set(${o} OFF CACHE BOOL "" FORCE)
+endforeach()
+foreach(o ASSIMP_NO_EXPORT ASSIMP_BUILD_ZLIB ASSIMP_IGNORE_GIT_HASH ASSIMP_BUILD_VRML_IMPORTER)
+  set(${o} ON CACHE BOOL "" FORCE)
+endforeach()
+add_subdirectory(${TP}/assimp ${CMAKE_BINARY_DIR}/assimp EXCLUDE_FROM_ALL)
+target_link_libraries(quanta PRIVATE assimp)
 # шейдеры GLSL → SPIR-V → src/gfx/gen_spv.inc (встроены в exe)
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)

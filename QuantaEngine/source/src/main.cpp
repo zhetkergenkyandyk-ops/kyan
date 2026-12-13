@@ -10,7 +10,7 @@
 // Стартовая сцена в редакторе (для снимков): --starter 0..5, открыть сцену проекта: --open res://x.tscn
 // Качество вьюпорта редактора и замера: --quality 0..5 (4 — «Ультра (RT)»: тени, отражения и непрямой свет лучами; 5 — «Кино»)
 // Вьюпорт: --stats (статистика кадра: ЦП, GPU, что ограничивает кадр), --view-scale 0.5..2 (масштаб рендера; 0 — «Авто»)
-// Консольные команды (.vzm, .nsub): см. cli.h — --vzm2glb, --vzm-list, --vzm-extract, --nsub-build, --nsub2glb, --nsub-check
+// Консольные команды (.vzm, .nsub): см. cli.h — --vzm2glb, --vzm-list, --vzm-extract, --nsub-build, --nsub2glb, --nsub-check, --model2glb (FBX/OBJ/… → .glb), --model-formats
 #include "core/util.h"
 #include "platform/app.h"
 #include "gfx/vk.h"

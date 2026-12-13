@@ -1,3 +1,4 @@
+#include "../render/import.h"
 #include "node.h"
 #include "../core/util.h"
 #include <sstream>
@@ -110,8 +111,9 @@ void init() {
     I(c, "radial_segments", "Радиальных сегментов", 64, 3, 512, "Сетка").visible = meshIs({2, 3, 4, 7});
     I(c, "rings", "Колец", 32, 1, 256, "Сетка").visible = meshIs({2, 3, 4, 7});
     I(c, "subdivide", "Разбиение", 0, 0, 256, "Сетка").visible = meshIs({1, 5});
-    FILEP(c, "mesh_file", "Файл модели", "*.glb,*.gltf,*.vzm,*.nsub", "Сетка").visible = meshIs({9});
-    { auto& a = P(c, "animation", "Клип", PT::String, Var::Str(""), "Анимация"); a.visible = meshIs({9}); a.tip = "Имя анимации из файла glTF. Пусто — первая анимация файла"; }
+    { std::string f = "*.glb,*.gltf,*.vzm,*.nsub," + imp::patterns(); for (auto& ch : f) if (ch == ' ') ch = ',';   // + FBX, OBJ, DAE, 3DS, BLEND, STL… (Assimp)
+      auto& m = FILEP(c, "mesh_file", "Файл модели", "", "Сетка"); m.hint = f; m.visible = meshIs({9}); }
+    { auto& a = P(c, "animation", "Клип", PT::String, Var::Str(""), "Анимация"); a.visible = meshIs({9}); a.tip = "Имя анимации из файла модели (glTF, FBX, DAE, X, MD5…). Пусто — первая анимация файла"; }
     B(c, "animation_autoplay", "Играть сразу", true, "Анимация").visible = meshIs({9});
     F(c, "animation_speed", "Скорость", 1, -16, 16, .01f, "Анимация").visible = meshIs({9});
     B(c, "animation_loop", "По кругу", true, "Анимация").visible = meshIs({9});

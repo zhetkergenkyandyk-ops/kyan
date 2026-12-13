@@ -2,6 +2,7 @@
 #include "core/util.h"
 #include "render/vzm.h"
 #include "render/nsub.h"
+#include "render/import.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -34,7 +35,7 @@ bool safeName(const std::string& n) {
 int run(int argc, char** argv) {
   if (argc < 2) return -1;
   std::string cmd = argv[1];
-  if (cmd != "--vzm2glb" && cmd != "--vzm-list" && cmd != "--vzm-extract" && cmd != "--nsub-build" && cmd != "--nsub2glb" && cmd != "--nsub-check") return -1;
+  if (cmd != "--vzm2glb" && cmd != "--vzm-list" && cmd != "--vzm-extract" && cmd != "--nsub-build" && cmd != "--nsub2glb" && cmd != "--nsub-check" && cmd != "--model2glb" && cmd != "--model-formats") return -1;
   attachConsole();
   std::vector<std::string> pos; nsub::BuildOpt bo; int level = -1;
   for (int i = 2; i < argc; i++) {
@@ -42,9 +43,19 @@ int run(int argc, char** argv) {
     if (a == "--base") bo.baseTris = atoi(val()); else if (a == "--eps") bo.eps = atof(val()); else if (a == "--levels") bo.levels = atoi(val());
     else if (a == "--threads") bo.threads = atoi(val()); else if (a == "--level") level = atoi(val()); else pos.push_back(a);
   }
+  if (cmd == "--model-formats") { printf("Quanta читает модели: *.glb *.gltf *.vzm *.nsub %s\n", imp::patterns().c_str()); return 0; }
   if (pos.empty()) { fprintf(stderr, "не указан входной файл\n"); return 2; }
   std::vector<uint8_t> in; std::string err;
   double t0 = nowSec();
+  if (cmd == "--model2glb") {   // FBX, OBJ, DAE, 3DS, BLEND, STL, … → .glb (текстуры внутри, PNG/JPEG)
+    if (!readIn(pos[0], in)) return 1;
+    std::vector<uint8_t> glb; std::string info; imp::Opt o; o.pngImages = true; std::vector<std::string> deps; o.deps = &deps;
+    if (!imp::toGlb(fs::normalize(pos[0]), in, glb, err, &info, o)) { fprintf(stderr, "ошибка: %s\n", err.c_str()); return 1; }
+    std::string out = pos.size() > 1 ? pos[1] : swapExt(pos[0], ".glb"); if (!writeOut(out, glb)) return 1;
+    printf("готово: %s — %s (%.0f мс)\n", out.c_str(), info.c_str(), (nowSec() - t0) * 1000);
+    if (!deps.empty()) { printf("прочитаны и вшиты в .glb:"); for (auto& d : deps) printf(" %s", fs::filename(d).c_str()); printf("\n"); }
+    return 0;
+  }
   if (cmd == "--vzm2glb") {
     if (!readIn(pos[0], in)) return 1;
     std::vector<uint8_t> glb; if (!vzm::toGlb(in.data(), in.size(), glb, err, true)) { fprintf(stderr, "ошибка: %s\n", err.c_str()); return 1; }

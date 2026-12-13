@@ -72,7 +72,7 @@ void resFileMenu(const std::string& f, bool dir) {
       if (ImGui::MenuItem("Сцену…")) openName(1, f);
       if (ImGui::MenuItem("Скрипт…")) openName(2, f);
       ImGui::EndMenu(); }
-    if (ImGui::MenuItem("Импортировать файлы сюда…")) { auto r = pfd::open_file("Импорт в проект", fs::home(), {"Модели, текстуры, скрипты", "*.glb *.gltf *.vzm *.nsub *.png *.jpg *.jpeg *.tga *.bmp *.webp *.lua *.tscn", "Все файлы", "*"}, pfd::opt::multiselect).result();
+    if (ImGui::MenuItem("Импортировать файлы сюда…")) { auto r = pfd::open_file("Импорт в проект", fs::home(), {"Модели, текстуры, скрипты", std::string(modelFilePatterns()) + " *.png *.jpg *.jpeg *.tga *.bmp *.webp *.dds *.lua *.tscn", "Все файлы", "*"}, pfd::opt::multiselect).result();
       if (!r.empty()) importExternal(r, f); }
   }
   ImGui::Separator();

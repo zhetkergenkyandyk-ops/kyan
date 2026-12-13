@@ -233,7 +233,7 @@ static void walk(const std::string& d, ProjInfo& pi, int depth) {
     pi.files++; pi.bytes += e.size; std::string x = fs::ext(e.name);
     if (x == ".tscn") pi.scenes++; else if (x == ".lua") pi.scripts++;
     else if (x == ".png" || x == ".jpg" || x == ".jpeg" || x == ".tga" || x == ".bmp" || x == ".hdr") pi.images++;
-    else if (isModelFile(x) || x == ".obj" || x == ".fbx") pi.models++;
+    else if (isModelFile("x" + x)) pi.models++;
     else if (x == ".wav" || x == ".mp3" || x == ".ogg" || x == ".flac") pi.sounds++;
     int64_t m = fs::mtimeUnix(p); if (m > pi.mtime) pi.mtime = m;
   }
@@ -479,7 +479,7 @@ static void pageFeatures(float s) {
     {"PrimCube", "Стекло и вода", "Прозрачные материалы с преломлением, отражениями неба и туманом. Вода с бегущей рябью и потемнением на глубине."},
     {"StatusWarning", "Проверка сцены", "Находит ошибки до запуска: формы без тела, пропавшие файлы, ошибки в скриптах, нулевой масштаб, разорванные сигналы."},
     {"ProceduralSky", "Процедурное небо", "Небо, солнце и окружение без текстур: цвета зенита, горизонта и земли, туман только у горизонта."},
-    {"MeshInstance3D", "Процедурные фигуры", "Куб, сфера, капсула, цилиндр, призма, плоскость, квад. Импорт своих .glb/.gltf и текстур .png/.jpg."},
+    {"MeshInstance3D", "Процедурные фигуры", "Куб, сфера, капсула, цилиндр, призма, плоскость, квад. Импорт своих моделей (.glb, .fbx, .obj, .dae, .blend и ещё ~60 форматов) и текстур."},
     {"RigidBody3D", "Физика", "StaticBody3D, CharacterBody3D, RigidBody3D, Area3D, RayCast3D; слои и маски столкновений, move_and_slide."},
     {"Script", "Скрипты Lua 5.4", "_ready/_process/_physics_process/_input, сигналы, группы, таймеры, Tween, автозагрузка, встроенный редактор кода."},
     {"AudioStreamPlayer3D", "Звук", "AudioStreamPlayer и 3D-звук с затуханием по расстоянию, громкость в дБ, высота, цикл; wav/mp3/flac."},
@@ -532,7 +532,7 @@ static void pageAbout(float s) {
   auto center = [&](const char* t, bool dim) { ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(t).x) * .5f); if (dim) ImGui::TextDisabled("%s", t); else ImGui::TextUnformatted(t); };
   center("Quanta Engine " QUANTA_VERSION " — 3D-движок и редактор с объектами, сценами и скриптами на Lua.", false);
   std::string r = "Видеокарта: " + gpu::deviceName + "  •  Vulkan 1.3"; center(r.c_str(), true);
-  center("Без встроенных моделей и текстур: процедурные фигуры и небо. Свои .glb/.png — перетаскиванием.", true);
+  center("Без встроенных моделей и текстур: процедурные фигуры и небо. Свои модели (.glb, .fbx, .obj…) и картинки — перетаскиванием.", true);
   ImGui::Dummy({0, 16 * s});
   float tw = std::min(620 * s, ImGui::GetContentRegionAvail().x); ImGui::SetCursorPosX((ImGui::GetWindowWidth() - tw) * .5f);
   if (ImGui::BeginTable("lib", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH, {tw, 0})) {

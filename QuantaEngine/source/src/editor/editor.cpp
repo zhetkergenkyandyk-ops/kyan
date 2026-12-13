@@ -1,4 +1,5 @@
 // Редактор: состояние, вкладки сцен, отмена/повтор, меню, панели, запуск игры, диалоги
+#include "../render/import.h"
 #include "ed.h"
 #include "../scene/particles.h"
 #include "../platform/app.h"
@@ -343,6 +344,13 @@ void importExternal(const std::vector<std::string>& paths, const std::string& to
     if (fs::isDir(p)) { std::function<void(const std::string&, const std::string&)> rec = [&](const std::string& a, const std::string& b) {
         for (auto& e : fs::list(a)) { if (e.dir) rec(fs::join(a, e.name), fs::join(b, e.name)); else if (fs::copyFile(fs::join(a, e.name), fs::join(b, e.name))) n++; } }; rec(p, dst); }
     else if (fs::copyFile(p, dst)) n++;
+    // FBX, OBJ, DAE, …: файлы, которые модель читает (.mtl, текстуры), — рядом с ней; лежавшие вне папки модели — прямо к ней
+    if (imp::isForeign(p) && !fs::isDir(p)) { std::vector<uint8_t> b, glb; std::vector<std::string> deps; std::string e; imp::Opt o; o.deps = &deps;
+      std::string sdir = fs::normalize(fs::parent(p));
+      if (fs::readBytes(p, b) && imp::toGlb(fs::normalize(p), b, glb, e, nullptr, o)) for (auto& d : deps) { std::string src = fs::normalize(d);
+          std::string rel = src.rfind(sdir + "/", 0) == 0 && src.find("/../") == std::string::npos ? src.substr(sdir.size() + 1) : fs::filename(src);
+          std::string to = fs::join(fs::parent(dst), rel); if (fs::exists(to)) continue; fs::mkdirs(fs::parent(to)); if (fs::copyFile(src, to)) n++; }
+      else logf("импорт %s: %s", p.c_str(), e.c_str()); }
     // glTF: соседние файлы (.bin, текстуры) — тоже
     if (fs::ext(p) == ".gltf") { std::string t; if (fs::readText(p, t)) { size_t i = 0; while ((i = t.find("\"uri\"", i)) != std::string::npos) { size_t a = t.find('"', t.find(':', i) + 1), b = t.find('"', a + 1);
           std::string u = t.substr(a + 1, b - a - 1); i = b; if (u.rfind("data:", 0) == 0) continue; if (fs::copyFile(fs::join(fs::parent(p), u), fs::join(fs::parent(dst), u))) n++; } } }
@@ -708,7 +716,7 @@ static void mainMenu() {
       if (ImGui::MenuItem("Пауза", "F7", running && S.game->paused, running)) S.game->paused = !S.game->paused;
       if (ImGui::MenuItem("Остановить", "F8", false, running)) stopGame();
       ImGui::Separator();
-      if (ImGui::MenuItem("Импортировать файлы…")) { auto r = pfd::open_file("Импорт в проект", fs::home(), {"Модели и текстуры", "*.glb *.gltf *.vzm *.nsub *.png *.jpg *.jpeg *.tga *.bmp *.webp *.wav *.mp3 *.flac *.lua *.tscn", "Все файлы", "*"}, pfd::opt::multiselect).result(); if (!r.empty()) importExternal(r, S.fsDir); }
+      if (ImGui::MenuItem("Импортировать файлы…")) { auto r = pfd::open_file("Импорт в проект", fs::home(), {"Модели и текстуры", std::string(modelFilePatterns()) + " *.png *.jpg *.jpeg *.tga *.bmp *.webp *.dds *.wav *.mp3 *.flac *.lua *.tscn", "Все файлы", "*"}, pfd::opt::multiselect).result(); if (!r.empty()) importExternal(r, S.fsDir); }
       if (ImGui::MenuItem("Открыть папку проекта")) openFolderExternally(S.projDir);
       ImGui::Separator();
       if (ImGui::MenuItem("Настройки проекта…")) S.winSettings = true;

@@ -3,6 +3,7 @@
 #include "../core/util.h"
 #include "vzm.h"
 #include "nsub.h"
+#include "import.h"
 #include <cgltf.h>
 #include <thread>
 #include "../core/jobs.h"
@@ -54,8 +55,8 @@ static uint64_t fnv64(const uint8_t* p, size_t n, uint64_t h = 14695981039346656
   return h;
 }
 
-bool isModelFile(const std::string& path) { std::string e = fs::ext(path); return e == ".glb" || e == ".gltf" || e == ".vzm" || e == ".nsub"; }
-const char* modelFilePatterns() { return "*.glb *.gltf *.vzm *.nsub"; }
+bool isModelFile(const std::string& path) { std::string e = fs::ext(path); return e == ".glb" || e == ".gltf" || e == ".vzm" || e == ".nsub" || imp::isForeign(path); }
+const char* modelFilePatterns() { static const std::string p = "*.glb *.gltf *.vzm *.nsub " + imp::patterns(); return p.c_str(); }
 
 // данные аксессора целиком внутри буфера: cgltf_accessor_read_* границ не проверяет, битый файл читал бы чужую память
 bool gltfAccessorOK(const cgltf_accessor* a) {
@@ -91,7 +92,12 @@ std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU) {
   {   // .vzm → GLB в памяти (картинки остаются в своих форматах — их раскодирует decodeImage ниже, параллельно)
     bool glbOrGltf = bytes.size() >= 4 && !std::memcmp(bytes.data(), "glTF", 4);
     for (size_t i = 0; !glbOrGltf && i < bytes.size() && i < 64; i++) { if (bytes[i] == '{') glbOrGltf = true; else if (!isspace(bytes[i]) && bytes[i] != 0xEF && bytes[i] != 0xBB && bytes[i] != 0xBF) break; }
-    if (fs::ext(path) == ".nsub" || (!glbOrGltf && bytes.size() >= 4 && !std::memcmp(bytes.data(), "NSUB", 4))) {   // база + уровни уточнения → сетка
+    if (!glbOrGltf && imp::isForeign(path)) {   // FBX, OBJ, DAE, 3DS, BLEND, STL, … → GLB в памяти (Assimp)
+      double t0 = nowSec(); std::vector<uint8_t> glb; std::string err, info;
+      if (!imp::toGlb(path, bytes, glb, err, &info)) { logf("модель %s не читается: %s", path.c_str(), err.c_str()); return nullptr; }
+      logf("импорт %s: %s, %.0f мс", path.c_str(), info.c_str(), (nowSec() - t0) * 1000);
+      bytes.swap(glb);
+    } else if (fs::ext(path) == ".nsub" || (!glbOrGltf && bytes.size() >= 4 && !std::memcmp(bytes.data(), "NSUB", 4))) {   // база + уровни уточнения → сетка
       double t0 = nowSec(); std::vector<uint8_t> glb; std::string err, info;
       if (!nsub::toGlb(bytes.data(), bytes.size(), glb, err, -1, &info)) { logf("NSUB: %s — %s", path.c_str(), err.c_str()); return nullptr; }
       logf("NSUB: %s — %s, %.0f мс", path.c_str(), info.c_str(), (nowSec() - t0) * 1000);

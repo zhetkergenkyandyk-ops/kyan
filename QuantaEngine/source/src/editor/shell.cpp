@@ -103,7 +103,7 @@ static std::vector<Cmd>& cmds() {
     {"Вид", "Сбросить расположение панелей", "", "Panels2", [] { S.resetLayout = true; }, nullptr},
     {"Проект", "Настройки проекта…", "", "Tools", [] { S.winSettings = true; }, nullptr},
     {"Проект", "Экспорт игры…", "", "ExternalLink", [] { S.winExport = true; }, nullptr},
-    {"Проект", "Импортировать файлы…", "", "Load", [] { auto r = pickExternalFile("Импорт в проект", "*.glb *.gltf *.vzm *.nsub *.png *.jpg *.jpeg *.tga *.bmp *.webp *.wav *.mp3 *.flac *.lua *.tscn"); if (!r.empty()) importExternal({r}, S.fsDir); }, nullptr},
+    {"Проект", "Импортировать файлы…", "", "Load", [] { auto r = pickExternalFile("Импорт в проект", std::string(modelFilePatterns()) + " *.png *.jpg *.jpeg *.tga *.bmp *.webp *.dds *.wav *.mp3 *.flac *.lua *.tscn"); if (!r.empty()) importExternal({r}, S.fsDir); }, nullptr},
     {"Проект", "Открыть папку проекта", "", "Folder", [] { openFolderExternally(S.projDir); }, nullptr},
     {"Проект", "Выйти в менеджер проектов", "", "Back", [] { toProjectManager(); }, nullptr},
     {"Редактор", "Настройки редактора…", "", "Tools", [] { S.winEditorSettings = true; }, nullptr},
@@ -333,7 +333,7 @@ void statusBar() {
 static std::string s_adir = "res://"; static float s_tile = 84; static int s_atype = 0; static char s_afilter[96] = "";
 static int fileKind(const std::string& f) {   // 1 сцены, 2 скрипты, 3 модели, 4 текстуры, 5 аудио, 6 прочее
   std::string e = fs::ext(f);
-  if (e == ".tscn") return 1; if (e == ".lua") return 2; if (isModelFile(e) || e == ".obj") return 3;
+  if (e == ".tscn") return 1; if (e == ".lua") return 2; if (isModelFile("x" + e)) return 3;
   if (e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".tga" || e == ".bmp" || e == ".hdr") return 4;
   if (e == ".wav" || e == ".ogg" || e == ".mp3") return 5; return 6;
 }
@@ -383,7 +383,7 @@ void assetsPanel() {
     if (hv) { char tb[64] = ""; if (!e.dir) snprintf(tb, sizeof tb, "\n%.1f КБ", e.size / 1024.0); ui::tooltip((r + tb).c_str()); }
     ImGui::PopID(); k++;
   }
-  if (!k) ImGui::TextDisabled(list.empty() ? "Папка пуста. Перетащите сюда файлы .glb, .png, .lua из проводника." : "Ничего не найдено.");
+  if (!k) ImGui::TextDisabled(list.empty() ? "Папка пуста. Перетащите сюда модели (.glb, .fbx, .obj, .dae, .blend…), картинки и скрипты из проводника." : "Ничего не найдено.");
   if (!openDir.empty()) s_adir = openDir;
   ImGui::EndChild();
 }

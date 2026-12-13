@@ -5,6 +5,7 @@
 // Файл собирается с -ffp-contract=off (без слияния a*b+c в FMA — иначе последние биты разошлись бы с JS).
 #include "vzm.h"
 #include "../core/json.h"
+#include "dds.h"
 #include <stb_image.h>
 #include <stb_image_write.h>
 #include <simplewebp.h>
@@ -815,6 +816,7 @@ uint8_t* decodeImage(const uint8_t* p, size_t n, int* w, int* h, std::string* er
       std::memcpy(px, im.d.data(), im.d.size()); *w = im.w; *h = im.h; return px;
     }
     if (n >= 12 && !std::memcmp(p, "RIFF", 4) && !std::memcmp(p + 8, "WEBP", 4)) { uint8_t* px = webpDecode(p, n, w, h); if (!px && err) *err = "WebP не читается"; return px; }
+    if (dds::isDds(p, n)) return dds::decode(p, n, w, h, err);   // DDS (BC1–BC5, BC7) — частые текстуры моделей из игр
     if (n > 0x7FFFFFFF) { if (err) *err = "картинка слишком большая"; return nullptr; }
     int c; uint8_t* px = stbi_load_from_memory(p, (int)n, w, h, &c, 4);
     if (!px && err) *err = n >= 12 && !std::memcmp(p + 4, "ftypavif", 8) ? "AVIF не поддерживается" : stbi_failure_reason();

@@ -170,7 +170,7 @@ static void emptySceneButtons() {
   if (big("Instance", "Экземпляр сцены…", "Начать с копии другой сцены")) ImGui::OpenPopup("root_inst");
   { std::string o; if (quickPick("root_inst", ".tscn", o)) instanceScene(o, nullptr); }
   ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();
-  ImGui::TextDisabled("Или перетащите .tscn / .glb из «Проекта».");
+  ImGui::TextDisabled("Или перетащите .tscn или модель (.glb, .fbx, .obj…) из «Проекта».");
 }
 
 void sceneDock() {

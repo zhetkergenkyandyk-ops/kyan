@@ -43,7 +43,8 @@ struct Model {
   int findAnim(const std::string& n) const { for (size_t i = 0; i < anims.size(); i++) if (anims[i].name == n) return (int)i; return -1; }
 };
 // загрузка (кэш по пути); keepCPU — сохранить вершины для коллизий.
-// Форматы: .glb/.gltf, .vzm (Volnorez, распаковка в C++), .nsub (поверхность с уровнями подразбиения).
+// Форматы: .glb/.gltf, .vzm (Volnorez, распаковка в C++), .nsub (поверхность с уровнями подразбиения),
+// FBX, OBJ, DAE, 3DS, BLEND, STL, PLY, X, 3MF и ещё ~40 форматов через Assimp (render/import.h).
 std::shared_ptr<Model> loadModel(const std::string& path, bool keepCPU = false);
 // файл модели, которую понимает loadModel (по расширению)
 bool isModelFile(const std::string& path);
