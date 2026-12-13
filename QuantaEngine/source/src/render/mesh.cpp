@@ -2,6 +2,7 @@
 #include "renderer.h"
 #include "../core/util.h"
 #include <map>
+#include <algorithm>
 #include <memory>
 #include <chrono>
 #include <cstring>
@@ -109,6 +110,73 @@ MeshData torus(float inner, float outer, int rings, int seg) {
     float a = u * TAU, b = v * TAU; vec3 c{-std::sin(a) * R, 0, -std::cos(a) * R}; vec3 d{-std::sin(a), 0, -std::cos(a)};
     n = d * std::cos(b) + vec3(0, std::sin(b), 0); p = c + n * r;
   }, true);
+  return m;
+}
+
+// плоский четырёхугольник a-b-c-d (против часовой, если смотреть с лицевой стороны); uv — по реальным размерам (м)
+static void quadF(MeshData& m, vec3 a, vec3 b, vec3 c, vec3 d) {
+  vec3 n = normalize(cross(b - a, d - a)); uint32_t i0 = (uint32_t)m.v.size();
+  float w = length(b - a), h = length(d - a);
+  vtx(m, a, n, {0, h}); vtx(m, b, n, {w, h}); vtx(m, c, n, {w, 0}); vtx(m, d, n, {0, 0}); m.i.insert(m.i.end(), {i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3});
+}
+MeshData stairs(vec3 s, int steps) {
+  MeshData m; steps = std::max(steps, 1); vec3 h = s * .5f; float sh = s.y / steps, sd = s.z / steps;
+  for (int k = 0; k < steps; k++) {
+    float y0 = -h.y + k * sh, y1 = y0 + sh, z0 = h.z - k * sd, z1 = z0 - sd;   // ступень k: передняя кромка z0, задняя z1
+    quadF(m, {-h.x, y0, z0}, {h.x, y0, z0}, {h.x, y1, z0}, {-h.x, y1, z0});       // подступенок (смотрит +Z)
+    quadF(m, {-h.x, y1, z0}, {h.x, y1, z0}, {h.x, y1, z1}, {-h.x, y1, z1});       // проступь (вверх)
+    // боковины: столбец от низа до верха ступени
+    quadF(m, {h.x, -h.y, z0}, {h.x, -h.y, z1}, {h.x, y1, z1}, {h.x, y1, z0});
+    quadF(m, {-h.x, -h.y, z1}, {-h.x, -h.y, z0}, {-h.x, y1, z0}, {-h.x, y1, z1});
+  }
+  quadF(m, {h.x, -h.y, -h.z}, {-h.x, -h.y, -h.z}, {-h.x, h.y, -h.z}, {h.x, h.y, -h.z});   // задняя стенка
+  quadF(m, {-h.x, -h.y, -h.z}, {h.x, -h.y, -h.z}, {h.x, -h.y, h.z}, {-h.x, -h.y, h.z});   // дно
+  return m;
+}
+MeshData tube(float ri, float ro, float hgt, int radial) {
+  if (ri > ro) std::swap(ri, ro);
+  MeshData m = cylinder(ro, ro, hgt, radial, 0, false, false);
+  MeshData in = cylinder(ri, ri, hgt, radial, 0, false, false);
+  uint32_t b = (uint32_t)m.v.size();
+  for (auto v : in.v) { v.nx = -v.nx; v.ny = -v.ny; v.nz = -v.nz; m.v.push_back(v); }
+  for (size_t k = 0; k + 2 < in.i.size(); k += 3) m.i.insert(m.i.end(), {b + in.i[k], b + in.i[k + 2], b + in.i[k + 1]});
+  radial = std::max(radial, 3); float h = hgt * .5f;
+  for (int side = 0; side < 2; side++) {   // кольца сверху и снизу
+    float y = side ? -h : h, ny = side ? -1.f : 1.f; uint32_t c0 = (uint32_t)m.v.size();
+    for (int i = 0; i <= radial; i++) { float th = (float)i / radial * TAU, sx = -std::sin(th), sz = -std::cos(th);
+      vtx(m, {sx * ro, y, sz * ro}, {0, ny, 0}, {.5f + sx * .5f, .5f + sz * .5f}); vtx(m, {sx * ri, y, sz * ri}, {0, ny, 0}, {.5f + sx * .5f * ri / ro, .5f + sz * .5f * ri / ro}); }
+    for (int i = 0; i < radial; i++) { uint32_t a = c0 + i * 2, bo = a + 2, ai = a + 1, bi = a + 3;
+      if (!side) m.i.insert(m.i.end(), {a, bo, ai, ai, bo, bi}); else m.i.insert(m.i.end(), {a, ai, bo, ai, bi, bo}); }
+  }
+  return m;
+}
+MeshData arch(vec3 s, float t, int radial) {
+  MeshData m; vec3 h = s * .5f; t = std::min(std::max(t, .01f), std::min(h.x, s.y) * .95f);
+  float ri = h.x - t, cy = std::max(s.y - t - ri, 0.f) - h.y;   // радиус проёма и высота центра полукруга (низ арки — y = −h.y)
+  int N = std::max(radial / 2, 6);
+  // контур проёма (внутренний) и соответствующие точки внешнего прямоугольника: от левого низа вверх, по дуге, вниз справа
+  std::vector<vec3> in, out;
+  in.push_back({-ri, -h.y, 0}); out.push_back({-h.x, -h.y, 0});
+  std::vector<float> angs; for (int i = 0; i <= N; i++) angs.push_back(PI - PI * i / N);
+  angs.push_back(std::atan2(h.y - cy, -h.x)); angs.push_back(std::atan2(h.y - cy, h.x));   // углы прямоугольника — точно в вершины контура
+  std::sort(angs.begin(), angs.end(), [](float a, float b) { return a > b; });
+  for (float a : angs) { vec3 p{std::cos(a) * ri, cy + std::sin(a) * ri, 0}; in.push_back(p);
+    // луч из центра дуги до внешнего прямоугольника
+    vec3 d{std::cos(a), std::sin(a), 0}; float k = 1e9f;
+    if (std::fabs(d.x) > 1e-5f) k = std::min(k, h.x / std::fabs(d.x)); if (d.y > 1e-5f) k = std::min(k, (h.y - cy) / d.y);
+    out.push_back({d.x * k, cy + d.y * k, 0}); }
+  in.push_back({ri, -h.y, 0}); out.push_back({h.x, -h.y, 0});
+  size_t n = in.size(); vec3 fz{0, 0, h.z};
+  for (size_t i = 0; i + 1 < n; i++) {
+    quadF(m, out[i] + fz, in[i] + fz, in[i + 1] + fz, out[i + 1] + fz);              // перед
+    quadF(m, in[i] - fz, out[i] - fz, out[i + 1] - fz, in[i + 1] - fz);              // зад
+    quadF(m, in[i] + fz, in[i] - fz, in[i + 1] - fz, in[i + 1] + fz);                // внутренняя поверхность проёма
+  }
+  // внешние стороны: левая, верх, правая; низ опор
+  vec3 A{-h.x, -h.y, 0}, B{-h.x, h.y, 0}, C{h.x, h.y, 0}, D{h.x, -h.y, 0};
+  quadF(m, A - fz, A + fz, B + fz, B - fz); quadF(m, B - fz, B + fz, C + fz, C - fz); quadF(m, C - fz, C + fz, D + fz, D - fz);
+  quadF(m, vec3(-h.x, -h.y, 0) + fz, vec3(-h.x, -h.y, 0) - fz, vec3(-ri, -h.y, 0) - fz, vec3(-ri, -h.y, 0) + fz);
+  quadF(m, vec3(ri, -h.y, 0) + fz, vec3(ri, -h.y, 0) - fz, vec3(h.x, -h.y, 0) - fz, vec3(h.x, -h.y, 0) + fz);
   return m;
 }
 

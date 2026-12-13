@@ -35,4 +35,8 @@ bool raycast(Node* root, vec3 ro, vec3 rd, Node** hit, float* t, bool editor, co
 bool rayTri(vec3 ro, vec3 rd, vec3 a, vec3 b, vec3 c, float& t);
 void triangles(const Node* meshInstance, std::vector<vec3>& out);   // треугольники сетки в своих координатах (по 3 точки)
 void tick();                                            // раз в кадр: проверка изменённых файлов
+// повтор (Array3D) и разброс (Scatter3D): места копий детей в координатах узла (root — для посадки на ландшафт)
+void copyLayout(const Node* n, const Node* root, std::vector<mat4>& out);
+// путь (Path3D): ломаная через дочерние метки в координатах пути (плавный — сглажена), замкнутый — последняя точка = первая
+void pathPoints(const Node* path, std::vector<vec3>& out);   // точки кривой пути в осях самого Path3D
 }

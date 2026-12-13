@@ -160,8 +160,9 @@ struct QuickItem { const char* id; const char* icon; const char* title; const ch
 void partsPanel();                                         // панель «Части»: плитки с поиском, щелчок — создать, перетаскивание во вьюпорт — поставить
 bool fuzzyMatch(const std::string& hay, const std::string& q);   // все слова запроса есть в строке (без учёта регистра, кириллица тоже)
 const std::vector<QuickItem>& quickItems();
+void controlDefaults(Node* n);                             // размеры нового элемента интерфейса
 Node* ensureRoot3D();                                      // корень 3D-сцены (создаётся, если сцена пуста)
 Node* quickCreate(const std::string& id, const vec3* at = nullptr, bool surface = true);   // at — точка в мире (иначе перед камерой)
-void starterScene(int kind);                               // 0 3D-мир, 1 игровой уровень, 2 пустой 3D, 3 интерфейс, 4 витрина графики, 5 витрина природы
+void starterScene(int kind);                               // 0 3D-мир, 1 открытый мир, 2 пустой 3D, 3 интерфейс, 4 витрина графики, 5 витрина природы
 bool quickCreateMenu(const vec3* at);                      // пункты меню «Создать» (внутри BeginMenu/BeginPopup)
 }

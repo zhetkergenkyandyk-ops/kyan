@@ -2,6 +2,7 @@
 // Используется и внутри редактора (вкладка «Игра»), и в экспортированной игре.
 #pragma once
 #include "../scene/node.h"
+#include "behaviors.h"
 #include "../scene/world.h"
 #include "physics.h"
 #include <imgui.h>
@@ -46,8 +47,10 @@ namespace hud {
 struct Rect { ImVec2 a, b; };
 Rect rectOf(const Node* c, ImVec2 origin, ImVec2 size, float scale);
 // рисует все Control-узлы дерева; при interactive — кнопки реагируют на мышь (pressed → emit)
+using Emit = std::function<void(Node*, const char*, const Var*)>;   // сигнал с одним значением (toggled, value_changed…) или без
 void draw(ImDrawList* dl, Node* root, ImVec2 origin, ImVec2 size, float scale, bool interactive,
-          const std::function<void(Node*, const char*)>& emit, ImVec2 mouse, bool mouseDown, bool mouseReleased);
+          const Emit& emit, ImVec2 mouse, bool mouseDown, bool mouseReleased);
+bool typing();         // в игре печатают в поле ввода (LineEdit) — клавиши не уходят в действия
 extern ImFont* font;   // крупный шрифт для надписей игры
 }
 
@@ -92,6 +95,7 @@ struct Runtime {
   // подсказка в журнал, если кадров мало, а упор — в один поток процессора (не чаще раза в 30 с); вызывается раз в кадр
   void perfHint();
   double hintAt = -100, slowSince = -1;
+  beh::Data beh;                                                  // поведения: состояние, образцы спавнеров
   rnd::AutoScale dyn;                                               // динамическое разрешение: текущий масштаб, сглаженное время видеокарты
   float stepDt = 1 / 60.f; bool inPhysics = false;              // шаг текущего вызова (_process / _physics_process)
   // сглаживание физики: узлы, сдвинутые последним шагом физики (local до и после шага, tver после); при рисовании — промежуточное
@@ -121,6 +125,7 @@ struct Runtime {
   void registerNode(Node* n);
   void forget(Node* n);
   void emitSignal(Node* n, const std::string& sig, Node* arg = nullptr);
+  void emitSignalVar(Node* n, const std::string& sig, const Var& v);   // сигнал с одним значением: toggled(вкл), value_changed(значение)…
   void error(const std::string& msg);
   bool actionPressed(const std::string& a, float* strength = nullptr) const;
   bool actionJust(const std::string& a, bool pressed) const;

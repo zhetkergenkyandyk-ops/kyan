@@ -240,7 +240,7 @@ template <class F> void World::eachById(uint64_t id, F&& f) const {   // все 
   auto it = index.find(id); if (it != index.end() && bodies[it->second].n) f(bodies[it->second].n);
 }
 void World::clear() {
-  bodies.clear(); prev.clear(); state.clear(); index.clear(); where.clear(); dupIds = false;
+  bodies.clear(); prev.clear(); state.clear(); index.clear(); where.clear(); dupIds = false; platG.clear();
   statics.nodes.clear(); statics.idx.clear(); dyn.clear(); staticMoved = false; stateSeen = 0; grid = DynGrid();
 }
 void World::forgetFreed() {
@@ -356,10 +356,18 @@ static void moveShapes(Body& b, vec3 d) { b.dirty = true; for (auto& s : b.shape
 static void setGlobalPos(Node* n, vec3 p) { n->setGlobalPos(p); }
 
 // ---------------- персонаж ----------------
+void World::notePlatforms() {
+  platG.clear(); for (auto& b : bodies) if (b.kind == 0 && b.n && !b.n->freed && b.n->type == "AnimatableBody3D") platG[b.n->id] = b.n->global();
+}
 bool World::moveAndSlide(Node* n, float dt) {
   Body* me = body(n); State& S = st(n);
-  vec3 vel = n->v3("velocity"); bool wasFloor = S.onFloor;
-  S.onFloor = S.onWall = S.onCeil = false;
+  vec3 vel = n->v3("velocity"); bool wasFloor = S.onFloor; uint64_t floorWas = S.floorId;
+  S.onFloor = S.onWall = S.onCeil = false; S.floorId = 0;
+  // стоял на движущемся теле — сдвинуться вместе с ним (на сколько оно сдвинулось с конца прошлого шага)
+  if (wasFloor && floorWas && me && !me->shapes.empty()) { auto pg = platG.find(floorWas); auto bi = index.find(floorWas);
+    if (pg != platG.end() && bi != index.end() && bi->second >= 0 && bi->second < (int)bodies.size() && bodies[bi->second].n && !bodies[bi->second].n->freed) {
+      mat4 D = bodies[bi->second].n->global() * inverse(pg->second); vec3 p0 = n->global().pos(), p1 = xformPoint(D, p0), d = p1 - p0;
+      if (length(d) > 1e-6f && length(d) < 5) { int mi0 = (int)(me - bodies.data()); setGlobalPos(n, p1); moveShapes(*me, d); noteMoved(mi0); } } }
   if (!me || me->shapes.empty()) { setGlobalPos(n, n->global().pos() + vel * dt); return false; }
   int mi = (int)(me - bodies.data()); if (me->kind == 0) staticMoved = true;   // сдвигаем статику: дерево статики до sync устарело
   std::vector<int> cand;
@@ -375,7 +383,7 @@ bool World::moveAndSlide(Node* n, float dt) {
         for (auto& os : b.shapes) { vec3 nn; float dd; if (deepest(ms, os, nn, dd) && dd > bd) { bd = dd; bn = nn; other = &b; } } }
       if (bd <= 1e-5f) break;
       collided = true; vec3 push = bn * bd;
-      if (bn.y >= cosMax) { S.onFloor = true; S.floorN = bn; push = vec3(0, bd / std::max(bn.y, .2f), 0); if (vel.y < 0) vel.y = 0; }
+      if (bn.y >= cosMax) { S.onFloor = true; S.floorN = bn; S.floorId = other && other->n ? other->n->id : 0; push = vec3(0, bd / std::max(bn.y, .2f), 0); if (vel.y < 0) vel.y = 0; }
       else { if (bn.y <= -.7f) { S.onCeil = true; } else { S.onWall = true; S.wallN = bn; }
         float vn = dot(vel, bn); if (vn < 0 && !snapping) vel -= bn * vn; }
       if (other && other->kind == 2 && !other->n->b("freeze")) {   // толкаем твёрдое тело

@@ -491,6 +491,13 @@ static int m_get_overlapping_bodies(lua_State* L) { NODE; auto v = needRT(L)->wo
 static int m_has_overlapping_bodies(lua_State* L) { NODE; lua_pushboolean(L, !needRT(L)->world.overlapping(n).empty()); return 1; }
 static int m_overlaps_body(lua_State* L) { NODE; Node* b = checkNode(L, 2); auto v = needRT(L)->world.overlapping(n); lua_pushboolean(L, std::find(v.begin(), v.end(), b) != v.end()); return 1; }
 // Timer
+static int m_bplay(lua_State* L) { NODE; beh::play(*needRT(L), n, 1); return 0; }
+static int m_bback(lua_State* L) { NODE; beh::play(*needRT(L), n, -1); return 0; }
+static int m_btoggle(lua_State* L) { NODE; beh::play(*needRT(L), n, 0); return 0; }
+static int m_bstop(lua_State* L) { NODE; beh::stop(*needRT(L), n); return 0; }
+static int m_bplaying(lua_State* L) { NODE; lua_pushboolean(L, beh::isPlaying(*needRT(L), n)); return 1; }
+static int m_bspawn(lua_State* L) { NODE; pushNode(L, beh::spawn(*needRT(L), n)); return 1; }
+static int m_onscreen(lua_State* L) { NODE; Runtime* R = needRT(L); auto it = R->beh.st.find(n->id); lua_pushboolean(L, it != R->beh.st.end() && it->second.visible); return 1; }
 static int m_start(lua_State* L) { NODE; Runtime* R = needRT(L); if (!lua_isnoneornil(L, 2)) n->set("wait_time", Var::Float(luaL_checknumber(L, 2))); R->timers[n->id] = {n->f("wait_time"), true}; return 0; }
 static int m_stop(lua_State* L) { NODE; needRT(L)->timers[n->id].running = false; return 0; }
 static int m_is_stopped(lua_State* L) { NODE; Runtime* R = needRT(L); auto it = R->timers.find(n->id); lua_pushboolean(L, it == R->timers.end() || !it->second.running); return 1; }
@@ -581,6 +588,16 @@ static std::vector<Method>& methods() {
     {"get_overlapping_bodies", "Area3D", m_get_overlapping_bodies, "get_overlapping_bodies()", "Тела внутри области."},
     {"has_overlapping_bodies", "Area3D", m_has_overlapping_bodies, "has_overlapping_bodies()", "Есть ли тела внутри."},
     {"overlaps_body", "Area3D", m_overlaps_body, "overlaps_body(тело)", "Находится ли тело внутри."},
+    {"play", "Oscillator3D", m_bplay, "play()", "Ехать вперёд (к сдвигу)."}, {"play_backwards", "Oscillator3D", m_bback, "play_backwards()", "Ехать назад (к началу)."},
+    {"toggle", "Oscillator3D", m_btoggle, "toggle()", "В другую сторону: дверь открыть / закрыть."}, {"stop", "Oscillator3D", m_bstop, "stop()", "Остановить."},
+    {"is_playing", "Oscillator3D", m_bplaying, "is_playing()", "Едет ли сейчас."},
+    {"play", "PathFollow3D", m_bplay, "play()", "Ехать по пути."}, {"play_backwards", "PathFollow3D", m_bback, "play_backwards()", "Ехать по пути назад."},
+    {"stop", "PathFollow3D", m_bstop, "stop()", "Остановиться."}, {"is_playing", "PathFollow3D", m_bplaying, "is_playing()", "Едет ли сейчас."},
+    {"play", "Rotator3D", m_bplay, "play()", "Начать вращение."}, {"stop", "Rotator3D", m_bstop, "stop()", "Остановить вращение."},
+    {"start", "Spawner3D", m_bplay, "start()", "Начать создавать копии."}, {"stop", "Spawner3D", m_bstop, "stop()", "Перестать создавать."},
+    {"spawn", "Spawner3D", m_bspawn, "spawn()", "Создать одну копию прямо сейчас (возвращает её)."},
+    {"start", "Lifetime", m_bplay, "start()", "Начать отсчёт заново."}, {"stop", "Lifetime", m_bstop, "stop()", "Остановить отсчёт."},
+    {"is_on_screen", "VisibleOnScreenNotifier3D", m_onscreen, "is_on_screen()", "Видна ли коробка в кадре."},
     {"start", "Timer", m_start, "start(время=wait_time)", "Запустить таймер."},
     {"stop", "Timer", m_stop, "stop()", "Остановить таймер."},
     {"is_stopped", "Timer", m_is_stopped, "is_stopped()", "Остановлен ли таймер."},
@@ -949,6 +966,11 @@ void emit(Runtime* R, Node* n, const std::string& sig, Node* arg) {
   lua_State* L = R->L; int top = lua_gettop(L);
   if (arg) pushNode(L, arg);
   emitArgs(R, L, n, sig.c_str(), top + 1, arg ? 1 : 0);
+  lua_settop(L, top);
+}
+void emitVar(Runtime* R, Node* n, const std::string& sig, const Var& v) {
+  lua_State* L = R->L; int top = lua_gettop(L);
+  pushVar(L, v); emitArgs(R, L, n, sig.c_str(), top + 1, 1);
   lua_settop(L, top);
 }
 void forget(Runtime* R, Node* n) {

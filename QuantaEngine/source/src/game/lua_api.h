@@ -12,6 +12,7 @@ void call(game::Runtime* R, Node* n, const char* fn);                 // _ready,
 void callDt(game::Runtime* R, Node* n, const char* fn, double dt);    // _process, _physics_process
 void callInput(game::Runtime* R, Node* n, const game::InputEvent& e);
 void emit(game::Runtime* R, Node* n, const std::string& sig, Node* arg);
+void emitVar(game::Runtime* R, Node* n, const std::string& sig, const Var& v);
 void forget(game::Runtime* R, Node* n);         // узел удалён: освободить окружение и сигналы
 void tick(game::Runtime* R);                    // сопрограммы и отложенные вызовы
 size_t memoryKB(game::Runtime* R);

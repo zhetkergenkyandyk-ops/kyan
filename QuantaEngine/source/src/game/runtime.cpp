@@ -97,9 +97,38 @@ bool saveSettings(const std::string& dir, const Settings& s) {
 // ---------------- интерфейс поверх игры ----------------
 namespace hud {
 ImFont* font = nullptr;
-static uint64_t s_armed = 0, s_hover = 0;
+static uint64_t s_armed = 0, s_hover = 0, s_drag = 0, s_focus = 0, s_open = 0;
+static uint64_t s_hoverTB = 0;
+static bool s_typingNow = false, s_typingPrev = false;
+bool typing() { return s_typingPrev; }
 static ImU32 col(vec4 c, vec4 m) { return ImGui::ColorConvertFloat4ToU32({c.x * m.x, c.y * m.y, c.z * m.z, c.w * m.w}); }
+static bool isBox(const Node* n) {
+  const std::string& t = n->type; return t == "VBoxContainer" || t == "HBoxContainer" || t == "GridContainer" || t == "CenterContainer" || t == "MarginContainer";
+}
+// место ребёнка в контейнере-раскладке (o, sz — прямоугольник контейнера)
+static Rect slot(const Node* P, const Node* c, ImVec2 o, ImVec2 sz, float s) {
+  std::vector<const Node*> kids; int me = -1;
+  for (auto& ch : P->children) if (!ch->freed && ch->is("Control") && ch->b("visible")) { if (ch.get() == c) me = (int)kids.size(); kids.push_back(ch.get()); }
+  if (me < 0) return {o, o};
+  auto csz = [&](const Node* k) { vec4 z = k->get("size").v; return ImVec2(z.x * s, z.y * s); };
+  const std::string& t = P->type;
+  if (t == "CenterContainer") { ImVec2 z = csz(c); ImVec2 a{o.x + (sz.x - z.x) * .5f, o.y + (sz.y - z.y) * .5f}; return {a, {a.x + z.x, a.y + z.y}}; }
+  if (t == "MarginContainer") { float l = P->f("margin_left") * s, tp = P->f("margin_top") * s, r = P->f("margin_right") * s, b = P->f("margin_bottom") * s;
+    return {{o.x + l, o.y + tp}, {std::max(o.x + l, o.x + sz.x - r), std::max(o.y + tp, o.y + sz.y - b)}}; }
+  float sep = P->f("separation") * s;
+  if (t == "GridContainer") {
+    int cols = std::max(P->i("columns"), 1); ImVec2 cell{0, 0}; for (auto* k : kids) { ImVec2 z = csz(k); cell.x = std::max(cell.x, z.x); cell.y = std::max(cell.y, z.y); }
+    int cx = me % cols, cy = me / cols; ImVec2 a{o.x + cx * (cell.x + sep), o.y + cy * (cell.y + sep)}; ImVec2 z = csz(c); return {a, {a.x + z.x, a.y + z.y}};
+  }
+  bool vert = t == "VBoxContainer"; float total = 0; for (auto* k : kids) { ImVec2 z = csz(k); total += vert ? z.y : z.x; } total += sep * (kids.size() - 1);
+  int al = P->i("alignment"); float main = vert ? sz.y : sz.x; float pos = al == 1 ? (main - total) * .5f : al == 2 ? main - total : 0.f;
+  for (int i = 0; i < me; i++) { ImVec2 z = csz(kids[i]); pos += (vert ? z.y : z.x) + sep; }
+  ImVec2 z = csz(c); bool fill = P->b("fill");
+  if (vert) return {{o.x, o.y + pos}, {o.x + (fill ? sz.x : z.x), o.y + pos + z.y}};
+  return {{o.x + pos, o.y}, {o.x + pos + z.x, o.y + (fill ? sz.y : z.y)}};
+}
 Rect rectOf(const Node* c, ImVec2 origin, ImVec2 size, float s) {
+  if (c->parent && c->parent->is("Control") && isBox(c->parent)) return slot(c->parent, c, origin, size, s);
   if (c->i("anchor") == 9) return {origin, {origin.x + size.x, origin.y + size.y}};   // во весь родительский прямоугольник
   int an = clampi(c->i("anchor"), 0, 8); float ax = (an % 3) * .5f, ay = (an / 3) * .5f; vec4 p = c->get("position").v, z = c->get("size").v;
   ImVec2 a{origin.x + size.x * ax + (p.x - z.x * ax) * s, origin.y + size.y * ay + (p.y - z.y * ay) * s};
@@ -110,7 +139,18 @@ static void text(ImDrawList* dl, ImFont* f, float sz, ImVec2 p, ImU32 c, const s
     for (int i = 0; i < 8; i++) { float a = i * TAU / 8; dl->AddText(f, sz, {p.x + std::cos(a) * o, p.y + std::sin(a) * o}, oc, t.c_str()); } }
   dl->AddText(f, sz, p, c, t.c_str()); (void)s;
 }
-static void drawNode(ImDrawList* dl, Node* n, ImVec2 origin, ImVec2 size, float s, vec4 mod, bool interactive, const std::function<void(Node*, const char*)>& emit,
+static std::string utf8(unsigned c) {
+  std::string r; if (c < 0x80) r += (char)c; else if (c < 0x800) { r += (char)(0xC0 | (c >> 6)); r += (char)(0x80 | (c & 63)); }
+  else if (c < 0x10000) { r += (char)(0xE0 | (c >> 12)); r += (char)(0x80 | ((c >> 6) & 63)); r += (char)(0x80 | (c & 63)); }
+  else { r += (char)(0xF0 | (c >> 18)); r += (char)(0x80 | ((c >> 12) & 63)); r += (char)(0x80 | ((c >> 6) & 63)); r += (char)(0x80 | (c & 63)); } return r;
+}
+static size_t u8len(const std::string& t) { size_t n = 0; for (unsigned char ch : t) if ((ch & 0xC0) != 0x80) n++; return n; }
+static void u8pop(std::string& t) { while (!t.empty()) { unsigned char ch = (unsigned char)t.back(); t.pop_back(); if ((ch & 0xC0) != 0x80) break; } }
+static std::vector<std::string> lines(const std::string& t) { std::vector<std::string> r; std::stringstream ss(t); std::string l; while (std::getline(ss, l)) { if (!l.empty() && l.back() == '\r') l.pop_back(); r.push_back(l); } return r; }
+struct Popup { Rect r; Node* n; float fs; vec4 mod; };
+static std::vector<Popup> s_popups;   // раскрытые списки: рисуются поверх всего, после обхода
+static bool inside(ImVec2 m, const Rect& r) { return m.x >= r.a.x && m.y >= r.a.y && m.x < r.b.x && m.y < r.b.y; }
+static void drawNode(ImDrawList* dl, Node* n, ImVec2 origin, ImVec2 size, float s, vec4 mod, bool interactive, const Emit& emit,
                      ImVec2 mouse, bool down, bool released) {
   if (n->freed) return;
   ImVec2 o = origin, z = size;
@@ -119,8 +159,20 @@ static void drawNode(ImDrawList* dl, Node* n, ImVec2 origin, ImVec2 size, float 
     vec4 m = n->c("modulate"); mod = {mod.x * m.x, mod.y * m.y, mod.z * m.z, mod.w * m.w};
     Rect r = rectOf(n, origin, size, s); o = r.a; z = {r.b.x - r.a.x, r.b.y - r.a.y};
     ImFont* f = font ? font : ImGui::GetFont();
-    if (n->type == "ColorRect") dl->AddRectFilled(r.a, r.b, col(n->c("color"), mod));
-    else if (n->type == "TextureRect") {
+    const std::string& ty = n->type;
+    bool hov = interactive && inside(mouse, r);
+    auto clickable = [&]() -> bool {   // нажали и отпустили на этом элементе
+      if (!interactive) return false; if (hov && down && !s_armed) s_armed = n->id;
+      if (released && s_armed == n->id) { s_armed = 0; return hov; } return false; };
+    auto hoverSignals = [&]() { if (!interactive) return;
+      if (hov && s_hover != n->id) { s_hover = n->id; emit(n, "mouse_entered", nullptr); } else if (!hov && s_hover == n->id) { s_hover = 0; emit(n, "mouse_exited", nullptr); } };
+    if (ty == "ColorRect") dl->AddRectFilled(r.a, r.b, col(n->c("color"), mod));
+    else if (ty == "Panel") { float cr = n->f("corner_radius") * s, bw = n->f("border_width") * s;
+      dl->AddRectFilled(r.a, r.b, col(n->c("color"), mod), cr); if (bw > 0) dl->AddRect(r.a, r.b, col(n->c("border_color"), mod), cr, 0, bw); }
+    else if (ty == "Separator") { float t = std::max(n->f("thickness") * s, 1.f);
+      if (n->b("vertical")) { float x = (r.a.x + r.b.x) * .5f; dl->AddLine({x, r.a.y}, {x, r.b.y}, col(n->c("color"), mod), t); }
+      else { float y = (r.a.y + r.b.y) * .5f; dl->AddLine({r.a.x, y}, {r.b.x, y}, col(n->c("color"), mod), t); } }
+    else if (ty == "TextureRect") {
       std::string tp = n->s("texture"); uint32_t tx = tp.empty() ? 0 : world::texture(tp, false);
       if (tx) { ImVec2 a = r.a, b = r.b; int sm = n->i("stretch_mode"); int tw = 0, th = 0; world::textureSize(tp, tw, th);
         if (sm > 0 && tw > 0 && th > 0) { float bw = r.b.x - r.a.x, bh = r.b.y - r.a.y; float k = sm == 1 ? std::min(bw / tw, bh / th) : s; float w = tw * k, h = th * k;
@@ -129,34 +181,130 @@ static void drawNode(ImDrawList* dl, Node* n, ImVec2 origin, ImVec2 size, float 
         dl->AddImage((ImTextureID)(uint64_t)tx, a, b, u0, u1, col({1, 1, 1, 1}, mod)); }
       else if (!interactive) dl->AddRect(r.a, r.b, col({1, 1, 1, .3f}, mod));
     }
-    else if (n->type == "Label") {
-      float fs = n->f("font_size") * s; std::string t = n->s("text"); int al = n->i("horizontal_alignment"); std::stringstream ss(t); std::string line; float y = r.a.y;
-      while (std::getline(ss, line)) { ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, line.c_str()); float x = al == 0 ? r.a.x : al == 1 ? (r.a.x + r.b.x - ts.x) * .5f : r.b.x - ts.x;
+    else if (ty == "NinePatchRect") {
+      std::string tp = n->s("texture"); uint32_t tx = tp.empty() ? 0 : world::texture(tp, false); int tw = 0, th = 0; if (tx) world::textureSize(tp, tw, th);
+      if (tx && tw > 0 && th > 0) { float mp = (float)std::max(n->i("patch_margin"), 0); float mu = std::min(mp / tw, .5f), mv = std::min(mp / th, .5f);
+        float ms = std::min(mp * s, std::min((r.b.x - r.a.x) * .5f, (r.b.y - r.a.y) * .5f));
+        float xs[4] = {r.a.x, r.a.x + ms, r.b.x - ms, r.b.x}, ys[4] = {r.a.y, r.a.y + ms, r.b.y - ms, r.b.y}, us[4] = {0, mu, 1 - mu, 1}, vs[4] = {0, mv, 1 - mv, 1};
+        ImU32 cc = col(n->c("color"), mod);
+        for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) if (xs[i + 1] > xs[i] && ys[j + 1] > ys[j]) dl->AddImage((ImTextureID)(uint64_t)tx, {xs[i], ys[j]}, {xs[i + 1], ys[j + 1]}, {us[i], vs[j]}, {us[i + 1], vs[j + 1]}, cc); }
+      else if (!interactive) dl->AddRect(r.a, r.b, col({1, 1, 1, .3f}, mod));
+    }
+    else if (ty == "Label") {
+      float fs = n->f("font_size") * s; int al = n->i("horizontal_alignment"); float y = r.a.y;
+      for (auto& line : lines(n->s("text"))) { ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, line.c_str()); float x = al == 0 ? r.a.x : al == 1 ? (r.a.x + r.b.x - ts.x) * .5f : r.b.x - ts.x;
         text(dl, f, fs, {x, y}, col(n->c("font_color"), mod), line, n->b("outline"), s); y += fs * 1.15f; }
-    } else if (n->type == "Button") {
-      bool hov = interactive && mouse.x >= r.a.x && mouse.y >= r.a.y && mouse.x < r.b.x && mouse.y < r.b.y;
-      if (interactive) {
-        if (hov && s_hover != n->id) { s_hover = n->id; emit(n, "mouse_entered"); } else if (!hov && s_hover == n->id) { s_hover = 0; emit(n, "mouse_exited"); }
-        if (hov && down && !s_armed) s_armed = n->id;
-        if (released && s_armed == n->id) { s_armed = 0; if (hov) emit(n, "pressed"); }
-      }
+    } else if (ty == "Button") {
+      hoverSignals(); if (clickable()) emit(n, "pressed", nullptr);
       bool pr = s_armed == n->id && hov; vec4 bg = pr ? vec4(.12f, .14f, .17f, .95f) : hov ? vec4(.27f, .3f, .36f, .95f) : vec4(.19f, .21f, .25f, .92f);
       dl->AddRectFilled(r.a, r.b, col(bg, mod), 4 * s); dl->AddRect(r.a, r.b, col(hov ? vec4(.44f, .73f, .98f, 1) : vec4(.35f, .38f, .44f, 1), mod), 4 * s, 0, std::max(1.f, s));
       float fs = n->f("font_size") * s; std::string t = n->s("text"); ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, t.c_str());
       dl->AddText(f, fs, {(r.a.x + r.b.x - ts.x) * .5f, (r.a.y + r.b.y - ts.y) * .5f}, col({.9f, .91f, .93f, 1}, mod), t.c_str());
-    } else if (n->type == "ProgressBar") {
+    } else if (ty == "TextureButton") {
+      if (interactive) { if (hov && s_hoverTB != n->id) { s_hoverTB = n->id; emit(n, "mouse_entered", nullptr); } else if (!hov && s_hoverTB == n->id) { s_hoverTB = 0; emit(n, "mouse_exited", nullptr); } }
+      if (clickable()) emit(n, "pressed", nullptr);
+      bool pr = s_armed == n->id && hov; std::string tp = n->s(pr && !n->s("texture_pressed").empty() ? "texture_pressed" : hov && !n->s("texture_hover").empty() ? "texture_hover" : "texture_normal");
+      uint32_t tx = tp.empty() ? 0 : world::texture(tp, false);
+      if (tx) { ImVec2 a = r.a, b = r.b; int tw = 0, th = 0; world::textureSize(tp, tw, th);
+        if (n->b("keep_aspect") && tw > 0 && th > 0) { float k = std::min((r.b.x - r.a.x) / tw, (r.b.y - r.a.y) / th); float w = tw * k, h = th * k; a = {(r.a.x + r.b.x - w) * .5f, (r.a.y + r.b.y - h) * .5f}; b = {a.x + w, a.y + h}; }
+        vec4 tint = pr ? vec4(.8f, .8f, .8f, 1) : hov && n->s("texture_hover").empty() ? vec4(1.15f, 1.15f, 1.15f, 1) : vec4(1, 1, 1, 1);
+        dl->AddImage((ImTextureID)(uint64_t)tx, a, b, {0, 0}, {1, 1}, col(tint, mod)); }
+      else dl->AddRect(r.a, r.b, col({1, 1, 1, hov ? .6f : .3f}, mod), 4 * s);
+    } else if (ty == "CheckBox") {
+      bool on = n->b("button_pressed"); if (clickable()) { on = !on; n->set("button_pressed", Var::Bool(on)); Var v = Var::Bool(on); emit(n, "toggled", &v); }
+      float h = r.b.y - r.a.y, fs = n->f("font_size") * s; float bx = r.a.x, cy = (r.a.y + r.b.y) * .5f; float textX;
+      vec4 acc{.44f, .73f, .98f, 1};
+      if (n->i("style") == 1) { float w = std::min(h * 1.7f, fs * 2.2f), hh = w * .5f; ImVec2 a{bx, cy - hh * .5f}, b{bx + w, cy + hh * .5f};
+        dl->AddRectFilled(a, b, col(on ? acc : vec4(.3f, .32f, .36f, 1), mod), hh * .5f); float kx = on ? b.x - hh * .5f : a.x + hh * .5f;
+        dl->AddCircleFilled({kx, cy}, hh * .38f, col({1, 1, 1, 1}, mod), 20); textX = b.x + 8 * s; }
+      else { float b = std::min(h * .8f, fs * 1.1f); ImVec2 a{bx, cy - b * .5f}, e{bx + b, cy + b * .5f};
+        dl->AddRectFilled(a, e, col(on ? acc : vec4(.16f, .18f, .21f, .95f), mod), 3 * s); dl->AddRect(a, e, col(hov ? acc : vec4(.45f, .48f, .54f, 1), mod), 3 * s, 0, std::max(1.f, s));
+        if (on) { ImVec2 p0{a.x + b * .22f, cy}, p1{a.x + b * .43f, cy + b * .22f}, p2{a.x + b * .8f, cy - b * .25f}; dl->AddLine(p0, p1, col({1, 1, 1, 1}, mod), 2.2f * s); dl->AddLine(p1, p2, col({1, 1, 1, 1}, mod), 2.2f * s); }
+        textX = e.x + 8 * s; }
+      std::string t = n->s("text"); ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, t.c_str()); text(dl, f, fs, {textX, cy - ts.y * .5f}, col({.92f, .93f, .95f, 1}, mod), t, false, s);
+    } else if (ty == "Slider") {
+      bool vert = n->b("vertical"); float mn = n->f("min_value"), mx = n->f("max_value"), v = n->f("value"), st = n->f("step");
+      float k = mx != mn ? clampf((v - mn) / (mx - mn), 0, 1) : 0;
+      if (interactive && hov && down && !s_drag) s_drag = n->id;
+      if (s_drag == n->id) {
+        float t = vert ? 1 - (mouse.y - r.a.y) / std::max(r.b.y - r.a.y, 1.f) : (mouse.x - r.a.x) / std::max(r.b.x - r.a.x, 1.f); t = clampf(t, 0, 1);
+        float nv = mn + (mx - mn) * t; if (st > 0) nv = mn + std::round((nv - mn) / st) * st; nv = std::min(std::max(nv, std::min(mn, mx)), std::max(mn, mx));
+        if (nv != v) { n->set("value", Var::Float(nv)); Var vv = Var::Float(nv); emit(n, "value_changed", &vv); v = nv; k = mx != mn ? clampf((v - mn) / (mx - mn), 0, 1) : 0; }
+        if (released) s_drag = 0; }
+      vec4 fc = n->c("fill_color"); float th = std::max(4 * s, (vert ? r.b.x - r.a.x : r.b.y - r.a.y) * .22f), kr = th * 1.5f;
+      if (vert) { float x = (r.a.x + r.b.x) * .5f, y = r.b.y - (r.b.y - r.a.y) * k;
+        dl->AddRectFilled({x - th * .5f, r.a.y}, {x + th * .5f, r.b.y}, col({.2f, .22f, .26f, .9f}, mod), th); dl->AddRectFilled({x - th * .5f, y}, {x + th * .5f, r.b.y}, col(fc, mod), th);
+        dl->AddCircleFilled({x, y}, kr, col(hov || s_drag == n->id ? vec4(1, 1, 1, 1) : vec4(.9f, .91f, .93f, 1), mod), 20); }
+      else { float y = (r.a.y + r.b.y) * .5f, x = r.a.x + (r.b.x - r.a.x) * k;
+        dl->AddRectFilled({r.a.x, y - th * .5f}, {r.b.x, y + th * .5f}, col({.2f, .22f, .26f, .9f}, mod), th); dl->AddRectFilled({r.a.x, y - th * .5f}, {x, y + th * .5f}, col(fc, mod), th);
+        dl->AddCircleFilled({x, y}, kr, col(hov || s_drag == n->id ? vec4(1, 1, 1, 1) : vec4(.9f, .91f, .93f, 1), mod), 20); }
+    } else if (ty == "LineEdit") {
+      bool ed = n->b("editable");
+      if (interactive && down) { if (hov && ed) s_focus = n->id; else if (s_focus == n->id) s_focus = 0; }
+      bool foc = s_focus == n->id; std::string t = n->s("text");
+      if (foc) {
+        s_typingNow = true; std::string nt = t; int mxl = n->i("max_length");
+        for (int i = 0; i < app::in.ntyped; i++) { unsigned c = app::in.typed[i]; if (c < 32 || c == 127) continue; if (mxl > 0 && (int)u8len(nt) >= mxl) break; nt += utf8(c); }
+        if (app::in.pressed(GLFW_KEY_BACKSPACE)) u8pop(nt);
+        if (nt != t) { n->set("text", Var::Str(nt)); t = nt; Var v = Var::Str(nt); emit(n, "text_changed", &v); }
+        if (app::in.pressed(GLFW_KEY_ENTER) || app::in.pressed(GLFW_KEY_KP_ENTER)) { Var v = Var::Str(t); emit(n, "text_submitted", &v); }
+        if (app::in.pressed(GLFW_KEY_ESCAPE)) s_focus = 0;
+      }
+      dl->AddRectFilled(r.a, r.b, col({.08f, .09f, .11f, .92f}, mod), 4 * s); dl->AddRect(r.a, r.b, col(foc ? vec4(.44f, .73f, .98f, 1) : hov ? vec4(.5f, .53f, .6f, 1) : vec4(.33f, .36f, .42f, 1), mod), 4 * s, 0, std::max(1.f, s));
+      float fs = n->f("font_size") * s; std::string shown = t; if (n->b("secret")) { shown.clear(); for (size_t i = 0; i < u8len(t); i++) shown += "\xE2\x80\xA2"; }
+      bool ph = shown.empty() && !foc; if (ph) shown = n->s("placeholder_text");
+      float pad = 8 * s; ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, shown.c_str()); float ty0 = (r.a.y + r.b.y - fs) * .5f;
+      float sx = std::min(0.f, (r.b.x - r.a.x - pad * 2) - ts.x);   // длинный текст — видно конец
+      dl->PushClipRect({r.a.x + 2, r.a.y}, {r.b.x - 2, r.b.y}, true);
+      dl->AddText(f, fs, {r.a.x + pad + (ph ? 0 : sx), ty0}, col(ph ? vec4(1, 1, 1, .35f) : vec4(.93f, .94f, .96f, 1), mod), shown.c_str());
+      if (foc && std::fmod(ImGui::GetTime(), 1.0) < .55) { float cx = r.a.x + pad + sx + (ph ? 0 : ts.x) + 1; dl->AddLine({cx, ty0}, {cx, ty0 + fs}, col({1, 1, 1, .9f}, mod), std::max(1.f, s)); }
+      dl->PopClipRect();
+    } else if (ty == "OptionButton") {
+      auto items = lines(n->s("items")); int sel = n->i("selected"); float fs = n->f("font_size") * s;
+      if (clickable()) s_open = s_open == n->id ? 0 : n->id;
+      dl->AddRectFilled(r.a, r.b, col(hov ? vec4(.27f, .3f, .36f, .95f) : vec4(.19f, .21f, .25f, .92f), mod), 4 * s);
+      dl->AddRect(r.a, r.b, col(s_open == n->id || hov ? vec4(.44f, .73f, .98f, 1) : vec4(.35f, .38f, .44f, 1), mod), 4 * s, 0, std::max(1.f, s));
+      std::string t = sel >= 0 && sel < (int)items.size() ? items[sel] : std::string(); float cy = (r.a.y + r.b.y) * .5f;
+      dl->AddText(f, fs, {r.a.x + 10 * s, cy - fs * .5f}, col({.92f, .93f, .95f, 1}, mod), t.c_str());
+      float ax = r.b.x - 14 * s, aw = 5 * s; dl->AddTriangleFilled({ax - aw, cy - aw * .5f}, {ax + aw, cy - aw * .5f}, {ax, cy + aw * .6f}, col({.8f, .82f, .86f, 1}, mod));
+      if (s_open == n->id) s_popups.push_back({r, n, fs, mod});
+    } else if (ty == "ProgressBar") {
       float mx = n->f("max_value"), v = n->f("value"), k = mx != 0 ? clampf(v / mx, 0, 1) : 0;
       dl->AddRectFilled(r.a, r.b, col({.1f, .11f, .13f, .85f}, mod), 3 * s);
       if (k > 0) dl->AddRectFilled(r.a, {r.a.x + (r.b.x - r.a.x) * k, r.b.y}, col(n->c("fill_color"), mod), 3 * s);
       if (n->b("show_percentage")) { char b[16]; snprintf(b, sizeof b, "%d%%", (int)std::lround(k * 100)); float fs = std::min((r.b.y - r.a.y) * .8f, 18 * s); ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, b);
         text(dl, f, fs, {(r.a.x + r.b.x - ts.x) * .5f, (r.a.y + r.b.y - ts.y) * .5f}, col({1, 1, 1, 1}, mod), b, true, s); }
+    } else if (ty == "RadialProgress") {
+      float mx = n->f("max_value"), v = n->f("value"), k = mx != 0 ? clampf(v / mx, 0, 1) : 0; float th = n->f("thickness") * s;
+      ImVec2 c{(r.a.x + r.b.x) * .5f, (r.a.y + r.b.y) * .5f}; float rad = std::max(std::min(r.b.x - r.a.x, r.b.y - r.a.y) * .5f - th * .5f, 1.f);
+      dl->AddCircle(c, rad, col(n->c("back_color"), mod), 64, th);
+      if (k > 0) { dl->PathArcTo(c, rad, -PI * .5f, -PI * .5f + k * TAU, std::max(8, (int)(64 * k))); dl->PathStroke(col(n->c("fill_color"), mod), 0, th); }
+      if (n->b("show_percentage")) { char b[16]; snprintf(b, sizeof b, "%d%%", (int)std::lround(k * 100)); float fs = std::max(rad * .55f, 8.f); ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, b);
+        text(dl, f, fs, {c.x - ts.x * .5f, c.y - ts.y * .5f}, col({1, 1, 1, 1}, mod), b, true, s); }
     }
   } else if (n->spatial() && !n->b("visible")) return;
   for (size_t i = 0; i < n->children.size(); i++) drawNode(dl, n->children[i].get(), o, z, s, mod, interactive, emit, mouse, down, released);
 }
-void draw(ImDrawList* dl, Node* root, ImVec2 origin, ImVec2 size, float s, bool interactive, const std::function<void(Node*, const char*)>& emit, ImVec2 mouse, bool down, bool released) {
-  if (!root) return; drawNode(dl, root, origin, size, s, {1, 1, 1, 1}, interactive, emit, mouse, down, released);
-  if (released) s_armed = 0;
+void draw(ImDrawList* dl, Node* root, ImVec2 origin, ImVec2 size, float s, bool interactive, const Emit& emit, ImVec2 mouse, bool down, bool released) {
+  if (!root) return; s_popups.clear(); s_typingNow = false;
+  bool openBefore = s_open != 0;
+  drawNode(dl, root, origin, size, s, {1, 1, 1, 1}, interactive, emit, mouse, down, released);
+  // раскрытые списки — поверх всего; щелчок мимо — закрыть
+  bool hitPopup = false;
+  for (auto& p : s_popups) {
+    ImFont* f = font ? font : ImGui::GetFont(); auto items = lines(p.n->s("items")); float rh = p.fs + 12 * s;
+    Rect L{{p.r.a.x, p.r.b.y + 2 * s}, {p.r.b.x, p.r.b.y + 2 * s + rh * items.size()}};
+    dl->AddRectFilled(L.a, L.b, col({.13f, .15f, .18f, .98f}, p.mod), 4 * s); dl->AddRect(L.a, L.b, col({.44f, .73f, .98f, 1}, p.mod), 4 * s);
+    for (size_t i = 0; i < items.size(); i++) { Rect ir{{L.a.x, L.a.y + rh * i}, {L.b.x, L.a.y + rh * (i + 1)}}; bool h = interactive && inside(mouse, ir);
+      if ((int)i == p.n->i("selected")) dl->AddRectFilled(ir.a, ir.b, col({.44f, .73f, .98f, .25f}, p.mod));
+      if (h) dl->AddRectFilled(ir.a, ir.b, col({1, 1, 1, .12f}, p.mod));
+      dl->AddText(f, p.fs, {ir.a.x + 10 * s, ir.a.y + 6 * s}, col({.92f, .93f, .95f, 1}, p.mod), items[i].c_str());
+      if (h && down) { hitPopup = true; p.n->set("selected", Var::Int((int)i)); s_open = 0; Var v = Var::Int((int)i); emit(p.n, "item_selected", &v); } }
+    if (interactive && inside(mouse, L)) hitPopup = true;
+  }
+  if (openBefore && down && !hitPopup && s_open != 0 && s_armed != s_open) s_open = 0;
+  if (released) { s_armed = 0; s_drag = 0; }
+  if (interactive) s_typingPrev = s_typingNow;
 }
 }
 
@@ -177,12 +325,12 @@ void Runtime::stop() {
   audio::stopAll(this);
   if (!L) return;
   lapi::close(this);
-  scene.reset(); orphans.clear(); autoloads.clear(); nodes.clear(); world.clear();   // в мире физики не должно остаться указателей на удалённые узлы
+  scene.reset(); orphans.clear(); autoloads.clear(); nodes.clear(); world.clear(); beh.clear();   // в мире физики не должно остаться указателей на удалённые узлы
   if (active == this) active = nullptr;
 }
 void Runtime::registerNode(Node* n) { n->walk([&](Node* q) { nodes[q->id] = q; }); }
 void Runtime::forget(Node* n) {
-  n->walk([&](Node* q) { nodes.erase(q->id); lapi::forget(this, q); timers.erase(q->id); noProcess.erase(q->id); noPhysics.erase(q->id); });
+  n->walk([&](Node* q) { nodes.erase(q->id); lapi::forget(this, q); timers.erase(q->id); noProcess.erase(q->id); noPhysics.erase(q->id); beh::forget(*this, q->id); });
 }
 void Runtime::error(const std::string& full) {
   std::string first = full.substr(0, full.find('\n')); ScriptError e; e.msg = first; e.time = time;
@@ -210,12 +358,14 @@ bool Runtime::actionJust(const std::string& a, bool pressed) const {
 }
 Node* Runtime::currentCamera() { return frame.camera; }
 void Runtime::emitSignal(Node* n, const std::string& sig, Node* arg) { if (L) lapi::emit(this, n, sig, arg); }
+void Runtime::emitSignalVar(Node* n, const std::string& sig, const Var& v) { if (L) lapi::emitVar(this, n, sig, v); }
 Node* Runtime::addChild(Node* parent, Node* child) {
   for (auto it = orphans.begin(); it != orphans.end(); ++it) if (it->get() == child) {
     auto u = std::move(*it); orphans.erase(it); parent->add(std::move(u)); if (parent->inTree) enterTree(child); return child; }
   error("add_child: объект " + child->name + " нельзя добавить (он уже в дереве?)"); return nullptr;
 }
 void Runtime::enterTree(Node* top) {
+  beh::prepare(*this, top);   // повторы и разбросы — в настоящие копии, образцы спавнеров — из дерева
   std::vector<Node*> order; top->walk([&](Node* q) { if (!q->freed) order.push_back(q); });
   for (Node* q : order) { q->inTree = true; nodes[q->id] = q; }
   for (Node* q : order) lapi::attach(this, q);
@@ -225,6 +375,7 @@ void Runtime::enterTree(Node* top) {
   for (uint64_t id : post) { auto it = nodes.find(id); if (it == nodes.end()) continue; Node* q = it->second; if (q->freed || q->ready) continue; q->ready = true;
     if (q->type == "Timer" && q->b("autostart")) timers[q->id] = {q->f("wait_time"), true};
     if ((q->type == "AudioStreamPlayer" || q->type == "AudioStreamPlayer3D") && q->b("autoplay")) audio::play(this, q);
+    beh::enter(*this, q);
     lapi::call(this, q, "_ready"); emitSignal(q, "ready"); }
 }
 void Runtime::queueFree(Node* n) { if (std::find(pendingFree.begin(), pendingFree.end(), n->id) == pendingFree.end()) pendingFree.push_back(n->id); }
@@ -245,7 +396,7 @@ void Runtime::flushFree() {
 }
 void Runtime::changeScene(const std::string& path) { changeTo = path; }
 bool Runtime::start(std::unique_ptr<Node> root, const std::string& path) {
-  world.clear(); scene = std::move(root); scenePath = path; world.gravity = {0, -cfg.gravity, 0};
+  world.clear(); beh.clear(); scene = std::move(root); scenePath = path; world.gravity = {0, -cfg.gravity, 0};
   if (!scene) return false;
   if (autoloads.empty()) for (auto& a : cfg.autoload) {
     auto n = makeNode("Node", a.first); n->script = a.second; Node* raw = n.get(); autoloads.push_back(std::move(n)); registerNode(raw); raw->inTree = true;
@@ -268,7 +419,8 @@ void Runtime::update(const FrameIn& f) {
   bool act = focused;
   if (embedded && act && weLocked && app::in.pressed(GLFW_KEY_ESCAPE)) { app::setCursorLocked(false); weLocked = false; escReleased = true; }
   // короткое нажатие (нажали и отпустили за один кадр) считается нажатым на этот кадр
-  for (int k = 0; k < 512; k++) key[k] = act && (app::in.key[k] || app::in.hit[k]);
+  bool typing = hud::typing();   // в поле ввода печатают — клавиши не уходят в игру
+  for (int k = 0; k < 512; k++) key[k] = act && !typing && (app::in.key[k] || app::in.hit[k]);
   for (int b = 0; b < 8; b++) key[600 + b] = act && (app::in.mb[b] || app::in.mhit[b]) && (f.hovered || weLocked);
   for (int b = 0; b < 15; b++) key[700 + b] = act && app::in.pad && app::in.pb[b];
   float ax[6] = {app::in.lx, app::in.ly, app::in.rx, app::in.ry, app::in.lt, app::in.rt};
@@ -303,12 +455,13 @@ void Runtime::update(const FrameIn& f) {
     maxSteps = msStep > 0 ? clampi((int)(PHYS_BUDGET_MS / msStep), 1, 6) : 6;
     while (physAcc >= h && steps < maxSteps) {
       auto tStep = std::chrono::steady_clock::now();
-      physAcc -= h; steps++; if (cfg.physInterp) interpBefore(); world.sync(scene.get()); stepDt = h; inPhysics = true;
+      physAcc -= h; steps++; if (cfg.physInterp) interpBefore(); beh::physicsMove(*this, h); world.sync(scene.get()); stepDt = h; inPhysics = true;
       auto t0 = std::chrono::steady_clock::now();
       auto ids = snapshot(); each(ids, [&](Node* n) { if (!noPhysics.count(n->id)) lapi::callDt(this, n, "_physics_process", h); });
+      beh::physicsLate(*this, h);
       auto t1 = std::chrono::steady_clock::now();
       inPhysics = false; memset(physJustP, 0, sizeof physJustP); memset(physJustR, 0, sizeof physJustR);
-      world.sync(scene.get()); world.step(h); physFrames++;
+      world.sync(scene.get()); world.step(h); world.notePlatforms(); physFrames++;
       scene->walk([&](Node* q) { if (q->type == "RayCast3D" && !q->freed) updateRay(q); });
       if (cfg.physInterp) interpAfter();
       auto t2 = std::chrono::steady_clock::now();
@@ -326,6 +479,7 @@ void Runtime::update(const FrameIn& f) {
     for (auto& t : timers) { if (!t.second.running) continue; auto it = nodes.find(t.first); if (it == nodes.end()) continue; Node* n = it->second;
       t.second.left -= dt; if (t.second.left <= 0) { if (n->b("one_shot")) t.second.running = false; else { t.second.left += n->f("wait_time"); if (t.second.left <= 0) t.second.left = n->f("wait_time"); }
         emitSignal(n, "timeout"); } }
+    beh::process(*this, dt);
     time += dt; lapi::tick(this);
     particles::step(scene.get(), dt);
   }
@@ -342,7 +496,7 @@ void Runtime::update(const FrameIn& f) {
     auto ns = loadSceneFile(project::abs(p), &err);
     if (!ns) error("change_scene_to_file: не загружена сцена " + p + " " + err);
     else { if (scene) { std::vector<Node*> sub; scene->walk([&](Node* q) { sub.push_back(q); }); for (Node* q : sub) lapi::call(this, q, "_exit_tree"); forget(scene.get()); scene.reset(); }
-      waiting.clear(); timers.clear(); world.clear(); scene = std::move(ns); scenePath = p; registerNode(scene.get()); enterTree(scene.get()); }
+      waiting.clear(); timers.clear(); world.clear(); beh.clear(); scene = std::move(ns); scenePath = p; registerNode(scene.get()); enterTree(scene.get()); }
   }
 }
 // ---------------- что ограничивает кадр ----------------
@@ -437,7 +591,13 @@ void Runtime::drawHud(ImDrawList* dl, ImVec2 o, ImVec2 sz) {
   float s = std::min(sz.x / std::max(cfg.width, 1), sz.y / std::max(cfg.height, 1));
   bool down = key[600], pressed = key[600] && !mouseDownPrev, released = !key[600] && mouseDownPrev; mouseDownPrev = key[600];
   ImVec2 m{o.x + mouse.x, o.y + mouse.y};
-  hud::draw(dl, scene.get(), o, sz, s, focused && mouseMode != 2, [this](Node* n, const char* sg) { emitSignal(n, sg); }, m, pressed, released);
+  // надписи в 3D (Label3D): под интерфейсом
+  { mat4 VP = proj * view; vec3 eye = cam.pos;
+    beh::drawLabels3D(dl, scene.get(), s, [&](vec3 p, ImVec2& out, float& ppm, float& dist) {
+        vec4 c = VP * vec4(p, 1); if (c.w <= 1e-4f) return false; out = {o.x + (c.x / c.w * .5f + .5f) * sz.x, o.y + (c.y / c.w * .5f + .5f) * sz.y};
+        dist = length(p - eye); ppm = cam.ortho ? sz.y * .5f * std::fabs(proj.m[5]) : sz.y * .5f * std::fabs(proj.m[5]) / std::max(c.w, 1e-4f); return true; },
+      [&](vec3 p) { vec3 d = p - eye; float L = length(d); if (L < .3f) return false; phys::Hit h; return world.raycast(eye, eye + d * ((L - .25f) / L), h); }); }
+  hud::draw(dl, scene.get(), o, sz, s, focused && mouseMode != 2, [this](Node* n, const char* sg, const Var* v) { if (v) emitSignalVar(n, sg, *v); else emitSignal(n, sg); }, m, pressed, released);
   (void)down;
 }
 }

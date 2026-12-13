@@ -126,6 +126,10 @@ static GpuMesh* meshLod(const Node* n, int lod) {
     case 6: { float l = n->f("left_to_right"); snprintf(k, sizeof k, "prs|%g|%g,%g,%g", l, sz.x, sz.y, sz.z); return meshes::get(k, [&]() { return meshes::prism(l, sz); }, lod == 0); }
     case 7: { float a = n->f("inner_radius"), b = n->f("outer_radius"); snprintf(k, sizeof k, "tor|%g|%g|%d|%d", a, b, rs, rg); return meshes::get(k, [&]() { return meshes::torus(a, b, rs, std::max(rg, 3)); }, lod == 0); }
     case 8: snprintf(k, sizeof k, "quad|%g,%g", ps.x, ps.y); return meshes::get(k, [&]() { return meshes::quad({ps.x, ps.y}); }, lod == 0);
+    case 11: { int st = n->i("steps"); snprintf(k, sizeof k, "str|%g,%g,%g|%d", sz.x, sz.y, sz.z, st); return meshes::get(k, [&]() { return meshes::stairs(sz, st); }, lod == 0); }
+    case 12: { float a = n->f("inner_radius"), b = n->f("outer_radius"); snprintf(k, sizeof k, "tub|%g|%g|%g|%d", a, b, h, rs); return meshes::get(k, [&]() { return meshes::tube(a, b, h, rs); }, lod == 0); }
+    case 13: { float th = n->f("thickness"); snprintf(k, sizeof k, "arc|%g,%g,%g|%g|%d", sz.x, sz.y, sz.z, th, rs); return meshes::get(k, [&]() { return meshes::arch(sz, th, rs); }, lod == 0); }
+    case 14: snprintf(k, sizeof k, "hem|%g|%d|%d", r, rs, rg); return meshes::get(k, [&]() { return meshes::sphere(r, r * 2, rs, std::max(rg / 2, 2), true); }, lod == 0);
     case 10: { int dt = n->i("rock_detail"), rs0 = n->i("rock_seed"); float rr = n->f("rock_roughness");   // скала: всегда кластерами
       snprintf(k, sizeof k, "rock|%g,%g,%g|%d|%d|%g", sz.x, sz.y, sz.z, dt, rs0, rr); return meshes::get(k, [&]() { return meshes::rock(sz, dt, rs0, rr); }, true); }
   }
@@ -168,6 +172,46 @@ static void forestLayout(const Node* n, std::vector<mat4>& inst, std::vector<uin
   for (int i = 0; i < cnt; i++) { uint32_t h = hash3(pts[i].h, 13u, seed); float yaw = (h & 4095) / 4095.f * TAU, sc = 1 + sr * (((h >> 12) & 4095) / 2047.5f - 1);
     inst.push_back(translate({pts[i].x, 0, pts[i].z}) * rotY(yaw) * scale({sc, sc, sc})); var.push_back((uint16_t)((h >> 24) % nv)); }
 }
+// повтор и разброс: места копий детей (в координатах узла)
+void copyLayout(const Node* n, const Node* root, std::vector<mat4>& out) {
+  out.clear();
+  if (n->type == "Array3D") {
+    int cx = clampi(n->i("count_x"), 1, 10000), cy = clampi(n->i("count_y"), 1, 10000), cz = clampi(n->i("count_z"), 1, 10000);
+    while ((int64_t)cx * cy * cz > 100000) { if (cx >= cy && cx >= cz) cx = std::max(1, cx / 2); else if (cy >= cz) cy = std::max(1, cy / 2); else cz = std::max(1, cz / 2); }   // не больше 100 тыс. копий
+    vec3 sp = n->v3("spacing"); vec3 o = n->b("centered") ? vec3((cx - 1) * sp.x, (cy - 1) * sp.y, (cz - 1) * sp.z) * -.5f : vec3(0, 0, 0);
+    for (int z = 0; z < cz; z++) for (int y = 0; y < cy; y++) for (int x = 0; x < cx; x++) out.push_back(translate(o + vec3(x * sp.x, y * sp.y, z * sp.z)));
+    return;
+  }
+  if (n->type != "Scatter3D") return;
+  int cnt = clampi(n->i("count"), 1, 100000), shape = n->i("shape"); vec3 sz = n->v3("size"); uint32_t seed = (uint32_t)n->i("seed") * 2654435761u + 17u;
+  float s0 = std::max(n->f("scale_min"), .001f), s1 = std::max(n->f("scale_max"), s0); bool rot = n->b("random_rotation");
+  bool snap = root && n->b("snap_to_ground") && terrain::anyIn(root); mat4 G = snap ? n->global() : mat4(); float upy = std::fabs(G.col(1).y) > 1e-4f ? G.col(1).y : 1e-4f;
+  for (int i = 0; i < cnt; i++) {
+    auto r = [&](uint32_t k) { return (hash3((uint32_t)i, k, seed) & 0xffffff) / 16777215.f; };
+    vec3 p;
+    if (shape == 1) p = {(r(1) - .5f) * sz.x, 0, (r(2) - .5f) * sz.z};
+    else if (shape == 2) { float u = r(1) * 2 - 1, a = r(2) * TAU, rr = std::cbrt(r(3)) * sz.x * .5f, q = std::sqrt(std::max(0.f, 1 - u * u)); p = vec3(q * std::cos(a), u, q * std::sin(a)) * rr; }
+    else { float a = r(1) * TAU, rr = std::sqrt(r(2)) * sz.x * .5f; p = {std::cos(a) * rr, 0, std::sin(a) * rr}; }
+    if (snap) { vec3 wp = xformPoint(G, p); float h; if (terrain::groundAt(root, wp, h)) p.y += (h - wp.y) / upy; }
+    float sc = s0 + (s1 - s0) * r(4);
+    out.push_back(translate(p) * rotY(rot ? r(5) * TAU : 0.f) * scale({sc, sc, sc}));
+  }
+}
+void pathPoints(const Node* path, std::vector<vec3>& out) {
+  out.clear(); std::vector<vec3> k;
+  for (auto& c : path->children) if (!c->freed && c->type == "Marker3D") k.push_back(c->v3("position"));
+  if (k.size() < 2) { out = k; return; }
+  bool closed = path->b("closed"), smooth = path->b("smooth"); size_t n = k.size();
+  if (!smooth) { out = k; if (closed) out.push_back(k[0]); return; }
+  auto P = [&](long i) { if (closed) { long m = (long)n; return k[(size_t)(((i % m) + m) % m)]; } return k[(size_t)std::min(std::max(i, 0L), (long)n - 1)]; };
+  size_t segs = closed ? n : n - 1; const int SUB = 12;
+  for (size_t s = 0; s < segs; s++) {   // Катмулл — Ром: кривая проходит через все метки
+    vec3 p0 = P((long)s - 1), p1 = P((long)s), p2 = P((long)s + 1), p3 = P((long)s + 2);
+    for (int j = 0; j < SUB; j++) { float t = (float)j / SUB, t2 = t * t, t3 = t2 * t;
+      out.push_back((p1 * 2.f + (p2 - p0) * t + (p0 * 2.f - p1 * 5.f + p2 * 4.f - p3) * t2 + (p1 * 3.f - p0 - p2 * 3.f + p3) * t3) * .5f); }
+  }
+  out.push_back(closed ? k[0] : k[n - 1]);
+}
 static vec3 lin3c(vec4 c) { auto f = [](float x) { return x <= .04045f ? x / 12.92f : std::pow((x + .055f) / 1.055f, 2.4f); }; return {f(c.x), f(c.y), f(c.z)}; }
 static veg::TreeParams treeParams(const Node* n, int variant) {
   veg::TreeParams p; p.type = std::min(std::max(n->i("tree_type"), 0), 2); p.seed = n->i("seed") * 4 + variant + 1;
@@ -180,6 +224,8 @@ static veg::TreeParams treeParams(const Node* n, int variant) {
   return p;
 }
 
+static AABB xformBox(const AABB& b, const mat4& M);
+static const AABB* spriteBox(const Node* n);
 static const AABB* vegSnapBox(const Node* n);   // ниже (после RC): коробка травы и деревьев, посаженных на ландшафт, или nullptr
 AABB localBox(const Node* n) {
   AABB b;
@@ -189,6 +235,14 @@ AABB localBox(const Node* n) {
   if (n->type == "Grass3D") { vec4 sz = n->get("size").v; float h = n->f("blade_height") * 1.4f; b.add({-sz.x * .5f, 0, -sz.y * .5f}); b.add({sz.x * .5f, h, sz.y * .5f}); return b; }
   if (n->type == "Tree3D") { bool forest = n->i("count") > 1; float sm = 1 + (forest ? n->f("size_random") : 0.f), H = n->f("height") * sm, cr = n->f("height") * .45f * n->f("crown_size") * sm, R = forest ? n->f("area_radius") : 0.f;
     b.add({-(R + cr), 0, -(R + cr)}); b.add({R + cr, H, R + cr}); return b; }
+  if (n->type == "Label3D") { float h = std::max(n->f("font_size"), .01f), w = h * .6f * std::max<size_t>(n->s("text").size() / 2, 1); b.add({-w * .5f, -h * .5f, -.01f}); b.add({w * .5f, h * .5f, .01f}); return b; }
+  if (n->type == "Sprite3D") { if (const AABB* sb = spriteBox(n)) return *sb; float w = n->f("pixel_size") * .5f; b.add({-w, -w, 0}); b.add({w, w, 0}); return b; }
+  if (n->type == "VisibleOnScreenNotifier3D") { vec3 h = n->v3("size") * .5f; b.add(-h); b.add(h); return b; }
+  if ((n->type == "Array3D" || n->type == "Scatter3D") && !n->b("expanded")) {   // все копии детей
+    std::vector<mat4> inst; copyLayout(n, s_root, inst);
+    for (auto& ch : n->children) { if (!ch->spatial()) continue; AABB cb; ch->walk([&](Node* q) { if (q->type == "CollisionShape3D") return; AABB w = xformBox(localBox(q), q == ch.get() ? q->local() : inverse(n->global()) * q->global()); if (w.valid()) { cb.add(w.lo); cb.add(w.hi); } });
+      if (!cb.valid()) continue; for (auto& M : inst) { AABB w = xformBox(cb, M); b.add(w.lo); b.add(w.hi); } }
+    return b; }
   if (GpuMesh* g = meshOf(n)) return g->box;
   if (n->is("MeshInstance3D") && n->i("mesh") == 9) { if (auto m = modelOf(n->s("mesh_file"))) return m->box; }
   return b;
@@ -205,7 +259,8 @@ static rnd::Material matOf(const Node* n);
 // Пересобирается, только когда меняются свойства (Node::ver) или матрица (Node::tver) — раньше всё читалось заново каждый кадр.
 struct RC {
   uint32_t ver = 0, tver = 0; uint64_t gen = 0;
-  enum Kind { OTHER, MESH, MODEL, PARTICLES, GPARTICLES, SUN, LAMP, ENV, CAMERA, HUMANOID, GRASS, TREE, TERRAIN } kind = OTHER;
+  enum Kind { OTHER, MESH, MODEL, PARTICLES, GPARTICLES, SUN, LAMP, ENV, CAMERA, HUMANOID, GRASS, TREE, TERRAIN, SPRITE, COPIES } kind = OTHER;
+  int billboard = 0; bool expanded = false;
   // растительность: сетки (трава — 4 варианта плитки; деревья — вариант × уровень × [древесина, листва]) и места экземпляров в координатах узла
   std::vector<GpuMesh*> vm; std::vector<mat4> vInst; std::vector<uint16_t> vVar; rnd::Material mat2; float thinFar = 0, vegH = 0;
   // на ландшафте: исходная раскладка (y = 0) и подпись земли, под которую посажены vInst; snapBox — границы посаженного
@@ -220,6 +275,7 @@ struct RC {
   rnd::Light light; rnd::Sun sun; rnd::Env env; bool current = false;
 };
 static const AABB* vegSnapBox(const Node* n) { if (!n->rcache) return nullptr; const RC* rc = (const RC*)n->rcache.get(); return rc->snapBox.valid() ? &rc->snapBox : nullptr; }
+static const AABB* spriteBox(const Node* n) { if (!n->rcache) return nullptr; const RC* rc = (const RC*)n->rcache.get(); return rc->kind == RC::SPRITE && rc->mesh ? &rc->mesh->box : nullptr; }
 static RC& rcOf(Node* n) {
   RC* rc = (RC*)n->rcache.get();
   if (!rc) { auto sp = std::make_shared<RC>(); rc = sp.get(); n->rcache = sp; }
@@ -269,6 +325,16 @@ static RC& rcOf(Node* n) {
       r.mat2 = rnd::Material(); r.mat2.tAlb = veg::leafTexture(type); r.mat2.flags = 1 | 8 | 32 | 64; r.mat2.alphaCut = .5f; r.mat2.rough = .68f; r.mat2.doubleSided = true; r.mat2.wind = r.mat.wind;
       r.vegH = H; forestLayout(n, r.vInst, r.vVar); r.vBase = r.vInst; r.vVarBase = r.vVar;
     } else if (t == "Terrain3D") { r.kind = RC::TERRAIN; r.castShadow = n->b("cast_shadow"); r.mat = terrain::material(n); }
+    else if (t == "Sprite3D") {
+      r.kind = RC::SPRITE; r.castShadow = n->b("cast_shadow"); r.billboard = n->i("billboard"); std::string tp = n->s("texture");
+      auto srgb2lin = [](float x) { return x <= .04045f ? x / 12.92f : std::pow((x + .055f) / 1.055f, 2.4f); };
+      rnd::Material& m = r.mat; vec4 mc = n->c("modulate"); m.albedo = {srgb2lin(mc.x), srgb2lin(mc.y), srgb2lin(mc.z), mc.w};
+      m.tAlb = texture(tp, true); m.rough = .9f; m.flags = 1 | (n->b("shaded") ? 0 : 2); m.alphaCut = n->f("alpha_cut"); m.doubleSided = n->b("double_sided");
+      if (n->b("flip_h")) m.uv = {-1, 1, 1, 0};
+      int tw = 0, th = 0; textureSize(tp, tw, th); float w = std::max(n->f("pixel_size"), .001f), hh = tw > 0 && th > 0 ? w * th / tw : w;
+      char k[96]; snprintf(k, sizeof k, "quad|%g,%g", w, hh); r.mesh = meshes::get(k, [&]() { return meshes::quad({w, hh}); });
+    }
+    else if (t == "Array3D" || t == "Scatter3D") { r.kind = RC::COPIES; r.expanded = n->b("expanded"); if (!r.expanded) copyLayout(n, nullptr, r.vBase); r.vInst = r.vBase; }
     else if (t == "CPUParticles3D") r.kind = RC::PARTICLES;
     else if (t == "GPUParticles3D") r.kind = RC::GPARTICLES;
     else if (t == "DirectionalLight3D") { r.kind = RC::SUN; rnd::Sun& s = r.sun; s.on = true; s.color = lin3(n->c("light_color")); s.energy = n->f("light_energy");
@@ -363,6 +429,9 @@ static void groundFollow(const Node* n, RC& rc, const mat4& G, bool grass) {
   if (sig) snapToGround(n, rc, G, grass); else { rc.vInst = rc.vBase; rc.vVar = rc.vVarBase; rc.snapBox = AABB(); }
 }
 struct TerrainDraw { Node* n; mat4 G, prev; RC* rc; };
+static int s_repl = 0;   // > 0 — рисуются копии повтора/разброса: у копий нет своего прошлого положения (векторы движения — нулевые)
+struct SpriteDraw { Node* n; mat4 G; RC* rc; };
+static std::vector<SpriteDraw> s_sprites;   // картинки, повёрнутые к камере: рисуются после обхода, когда известна камера
 static std::vector<TerrainDraw> s_terr;   // ландшафты кадра: рисуются после обхода, когда известна камера
 static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
   if (n->freed) return;
@@ -373,7 +442,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
   mat4 G = sp ? (parentSpatial ? parentG * *L : *L) : parentG;
   switch (rc.kind) {
     case RC::MESH: case RC::MODEL: {
-      mat4 prev = n->hasPrev ? n->prevGlobal : G;
+      mat4 prev = n->hasPrev && !s_repl ? n->prevGlobal : G;
       if (rc.kind == RC::MODEL) {
         if (auto md = rc.model) {
           // анимация glTF: клип по имени (пусто — первый), время идёт само; кости — на видеокарте
@@ -427,7 +496,17 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
         cluDraw(d, g->clu.get());
         F.draws.push_back(d); F.drawNodes.push_back(n);
       }
-      n->prevGlobal = G; n->hasPrev = true; break; }
+      if (!s_repl) { n->prevGlobal = G; n->hasPrev = true; } break; }
+    case RC::SPRITE: if (rc.mesh) {
+      if (rc.billboard) { s_sprites.push_back({n, G, &rc}); break; }
+      GpuMesh* g = rc.mesh; rnd::Draw d; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G; d.prevM = n->hasPrev && !s_repl ? n->prevGlobal : G; d.mat = rc.mat;
+      d.castShadow = rc.castShadow; d.box = xformBox(g->box, G); F.draws.push_back(d); F.drawNodes.push_back(n); if (!s_repl) { n->prevGlobal = G; n->hasPrev = true; } } break;
+    case RC::COPIES: if (!rc.expanded && !rc.vBase.empty()) {
+      if (terrain::anyIn(s_root) && n->type == "Scatter3D" && n->b("snap_to_ground")) {   // посадка на рельеф: пересчёт, когда сдвинули узел или правили землю
+        uint64_t sig = matSig(G) ^ ((uint64_t)terrain::groundGen() << 1) ^ 1; if (sig != rc.gSig) { rc.gSig = sig; copyLayout(n, s_root, rc.vInst); } }
+      s_repl++;
+      for (const mat4& M : rc.vInst) { mat4 GM = G * M; for (size_t i = 0; i < n->children.size(); i++) walk(n->children[i].get(), GM, true, F); }
+      s_repl--; return; } break;
     case RC::HUMANOID: if (GpuMesh* g = rc.mesh) {
       // персонаж-манекен: скорость — по смещению за кадр, поворот — по направлению движения, поза — процедурная
       auto& A = rc.anim; vec3 pos = G.pos(); vec3 fw = -vec3(G.col(2)); float nodeYaw = std::atan2(-fw.x, -fw.z);
@@ -497,7 +576,18 @@ void collect(Node* root, Frame& F, const Preview* pv) {
   bool viewKnown = F.viewKnown; F.viewKnown = false;
   if (!root) return;
   s_root = root; s_terr.clear(); terrain::beginScene(root);
+  s_sprites.clear(); s_repl = 0;
   walk(root, mat4(), false, F);
+  if (!s_sprites.empty()) {   // картинки к камере: смотрят на того, кто смотрит (вьюпорт редактора или камера сцены)
+    vec3 view = viewKnown ? F.viewPos : F.camera ? F.cameraG.pos() : F.firstCamera ? s_firstCamG.pos() : vec3(0, 2, 6);
+    for (auto& sd : s_sprites) { GpuMesh* g = sd.rc->mesh; vec3 p = sd.G.pos(); vec3 sc{length(sd.G.col(0)), length(sd.G.col(1)), length(sd.G.col(2))};
+      vec3 z = view - p; if (sd.rc->billboard == 2) z.y = 0; float zl = length(z); z = zl > 1e-5f ? z / zl : vec3(0, 0, 1);
+      vec3 up{0, 1, 0}; vec3 x = cross(up, z); float xl = length(x); x = xl > 1e-5f ? x / xl : vec3(1, 0, 0); vec3 y = cross(z, x);
+      mat4 M; for (int i = 0; i < 3; i++) { M.m[i] = x[i] * sc.x; M.m[4 + i] = y[i] * sc.y; M.m[8 + i] = z[i] * sc.z; } M.m[12] = p.x; M.m[13] = p.y; M.m[14] = p.z;
+      rnd::Draw d; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = M; d.prevM = sd.n->hasPrev ? sd.n->prevGlobal : M; d.mat = sd.rc->mat;
+      d.castShadow = sd.rc->castShadow; d.box = xformBox(g->box, M); F.draws.push_back(d); F.drawNodes.push_back(sd.n); sd.n->prevGlobal = M; sd.n->hasPrev = true; }
+    s_sprites.clear();
+  }
   for (auto& bf : F.boneFix) if (bf.first < F.draws.size()) F.draws[bf.first].bones = F.bones.data() + bf.second;   // вектор костей больше не растёт
   if (!F.camera && F.firstCamera) { F.camera = F.firstCamera; F.cameraG = s_firstCamG; }
   if (!s_terr.empty()) {   // ландшафт: детализация кусков — по расстоянию от того, кто смотрит (камера — такой, какой её нарисовали)

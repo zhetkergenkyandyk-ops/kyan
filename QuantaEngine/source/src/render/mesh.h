@@ -24,6 +24,9 @@ MeshData plane(vec2 size, int subW = 0, int subD = 0);
 MeshData quad(vec2 size);
 MeshData prism(float leftToRight, vec3 size);
 MeshData torus(float inner, float outer, int rings, int ringSeg);
+MeshData stairs(vec3 size, int steps);                          // лестница: ступени поднимаются к −Z
+MeshData tube(float inner, float outer, float height, int radial);   // труба: полый цилиндр
+MeshData arch(vec3 size, float thickness, int radial);          // арка: проём с полукруглым верхом
 // сетка по ключу (параметры → строка); генератор вызывается один раз
 // clusters — строить кластерную геометрию, если треугольников не меньше clu::MINTRI
 GpuMesh* get(const std::string& key, const std::function<MeshData()>& gen, bool clusters = false);

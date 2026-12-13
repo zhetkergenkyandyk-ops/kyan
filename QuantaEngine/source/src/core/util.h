@@ -6,7 +6,7 @@
 #include <functional>
 #include "math.h"
 
-#define QUANTA_VERSION "1.00"                            // версия движка (окно «О движке», журнал, менеджер проектов)
+#define QUANTA_VERSION "1.01"                            // версия движка (окно «О движке», журнал, менеджер проектов)
 
 enum class LogLevel { Info, Warning, Error, Script };
 void logf(const char* fmt, ...);                         // информация

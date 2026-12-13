@@ -65,7 +65,7 @@ void canvas2d() {
   dl->AddRectFilled(o, {o.x + fsz.x, o.y + fsz.y}, IM_COL32(52, 58, 70, 255));
   dl->AddRect({o.x - 1, o.y - 1}, {o.x + fsz.x + 1, o.y + fsz.y + 1}, IM_COL32(150, 120, 240, 255), 0, 0, 2);
   dl->AddText({o.x, o.y - ImGui::GetFontSize() - 4 * s}, IM_COL32(170, 150, 240, 255), "Окно игры");
-  if (r) hud::draw(dl, r, o, fsz, k, false, [](Node*, const char*) {}, {-1e9f, -1e9f}, false, false);
+  if (r) hud::draw(dl, r, o, fsz, k, false, [](Node*, const char*, const Var*) {}, {-1e9f, -1e9f}, false, false);
   // элементы
   std::vector<Node*> ctls; if (r) r->walk([&](Node* n) { if (n->is("Control") && visibleCtl(n)) ctls.push_back(n); });
   // пунктир вокруг всех элементов

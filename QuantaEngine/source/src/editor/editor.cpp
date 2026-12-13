@@ -147,10 +147,7 @@ void closeTab(int i, bool force) {
 static void defaults(Node* n) {
   if (n->type == "DirectionalLight3D") n->set("rotation", Var::Vec3({-50 * PI / 180, -30 * PI / 180, 0}));
   if (n->type == "Camera3D") n->set("position", Var::Vec3({0, 1, 3}));
-  if (n->type == "Label") { n->set("size", Var::Vec2(240, 40)); }
-  if (n->type == "Button") { n->set("size", Var::Vec2(160, 44)); }
-  if (n->type == "ProgressBar") { n->set("size", Var::Vec2(220, 26)); }
-  if (n->type == "ColorRect") { n->set("size", Var::Vec2(120, 120)); }
+  if (n->is("Control")) controlDefaults(n);
 }
 Node* addNode(const std::string& type, Node* parent, bool sel) {
   SceneTab* t = tab(); if (!t) return nullptr;

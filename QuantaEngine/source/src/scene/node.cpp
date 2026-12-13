@@ -94,22 +94,24 @@ void init() {
     B(c, "visible", "Видимый", true, "Видимость"); }
   auto meshIs = [](std::initializer_list<int> ks) { std::vector<int> v(ks); return [v](const Node& n) { int m = n.i("mesh"); for (int k : v) if (k == m) return true; return false; }; };
   { auto& c = def("MeshInstance3D", "Node3D", "MeshInstance3D", "Показывает сетку: встроенную фигуру (куб, сфера, капсула…) или модель glTF из файла.", true);
-    E(c, "mesh", "Сетка", "<пусто>,Куб=BoxMesh,Сфера=SphereMesh,Капсула=CapsuleMesh,Цилиндр=CylinderMesh,Плоскость=PlaneMesh,Призма=PrismMesh,Тор=TorusMesh,Квадрат=QuadMesh,Файл glTF,Скала", 1, "Сетка");
-    V3(c, "size", "Размер", {1, 1, 1}, "Сетка").visible = meshIs({1, 6, 10});
+    E(c, "mesh", "Сетка", "<пусто>,Куб=BoxMesh,Сфера=SphereMesh,Капсула=CapsuleMesh,Цилиндр=CylinderMesh,Плоскость=PlaneMesh,Призма=PrismMesh,Тор=TorusMesh,Квадрат=QuadMesh,Файл glTF,Скала,Лестница=StairsMesh,Труба=TubeMesh,Арка=ArchMesh,Полусфера=HemisphereMesh", 1, "Сетка");
+    V3(c, "size", "Размер", {1, 1, 1}, "Сетка").visible = meshIs({1, 6, 10, 11, 13});
+    I(c, "steps", "Ступеней", 6, 1, 200, "Сетка").visible = meshIs({11});
+    F(c, "thickness", "Толщина стенок", .3f, .01f, 1e4f, .01f, "Сетка").visible = meshIs({13});
     { auto& p = I(c, "rock_detail", "Детализация", 7, 1, 9, "Сетка"); p.visible = meshIs({10});
       p.tip = "Треугольников: 20·4^N (7 — 330 тыс., 8 — 1,3 млн, 9 — 5,2 млн). Тяжёлые сетки рисуются кластерами: вдали и за другими объектами — упрощённые уровни или ничего"; }
     I(c, "rock_seed", "Вариант", 1, 0, 1000000, "Сетка").visible = meshIs({10});
     F(c, "rock_roughness", "Неровность", 1, 0, 2, .01f, "Сетка").visible = meshIs({10});
     V2(c, "plane_size", "Размер", 2, 2, "Сетка").visible = meshIs({5, 8});
-    F(c, "radius", "Радиус", .5f, .001f, 1e4f, .01f, "Сетка").visible = meshIs({2, 3});
-    F(c, "height", "Высота", 1, .001f, 1e4f, .01f, "Сетка").visible = meshIs({2, 3, 4});
+    F(c, "radius", "Радиус", .5f, .001f, 1e4f, .01f, "Сетка").visible = meshIs({2, 3, 14});
+    F(c, "height", "Высота", 1, .001f, 1e4f, .01f, "Сетка").visible = meshIs({2, 3, 4, 12});
     F(c, "top_radius", "Верхний радиус", .5f, 0, 1e4f, .01f, "Сетка").visible = meshIs({4});
     F(c, "bottom_radius", "Нижний радиус", .5f, 0, 1e4f, .01f, "Сетка").visible = meshIs({4});
-    F(c, "inner_radius", "Внутренний радиус", .5f, .001f, 1e4f, .01f, "Сетка").visible = meshIs({7});
-    F(c, "outer_radius", "Внешний радиус", 1, .001f, 1e4f, .01f, "Сетка").visible = meshIs({7});
+    F(c, "inner_radius", "Внутренний радиус", .5f, .001f, 1e4f, .01f, "Сетка").visible = meshIs({7, 12});
+    F(c, "outer_radius", "Внешний радиус", 1, .001f, 1e4f, .01f, "Сетка").visible = meshIs({7, 12});
     F(c, "left_to_right", "Слева направо", .5f, -2, 2, .01f, "Сетка").visible = meshIs({6});
-    I(c, "radial_segments", "Радиальных сегментов", 64, 3, 512, "Сетка").visible = meshIs({2, 3, 4, 7});
-    I(c, "rings", "Колец", 32, 1, 256, "Сетка").visible = meshIs({2, 3, 4, 7});
+    I(c, "radial_segments", "Радиальных сегментов", 64, 3, 512, "Сетка").visible = meshIs({2, 3, 4, 7, 12, 13, 14});
+    I(c, "rings", "Колец", 32, 1, 256, "Сетка").visible = meshIs({2, 3, 4, 7, 14});
     I(c, "subdivide", "Разбиение", 0, 0, 256, "Сетка").visible = meshIs({1, 5});
     { std::string f = "*.glb,*.gltf,*.vzm,*.nsub," + imp::patterns(); for (auto& ch : f) if (ch == ' ') ch = ',';   // + FBX, OBJ, DAE, 3DS, BLEND, STL… (Assimp)
       auto& m = FILEP(c, "mesh_file", "Файл модели", "", "Сетка"); m.hint = f; m.visible = meshIs({9}); }
@@ -324,7 +326,7 @@ void init() {
     C(c, "color_start", "Цвет в начале", {1, .75f, .3f, 1}, "Вид"); C(c, "color_end", "Цвет в конце", {.9f, .2f, .1f, 1}, "Вид");
     F(c, "emission_energy", "Свечение", 2, 0, 64, .01f, "Вид"); B(c, "cast_shadow", "Отбрасывать тень", false, "Вид"); }
   // частицы на видеокарте: шаг — вычислительный шейдер, рисование — indirect; сотни тысяч частиц почти не стоят процессору
-  { auto& c = def("GPUParticles3D", "Node3D", "CPUParticles3D", "Частицы на видеокарте: огонь, искры, дым, пыль, магия, дождь. Сотни тысяч частиц без нагрузки на процессор, мягкие края у поверхностей, освещение, турбулентность, отскок от пола.", true);
+  { auto& c = def("GPUParticles3D", "Node3D", "GPUParticles3D", "Частицы на видеокарте: огонь, искры, дым, пыль, магия, дождь. Сотни тысяч частиц без нагрузки на процессор, мягкие края у поверхностей, освещение, турбулентность, отскок от пола.", true);
     B(c, "emitting", "Испускать", true, "Время"); I(c, "amount", "Количество", 2000, 1, 4194304, "Время").tip = "Сколько частиц живёт одновременно. Считаются на видеокарте: сотни тысяч — обычное дело (каждая частица — 36 байт памяти видеокарты)";
     F(c, "lifetime", "Время жизни", 1.5f, .01f, 600, .01f, "Время").hint = "с";
     B(c, "one_shot", "Однократно", false, "Время"); F(c, "explosiveness", "Взрывность", 0, 0, 1, .01f, "Время").tip = "0 — частицы рождаются равномерно, 1 — все разом (вспышка, взрыв)";
@@ -412,6 +414,135 @@ void init() {
     { auto& p = P(c, "data_id", "Номер данных", PT::String, Var::Str(""), "Данные"); p.visible = [](const Node&) { return false; }; } }
   { auto& c = def("RayCast3D", "Node3D", "RayCast3D", "Луч: каждый кадр физики проверяет, во что упирается (земля под ногами, прицел, видимость врага).", true);
     B(c, "enabled", "Включён", true); V3(c, "target_position", "Конец луча", {0, -1, 0}); B(c, "exclude_parent", "Не видеть родителя", true); }
+  // ---- 1.01: новые кирпичики ----
+  static const char* kTargetTip = "Путь к объекту от этого узла («../Игрок», «/root/Сцена/Игрок») или @группа — первый объект группы («@игрок»)";
+  // физика: тело, которое двигают анимация или поведение (лифт, дверь, платформа); персонажи на нём едут вместе с ним
+  { auto& c = def("AnimatableBody3D", "StaticBody3D", "AnimatableBody3D", "Движущееся неподвижное тело: платформы, лифты, двери. Двигайте его «Качанием», «Путём» или скриптом — "
+      "персонажи, стоящие на нём, едут вместе с ним.", true); (void)c; }
+  { auto& c = def("ConstantForce3D", "Node", "ConstantForce3D", "Постоянная сила для родителя: твёрдое тело разгоняется (ракета, ветер, течение), персонаж — получает ускорение.", false);
+    B(c, "active", "Включена", true); V3(c, "force", "Сила", {0, 0, -10}).tip = "Для твёрдого тела — ньютоны (ускорение = сила / масса), для персонажа — м/с²";
+    B(c, "local", "В осях родителя", false); }
+  // 3D: текст и картинки в мире
+  { auto& c = def("Label3D", "Node3D", "Label3D", "Надпись в 3D: всегда смотрит на камеру (имена над головами, таблички, подсказки, урон).", true);
+    P(c, "text", "Текст", PT::Multiline, Var::Str("Текст")); F(c, "font_size", "Высота букв", .5f, .01f, 100, .01f).hint = "м";
+    C(c, "font_color", "Цвет", {1, 1, 1, 1}); B(c, "outline", "Обводка", true);
+    F(c, "max_distance", "Видна до", 60, 0, 100000, .5f).hint = "м";
+    B(c, "hide_occluded", "Прятать за стенами", true).tip = "В игре надпись не видна сквозь тела со столкновениями (проверка лучом)";
+    B(c, "fixed_size", "Постоянный размер на экране", false).tip = "Не уменьшается с расстоянием (как метки целей)"; }
+  { auto& c = def("Sprite3D", "Node3D", "Sprite3D", "Картинка в 3D: листья, таблички, частицы, 2,5D-персонажи, иконки над объектами.", true);
+    FILEP(c, "texture", "Текстура", IMG); F(c, "pixel_size", "Ширина", 1, .001f, 10000, .01f).hint = "м";
+    c.props.back().tip = "Ширина картинки в метрах; высота — по пропорциям текстуры";
+    C(c, "modulate", "Цвет", {1, 1, 1, 1}); E(c, "billboard", "К камере", "Нет,Всегда,Только поворот по Y", 1);
+    B(c, "shaded", "Освещается", false); B(c, "double_sided", "Две стороны", true); F(c, "alpha_cut", "Порог прозрачности", .5f, 0, 1, .01f);
+    B(c, "flip_h", "Отразить по X", false); B(c, "cast_shadow", "Отбрасывает тень", false); }
+  // поведение: подключается к родителю (как компоненты в Unity) — без единой строки кода
+  { auto& c = def("Rotator3D", "Node", "Rotator3D", "Вращение: родитель крутится сам (вентилятор, монета, планета, колесо обозрения).", false);
+    B(c, "active", "Включено", true); { auto& p = V3(c, "speed", "Скорость", {0, 90, 0}); p.hint = "°/с"; p.tip = "Градусов в секунду вокруг осей X, Y, Z"; }
+    E(c, "space", "Оси", "Свои (родителя),Мировые", 0); }
+  { auto& c = def("Oscillator3D", "Node", "Oscillator3D", "Качание: родитель плавно ездит туда-обратно и поворачивается — двери, лифты, платформы, маятники, парящие предметы. "
+      "Из скрипта или сигнала: play(), play_backwards(), toggle(), stop().", false);
+    B(c, "active", "Запуск сразу", true); V3(c, "offset", "Сдвиг", {0, 2, 0}).hint = "м";
+    { auto& p = V3(c, "rotation_offset", "Поворот", {0, 0, 0}); p.hint = "°"; p.tip = "Например, дверь на петлях: Y = 90"; }
+    V3(c, "scale_offset", "Изменение масштаба", {0, 0, 0});
+    F(c, "duration", "Время в одну сторону", 2, .01f, 100000, .01f).hint = "с";
+    E(c, "mode", "Режим", "Туда-обратно плавно,Туда-обратно равномерно,По кругу (с начала),Один раз", 0);
+    F(c, "delay", "Задержка старта", 0, 0, 100000, .01f).hint = "с";
+    F(c, "pause", "Пауза на краях", 0, 0, 100000, .01f).hint = "с";
+    c.signals = {"finished", "reached_end", "reached_start"}; }
+  { auto& c = def("Path3D", "Node3D", "Path3D", "Путь: кривая через дочерние метки (Marker3D) по порядку. Вдоль неё ездит «Движение по пути» (PathFollow3D).", true);
+    B(c, "closed", "Замкнутый", false); B(c, "smooth", "Плавный", true); }
+  { auto& c = def("PathFollow3D", "Node3D", "PathFollow3D", "Движение по пути: должен быть ребёнком Path3D; едет по кривой и везёт своих детей (вагонетка, патруль, пролёт камеры).", true);
+    B(c, "active", "Ехать сразу", true); F(c, "speed", "Скорость", 3, -10000, 10000, .01f).hint = "м/с";
+    F(c, "progress", "Пройдено", 0, -1e6f, 1e6f, .01f).hint = "м";
+    E(c, "loop_mode", "В конце", "По кругу,Туда-обратно,Остановиться", 0); B(c, "rotate", "Поворачивать по ходу", true);
+    c.signals = {"finished"}; }
+  { auto& c = def("Follow3D", "Node", "Follow3D", "Следование: родитель догоняет цель — камера за игроком, спутник, враг-преследователь. Персонаж (CharacterBody3D) идёт к цели сам, с гравитацией.", false);
+    B(c, "active", "Включено", true); P(c, "target", "Цель", PT::String, Var::Str("@игрок")).tip = kTargetTip;
+    E(c, "mode", "Как", "Плавно догонять (камера),С постоянной скоростью (преследование)", 0);
+    V3(c, "offset", "Смещение от цели", {0, 4, 6}).tip = "Где держаться относительно цели (в мировых осях)";
+    F(c, "smoothing", "Скорость догоняния", 5, 0, 1000, .01f).tip = "0 — мгновенно; больше — резче";
+    c.props.back().visible = [](const Node& n) { return n.i("mode") == 0; };
+    F(c, "speed", "Скорость", 3, 0, 10000, .01f).visible = [](const Node& n) { return n.i("mode") == 1; }; c.props.back().hint = "м/с";
+    F(c, "stop_distance", "Остановиться за", 1.5f, 0, 10000, .01f).visible = [](const Node& n) { return n.i("mode") == 1; }; c.props.back().hint = "м";
+    B(c, "look_at_target", "Смотреть на цель", true);
+    c.signals = {"reached"}; }
+  { auto& c = def("LookAt3D", "Node", "LookAt3D", "Поворот к цели: родитель всё время смотрит на цель осью −Z (турель, голова NPC, прожектор, камера наблюдения).", false);
+    B(c, "active", "Включено", true); P(c, "target", "Цель", PT::String, Var::Str("@игрок")).tip = kTargetTip;
+    B(c, "only_y", "Только по горизонтали", false); F(c, "turn_speed", "Скорость поворота", 0, 0, 1000, .01f).tip = "0 — мгновенно"; }
+  { auto& c = def("SpringArm3D", "Node3D", "SpringArm3D", "Штанга камеры (вид от третьего лица): дети отодвигаются назад по оси +Z на длину штанги, но не проходят сквозь стены.", true);
+    F(c, "spring_length", "Длина", 4, 0, 10000, .01f).hint = "м"; F(c, "margin", "Зазор", .2f, 0, 10, .01f).hint = "м"; B(c, "collide", "Не проходить сквозь стены", true); }
+  { auto& c = def("RemoteTransform3D", "Node3D", "RemoteTransform3D", "Копировать положение: цель всё время стоит там же, где этот объект (камера на руке, оружие в руке, объект на кости).", true);
+    P(c, "target", "Цель", PT::String, Var::Str("")).tip = kTargetTip;
+    B(c, "update_position", "Положение", true); B(c, "update_rotation", "Поворот", true); B(c, "update_scale", "Масштаб", false); }
+  { auto& c = def("Lifetime", "Node", "Lifetime", "Время жизни: через заданное время удаляет родителя (пули, следы, эффекты, временные предметы).", false);
+    B(c, "active", "Включено", true); F(c, "time", "Время", 5, .001f, 1e6f, .01f).hint = "с";
+    E(c, "action", "Потом", "Удалить родителя,Скрыть родителя,Только сигнал", 0); c.signals = {"timeout"}; }
+  { auto& c = def("Spawner3D", "Node3D", "Spawner3D", "Спавнер: создаёт копии сцены (.tscn) или своего первого ребёнка — враги, монеты, пули, падающие предметы. Из скрипта: spawn().", true);
+    B(c, "active", "Создавать сразу", true); FILEP(c, "scene", "Сцена", "*.tscn").tip = "Пусто — образец: первый ребёнок спавнера (в игре он сам не появляется)";
+    F(c, "interval", "Каждые", 2, .001f, 1e6f, .01f).hint = "с"; I(c, "amount", "Сколько за раз", 1, 1, 10000);
+    I(c, "max_alive", "Не больше живых", 10, 0, 1000000).tip = "0 — без ограничения"; I(c, "total", "Всего", 0, 0, 100000000).tip = "0 — без ограничения";
+    F(c, "radius", "Разброс", 0, 0, 1e5f, .01f).hint = "м"; B(c, "random_rotation", "Случайный поворот", false);
+    V3(c, "initial_velocity", "Начальная скорость", {0, 0, 0}).tip = "Для твёрдых тел и персонажей, в осях спавнера (пули: 0, 0, −30)";
+    B(c, "as_children", "Детьми спавнера", false).tip = "Иначе копии появляются рядом (у родителя спавнера) и не двигаются вместе с ним";
+    c.signals = {"spawned(node)"}; }
+  { auto& c = def("Array3D", "Node3D", "Array3D", "Повтор (массив): дети повторяются рядами — заборы, колонны, ступени, окна, ряды деревьев. В игре копии настоящие (физика, скрипты).", true);
+    I(c, "count_x", "Копий по X", 5, 1, 10000); I(c, "count_y", "Копий по Y", 1, 1, 10000); I(c, "count_z", "Копий по Z", 1, 1, 10000);
+    V3(c, "spacing", "Шаг", {2, 2, 2}).hint = "м"; B(c, "centered", "По центру", false);
+    { auto& p = B(c, "expanded", "Развёрнут", false); p.visible = [](const Node&) { return false; }; } }
+  { auto& c = def("Scatter3D", "Node3D", "Scatter3D", "Разброс: дети раскидываются случайно — камни, кусты, ящики, обломки, звёзды. На ландшафте садятся на рельеф. В игре копии настоящие.", true);
+    I(c, "count", "Копий", 20, 1, 100000); E(c, "shape", "Область", "Круг,Прямоугольник,Шар", 0);
+    V3(c, "size", "Размер области", {10, 0, 10}).tip = "Круг: X — диаметр; прямоугольник — X×Z; шар — X — диаметр";
+    I(c, "seed", "Зерно случайности", 1, 0, 1000000); B(c, "random_rotation", "Случайный поворот", true);
+    F(c, "scale_min", "Масштаб от", .8f, .001f, 1000, .01f); F(c, "scale_max", "Масштаб до", 1.2f, .001f, 1000, .01f);
+    B(c, "snap_to_ground", "На рельеф", true).tip = "Если под областью есть ландшафт (Terrain3D) — каждая копия встаёт на землю";
+    { auto& p = B(c, "expanded", "Развёрнут", false); p.visible = [](const Node&) { return false; }; } }
+  { auto& c = def("LightFlicker3D", "Node", "LightFlicker3D", "Мерцание: родитель-свет (или светящаяся модель) мерцает — костёр, факел, свеча, неисправная лампа, сирена.", false);
+    B(c, "active", "Включено", true); E(c, "mode", "Как", "Пламя,Пульс,Неисправная лампа", 0);
+    F(c, "amount", "Сила", .35f, 0, 1, .01f); F(c, "speed", "Частота", 8, .01f, 100, .01f).hint = "Гц"; }
+  { auto& c = def("VisibleOnScreenNotifier3D", "Node3D", "VisibleOnScreenNotifier3D", "Датчик видимости: сигналы, когда коробка попадает в кадр и уходит из него (включать врагов и звук только на экране).", true);
+    V3(c, "size", "Размер", {2, 2, 2}).hint = "м"; c.signals = {"screen_entered", "screen_exited"}; }
+  { auto& c = def("ActionListener", "Node", "ActionListener", "Реакция на клавишу: сигналы pressed / released, когда нажато действие из настроек ввода. Подключите сигнал к любому объекту — без скрипта.", false);
+    P(c, "action", "Действие", PT::String, Var::Str("interact")).tip = "Имя действия из «Проект → Ввод» (jump, interact, fire…) или клавиша: E, Space, Mouse Left";
+    c.signals = {"pressed", "released"}; }
+  // интерфейс: ещё элементы и контейнеры-раскладки
+  { auto& c = def("Panel", "Control", "Panel", "Панель: подложка со скруглёнными углами и рамкой — окна, меню, карточки, полосы.", false);
+    C(c, "color", "Цвет", {.11f, .13f, .17f, .9f}); C(c, "border_color", "Цвет рамки", {.35f, .4f, .5f, 1}); F(c, "border_width", "Толщина рамки", 1, 0, 64, .1f);
+    F(c, "corner_radius", "Скругление", 8, 0, 512, .5f); }
+  { auto& c = def("CheckBox", "Control", "CheckBox", "Флажок или переключатель: включить / выключить (звук, полный экран, настройки). Сигнал toggled(включён).", false);
+    P(c, "text", "Текст", PT::String, Var::Str("Флажок")); I(c, "font_size", "Размер шрифта", 20, 6, 256); B(c, "button_pressed", "Включён", false);
+    E(c, "style", "Вид", "Флажок,Переключатель", 0); c.signals = {"toggled(on)"}; }
+  { auto& c = def("Slider", "Control", "Slider", "Ползунок: громкость, чувствительность, яркость. Сигнал value_changed(значение).", false);
+    F(c, "value", "Значение", 50, -1e9f, 1e9f, .01f); F(c, "min_value", "Минимум", 0, -1e9f, 1e9f, .01f); F(c, "max_value", "Максимум", 100, -1e9f, 1e9f, .01f);
+    F(c, "step", "Шаг", 1, 0, 1e9f, .001f); B(c, "vertical", "Вертикальный", false); C(c, "fill_color", "Цвет", {.44f, .73f, .98f, 1});
+    c.signals = {"value_changed(value)"}; }
+  { auto& c = def("LineEdit", "Control", "LineEdit", "Поле ввода текста: имя игрока, чат, пароль, код. Сигналы text_changed(текст) и text_submitted(текст) (Enter).", false);
+    P(c, "text", "Текст", PT::String, Var::Str("")); P(c, "placeholder_text", "Подсказка", PT::String, Var::Str("Введите текст…"));
+    I(c, "font_size", "Размер шрифта", 20, 6, 256); I(c, "max_length", "Макс. символов", 0, 0, 100000).tip = "0 — без ограничения";
+    B(c, "secret", "Скрывать (пароль)", false); B(c, "editable", "Можно править", true);
+    c.signals = {"text_changed(text)", "text_submitted(text)"}; }
+  { auto& c = def("OptionButton", "Control", "OptionButton", "Выбор из списка: качество графики, разрешение, сложность. Сигнал item_selected(номер), номер с 0.", false);
+    P(c, "items", "Варианты", PT::Multiline, Var::Str("Низкое\nСреднее\nВысокое")).tip = "Каждый вариант — с новой строки";
+    I(c, "selected", "Выбран", 0, -1, 100000); I(c, "font_size", "Размер шрифта", 20, 6, 256); c.signals = {"item_selected(index)"}; }
+  { auto& c = def("TextureButton", "Control", "TextureButton", "Кнопка-картинка: иконки инвентаря, кнопки меню из своих картинок. Сигнал pressed.", false);
+    FILEP(c, "texture_normal", "Обычная", IMG); FILEP(c, "texture_hover", "Под курсором", IMG); FILEP(c, "texture_pressed", "Нажатая", IMG);
+    B(c, "keep_aspect", "Сохранять пропорции", true); c.signals = {"pressed", "mouse_entered", "mouse_exited"}; }
+  { auto& c = def("NinePatchRect", "Control", "NinePatchRect", "Растягиваемая рамка: углы картинки не искажаются, середина тянется — окна, диалоги, кнопки любого размера.", false);
+    FILEP(c, "texture", "Текстура", IMG); I(c, "patch_margin", "Ширина углов", 16, 0, 4096).hint = "пикс."; C(c, "color", "Цвет", {1, 1, 1, 1}); }
+  { auto& c = def("RadialProgress", "Control", "RadialProgress", "Круговой индикатор: перезарядка, таймер, загрузка, круговое здоровье.", false);
+    F(c, "value", "Значение", 75, -1e9f, 1e9f, .1f); F(c, "max_value", "Максимум", 100, -1e9f, 1e9f, .1f); C(c, "fill_color", "Цвет", {.44f, .73f, .98f, 1});
+    C(c, "back_color", "Цвет фона", {1, 1, 1, .15f}); F(c, "thickness", "Толщина", 10, 1, 512, .5f); B(c, "show_percentage", "Показывать %", true); }
+  { auto& c = def("Separator", "Control", "Separator", "Разделитель: тонкая линия между частями меню.", false);
+    C(c, "color", "Цвет", {1, 1, 1, .25f}); B(c, "vertical", "Вертикальный", false); F(c, "thickness", "Толщина", 2, .5f, 64, .5f); }
+  const char* kBoxTip = "Дети раскладываются сами, их привязка и положение не важны — только размер";
+  { auto& c = def("VBoxContainer", "Control", "VBoxContainer", "Столбец: дети встают друг под другом (меню, списки, настройки).", false);
+    F(c, "separation", "Промежуток", 8, 0, 1000, .5f).tip = kBoxTip; E(c, "alignment", "Выравнивание", "Начало,Центр,Конец", 0); B(c, "fill", "Растягивать детей по ширине", true); }
+  { auto& c = def("HBoxContainer", "Control", "HBoxContainer", "Строка: дети встают в ряд слева направо (панель кнопок, слоты инвентаря).", false);
+    F(c, "separation", "Промежуток", 8, 0, 1000, .5f).tip = kBoxTip; E(c, "alignment", "Выравнивание", "Начало,Центр,Конец", 0); B(c, "fill", "Растягивать детей по высоте", true); }
+  { auto& c = def("GridContainer", "Control", "GridContainer", "Сетка: дети по клеткам в несколько столбцов (инвентарь, выбор уровня, таблица).", false);
+    I(c, "columns", "Столбцов", 3, 1, 1000); F(c, "separation", "Промежуток", 8, 0, 1000, .5f).tip = kBoxTip; }
+  { auto& c = def("CenterContainer", "Control", "CenterContainer", "По центру: дети стоят точно в середине контейнера.", false); (void)c; }
+  { auto& c = def("MarginContainer", "Control", "MarginContainer", "Отступы: дети занимают контейнер целиком, но с отступами от краёв.", false);
+    F(c, "margin_left", "Слева", 16, 0, 10000, .5f); F(c, "margin_top", "Сверху", 16, 0, 10000, .5f); F(c, "margin_right", "Справа", 16, 0, 10000, .5f); F(c, "margin_bottom", "Снизу", 16, 0, 10000, .5f); }
   // понятные названия для редактора (в скриптах по-прежнему имена классов: is_class("RigidBody3D"), new("Label")…)
   static const char* kTitles[][2] = {
     {"Node", "Объект"}, {"Node3D", "3D-объект"}, {"MeshInstance3D", "Модель"}, {"Camera3D", "Камера"}, {"Light3D", "Свет"},
@@ -420,7 +551,15 @@ void init() {
     {"CharacterBody3D", "Персонаж"}, {"RigidBody3D", "Физическое тело"}, {"Area3D", "Триггер-зона"}, {"CollisionShape3D", "Коллайдер"},
     {"Control", "Интерфейс"}, {"Label", "Надпись"}, {"Button", "Кнопка"}, {"ColorRect", "Цветная плашка"}, {"ProgressBar", "Полоса прогресса"},
     {"TextureRect", "Картинка"}, {"AudioStreamPlayer", "Звук"}, {"AudioStreamPlayer3D", "3D-звук"}, {"CPUParticles3D", "Частицы (процессор)"}, {"GPUParticles3D", "Частицы"}, {"RayCast3D", "Луч"},
-    {"Humanoid3D", "Человек"}, {"Grass3D", "Трава"}, {"Tree3D", "Дерево / лес"}, {"Terrain3D", "Ландшафт"}};
+    {"Humanoid3D", "Человек"}, {"Grass3D", "Трава"}, {"Tree3D", "Дерево / лес"}, {"Terrain3D", "Ландшафт"},
+    {"AnimatableBody3D", "Движущееся тело"}, {"ConstantForce3D", "Постоянная сила"}, {"Label3D", "Текст 3D"}, {"Sprite3D", "Картинка 3D"},
+    {"Rotator3D", "Вращение"}, {"Oscillator3D", "Качание"}, {"Path3D", "Путь"}, {"PathFollow3D", "Движение по пути"}, {"Follow3D", "Следование"},
+    {"LookAt3D", "Поворот к цели"}, {"SpringArm3D", "Штанга камеры"}, {"RemoteTransform3D", "Копировать положение"}, {"Lifetime", "Время жизни"},
+    {"Spawner3D", "Спавнер"}, {"Array3D", "Повтор (массив)"}, {"Scatter3D", "Разброс"}, {"LightFlicker3D", "Мерцание"},
+    {"VisibleOnScreenNotifier3D", "Датчик видимости"}, {"ActionListener", "Реакция на клавишу"},
+    {"Panel", "Панель"}, {"CheckBox", "Флажок"}, {"Slider", "Ползунок"}, {"LineEdit", "Поле ввода"}, {"OptionButton", "Выбор из списка"},
+    {"TextureButton", "Кнопка-картинка"}, {"NinePatchRect", "Растягиваемая рамка"}, {"RadialProgress", "Круговой индикатор"}, {"Separator", "Разделитель"},
+    {"VBoxContainer", "Столбец"}, {"HBoxContainer", "Строка"}, {"GridContainer", "Сетка"}, {"CenterContainer", "По центру"}, {"MarginContainer", "Отступы"}};
   for (auto& c : s_classes) { c->title = c->name; for (auto& t : kTitles) if (c->name == t[0]) c->title = t[1]; }
   for (auto& c : s_classes) ::buildFlat(c.get());
 }

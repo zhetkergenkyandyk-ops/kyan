@@ -2,8 +2,8 @@
 IDI_ICON1 ICON "quanta.ico"
 GLFW_ICON ICON "quanta.ico"   // GLFW берёт значок окна по этому имени ещё до glfwSetWindowIcon
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 1,0,1,0
+PRODUCTVERSION 1,0,1,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -13,11 +13,11 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "Quanta Engine"
       VALUE "FileDescription", "Quanta Engine - game engine and editor"
-      VALUE "FileVersion", "1.00"
+      VALUE "FileVersion", "1.01"
       VALUE "InternalName", "Quanta"
       VALUE "OriginalFilename", "Quanta.exe"
       VALUE "ProductName", "Quanta Engine"
-      VALUE "ProductVersion", "1.00"
+      VALUE "ProductVersion", "1.01"
       VALUE "LegalCopyright", "Quanta Engine"
     END
   END

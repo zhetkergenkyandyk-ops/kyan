@@ -26,7 +26,7 @@ struct Body {
   float mass = 1, bounce = 0, friction = 1, gscale = 1, damp = 0; bool freeze = false; uint32_t pstep = 0;
 };
 struct State {               // состояние тела между шагами
-  bool onFloor = false, onWall = false, onCeil = false; vec3 floorN{0, 1, 0}, wallN; int sleep = 0;
+  bool onFloor = false, onWall = false, onCeil = false; vec3 floorN{0, 1, 0}, wallN; int sleep = 0; uint64_t floorId = 0;   // на чём стоит (движущаяся платформа везёт)
   std::vector<uint64_t> overlaps, touching; vec3 angVel;   // id тел, по возрастанию
 };
 struct Hit { vec3 pos, normal; Node* collider = nullptr; float t = 0; };
@@ -48,6 +48,8 @@ struct World {
   Body* body(Node* n);
   void clear();                                // забыть все тела и состояния (смена сцены, остановка): узлы сцены уже удалены
   void forgetFreed();                          // убрать тела узлов с флагом freed — вызывать до того, как узлы уничтожены
+  // движущиеся тела (AnimatableBody3D): положение в конце прошлого шага — персонаж на таком теле едет вместе с ним
+  std::unordered_map<uint64_t, mat4> platG; void notePlatforms();
 
   // внутреннее: прошлый список тел (для повторного использования), поиск по id и по узлу, BVH статики
   std::vector<Body> prev; std::vector<uint64_t> scratch; size_t stateSeen = 0;

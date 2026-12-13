@@ -4,6 +4,7 @@
 #include <functional>
 #include "../platform/app.h"
 #include "../game/physics.h"
+#include "../game/behaviors.h"
 #include <ImGuizmo.h>
 #include <imgui_internal.h>
 #include <algorithm>
@@ -157,6 +158,17 @@ static void drawGizmos(Node* root) {
     if (sel && n->type == "AudioStreamPlayer3D") { float r = n->f("max_distance"); vec3 o = G.pos(); for (int a = 0; a < 3; a++) for (int i = 0; i < 48; i++) { float t0 = i / 48.f * 6.2832f, t1 = (i + 1) / 48.f * 6.2832f;
         auto pt = [&](float t) { vec3 v = a == 0 ? vec3(std::cos(t), 0, std::sin(t)) : a == 1 ? vec3(std::cos(t), std::sin(t), 0) : vec3(0, std::cos(t), std::sin(t)); return o + v * r; };
         line3(pt(t0), pt(t1), IM_COL32(150, 112, 255, 120), 1); } }
+    if (n->type == "Path3D") {   // кривая пути: видна всегда, у выделенного — ярче
+      std::vector<vec3> pts; world::pathPoints(n, pts); for (vec3& q : pts) q = xformPoint(G, q); bool hot = sel || (n->parent && isSelected(n->parent));
+      for (Node* c : selection()) if (c->parent == n) hot = true;
+      ImU32 pc = hot ? IM_COL32(90, 220, 255, 240) : IM_COL32(90, 200, 255, 130);
+      for (size_t i = 0; i + 1 < pts.size(); i++) line3(pts[i], pts[i + 1], pc, hot ? 2.4f : 1.5f);
+      if (pts.size() >= 2) { vec3 a = pts[0], b = pts[1]; vec3 d = b - a; float l = length(d); if (l > 1e-4f) { d = d / l; vec3 sd = normalize(cross(d, {0, 1, 0})) * .25f; line3(a, a + d * .5f + sd, pc, 2); line3(a, a + d * .5f - sd, pc, 2); } } }
+    if (n->type == "VisibleOnScreenNotifier3D" && (sel || !n->fromInstance)) { vec3 h = n->v3("size") * .5f; bracketBox({-h, h}, G, sel ? IM_COL32(255, 200, 80, 230) : IM_COL32(255, 200, 80, 110)); }
+    if (n->type == "SpringArm3D") { vec3 o = G.pos(), e = o + normalize(G.col(2)) * n->f("spring_length"); line3(o, e, sel ? IM_COL32(255, 160, 70, 240) : IM_COL32(255, 160, 70, 120), sel ? 2.2f : 1.4f); }
+    if (sel && (n->type == "Oscillator3D") && n->parent && n->parent->spatial()) {   // куда уедет родитель
+      mat4 P = n->parent->global(); vec3 a = P.pos(); vec3 off = n->v3("offset"); mat4 Q = n->parent->parent ? n->parent->parent->global() : mat4(); vec3 b = a + Q.col(0) * off.x + Q.col(1) * off.y + Q.col(2) * off.z;
+      line3(a, b, IM_COL32(110, 230, 160, 230), 2); bracketBox({b - vec3(.15f), b + vec3(.15f)}, mat4(), IM_COL32(110, 230, 160, 230)); }
     if (n->type == "Marker3D") { vec3 o = G.pos(); line3(o - G.col(0) * .5f, o + G.col(0) * .5f, IM_COL32(240, 80, 90, 230), 2); line3(o - G.col(1) * .5f, o + G.col(1) * .5f, IM_COL32(140, 220, 40, 230), 2); line3(o - G.col(2) * .5f, o + G.col(2) * .5f, IM_COL32(60, 140, 245, 230), 2); }
     if (n->type == "Camera3D" && (sel || !n->fromInstance)) cameraFrustum(n, sel ? C_CAM : IM_COL32(200, 120, 230, 90));
     if (sel && n->type == "DirectionalLight3D") { vec3 o = G.pos(), dir = normalize(-G.col(2)); line3(o, o + dir * 2, C_LIGHT, 2); vec3 r = normalize(G.col(0)) * .15f, u = normalize(G.col(1)) * .15f; vec3 tip = o + dir * 2;
@@ -177,6 +189,13 @@ static void drawGizmos(Node* root) {
         if (ic.ok) s_dl->AddImage(ic.tex, {p.x - is * .5f, p.y - is * .5f}, {p.x + is * .5f, p.y + is * .5f}, ic.uv0, ic.uv1, tint);
         s_icons.push_back({p, n}); } }
   });
+  // надписи 3D — так же, как в игре (без проверки загораживания)
+  beh::drawLabels3D(s_dl, root, s, [&](vec3 p, ImVec2& out, float& ppm, float& dist) {
+      vec4 c = s_P * (s_V * vec4(p, 1)); if (c.w <= 1e-5f) return false;
+      out = {s_pos.x + (c.x / c.w * .5f + .5f) * s_size.x, s_pos.y + (1 - (c.y / c.w * .5f + .5f)) * s_size.y};
+      bool ortho = std::fabs(s_P.m[15] - 1) < 1e-4f; dist = length(p - inverse(s_V).pos());
+      ppm = s_size.y * .5f * std::fabs(s_P.m[5]) / (ortho ? 1.f : c.w); return true; },
+    [](vec3) { return false; });
   // выделенные: уголки рамки
   for (Node* n : selection()) {
     if (!n->spatial()) continue;
@@ -620,7 +639,7 @@ static void emptyScenePanel(ImVec2 pos, ImVec2 av) {
   dl->AddText({o.x, o.y + 34 * s}, ui::col::textDim, "С чего начнём? Выберите заготовку или создайте объект — правый щелчок во вьюпорте тоже открывает меню.");
   struct Card { const char* icon; const char* title; const char* desc; int kind; } cards[] = {
     {"View3D", "3D-мир", "Небо, солнце, пол, камера и куб", 0},
-    {"PlayStart", "Игровой уровень", "Игрок, предметы и лампа — F6, и играйте", 1},
+    {"Terrain3D", "Открытый мир", "Ландшафт, трава, лес и облака", 1},
     {"Node3D", "Пустая 3D", "Только корень — всё с нуля", 2},
     {"Control", "Интерфейс", "Меню или HUD в рабочей области 2D", 3}};
   float y = o.y + 70 * s;
@@ -720,6 +739,7 @@ void viewport3d(VkCommandBuffer c) {
   s_P = cam.ortho ? glOrtho(cam.size * .5f * asp, cam.size * .5f, cam.znear, cam.zfar) : glPersp(cam.fov * PI / 180, asp, cam.znear, cam.zfar);
   // рендер
   world::Frame fr; world::Preview pv = S.pv; pv.sun = S.previewSun; pv.env = S.previewEnv;
+  fr.viewPos = cam.pos; fr.viewKnown = true;   // картинки к камере и детализация ландшафта — от взгляда вьюпорта
   if (r) world::collect(r, fr, &pv); else world::collect(nullptr, fr, &pv);
   // масштаб: «Авто» (0) — не меньше 100%, а пока видеокарта успевает к 60 к/с, выше (суперсэмплинг) — до границы для этого размера вида (200% в 1080p)
   { static rnd::AutoScale as; if (S.viewScale > 0) as = rnd::AutoScale();

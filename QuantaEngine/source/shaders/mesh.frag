@@ -43,10 +43,45 @@ vec4 tri(uint t, vec3 p, vec3 n) {
   return texture(TEX(t), p.zy * s + o, uTune.x) * w.x + texture(TEX(t), p.xz * s + o, uTune.x) * w.y + texture(TEX(t), p.xy * s + o, uTune.x) * w.z;
 }
 vec4 samp(uint t) { if (t == 0u) return vec4(1); return (gFlags & 4) != 0 ? tri(t, vLP, vLN) : texture(TEX(t), vUV, uTune.x); }
+// ---- ландшафт (вид материала 2): четыре слоя по весам в цвете вершин ----
+// tex: x — альбедо слоёв 1|2, y — 3|4, z — нормали 1|2, w — 3|4 (по 16 бит); uvXform — 1/плитка слоя; rmac — шероховатость слоёв;
+// albedo: x — слой склонов (0 — нет), y — косинус угла склона, z — ширина перехода, w — сила нормалей; emission.xyz и .w — оттенки слоёв (по байту на канал)
+uint tHalf(uint v, int l) { return (l & 1) == 0 ? (v & 0xFFFFu) : (v >> 16u); }
+// оттенок упакован целым < 2^24: round, а не +0.5 (16777215 + 0.5 во float — уже 2^24, белый стал бы чёрным)
+vec3 tUnpack(float f) { uint u = uint(round(clamp(f, 0.0, 16777215.0))); return pow(vec3(float(u & 255u), float((u >> 8u) & 255u), float((u >> 16u) & 255u)) / 255.0, vec3(2.2)); }
+vec4 tWeights(vec3 N) {
+  vec4 w = max(vCol, vec4(0.0)); w /= max(w.x + w.y + w.z + w.w, 1e-4);
+  int sl = int(inst[vI].albedo.x + 0.5);
+  if (sl > 0) { float t = 1.0 - smoothstep(inst[vI].albedo.y - inst[vI].albedo.z, inst[vI].albedo.y + inst[vI].albedo.z, N.y);
+    vec4 one = vec4(sl == 1 ? 1.0 : 0.0, sl == 2 ? 1.0 : 0.0, sl == 3 ? 1.0 : 0.0, sl == 4 ? 1.0 : 0.0); w = mix(w, one, t); }
+  return w;
+}
+vec4 tSample(uint t, float sc, vec3 N) {   // слой: сверху — по XZ, на крутых склонах — трипланарно
+  vec3 p = vLP; vec3 w = pow(abs(N), vec3(4.0)); w /= (w.x + w.y + w.z);
+  if (w.y > 0.98) return texture(TEX(t), p.xz * sc, uTune.x);
+  return texture(TEX(t), p.zy * sc, uTune.x) * w.x + texture(TEX(t), p.xz * sc, uTune.x) * w.y + texture(TEX(t), p.xy * sc, uTune.x) * w.z;
+}
+vec4 tAlbedo(uvec4 tx, vec4 w, vec3 N) {
+  vec4 uvs = inst[vI].uvXform; vec4 em = inst[vI].emission; vec3 c = vec3(0);
+  vec3 tint[4] = vec3[4](tUnpack(em.x), tUnpack(em.y), tUnpack(em.z), tUnpack(em.w));
+  for (int l = 0; l < 4; l++) { if (w[l] < 0.004) continue; uint t = tHalf(l < 2 ? tx.x : tx.y, l);
+    vec3 s = t != 0u ? tSample(t, uvs[l], N).rgb : vec3(0.5); c += s * tint[l] * w[l]; }
+  return vec4(c, 1.0);
+}
+vec3 tNormal(uvec4 tx, vec4 w, vec3 N) {
+  vec4 uvs = inst[vI].uvXform; vec3 tn = vec3(0); float k = 0.0;
+  for (int l = 0; l < 4; l++) { if (w[l] < 0.004) continue; uint t = tHalf(l < 2 ? tx.z : tx.w, l);
+    vec3 s = t != 0u ? texture(TEX(t), vLP.xz * uvs[l], uTune.x).xyz * 2.0 - 1.0 : vec3(0, 0, 1); tn += s * w[l]; k += w[l]; }
+  if (k <= 0.0) return N;
+  tn.xy *= inst[vI].albedo.w; return normalize(cotangent(N, vWP, vLP.xz) * normalize(tn + vec3(0, 0, 1e-4)));
+}
+float tRough(vec4 w) { return dot(w, inst[vI].rmac); }
 void main() {
   gFlags = inst[vI].flags.x; gUV = inst[vI].uvXform; uvec4 tx = inst[vI].tex; vec4 rmac = inst[vI].rmac;
-  vec4 a = samp(tx.x) * inst[vI].albedo;
-  a *= vCol;
+  bool terr = inst[vI].flags.z == 2;
+  vec3 tN0 = normalize(vN); vec4 tw = terr ? tWeights(tN0) : vec4(0);
+  vec4 a = terr ? tAlbedo(tx, tw, tN0) : samp(tx.x) * inst[vI].albedo;
+  if (!terr) a *= vCol;
   if ((gFlags & 1) != 0 && a.a < rmac.z) discard;
 #ifdef FORWARD
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
@@ -126,8 +161,8 @@ void main() {
   ivec3 c = ivec3(floor((vWP - L.xyz) / L.w));
   if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(R)))) return;
   c.z += lv * R;   // уровни лежат друг над другом по Z
-  vec3 em = (tx.w != 0u ? samp(tx.w).rgb : vec3(1)) * inst[vI].emission.rgb;
-  float metal = saturate(samp(tx.z).b * rmac.y);
+  vec3 em = terr ? vec3(0) : (tx.w != 0u ? samp(tx.w).rgb : vec3(1)) * inst[vI].emission.rgb;
+  float metal = terr ? 0.0 : saturate(samp(tx.z).b * rmac.y);
   vec3 alb = a.rgb * (1.0 - 0.75 * metal);   // металл почти не рассеивает
   if ((gFlags & 2) != 0) { em += a.rgb; alb = vec3(0); }   // без освещения — светится своим цветом
   imageStore(vxAlb, c, vec4(alb, 1.0));
@@ -136,15 +171,16 @@ void main() {
   imageAtomicOr(vxMask, c, bits);
   imageStore(vxEm, c, vec4(em, 1.0));
 #elif !defined(SHADOW)
-  vec4 em4 = inst[vI].emission;
+  vec4 em4 = terr ? vec4(0) : inst[vI].emission;
   vec3 N = normalize(vN); if (!gl_FrontFacing && (gFlags & 64) == 0) N = -N;   // листва: нормаль «объёма кроны» одна для обеих сторон
-  if (em4.w > 0.0 && tx.y != 0u) {
+  if (terr) N = tNormal(tx, tw, N);
+  else if (em4.w > 0.0 && tx.y != 0u) {
     vec3 tn = samp(tx.y).xyz * 2.0 - 1.0; tn.xy *= em4.w;
     N = normalize(cotangent(N, vWP, (gFlags & 4) != 0 ? vWP.xz : vUV) * normalize(tn));
   }
-  vec4 orm = samp(tx.z);   // glTF: R — AO, G — шероховатость, B — металл
-  float rough = clamp(orm.g * rmac.x, 0.03, 1.0), metal = saturate(orm.b * rmac.y);
-  float ao = mix(1.0, orm.r, rmac.w);
+  vec4 orm = terr ? vec4(1, 1, 0, 1) : samp(tx.z);   // glTF: R — AO, G — шероховатость, B — металл
+  float rough = clamp(terr ? tRough(tw) : orm.g * rmac.x, 0.03, 1.0), metal = terr ? 0.0 : saturate(orm.b * rmac.y);
+  float ao = terr ? 1.0 : mix(1.0, orm.r, rmac.w);
   // геометрическое сглаживание бликов (меньше мерцания на мелких деталях)
   vec3 dn = fwidth(N); rough = max(rough, min(sqrt(dot(dn, dn)) * 0.35, 0.6));
   bool dbgC = int(uMisc.w + 0.5) == 7;   // отладка «Кластеры»: у каждого кластера свой цвет, обычные сетки — серые
@@ -152,7 +188,7 @@ void main() {
   o0 = vec4(a.rgb, ao);
   o1 = vec4(encodeN(N), rough, metal);
   vec2 c = vCur.xy / vCur.w, pr = vPrev.xy / vPrev.w; o2 = (c - pr) * 0.5;
-  vec3 em = (tx.w != 0u ? samp(tx.w).rgb : vec3(1)) * em4.rgb;
+  vec3 em = terr ? vec3(0) : (tx.w != 0u ? samp(tx.w).rgb : vec3(1)) * em4.rgb;
   if ((gFlags & 256) != 0) em *= vCol.rgb;   // частицы: свечение — своего цвета у каждой
   float fl = (gFlags & 2) != 0 ? 1.0 : (gFlags & 64) != 0 ? 0.25 : 0.0;   // 1 — без освещения, ¼ — листва (свет просвечивает)
   if (fl > 0.5) em = a.rgb;   // без освещения: цвет как есть
