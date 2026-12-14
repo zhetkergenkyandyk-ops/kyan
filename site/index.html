@@ -128,7 +128,7 @@
   .tests table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .tests td { padding: 11px 22px; border-bottom: 1px solid #1c1c1c; }
   .tests tr:last-child td { border-bottom: 0; }
-  .tests td:first-child { width: 64px; color: #4ade80; font-family: "JetBrains Mono", monospace; font-size: 12px; }
+  .tests td:first-child { width: 88px; white-space: nowrap; color: #4ade80; font-family: "JetBrains Mono", monospace; font-size: 12px; }
   .tests td:last-child { text-align: right; color: var(--dim); font-family: "JetBrains Mono", monospace; font-size: 13px; white-space: nowrap; }
 
   /* редактор */
@@ -239,8 +239,8 @@
         </ul>
       </div>
       <figure class="shot">
-        <img src="assets/physics.jpg" alt="Физическая сцена в Quanta Engine: пирамида ящиков, шары, склон и тор" loading="lazy">
-        <figcaption>Пирамида из 15 ящиков, склон, тор-коллайдер по сетке</figcaption>
+        <img src="assets/physics.jpg" alt="Физика в Quanta Engine: тяжёлый шар разбил кирпичную стену, падают домино" loading="lazy">
+        <figcaption>Тяжёлый шар разбил кирпичную стену, домино падают цепочкой</figcaption>
       </figure>
     </div>
 
@@ -264,23 +264,23 @@
   <div class="wrap">
     <div class="section-head">
       <div class="eyebrow">Редактор</div>
-      <h2>Профессиональная рабочая среда</h2>
-      <p>Нейтральная тёмная тема, привычная раскладка панелей и никаких лишних подсказок. Только инструменты.</p>
+      <h2>Соберите игру из кирпичиков</h2>
+      <p>129 готовых частей движка: фигуры, физические тела, конструкции, свет, движение, интерфейс и эффекты. Перетащите во вьюпорт — и они уже работают.</p>
     </div>
     <figure class="shot editor-shot">
-      <img src="assets/editor.jpg" alt="Редактор Quanta Engine: размещение актёров, вьюпорт, структура и детали" loading="lazy">
-      <figcaption>Размещение актёров · Вьюпорт · Структура · Детали · Контент-браузер</figcaption>
+      <img src="assets/editor.jpg" alt="Редактор Quanta Engine: иерархия, вьюпорт, свойства и панель частей" loading="lazy">
+      <figcaption>Иерархия · Вьюпорт · Свойства · Проект · Части</figcaption>
     </figure>
     <div class="cols-3">
       <div class="cell">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
-        <h3>Знакомая раскладка</h3>
-        <p>Размещение актёров слева, вьюпорт в центре, Структура и Детали справа, Контент-браузер и Журнал вывода снизу.</p>
+        <h3>Конструкции</h3>
+        <p>Кирпичная стена, кирпичная башня, пирамида ящиков, ряд домино, мост из досок — из физических кирпичиков, рассыпаются от удара.</p>
       </div>
       <div class="cell">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h10M4 17h13"/></svg></div>
-        <h3>Каталог классов</h3>
-        <p>Фигуры, физика, свет, окружение, эффекты, звук, логика и интерфейс. Поиск по имени класса, перетаскивание во вьюпорт.</p>
+        <h3>129 частей</h3>
+        <p>Кирпич, балка, плита, ящик, бочка, домино, прыгучий мяч, батут, ледяной пол и ещё больше сотни частей с поиском по-русски и по-английски.</p>
       </div>
       <div class="cell">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6 3 12l5 6M16 6l5 6-5 6"/></svg></div>
@@ -302,7 +302,7 @@
       <div class="feature"><div class="tag">Свет</div><h3>Трассировка лучей</h3><p>Аппаратные тени, отражения и непрямой свет на видеокартах с поддержкой лучей.</p></div>
       <div class="feature"><div class="tag">Геометрия</div><h3>Кластерные сетки</h3><p>Модели из миллионов треугольников с иерархией упрощений и отсечением на видеокарте.</p></div>
       <div class="feature"><div class="tag">Атмосфера</div><h3>Небо и облака</h3><p>Процедурное небо, объёмные облака и туман с лучами солнца и ламп.</p></div>
-      <div class="feature"><div class="tag">Физика</div><h3>Тела и персонажи</h3><p>RigidBody3D, StaticBody3D, CharacterBody3D, Area3D, RayCast3D, слои и маски столкновений.</p></div>
+      <div class="feature"><div class="tag">Физика</div><h3>Тела и персонажи</h3><p>Ящики, кирпичи, домино, мячи и персонажи: RigidBody3D, StaticBody3D, CharacterBody3D, Area3D, RayCast3D.</p></div>
       <div class="feature"><div class="tag">Эффекты</div><h3>Частицы на GPU</h3><p>Сотни тысяч частиц почти без нагрузки на процессор, мягкие спрайты и вихри.</p></div>
       <div class="feature"><div class="tag">Импорт</div><h3>Ваши модели</h3><p>glTF, FBX, OBJ, DAE, Blend и другие форматы, скелетная анимация на видеокарте.</p></div>
       <div class="feature"><div class="tag">Сборка</div><h3>Экспорт в .exe</h3><p>Игра собирается в один исполняемый файл со встроенным пакетом ресурсов.</p></div>
@@ -328,7 +328,7 @@
         Скачать
       </a>
     </div>
-    <p class="hash mono">SHA-256: da819efb687da08528c652810e0db2ccb48baf574869bfe7d8d3506796cb8cc9</p>
+    <p class="hash mono">SHA-256: 906c507bf6d5c01ac243f80f7bc6fe028b8abbb7fef6f5887dda3524e5f2b061</p>
     <dl class="req">
       <div><dt>Система</dt><dd>Windows 10 / 11, 64 бит</dd></div>
       <div><dt>Графика</dt><dd>Vulkan 1.3: NVIDIA GTX 900+, AMD RX 400+, Intel UHD 6xx+</dd></div>
@@ -351,18 +351,19 @@
         <li>Lua: apply_impulse, apply_force, apply_torque и варианты для центра масс</li>
         <li>Персонаж толкает физические тела с учётом их массы</li>
       </ul>
-      <h4>Редактор</h4>
+      <h4>Кирпичики</h4>
       <ul>
-        <li>Новая тема и раскладка панелей в стиле профессиональных движков</li>
-        <li>Панели «Структура», «Детали», «Контент-браузер», «Журнал вывода», «Размещение актёров»</li>
-        <li>Убраны обучающие тексты и подсказки</li>
-        <li>Браузер проектов с шаблонами «Пустой» и «Базовый»</li>
+        <li>129 частей вместо 102 и новый раздел «Конструкции»</li>
+        <li>Фигуры: кирпич, балка, плита, столб, плитка, пирамида, шестигранник, диск, кольцо</li>
+        <li>Физика: ящик, кирпич, доска, домино, бочка, мячи, ледяной блок, горка, батут, ледяной пол</li>
+        <li>Конструкции: кирпичная стена и башня, пирамида ящиков, ряд домино, мост из досок</li>
       </ul>
-      <h4>Контент</h4>
+      <h4>Проекты</h4>
       <ul>
-        <li>Убраны демо-проект и готовые ассеты: в каталоге только классы движка</li>
+        <li>При открытии проекта сразу открывается его сцена</li>
+        <li>Шаблон «Базовый 3D» вместо демо-проекта</li>
       </ul>
-    </div>
+          </div>
   </div>
 </section>
 
