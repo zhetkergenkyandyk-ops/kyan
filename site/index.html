@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quanta Engine — 3D-движок на Vulkan</title>
+<meta name="description" content="Quanta Engine 1.02 — 3D-движок и редактор на Vulkan 1.3 с физикой твёрдых тел и скриптами Lua. Скачать для Windows x64.">
+<meta property="og:title" content="Quanta Engine 1.02">
+<meta property="og:description" content="3D-движок и редактор на Vulkan 1.3. Физика твёрдых тел, Lua, экспорт в один .exe.">
+<meta property="og:image" content="assets/og.jpg">
+<link rel="icon" type="image/png" href="assets/app_icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --bg-2: #121212;
+    --bg-3: #1a1a1a;
+    --line: #262626;
+    --text: #f2f2f2;
+    --dim: #9a9a9a;
+    --faint: #6b6b6b;
+    --accent: #007af2;
+    --accent-2: #26a0ff;
+    --glow: #36d6f5;
+    --violet: #9670ff;
+    --max: 1240px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.6 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 32px; }
+  .mono { font-family: "JetBrains Mono", Consolas, monospace; }
+
+  /* ---------- навигация ---------- */
+  nav {
+    position: fixed; inset: 0 0 auto 0; z-index: 50; height: 64px;
+    background: rgba(10, 10, 10, .72); backdrop-filter: blur(14px) saturate(1.4);
+    border-bottom: 1px solid rgba(255, 255, 255, .06);
+  }
+  nav .wrap { height: 100%; display: flex; align-items: center; gap: 40px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; letter-spacing: .14em; font-size: 15px; }
+  .brand img { width: 34px; height: 34px; }
+  .brand small { font-weight: 500; color: var(--dim); letter-spacing: .3em; font-size: 10px; margin-left: 2px; }
+  nav ul { display: flex; gap: 28px; list-style: none; font-size: 14px; color: var(--dim); }
+  nav ul a:hover { color: var(--text); }
+  nav .cta { margin-left: auto; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 22px;
+    border-radius: 4px; font-weight: 600; font-size: 14px; letter-spacing: .02em;
+    transition: background .15s, transform .15s, border-color .15s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-2); }
+  .btn-ghost { border: 1px solid #3a3a3a; color: var(--text); }
+  .btn-ghost:hover { border-color: #777; }
+  .btn-sm { height: 36px; padding: 0 16px; font-size: 13px; }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* ---------- первый экран ---------- */
+  .hero {
+    position: relative; min-height: 100vh; display: flex; align-items: center; overflow: hidden;
+    padding: 120px 0 80px;
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(60% 55% at 72% 45%, rgba(0, 122, 242, .22), transparent 70%),
+      radial-gradient(40% 40% at 85% 70%, rgba(150, 112, 255, .14), transparent 70%),
+      linear-gradient(180deg, #050505 0%, #0a0a0a 100%);
+  }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; opacity: .5;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(70% 70% at 60% 50%, #000 30%, transparent 80%);
+  }
+  .hero .wrap { position: relative; z-index: 1; display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--accent-2); font-weight: 600; }
+  .eyebrow::before { content: ""; width: 28px; height: 2px; background: var(--accent); }
+  h1 {
+    font-size: clamp(48px, 7.2vw, 104px); line-height: .95; font-weight: 800; letter-spacing: -.035em;
+    text-transform: uppercase; margin: 22px 0 26px;
+  }
+  h1 span { display: block; background: linear-gradient(90deg, var(--glow), var(--accent-2) 45%, var(--violet)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 19px; color: #c8c8c8; max-width: 560px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 38px; }
+  .hero-meta { margin-top: 22px; font-size: 13px; color: var(--faint); }
+  .hero-emblem { position: relative; justify-self: center; width: min(460px, 100%); aspect-ratio: 1; }
+  .hero-emblem img { position: relative; width: 100%; filter: drop-shadow(0 0 60px rgba(54, 214, 245, .35)); animation: float 8s ease-in-out infinite; }
+  .hero-emblem::before {
+    content: ""; position: absolute; inset: 8%; border-radius: 50%;
+    border: 1px solid rgba(38, 160, 255, .18); box-shadow: 0 0 0 40px rgba(38,160,255,.03), 0 0 0 80px rgba(38,160,255,.02);
+  }
+  @keyframes float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-14px) rotate(1.5deg); } }
+
+  /* ---------- секции ---------- */
+  section { padding: 120px 0; border-top: 1px solid var(--line); }
+  .section-head { max-width: 760px; margin-bottom: 56px; }
+  h2 { font-size: clamp(34px, 4.4vw, 56px); line-height: 1.02; font-weight: 800; letter-spacing: -.03em; text-transform: uppercase; margin-top: 16px; }
+  .section-head p { color: var(--dim); font-size: 18px; margin-top: 18px; }
+
+  .shot {
+    position: relative; border-radius: 6px; overflow: hidden; border: 1px solid #2a2a2a;
+    box-shadow: 0 40px 120px rgba(0, 0, 0, .65), 0 0 0 1px rgba(255,255,255,.02);
+  }
+  .shot figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 18px; font-size: 13px; color: #ccc; background: linear-gradient(transparent, rgba(0,0,0,.85)); }
+
+  /* физика */
+  .physics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+  .physics-list { list-style: none; display: grid; gap: 22px; }
+  .physics-list li { padding-left: 22px; border-left: 2px solid var(--line); }
+  .physics-list li:hover { border-left-color: var(--accent); }
+  .physics-list b { display: block; font-size: 17px; margin-bottom: 4px; }
+  .physics-list span { color: var(--dim); font-size: 15px; }
+
+  .tests { margin-top: 72px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .tests header { display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--dim); }
+  .tests header code { color: var(--text); }
+  .tests header .ok { color: #4ade80; font-weight: 600; }
+  .tests table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tests td { padding: 11px 22px; border-bottom: 1px solid #1c1c1c; }
+  .tests tr:last-child td { border-bottom: 0; }
+  .tests td:first-child { width: 64px; color: #4ade80; font-family: "JetBrains Mono", monospace; font-size: 12px; }
+  .tests td:last-child { text-align: right; color: var(--dim); font-family: "JetBrains Mono", monospace; font-size: 13px; white-space: nowrap; }
+
+  /* редактор */
+  .editor-shot { margin-bottom: 40px; }
+  .cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .cell { background: var(--bg); padding: 32px 28px; }
+  .cell h3 { font-size: 17px; font-weight: 700; margin: 18px 0 8px; }
+  .cell p { color: var(--dim); font-size: 15px; }
+  .ico { width: 40px; height: 40px; border-radius: 4px; display: grid; place-items: center; background: rgba(0, 122, 242, .12); color: var(--accent-2); }
+  .ico svg { width: 22px; height: 22px; }
+
+  /* возможности */
+  .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .feature { background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 26px 24px; transition: border-color .2s, transform .2s; }
+  .feature:hover { border-color: #3a3a3a; transform: translateY(-2px); }
+  .feature .tag { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--accent-2); font-weight: 600; }
+  .feature h3 { font-size: 18px; margin: 10px 0 8px; }
+  .feature p { color: var(--dim); font-size: 14px; }
+
+  /* скачать */
+  .download { background: radial-gradient(50% 80% at 50% 0%, rgba(0, 122, 242, .16), transparent 70%), var(--bg); }
+  .dl-card { display: grid; grid-template-columns: auto 1fr auto; gap: 36px; align-items: center; background: var(--bg-2); border: 1px solid #2c2c2c; border-radius: 8px; padding: 36px 40px; }
+  .dl-card img { width: 96px; height: 96px; }
+  .dl-card h3 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .dl-card .meta { display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--dim); font-size: 14px; margin-top: 8px; }
+  .dl-card .btn { height: 54px; padding: 0 30px; font-size: 15px; }
+  .hash { margin-top: 18px; font-size: 12px; color: var(--faint); word-break: break-all; }
+  .req { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 24px; }
+  .req div { background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 20px 22px; }
+  .req dt { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+  .req dd { margin-top: 6px; font-size: 15px; }
+
+  /* что нового */
+  .changelog { display: grid; grid-template-columns: 220px 1fr; gap: 40px; }
+  .changelog .ver { font-size: 44px; font-weight: 800; letter-spacing: -.03em; }
+  .changelog .ver small { display: block; font-size: 13px; color: var(--dim); font-weight: 500; letter-spacing: 0; }
+  .changelog h4 { font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 10px; }
+  .changelog ul { list-style: none; margin-bottom: 30px; }
+  .changelog li { position: relative; padding: 6px 0 6px 22px; color: #cfcfcf; font-size: 15px; }
+  .changelog li::before { content: ""; position: absolute; left: 0; top: 16px; width: 8px; height: 2px; background: var(--accent); }
+
+  footer { border-top: 1px solid var(--line); padding: 44px 0 56px; color: var(--faint); font-size: 13px; }
+  footer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+
+  @media (max-width: 980px) {
+    nav ul { display: none; }
+    .hero .wrap, .physics-grid, .changelog { grid-template-columns: 1fr; }
+    .hero-emblem { width: 280px; order: -1; }
+    .cols-3 { grid-template-columns: 1fr; }
+    .features, .req { grid-template-columns: 1fr 1fr; }
+    .dl-card { grid-template-columns: 1fr; text-align: left; }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 0 20px; }
+    .features, .req { grid-template-columns: 1fr; }
+    section { padding: 84px 0; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/emblem.png" alt="">QUANTA<small>ENGINE</small></a>
+    <ul>
+      <li><a href="#physics">Физика</a></li>
+      <li><a href="#editor">Редактор</a></li>
+      <li><a href="#features">Возможности</a></li>
+      <li><a href="#changelog">Что нового</a></li>
+    </ul>
+    <a class="btn btn-primary btn-sm cta" href="#download">Скачать</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Quanta Engine 1.02</div>
+      <h1>Создавайте<span>реальные миры</span></h1>
+      <p class="lead">3D-движок и редактор на Vulkan 1.3. Физика твёрдых тел с вращением и трением, скрипты Lua, рендер с трассировкой лучей и экспорт игры в один исполняемый файл.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="download/QuantaEngine_1.02_win.zip" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+          Скачать для Windows
+        </a>
+        <a class="btn btn-ghost" href="#editor">Смотреть редактор</a>
+      </div>
+      <p class="hero-meta">Windows x64 · 20,3 МБ · без установки · исходный код в комплекте</p>
+    </div>
+    <div class="hero-emblem"><img src="assets/emblem.png" alt="Логотип Quanta Engine"></div>
+  </div>
+</header>
+
+<section id="physics">
+  <div class="wrap">
+    <div class="physics-grid">
+      <div>
+        <div class="eyebrow">Физика</div>
+        <h2>Тела, которые ведут себя как настоящие</h2>
+        <p style="color:var(--dim);font-size:18px;margin:18px 0 36px">Решатель контактов написан заново. Ящики опрокидываются на грань, шары скатываются со склонов и катятся без проскальзывания, башни стоят, а быстрые снаряды не пролетают сквозь стены.</p>
+        <ul class="physics-list">
+          <li><b>Шесть степеней свободы</b><span>Тензор инерции и центр масс по формам тела, ориентация на кватернионах.</span></li>
+          <li><b>Многообразия контактов</b><span>До 4 точек на пару: коробки (SAT и отсечение граней), сферы, капсулы, сетки.</span></li>
+          <li><b>Мягкий шаговый решатель</b><span>4 подшага, тёплый старт, релаксация, упругость с порогом скорости.</span></li>
+          <li><b>Трение и качение</b><span>Конус Кулона по двум осям и сопротивление качению.</span></li>
+          <li><b>Непрерывные контакты</b><span>Спекулятивные контакты ловят объекты на скорости 300 м/с.</span></li>
+          <li><b>Острова и сон</b><span>Покоящиеся группы засыпают; острова считаются параллельно.</span></li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="assets/physics.jpg" alt="Физическая сцена в Quanta Engine: пирамида ящиков, шары, склон и тор" loading="lazy">
+        <figcaption>Пирамида из 15 ящиков, склон, тор-коллайдер по сетке</figcaption>
+      </figure>
+    </div>
+
+    <div class="tests">
+      <header><span>Встроенная проверка · <code class="mono">quanta --phys-test</code></span><span class="ok">16 / 16 пройдено</span></header>
+      <table>
+        <tr><td>[ OK ]</td><td>Отскок мяча с упругостью 0,8 с высоты 5 м</td><td>3,12 м</td></tr>
+        <tr><td>[ OK ]</td><td>Ящик, поставленный на ребро, опрокидывается на грань</td><td>ось вверх 1,0000</td></tr>
+        <tr><td>[ OK ]</td><td>Башня из 10 ящиков за 10 секунд</td><td>сдвиг 0,007 м</td></tr>
+        <tr><td>[ OK ]</td><td>Ящик на склоне 20° при μ = 0,8 стоит, на 45° скользит</td><td>0,010 м / 2,85 м</td></tr>
+        <tr><td>[ OK ]</td><td>Шар: скольжение переходит в качение, v = 5/7 v₀</td><td>4,99 м/с</td></tr>
+        <tr><td>[ OK ]</td><td>Пуля 300 м/с против стены толщиной 10 см</td><td>не прошла</td></tr>
+        <tr><td>[ OK ]</td><td>Упругий удар равных шаров: обмен скоростями, импульс сохраняется</td><td>4,000</td></tr>
+        <tr><td>[ OK ]</td><td>Свободное падение за 1 секунду (g·t²/2 = 4,9 м)</td><td>4,920 м</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="editor">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">Редактор</div>
+      <h2>Профессиональная рабочая среда</h2>
+      <p>Нейтральная тёмная тема, привычная раскладка панелей и никаких лишних подсказок. Только инструменты.</p>
+    </div>
+    <figure class="shot editor-shot">
+      <img src="assets/editor.jpg" alt="Редактор Quanta Engine: размещение актёров, вьюпорт, структура и детали" loading="lazy">
+      <figcaption>Размещение актёров · Вьюпорт · Структура · Детали · Контент-браузер</figcaption>
+    </figure>
+    <div class="cols-3">
+      <div class="cell">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+        <h3>Знакомая раскладка</h3>
+        <p>Размещение актёров слева, вьюпорт в центре, Структура и Детали справа, Контент-браузер и Журнал вывода снизу.</p>
+      </div>
+      <div class="cell">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h10M4 17h13"/></svg></div>
+        <h3>Каталог классов</h3>
+        <p>Фигуры, физика, свет, окружение, эффекты, звук, логика и интерфейс. Поиск по имени класса, перетаскивание во вьюпорт.</p>
+      </div>
+      <div class="cell">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6 3 12l5 6M16 6l5 6-5 6"/></svg></div>
+        <h3>Скрипты Lua 5.4</h3>
+        <p>Встроенный редактор кода, сигналы, группы, твины. Новое API физики: импульсы, силы и моменты в точке.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">Возможности</div>
+      <h2>Всё для 3D-игры</h2>
+    </div>
+    <div class="features">
+      <div class="feature"><div class="tag">Рендер</div><h3>Vulkan 1.3</h3><p>Bindless-ресурсы, отложенное освещение, SSAO, SSR, свечение, TAA, тональная компрессия AgX и ACES.</p></div>
+      <div class="feature"><div class="tag">Свет</div><h3>Трассировка лучей</h3><p>Аппаратные тени, отражения и непрямой свет на видеокартах с поддержкой лучей.</p></div>
+      <div class="feature"><div class="tag">Геометрия</div><h3>Кластерные сетки</h3><p>Модели из миллионов треугольников с иерархией упрощений и отсечением на видеокарте.</p></div>
+      <div class="feature"><div class="tag">Атмосфера</div><h3>Небо и облака</h3><p>Процедурное небо, объёмные облака и туман с лучами солнца и ламп.</p></div>
+      <div class="feature"><div class="tag">Физика</div><h3>Тела и персонажи</h3><p>RigidBody3D, StaticBody3D, CharacterBody3D, Area3D, RayCast3D, слои и маски столкновений.</p></div>
+      <div class="feature"><div class="tag">Эффекты</div><h3>Частицы на GPU</h3><p>Сотни тысяч частиц почти без нагрузки на процессор, мягкие спрайты и вихри.</p></div>
+      <div class="feature"><div class="tag">Импорт</div><h3>Ваши модели</h3><p>glTF, FBX, OBJ, DAE, Blend и другие форматы, скелетная анимация на видеокарте.</p></div>
+      <div class="feature"><div class="tag">Сборка</div><h3>Экспорт в .exe</h3><p>Игра собирается в один исполняемый файл со встроенным пакетом ресурсов.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="download" class="download">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">Скачать</div>
+      <h2>Начните сейчас</h2>
+      <p>Распакуйте архив и запустите Quanta.exe. Установщик и дополнительные библиотеки не нужны.</p>
+    </div>
+    <div class="dl-card">
+      <img src="assets/emblem.png" alt="">
+      <div>
+        <h3>Quanta Engine 1.02</h3>
+        <div class="meta"><span>Windows x64</span><span>ZIP · 20,3 МБ</span><span>Редактор + исходный код C++</span></div>
+      </div>
+      <a class="btn btn-primary" href="download/QuantaEngine_1.02_win.zip" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+        Скачать
+      </a>
+    </div>
+    <p class="hash mono">SHA-256: da819efb687da08528c652810e0db2ccb48baf574869bfe7d8d3506796cb8cc9</p>
+    <dl class="req">
+      <div><dt>Система</dt><dd>Windows 10 / 11, 64 бит</dd></div>
+      <div><dt>Графика</dt><dd>Vulkan 1.3: NVIDIA GTX 900+, AMD RX 400+, Intel UHD 6xx+</dd></div>
+      <div><dt>Драйвер</dt><dd>Свежий драйвер видеокарты</dd></div>
+      <div><dt>Установка</dt><dd>Не требуется</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="changelog">
+  <div class="wrap changelog">
+    <div class="ver">1.02<small>Что нового</small></div>
+    <div>
+      <h4>Физика</h4>
+      <ul>
+        <li>Решатель твёрдых тел с вращением: инерция, центр масс, кватернионы</li>
+        <li>Многообразия контактов до 4 точек, трение Кулона и сопротивление качению</li>
+        <li>Непрерывные контакты для быстрых объектов, острова и сон</li>
+        <li>Новые свойства: angular_velocity, rolling_friction, linear_damp, angular_damp</li>
+        <li>Lua: apply_impulse, apply_force, apply_torque и варианты для центра масс</li>
+        <li>Персонаж толкает физические тела с учётом их массы</li>
+      </ul>
+      <h4>Редактор</h4>
+      <ul>
+        <li>Новая тема и раскладка панелей в стиле профессиональных движков</li>
+        <li>Панели «Структура», «Детали», «Контент-браузер», «Журнал вывода», «Размещение актёров»</li>
+        <li>Убраны обучающие тексты и подсказки</li>
+        <li>Браузер проектов с шаблонами «Пустой» и «Базовый»</li>
+      </ul>
+      <h4>Контент</h4>
+      <ul>
+        <li>Убраны демо-проект и готовые ассеты: в каталоге только классы движка</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/emblem.png" alt="">QUANTA<small>ENGINE</small></a>
+    <span>Quanta Engine 1.02 · C++17 · Vulkan 1.3 · Lua 5.4 · Dear ImGui</span>
+  </div>
+</footer>
+
+</body>
+</html>
