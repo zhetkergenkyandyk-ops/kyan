@@ -19,5 +19,5 @@ namespace pm {   // менеджер проектов
 void frame(float dt);
 bool chosen(std::string& dir, bool& run);    // выбран проект (run — запустить игру, а не редактор)
 void addRecent(const std::string& dir);
-bool createProject(const std::string& dir, const std::string& name, int tmpl, std::string* err);   // tmpl: 0 пустой, 1 демо 3D
+bool createProject(const std::string& dir, const std::string& name, int tmpl, std::string* err);   // tmpl: 0 пустой, 1 базовый уровень
 }

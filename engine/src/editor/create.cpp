@@ -1,5 +1,5 @@
-// Быстрое создание: фигуры, тела, свет, поведения, интерфейс, эффекты — «кирпичики», из которых собирается игра,
-// и стартовые сцены для пустой сцены. Готовых игровых предметов со скриптами здесь нет: всё — обычные узлы движка
+// Размещение актёров: классы движка (фигуры, тела, свет, компоненты, интерфейс) и шаблоны нового уровня.
+// Готовых ассетов (персонажей, растительности, пресетов эффектов и материалов) нет: только узлы движка
 #include "ed.h"
 #include <algorithm>
 #include <cstring>
@@ -38,7 +38,6 @@ static std::unique_ptr<Node> ctl(const char* type, const char* name) { auto n = 
 
 static std::unique_ptr<Node> buildRaw(const std::string& id) {
   vec4 col = palette(s_colorIdx);
-  auto D = [](float deg) { return Var::Float(deg * PI / 180); };
   // ---- фигуры ----
   if (id == "empty") return makeNode("Node3D", "Объект");
   if (id == "node") return makeNode("Node", "Узел");
@@ -56,13 +55,6 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   if (id == "tube") { s_colorIdx++; auto m = mesh("Труба", 12, col, .4f); m->set("inner_radius", Var::Float(.4f)); m->set("outer_radius", Var::Float(.5f)); m->set("height", Var::Float(2)); return m; }
   if (id == "arch") { auto m = mesh("Арка", 13, {.8f, .76f, .7f, 1}, .75f); m->set("size", Var::Vec3({3, 3.2f, .6f})); m->set("thickness", Var::Float(.5f)); return m; }
   if (id == "dome") { s_colorIdx++; auto m = mesh("Полусфера", 14, col, .4f); m->set("radius", Var::Float(1)); return m; }
-  if (id == "rock") {   // процедурная скала: сотни тысяч треугольников, кластерная геометрия сама упрощает вдали
-    auto m = mesh("Скала", 10, {.53f, .5f, .46f, 1}, .88f); m->set("size", Var::Vec3({2.6f, 1.7f, 2.2f}));
-    m->set("rock_seed", Var::Int(1 + (s_colorIdx++ % 997) * 31)); m->set("vertex_color_use_as_albedo", Var::Bool(true)); m->set("uv1_triplanar", Var::Bool(true)); return m; }
-  if (id == "glass") { auto m = mesh("Стекло", 1, {.82f, .92f, .97f, .12f}, .04f); m->set("size", Var::Vec3({2, 2, .04f})); m->set("transparency", Var::Int(2)); m->set("refraction", Var::Float(.35f)); return m; }
-  if (id == "water") { auto m = mesh("Вода", 5, {.18f, .42f, .46f, .35f}, .03f); m->set("plane_size", Var::Vec2(8, 8)); m->set("transparency", Var::Int(2));
-    m->set("refraction", Var::Float(.6f)); m->set("water", Var::Bool(true)); m->set("cast_shadow", Var::Bool(false)); return m; }
-  if (id == "mirror") { auto m = mesh("Зеркало", 1, {.95f, .95f, .97f, 1}, .02f); m->set("size", Var::Vec3({2, 2, .05f})); m->set("metallic", Var::Float(1)); return m; }
   if (id == "model") { auto m = makeNode("MeshInstance3D", "Модель"); m->set("mesh", Var::Int(9)); return m; }
   if (id == "label3d") { auto l = makeNode("Label3D", "Текст 3D"); l->set("text", Var::Str("Привет!")); return l; }
   if (id == "sprite3d") return makeNode("Sprite3D", "Картинка 3D");
@@ -72,10 +64,6 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
     auto m = mesh("Сетка", 1, {.42f, .47f, .52f, 1}, .95f); m->set("size", Var::Vec3({30, .2f, 30})); m->set("position", Var::Vec3({0, -.1f, 0})); m->set("uv1_triplanar", Var::Bool(true));
     auto s = shapeBox({30, .2f, 30}); s->set("position", Var::Vec3({0, -.1f, 0}));
     b->add(std::move(m)); b->add(std::move(s)); return b; }
-  if (id == "wall") {
-    auto b = makeNode("StaticBody3D", "Стена");
-    auto m = mesh("Сетка", 1, {.75f, .74f, .72f, 1}, .9f); m->set("size", Var::Vec3({4, 2.5f, .3f}));
-    b->add(std::move(m)); b->add(shapeBox({4, 2.5f, .3f})); return b; }
   if (id == "static_body") { auto b = makeNode("StaticBody3D", "Статичное тело"); s_colorIdx++; b->add(mesh("Сетка", 1, col)); b->add(shapeBox({1, 1, 1})); return b; }
   if (id == "rigid_body") { auto b = makeNode("RigidBody3D", "Физическое тело"); s_colorIdx++; b->add(mesh("Сетка", 1, col)); b->add(shapeBox({1, 1, 1})); return b; }
   if (id == "rigid_sphere") { auto b = makeNode("RigidBody3D", "Физический шар"); s_colorIdx++; auto m = mesh("Сетка", 2, col, .35f); b->add(std::move(m)); b->add(shape(1, {1, 1, 1}, .5f)); return b; }
@@ -83,10 +71,6 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
     auto p = makeNode("CharacterBody3D", "Персонаж"); s_colorIdx++;
     auto body = mesh("Тело", 3, col, .5f); body->set("radius", Var::Float(.4f)); body->set("height", Var::Float(1.8f));
     p->add(std::move(body)); p->add(shape(2, {1, 1, 1}, .4f, 1.8f)); return p; }
-  if (id == "platform") {   // движущаяся платформа: тело + «Качание»
-    auto b = makeNode("AnimatableBody3D", "Платформа");
-    auto m = mesh("Сетка", 1, {.36f, .6f, .9f, 1}, .6f); m->set("size", Var::Vec3({3, .3f, 3})); b->add(std::move(m)); b->add(shapeBox({3, .3f, 3}));
-    auto o = makeNode("Oscillator3D", "Качание"); o->set("offset", Var::Vec3({0, 3, 0})); o->set("duration", Var::Float(3)); o->set("pause", Var::Float(1)); b->add(std::move(o)); return b; }
   if (id == "animatable") { auto b = makeNode("AnimatableBody3D", "Движущееся тело"); s_colorIdx++; b->add(mesh("Сетка", 1, col)); b->add(shapeBox({1, 1, 1})); return b; }
   if (id == "area") { auto a = makeNode("Area3D", "Зона"); a->add(shapeBox({2, 2, 2})); return a; }
   if (id == "shape_box") return shape(0, {1, 1, 1});
@@ -105,21 +89,15 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   if (id == "env") return makeNode("WorldEnvironment", "Окружение");
   if (id == "flicker") return makeNode("LightFlicker3D", "Мерцание");
   if (id == "terrain") return makeNode("Terrain3D", "Ландшафт");
-  if (id == "grass") { auto g = makeNode("Grass3D", "Трава"); g->set("size", Var::Vec2(12, 12)); return g; }
-  if (id == "tree") return makeNode("Tree3D", "Дерево");
-  if (id == "forest") { auto f = makeNode("Tree3D", "Лес"); f->set("count", Var::Int(60)); f->set("area_radius", Var::Float(25)); return f; }
   // ---- движение и логика ----
   if (id == "rotator") return makeNode("Rotator3D", "Вращение");
   if (id == "oscillator") return makeNode("Oscillator3D", "Качание");
-  if (id == "door") { auto o = makeNode("Oscillator3D", "Открывание"); o->set("offset", Var::Vec3({0, 0, 0})); o->set("rotation_offset", Var::Vec3({0, 90, 0}));
-    o->set("mode", Var::Int(3)); o->set("active", Var::Bool(false)); o->set("duration", Var::Float(.8f)); return o; }
   if (id == "path") {
     auto p = makeNode("Path3D", "Путь"); const vec3 pts[4] = {{-4, 0, -4}, {4, 0, -4}, {4, 0, 4}, {-4, 0, 4}}; p->set("closed", Var::Bool(true));
     for (int i = 0; i < 4; i++) { auto m = makeNode("Marker3D", "Точка" + std::to_string(i + 1)); m->set("position", Var::Vec3(pts[i])); p->add(std::move(m)); }
     auto f = makeNode("PathFollow3D", "Движение по пути"); p->add(std::move(f)); return p; }
   if (id == "path_follow") return makeNode("PathFollow3D", "Движение по пути");
   if (id == "follow") return makeNode("Follow3D", "Следование");
-  if (id == "chase") { auto f = makeNode("Follow3D", "Преследование"); f->set("mode", Var::Int(1)); f->set("offset", Var::Vec3({0, 0, 0})); return f; }
   if (id == "look_at") return makeNode("LookAt3D", "Поворот к цели");
   if (id == "spring_arm") { auto a = makeNode("SpringArm3D", "Штанга камеры"); a->set("position", Var::Vec3({0, 1.5f, 0})); a->set("rotation", Var::Vec3({-.3f, 0, 0}));
     auto c = makeNode("Camera3D", "Камера"); c->set("current", Var::Bool(true)); c->set("position", Var::Vec3({0, 0, 4})); a->add(std::move(c)); return a; }
@@ -154,43 +132,13 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   if (id == "ui_grid") return ctl("GridContainer", "Сетка");
   if (id == "ui_center") return ctl("CenterContainer", "По центру");
   if (id == "ui_margin") return ctl("MarginContainer", "Отступы");
-  // ---- эффекты (настройки частиц) ----
-  auto fx = [](const char* name, int amount, float life, int mode, vec4 c0, vec4 c1, float s0, float s1, float energy) {
-    auto n = makeNode("GPUParticles3D", name); n->set("amount", Var::Int(amount)); n->set("lifetime", Var::Float(life)); n->set("draw_mode", Var::Int(mode));
-    n->set("color_start", Var::Color(c0)); n->set("color_end", Var::Color(c1)); n->set("scale_start", Var::Float(s0)); n->set("scale_end", Var::Float(s1)); n->set("emission_energy", Var::Float(energy)); return n; };
-  if (id == "fx_fire") { auto n = fx("Огонь", 900, 1.1f, 0, {1, .55f, .15f, 1}, {.8f, .12f, .02f, 0}, .38f, .06f, 3.5f);
-    n->set("emission_shape", Var::Int(1)); n->set("emission_radius", Var::Float(.22f)); n->set("spread", D(14)); n->set("initial_velocity_min", Var::Float(.5f)); n->set("initial_velocity_max", Var::Float(1.3f));
-    n->set("gravity", Var::Vec3({0, 1.4f, 0})); n->set("turbulence", Var::Float(2.5f)); n->set("turbulence_size", Var::Float(.6f)); n->set("softness", Var::Float(.15f)); n->set("spin", D(40)); return n; }
-  if (id == "fx_smoke") { auto n = fx("Дым", 260, 5, 1, {.6f, .6f, .62f, .4f}, {.78f, .78f, .8f, 0}, .5f, 2.6f, 0);
-    n->set("emission_shape", Var::Int(1)); n->set("emission_radius", Var::Float(.3f)); n->set("spread", D(18)); n->set("initial_velocity_min", Var::Float(.4f)); n->set("initial_velocity_max", Var::Float(.9f));
-    n->set("gravity", Var::Vec3({0, .35f, 0})); n->set("damping", Var::Float(.25f)); n->set("turbulence", Var::Float(.8f)); n->set("turbulence_size", Var::Float(2)); n->set("spin", D(25)); n->set("softness", Var::Float(.6f)); return n; }
-  if (id == "fx_sparks") { auto n = fx("Искры", 500, 1.3f, 0, {1, .85f, .45f, 1}, {1, .3f, .05f, 0}, .05f, .02f, 7);
-    n->set("spread", D(55)); n->set("initial_velocity_min", Var::Float(3)); n->set("initial_velocity_max", Var::Float(7)); n->set("stretch", Var::Float(.035f));
-    n->set("collide_floor", Var::Bool(true)); n->set("bounce", Var::Float(.45f)); n->set("friction", Var::Float(.6f)); n->set("size_randomness", Var::Float(.5f)); return n; }
-  if (id == "fx_explosion") { auto n = fx("Взрыв", 1600, 1, 0, {1, .75f, .35f, 1}, {.5f, .08f, .02f, 0}, .55f, .08f, 8);
-    n->set("one_shot", Var::Bool(true)); n->set("explosiveness", Var::Float(1)); n->set("emission_shape", Var::Int(1)); n->set("emission_radius", Var::Float(.3f)); n->set("spread", D(180));
-    n->set("initial_velocity_min", Var::Float(3)); n->set("initial_velocity_max", Var::Float(9)); n->set("damping", Var::Float(2.5f)); n->set("gravity", Var::Vec3({0, -2, 0}));
-    n->set("turbulence", Var::Float(3)); n->set("randomness", Var::Float(.5f)); return n; }
-  if (id == "fx_magic") { auto n = fx("Магия", 900, 2, 0, {.35f, .6f, 1, 1}, {.8f, .3f, 1, 0}, .12f, 0, 5);
-    n->set("emission_shape", Var::Int(3)); n->set("emission_radius", Var::Float(.8f)); n->set("spread", D(10)); n->set("initial_velocity_min", Var::Float(.3f)); n->set("initial_velocity_max", Var::Float(.8f));
-    n->set("gravity", Var::Vec3({0, .5f, 0})); n->set("turbulence", Var::Float(3)); n->set("turbulence_size", Var::Float(.5f)); return n; }
-  if (id == "fx_snow") { auto n = fx("Снег", 24000, 14, 1, {1, 1, 1, .9f}, {1, 1, 1, .9f}, .06f, .06f, .15f);
-    n->set("position", Var::Vec3({0, 12, 0})); n->set("emission_shape", Var::Int(2)); n->set("emission_box", Var::Vec3({30, .5f, 30})); n->set("direction", Var::Vec3({0, -1, 0})); n->set("spread", D(10));
-    n->set("initial_velocity_min", Var::Float(.6f)); n->set("initial_velocity_max", Var::Float(1.1f)); n->set("gravity", Var::Vec3({0, 0, 0})); n->set("turbulence", Var::Float(.6f)); n->set("turbulence_size", Var::Float(3));
-    n->set("collide_floor", Var::Bool(true)); n->set("bounce", Var::Float(0)); n->set("friction", Var::Float(10)); n->set("randomness", Var::Float(0)); n->set("size_randomness", Var::Float(.5f)); return n; }
-  if (id == "fx_rain") { auto n = fx("Дождь", 30000, 1.25f, 1, {.75f, .8f, .9f, .4f}, {.75f, .8f, .9f, .4f}, .018f, .018f, .1f);
-    n->set("position", Var::Vec3({0, 14, 0})); n->set("emission_shape", Var::Int(2)); n->set("emission_box", Var::Vec3({30, .5f, 30})); n->set("direction", Var::Vec3({0, -1, 0})); n->set("spread", D(2));
-    n->set("initial_velocity_min", Var::Float(9)); n->set("initial_velocity_max", Var::Float(10)); n->set("stretch", Var::Float(.03f)); n->set("randomness", Var::Float(0)); n->set("softness", Var::Float(.05f)); return n; }
-  if (id == "fx_dust") { auto n = fx("Пыль в воздухе", 1500, 8, 1, {.9f, .85f, .75f, .25f}, {.9f, .85f, .75f, 0}, .04f, .04f, 0);
-    n->set("emission_shape", Var::Int(2)); n->set("emission_box", Var::Vec3({8, 3, 8})); n->set("spread", D(180)); n->set("initial_velocity_min", Var::Float(0)); n->set("initial_velocity_max", Var::Float(.1f));
-    n->set("gravity", Var::Vec3({0, 0, 0})); n->set("turbulence", Var::Float(.3f)); n->set("turbulence_size", Var::Float(2)); return n; }
+  // ---- эффекты ----
   if (id == "particles") return makeNode("GPUParticles3D", "Частицы");
   if (id == "particles_cpu") return makeNode("CPUParticles3D", "Частицы (процессор)");
   // ---- звук и прочее ----
   if (id == "audio") return makeNode("AudioStreamPlayer3D", "Звук");
   if (id == "music") { auto a = makeNode("AudioStreamPlayer", "Музыка"); a->set("autoplay", Var::Bool(true)); a->set("loop", Var::Bool(true)); return a; }
   if (id == "camera") { auto c = makeNode("Camera3D", "Камера"); c->set("current", Var::Bool(true)); return c; }
-  if (id == "humanoid") return makeNode("Humanoid3D", "Человек");
   return nullptr;
 }
 
@@ -200,115 +148,96 @@ static std::unique_ptr<Node> build(const std::string& id) { auto n = buildRaw(id
 const std::vector<QuickItem>& quickItems() {
   // описание — подсказка при наведении; tags — дополнительные слова для поиска (синонимы, английские имена классов)
   static const std::vector<QuickItem> v = {
+    // базовые
+    {"empty", "Node3D", "Пустой актёр", "Базовые", "Node3D без компонентов.", "группа папка контейнер node3d empty actor"},
+    {"node", "Node", "Узел логики", "Базовые", "Node без трансформации — для скриптов.", "скрипт логика менеджер node"},
+    {"camera", "Camera3D", "Камера", "Базовые", "Camera3D в положении текущего вида.", "вид обзор camera"},
+    {"marker", "Marker3D", "Точка", "Базовые", "Marker3D.", "точка спавн цель marker"},
+    {"area", "Area3D", "Триггер", "Базовые", "Area3D с коробкой 2×2×2 м.", "триггер область датчик area trigger volume"},
+    {"model", "MeshInstance3D", "Модель", "Базовые", "MeshInstance3D для файла модели (glTF, FBX, OBJ…).", "модель файл импорт fbx obj gltf model static mesh"},
     // фигуры
-    {"cube", "PrimCube", "Куб", "Фигуры", "Основа для стен, ступеней, платформ и ящиков.", "коробка блок кирпич box cube"},
-    {"sphere", "PrimSphere", "Сфера", "Фигуры", "Шар. Удобно проверять материалы: металл, глянец, свечение.", "шар мяч sphere ball"},
-    {"capsule", "PrimCapsule", "Капсула", "Фигуры", "Капсула высотой 2 м.", "персонаж человек capsule"},
-    {"cylinder", "PrimCylinder", "Цилиндр", "Фигуры", "Цилиндр высотой 2 м: колонны, бочки, столбы.", "колонна бочка столб cylinder"},
-    {"cone", "PrimCone", "Конус", "Фигуры", "Конус: крыши башен, ёлки, дорожные конусы, наконечники.", "конус шпиль cone"},
-    {"plane", "PrimPlane", "Плоскость", "Фигуры", "Плоскость 10×10 м: пол, земля, площадка.", "пол земля площадка plane"},
-    {"quad", "PrimQuad", "Квадрат", "Фигуры", "Вертикальный квадрат 1×1 м (видно с обеих сторон): экраны, таблички, плакаты.", "квадрат экран табличка quad"},
-    {"torus", "PrimTorus", "Тор", "Фигуры", "Тор (бублик): кольца, шины, украшения.", "кольцо бублик шина torus"},
-    {"prism", "PrimPrism", "Призма", "Фигуры", "Треугольная призма: крыши, клинья.", "крыша клин prism"},
-    {"ramp", "PrimRamp", "Пандус", "Фигуры", "Наклонная плоскость 2×1×2 м: въезды, горки, скаты.", "пандус скат горка клин ramp wedge"},
-    {"stairs", "PrimStairs", "Лестница", "Фигуры", "Лестница из 8 ступеней (число ступеней меняется). Для столкновений — форма «По сетке модели».", "лестница ступени stairs steps"},
-    {"tube", "PrimTube", "Труба", "Фигуры", "Полый цилиндр: трубы, колодцы, башни, кольца.", "труба колодец полый pipe tube"},
-    {"arch", "PrimArch", "Арка", "Фигуры", "Арка с полукруглым проёмом: ворота, двери, мосты, окна.", "арка ворота проём мост arch"},
-    {"dome", "PrimDome", "Полусфера", "Фигуры", "Купол: крыши, укрытия, планетарии.", "купол полусфера dome hemisphere"},
-    {"rock", "PrimRock", "Скала", "Фигуры", "Процедурная скала из сотен тысяч треугольников: вдали сама упрощается.", "камень валун скала rock"},
-    {"glass", "PrimGlass", "Стекло", "Фигуры", "Стеклянная панель 2×2 м с преломлением: окна, витрины.", "окно витрина прозрачный glass"},
-    {"water", "PrimWater", "Вода", "Фигуры", "Водная гладь 8×8 м: рябь, преломление, глубина.", "озеро пруд бассейн море water"},
-    {"mirror", "PrimMirror", "Зеркало", "Фигуры", "Гладкий металл 2×2 м: отражает сцену (лучше с SSR или трассировкой в «Окружении»).", "зеркало отражение mirror"},
-    {"model", "MeshInstance3D", "Модель из файла", "Фигуры", "Пустая модель: выберите файл (glTF, FBX, OBJ, DAE, 3DS, BLEND… — около 70 форматов) в «Деталях».", "модель файл импорт fbx obj gltf model"},
-    {"label3d", "Label3D", "Текст 3D", "Фигуры", "Надпись в мире, всегда смотрит на камеру: имена, таблички, подсказки.", "текст надпись табличка label3d text"},
-    {"sprite3d", "Sprite3D", "Картинка 3D", "Фигуры", "Картинка в мире, повёрнутая к камере: иконки, листья, 2,5D-персонажи.", "спрайт картинка billboard sprite3d"},
+    {"cube", "PrimCube", "Куб", "Фигуры", "BoxMesh 1 м.", "коробка блок box cube"},
+    {"sphere", "PrimSphere", "Сфера", "Фигуры", "SphereMesh Ø1 м.", "шар sphere"},
+    {"capsule", "PrimCapsule", "Капсула", "Фигуры", "CapsuleMesh 2 м.", "capsule"},
+    {"cylinder", "PrimCylinder", "Цилиндр", "Фигуры", "CylinderMesh 2 м.", "колонна cylinder"},
+    {"cone", "PrimCone", "Конус", "Фигуры", "CylinderMesh с нулевым верхним радиусом.", "cone"},
+    {"plane", "PrimPlane", "Плоскость", "Фигуры", "PlaneMesh 10×10 м.", "пол земля plane"},
+    {"quad", "PrimQuad", "Квадрат", "Фигуры", "QuadMesh 1×1 м, двусторонний.", "quad"},
+    {"torus", "PrimTorus", "Тор", "Фигуры", "TorusMesh.", "кольцо torus"},
+    {"prism", "PrimPrism", "Призма", "Фигуры", "PrismMesh.", "клин prism"},
+    {"ramp", "PrimRamp", "Пандус", "Фигуры", "PrismMesh 2×1×2 м, прямой угол.", "скат клин ramp wedge"},
+    {"stairs", "PrimStairs", "Лестница", "Фигуры", "StairsMesh, 8 ступеней.", "ступени stairs steps"},
+    {"tube", "PrimTube", "Труба", "Фигуры", "TubeMesh.", "полый pipe tube"},
+    {"arch", "PrimArch", "Арка", "Фигуры", "ArchMesh.", "проём arch"},
+    {"dome", "PrimDome", "Полусфера", "Фигуры", "DomeMesh.", "купол dome hemisphere"},
+    {"label3d", "Label3D", "Текст 3D", "Фигуры", "Label3D.", "текст надпись label3d text"},
+    {"sprite3d", "Sprite3D", "Спрайт 3D", "Фигуры", "Sprite3D.", "спрайт картинка billboard sprite3d"},
     // физика
-    {"floor", "StaticBody3D", "Пол", "Физика", "Неподвижный пол 30×30 м со столкновениями.", "земля основа staticbody floor ground"},
-    {"wall", "StaticBody3D", "Стена", "Физика", "Неподвижная стена 4×2,5 м со столкновениями.", "преграда забор staticbody wall"},
-    {"static_body", "StaticBody3D", "Статичное тело", "Физика", "Неподвижное тело: куб со столкновениями. Сетку и форму можно заменить.", "статичное неподвижное staticbody"},
-    {"rigid_body", "RigidBody3D", "Твёрдое тело", "Физика", "Куб, который падает, сталкивается и отскакивает сам.", "физика падает rigidbody"},
-    {"rigid_sphere", "RigidBody3D", "Твёрдый шар", "Физика", "Шар, который катится и отскакивает.", "физика шар катится rigidbody sphere"},
-    {"character", "CharacterBody3D", "Персонаж", "Физика", "Тело персонажа (капсула со столкновениями) без управления: двигайте скриптом (velocity + move_and_slide()) или «Следованием».", "игрок враг нпс characterbody"},
-    {"animatable", "AnimatableBody3D", "Движущееся тело", "Физика", "Тело для лифтов, дверей и платформ: стоящие на нём персонажи едут вместе с ним.", "лифт дверь платформа animatablebody kinematic"},
-    {"platform", "AnimatableBody3D", "Движущаяся платформа", "Физика", "Платформа 3×3 м, которая ездит вверх-вниз («Качание»). Персонажи едут на ней.", "лифт платформа подъёмник platform elevator"},
-    {"area", "Area3D", "Зона-триггер", "Физика", "Невидимая зона: сигналы body_entered / body_exited. Двери, ловушки, финиш.", "триггер область датчик area trigger"},
-    {"shape_box", "CollisionShape3D", "Форма: коробка", "Физика", "Форма столкновений для выделенного тела.", "коллайдер форма collisionshape box"},
-    {"shape_sphere", "CollisionShape3D", "Форма: сфера", "Физика", "Форма столкновений для выделенного тела.", "коллайдер форма collisionshape sphere"},
-    {"shape_capsule", "CollisionShape3D", "Форма: капсула", "Физика", "Форма столкновений для выделенного тела (персонажи).", "коллайдер форма collisionshape capsule"},
-    {"shape_cylinder", "CollisionShape3D", "Форма: цилиндр", "Физика", "Форма столкновений для выделенного тела.", "коллайдер форма collisionshape cylinder"},
-    {"shape_mesh", "CollisionShape3D", "Форма: по сетке", "Физика", "Столкновения точно по треугольникам модели (лестницы, арки, уровни). Только для статичных тел.", "коллайдер сетка concave trimesh"},
-    {"ray", "RayCast3D", "Луч", "Физика", "Луч: проверяет, во что упирается (земля под ногами, прицел, видимость врага).", "рейкаст прицел raycast ray"},
-    {"force", "ConstantForce3D", "Постоянная сила", "Физика", "Постоянно толкает выделенное тело: ракета, ветер, течение, антигравитация.", "сила тяга ветер force"},
-    // свет и мир
-    {"sun", "DirectionalLight3D", "Солнце", "Свет и мир", "Солнце: направленный свет с тенями на всю сцену.", "свет день directional sun light"},
-    {"omni", "OmniLight3D", "Лампочка", "Свет и мир", "Точечный свет с тенями, радиус 6 м.", "свет лампа фонарь omni light"},
-    {"spot", "SpotLight3D", "Прожектор", "Свет и мир", "Конус света с тенями, светит вниз.", "свет фонарь луч spot light"},
-    {"rect", "RectLight3D", "Световая панель", "Свет и мир", "Площадной свет 1,2×0,6 м: окна, софтбоксы, экраны.", "свет панель окно софтбокс площадной area rect light"},
-    {"flicker", "LightFlicker3D", "Мерцание", "Свет и мир", "Выделенный свет мерцает: костёр, факел, свеча, неисправная лампа.", "мерцание огонь свеча факел flicker"},
-    {"env", "WorldEnvironment", "Окружение (небо)", "Свет и мир", "Небо, туман, облака, тонмаппинг, отражения и непрямой свет.", "небо туман облака атмосфера environment sky"},
-    {"terrain", "Terrain3D", "Ландшафт", "Свет и мир", "Холмы, горы, остров или долина 256×256 м; правится кистями.", "земля рельеф горы холмы terrain"},
-    {"grass", "Grass3D", "Трава", "Свет и мир", "Поле травы 12×12 м, качается на ветру.", "трава луг поле grass"},
-    {"tree", "Tree3D", "Дерево", "Свет и мир", "Процедурное дерево: лиственное, ель или берёза.", "дерево ель берёза tree"},
-    {"forest", "Tree3D", "Лес", "Свет и мир", "60 деревьев в круге 25 м.", "лес роща деревья forest"},
-    // движение и логика
-    {"rotator", "Rotator3D", "Вращение", "Движение и логика", "Выделенный объект крутится сам: вентилятор, монета, колесо.", "вращение крутить rotate spin"},
-    {"oscillator", "Oscillator3D", "Качание", "Движение и логика", "Выделенный объект ездит туда-обратно: лифт, платформа, маятник, парение.", "качание туда обратно лифт tween oscillate"},
-    {"door", "Oscillator3D", "Открывание (дверь)", "Движение и логика", "Поворот на 90° по команде: подключите сигнал (кнопка, зона, клавиша) к методу toggle().", "дверь ворота открыть door"},
-    {"path", "Path3D", "Путь", "Движение и логика", "Кривая из 4 меток и «Движение по пути»: положите внутрь него то, что должно ехать.", "путь маршрут патруль рельсы path"},
-    {"path_follow", "PathFollow3D", "Движение по пути", "Движение и логика", "Едет по выделенному пути (Path3D) и везёт своих детей.", "путь едет pathfollow"},
-    {"follow", "Follow3D", "Следование (камера)", "Движение и логика", "Выделенный объект плавно следует за целью (по умолчанию — группа «игрок»).", "следовать камера за игроком follow"},
-    {"chase", "Follow3D", "Преследование", "Движение и логика", "Выделенный объект идёт к цели с постоянной скоростью (персонаж — с гравитацией).", "преследовать враг погоня chase"},
-    {"look_at", "LookAt3D", "Поворот к цели", "Движение и логика", "Выделенный объект всё время смотрит на цель: турель, камера наблюдения.", "смотреть турель повернуть lookat"},
-    {"spring_arm", "SpringArm3D", "Камера от 3-го лица", "Движение и логика", "Штанга с камерой: положите в персонажа, камера держится сзади и не проходит сквозь стены.", "камера третье лицо штанга springarm"},
-    {"remote", "RemoteTransform3D", "Копировать положение", "Движение и логика", "Цель всё время там же, где этот объект: оружие в руке, камера на объекте.", "привязать копировать remotetransform"},
-    {"lifetime", "Lifetime", "Время жизни", "Движение и логика", "Удаляет выделенный объект через N секунд: пули, следы, эффекты.", "удалить исчезнуть время жизни lifetime"},
-    {"spawner", "Spawner3D", "Спавнер", "Движение и логика", "Создаёт копии своего первого ребёнка или сцены каждые N секунд: враги, монеты, пули.", "спавн появление создавать spawner"},
-    {"array", "Array3D", "Повтор (массив)", "Движение и логика", "Дети повторяются рядами: заборы, колонны, окна, ступени. Положите внутрь образец.", "массив ряд повтор забор array"},
-    {"scatter", "Scatter3D", "Разброс", "Движение и логика", "Дети раскидываются случайно: камни, кусты, обломки. Положите внутрь образцы.", "разброс случайно камни кусты scatter"},
-    {"notifier", "VisibleOnScreenNotifier3D", "Датчик видимости", "Движение и логика", "Сигналы, когда область попадает в кадр и уходит из него.", "видимость экран notifier"},
-    {"action", "ActionListener", "Реакция на клавишу", "Движение и логика", "Сигналы pressed / released по действию ввода — подключайте без скрипта.", "клавиша кнопка ввод input action"},
-    {"timer", "Timer", "Таймер", "Движение и логика", "Сигнал timeout каждую секунду (время меняется).", "таймер время задержка timer"},
-    {"marker", "Marker3D", "Метка", "Движение и логика", "Метка в 3D: точки появления, цели, точки пути.", "точка спавн цель marker"},
-    // интерфейс
-    {"ui_root", "Control", "Слой интерфейса", "Интерфейс", "Пустой элемент во весь экран — корень меню или HUD.", "интерфейс hud меню control"},
-    {"ui_label", "Label", "Надпись", "Интерфейс", "Текст поверх игры: счёт, подсказки, здоровье.", "текст надпись label"},
-    {"ui_button", "Button", "Кнопка", "Интерфейс", "Кнопка с сигналом pressed.", "кнопка button"},
-    {"ui_panel", "Panel", "Панель", "Интерфейс", "Подложка со скруглёнными углами: окна, меню.", "панель окно фон panel"},
-    {"ui_color", "ColorRect", "Цветная плашка", "Интерфейс", "Прямоугольник цвета: фон, затемнение.", "фон цвет colorrect"},
-    {"ui_image", "TextureRect", "Картинка", "Интерфейс", "Картинка: иконки, логотип, прицел.", "картинка иконка texturerect image"},
-    {"ui_progress", "ProgressBar", "Полоса прогресса", "Интерфейс", "Здоровье, загрузка, опыт.", "здоровье полоса progressbar"},
-    {"ui_radial", "RadialProgress", "Круговой индикатор", "Интерфейс", "Перезарядка, таймер, загрузка — по кругу.", "круг перезарядка radial"},
-    {"ui_check", "CheckBox", "Флажок", "Интерфейс", "Включить / выключить: сигнал toggled.", "флажок галочка checkbox"},
-    {"ui_switch", "CheckBox", "Переключатель", "Интерфейс", "Переключатель-тумблер: сигнал toggled.", "переключатель тумблер switch toggle"},
-    {"ui_slider", "Slider", "Ползунок", "Интерфейс", "Громкость, чувствительность: сигнал value_changed.", "ползунок громкость slider"},
-    {"ui_edit", "LineEdit", "Поле ввода", "Интерфейс", "Ввод текста: имя, чат, пароль.", "ввод текст поле lineedit input"},
-    {"ui_option", "OptionButton", "Выбор из списка", "Интерфейс", "Раскрывающийся список: качество, сложность.", "список выбор dropdown optionbutton"},
-    {"ui_tbutton", "TextureButton", "Кнопка-картинка", "Интерфейс", "Кнопка из своих картинок.", "кнопка картинка texturebutton"},
-    {"ui_ninepatch", "NinePatchRect", "Растягиваемая рамка", "Интерфейс", "Рамка из картинки: углы не искажаются.", "рамка окно ninepatch"},
-    {"ui_sep", "Separator", "Разделитель", "Интерфейс", "Тонкая линия между частями меню.", "линия разделитель separator"},
-    {"ui_vbox", "VBoxContainer", "Столбец", "Интерфейс", "Дети встают друг под другом: меню, списки.", "столбец вертикально vbox"},
-    {"ui_hbox", "HBoxContainer", "Строка", "Интерфейс", "Дети встают в ряд: панели кнопок.", "строка горизонтально hbox"},
-    {"ui_grid", "GridContainer", "Сетка", "Интерфейс", "Дети по клеткам: инвентарь, выбор уровня.", "сетка инвентарь grid"},
-    {"ui_center", "CenterContainer", "По центру", "Интерфейс", "Дети стоят в середине.", "центр center"},
-    {"ui_margin", "MarginContainer", "Отступы", "Интерфейс", "Дети занимают всё место с отступами от краёв.", "отступы поля margin"},
+    {"static_body", "StaticBody3D", "Статичное тело", "Физика", "StaticBody3D: куб + BoxShape3D.", "статичное неподвижное staticbody"},
+    {"rigid_body", "RigidBody3D", "Твёрдое тело", "Физика", "RigidBody3D: куб + BoxShape3D. 6 степеней свободы.", "физика rigidbody simulate"},
+    {"rigid_sphere", "RigidBody3D", "Твёрдое тело (сфера)", "Физика", "RigidBody3D: сфера + SphereShape3D.", "физика шар rigidbody sphere"},
+    {"character", "CharacterBody3D", "Персонаж", "Физика", "CharacterBody3D: капсула 1,8 м. Движение — move_and_slide().", "игрок characterbody pawn"},
+    {"animatable", "AnimatableBody3D", "Кинематическое тело", "Физика", "AnimatableBody3D: переносит стоящих на нём.", "лифт платформа animatablebody kinematic"},
+    {"shape_box", "CollisionShape3D", "BoxShape3D", "Физика", "Форма столкновений: коробка.", "коллайдер форма collisionshape box"},
+    {"shape_sphere", "CollisionShape3D", "SphereShape3D", "Физика", "Форма столкновений: сфера.", "коллайдер форма collisionshape sphere"},
+    {"shape_capsule", "CollisionShape3D", "CapsuleShape3D", "Физика", "Форма столкновений: капсула.", "коллайдер форма collisionshape capsule"},
+    {"shape_cylinder", "CollisionShape3D", "CylinderShape3D", "Физика", "Форма столкновений: цилиндр.", "коллайдер форма collisionshape cylinder"},
+    {"shape_mesh", "CollisionShape3D", "ConcavePolygonShape3D", "Физика", "Форма по треугольникам сетки (только статика).", "коллайдер сетка concave trimesh"},
+    {"ray", "RayCast3D", "Луч", "Физика", "RayCast3D.", "рейкаст raycast ray trace"},
+    {"force", "ConstantForce3D", "Постоянная сила", "Физика", "ConstantForce3D: сила к родительскому телу.", "сила тяга force thruster"},
+    // свет
+    {"sun", "DirectionalLight3D", "Направленный свет", "Свет", "DirectionalLight3D.", "солнце directional sun light"},
+    {"omni", "OmniLight3D", "Точечный свет", "Свет", "OmniLight3D, радиус 6 м, тени.", "лампа point omni light"},
+    {"spot", "SpotLight3D", "Прожектор", "Свет", "SpotLight3D, тени.", "фонарь spot light"},
+    {"rect", "RectLight3D", "Прямоугольный свет", "Свет", "RectLight3D 1,2×0,6 м.", "панель окно area rect light"},
+    {"flicker", "LightFlicker3D", "Мерцание", "Свет", "LightFlicker3D: модулирует родительский свет.", "мерцание flicker"},
+    // окружение
+    {"env", "WorldEnvironment", "Окружение", "Окружение", "WorldEnvironment: небо, туман, облака, постобработка, GI.", "небо туман облака атмосфера environment sky fog post process"},
+    {"terrain", "Terrain3D", "Ландшафт", "Окружение", "Terrain3D 256×256 м, кисти рельефа и слоёв.", "рельеф горы landscape terrain"},
     // эффекты
-    {"particles", "GPUParticles3D", "Частицы", "Эффекты", "Частицы на видеокарте: сотни тысяч без нагрузки на процессор.", "эффект particles gpu частицы"},
-    {"fx_fire", "GPUParticles3D", "Огонь", "Эффекты", "Настройки частиц: пламя костра или факела.", "пламя костёр факел огонь fire flame"},
-    {"fx_smoke", "GPUParticles3D", "Дым", "Эффекты", "Настройки частиц: клубы дыма.", "дым пар туман smoke steam"},
-    {"fx_sparks", "GPUParticles3D", "Искры", "Эффекты", "Настройки частиц: искры отскакивают от пола.", "искры сварка sparks"},
-    {"fx_explosion", "GPUParticles3D", "Взрыв", "Эффекты", "Однократная вспышка огня. Повтор — restart() из скрипта.", "взрыв бах граната explosion blast"},
-    {"fx_magic", "GPUParticles3D", "Магия", "Эффекты", "Кольцо светящихся частиц: портал, лечение.", "магия портал аура magic aura"},
-    {"fx_snow", "GPUParticles3D", "Снег", "Эффекты", "Снегопад на площади 30×30 м.", "снег погода зима snow weather"},
-    {"fx_rain", "GPUParticles3D", "Дождь", "Эффекты", "Ливень на площади 30×30 м.", "дождь ливень погода rain weather"},
-    {"fx_dust", "GPUParticles3D", "Пыль в воздухе", "Эффекты", "Пылинки медленно плавают в свете: подвалы, старые дома.", "пыль пылинки dust"},
-    {"particles_cpu", "CPUParticles3D", "Частицы (процессор)", "Эффекты", "Частицы на процессоре: для небольших количеств.", "cpu particles процессор"},
-    // прочее
-    {"camera", "Camera3D", "Камера из текущего вида", "Прочее", "Камера смотрит так же, как сейчас вьюпорт, и становится камерой игры.", "вид обзор camera"},
-    {"empty", "Node3D", "Пустой объект", "Прочее", "Пустой Node3D — папка-группа для других объектов.", "группа папка контейнер node3d empty"},
-    {"node", "Node", "Узел для скрипта", "Прочее", "Узел без положения: менеджер игры, счёт, логика уровня.", "скрипт логика менеджер node"},
-    {"audio", "AudioStreamPlayer3D", "Звук 3D", "Прочее", "Источник звука в пространстве: тише с расстоянием.", "звук шум audio sound"},
-    {"music", "AudioStreamPlayer", "Музыка", "Прочее", "Звук без положения, по кругу: фоновая музыка.", "музыка фон music"},
-    {"humanoid", "Humanoid3D", "Человек", "Прочее", "Манекен со скелетом: стоит, идёт, бежит по скорости движения.", "человек нпс манекен humanoid"},
+    {"particles", "GPUParticles3D", "Частицы (GPU)", "Эффекты", "GPUParticles3D.", "particles gpu niagara частицы"},
+    {"particles_cpu", "CPUParticles3D", "Частицы (CPU)", "Эффекты", "CPUParticles3D.", "cpu particles"},
+    // звук
+    {"audio", "AudioStreamPlayer3D", "Звук 3D", "Звук", "AudioStreamPlayer3D.", "звук audio sound"},
+    {"music", "AudioStreamPlayer", "Звук 2D", "Звук", "AudioStreamPlayer, по кругу.", "музыка music ambient"},
+    // логика (компоненты поведения)
+    {"rotator", "Rotator3D", "Вращение", "Логика", "Rotator3D: вращает родителя.", "вращение rotate spin rotating movement"},
+    {"oscillator", "Oscillator3D", "Колебание", "Логика", "Oscillator3D: смещение/поворот туда-обратно.", "качание tween oscillate"},
+    {"path", "Path3D", "Сплайн-путь", "Логика", "Path3D + PathFollow3D.", "путь маршрут spline path"},
+    {"path_follow", "PathFollow3D", "Движение по пути", "Логика", "PathFollow3D.", "путь pathfollow"},
+    {"follow", "Follow3D", "Следование", "Логика", "Follow3D.", "следовать follow"},
+    {"look_at", "LookAt3D", "Поворот к цели", "Логика", "LookAt3D.", "смотреть турель lookat"},
+    {"spring_arm", "SpringArm3D", "Пружинная штанга", "Логика", "SpringArm3D + Camera3D.", "камера штанга springarm"},
+    {"remote", "RemoteTransform3D", "Удалённая трансформация", "Логика", "RemoteTransform3D.", "привязать remotetransform attach"},
+    {"lifetime", "Lifetime", "Время жизни", "Логика", "Lifetime: удаляет родителя через N с.", "удалить lifetime lifespan"},
+    {"spawner", "Spawner3D", "Спавнер", "Логика", "Spawner3D.", "спавн spawner"},
+    {"array", "Array3D", "Массив", "Логика", "Array3D: повтор детей рядами.", "массив ряд array"},
+    {"scatter", "Scatter3D", "Разброс", "Логика", "Scatter3D: случайная расстановка детей.", "разброс scatter foliage"},
+    {"notifier", "VisibleOnScreenNotifier3D", "Датчик видимости", "Логика", "VisibleOnScreenNotifier3D.", "видимость notifier"},
+    {"action", "ActionListener", "Обработчик ввода", "Логика", "ActionListener: сигналы по действию ввода.", "клавиша input action"},
+    {"timer", "Timer", "Таймер", "Логика", "Timer, автозапуск.", "таймер timer"},
+    // интерфейс
+    {"ui_root", "Control", "Слой UI", "Интерфейс", "Control на весь экран.", "интерфейс hud umg control canvas"},
+    {"ui_label", "Label", "Текст", "Интерфейс", "Label.", "текст надпись label text"},
+    {"ui_button", "Button", "Кнопка", "Интерфейс", "Button.", "кнопка button"},
+    {"ui_panel", "Panel", "Панель", "Интерфейс", "Panel.", "панель border panel"},
+    {"ui_color", "ColorRect", "Цветной прямоугольник", "Интерфейс", "ColorRect.", "фон colorrect"},
+    {"ui_image", "TextureRect", "Изображение", "Интерфейс", "TextureRect.", "картинка image texturerect"},
+    {"ui_progress", "ProgressBar", "Полоса прогресса", "Интерфейс", "ProgressBar.", "progressbar"},
+    {"ui_radial", "RadialProgress", "Круговой прогресс", "Интерфейс", "RadialProgress.", "radial"},
+    {"ui_check", "CheckBox", "Флажок", "Интерфейс", "CheckBox.", "checkbox"},
+    {"ui_switch", "CheckBox", "Переключатель", "Интерфейс", "CheckBox, стиль «тумблер».", "switch toggle"},
+    {"ui_slider", "Slider", "Ползунок", "Интерфейс", "Slider.", "slider"},
+    {"ui_edit", "LineEdit", "Поле ввода", "Интерфейс", "LineEdit.", "lineedit input text box"},
+    {"ui_option", "OptionButton", "Выпадающий список", "Интерфейс", "OptionButton.", "dropdown combo optionbutton"},
+    {"ui_tbutton", "TextureButton", "Кнопка-изображение", "Интерфейс", "TextureButton.", "texturebutton"},
+    {"ui_ninepatch", "NinePatchRect", "9-slice", "Интерфейс", "NinePatchRect.", "ninepatch 9slice"},
+    {"ui_sep", "Separator", "Разделитель", "Интерфейс", "Separator.", "separator"},
+    {"ui_vbox", "VBoxContainer", "Вертикальный бокс", "Интерфейс", "VBoxContainer.", "vertical box vbox"},
+    {"ui_hbox", "HBoxContainer", "Горизонтальный бокс", "Интерфейс", "HBoxContainer.", "horizontal box hbox"},
+    {"ui_grid", "GridContainer", "Сетка", "Интерфейс", "GridContainer.", "grid uniform"},
+    {"ui_center", "CenterContainer", "По центру", "Интерфейс", "CenterContainer.", "center"},
+    {"ui_margin", "MarginContainer", "Отступы", "Интерфейс", "MarginContainer.", "margin padding"},
   };
   return v;
 }
@@ -345,17 +274,17 @@ static bool attachesToSelection(const std::string& id, const Node* sel) {
   if (id == "force") return sel->is("RigidBody3D") || sel->is("CharacterBody3D");
   if (id == "flicker") return sel->is("Light3D") || sel->is("MeshInstance3D");
   if (id == "path_follow") return sel->type == "Path3D";
-  static const char* k[] = {"rotator", "oscillator", "door", "follow", "chase", "look_at", "lifetime", "spring_arm", "notifier", "remote"};
+  static const char* k[] = {"rotator", "oscillator", "follow", "look_at", "lifetime", "spring_arm", "notifier", "remote"};
   for (const char* x : k) if (id == x) return sel->spatial();
   return false;
 }
 static const char* behaviorHint(const std::string& id) {
-  if (id.rfind("shape_", 0) == 0) return "Форма работает внутри физического тела: перетащите её в тело в «Структуре»";
-  if (id == "force") return "Сила толкает родителя: перетащите её в твёрдое тело или персонажа";
-  if (id == "flicker") return "Мерцает родитель: перетащите в свет (лампочку, прожектор)";
-  if (id == "path_follow") return "Движение по пути работает внутри «Пути» (Path3D)";
-  static const char* k[] = {"rotator", "oscillator", "door", "follow", "chase", "look_at", "lifetime", "notifier"};
-  for (const char* x : k) if (id == x) return "Поведение действует на родителя: положите внутрь объекта (или выделите объект и создайте снова)";
+  if (id.rfind("shape_", 0) == 0) return "Предупреждение: CollisionShape3D действует только внутри физического тела";
+  if (id == "force") return "Предупреждение: ConstantForce3D действует на родительское тело";
+  if (id == "flicker") return "Предупреждение: LightFlicker3D действует на родительский свет";
+  if (id == "path_follow") return "Предупреждение: PathFollow3D действует внутри Path3D";
+  static const char* k[] = {"rotator", "oscillator", "follow", "look_at", "lifetime", "notifier"};
+  for (const char* x : k) if (id == x) return "Предупреждение: компонент действует на родителя";
   return nullptr;
 }
 
@@ -367,11 +296,11 @@ Node* quickCreate(const std::string& id, const vec3* at, bool surface) {
     if (raw->type != "Control" && !(raw->parent && (raw->parent->type == "VBoxContainer" || raw->parent->type == "HBoxContainer" || raw->parent->type == "GridContainer"))) {
       int k = 0; if (raw->parent) for (auto& c : raw->parent->children) if (c.get() != raw && c->is("Control")) k++;
       raw->set("position", Var::Vec2(40.f + (k / 10) * 300.f, 40.f + (k % 10) * 60.f)); }   // столбиком, не друг на друге
-    select(raw); S.ws = 0; changed(("Создан элемент «" + raw->name + "»").c_str()); showToast("Создано: " + raw->name + " (рабочая область 2D)"); return raw;
+    select(raw); S.ws = 0; changed(("Создан элемент «" + raw->name + "»").c_str()); return raw;
   }
   if (attachesToSelection(id, sel)) {   // поведение или форма — в выделенный объект
     Node* raw = sel->add(std::move(n)); sel->editorExpanded = true; select(raw);
-    changed(("Добавлено «" + raw->name + "» в «" + sel->name + "»").c_str()); showToast("«" + raw->name + "» добавлено в «" + sel->name + "»"); return raw;
+    changed(("Добавлено «" + raw->name + "» в «" + sel->name + "»").c_str()); return raw;
   }
   Node* root = ensureRoot3D();
   Node* raw = root->add(std::move(n)); root->editorExpanded = true;
@@ -391,138 +320,25 @@ Node* quickCreate(const std::string& id, const vec3* at, bool surface) {
   }
   select(raw);
   changed(("Создан объект «" + raw->name + "»").c_str());
-  const char* hint = behaviorHint(id);
-  showToast(hint ? std::string(hint) : "Создано: " + raw->name);
+  if (const char* w = behaviorHint(id)) logf("%s", w);   // компонент без подходящего родителя — предупреждение в журнал, как в UE
   return raw;
 }
 
 void starterScene(int kind) {
+  // шаблоны уровня, как «Новый уровень» в UE5: пустой, базовый (небо, свет, пол, камера) и слой интерфейса
   SceneTab* t = tab(); if (!t) { newScene(); t = tab(); }
   if (t->root) { newScene(); t = tab(); }
-  if (kind == 3) {   // интерфейс
-    auto r = makeNode("Control", "Интерфейс"); r->set("anchor", Var::Int(9));
-    auto l = makeNode("Label", "Заголовок"); l->set("anchor", Var::Int(1)); l->set("position", Var::Vec2(0, 40)); l->set("size", Var::Vec2(600, 60)); l->set("font_size", Var::Int(44));
-    l->set("horizontal_alignment", Var::Int(1)); l->set("text", Var::Str("Моя игра")); r->add(std::move(l));
-    auto b = makeNode("Button", "Играть"); b->set("anchor", Var::Int(4)); b->set("position", Var::Vec2(0, 0)); b->set("size", Var::Vec2(220, 56)); b->set("text", Var::Str("Играть"));
-    r->add(std::move(b));
-    t->root = std::move(r); select(t->root.get()); changed("Стартовая сцена: интерфейс"); S.ws = 0; return;
+  if (kind == 3) {
+    auto r = makeNode("Control", "UI"); r->set("anchor", Var::Int(9));
+    t->root = std::move(r); select(t->root.get()); changed("Новый слой UI"); S.ws = 0; return;
   }
-  if (kind == 4) {   // витрина графики: низкое солнце сквозь колоннаду, лучи в дымке, металлы, отражения, лампы с тенями
-    auto r = makeNode("Node3D", "Витрина"); t->root = std::move(r); Node* root = t->root.get(); root->editorExpanded = true;
-    auto e = makeNode("WorldEnvironment", "Окружение"); e->set("sky_type", Var::Int(1)); e->set("turbidity", Var::Float(1.6f)); e->set("tonemap_mode", Var::Int(4));
-    e->set("volumetric_fog_enabled", Var::Bool(true)); e->set("volumetric_fog_density", Var::Float(.01f)); e->set("volumetric_fog_length", Var::Float(40));
-    e->set("ssr_enabled", Var::Bool(true)); e->set("glow_intensity", Var::Float(1.1f)); e->set("ssil_enabled", Var::Bool(true));
-    e->set("clouds_enabled", Var::Bool(true)); e->set("clouds_coverage", Var::Float(.5f)); e->set("clouds_shadows", Var::Bool(false));   // низкое солнце: тени облаков закрыли бы лучи
-    e->set("film_grain", Var::Float(.15f)); e->set("chromatic_aberration", Var::Float(.2f)); e->set("vignette", Var::Float(.4f));
-    root->add(std::move(e));
-    auto sun = makeNode("DirectionalLight3D", "Солнце"); sun->set("rotation", Var::Vec3({-13 * PI / 180, 212 * PI / 180, 0})); sun->set("light_color", Var::Color({1, .86f, .68f, 1}));
-    sun->set("light_energy", Var::Float(1.3f)); root->add(std::move(sun));
-    { auto f = mesh("Пол", 1, {.32f, .31f, .3f, 1}, .35f); f->set("size", Var::Vec3({80, .2f, 80})); f->set("position", Var::Vec3({0, -.1f, 0})); root->add(std::move(f)); }
-    // колоннада
-    auto cols = makeNode("Node3D", "Колоннада"); cols->editorExpanded = false;
-    for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 7; i++) {
-      auto c = mesh("Колонна", 4, {.74f, .7f, .64f, 1}, .55f); c->set("height", Var::Float(5)); c->set("top_radius", Var::Float(.32f)); c->set("bottom_radius", Var::Float(.38f));
-      c->set("position", Var::Vec3({side * 3.2f, 2.5f, 3.f - i * 2.4f})); cols->add(std::move(c)); }
-    for (int i = 0; i < 4; i++) { auto b = mesh("Балка", 1, {.8f, .76f, .7f, 1}, .6f); b->set("size", Var::Vec3({7.4f, .45f, .6f})); b->set("position", Var::Vec3({0, 5.2f, 3.f - i * 4.8f})); cols->add(std::move(b)); }
-    root->add(std::move(cols));
-    // материалы на постаментах
-    struct Ball { const char* nm; vec4 col; float rough, metal; vec4 em; float emE; };
-    const Ball balls[5] = {{"Золото", {1, .78f, .34f, 1}, .22f, 1, {0, 0, 0, 1}, 0}, {"Хром", {.95f, .95f, .97f, 1}, .04f, 1, {0, 0, 0, 1}, 0},
-      {"Пластик", {.85f, .12f, .1f, 1}, .35f, 0, {0, 0, 0, 1}, 0}, {"Свечение", {.2f, .9f, 1, 1}, .5f, 0, {.2f, .9f, 1, 1}, 6}, {"Медь", {.95f, .55f, .4f, 1}, .45f, 1, {0, 0, 0, 1}, 0}};
-    for (int i = 0; i < 5; i++) {
-      float x = -2.4f + i * 1.2f, z = -2.f - (i % 2) * .6f;
-      auto ped = mesh("Постамент", 1, {.2f, .2f, .22f, 1}, .3f); ped->set("size", Var::Vec3({.7f, .8f, .7f})); ped->set("position", Var::Vec3({x, .4f, z}));
-      auto bl = mesh(balls[i].nm, 2, balls[i].col, balls[i].rough); bl->set("radius", Var::Float(.32f)); bl->set("height", Var::Float(.64f)); bl->set("metallic", Var::Float(balls[i].metal));
-      bl->set("position", Var::Vec3({x, 1.12f, z})); if (balls[i].emE > 0) { bl->set("emission", Var::Color(balls[i].em)); bl->set("emission_energy", Var::Float(balls[i].emE)); }
-      root->add(std::move(ped)); root->add(std::move(bl)); }
-    { auto tor = mesh("Тор", 7, {.9f, .9f, .92f, 1}, .12f); tor->set("metallic", Var::Float(1)); tor->set("inner_radius", Var::Float(.55f)); tor->set("outer_radius", Var::Float(.85f));
-      tor->set("position", Var::Vec3({0, .85f, -6.5f})); tor->set("rotation", Var::Vec3({PI / 2, 0, 0})); root->add(std::move(tor)); }
-    // бассейн с водой (преломление, глубина, рябь) и стеклянные панели в колоннаде
-    { auto pool = makeNode("Node3D", "Бассейн"); pool->editorExpanded = false;
-      auto rim = [&](vec3 pos, vec3 size) { auto b = mesh("Бортик", 1, {.7f, .68f, .64f, 1}, .5f); b->set("size", Var::Vec3(size)); b->set("position", Var::Vec3(pos)); pool->add(std::move(b)); };
-      rim({0, .2f, 2.2f}, {5.f, .4f, .25f}); rim({0, .2f, 5.4f}, {5.f, .4f, .25f}); rim({-2.4f, .2f, 3.8f}, {.25f, .4f, 3.f}); rim({2.4f, .2f, 3.8f}, {.25f, .4f, 3.f});
-      { auto b = mesh("Дно", 1, {.16f, .34f, .36f, 1}, .6f); b->set("size", Var::Vec3({4.6f, .02f, 3.f})); b->set("position", Var::Vec3({0, .01f, 3.8f})); pool->add(std::move(b)); }
-      auto w = build("water"); w->set("plane_size", Var::Vec2(4.6f, 3.f)); w->set("position", Var::Vec3({0, .32f, 3.8f})); pool->add(std::move(w));
-      root->add(std::move(pool)); }
-    for (int i = 0; i < 2; i++) { auto g = build("glass"); g->set("size", Var::Vec3({.04f, 3.2f, 2.f})); g->set("position", Var::Vec3({3.2f, 1.8f, 1.8f - i * 2.4f})); root->add(std::move(g)); }
-    { auto g = mesh("Стеклянный шар", 2, {.9f, .97f, 1, .08f}, .02f); g->set("radius", Var::Float(.45f)); g->set("height", Var::Float(.9f)); g->set("transparency", Var::Int(2));
-      g->set("refraction", Var::Float(.8f)); g->set("position", Var::Vec3({-1.6f, .45f, .6f})); root->add(std::move(g)); }
-    // лампы с тенями
-    const vec4 lc[2] = {{1, .62f, .32f, 1}, {.45f, .7f, 1, 1}};
-    for (int i = 0; i < 2; i++) { auto l = makeNode("OmniLight3D", i ? "Лампа холодная" : "Лампа тёплая"); l->set("position", Var::Vec3({i ? 1.9f : -1.9f, 2.2f, -1.2f}));
-      l->set("light_color", Var::Color(lc[i])); l->set("light_energy", Var::Float(3)); l->set("omni_range", Var::Float(6)); l->set("shadow_enabled", Var::Bool(true)); root->add(std::move(l)); }
-    auto c = makeNode("Camera3D", "Камера"); c->set("current", Var::Bool(true)); c->set("position", Var::Vec3({0, 1.9f, 7.5f})); c->set("rotation", Var::Vec3({-.09f, 0, 0})); c->set("fov", Var::Float(62));
-    root->add(std::move(c));
-    t->cam = Cam(); t->cam.pivot = vec3(0, 1.4f, -2); t->cam.dist = 9.5f; t->cam.yaw = .0f; t->cam.pitch = -.12f; t->camInit = true; select(root);
-    changed("Стартовая сцена: витрина графики"); showToast("Витрина графики: лучи солнца, тени ламп, металлы и отражения"); return;
-  }
-  if (kind == 5) {   // витрина природы: скалы из кластеров (миллионы треугольников), трава и лес на ветру, люди; объёмный GI, виртуальные тени
-    auto r = makeNode("Node3D", "Природа"); t->root = std::move(r); Node* root = t->root.get(); root->editorExpanded = true;
-    auto e = makeNode("WorldEnvironment", "Окружение"); e->set("sky_type", Var::Int(1)); e->set("turbidity", Var::Float(2.2f)); e->set("tonemap_mode", Var::Int(4));
-    e->set("ssil_enabled", Var::Bool(true)); e->set("gi_method", Var::Int(1)); e->set("gi_distance", Var::Float(60));
-    e->set("clouds_enabled", Var::Bool(true)); e->set("clouds_coverage", Var::Float(.42f));
-    e->set("volumetric_fog_enabled", Var::Bool(true)); e->set("volumetric_fog_density", Var::Float(.004f)); e->set("volumetric_fog_length", Var::Float(80));
-    e->set("contact_shadows", Var::Bool(true)); e->set("wind_strength", Var::Float(1.2f)); e->set("wind_speed", Var::Float(1));
-    root->add(std::move(e));
-    auto sun = makeNode("DirectionalLight3D", "Солнце"); sun->set("rotation", Var::Vec3({-30 * PI / 180, 145 * PI / 180, 0})); sun->set("light_color", Var::Color({1, .9f, .76f, 1}));
-    sun->set("light_energy", Var::Float(1.4f)); sun->set("directional_shadow_max_distance", Var::Float(160)); root->add(std::move(sun));
-    { auto g = mesh("Земля", 1, {.25f, .29f, .18f, 1}, .95f); g->set("size", Var::Vec3({240, .2f, 240})); g->set("position", Var::Vec3({0, -.1f, 0})); root->add(std::move(g)); }
-    { auto g = makeNode("Grass3D", "Луг"); g->set("size", Var::Vec2(40, 34)); g->set("position", Var::Vec3({0, 0, -6})); g->set("flowers", Var::Float(.03f)); root->add(std::move(g)); }
-    // скалы: три варианта сетки (одинаковые параметры — одна сетка в памяти), разнообразие — поворотом и масштабом
-    auto rocks = makeNode("Node3D", "Скалы"); rocks->editorExpanded = false; uint32_t rs = 12345u;
-    auto rnd01 = [&]() { rs = rs * 1664525u + 1013904223u; return (rs >> 8) * (1.f / 16777216.f); };
-    for (int i = 0; i < 26; i++) {
-      float a = rnd01() * 2 * PI, d = 7 + rnd01() * 22, sc = .45f + rnd01() * rnd01() * 1.6f;
-      vec3 p{std::cos(a) * d, 0, -6 + std::sin(a) * d * .8f}; if (p.z > 3 && std::fabs(p.x) < 6) p.x += p.x < 0 ? -6 : 6;   // не перед камерой
-      auto m = mesh("Камень", 10, {.5f, .48f, .44f, 1}, .9f); m->set("size", Var::Vec3({2.6f, 1.7f, 2.2f})); m->set("rock_seed", Var::Int(11 + (i % 3) * 12));
-      m->set("vertex_color_use_as_albedo", Var::Bool(true)); m->set("uv1_triplanar", Var::Bool(true));
-      m->set("position", Var::Vec3({p.x, -.35f * sc, p.z})); m->set("rotation", Var::Vec3({(rnd01() - .5f) * .3f, rnd01() * 2 * PI, (rnd01() - .5f) * .3f})); m->set("scale", Var::Vec3({sc, sc, sc}));
-      rocks->add(std::move(m)); }
-    { auto m = mesh("Утёс", 10, {.55f, .52f, .47f, 1}, .9f); m->set("size", Var::Vec3({26, 13, 16})); m->set("rock_detail", Var::Int(8)); m->set("rock_seed", Var::Int(7));
-      m->set("rock_roughness", Var::Float(1.25f)); m->set("vertex_color_use_as_albedo", Var::Bool(true)); m->set("uv1_triplanar", Var::Bool(true));
-      m->set("position", Var::Vec3({-6, 2.5f, -38})); m->set("rotation", Var::Vec3({0, .4f, 0})); rocks->add(std::move(m)); }
-    root->add(std::move(rocks));
-    // лес позади и отдельные деревья ближе
-    { auto f = makeNode("Tree3D", "Лес"); f->set("count", Var::Int(90)); f->set("area_radius", Var::Float(32)); f->set("position", Var::Vec3({30, 0, -70})); root->add(std::move(f)); }
-    { auto f = makeNode("Tree3D", "Ельник"); f->set("tree_type", Var::Int(1)); f->set("count", Var::Int(50)); f->set("area_radius", Var::Float(30)); f->set("height", Var::Float(11)); f->set("position", Var::Vec3({-55, 0, -50})); root->add(std::move(f)); }
-    const struct { int type; float x, z, h; } tr[3] = {{2, -9, -4, 8}, {0, 10, -9, 7.5f}, {1, -15, -15, 10}};
-    for (auto& q : tr) { auto f = makeNode("Tree3D", q.type == 2 ? "Берёза" : q.type == 1 ? "Ель" : "Дерево"); f->set("tree_type", Var::Int(q.type)); f->set("height", Var::Float(q.h));
-      f->set("seed", Var::Int(3 + (int)std::fabs(q.x * 7 + q.z))); f->set("position", Var::Vec3({q.x, 0, q.z})); root->add(std::move(f)); }
-    // люди: машет рукой и танцует
-    { auto h = makeNode("Humanoid3D", "Человек"); h->set("animation", Var::Int(5)); h->set("position", Var::Vec3({-1.3f, 0, .6f})); h->set("rotation", Var::Vec3({0, .35f, 0})); root->add(std::move(h)); }
-    { auto h = makeNode("Humanoid3D", "Танцор"); h->set("animation", Var::Int(6)); h->set("shirt_color", Var::Color({.78f, .3f, .22f, 1})); h->set("position", Var::Vec3({1.4f, 0, -.2f}));
-      h->set("rotation", Var::Vec3({0, -.4f, 0})); root->add(std::move(h)); }
-    auto c = makeNode("Camera3D", "Камера"); c->set("current", Var::Bool(true)); c->set("position", Var::Vec3({0, 1.7f, 8.5f})); c->set("rotation", Var::Vec3({-.06f, 0, 0})); c->set("fov", Var::Float(62));
-    root->add(std::move(c));
-    t->cam = Cam(); t->cam.pivot = vec3(0, 1.2f, -3); t->cam.dist = 12.f; t->cam.yaw = .0f; t->cam.pitch = -.1f; t->camInit = true; select(root);
-    changed("Стартовая сцена: витрина природы");
-    showToast("Витрина природы: скалы из кластеров (вдали сами упрощаются), трава и лес на ветру, объёмный непрямой свет, виртуальные тени"); return;
-  }
-  if (kind == 1) {   // открытый мир: ландшафт, трава, лес, небо с облаками, солнце, камера
-    auto r = makeNode("Node3D", "Мир"); t->root = std::move(r); Node* root = t->root.get(); root->editorExpanded = true;
-    auto e = makeNode("WorldEnvironment", "Окружение"); e->set("clouds_enabled", Var::Bool(true)); e->set("volumetric_fog_enabled", Var::Bool(true));
-    e->set("volumetric_fog_density", Var::Float(.004f)); e->set("volumetric_fog_length", Var::Float(80)); root->add(std::move(e));
-    auto sun = build("sun"); sun->set("rotation", Var::Vec3({-35 * PI / 180, 140 * PI / 180, 0})); sun->set("directional_shadow_max_distance", Var::Float(200)); root->add(std::move(sun));
-    auto ter = makeNode("Terrain3D", "Ландшафт"); ter->set("position", Var::Vec3({0, -8, 0})); root->add(std::move(ter));
-    { auto g = makeNode("Grass3D", "Трава"); g->set("size", Var::Vec2(60, 60)); g->set("position", Var::Vec3({0, -8, 0})); root->add(std::move(g)); }
-    { auto f = makeNode("Tree3D", "Лес"); f->set("count", Var::Int(80)); f->set("area_radius", Var::Float(45)); f->set("position", Var::Vec3({20, -8, -40})); root->add(std::move(f)); }
-    auto c = makeNode("Camera3D", "Камера"); c->set("current", Var::Bool(true)); c->set("position", Var::Vec3({0, 24, 45})); c->set("rotation", Var::Vec3({-.32f, 0, 0})); root->add(std::move(c));
-    t->cam = Cam(); t->cam.pivot = vec3(0, 0, 0); t->cam.dist = 45.f; t->cam.yaw = .5f; t->cam.pitch = -.35f; t->camInit = true; select(root);
-    changed("Стартовая сцена: открытый мир"); showToast("Открытый мир: ландшафт правится кистями (выделите «Ландшафт»)"); return;
-  }
-  auto r = makeNode("Node3D", kind == 2 ? "Сцена" : "Мир"); t->root = std::move(r);
+  auto r = makeNode("Node3D", kind == 2 ? "Уровень" : "Уровень"); t->root = std::move(r);
   Node* root = t->root.get(); root->editorExpanded = true;
-  if (kind == 2) { select(root); changed("Стартовая сцена: пустая 3D"); return; }
-  { auto e = build("env");   // красивая картинка сразу: лучи солнца в лёгкой дымке, контактные тени, AgX
-    e->set("volumetric_fog_enabled", Var::Bool(true)); e->set("volumetric_fog_density", Var::Float(.005f)); e->set("volumetric_fog_length", Var::Float(48));
-    root->add(std::move(e)); }
-  root->add(build("sun")); root->add(build("floor"));
+  if (kind == 2) { select(root); changed("Новый пустой уровень"); return; }
+  root->add(build("env")); root->add(build("sun")); root->add(build("floor"));
   auto c = build("camera"); c->set("position", Var::Vec3({0, 3.5f, 8})); c->set("rotation", Var::Vec3({-.38f, 0, 0})); root->add(std::move(c));
-  auto cube = build("cube"); cube->set("position", Var::Vec3({0, .5f, 0})); root->add(std::move(cube));
-  // камера смотрит на середину сцены, а не на весь пол 30×30 (иначе всё мелко)
-  t->cam = Cam(); t->cam.pivot = vec3(0, .5f, 0); t->cam.dist = 8.f;
-  t->cam.yaw = .62f; t->cam.pitch = -.46f; t->camInit = true; select(root);
-  changed("Стартовая сцена: 3D-мир"); showToast("Готов 3D-мир");
+  t->cam = Cam(); t->cam.pivot = vec3(0, .5f, 0); t->cam.dist = 10.f; t->cam.yaw = .62f; t->cam.pitch = -.4f; t->camInit = true; select(root);
+  changed("Новый базовый уровень");
 }
 
 // ---------------- меню «+ Создать» и панель «Размещение» ----------------
@@ -582,12 +398,12 @@ bool quickCreateMenu(const vec3* at) {
 
   if (ImGui::IsWindowAppearing()) { q[0] = 0; cur = 0; ImGui::SetKeyboardFocusHere(); }
   ImGui::SetNextItemWidth(tableW);
-  bool enter = ImGui::InputTextWithHint("##qsearch", "Поиск: куб, свет, дверь, кнопка…", q, sizeof q, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+  bool enter = ImGui::InputTextWithHint("##qsearch", "Поиск классов", q, sizeof q, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
   bool typing = ImGui::IsItemActive();
   ImGui::Spacing();
   if (q[0]) {   // плоский список совпадений; ↑/↓ — выбор, Enter — создать
     std::vector<const QuickItem*> m; for (auto& it : items) if (partMatch(it, q)) m.push_back(&it);
-    if (m.empty()) { ImGui::TextDisabled("Ничего не найдено"); return false; }
+    if (m.empty()) { ImGui::TextDisabled("Нет совпадений"); return false; }
     if (typing && ImGui::IsKeyPressed(ImGuiKey_DownArrow)) cur++;
     if (typing && ImGui::IsKeyPressed(ImGuiKey_UpArrow)) cur--;
     cur = std::max(0, std::min(cur, (int)m.size() - 1));
@@ -609,94 +425,64 @@ bool quickCreateMenu(const vec3* at) {
       ImGui::TableSetColumnIndex(c);
       int g1 = c + 1 < ncol ? st[c + 1] : (int)groups.size();
       for (int gi = st[c]; gi < g1; gi++) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(ui::col::accent)); ImGui::SeparatorText(groups[gi]); ImGui::PopStyleColor();
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(ui::col::textDim)); ImGui::SeparatorText(groups[gi]); ImGui::PopStyleColor();
         for (auto& it : items) if (!strcmp(it.group, groups[gi]) && menuRow(it, false)) { quickCreate(it.id, at); r = true; }
       }
     }
     ImGui::EndTable();
   }
-  ImGui::TextDisabled("Наведите на часть — подсказка. Все части с картинками — панель «Размещение».");
   return r;
 }
 
-// название под плиткой: по словам, до двух строк, по центру
-static void tileText(ImDrawList* dl, ImVec2 p, float w, const char* t, ImU32 col) {
-  ImFont* f = ImGui::GetFont(); float fs = ImGui::GetFontSize(); const char* e = t + strlen(t);
-  for (int l = 0; l < 2 && t < e; l++) {
-    const char* br = l == 1 ? e : f->CalcWordWrapPositionA(fs / f->FontSize, t, e, w);
-    std::string line(t, br);
-    if (l == 1) {   // вторая строка не влезла — многоточие
-      while (!line.empty() && f->CalcTextSizeA(fs, FLT_MAX, 0, line.c_str()).x > w) {
-        size_t k = line.size() - 1; while (k > 0 && ((unsigned char)line[k] & 0xC0) == 0x80) k--; line.erase(k);
-        if (f->CalcTextSizeA(fs, FLT_MAX, 0, (line + "…").c_str()).x <= w) { line += "…"; break; } }
-    }
-    while (!line.empty() && line.back() == ' ') line.pop_back();
-    float lw = f->CalcTextSizeA(fs, FLT_MAX, 0, line.c_str()).x;
-    dl->AddText(f, fs, {p.x + (w - lw) * .5f, p.y + l * fs}, col, line.c_str());
-    t = br; while (t < e && (*t == ' ' || *t == '\n')) t++;
-  }
-}
-static bool chip(const char* label, bool active) {
-  float s = ui::scale();
-  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 10 * s); ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8 * s, 2 * s});
-  ImGui::PushStyleColor(ImGuiCol_Button, active ? ui::v4(IM_COL32(0, 102, 204, 255)) : ui::v4(IM_COL32(255, 255, 255, 14)));
-  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? ui::v4(IM_COL32(0, 122, 242, 255)) : ui::v4(IM_COL32(255, 255, 255, 34)));
-  bool r = ImGui::Button(label);
-  ImGui::PopStyleColor(2); ImGui::PopStyleVar(2); return r;
-}
-
+// «Размещение актёров» (как Place Actors в UE5): поиск сверху, категории столбцом слева, список классов справа.
+// Щелчок — создать перед камерой, перетаскивание во вьюпорт — поставить под курсор
 void partsPanel() {
-  float s = ui::scale(); ImGuiStyle& st = ImGui::GetStyle();
-  static char q[64] = ""; static int cat = 0;   // 0 — все группы
+  float s = ui::scale();
+  static char q[64] = ""; static int cat = 1;   // 0 — все; по умолчанию «Базовые»
   auto& items = quickItems(); auto groups = quickGroups();
   if (cat > (int)groups.size()) cat = 0;
-  // поиск и категории в одну строку (с переносом, если панель узкая)
-  ImGui::SetNextItemWidth(std::min(220 * s, ImGui::GetContentRegionAvail().x));
-  ImGui::InputTextWithHint("##psearch", "Поиск частей…", q, sizeof q);
-  float right = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
-  for (int i = 0; i <= (int)groups.size(); i++) {
-    const char* lb = i == 0 ? "Все" : groups[i - 1];
-    float w = ImGui::CalcTextSize(lb).x + 16 * s;
-    ImGui::SameLine(); if (ImGui::GetItemRectMax().x + st.ItemSpacing.x + w > right) ImGui::NewLine();
-    ImGui::PushID(i); if (chip(lb, cat == i)) cat = i; ImGui::PopID();
+  ImGui::SetNextItemWidth(-1);
+  ImGui::InputTextWithHint("##psearch", "Поиск классов", q, sizeof q);
+  float catW = std::min(118 * s, ImGui::GetContentRegionAvail().x * .42f);
+  ImGui::PushStyleColor(ImGuiCol_ChildBg, ui::v4(ui::col::dark2));
+  if (ImGui::BeginChild("##pcats", {catW, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_NoNav)) {
+    for (int i = 0; i <= (int)groups.size(); i++) {
+      const char* lb = i == 0 ? "Все" : groups[i - 1]; bool on = !q[0] && cat == i; ImGui::PushID(i);
+      ImVec2 p = ImGui::GetCursorScreenPos(); float h = ImGui::GetTextLineHeight() + 10 * s, w = ImGui::GetContentRegionAvail().x;
+      if (ImGui::InvisibleButton("##c", {w, h})) { cat = i; q[0] = 0; }
+      bool hv = ImGui::IsItemHovered(); ImDrawList* dl = ImGui::GetWindowDrawList();
+      if (on) { dl->AddRectFilled(p, {p.x + w, p.y + h}, IM_COL32(56, 56, 56, 255)); dl->AddRectFilled(p, {p.x + 2 * s, p.y + h}, ui::col::accent); }
+      else if (hv) dl->AddRectFilled(p, {p.x + w, p.y + h}, IM_COL32(255, 255, 255, 14));
+      dl->AddText({p.x + 10 * s, p.y + 5 * s}, on ? IM_COL32(240, 240, 240, 255) : ui::col::text, lb);
+      ImGui::PopID();
+    }
   }
-  ImGui::Separator();
-  if (!ImGui::BeginChild("##tiles", {0, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_NoNav)) { ImGui::EndChild(); return; }
-  const float tw = 86 * s, th = 80 * s, gap = 6 * s, is = 32 * s;
-  float avail = ImGui::GetContentRegionAvail().x;
-  int perRow = std::max(1, (int)((avail + gap) / (tw + gap)));
-  ImDrawList* dl = ImGui::GetWindowDrawList();
-  const char* hint = "Щелчок — создать перед камерой.\nПеретащите во вьюпорт — поставить в точку под курсором.";
-  int shown = 0;
+  ImGui::EndChild(); ImGui::PopStyleColor();
+  ImGui::SameLine(0, 0);
+  if (!ImGui::BeginChild("##plist", {0, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_NoNav)) { ImGui::EndChild(); return; }
+  ImDrawList* dl = ImGui::GetWindowDrawList(); int shown = 0;
   for (int g = 0; g < (int)groups.size(); g++) {
-    if (cat && cat != g + 1) continue;
-    std::vector<const QuickItem*> list; for (auto& it : items) if (!strcmp(it.group, groups[g]) && partMatch(it, q)) list.push_back(&it);
-    if (list.empty()) continue;
-    if (!q[0]) { ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(ui::col::accent)); ImGui::SeparatorText(groups[g]); ImGui::PopStyleColor(); }
-    for (size_t i = 0; i < list.size(); i++) {
-      const QuickItem& it = *list[i];
-      if (i % perRow) ImGui::SameLine(0, gap);
+    if (!q[0] && cat && cat != g + 1) continue;
+    for (auto& it : items) {
+      if (strcmp(it.group, groups[g]) || !partMatch(it, q)) continue;
       ImGui::PushID(it.id);
-      ImVec2 p = ImGui::GetCursorScreenPos();
-      bool click = ImGui::InvisibleButton("##tile", {tw, th});
-      bool hov = ImGui::IsItemHovered(), act = ImGui::IsItemActive();
-      dl->AddRectFilled(p, {p.x + tw, p.y + th}, act ? IM_COL32(0, 122, 242, 60) : hov ? IM_COL32(255, 255, 255, 30) : IM_COL32(255, 255, 255, 10), 6 * s);
-      if (hov) dl->AddRect(p, {p.x + tw, p.y + th}, IM_COL32(0, 122, 242, 140), 6 * s);
-      ui::Icon ic = ui::icon(it.icon, true);
-      ImVec2 i0{p.x + (tw - is) * .5f, p.y + 8 * s};
-      if (ic.ok) dl->AddImage(ic.tex, i0, {i0.x + is, i0.y + is}, ic.uv0, ic.uv1);
-      tileText(dl, {p.x + 4 * s, p.y + 8 * s + is + 5 * s}, tw - 8 * s, it.title, ImGui::GetColorU32(ImGuiCol_Text));
+      ImVec2 p = ImGui::GetCursorScreenPos(); float h = 30 * s, w = ImGui::GetContentRegionAvail().x;
+      bool click = ImGui::InvisibleButton("##row", {w, h}); bool hov = ImGui::IsItemHovered(), act = ImGui::IsItemActive();
+      dl->AddRectFilled(p, {p.x + w, p.y + h}, act ? IM_COL32(0, 112, 224, 120) : hov ? IM_COL32(255, 255, 255, 16) : IM_COL32(0, 0, 0, 0));
+      dl->AddRectFilled({p.x + 4 * s, p.y + 3 * s}, {p.x + 4 * s + h - 6 * s, p.y + h - 3 * s}, IM_COL32(20, 20, 20, 255), 2 * s);
+      ui::Icon ic = ui::icon(it.icon); float is = 16 * s, ix = p.x + 4 * s + (h - 6 * s - is) * .5f, iy = p.y + (h - is) * .5f;
+      if (ic.ok) dl->AddImage(ic.tex, {ix, iy}, {ix + is, iy + is}, ic.uv0, ic.uv1);
+      dl->AddText({p.x + h + 6 * s, p.y + (h - ImGui::GetFontSize()) * .5f}, ui::col::text, it.title);
       if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoDisableHover)) {
         ImGui::SetDragDropPayload("QPART", it.id, strlen(it.id) + 1);
         ui::image(it.icon); ImGui::SameLine(); ImGui::TextUnformatted(it.title);
-        ImGui::TextDisabled("Отпустите во вьюпорте — объект встанет под курсор");
         ImGui::EndDragDropSource();
-      } else partTooltip(it, hint);
+      } else partTooltip(it, nullptr);
       if (click) quickCreate(it.id);
       ImGui::PopID(); shown++;
     }
   }
-  if (!shown) ImGui::TextDisabled(q[0] ? "Ничего не найдено. Попробуйте другое слово: «свет», «физика», «кнопка»…" : "Нет частей в этой группе.");
+  if (!shown) ImGui::TextDisabled("Нет совпадений");
   ImGui::EndChild();
 }
 }

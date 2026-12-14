@@ -432,7 +432,7 @@ void debuggerPanel() {
     int ne = S.game ? (int)S.game->errors.size() : 0;
     std::string el = "Ошибки" + std::string(ne ? " (" + std::to_string(ne) + ")" : "") + "###errs";
     if (ImGui::BeginTabItem(el.c_str())) {
-      if (!S.game) ImGui::TextDisabled("Игра не запущена. Ошибки скриптов появятся здесь во время запуска (F5).");
+      if (!S.game) ImGui::TextDisabled("Нет сеанса игры.");
       else if (S.game->errors.empty()) ImGui::TextDisabled("Ошибок нет.");
       else if (ImGui::BeginTable("e", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) {
         ImGui::TableSetupColumn("Время", ImGuiTableColumnFlags_WidthFixed, 60 * ui::scale()); ImGui::TableSetupColumn("Место", ImGuiTableColumnFlags_WidthFixed, 200 * ui::scale());
@@ -570,7 +570,7 @@ static void settingsWindow() {
       ImGui::EndChild(); ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("Автозагрузка")) {
-      ImGui::TextWrapped("Скрипты-синглтоны: создаются при запуске игры, живут между сценами и доступны в любом скрипте по имени (например, Game.score).");
+      ImGui::TextDisabled("Глобальные синглтоны (Autoload).");
       static std::string an, ap;
       ImGui::SetNextItemWidth(160 * ui::scale()); ImGui::InputTextWithHint("##an", "Имя", &an); ImGui::SameLine(); ImGui::SetNextItemWidth(260 * ui::scale()); ImGui::InputTextWithHint("##ap", "res://скрипт.lua", &ap);
       ImGui::SameLine(); if (toolButton("pa", "Load", "Выбрать")) ImGui::OpenPopup("pick_al"); quickPick("pick_al", ".lua", ap);
@@ -597,7 +597,6 @@ static void exportWindow() {
 #endif
   if (s_exportPath.empty()) s_exportPath = fs::join(fs::join(S.projDir, "export"), (S.cfg.name.empty() ? std::string("game") : S.cfg.name) + ext);
   ui::image("Tools"); ImGui::SameLine(); ImGui::Text("Платформа: %s", plat);
-  ImGui::TextDisabled("Игра = исполняемый файл Quanta + данные проекта (сцены, скрипты, ваши модели и текстуры)."); ImGui::Spacing();
   ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Путь:"); ImGui::SameLine(); ImGui::SetNextItemWidth(-110 * ui::scale()); ImGui::InputText("##ep", &s_exportPath); ImGui::SameLine();
   if (ImGui::Button("Выбрать…")) { auto r = pfd::save_file("Экспорт игры", s_exportPath, {"Игра", std::string("*") + ext}).result(); if (!r.empty()) s_exportPath = r; }
   ImGui::Checkbox("Встроить данные в исполняемый файл (один файл)", &s_embed);
@@ -749,7 +748,7 @@ static void shortcuts() {
   if (K(ImGuiMod_Shift | ImGuiKey_F11)) app::toggleFullscreen();
   for (int i = 0; i < 4; i++) if (K(ImGuiMod_Ctrl | (ImGuiKey)(ImGuiKey_F1 + i))) S.ws = i;
   if (txt) return;
-  if (K(ImGuiMod_Ctrl | ImGuiKey_N)) newScene();
+  if (K(ImGuiMod_Ctrl | ImGuiKey_N)) starterScene(2);
   if (K(ImGuiMod_Ctrl | ImGuiKey_O)) resDialog(false, "Открыть сцену", ".tscn", "", [](const std::string& p) { openScene(p); });
   if (K(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_O)) S.winQuickOpen = true;
   if (K(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_W)) closeTab(S.cur);

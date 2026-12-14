@@ -67,7 +67,9 @@ static std::vector<Cmd>& cmds() {
   auto has = []() { return tab() && tab()->root; };
   auto sel = []() { return selected() != nullptr; };
   v = {
-    {"Сцена", "Новая сцена", "Ctrl+N", "New", [] { newScene(); }, nullptr},
+    {"Сцена", "Новый пустой уровень", "Ctrl+N", "New", [] { starterScene(2); }, nullptr},
+    {"Сцена", "Новый базовый уровень (небо, свет, пол)", "", "View3D", [] { starterScene(0); }, nullptr},
+    {"Сцена", "Новый слой UI", "", "Control", [] { starterScene(3); }, nullptr},
     {"Сцена", "Открыть сцену…", "Ctrl+O", "Load", [] { resDialog(false, "Открыть сцену", ".tscn", "", [](const std::string& p) { openScene(p); }); }, nullptr},
     {"Сцена", "Быстро открыть сцену или скрипт…", "Ctrl+Shift+O", "Search", [] { S.winQuickOpen = true; }, nullptr},
     {"Сцена", "Сохранить сцену", "Ctrl+S", "Save", [] { saveTab(tab(), false); }, has},
@@ -227,7 +229,7 @@ void menuBarTools() {
   if (pw >= 110 * s) {
     ImVec2 p{px, s_by}; ImGui::SetCursorScreenPos(p);
     if (ImGui::InvisibleButton("##pal", {pw, bh})) S.winPalette = true;
-    bool hv = ImGui::IsItemHovered(); ui::tooltip("Все команды редактора: начните вводить название");
+    bool hv = ImGui::IsItemHovered(); ui::tooltip("Командная палитра (Ctrl+Shift+P)");
     dl->AddRectFilled(p, {p.x + pw, p.y + bh}, hv ? IM_COL32(53, 53, 53, 255) : ui::col::dark1, 6 * s);
     dl->AddRect(p, {p.x + pw, p.y + bh}, hv ? ui::col::accent : ui::col::border, 6 * s);
     ui::Icon ic = ui::icon("Search"); float is = 14 * s; if (ic.ok) dl->AddImage(ic.tex, {p.x + 9 * s, p.y + (bh - is) * .5f}, {p.x + 9 * s + is, p.y + (bh + is) * .5f}, ic.uv0, ic.uv1, 0xB0FFFFFF);
@@ -425,7 +427,7 @@ void profilerPanel() {
       ImGui::TextDisabled("%s", a2.first); ImGui::SameLine(w * .3f); ImGui::Text("%.2f мс", a2.second); }
   }
   sectionHeader("Игра", "PlayStart");
-  if (!S.game) { ImGui::TextDisabled("Запустите игру (F5), чтобы увидеть время скриптов, физики и рендера."); return; }
+  if (!S.game) { ImGui::TextDisabled("Нет сеанса игры."); return; }
   game::Runtime* R = S.game.get();
   float tot = std::max(.001f, R->msScripts + R->msPhysics + R->msRender);
   ImVec2 p = ImGui::GetCursorScreenPos(); float w = ImGui::GetContentRegionAvail().x, h = 16 * s; ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -456,10 +458,7 @@ void consolePanel() {
   ImGui::BeginChild("##cout", {0, -ih}, ImGuiChildFlags_Borders);
   ImGui::PushFont(ui::fontMono);
   if (S.console.empty()) {
-    ImGui::TextDisabled("Консоль Lua выполняет код прямо в запущенной игре.");
-    ImGui::TextDisabled("  self — выделенный объект (в удалённом дереве), root — корень сцены, tree — get_tree()");
-    ImGui::TextDisabled("  примеры:  root:get_node(\"Игрок\").position     tree.paused = true     Engine.time_scale = 0.5");
-    ImGui::TextDisabled("  /clear — очистить, /help — справка. Стрелки вверх/вниз — история.");
+    ImGui::TextDisabled("Lua: self, root, tree  •  /clear  /help");
   }
   for (auto& l : S.console) {
     ImU32 c = l.kind == 0 ? ui::col::accent : l.kind == 2 ? IM_COL32(255, 120, 120, 255) : l.kind == 3 ? ui::col::textDim : ui::col::text;
@@ -549,8 +548,8 @@ void renderPanel() {
   ImGui::Spacing();
   // ---- окружение сцены ----
   if (ImGui::CollapsingHeader("Окружение и солнце сцены", ImGuiTreeNodeFlags_DefaultOpen)) {
-    if (we) { ImGui::TextWrapped("В сцене есть WorldEnvironment «%s» — он определяет небо, тонмаппинг и эффекты.", we->name.c_str()); if (ImGui::Button("Выбрать и настроить в инспекторе", {-1, 0})) select(we); }
-    else { ImGui::TextWrapped("В сцене нет WorldEnvironment: во вьюпорте показывается окружение предпросмотра (ниже)."); if (ImGui::Button("Добавить WorldEnvironment в сцену", {-1, 0}) && root()) { Node* n = addNode("WorldEnvironment", root()); if (n) n->name = "Окружение"; } }
+    if (we) { ImGui::Text("WorldEnvironment: %s", we->name.c_str()); if (ImGui::Button("Выбрать", {-1, 0})) select(we); }
+    else { ImGui::TextDisabled("WorldEnvironment: нет (предпросмотр)"); if (ImGui::Button("Добавить WorldEnvironment", {-1, 0}) && root()) { Node* n = addNode("WorldEnvironment", root()); if (n) n->name = "Окружение"; } }
     if (sun) { if (ImGui::Button("Выбрать солнце сцены", {-1, 0})) select(sun); }
     else if (ImGui::Button("Добавить солнце в сцену", {-1, 0}) && root()) { Node* n = addNode("DirectionalLight3D", root()); if (n) { n->name = "Солнце"; n->set("rotation", Var::Vec3({-(P.sunAlt) * PI / 180, P.sunAz * PI / 180, 0})); } }
   }
@@ -653,8 +652,8 @@ void todoPanel() {
       while (std::getline(ss, line)) { n++; size_t c = line.find("--"); if (c == std::string::npos) continue; std::string cm = line.substr(c + 2);
         for (const char* tag : {"TODO", "FIXME", "HACK", "NOTE", "СДЕЛАТЬ"}) { size_t p = cm.find(tag); if (p != std::string::npos) { size_t a = cm.find_first_not_of(" :\t", p + strlen(tag)); items.push_back({f, n, std::string(tag) + "|" + (a == std::string::npos ? "" : cm.substr(a))}); break; } } } }
   }
-  ImGui::SameLine(); ImGui::TextDisabled("Пометки в комментариях скриптов: -- TODO, -- FIXME, -- HACK, -- NOTE");
-  if (items.empty()) { ImGui::Spacing(); ImGui::TextDisabled("Задач нет. Напишите в скрипте, например:  -- TODO: добавить звук прыжка"); return; }
+  ImGui::SameLine(); ImGui::TextDisabled("TODO / FIXME / HACK / NOTE");
+  if (items.empty()) { ImGui::Spacing(); ImGui::TextDisabled("Нет задач."); return; }
   if (ImGui::BeginTable("##todo", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY | ImGuiTableFlags_BordersInnerV)) {
     ImGui::TableSetupColumn("Метка", ImGuiTableColumnFlags_WidthFixed, 70 * ui::scale()); ImGui::TableSetupColumn("Текст"); ImGui::TableSetupColumn("Файл", ImGuiTableColumnFlags_WidthFixed, 200 * ui::scale());
     ImGui::TableSetupScrollFreeze(0, 1); ImGui::TableHeadersRow();

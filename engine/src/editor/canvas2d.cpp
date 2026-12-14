@@ -30,7 +30,7 @@ void canvas2d() {
   bool zoomOut = toolButton("zl", "ZoomLess", "Уменьшить"); ImGui::SameLine();
   char zb[16]; snprintf(zb, sizeof zb, "%d%%", (int)std::round(std::max(s_zoom, .01f) * 100)); bool zr = ImGui::Button(zb); ui::tooltip("Вписать кадр"); ImGui::SameLine();
   bool zoomIn = toolButton("zm", "ZoomMore", "Увеличить"); ImGui::SameLine(0, 10 * s);
-  ImGui::TextDisabled("Окно игры: %d × %d (Проект: Настройки)", S.cfg.width, S.cfg.height);
+  ImGui::TextDisabled("%d × %d", S.cfg.width, S.cfg.height);
   ImGui::SameLine(); ImGui::TextDisabled("|  Добавить:"); ImGui::SameLine();
   for (const char* ty : {"Label", "Button", "ColorRect", "ProgressBar"}) { char id[32]; snprintf(id, sizeof id, "add_%s", ty); std::string tip = std::string("Добавить ") + ty;
     if (toolButton(id, ty, tip.c_str())) { Node* par = selected(); if (par && !par->is("Control") && par != r) par = nullptr; Node* n = addNode(ty, par ? par : r); (void)n; } ImGui::SameLine(); }

@@ -285,7 +285,7 @@ static void toolbar(SceneTab* t) {
     ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Вращение, °", &S.snapR, .5f, 1, 180, "%.1f"); ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Масштаб", &S.snapS, .01f, .01f, 10, "%.2f"); ImGui::EndPopup(); }
   ImGui::SameLine(0, 10 * s); ImGui::TextDisabled("|"); ImGui::SameLine(0, 10 * s);
   { ImGui::PushStyleColor(ImGuiCol_Button, ui::v4(IM_COL32(0, 102, 204, 255))); ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ui::v4(IM_COL32(0, 122, 242, 255)));
-    if (ImGui::Button("+ Создать")) ImGui::OpenPopup("createmenu"); ImGui::PopStyleColor(2); ui::tooltip("Быстро создать фигуру, физическое тело, свет, игрока…\nПравый щелчок во вьюпорте — создать в точке под курсором"); ImGui::SameLine();
+    if (ImGui::Button("+ Создать")) ImGui::OpenPopup("createmenu"); ImGui::PopStyleColor(2); ui::tooltip("Добавить актёра"); ImGui::SameLine();
     if (ImGui::BeginPopup("createmenu")) { quickCreateMenu(nullptr); ImGui::EndPopup(); } }
   if (ImGui::Button("Вид")) ImGui::OpenPopup("viewmenu"); ImGui::SameLine();
   if (ImGui::BeginPopup("viewmenu")) {
@@ -621,72 +621,6 @@ static void contextMenu(SceneTab* t) {
   ImGui::EndPopup();
 }
 
-// пустая сцена: с чего начать
-static void emptyScenePanel(ImVec2 pos, ImVec2 av) {
-  float s = ui::scale(); float W = std::min(av.x - 40 * s, 760 * s); if (W < 300 * s) return;
-  // продолжить работу: главная сцена проекта и недавние — в один щелчок
-  std::vector<std::string> rec; if (!S.cfg.mainScene.empty() && fs::exists(project::abs(S.cfg.mainScene))) rec.push_back(S.cfg.mainScene);
-  for (auto& r : S.recentScenes) if (rec.size() < 5 && std::find(rec.begin(), rec.end(), r) == rec.end() && fs::exists(project::abs(r))) rec.push_back(r);
-  float cardW = (W - 3 * 12 * s) / 4, cardH = 132 * s; float H = 70 * s + cardH + 18 * s + 40 * s + ImGui::GetFrameHeight() + 16 * s;
-  if (!rec.empty()) H += ImGui::GetFrameHeight() + 14 * s;
-  ImVec2 o{pos.x + (av.x - W) * .5f, pos.y + std::max(20 * s, (av.y - H) * .5f)};
-  ImDrawList* dl = s_dl;
-  dl->AddRectFilled({o.x - 20 * s, o.y - 18 * s}, {o.x + W + 20 * s, o.y + H}, IM_COL32(17, 17, 17, 215), 14 * s);
-  dl->AddRect({o.x - 20 * s, o.y - 18 * s}, {o.x + W + 20 * s, o.y + H}, IM_COL32(0, 122, 242, 70), 14 * s, 0, 1.5f);
-  ImGui::PushFont(ui::fontTitle); dl->AddText(o, ui::col::text, "Пустая сцена"); ImGui::PopFont();
-  { ui::Icon lg = ui::icon("LogoBig"); float ls = 46 * s;   // логотип в углу карточки
-    if (lg.ok) dl->AddImage(lg.tex, {o.x + W - ls, o.y - 8 * s}, {o.x + W, o.y - 8 * s + ls}, lg.uv0, lg.uv1); }
-  dl->AddText({o.x, o.y + 34 * s}, ui::col::textDim, "С чего начнём? Выберите заготовку или создайте объект — правый щелчок во вьюпорте тоже открывает меню.");
-  struct Card { const char* icon; const char* title; const char* desc; int kind; } cards[] = {
-    {"View3D", "3D-мир", "Небо, солнце, пол, камера и куб", 0},
-    {"Terrain3D", "Открытый мир", "Ландшафт, трава, лес и облака", 1},
-    {"Node3D", "Пустая 3D", "Только корень — всё с нуля", 2},
-    {"Control", "Интерфейс", "Меню или HUD в рабочей области 2D", 3}};
-  float y = o.y + 70 * s;
-  for (int i = 0; i < 4; i++) {
-    ImVec2 a{o.x + i * (cardW + 12 * s), y}, b{a.x + cardW, a.y + cardH};
-    ImGui::SetCursorScreenPos(a); ImGui::PushID(i); bool clicked = ImGui::InvisibleButton("##card", {cardW, cardH}); bool hv = ImGui::IsItemHovered(); ImGui::PopID();
-    dl->AddRectFilled(a, b, hv ? IM_COL32(58, 58, 58, 255) : IM_COL32(35, 35, 35, 255), 10 * s);
-    dl->AddRect(a, b, hv ? ui::col::accent : IM_COL32(71, 71, 71, 255), 10 * s, 0, hv ? 2.f : 1.f);
-    ui::Icon ic = ui::icon(cards[i].icon, true); float is = 32 * s;
-    if (ic.ok) dl->AddImage(ic.tex, {a.x + 14 * s, a.y + 14 * s}, {a.x + 14 * s + is, a.y + 14 * s + is}, ic.uv0, ic.uv1, hv ? ui::col::accent : 0xFFFFFFFF);
-    ImGui::PushFont(ui::fontBold); dl->AddText({a.x + 14 * s, a.y + 56 * s}, ui::col::text, cards[i].title); ImGui::PopFont();
-    dl->AddText(nullptr, 0, {a.x + 14 * s, a.y + 80 * s}, ui::col::textDim, cards[i].desc, nullptr, cardW - 24 * s);
-    if (clicked) starterScene(cards[i].kind);
-  }
-  y += cardH + 18 * s;
-  dl->AddText({o.x, y + 4 * s}, ui::col::textDim, "Или сразу объект:");
-  ImGui::SetCursorScreenPos({o.x + ImGui::CalcTextSize("Или сразу объект:").x + 12 * s, y});
-  const char* quick[][3] = {{"cube", "PrimCube", "Куб"}, {"sphere", "PrimSphere", "Сфера"}, {"omni", "OmniLight3D", "Лампочка"}, {"floor", "StaticBody3D", "Пол"}, {"sun", "DirectionalLight3D", "Солнце"}};
-  for (auto& q : quick) { ImGui::PushID(q[0]); ui::Icon ic = ui::icon(q[1]);
-    ImVec2 p = ImGui::GetCursorScreenPos(); float bw = ImGui::CalcTextSize(q[2]).x + 40 * s, bh = ImGui::GetFrameHeight();
-    if (ImGui::InvisibleButton("##q", {bw, bh})) quickCreate(q[0]);
-    bool hv = ImGui::IsItemHovered();
-    dl->AddRectFilled(p, {p.x + bw, p.y + bh}, hv ? IM_COL32(68, 68, 68, 255) : IM_COL32(41, 41, 41, 255), bh * .5f);
-    if (ic.ok) dl->AddImage(ic.tex, {p.x + 10 * s, p.y + (bh - 16 * s) * .5f}, {p.x + 26 * s, p.y + (bh + 16 * s) * .5f}, ic.uv0, ic.uv1);
-    dl->AddText({p.x + 31 * s, p.y + (bh - ImGui::GetFontSize()) * .5f}, ui::col::text, q[2]);
-    ImGui::SameLine(0, 6 * s); ImGui::PopID(); }
-  ImGui::NewLine();
-  y += 40 * s; ImGui::SetCursorScreenPos({o.x, y});
-  if (ImGui::Button("Открыть сцену…")) resDialog(false, "Открыть сцену", ".tscn", "", [](const std::string& p) { openScene(p); });
-  ImGui::SameLine(); if (ImGui::Button("Витрина графики")) starterScene(4);
-  ui::tooltip("Готовая сцена, где видны все эффекты рендера: лучи солнца в дымке, тени ламп, отражения, металлы, свечение");
-  ImGui::SameLine(); if (ImGui::Button("Витрина природы")) starterScene(5);
-  ui::tooltip("Скалы из миллионов треугольников (кластерная геометрия), трава и лес на ветру, люди с анимацией, объёмный непрямой свет и виртуальные тени.\nПервое открытие — несколько секунд: строятся кластеры скал");
-  if (!rec.empty()) {
-    y += ImGui::GetFrameHeight() + 14 * s; float lw = ImGui::CalcTextSize("Продолжить:").x;
-    dl->AddText({o.x, y + (ImGui::GetFrameHeight() - ImGui::GetFontSize()) * .5f}, ui::col::textDim, "Продолжить:");
-    ImGui::SetCursorScreenPos({o.x + lw + 12 * s, y});
-    for (size_t i = 0; i < rec.size(); i++) {
-      if (i) ImGui::SameLine(0, 6 * s);
-      std::string lbl = fs::stem(rec[i]) + (rec[i] == S.cfg.mainScene ? "  (главная)" : "");
-      if (ImGui::GetCursorScreenPos().x + ImGui::CalcTextSize(lbl.c_str()).x + 20 * s > o.x + W) break;   // не вылезать за рамку
-      ImGui::PushID((int)i); bool go = ImGui::Button(lbl.c_str()); ui::tooltip(rec[i].c_str()); ImGui::PopID();
-      if (go) { std::string x = rec[i]; openScene(x); break; }
-    }
-  }
-}
-
 // ---------------- вьюпорт ----------------
 void viewport3d(VkCommandBuffer c) {
   SceneTab* t = tab(); float s = ui::scale(); ImGuiIO& io = ImGui::GetIO();
@@ -791,7 +725,6 @@ void viewport3d(VkCommandBuffer c) {
     snprintf(b, sizeof b, "Вызовов: %d   Треугольников: %d   Масштаб рендера: %d%%%s   Показ: %s", st.draws, st.tris, (int)std::lround(rnd::viewScale(S.view3d) * 100), S.viewScale > 0 ? "" : " (авто)", gpu::presentName()); label(b, IM_COL32(200, 230, 255, 255));
     tp.y += ui::frameStats(s_dl, tp, s) + 4 * s; }   // ровность кадра: 1% low и график
   if (S.showPolys && r) { auto ps = rnd::viewStats(S.view3d); ui::polyCounter(s_dl, {s_pos.x + av.x, s_pos.y + av.y}, ps.tris, ps.sceneTris, s); }   // правый нижний угол
-  if (!r && !S.game) emptyScenePanel(s_pos, av);
   s_dl->PopClipRect();
   contextMenu(t);
 }
