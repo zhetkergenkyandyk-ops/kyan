@@ -65,7 +65,7 @@ static bool fileEdit(const char* id, std::string& val, const std::string& hint, 
   ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0, .5f});
   if (ImGui::Button((shown + "##f").c_str(), {std::max(40.f, bw), 0})) ImGui::OpenPopup("pick");
   ImGui::PopStyleVar();
-  if (!val.empty()) ui::tooltip(val.c_str()); else ui::tooltip("Выберите файл или перетащите его из «Контент-браузера»");
+  if (!val.empty()) ui::tooltip(val.c_str()); else ui::tooltip("Выберите файл или перетащите его из «Проекта»");
   if (ImGui::BeginDragDropTarget()) { if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QFILE")) { std::string f((const char*)p->Data, p->DataSize - 1);
       std::string e = fs::ext(f); if (filt.empty() || filt.find(e) != std::string::npos) { val = f; ch = true; } } ImGui::EndDragDropTarget(); }
   std::string o; if (quickPick("pick", filt, o)) { val = o; ch = true; }
@@ -145,7 +145,7 @@ static void propRow(Node* n, const PropDef& p) {
 }
 
 static bool groupOpen(const std::string& key, const char* title, bool defOpen = true) {
-  ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(67, 67, 67, 255)); ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(80, 80, 80, 255));
+  ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(52, 60, 74, 255)); ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(62, 72, 88, 255));
   bool o = ImGui::CollapsingHeader((std::string(title) + "##" + key).c_str(), (defOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0) | ImGuiTreeNodeFlags_SpanAvailWidth);
   ImGui::PopStyleColor(2); return o;
 }
@@ -164,7 +164,7 @@ static void scriptVars(Node* n) {
   std::string head = fs::filename(n->script);
   sectionHeader(head.c_str(), "Script");
   if (!si.err.empty()) { ImGui::PushTextWrapPos(); ImGui::TextColored({1, .5f, .5f, 1}, "Ошибка в скрипте: %s", si.err.c_str()); ImGui::PopTextWrapPos(); }
-  if (si.ex.empty()) { ImGui::TextDisabled("Нет переменных export { … }"); ui::tooltip("export { name = value }"); }
+  if (si.ex.empty()) { ImGui::TextDisabled("Нет переменных export { … }"); ui::tooltip("Добавьте в скрипт:\nexport {\n  speed = 5.0,\n  jump = 4.5,\n}\nи значения можно будет менять здесь."); }
   for (auto& e : si.ex) {
     ImGui::PushID(e.name.c_str());
     auto it = n->scriptVars.find(e.name); Var v = it != n->scriptVars.end() ? it->second : e.def; bool mod = it != n->scriptVars.end() && it->second != e.def;
@@ -182,7 +182,8 @@ void inspectorDock() {
   float s = ui::scale();
   Node* n = inspected(); s_remoteEdit = S.remote && S.game;
   if (!n) {
-    ImGui::Spacing(); ImGui::TextDisabled("Выберите объект, чтобы увидеть детали.");
+    ImGui::Spacing(); ImGui::TextDisabled("Выделите объект в «Иерархии» или во вьюпорте,");
+    ImGui::TextDisabled("чтобы увидеть и изменить его свойства.");
     return;
   }
   // заголовок: значок, имя, тип
@@ -295,13 +296,14 @@ static void connectDialog() {
   Node* from = findId(s_cnFrom);
   if (!from) { ImGui::CloseCurrentPopup(); ImGui::EndPopup(); return; }
   ImGui::Text("Сигнал «%s» объекта «%s»", s_cnSig.c_str(), from->name.c_str()); ImGui::Spacing();
-  ImGui::TextDisabled("Получатель");
+  ImGui::TextDisabled("Подключить к объекту (его скрипт получит функцию):");
   ImGui::BeginChild("t", {0, -ImGui::GetFrameHeightWithSpacing() * 3.4f}, ImGuiChildFlags_Borders);
   if (Node* r = root()) connectTree(r, 0);
   ImGui::EndChild();
   ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Метод-получатель:"); ImGui::SameLine(); ImGui::SetNextItemWidth(-1); ImGui::InputText("##m", &s_cnMethod);
   Node* to = findId(s_cnTo);
   if (to && to->script.empty()) ImGui::TextColored({1, .8f, .45f, 1}, "У «%s» нет скрипта — он будет создан автоматически.", to->name.c_str());
+  else ImGui::TextDisabled("Функция будет добавлена в конец скрипта, если её ещё нет.");
   float bw = 120 * s; ImGui::SetCursorPosX(ImGui::GetWindowWidth() - bw * 2 - 22 * s);
   if (ImGui::Button("Подключить", {bw, 0}) && to && !s_cnMethod.empty()) {
     std::string sig = sigName(s_cnSig);
@@ -322,10 +324,11 @@ static void connectDialog() {
 
 void nodeDock() {
   float s = ui::scale(); Node* n = selected(); bool remote = S.remote && S.game;
-  if (!n) { ImGui::TextDisabled("Нет выделения."); connectDialog(); return; }
+  if (!n) { ImGui::TextDisabled("Выделите объект, чтобы подключить его сигналы или задать группы."); connectDialog(); return; }
   if (ImGui::BeginTabBar("nd")) {
     if (ImGui::BeginTabItem("Сигналы")) {
       auto sigs = classdb::signals(n->type);
+      ImGui::TextDisabled("Двойной щелчок по сигналу — подключить к функции скрипта.");
       ImGui::BeginChild("sigs", {0, -ImGui::GetFrameHeightWithSpacing()}, ImGuiChildFlags_None);
       const ClassDef* lastCls = nullptr;
       for (const ClassDef* c = classdb::get(n->type); c; c = c->parent.empty() ? nullptr : classdb::get(c->parent)) {
@@ -357,6 +360,7 @@ void nodeDock() {
     }
     if (ImGui::BeginTabItem("Группы")) {
       static std::string g;
+      ImGui::TextDisabled("Группы — метки объектов: get_tree():get_nodes_in_group(\"враги\")");
       ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 90 * s);
       bool add = ImGui::InputTextWithHint("##g", "Имя группы", &g, ImGuiInputTextFlags_EnterReturnsTrue); ImGui::SameLine();
       add |= ImGui::Button("Добавить", {-1, 0});
@@ -364,7 +368,7 @@ void nodeDock() {
       ImGui::Separator();
       for (size_t i = 0; i < n->groups.size(); i++) { ImGui::PushID((int)i); ui::image("Groups"); ImGui::SameLine(); ImGui::TextUnformatted(n->groups[i].c_str());
         ImGui::SameLine(ImGui::GetContentRegionAvail().x - 10 * s); if (toolButton("rm", "Remove", "Убрать из группы")) { n->groups.erase(n->groups.begin() + i); if (!remote) changed("Убрана группа"); ImGui::PopID(); break; } ImGui::PopID(); }
-      if (n->groups.empty()) ImGui::TextDisabled("Нет групп.");
+      if (n->groups.empty()) ImGui::TextDisabled("Объект не состоит в группах.");
       ImGui::EndTabItem();
     }
     ImGui::EndTabBar();

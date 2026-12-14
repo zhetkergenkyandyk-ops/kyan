@@ -107,7 +107,7 @@ void checkerPanel() {
   uint64_t v = sceneVersion(r);
   if (v != s_ver || S.time - s_last > 2) { s_issues = checkScene(r); s_ver = v; s_last = S.time; s_counts[0] = s_counts[1] = s_counts[2] = 0; for (auto& i : s_issues) s_counts[i.level]++; }
   if (!r) { ImGui::TextDisabled("Сцена пуста."); return; }
-  if (s_issues.empty()) { ImGui::TextColored(ImVec4(.45f, .9f, .55f, 1), "Проблем не найдено"); return; }
+  if (s_issues.empty()) { ImGui::TextColored(ImVec4(.45f, .9f, .55f, 1), "Проблем не найдено"); ImGui::TextDisabled("Сцена проверяется автоматически при каждом изменении."); return; }
   ImGui::TextColored(ImVec4(1, .42f, .42f, 1), "Ошибок: %d", s_counts[0]); ImGui::SameLine(110 * s);
   ImGui::TextColored(ImVec4(1, .78f, .35f, 1), "Предупреждений: %d", s_counts[1]); ImGui::SameLine(290 * s);
   ImGui::TextColored(ImVec4(.55f, .8f, 1, 1), "Советов: %d", s_counts[2]);

@@ -281,7 +281,7 @@ void scriptWorkspace() {
   ImGui::BeginGroup();
   if (!t) {
     ImVec2 av = ImGui::GetContentRegionAvail(); ImGui::Dummy({av.x, av.y * .35f});
-    const char* m = "Откройте скрипт двойным щелчком в «Контент-браузере» или прикрепите его к объекту."; ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - ImGui::CalcTextSize(m).x) * .5f); ImGui::TextDisabled("%s", m);
+    const char* m = "Откройте скрипт двойным щелчком в «Проекте» или прикрепите его к объекту."; ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - ImGui::CalcTextSize(m).x) * .5f); ImGui::TextDisabled("%s", m);
     float bw = 220 * s; ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - bw) * .5f);
     if (ImGui::Button("Новый скрипт", {bw, 0})) { Node* n = selected(); if (n && n->script.empty()) attachScriptDialog(n); else { std::string p = S.fsDir + "новый_скрипт.lua"; int k = 2; while (fs::exists(project::abs(p))) p = S.fsDir + "новый_скрипт_" + std::to_string(k++) + ".lua"; fs::writeText(project::abs(p), scriptTemplate("Node", false)); S.fsGen++; openScript(p); } }
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - bw) * .5f);
@@ -387,9 +387,9 @@ static void firstSteps() {
   auto C = [](const char* t) { ImGui::PushFont(ui::fontMono); ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(200, 225, 255, 255)); ImGui::TextUnformatted(t); ImGui::PopStyleColor(); ImGui::PopFont(); };
   ImGui::PushFont(ui::fontTitle); ImGui::TextUnformatted("Первые шаги в Quanta Engine"); ImGui::PopFont();
   H("1. Сцена и объекты");
-  P("Игра состоит из сцен (.tscn), сцена — из дерева объектов. В панели «Структура» нажмите «3D-сцена», затем «+» (Ctrl+A), чтобы добавить объекты: MeshInstance3D — фигура, DirectionalLight3D — солнце, Camera3D — камера, WorldEnvironment — небо и пост-обработка.");
+  P("Игра состоит из сцен (.tscn), сцена — из дерева объектов. В панели «Иерархия» нажмите «3D-сцена», затем «+» (Ctrl+A), чтобы добавить объекты: MeshInstance3D — фигура, DirectionalLight3D — солнце, Camera3D — камера, WorldEnvironment — небо и пост-обработка.");
   H("2. Свойства");
-  P("Выделите объект — его свойства появятся в «Деталях» справа. Положение, вращение и масштаб удобно менять гизмо во вьюпорте: W — перемещение, E — вращение, R — масштаб, Q — выделение. Y — привязка к сетке.");
+  P("Выделите объект — его свойства появятся в «Свойствах» справа. Положение, вращение и масштаб удобно менять гизмо во вьюпорте: W — перемещение, E — вращение, R — масштаб, Q — выделение. Y — привязка к сетке.");
   H("3. Камера вьюпорта");
   P("Правая кнопка мыши + WASD — полёт; колёсико — приближение; средняя кнопка — вращение; Shift + средняя — сдвиг; F — показать выделенное; цифры на цифровом блоке — виды сверху, спереди и сбоку.");
   H("4. Физика");
@@ -402,7 +402,7 @@ static void firstSteps() {
   H("7. Запуск");
   P("F5 — запустить главную сцену проекта, F6 — текущую, F8 — остановить. Игра идёт во вкладке «Игра»; щёлкните по ней, чтобы управлять. Ошибки скриптов — в «Отладчике», вывод print — в «Выводе».");
   H("8. Свои модели и текстуры");
-  P("Перетащите модели (.glb, .fbx, .obj, .dae, .blend, .3ds, .stl…) и картинки из проводника в окно редактора — они скопируются в проект. Потом перетащите модель из «Контент-браузера» во вьюпорт.");
+  P("Перетащите модели (.glb, .fbx, .obj, .dae, .blend, .3ds, .stl…) и картинки из проводника в окно редактора — они скопируются в проект. Потом перетащите модель из «Проекта» во вьюпорт.");
   H("9. Экспорт");
   P("«Проект → Экспорт…» соберёт игру в один исполняемый файл со всеми сценами, скриптами и вашими ресурсами.");
 }

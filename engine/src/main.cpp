@@ -63,7 +63,7 @@ static void splash(gpu::Image& uiImg, const char* status, float progress) {
     if (lg.ok) dl->AddImage(lg.tex, {(W.x - lw) * .5f, y0}, {(W.x + lw) * .5f, y0 + lh}, lg.uv0, lg.uv1);
     auto center = [&](const char* t, float y, ImU32 col) { ImVec2 ts = ImGui::CalcTextSize(t); dl->AddText({(W.x - ts.x) * .5f, y}, col, t); };
     float y = y0 + lh + 18 * s;
-    center("версия " QUANTA_VERSION "  •  Vulkan 1.3", y, IM_COL32(130, 140, 160, 255));
+    center("Vulkan 1.3", y, IM_COL32(130, 140, 160, 255));
     float bw = 220 * s, bx = (W.x - bw) * .5f, by = y + 30 * s;                         // полоска загрузки: доля — сколько шагов уже пройдено
     dl->AddRectFilled({bx, by}, {bx + bw, by + 3 * s}, IM_COL32(255, 255, 255, 22), 2 * s);
     dl->AddRectFilledMultiColor({bx, by}, {bx + bw * progress, by + 3 * s}, ui::col::accent, ui::col::accent2, ui::col::accent2, ui::col::accent);

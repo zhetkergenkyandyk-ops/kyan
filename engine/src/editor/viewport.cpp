@@ -157,7 +157,7 @@ static void drawGizmos(Node* root) {
       line3(o, e, n->b("enabled") ? IM_COL32(255, 150, 60, 230) : IM_COL32(150, 150, 150, 160), sel ? 2.5f : 1.6f); }
     if (sel && n->type == "AudioStreamPlayer3D") { float r = n->f("max_distance"); vec3 o = G.pos(); for (int a = 0; a < 3; a++) for (int i = 0; i < 48; i++) { float t0 = i / 48.f * 6.2832f, t1 = (i + 1) / 48.f * 6.2832f;
         auto pt = [&](float t) { vec3 v = a == 0 ? vec3(std::cos(t), 0, std::sin(t)) : a == 1 ? vec3(std::cos(t), std::sin(t), 0) : vec3(0, std::cos(t), std::sin(t)); return o + v * r; };
-        line3(pt(t0), pt(t1), IM_COL32(38, 160, 255, 120), 1); } }
+        line3(pt(t0), pt(t1), IM_COL32(150, 112, 255, 120), 1); } }
     if (n->type == "Path3D") {   // кривая пути: видна всегда, у выделенного — ярче
       std::vector<vec3> pts; world::pathPoints(n, pts); for (vec3& q : pts) q = xformPoint(G, q); bool hot = sel || (n->parent && isSelected(n->parent));
       for (Node* c : selection()) if (c->parent == n) hot = true;
@@ -238,7 +238,7 @@ static void drawDropMark() {
   if (!toScreen(s_dropPt, sp) || xformPoint(s_V, s_dropPt).z > -s_near) return;
   s_dl->AddCircleFilled(sp, 5 * s, IM_COL32(255, 145, 30, 235)); s_dl->AddCircle(sp, 14 * s, IM_COL32(255, 145, 30, 210), 0, 2 * s);
   ImVec2 tp{sp.x + 20 * s, sp.y - ImGui::GetTextLineHeight() * .5f}; ImVec2 ts = ImGui::CalcTextSize(s_dropTitle);
-  s_dl->AddRectFilled({tp.x - 5 * s, tp.y - 2 * s}, {tp.x + ts.x + 5 * s, tp.y + ts.y + 2 * s}, IM_COL32(24, 24, 24, 200), 4 * s);
+  s_dl->AddRectFilled({tp.x - 5 * s, tp.y - 2 * s}, {tp.x + ts.x + 5 * s, tp.y + ts.y + 2 * s}, IM_COL32(16, 20, 32, 200), 4 * s);
   s_dl->AddText(tp, IM_COL32(255, 255, 255, 235), s_dropTitle);
 }
 static void dropTarget(Node* root) {
@@ -250,7 +250,7 @@ static void dropTarget(Node* root) {
     if (h) pt = ro + rd * t; else if (rd.y < -1e-3f) pt = ro + rd * (-ro.y / rd.y); else pt = ro + rd * 5.f;
     if (hitOut) *hitOut = h ? hit : nullptr; return pt;
   };
-  // часть из панели «Размещение»: пока тянем — метка на месте будущего объекта, отпустили — объект встаёт туда
+  // часть из панели «Части»: пока тянем — метка на месте будущего объекта, отпустили — объект встаёт туда
   if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QPART", ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
     std::string id((const char*)p->Data, p->DataSize - 1); vec3 pt = dropPoint(nullptr);
     s_dropMark = true; s_dropPt = pt; s_dropTitle = "";   // метку рисуем поверх картинки вьюпорта (она ещё не нарисована)
@@ -284,8 +284,8 @@ static void toolbar(SceneTab* t) {
   if (ImGui::BeginPopupContextItem("snapset")) { ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Перемещение, м", &S.snapT, .05f, .01f, 100, "%.2f");
     ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Вращение, °", &S.snapR, .5f, 1, 180, "%.1f"); ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Масштаб", &S.snapS, .01f, .01f, 10, "%.2f"); ImGui::EndPopup(); }
   ImGui::SameLine(0, 10 * s); ImGui::TextDisabled("|"); ImGui::SameLine(0, 10 * s);
-  { ImGui::PushStyleColor(ImGuiCol_Button, ui::v4(IM_COL32(0, 102, 204, 255))); ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ui::v4(IM_COL32(0, 122, 242, 255)));
-    if (ImGui::Button("+ Создать")) ImGui::OpenPopup("createmenu"); ImGui::PopStyleColor(2); ui::tooltip("Добавить актёра"); ImGui::SameLine();
+  { ImGui::PushStyleColor(ImGuiCol_Button, ui::v4(IM_COL32(30, 110, 150, 255))); ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ui::v4(IM_COL32(40, 140, 185, 255)));
+    if (ImGui::Button("+ Создать")) ImGui::OpenPopup("createmenu"); ImGui::PopStyleColor(2); ui::tooltip("Быстро создать фигуру, физическое тело, свет, игрока…\nПравый щелчок во вьюпорте — создать в точке под курсором"); ImGui::SameLine();
     if (ImGui::BeginPopup("createmenu")) { quickCreateMenu(nullptr); ImGui::EndPopup(); } }
   if (ImGui::Button("Вид")) ImGui::OpenPopup("viewmenu"); ImGui::SameLine();
   if (ImGui::BeginPopup("viewmenu")) {
@@ -548,7 +548,7 @@ static void picking(SceneTab* t, bool hovered) {
       S.gizmoUsing = true; updateDrag(t);
       char b[96]; snprintf(b, sizeof b, "сдвиг  %.2f  %.2f  %.2f%s", s_dragDelta.x, s_dragDelta.y, s_dragDelta.z, io.KeyShift ? "  (вертикально)" : "");
       ImVec2 tp{io.MousePos.x + 18 * ui::scale(), io.MousePos.y + 14 * ui::scale()}; ImVec2 ts = ImGui::CalcTextSize(b);
-      s_dl->AddRectFilled({tp.x - 5, tp.y - 3}, {tp.x + ts.x + 5, tp.y + ts.y + 3}, IM_COL32(17, 17, 17, 210), 4); s_dl->AddText(tp, IM_COL32(255, 214, 120, 255), b);
+      s_dl->AddRectFilled({tp.x - 5, tp.y - 3}, {tp.x + ts.x + 5, tp.y + ts.y + 3}, IM_COL32(10, 14, 22, 210), 4); s_dl->AddText(tp, IM_COL32(255, 214, 120, 255), b);
       return;
     }
     if (s_boxSel) { ImVec2 a{std::min(s_pressPos.x, io.MousePos.x), std::min(s_pressPos.y, io.MousePos.y)}, b{std::max(s_pressPos.x, io.MousePos.x), std::max(s_pressPos.y, io.MousePos.y)};
@@ -587,7 +587,7 @@ static void hoverHighlight(SceneTab* t, bool hovered) {
   ImVec2 sp; vec3 top{(b.lo.x + b.hi.x) * .5f, b.hi.y, (b.lo.z + b.hi.z) * .5f};
   if (toScreen(top, sp) && xformPoint(s_V, top).z < -s_near) {
     std::string lbl = h->name; float s = ui::scale(); ImVec2 ts = ImGui::CalcTextSize(lbl.c_str()); ImVec2 p{sp.x - ts.x * .5f, sp.y - ts.y - 10 * s};
-    s_dl->AddRectFilled({p.x - 6 * s, p.y - 2 * s}, {p.x + ts.x + 6 * s, p.y + ts.y + 2 * s}, IM_COL32(21, 21, 21, 200), 4 * s);
+    s_dl->AddRectFilled({p.x - 6 * s, p.y - 2 * s}, {p.x + ts.x + 6 * s, p.y + ts.y + 2 * s}, IM_COL32(12, 18, 28, 200), 4 * s);
     s_dl->AddText(p, IM_COL32(235, 240, 250, 255), lbl.c_str());
   }
 }
@@ -619,6 +619,72 @@ static void contextMenu(SceneTab* t) {
   if (ImGui::MenuItem("Прикрепить скрипт…", nullptr, false, sel != nullptr)) attachScriptDialog(sel);
   if (ImGui::MenuItem("Снять выделение", "Esc", false, sel != nullptr)) deselect();
   ImGui::EndPopup();
+}
+
+// пустая сцена: с чего начать
+static void emptyScenePanel(ImVec2 pos, ImVec2 av) {
+  float s = ui::scale(); float W = std::min(av.x - 40 * s, 760 * s); if (W < 300 * s) return;
+  // продолжить работу: главная сцена проекта и недавние — в один щелчок
+  std::vector<std::string> rec; if (!S.cfg.mainScene.empty() && fs::exists(project::abs(S.cfg.mainScene))) rec.push_back(S.cfg.mainScene);
+  for (auto& r : S.recentScenes) if (rec.size() < 5 && std::find(rec.begin(), rec.end(), r) == rec.end() && fs::exists(project::abs(r))) rec.push_back(r);
+  float cardW = (W - 3 * 12 * s) / 4, cardH = 132 * s; float H = 70 * s + cardH + 18 * s + 40 * s + ImGui::GetFrameHeight() + 16 * s;
+  if (!rec.empty()) H += ImGui::GetFrameHeight() + 14 * s;
+  ImVec2 o{pos.x + (av.x - W) * .5f, pos.y + std::max(20 * s, (av.y - H) * .5f)};
+  ImDrawList* dl = s_dl;
+  dl->AddRectFilled({o.x - 20 * s, o.y - 18 * s}, {o.x + W + 20 * s, o.y + H}, IM_COL32(9, 14, 24, 215), 14 * s);
+  dl->AddRect({o.x - 20 * s, o.y - 18 * s}, {o.x + W + 20 * s, o.y + H}, IM_COL32(54, 214, 245, 70), 14 * s, 0, 1.5f);
+  ImGui::PushFont(ui::fontTitle); dl->AddText(o, ui::col::text, "Пустая сцена"); ImGui::PopFont();
+  { ui::Icon lg = ui::icon("LogoBig"); float ls = 46 * s;   // логотип в углу карточки
+    if (lg.ok) dl->AddImage(lg.tex, {o.x + W - ls, o.y - 8 * s}, {o.x + W, o.y - 8 * s + ls}, lg.uv0, lg.uv1); }
+  dl->AddText({o.x, o.y + 34 * s}, ui::col::textDim, "С чего начнём? Выберите заготовку или создайте объект — правый щелчок во вьюпорте тоже открывает меню.");
+  struct Card { const char* icon; const char* title; const char* desc; int kind; } cards[] = {
+    {"View3D", "3D-мир", "Небо, солнце, пол, камера и куб", 0},
+    {"Terrain3D", "Открытый мир", "Ландшафт, трава, лес и облака", 1},
+    {"Node3D", "Пустая 3D", "Только корень — всё с нуля", 2},
+    {"Control", "Интерфейс", "Меню или HUD в рабочей области 2D", 3}};
+  float y = o.y + 70 * s;
+  for (int i = 0; i < 4; i++) {
+    ImVec2 a{o.x + i * (cardW + 12 * s), y}, b{a.x + cardW, a.y + cardH};
+    ImGui::SetCursorScreenPos(a); ImGui::PushID(i); bool clicked = ImGui::InvisibleButton("##card", {cardW, cardH}); bool hv = ImGui::IsItemHovered(); ImGui::PopID();
+    dl->AddRectFilled(a, b, hv ? IM_COL32(30, 52, 80, 255) : IM_COL32(20, 30, 46, 255), 10 * s);
+    dl->AddRect(a, b, hv ? ui::col::accent : IM_COL32(44, 62, 90, 255), 10 * s, 0, hv ? 2.f : 1.f);
+    ui::Icon ic = ui::icon(cards[i].icon, true); float is = 32 * s;
+    if (ic.ok) dl->AddImage(ic.tex, {a.x + 14 * s, a.y + 14 * s}, {a.x + 14 * s + is, a.y + 14 * s + is}, ic.uv0, ic.uv1, hv ? ui::col::accent : 0xFFFFFFFF);
+    ImGui::PushFont(ui::fontBold); dl->AddText({a.x + 14 * s, a.y + 56 * s}, ui::col::text, cards[i].title); ImGui::PopFont();
+    dl->AddText(nullptr, 0, {a.x + 14 * s, a.y + 80 * s}, ui::col::textDim, cards[i].desc, nullptr, cardW - 24 * s);
+    if (clicked) starterScene(cards[i].kind);
+  }
+  y += cardH + 18 * s;
+  dl->AddText({o.x, y + 4 * s}, ui::col::textDim, "Или сразу объект:");
+  ImGui::SetCursorScreenPos({o.x + ImGui::CalcTextSize("Или сразу объект:").x + 12 * s, y});
+  const char* quick[][3] = {{"cube", "PrimCube", "Куб"}, {"sphere", "PrimSphere", "Сфера"}, {"omni", "OmniLight3D", "Лампочка"}, {"floor", "StaticBody3D", "Пол"}, {"sun", "DirectionalLight3D", "Солнце"}};
+  for (auto& q : quick) { ImGui::PushID(q[0]); ui::Icon ic = ui::icon(q[1]);
+    ImVec2 p = ImGui::GetCursorScreenPos(); float bw = ImGui::CalcTextSize(q[2]).x + 40 * s, bh = ImGui::GetFrameHeight();
+    if (ImGui::InvisibleButton("##q", {bw, bh})) quickCreate(q[0]);
+    bool hv = ImGui::IsItemHovered();
+    dl->AddRectFilled(p, {p.x + bw, p.y + bh}, hv ? IM_COL32(36, 60, 92, 255) : IM_COL32(24, 36, 54, 255), bh * .5f);
+    if (ic.ok) dl->AddImage(ic.tex, {p.x + 10 * s, p.y + (bh - 16 * s) * .5f}, {p.x + 26 * s, p.y + (bh + 16 * s) * .5f}, ic.uv0, ic.uv1);
+    dl->AddText({p.x + 31 * s, p.y + (bh - ImGui::GetFontSize()) * .5f}, ui::col::text, q[2]);
+    ImGui::SameLine(0, 6 * s); ImGui::PopID(); }
+  ImGui::NewLine();
+  y += 40 * s; ImGui::SetCursorScreenPos({o.x, y});
+  if (ImGui::Button("Открыть сцену…")) resDialog(false, "Открыть сцену", ".tscn", "", [](const std::string& p) { openScene(p); });
+  ImGui::SameLine(); if (ImGui::Button("Витрина графики")) starterScene(4);
+  ui::tooltip("Готовая сцена, где видны все эффекты рендера: лучи солнца в дымке, тени ламп, отражения, металлы, свечение");
+  ImGui::SameLine(); if (ImGui::Button("Витрина природы")) starterScene(5);
+  ui::tooltip("Скалы из миллионов треугольников (кластерная геометрия), трава и лес на ветру, люди с анимацией, объёмный непрямой свет и виртуальные тени.\nПервое открытие — несколько секунд: строятся кластеры скал");
+  if (!rec.empty()) {
+    y += ImGui::GetFrameHeight() + 14 * s; float lw = ImGui::CalcTextSize("Продолжить:").x;
+    dl->AddText({o.x, y + (ImGui::GetFrameHeight() - ImGui::GetFontSize()) * .5f}, ui::col::textDim, "Продолжить:");
+    ImGui::SetCursorScreenPos({o.x + lw + 12 * s, y});
+    for (size_t i = 0; i < rec.size(); i++) {
+      if (i) ImGui::SameLine(0, 6 * s);
+      std::string lbl = fs::stem(rec[i]) + (rec[i] == S.cfg.mainScene ? "  (главная)" : "");
+      if (ImGui::GetCursorScreenPos().x + ImGui::CalcTextSize(lbl.c_str()).x + 20 * s > o.x + W) break;   // не вылезать за рамку
+      ImGui::PushID((int)i); bool go = ImGui::Button(lbl.c_str()); ui::tooltip(rec[i].c_str()); ImGui::PopID();
+      if (go) { std::string x = rec[i]; openScene(x); break; }
+    }
+  }
 }
 
 // ---------------- вьюпорт ----------------
@@ -713,7 +779,7 @@ void viewport3d(VkCommandBuffer c) {
   if (!prevCam) axisGizmo(cm);
   // надписи
   ImVec2 tp{s_pos.x + 10 * s, s_pos.y + 8 * s};
-  auto label = [&](const std::string& txt, ImU32 col) { ImVec2 ts = ImGui::CalcTextSize(txt.c_str()); s_dl->AddRectFilled({tp.x - 4 * s, tp.y - 2 * s}, {tp.x + ts.x + 4 * s, tp.y + ts.y + 2 * s}, IM_COL32(25, 25, 25, 150), 3);
+  auto label = [&](const std::string& txt, ImU32 col) { ImVec2 ts = ImGui::CalcTextSize(txt.c_str()); s_dl->AddRectFilled({tp.x - 4 * s, tp.y - 2 * s}, {tp.x + ts.x + 4 * s, tp.y + ts.y + 2 * s}, IM_COL32(20, 22, 28, 150), 3);
     s_dl->AddText(tp, col, txt.c_str()); tp.y += ts.y + 6 * s; };
   label(prevCam ? "Камера: " + prevCam->name : cm.ortho ? "Ортогональная" : "Перспектива", IM_COL32(225, 228, 235, 255));
   if (s_flying) label("Полёт: WASD, Q/E — вниз/вверх, Shift — быстрее, колесо — скорость " + std::to_string((int)std::round(S.flySpeed)) + " м/с", IM_COL32(255, 214, 120, 255));
@@ -725,6 +791,7 @@ void viewport3d(VkCommandBuffer c) {
     snprintf(b, sizeof b, "Вызовов: %d   Треугольников: %d   Масштаб рендера: %d%%%s   Показ: %s", st.draws, st.tris, (int)std::lround(rnd::viewScale(S.view3d) * 100), S.viewScale > 0 ? "" : " (авто)", gpu::presentName()); label(b, IM_COL32(200, 230, 255, 255));
     tp.y += ui::frameStats(s_dl, tp, s) + 4 * s; }   // ровность кадра: 1% low и график
   if (S.showPolys && r) { auto ps = rnd::viewStats(S.view3d); ui::polyCounter(s_dl, {s_pos.x + av.x, s_pos.y + av.y}, ps.tris, ps.sceneTris, s); }   // правый нижний угол
+  if (!r && !S.game) emptyScenePanel(s_pos, av);
   s_dl->PopClipRect();
   contextMenu(t);
 }

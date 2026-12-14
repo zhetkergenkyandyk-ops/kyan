@@ -231,7 +231,7 @@ const char* fileIcon(const std::string& p) {
 bool toolButton(const char* id, const char* icon, const char* tip, bool active) { return ui::iconButton(id, icon, tip, active); }
 void sectionHeader(const char* text, const char* icon) {
   ImDrawList* dl = ImGui::GetWindowDrawList(); ImVec2 p = ImGui::GetCursorScreenPos(); float w = ImGui::GetContentRegionAvail().x, h = ImGui::GetFrameHeight();
-  dl->AddRectFilled(p, {p.x + w, p.y + h}, IM_COL32(43, 43, 43, 255), 4); dl->AddRectFilled(p, {p.x + 3, p.y + h}, ui::col::accent, 2);
+  dl->AddRectFilled(p, {p.x + w, p.y + h}, IM_COL32(24, 38, 58, 255), 4); dl->AddRectFilled(p, {p.x + 3, p.y + h}, ui::col::accent, 2);
   ImGui::Dummy({w, h}); ImVec2 tp = {p.x + 10, p.y + (h - ImGui::GetFontSize()) * .5f};
   if (icon) { ui::Icon ic = ui::icon(icon); float s = 16 * ui::scale(); if (ic.ok) dl->AddImage(ic.tex, {tp.x, p.y + (h - s) * .5f}, {tp.x + s, p.y + (h + s) * .5f}, ic.uv0, ic.uv1); tp.x += s + 6; }
   ImGui::PushFont(ui::fontBold); dl->AddText(tp, ui::col::text, text); ImGui::PopFont();
@@ -432,7 +432,7 @@ void debuggerPanel() {
     int ne = S.game ? (int)S.game->errors.size() : 0;
     std::string el = "Ошибки" + std::string(ne ? " (" + std::to_string(ne) + ")" : "") + "###errs";
     if (ImGui::BeginTabItem(el.c_str())) {
-      if (!S.game) ImGui::TextDisabled("Нет сеанса игры.");
+      if (!S.game) ImGui::TextDisabled("Игра не запущена. Ошибки скриптов появятся здесь во время запуска (F5).");
       else if (S.game->errors.empty()) ImGui::TextDisabled("Ошибок нет.");
       else if (ImGui::BeginTable("e", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) {
         ImGui::TableSetupColumn("Время", ImGuiTableColumnFlags_WidthFixed, 60 * ui::scale()); ImGui::TableSetupColumn("Место", ImGuiTableColumnFlags_WidthFixed, 200 * ui::scale());
@@ -570,7 +570,7 @@ static void settingsWindow() {
       ImGui::EndChild(); ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("Автозагрузка")) {
-      ImGui::TextDisabled("Глобальные синглтоны (Autoload).");
+      ImGui::TextWrapped("Скрипты-синглтоны: создаются при запуске игры, живут между сценами и доступны в любом скрипте по имени (например, Game.score).");
       static std::string an, ap;
       ImGui::SetNextItemWidth(160 * ui::scale()); ImGui::InputTextWithHint("##an", "Имя", &an); ImGui::SameLine(); ImGui::SetNextItemWidth(260 * ui::scale()); ImGui::InputTextWithHint("##ap", "res://скрипт.lua", &ap);
       ImGui::SameLine(); if (toolButton("pa", "Load", "Выбрать")) ImGui::OpenPopup("pick_al"); quickPick("pick_al", ".lua", ap);
@@ -597,6 +597,7 @@ static void exportWindow() {
 #endif
   if (s_exportPath.empty()) s_exportPath = fs::join(fs::join(S.projDir, "export"), (S.cfg.name.empty() ? std::string("game") : S.cfg.name) + ext);
   ui::image("Tools"); ImGui::SameLine(); ImGui::Text("Платформа: %s", plat);
+  ImGui::TextDisabled("Игра = исполняемый файл Quanta + данные проекта (сцены, скрипты, ваши модели и текстуры)."); ImGui::Spacing();
   ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Путь:"); ImGui::SameLine(); ImGui::SetNextItemWidth(-110 * ui::scale()); ImGui::InputText("##ep", &s_exportPath); ImGui::SameLine();
   if (ImGui::Button("Выбрать…")) { auto r = pfd::save_file("Экспорт игры", s_exportPath, {"Игра", std::string("*") + ext}).result(); if (!r.empty()) s_exportPath = r; }
   ImGui::Checkbox("Встроить данные в исполняемый файл (один файл)", &s_embed);
@@ -625,7 +626,7 @@ static void aboutWindow() {
   ImGui::SetNextWindowSize({520 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
   if (ImGui::Begin("О Quanta Engine###about", &S.winAbout, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse)) {
     ui::image("LogoBig", 96 * ui::scale()); ImGui::SameLine(); ImGui::BeginGroup(); ImGui::PushFont(ui::fontTitle); ImGui::TextUnformatted("Quanta Engine"); ImGui::PopFont();
-    ImGui::TextDisabled("версия " QUANTA_VERSION " — 3D-движок и редактор"); ImGui::Text("Рендер: Vulkan 1.3 (%s)", gpu::deviceName.c_str()); ImGui::TextUnformatted("Скрипты: Lua 5.4"); ImGui::EndGroup();
+    ImGui::TextDisabled("3D-движок и редактор"); ImGui::Text("Рендер: Vulkan 1.3 (%s)", gpu::deviceName.c_str()); ImGui::TextUnformatted("Скрипты: Lua 5.4"); ImGui::EndGroup();
     ImGui::Separator();
     ImGui::TextWrapped("Сторонние компоненты: Dear ImGui, ImGuiZMO / ImGuizmo, ImGuiColorTextEdit, Lua 5.4 (MIT), GLFW (zlib), stb, cgltf (MIT), "
                        "portable-file-dialogs (WTFPL), miniaudio, шрифты Noto Sans и JetBrains Mono (SIL OFL).");
@@ -650,7 +651,7 @@ static void mainMenu() {
       ImGui::PushFont(ui::fontBold); float tw = ImGui::CalcTextSize("Quanta").x; ImGui::PopFont();
       float bw = 4 * s + is + 7 * s + tw + 8 * s;
       ImGui::SetCursorScreenPos({p.x, wp.y}); bool clicked = ImGui::InvisibleButton("##brand", {bw, h}); bool hv = ImGui::IsItemHovered();
-      ui::tooltip("Quanta Engine " QUANTA_VERSION " — о движке");
+      ui::tooltip("Quanta Engine — о движке");
       ImDrawList* dl = ImGui::GetWindowDrawList(); ui::Icon ic = ui::icon("Logo");
       if (hv) dl->AddRectFilled({p.x, wp.y + 3 * s}, {p.x + bw, wp.y + h - 3 * s}, IM_COL32(255, 255, 255, 14), 6 * s);
       if (ic.ok) dl->AddImage(ic.tex, {p.x + 4 * s, wp.y + (h - is) * .5f}, {p.x + 4 * s + is, wp.y + (h + is) * .5f}, ic.uv0, ic.uv1);
@@ -748,42 +749,42 @@ static void shortcuts() {
   if (K(ImGuiMod_Shift | ImGuiKey_F11)) app::toggleFullscreen();
   for (int i = 0; i < 4; i++) if (K(ImGuiMod_Ctrl | (ImGuiKey)(ImGuiKey_F1 + i))) S.ws = i;
   if (txt) return;
-  if (K(ImGuiMod_Ctrl | ImGuiKey_N)) starterScene(2);
+  if (K(ImGuiMod_Ctrl | ImGuiKey_N)) newScene();
   if (K(ImGuiMod_Ctrl | ImGuiKey_O)) resDialog(false, "Открыть сцену", ".tscn", "", [](const std::string& p) { openScene(p); });
   if (K(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_O)) S.winQuickOpen = true;
   if (K(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_W)) closeTab(S.cur);
   if (S.ws != 2) { if (K(ImGuiMod_Ctrl | ImGuiKey_Z)) undo(); if (K(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z) || K(ImGuiMod_Ctrl | ImGuiKey_Y)) redo(); }
-  if (S.ws <= 1 && !S.remote) {   // как написано в меню «Правка»: и во вьюпорте, а не только в «Структуре»
+  if (S.ws <= 1 && !S.remote) {   // как написано в меню «Правка»: и во вьюпорте, а не только в «Иерархии»
     if (K(ImGuiMod_Ctrl | ImGuiKey_A)) openCreateDialog(tab() && tab()->root ? 0 : 1, selected());
     if (K(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_A)) requestInstance();
   }
 }
 
 // ---------------- раскладка панелей ----------------
-// раскладка как в Unreal Engine 5: слева — «Размещение актёров», в центре — вьюпорт, справа сверху — «Структура»
-// (Outliner), под ней — «Детали» (Details) и «События»; снизу — «Контент-браузер» и «Журнал вывода».
-// Остальные панели закрыты, но их место задано здесь: открытая из «Окно» панель встаёт вкладкой туда, где ей место
+// раскладка Quanta: «Иерархия» во всю высоту слева, «Свойства» и «События» во всю высоту справа,
+// снизу под вьюпортом — «Проект» (файлы) и «Журнал». Остальные панели закрыты, но их место задано здесь:
+// открытая из «Вид → Панели» панель встаёт вкладкой туда, где ей место
 static void buildLayout(ImGuiID id) {
   ImGui::DockBuilderRemoveNode(id); ImGui::DockBuilderAddNode(id, ImGuiDockNodeFlags_DockSpace);
   ImGui::DockBuilderSetNodeSize(id, ImGui::GetMainViewport()->WorkSize);
   ImGuiID center = id;
-  ImGuiID right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, .24f, nullptr, &center);
-  ImGuiID rightB = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, .62f, nullptr, &right);
-  ImGuiID bottom = ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, .27f, nullptr, &center);
-  ImGuiID left = ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, .16f, nullptr, &center);
-  ImGui::DockBuilderDockWindow("Размещение###parts", left);
-  ImGui::DockBuilderDockWindow("Структура###scene", right);
-  ImGui::DockBuilderDockWindow("Детали###insp", rightB); ImGui::DockBuilderDockWindow("События###node", rightB); ImGui::DockBuilderDockWindow("История###hist", rightB);
-  ImGui::DockBuilderDockWindow("Рендер###render", rightB);
-  ImGui::DockBuilderDockWindow("Контент-браузер###fs", bottom); ImGui::DockBuilderDockWindow("Ассеты###assets", bottom); ImGui::DockBuilderDockWindow("Журнал вывода###out", bottom); ImGui::DockBuilderDockWindow("Консоль###console", bottom);
+  ImGuiID left = ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, .17f, nullptr, &center);
+  ImGuiID right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, .25f, nullptr, &center);
+  ImGuiID bottom = ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, .28f, nullptr, &center);
+  ImGuiID bottomL = ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Left, .32f, nullptr, &bottom);
+  ImGui::DockBuilderDockWindow("Иерархия###scene", left);
+  ImGui::DockBuilderDockWindow("Проект###fs", bottomL);
+  ImGui::DockBuilderDockWindow("Свойства###insp", right); ImGui::DockBuilderDockWindow("События###node", right); ImGui::DockBuilderDockWindow("История###hist", right);
+  ImGui::DockBuilderDockWindow("Рендер###render", right);
+  ImGui::DockBuilderDockWindow("Части###parts", bottom); ImGui::DockBuilderDockWindow("Ассеты###assets", bottom); ImGui::DockBuilderDockWindow("Журнал###out", bottom); ImGui::DockBuilderDockWindow("Консоль###console", bottom);
   ImGui::DockBuilderDockWindow("Отладчик###dbg", bottom); ImGui::DockBuilderDockWindow("Поиск###search", bottom); ImGui::DockBuilderDockWindow("Задачи###todo", bottom);
   ImGui::DockBuilderDockWindow("Профайлер###prof", bottom); ImGui::DockBuilderDockWindow("Статистика###stats", bottom); ImGui::DockBuilderDockWindow("Проверка сцены###check", bottom);
   ImGui::DockBuilderDockWindow("###main", center);
   if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(center)) n->LocalFlags |= ImGuiDockNodeFlags_NoTabBar | ImGuiDockNodeFlags_NoDockingOverMe;
   // у вкладки в доке свой номер (TabId окна = GetID("#TAB") внутри окна), а не номер самого окна
   auto tabOf = [](const char* w) { return ImHashStr("#TAB", 0, ImHashStr(w)); };
-  if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(rightB)) n->SelectedTabId = tabOf("Детали###insp");
-  if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(bottom)) n->SelectedTabId = tabOf("Контент-браузер###fs");
+  if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(right)) n->SelectedTabId = tabOf("Свойства###insp");
+  if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(bottom)) n->SelectedTabId = tabOf(S.pParts ? "Части###parts" : "Журнал###out");
   ImGui::DockBuilderFinish(id);
 }
 static int s_focusFrames = 0;
@@ -911,12 +912,15 @@ bool openProject(const std::string& dir) {
       else if (k == "panels") { setOpenPanels(v.s); panelsSaved = true; } }
   }
   if (!panelsSaved) setOpenPanels("node");   // первый запуск проекта или состояние из 0.7 — минимальный набор панелей
-  // редактор всегда начинает с чистой пустой сцены: прошлые вкладки и главная сцена не открываются сами,
-  // они в один щелчок с экрана пустой сцены («Продолжить»), а также в «Сцена → Недавние», в «Контент-браузере» и по Ctrl+Shift+O
-  (void)open; (void)current;
+  // при открытии проекта возвращаются вкладки прошлого сеанса; если их нет — открывается главная сцена проекта
   S.ws = 1; newScene();
+  auto have = [](const std::string& r) { return !r.empty() && fs::exists(project::abs(r)); };
+  for (std::string r : open) if (have(r)) openScene(r);
+  if (S.tabs.size() == 1 && !S.tabs[0]->root && have(S.cfg.mainScene)) openScene(S.cfg.mainScene);
+  if (S.tabs.size() == 1 && !S.tabs[0]->root) { auto rec = S.recentScenes; for (auto& r : rec) if (have(r)) { openScene(r); break; } }
+  if (have(current)) openScene(current);
   glfwSetDropCallback(app::win, [](GLFWwindow*, int n, const char** p) { for (int i = 0; i < n; i++) s_drops.push_back(fs::normalize(p[i])); });
-  logMsg(LogLevel::Info, "Quanta Engine " QUANTA_VERSION " — Vulkan, " + gpu::deviceName);
+  logMsg(LogLevel::Info, "Quanta Engine — Vulkan, " + gpu::deviceName);
   logMsg(LogLevel::Info, "Проект: " + S.cfg.name + " (" + S.projDir + ")");
   pm::addRecent(S.projDir); s_focusFrames = 2;
   return true;
@@ -954,25 +958,25 @@ void frame(VkCommandBuffer c, float dt) {
   if (!S.remote) if (Node* r = root()) particles::step(r, dt);   // частицы видны и в редакторе
   shortcuts();
   mainMenu(); statusBar(); activityBar();
-  ImGuiID dsid = ImGui::GetID("QuantaDockspaceUE");   // новое имя: раскладка прошлых версий из imgui.ini не подхватывается
+  ImGuiID dsid = ImGui::GetID("QuantaDockspace4");   // новое имя: перегруженная раскладка 0.7 из imgui.ini не подхватывается
   if (!ImGui::DockBuilderGetNode(dsid) || S.resetLayout) { buildLayout(dsid); S.resetLayout = false; s_focusFrames = 2; }
   ImGui::DockSpaceOverViewport(dsid, ImGui::GetMainViewport(), ImGuiDockNodeFlags_None);
   center(c);
-  if (ImGui::Begin("Структура###scene")) sceneDock(); ImGui::End();
-  if (ImGui::Begin("Контент-браузер###fs")) fsDock(); ImGui::End();
-  if (ImGui::Begin("Детали###insp")) inspectorDock(); ImGui::End();
+  if (ImGui::Begin("Иерархия###scene")) sceneDock(); ImGui::End();
+  if (ImGui::Begin("Проект###fs")) fsDock(); ImGui::End();
+  if (ImGui::Begin("Свойства###insp")) inspectorDock(); ImGui::End();
   if (S.pNode) { if (ImGui::Begin("События###node", &S.pNode)) nodeDock(); ImGui::End(); }
   if (S.pHistory) { if (ImGui::Begin("История###hist", &S.pHistory)) historyDock(); ImGui::End(); }
-  std::string outT = "Журнал вывода" + std::string(S.nErr ? " (" + std::to_string(S.nErr) + ")" : "") + "###out";
+  std::string outT = "Журнал" + std::string(S.nErr ? " (" + std::to_string(S.nErr) + ")" : "") + "###out";
   if (ImGui::Begin(outT.c_str())) outputPanel(); ImGui::End();
   std::string dbgT = "Отладчик" + std::string(S.game && !S.game->errors.empty() ? " (" + std::to_string(S.game->errors.size()) + ")" : "") + "###dbg";
   { static size_t seen = 0; size_t ne = S.game ? S.game->errors.size() : 0; if (ne > seen) S.pDebugger = true; seen = ne; }   // новая ошибка в игре — показать отладчик
   if (S.pDebugger) { if (ImGui::Begin(dbgT.c_str(), &S.pDebugger)) debuggerPanel(); ImGui::End(); }
   drawExtraPanels();
-  if (s_focusFrames > 0 && --s_focusFrames == 0) {   // выбрать вкладки по умолчанию: «Размещение» (или «Журнал вывода») снизу, «Детали» справа
-    for (const char* w : {"Журнал вывода###out", "Контент-браузер###fs", "Детали###insp", "Структура###scene", "Размещение###parts", "###main"}) ImGui::SetWindowFocus(w);
+  if (s_focusFrames > 0 && --s_focusFrames == 0) {   // выбрать вкладки по умолчанию: «Части» (или «Журнал») снизу, «Свойства» справа
+    for (const char* w : {S.pParts ? "Части###parts" : "Журнал###out", "Проект###fs", "Свойства###insp", "Иерархия###scene", "###main"}) ImGui::SetWindowFocus(w);
     // SetWindowFocus вкладку в доке не переключает (выбирается только вкладка последнего окна с фокусом) — просим панель вкладок напрямую
-    for (const char* name : {"Контент-браузер###fs", "Детали###insp"})
+    for (const char* name : {S.pParts ? "Части###parts" : "Журнал###out", "Свойства###insp"})
       if (ImGuiWindow* w = ImGui::FindWindowByName(name))
         if (w->DockNode && w->DockNode->TabBar) w->DockNode->TabBar->NextSelectedTabId = w->TabId;
   }

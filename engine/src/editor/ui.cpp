@@ -67,36 +67,36 @@ static void addFonts(float sz) {
 }
 
 void applyTheme(float sc) {
-  // тема в духе Unreal Engine 5: нейтральные графитовые панели, чёрные поля ввода, синий акцент выделения, мелкие скругления
-  col::base = rgb(36, 36, 36); col::dark1 = rgb(15, 15, 15); col::dark2 = rgb(26, 26, 26); col::dark3 = rgb(21, 21, 21);
-  col::accent = rgb(0, 122, 242); col::accent2 = rgb(38, 160, 255); col::text = rgb(206, 206, 206); col::textDim = rgb(132, 132, 132); col::border = rgb(12, 12, 12);
-  col::sel = rgb(0, 112, 224, 90); col::axisX = rgb(226, 64, 64); col::axisY = rgb(112, 196, 42); col::axisZ = rgb(40, 110, 230);
+  // тема Quanta: глубокий тёмно-синий, неоновый циан и фиолетовый (цвета логотипа)
+  col::base = rgb(22, 31, 46); col::dark1 = rgb(15, 22, 34); col::dark2 = rgb(12, 18, 28); col::dark3 = rgb(8, 12, 20);
+  col::accent = rgb(54, 214, 245); col::accent2 = rgb(150, 112, 255); col::text = rgb(214, 224, 238); col::textDim = rgb(124, 139, 163); col::border = rgb(38, 54, 78);
+  col::sel = rgb(54, 214, 245, 56); col::axisX = rgb(255, 72, 96); col::axisY = rgb(120, 230, 60); col::axisZ = rgb(64, 150, 255);
   ImGuiStyle& s = ImGui::GetStyle(); s = ImGuiStyle();
-  s.WindowPadding = {6, 6}; s.FramePadding = {6, 3}; s.ItemSpacing = {6, 4}; s.ItemInnerSpacing = {4, 4}; s.IndentSpacing = 12;
-  s.ScrollbarSize = 8; s.GrabMinSize = 8; s.WindowBorderSize = 1; s.ChildBorderSize = 1; s.PopupBorderSize = 1; s.FrameBorderSize = 0; s.TabBorderSize = 0;
-  s.WindowRounding = 0; s.ChildRounding = 2; s.FrameRounding = 2; s.PopupRounding = 2; s.ScrollbarRounding = 2; s.GrabRounding = 2; s.TabRounding = 2;
-  s.WindowTitleAlign = {0, .5f}; s.WindowMenuButtonPosition = ImGuiDir_None; s.SeparatorTextBorderSize = 1; s.DockingSeparatorSize = 3;
-  s.TabBarBorderSize = 0; s.TabBarOverlineSize = 2;
+  s.WindowPadding = {7, 7}; s.FramePadding = {7, 4}; s.ItemSpacing = {6, 5}; s.ItemInnerSpacing = {5, 4}; s.IndentSpacing = 14;
+  s.ScrollbarSize = 10; s.GrabMinSize = 9; s.WindowBorderSize = 1; s.ChildBorderSize = 1; s.PopupBorderSize = 1; s.FrameBorderSize = 0; s.TabBorderSize = 0;
+  s.WindowRounding = 6; s.ChildRounding = 5; s.FrameRounding = 5; s.PopupRounding = 6; s.ScrollbarRounding = 8; s.GrabRounding = 5; s.TabRounding = 5;
+  s.WindowTitleAlign = {0, .5f}; s.WindowMenuButtonPosition = ImGuiDir_None; s.SeparatorTextBorderSize = 1; s.DockingSeparatorSize = 4;
+  s.TabBarBorderSize = 1; s.TabBarOverlineSize = 2;
   ImVec4* c = s.Colors; auto V = [](ImU32 u) { return v4(u); };
   c[ImGuiCol_Text] = V(col::text); c[ImGuiCol_TextDisabled] = V(col::textDim);
-  c[ImGuiCol_WindowBg] = V(col::base); c[ImGuiCol_ChildBg] = {0, 0, 0, 0}; c[ImGuiCol_PopupBg] = V(rgb(30, 30, 30, 252));
+  c[ImGuiCol_WindowBg] = V(col::base); c[ImGuiCol_ChildBg] = {0, 0, 0, 0}; c[ImGuiCol_PopupBg] = V(rgb(19, 28, 43, 250));
   c[ImGuiCol_Border] = V(col::border); c[ImGuiCol_BorderShadow] = {0, 0, 0, 0};
-  c[ImGuiCol_FrameBg] = V(col::dark1); c[ImGuiCol_FrameBgHovered] = V(rgb(22, 22, 22)); c[ImGuiCol_FrameBgActive] = V(rgb(10, 10, 10));
+  c[ImGuiCol_FrameBg] = V(col::dark1); c[ImGuiCol_FrameBgHovered] = V(rgb(24, 36, 54)); c[ImGuiCol_FrameBgActive] = V(rgb(30, 44, 68));
   c[ImGuiCol_TitleBg] = V(col::dark2); c[ImGuiCol_TitleBgActive] = V(col::dark2); c[ImGuiCol_TitleBgCollapsed] = V(col::dark2);
-  c[ImGuiCol_MenuBarBg] = V(col::dark3); c[ImGuiCol_ScrollbarBg] = {0, 0, 0, 0}; c[ImGuiCol_ScrollbarGrab] = V(rgb(70, 70, 70));
-  c[ImGuiCol_ScrollbarGrabHovered] = V(rgb(96, 96, 96)); c[ImGuiCol_ScrollbarGrabActive] = V(rgb(120, 120, 120));
-  c[ImGuiCol_CheckMark] = V(rgb(230, 230, 230)); c[ImGuiCol_SliderGrab] = V(rgb(120, 120, 120)); c[ImGuiCol_SliderGrabActive] = V(col::accent);
-  c[ImGuiCol_Button] = V(rgb(56, 56, 56)); c[ImGuiCol_ButtonHovered] = V(rgb(76, 76, 76)); c[ImGuiCol_ButtonActive] = V(rgb(26, 26, 26));
-  c[ImGuiCol_Header] = V(rgb(0, 112, 224, 110)); c[ImGuiCol_HeaderHovered] = V(rgb(255, 255, 255, 18)); c[ImGuiCol_HeaderActive] = V(rgb(0, 112, 224, 160));
-  c[ImGuiCol_Separator] = V(rgb(18, 18, 18)); c[ImGuiCol_SeparatorHovered] = V(col::accent); c[ImGuiCol_SeparatorActive] = V(col::accent2);
+  c[ImGuiCol_MenuBarBg] = V(col::dark3); c[ImGuiCol_ScrollbarBg] = {0, 0, 0, 0}; c[ImGuiCol_ScrollbarGrab] = V(rgb(44, 62, 90));
+  c[ImGuiCol_ScrollbarGrabHovered] = V(rgb(60, 84, 120)); c[ImGuiCol_ScrollbarGrabActive] = V(col::accent);
+  c[ImGuiCol_CheckMark] = V(col::accent); c[ImGuiCol_SliderGrab] = V(rgb(54, 214, 245, 200)); c[ImGuiCol_SliderGrabActive] = V(col::accent2);
+  c[ImGuiCol_Button] = V(rgb(28, 42, 63)); c[ImGuiCol_ButtonHovered] = V(rgb(36, 56, 86)); c[ImGuiCol_ButtonActive] = V(rgb(74, 62, 140));
+  c[ImGuiCol_Header] = V(rgb(54, 214, 245, 46)); c[ImGuiCol_HeaderHovered] = V(rgb(54, 214, 245, 22)); c[ImGuiCol_HeaderActive] = V(rgb(150, 112, 255, 80));
+  c[ImGuiCol_Separator] = V(col::border); c[ImGuiCol_SeparatorHovered] = V(col::accent); c[ImGuiCol_SeparatorActive] = V(col::accent2);
   c[ImGuiCol_ResizeGrip] = {0, 0, 0, 0}; c[ImGuiCol_ResizeGripHovered] = V(col::accent); c[ImGuiCol_ResizeGripActive] = V(col::accent2);
-  c[ImGuiCol_Tab] = V(col::dark2); c[ImGuiCol_TabHovered] = V(rgb(52, 52, 52)); c[ImGuiCol_TabSelected] = V(col::base); c[ImGuiCol_TabSelectedOverline] = V(col::accent);
-  c[ImGuiCol_TabDimmed] = V(col::dark2); c[ImGuiCol_TabDimmedSelected] = V(col::base); c[ImGuiCol_TabDimmedSelectedOverline] = V(rgb(0, 0, 0, 0));
-  c[ImGuiCol_DockingPreview] = V(rgb(0, 112, 224, 90)); c[ImGuiCol_DockingEmptyBg] = V(rgb(16, 16, 16));
-  c[ImGuiCol_TableHeaderBg] = V(rgb(47, 47, 47)); c[ImGuiCol_TableBorderStrong] = V(col::border); c[ImGuiCol_TableBorderLight] = V(rgb(28, 28, 28));
-  c[ImGuiCol_TableRowBg] = {0, 0, 0, 0}; c[ImGuiCol_TableRowBgAlt] = V(rgb(255, 255, 255, 6));
-  c[ImGuiCol_TextSelectedBg] = V(rgb(0, 112, 224, 110)); c[ImGuiCol_DragDropTarget] = V(col::accent2); c[ImGuiCol_NavHighlight] = V(col::accent);
-  c[ImGuiCol_ModalWindowDimBg] = {0, 0, 0, .55f}; c[ImGuiCol_PlotHistogram] = V(col::accent); c[ImGuiCol_PlotLines] = V(col::accent2);
+  c[ImGuiCol_Tab] = V(col::dark2); c[ImGuiCol_TabHovered] = V(rgb(30, 44, 66)); c[ImGuiCol_TabSelected] = V(col::base); c[ImGuiCol_TabSelectedOverline] = V(col::accent);
+  c[ImGuiCol_TabDimmed] = V(col::dark2); c[ImGuiCol_TabDimmedSelected] = V(col::base); c[ImGuiCol_TabDimmedSelectedOverline] = V(rgb(150, 112, 255, 160));
+  c[ImGuiCol_DockingPreview] = V(rgb(54, 214, 245, 90)); c[ImGuiCol_DockingEmptyBg] = V(col::dark3);
+  c[ImGuiCol_TableHeaderBg] = V(col::dark1); c[ImGuiCol_TableBorderStrong] = V(col::border); c[ImGuiCol_TableBorderLight] = V(rgb(30, 42, 62));
+  c[ImGuiCol_TableRowBg] = {0, 0, 0, 0}; c[ImGuiCol_TableRowBgAlt] = V(rgb(255, 255, 255, 7));
+  c[ImGuiCol_TextSelectedBg] = V(rgb(54, 214, 245, 80)); c[ImGuiCol_DragDropTarget] = V(col::accent2); c[ImGuiCol_NavHighlight] = V(col::accent);
+  c[ImGuiCol_ModalWindowDimBg] = {0.02f, 0.03f, 0.06f, .6f}; c[ImGuiCol_PlotHistogram] = V(col::accent2); c[ImGuiCol_PlotLines] = V(col::accent);
   s.ScaleAllSizes(sc);
 }
 
@@ -174,9 +174,9 @@ void image(const char* name, float size, ImU32 tint) {
 bool iconButton(const char* id, const char* iconName, const char* tip, bool active, float size) {
   Icon i = icon(iconName); float s = size > 0 ? size : 16 * s_scale;
   ImGui::PushID(id);
-  if (active) ImGui::PushStyleColor(ImGuiCol_Button, v4(rgb(0, 112, 224, 80)));
+  if (active) ImGui::PushStyleColor(ImGuiCol_Button, v4(rgb(54, 214, 245, 50)));
   else ImGui::PushStyleColor(ImGuiCol_Button, {0, 0, 0, 0});
-  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, v4(rgb(255, 255, 255, 25))); ImGui::PushStyleColor(ImGuiCol_ButtonActive, v4(rgb(0, 112, 224, 140)));
+  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, v4(rgb(255, 255, 255, 25))); ImGui::PushStyleColor(ImGuiCol_ButtonActive, v4(rgb(150, 112, 255, 110)));
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {4 * s_scale, 4 * s_scale});
   bool r = i.ok ? ImGui::ImageButton("##b", i.tex, {s, s}, i.uv0, i.uv1, {0, 0, 0, 0}, active ? v4(col::accent) : ImVec4(1, 1, 1, 1)) : ImGui::Button(iconName);
   ImGui::PopStyleVar(); ImGui::PopStyleColor(3);

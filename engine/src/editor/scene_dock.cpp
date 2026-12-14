@@ -1,4 +1,4 @@
-// Панель «Структура»: дерево объектов (иконки, видимость, скрипты, перетаскивание), контекстное меню, диалог «Создать объект»
+// Панель «Иерархия»: дерево объектов (иконки, видимость, скрипты, перетаскивание), контекстное меню, диалог «Создать объект»
 #include "ed.h"
 #include <imgui_internal.h>
 #include <algorithm>
@@ -156,13 +156,21 @@ static void drawNodeRow(Node* n, int depth, bool remote) {
   ImGui::PopID();
 }
 
-static void emptySceneButtons() {   // пустая сцена: как пустой Outliner в UE — только кнопки создания корня
-  ImGui::Spacing();
-  if (ImGui::Button("+ Уровень (Node3D)")) { Node* n = addNode("Node3D", nullptr); if (n) n->name = "Уровень"; }
-  ImGui::SameLine(); if (ImGui::Button("+ UI (Control)")) { Node* n = addNode("Control", nullptr); if (n) { n->name = "UI"; n->set("anchor", Var::Int(9)); } }
-  ImGui::SameLine(); if (ImGui::Button("Другой…")) openCreateDialog(1);
-  ImGui::SameLine(); if (ImGui::Button("Экземпляр…")) ImGui::OpenPopup("root_inst");
+static void emptySceneButtons() {
+  float s = ui::scale(); ImGui::Spacing(); ImGui::TextDisabled("Создать корневой объект:"); ImGui::Spacing();
+  auto big = [&](const char* icon, const char* label, const char* tip) {
+    ImVec2 p = ImGui::GetCursorScreenPos(); float w = ImGui::GetContentRegionAvail().x, h = 30 * s;
+    bool r = ImGui::Button((std::string("##") + label).c_str(), {w, h}); ui::tooltip(tip);
+    ImDrawList* dl = ImGui::GetWindowDrawList(); ui::Icon ic = ui::icon(icon); float is = 16 * s;
+    if (ic.ok) dl->AddImage(ic.tex, {p.x + 10 * s, p.y + (h - is) * .5f}, {p.x + 10 * s + is, p.y + (h + is) * .5f}, ic.uv0, ic.uv1);
+    dl->AddText({p.x + 34 * s, p.y + (h - ImGui::GetFontSize()) * .5f}, ui::col::text, label); return r; };
+  if (big("Node3D", "3D-сцена", "Корень — Node3D: уровень, персонаж, предмет")) { Node* n = addNode("Node3D", nullptr); if (n) n->name = "Сцена"; }
+  if (big("Control", "Интерфейс", "Корень — Control: меню, экран интерфейса")) { Node* n = addNode("Control", nullptr); if (n) { n->name = "Интерфейс"; n->set("anchor", Var::Int(9)); } }
+  if (big("Node", "Другой объект…", "Выбрать тип корневого объекта")) openCreateDialog(1);
+  if (big("Instance", "Экземпляр сцены…", "Начать с копии другой сцены")) ImGui::OpenPopup("root_inst");
   { std::string o; if (quickPick("root_inst", ".tscn", o)) instanceScene(o, nullptr); }
+  ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();
+  ImGui::TextDisabled("Или перетащите .tscn или модель (.glb, .fbx, .obj…) из «Проекта».");
 }
 
 void sceneDock() {

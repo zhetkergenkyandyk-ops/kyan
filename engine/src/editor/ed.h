@@ -140,7 +140,7 @@ void assetsPanel(); void profilerPanel(); void consolePanel(); void renderPanel(
 void menuBarTools(); void activityBar(); void statusBar(); void commandPalette(); void showToast(const std::string& t);
 void openFolderExternally(const std::string& dir); void drawExtraPanels(); void panelsMenu(); void openPanel(const char* id); void testConsole(const std::string& code);
 std::string openPanelsList(); void setOpenPanels(const std::string& list);   // открытые панели — в editor_state.cfg проекта
-void requestInstance();                                                        // «Добавить экземпляр сцены…» (выбор в «Структуре»)
+void requestInstance();                                                        // «Добавить экземпляр сцены…» (выбор в «Иерархии»)
 void toProjectManager();                                                       // в список проектов (спросит про несохранённое)
 void openResFile(const std::string& res); void resFileMenu(const std::string& res, bool dir);
 void createDialog(); void scriptDialogs(); void docsWindow(); void fsDialogs();
@@ -157,12 +157,12 @@ void openInspectorFor(Node* n);
 vec2 gameSize();
 // быстрое создание (create.cpp)
 struct QuickItem { const char* id; const char* icon; const char* title; const char* group; const char* desc = ""; const char* tags = ""; };   // tags — слова для поиска
-void partsPanel();                                         // панель «Размещение»: плитки с поиском, щелчок — создать, перетаскивание во вьюпорт — поставить
+void partsPanel();                                         // панель «Части»: плитки с поиском, щелчок — создать, перетаскивание во вьюпорт — поставить
 bool fuzzyMatch(const std::string& hay, const std::string& q);   // все слова запроса есть в строке (без учёта регистра, кириллица тоже)
 const std::vector<QuickItem>& quickItems();
 void controlDefaults(Node* n);                             // размеры нового элемента интерфейса
 Node* ensureRoot3D();                                      // корень 3D-сцены (создаётся, если сцена пуста)
 Node* quickCreate(const std::string& id, const vec3* at = nullptr, bool surface = true);   // at — точка в мире (иначе перед камерой)
-void starterScene(int kind);                               // 0 базовый уровень, 2 пустой уровень, 3 слой UI (остальное — как 0)
+void starterScene(int kind);                               // 0 3D-мир, 1 открытый мир, 2 пустой 3D, 3 интерфейс, 4 витрина графики, 5 витрина природы
 bool quickCreateMenu(const vec3* at);                      // пункты меню «Создать» (внутри BeginMenu/BeginPopup)
 }
