@@ -194,7 +194,7 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   return nullptr;
 }
 
-// составные объекты (тело + сетка + форма) в «Иерархии» свёрнуты — дерево остаётся коротким
+// составные объекты (тело + сетка + форма) в «Структуре» свёрнуты — дерево остаётся коротким
 static std::unique_ptr<Node> build(const std::string& id) { auto n = buildRaw(id); if (n && !n->children.empty() && n->type != "Path3D") n->editorExpanded = false; return n; }
 
 const std::vector<QuickItem>& quickItems() {
@@ -219,7 +219,7 @@ const std::vector<QuickItem>& quickItems() {
     {"glass", "PrimGlass", "Стекло", "Фигуры", "Стеклянная панель 2×2 м с преломлением: окна, витрины.", "окно витрина прозрачный glass"},
     {"water", "PrimWater", "Вода", "Фигуры", "Водная гладь 8×8 м: рябь, преломление, глубина.", "озеро пруд бассейн море water"},
     {"mirror", "PrimMirror", "Зеркало", "Фигуры", "Гладкий металл 2×2 м: отражает сцену (лучше с SSR или трассировкой в «Окружении»).", "зеркало отражение mirror"},
-    {"model", "MeshInstance3D", "Модель из файла", "Фигуры", "Пустая модель: выберите файл (glTF, FBX, OBJ, DAE, 3DS, BLEND… — около 70 форматов) в «Инспекторе».", "модель файл импорт fbx obj gltf model"},
+    {"model", "MeshInstance3D", "Модель из файла", "Фигуры", "Пустая модель: выберите файл (glTF, FBX, OBJ, DAE, 3DS, BLEND… — около 70 форматов) в «Деталях».", "модель файл импорт fbx obj gltf model"},
     {"label3d", "Label3D", "Текст 3D", "Фигуры", "Надпись в мире, всегда смотрит на камеру: имена, таблички, подсказки.", "текст надпись табличка label3d text"},
     {"sprite3d", "Sprite3D", "Картинка 3D", "Фигуры", "Картинка в мире, повёрнутая к камере: иконки, листья, 2,5D-персонажи.", "спрайт картинка billboard sprite3d"},
     // физика
@@ -350,7 +350,7 @@ static bool attachesToSelection(const std::string& id, const Node* sel) {
   return false;
 }
 static const char* behaviorHint(const std::string& id) {
-  if (id.rfind("shape_", 0) == 0) return "Форма работает внутри физического тела: перетащите её в тело в «Иерархии»";
+  if (id.rfind("shape_", 0) == 0) return "Форма работает внутри физического тела: перетащите её в тело в «Структуре»";
   if (id == "force") return "Сила толкает родителя: перетащите её в твёрдое тело или персонажа";
   if (id == "flicker") return "Мерцает родитель: перетащите в свет (лампочку, прожектор)";
   if (id == "path_follow") return "Движение по пути работает внутри «Пути» (Path3D)";
@@ -525,7 +525,7 @@ void starterScene(int kind) {
   changed("Стартовая сцена: 3D-мир"); showToast("Готов 3D-мир");
 }
 
-// ---------------- меню «+ Создать» и панель «Части» ----------------
+// ---------------- меню «+ Создать» и панель «Размещение» ----------------
 // группы частей в порядке появления в quickItems()
 static std::vector<const char*> quickGroups() {
   std::vector<const char*> g;
@@ -615,7 +615,7 @@ bool quickCreateMenu(const vec3* at) {
     }
     ImGui::EndTable();
   }
-  ImGui::TextDisabled("Наведите на часть — подсказка. Все части с картинками — панель «Части».");
+  ImGui::TextDisabled("Наведите на часть — подсказка. Все части с картинками — панель «Размещение».");
   return r;
 }
 
@@ -639,8 +639,8 @@ static void tileText(ImDrawList* dl, ImVec2 p, float w, const char* t, ImU32 col
 static bool chip(const char* label, bool active) {
   float s = ui::scale();
   ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 10 * s); ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8 * s, 2 * s});
-  ImGui::PushStyleColor(ImGuiCol_Button, active ? ui::v4(IM_COL32(30, 110, 150, 255)) : ui::v4(IM_COL32(255, 255, 255, 14)));
-  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? ui::v4(IM_COL32(40, 140, 185, 255)) : ui::v4(IM_COL32(255, 255, 255, 34)));
+  ImGui::PushStyleColor(ImGuiCol_Button, active ? ui::v4(IM_COL32(0, 102, 204, 255)) : ui::v4(IM_COL32(255, 255, 255, 14)));
+  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? ui::v4(IM_COL32(0, 122, 242, 255)) : ui::v4(IM_COL32(255, 255, 255, 34)));
   bool r = ImGui::Button(label);
   ImGui::PopStyleColor(2); ImGui::PopStyleVar(2); return r;
 }
@@ -680,8 +680,8 @@ void partsPanel() {
       ImVec2 p = ImGui::GetCursorScreenPos();
       bool click = ImGui::InvisibleButton("##tile", {tw, th});
       bool hov = ImGui::IsItemHovered(), act = ImGui::IsItemActive();
-      dl->AddRectFilled(p, {p.x + tw, p.y + th}, act ? IM_COL32(54, 214, 245, 60) : hov ? IM_COL32(255, 255, 255, 30) : IM_COL32(255, 255, 255, 10), 6 * s);
-      if (hov) dl->AddRect(p, {p.x + tw, p.y + th}, IM_COL32(54, 214, 245, 140), 6 * s);
+      dl->AddRectFilled(p, {p.x + tw, p.y + th}, act ? IM_COL32(0, 122, 242, 60) : hov ? IM_COL32(255, 255, 255, 30) : IM_COL32(255, 255, 255, 10), 6 * s);
+      if (hov) dl->AddRect(p, {p.x + tw, p.y + th}, IM_COL32(0, 122, 242, 140), 6 * s);
       ui::Icon ic = ui::icon(it.icon, true);
       ImVec2 i0{p.x + (tw - is) * .5f, p.y + 8 * s};
       if (ic.ok) dl->AddImage(ic.tex, i0, {i0.x + is, i0.y + is}, ic.uv0, ic.uv1);

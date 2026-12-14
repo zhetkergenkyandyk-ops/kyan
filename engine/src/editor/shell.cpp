@@ -50,7 +50,7 @@ static std::vector<PanelDef>& panels() {
     {"Консоль", "###console", &S.pConsole, "Keyboard", "Консоль"}, {"Рендер", "###render", &S.pRender, "Environment", "Рендер"},
     {"Поиск", "###search", &S.pSearch, "Search", "Поиск"}, {"Задачи", "###todo", &S.pTodo, "ListSelect", "Задачи"},
     {"Статистика", "###stats", &S.pStats, "Grid", "Стат."}, {"Проверка сцены", "###check", &S.pCheck, "StatusWarning", "Проверка"},
-    {"Части", "###parts", &S.pParts, "PrimCube", "Части"}};
+    {"Размещение", "###parts", &S.pParts, "PrimCube", "Размещение актёров"}};
   return p;
 }
 static std::string s_focusPanel;
@@ -140,7 +140,7 @@ void commandPalette() {
       if (ImGui::InvisibleButton("##c", {w, h}) && en) chosen = c;
       bool hov = ImGui::IsItemHovered(); if (hov && ImGui::GetIO().MouseDelta.x * ImGui::GetIO().MouseDelta.y != 0) cur = i;
       ImDrawList* dl = ImGui::GetWindowDrawList();
-      if (i == cur) { dl->AddRectFilled(p, {p.x + w, p.y + h}, IM_COL32(54, 214, 245, 40), 4); dl->AddRectFilled(p, {p.x + 3, p.y + h}, ui::col::accent, 2); if (ImGui::GetScrollMaxY() > 0 && !ImGui::IsItemVisible()) ImGui::SetScrollHereY(); }
+      if (i == cur) { dl->AddRectFilled(p, {p.x + w, p.y + h}, IM_COL32(0, 122, 242, 40), 4); dl->AddRectFilled(p, {p.x + 3, p.y + h}, ui::col::accent, 2); if (ImGui::GetScrollMaxY() > 0 && !ImGui::IsItemVisible()) ImGui::SetScrollHereY(); }
       ui::Icon ic = ui::icon(c->icon); float is = 16 * s; if (ic.ok) dl->AddImage(ic.tex, {p.x + 10 * s, p.y + (h - is) * .5f}, {p.x + 10 * s + is, p.y + (h + is) * .5f}, ic.uv0, ic.uv1, en ? 0xFFFFFFFF : 0x60FFFFFF);
       float ty = p.y + (h - ImGui::GetFontSize()) * .5f;
       dl->AddText({p.x + 34 * s, ty}, ui::col::textDim, c->cat.c_str()); float cw = ImGui::CalcTextSize(c->cat.c_str()).x;
@@ -188,7 +188,7 @@ void menuBarTools() {
     ImVec2 p{s_bx + 8 * s, s_by}; ImGui::SetCursorScreenPos(p);
     if (ImGui::InvisibleButton("##rq", {cw, bh})) ImGui::OpenPopup("##renderq");
     bool hv = ImGui::IsItemHovered() || ImGui::IsPopupOpen("##renderq"); ui::tooltip("Качество и настройки рендера вьюпорта");
-    dl->AddRectFilled(p, {p.x + cw, p.y + bh}, hv ? IM_COL32(30, 46, 70, 255) : ui::col::dark1, 6 * s);
+    dl->AddRectFilled(p, {p.x + cw, p.y + bh}, hv ? IM_COL32(53, 53, 53, 255) : ui::col::dark1, 6 * s);
     dl->AddRect(p, {p.x + cw, p.y + bh}, hv ? ui::col::accent : ui::col::border, 6 * s);
     ui::Icon ic = ui::icon("Environment"); float is = 14 * s;
     if (ic.ok) dl->AddImage(ic.tex, {p.x + 8 * s, p.y + (bh - is) * .5f}, {p.x + 8 * s + is, p.y + (bh + is) * .5f}, ic.uv0, ic.uv1);
@@ -228,7 +228,7 @@ void menuBarTools() {
     ImVec2 p{px, s_by}; ImGui::SetCursorScreenPos(p);
     if (ImGui::InvisibleButton("##pal", {pw, bh})) S.winPalette = true;
     bool hv = ImGui::IsItemHovered(); ui::tooltip("Все команды редактора: начните вводить название");
-    dl->AddRectFilled(p, {p.x + pw, p.y + bh}, hv ? IM_COL32(30, 46, 70, 255) : ui::col::dark1, 6 * s);
+    dl->AddRectFilled(p, {p.x + pw, p.y + bh}, hv ? IM_COL32(53, 53, 53, 255) : ui::col::dark1, 6 * s);
     dl->AddRect(p, {p.x + pw, p.y + bh}, hv ? ui::col::accent : ui::col::border, 6 * s);
     ui::Icon ic = ui::icon("Search"); float is = 14 * s; if (ic.ok) dl->AddImage(ic.tex, {p.x + 9 * s, p.y + (bh - is) * .5f}, {p.x + 9 * s + is, p.y + (bh + is) * .5f}, ic.uv0, ic.uv1, 0xB0FFFFFF);
     float ty = p.y + (bh - ImGui::GetFontSize()) * .5f;
@@ -243,7 +243,7 @@ static bool actItem(const char* id, const char* icon, const char* label, bool ac
   float s = ui::scale(); float w = ImGui::GetContentRegionAvail().x, h = 48 * s;
   ImVec2 p = ImGui::GetCursorScreenPos(); ImGui::PushID(id); bool r = ImGui::InvisibleButton("##a", {w, h}); bool hv = ImGui::IsItemHovered(); ImGui::PopID();
   ImDrawList* dl = ImGui::GetWindowDrawList(); ImU32 ac = accent2 ? ui::col::accent2 : ui::col::accent;
-  if (active) { dl->AddRectFilled({p.x + 4 * s, p.y + 2 * s}, {p.x + w - 4 * s, p.y + h - 2 * s}, accent2 ? IM_COL32(150, 112, 255, 34) : IM_COL32(54, 214, 245, 30), 8); dl->AddRectFilled({p.x, p.y + 8 * s}, {p.x + 3 * s, p.y + h - 8 * s}, ac, 2); }
+  if (active) { dl->AddRectFilled({p.x + 4 * s, p.y + 2 * s}, {p.x + w - 4 * s, p.y + h - 2 * s}, accent2 ? IM_COL32(38, 160, 255, 34) : IM_COL32(0, 122, 242, 30), 8); dl->AddRectFilled({p.x, p.y + 8 * s}, {p.x + 3 * s, p.y + h - 8 * s}, ac, 2); }
   else if (hv) dl->AddRectFilled({p.x + 4 * s, p.y + 2 * s}, {p.x + w - 4 * s, p.y + h - 2 * s}, IM_COL32(255, 255, 255, 12), 8);
   ui::Icon ic = ui::icon(icon); float is = 20 * s;
   if (ic.ok) dl->AddImage(ic.tex, {p.x + (w - is) * .5f, p.y + 6 * s}, {p.x + (w + is) * .5f, p.y + 6 * s + is}, ic.uv0, ic.uv1, active ? ac : hv ? 0xFFFFFFFF : 0xC8FFFFFF);
@@ -318,7 +318,7 @@ void statusBar() {
     std::string errs = std::to_string(S.nErr), warns = std::to_string(S.nWarn);
     ui::Icon ie = ui::icon("StatusError"), iw = ui::icon("StatusWarning"); float is = 14 * s;
     float ew = is * 2 + 22 * s + ImGui::CalcTextSize(errs.c_str()).x + ImGui::CalcTextSize(warns.c_str()).x, ex = fx - ew - 18 * s;
-    ImGui::SetCursorScreenPos({ex, wp.y}); if (ImGui::InvisibleButton("##errs", {ew, ws.y})) ImGui::SetWindowFocus("Журнал###out"); ui::tooltip("Ошибки и предупреждения — открыть «Журнал»");
+    ImGui::SetCursorScreenPos({ex, wp.y}); if (ImGui::InvisibleButton("##errs", {ew, ws.y})) ImGui::SetWindowFocus("Журнал вывода###out"); ui::tooltip("Ошибки и предупреждения — открыть «Журнал вывода»");
     if (ie.ok) dl->AddImage(ie.tex, {ex, wp.y + (ws.y - is) * .5f}, {ex + is, wp.y + (ws.y + is) * .5f}, ie.uv0, ie.uv1, S.nErr ? 0xFFFFFFFF : 0x60FFFFFF);
     dl->AddText({ex + is + 4 * s, ty}, S.nErr ? IM_COL32(255, 120, 120, 255) : ui::col::textDim, errs.c_str());
     float wx = ex + is + 14 * s + ImGui::CalcTextSize(errs.c_str()).x;
@@ -348,7 +348,7 @@ void assetsPanel() {
       ImGui::SameLine(0, 2); ImGui::TextDisabled("›"); ImGui::SameLine(0, 2); ImGui::PushID(acc.c_str()); if (ImGui::SmallButton(part.c_str())) s_adir = acc; ImGui::PopID(); a = b + 1; } }
   ImGui::SameLine(); ImGui::SetNextItemWidth(170 * s); ImGui::InputTextWithHint("##af", "Фильтр", s_afilter, sizeof s_afilter);
   const char* kinds[] = {"Все", "Сцены", "Скрипты", "Модели", "Текстуры", "Аудио", "Прочее"};
-  for (int i = 0; i < 7; i++) { ImGui::SameLine(0, i ? 2 : 8 * s); bool a = s_atype == i; if (a) ImGui::PushStyleColor(ImGuiCol_Button, ui::v4(IM_COL32(54, 214, 245, 70)));
+  for (int i = 0; i < 7; i++) { ImGui::SameLine(0, i ? 2 : 8 * s); bool a = s_atype == i; if (a) ImGui::PushStyleColor(ImGuiCol_Button, ui::v4(IM_COL32(0, 122, 242, 70)));
     if (ImGui::SmallButton(kinds[i])) s_atype = i; if (a) ImGui::PopStyleColor(); }
   ImGui::SameLine(0, 8 * s); ImGui::SetNextItemWidth(90 * s); ImGui::SliderFloat("##ts", &s_tile, 56, 150, "%.0f"); ui::tooltip("Размер плиток");
   ImGui::Separator();
@@ -369,13 +369,13 @@ void assetsPanel() {
     if (ImGui::BeginDragDropSource()) { ImGui::SetDragDropPayload("QFILE", r.c_str(), r.size() + 1); ImGui::TextUnformatted(r.c_str()); ImGui::EndDragDropSource(); }
     if (ImGui::BeginPopupContextItem("ctx")) { S.fsSel = r; resFileMenu(r, e.dir); ImGui::EndPopup(); }
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(p, {p.x + tile, p.y + th}, sel ? IM_COL32(54, 214, 245, 46) : hv ? IM_COL32(255, 255, 255, 14) : IM_COL32(255, 255, 255, 5), 6);
+    dl->AddRectFilled(p, {p.x + tile, p.y + th}, sel ? IM_COL32(0, 122, 242, 46) : hv ? IM_COL32(255, 255, 255, 14) : IM_COL32(255, 255, 255, 5), 6);
     if (sel) dl->AddRect(p, {p.x + tile, p.y + th}, ui::col::accent, 6);
     ImVec2 a{p.x + 6 * s, p.y + 6 * s}, b{p.x + tile - 6 * s, p.y + tile - 6 * s};
     int kind = e.dir ? 0 : fileKind(e.name);
-    if (kind == 4) { uint32_t tx = world::texture(r, false); dl->AddRectFilled(a, b, IM_COL32(10, 14, 22, 255), 4); if (tx) dl->AddImage(ui::texAlpha(tx), a, b); }
+    if (kind == 4) { uint32_t tx = world::texture(r, false); dl->AddRectFilled(a, b, IM_COL32(17, 17, 17, 255), 4); if (tx) dl->AddImage(ui::texAlpha(tx), a, b); }
     else { const char* icn = e.dir ? "Folder" : fileIcon(e.name); ui::Icon ic = ui::icon(icn, true); float is = (tile - 12 * s) * .55f; ImVec2 c{(a.x + b.x) * .5f, (a.y + b.y) * .5f};
-      ImU32 bg = kind == 1 ? IM_COL32(54, 214, 245, 26) : kind == 2 ? IM_COL32(150, 112, 255, 30) : kind == 3 ? IM_COL32(255, 170, 80, 26) : IM_COL32(255, 255, 255, 8);
+      ImU32 bg = kind == 1 ? IM_COL32(0, 122, 242, 26) : kind == 2 ? IM_COL32(38, 160, 255, 30) : kind == 3 ? IM_COL32(255, 170, 80, 26) : IM_COL32(255, 255, 255, 8);
       dl->AddRectFilled(a, b, bg, 4); if (ic.ok) dl->AddImage(ic.tex, {c.x - is * .5f, c.y - is * .5f}, {c.x + is * .5f, c.y + is * .5f}, ic.uv0, ic.uv1); }
     // подпись (две строки, с обрезкой)
     std::string nm = e.name; ImVec4 clip{p.x + 4 * s, p.y + tile, p.x + tile - 4 * s, p.y + th};
@@ -695,8 +695,8 @@ void drawExtraPanels() {
   auto& P = panels();
   for (size_t i = 0; i < P.size(); i++) {
     if (!*P[i].open) continue; std::string name = std::string(P[i].title) + P[i].id;
-    // новая панель в старой раскладке (editor_layout.ini без неё) — во вкладки рядом с «Журналом», а не отдельным окном
-    if (ImGuiWindow* j = ImGui::FindWindowByName("Журнал###out")) if (j->DockId && !ImGui::FindWindowSettingsByID(ImHashStr(name.c_str()))) ImGui::SetNextWindowDockID(j->DockId, ImGuiCond_FirstUseEver);
+    // новая панель в старой раскладке (editor_layout.ini без неё) — во вкладки рядом с «Журналом вывода», а не отдельным окном
+    if (ImGuiWindow* j = ImGui::FindWindowByName("Журнал вывода###out")) if (j->DockId && !ImGui::FindWindowSettingsByID(ImHashStr(name.c_str()))) ImGui::SetNextWindowDockID(j->DockId, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(name.c_str(), P[i].open)) fns[i](); ImGui::End();
   }
   if (!s_focusPanel.empty()) { ImGui::SetWindowFocus(s_focusPanel.c_str()); s_focusPanel.clear(); }
@@ -707,11 +707,11 @@ static void panelItem(const char* id, const char* label, const char* key = nullp
   for (auto& p : panels()) if (!strcmp(p.id, id)) { if (ImGui::MenuItem(label, key, *p.open)) togglePanel(p); return; }
 }
 void panelsMenu() {
-  panelItem("###parts", "Части (из чего собрать игру)");
-  if (ImGui::MenuItem("Иерархия")) s_focusPanel = "###scene";
-  if (ImGui::MenuItem("Свойства")) s_focusPanel = "###insp";
-  if (ImGui::MenuItem("Проект (файлы)")) s_focusPanel = "###fs";
-  if (ImGui::MenuItem("Журнал")) s_focusPanel = "###out";
+  panelItem("###parts", "Размещение актёров");
+  if (ImGui::MenuItem("Структура")) s_focusPanel = "###scene";
+  if (ImGui::MenuItem("Детали")) s_focusPanel = "###insp";
+  if (ImGui::MenuItem("Контент-браузер")) s_focusPanel = "###fs";
+  if (ImGui::MenuItem("Журнал вывода")) s_focusPanel = "###out";
   ImGui::Separator();
   if (ImGui::MenuItem("События (сигналы, группы)", nullptr, S.pNode)) toggleDock(S.pNode, "###node");
   if (ImGui::MenuItem("История правок", nullptr, S.pHistory)) toggleDock(S.pHistory, "###hist");
@@ -728,7 +728,7 @@ void panelsMenu() {
 }
 // открытые панели в editor_state.cfg проекта: «node,console,…» (id без ###)
 std::string openPanelsList() {
-  std::string r = "v8"; auto add = [&](bool f, const char* id) { if (!f) return; if (!r.empty()) r += ","; r += id + 3; };   // v8 — список знает о панели «Части»
+  std::string r = "v8"; auto add = [&](bool f, const char* id) { if (!f) return; if (!r.empty()) r += ","; r += id + 3; };   // v8 — список знает о панели «Размещение»
   add(S.pNode, "###node"); add(S.pHistory, "###hist"); add(S.pDebugger, "###dbg");
   for (auto& p : panels()) add(*p.open, p.id);
   return r;
@@ -737,7 +737,7 @@ void setOpenPanels(const std::string& list) {
   std::string l = "," + list + ","; auto has = [&](const char* id) { return l.find(std::string(",") + (id + 3) + ",") != std::string::npos; };
   S.pNode = has("###node"); S.pHistory = has("###hist"); S.pDebugger = has("###dbg");
   bool v8 = l.find(",v8,") != std::string::npos;
-  for (auto& p : panels()) *p.open = has(p.id) || (!v8 && !strcmp(p.id, "###parts"));   // проекты 0.7 — «Части» открыты
+  for (auto& p : panels()) *p.open = has(p.id) || (!v8 && !strcmp(p.id, "###parts"));   // проекты 0.7 — «Размещение» открыты
 }
 void testConsole(const std::string& code) {
   std::string out; S.console.push_back({0, code}); bool ok = lapi::exec(S.game.get(), code, nullptr, out); S.console.push_back({ok ? 1 : 2, out}); openPanel("###console");

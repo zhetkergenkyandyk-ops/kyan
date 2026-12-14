@@ -140,7 +140,7 @@ void assetsPanel(); void profilerPanel(); void consolePanel(); void renderPanel(
 void menuBarTools(); void activityBar(); void statusBar(); void commandPalette(); void showToast(const std::string& t);
 void openFolderExternally(const std::string& dir); void drawExtraPanels(); void panelsMenu(); void openPanel(const char* id); void testConsole(const std::string& code);
 std::string openPanelsList(); void setOpenPanels(const std::string& list);   // открытые панели — в editor_state.cfg проекта
-void requestInstance();                                                        // «Добавить экземпляр сцены…» (выбор в «Иерархии»)
+void requestInstance();                                                        // «Добавить экземпляр сцены…» (выбор в «Структуре»)
 void toProjectManager();                                                       // в список проектов (спросит про несохранённое)
 void openResFile(const std::string& res); void resFileMenu(const std::string& res, bool dir);
 void createDialog(); void scriptDialogs(); void docsWindow(); void fsDialogs();
@@ -157,7 +157,7 @@ void openInspectorFor(Node* n);
 vec2 gameSize();
 // быстрое создание (create.cpp)
 struct QuickItem { const char* id; const char* icon; const char* title; const char* group; const char* desc = ""; const char* tags = ""; };   // tags — слова для поиска
-void partsPanel();                                         // панель «Части»: плитки с поиском, щелчок — создать, перетаскивание во вьюпорт — поставить
+void partsPanel();                                         // панель «Размещение»: плитки с поиском, щелчок — создать, перетаскивание во вьюпорт — поставить
 bool fuzzyMatch(const std::string& hay, const std::string& q);   // все слова запроса есть в строке (без учёта регистра, кириллица тоже)
 const std::vector<QuickItem>& quickItems();
 void controlDefaults(Node* n);                             // размеры нового элемента интерфейса

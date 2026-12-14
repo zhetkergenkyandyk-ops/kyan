@@ -1,4 +1,4 @@
-// Панель «Иерархия»: дерево объектов (иконки, видимость, скрипты, перетаскивание), контекстное меню, диалог «Создать объект»
+// Панель «Структура»: дерево объектов (иконки, видимость, скрипты, перетаскивание), контекстное меню, диалог «Создать объект»
 #include "ed.h"
 #include <imgui_internal.h>
 #include <algorithm>
@@ -170,7 +170,7 @@ static void emptySceneButtons() {
   if (big("Instance", "Экземпляр сцены…", "Начать с копии другой сцены")) ImGui::OpenPopup("root_inst");
   { std::string o; if (quickPick("root_inst", ".tscn", o)) instanceScene(o, nullptr); }
   ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();
-  ImGui::TextDisabled("Или перетащите .tscn или модель (.glb, .fbx, .obj…) из «Проекта».");
+  ImGui::TextDisabled("Или перетащите .tscn или модель (.glb, .fbx, .obj…) из «Контент-браузера».");
 }
 
 void sceneDock() {

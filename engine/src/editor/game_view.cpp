@@ -12,7 +12,7 @@ void gameWorkspace(VkCommandBuffer c) {
   bool run = S.game != nullptr;
   if (!run) {
     ImVec2 av = ImGui::GetContentRegionAvail(); ImVec2 p0 = ImGui::GetCursorScreenPos();
-    ImDrawList* dl = ImGui::GetWindowDrawList(); dl->AddRectFilled(p0, {p0.x + av.x, p0.y + av.y}, IM_COL32(12, 18, 28, 255));
+    ImDrawList* dl = ImGui::GetWindowDrawList(); dl->AddRectFilled(p0, {p0.x + av.x, p0.y + av.y}, IM_COL32(21, 21, 21, 255));
     float bw = 280 * s; ImGui::SetCursorPos({(ImGui::GetWindowWidth() - bw) * .5f, ImGui::GetWindowHeight() * .5f - 120 * s});
     ui::Icon ic = ui::icon("LogoBig"); if (ic.ok) { ImGui::SetCursorPosX((ImGui::GetWindowWidth() - 96 * s) * .5f); ImGui::Image(ic.tex, {96 * s, 96 * s}, ic.uv0, ic.uv1); }
     ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize("Игра не запущена").x) * .5f); ImGui::TextDisabled("Игра не запущена");
@@ -27,13 +27,13 @@ void gameWorkspace(VkCommandBuffer c) {
   if (toolButton("gstop", "Stop", "Остановить (F8)")) { stopGame(); ImGui::PopStyleVar(); return; } ImGui::SameLine();
   if (toolButton("grestart", "Reload", "Перезапустить")) { std::string p = S.gameScene; bool main = p == S.cfg.mainScene; stopGame(); if (main) play(0); else if (!p.empty()) play(2, p); else play(1); ImGui::PopStyleVar(); return; }
   ImGui::SameLine(); ImGui::TextDisabled("|"); ImGui::SameLine();
-  if (ImGui::Checkbox("Удалённое дерево", &S.remote)) {} ui::tooltip("Показывать в панели «Иерархия» объекты запущенной игры и менять их свойства на лету");
+  if (ImGui::Checkbox("Удалённое дерево", &S.remote)) {} ui::tooltip("Показывать в панели «Структура» объекты запущенной игры и менять их свойства на лету");
   ImGui::SameLine(); ImGui::SetNextItemWidth(170 * s); const char* sm[] = {"Растянуть", "Сохранять пропорции", "Размер окна игры 1:1"}; ImGui::Combo("##st", &s_stretch, sm, 3);
   ImGui::SameLine(); ImGui::TextDisabled("|  %s  |  %.0f к/с  |  %.1f с%s", R->scenePath.empty() ? "несохранённая сцена" : R->scenePath.c_str(), R->fps, R->time, R->paused ? "  |  ПАУЗА" : "");
   if (!R->errors.empty()) { ImGui::SameLine(); ui::image("StatusError"); ImGui::SameLine(); ImGui::TextColored({1, .5f, .5f, 1}, "ошибок: %d", (int)R->errors.size()); if (ImGui::IsItemClicked()) ImGui::SetWindowFocus("Отладчик###dbg"); }
   ImGui::PopStyleVar();
   ImVec2 av = ImGui::GetContentRegionAvail(); av.x = std::max(av.x, 32.f); av.y = std::max(av.y, 32.f); ImVec2 p0 = ImGui::GetCursorScreenPos();
-  ImDrawList* dl = ImGui::GetWindowDrawList(); dl->AddRectFilled(p0, {p0.x + av.x, p0.y + av.y}, IM_COL32(8, 12, 20, 255));
+  ImDrawList* dl = ImGui::GetWindowDrawList(); dl->AddRectFilled(p0, {p0.x + av.x, p0.y + av.y}, IM_COL32(14, 14, 14, 255));
   float gw = (float)std::max(S.cfg.width, 1), gh = (float)std::max(S.cfg.height, 1); ImVec2 sz = av;
   if (s_stretch == 1) { float k = std::min(av.x / gw, av.y / gh); sz = {gw * k, gh * k}; }
   else if (s_stretch == 2) { sz = {std::min(gw, av.x), std::min(gh, av.y)}; }
@@ -62,7 +62,7 @@ void gameWorkspace(VkCommandBuffer c) {
   R->drawHud(dl, pos, sz);
   if (S.showStats) {   // «Статистика кадра»: на что уходит кадр игры и что его ограничивает
     std::string pl = R->perfLine(); ImVec2 ts = ImGui::CalcTextSize(pl.c_str()); ImVec2 p{pos.x + 10 * s, pos.y + sz.y - ts.y - 46 * s};
-    dl->AddRectFilled({p.x - 4 * s, p.y - 2 * s}, {p.x + ts.x + 4 * s, p.y + ts.y + 2 * s}, IM_COL32(20, 22, 28, 170), 3 * s); dl->AddText(p, IM_COL32(200, 230, 255, 255), pl.c_str()); }
+    dl->AddRectFilled({p.x - 4 * s, p.y - 2 * s}, {p.x + ts.x + 4 * s, p.y + ts.y + 2 * s}, IM_COL32(25, 25, 25, 170), 3 * s); dl->AddText(p, IM_COL32(200, 230, 255, 255), pl.c_str()); }
   if (S.showPolys) { auto ps = rnd::viewStats(S.gameView); ui::polyCounter(dl, {pos.x + sz.x, pos.y + sz.y}, ps.tris, ps.sceneTris, s); }   // правый нижний угол окна игры
   if (R->paused) { const char* t = "ПАУЗА"; ImGui::PushFont(ui::fontBold); ImVec2 ts = ImGui::CalcTextSize(t); dl->AddRectFilled({pos.x + sz.x * .5f - ts.x, pos.y + 12 * s}, {pos.x + sz.x * .5f + ts.x, pos.y + 20 * s + ts.y}, IM_COL32(0, 0, 0, 150), 4);
     dl->AddText({pos.x + (sz.x - ts.x) * .5f, pos.y + 16 * s}, IM_COL32(255, 220, 120, 255), t); ImGui::PopFont(); }
@@ -71,6 +71,6 @@ void gameWorkspace(VkCommandBuffer c) {
   else if (R->mouseMode == 2 && !app::cursorLocked() && !app::hidden) { const char* t = "Щёлкните, чтобы захватить мышь (Esc — отпустить)"; ImVec2 ts = ImGui::CalcTextSize(t); ImVec2 a{pos.x + (sz.x - ts.x) * .5f, pos.y + sz.y - ts.y - 18 * s};
     dl->AddRectFilled({a.x - 10 * s, a.y - 5 * s}, {a.x + ts.x + 10 * s, a.y + ts.y + 5 * s}, IM_COL32(0, 0, 0, 160), 6); dl->AddText(a, IM_COL32(235, 238, 242, 255), t); }
   dl->PopClipRect();
-  dl->AddRect({pos.x - 1, pos.y - 1}, {pos.x + sz.x + 1, pos.y + sz.y + 1}, s_focused ? ui::col::accent : IM_COL32(60, 64, 72, 255), 0, 0, s_focused ? 2.f : 1.f);
+  dl->AddRect({pos.x - 1, pos.y - 1}, {pos.x + sz.x + 1, pos.y + sz.y + 1}, s_focused ? ui::col::accent : IM_COL32(71, 71, 71, 255), 0, 0, s_focused ? 2.f : 1.f);
 }
 }

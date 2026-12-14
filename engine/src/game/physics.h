@@ -83,9 +83,14 @@ struct World {
   std::vector<State*> stp; std::vector<std::vector<uint64_t>> touchMT; std::vector<std::vector<std::pair<uint64_t, Node*>>> areaMT;
   float mtMargin = 1;                          // растёт, если тело вышло за свою коробку с запасом
   int lastRegions = 0, lastLanes = 1;          // для диагностики: сколько полос и потоков было в прошлом шаге
-  bool stepParallel(float dt);
   void candidatesMT(const AABB& q, int skip, int my, Lane& L, std::vector<int>& out) const;
-  template <class C> bool solveRigid(size_t bi, float dt, C& c, std::vector<int>& cand, std::vector<uint64_t>& touch);
+  // твёрдые тела: 6 степеней свободы (центр масс, поворот, инерция), многоточечные контакты, мягкий шаг с подшагами,
+  // трение с конусом, упругость, сопротивление качению, тёплый старт, острова и сон
+  struct Rigid; struct RigidDel { void operator()(Rigid* r) const; };
+  std::unique_ptr<Rigid, RigidDel> rg;
+  void stepRigid(float dt);
+  // импульс J в точке at (смещение от начала тела, в мировых осях) и угловой импульс — меняют линейную и угловую скорость
+  void applyImpulse(Node* n, vec3 J, vec3 at = {}, vec3 angular = {});
 };
 // формы для отрисовки в редакторе (каркас): точки отрезков в мировых координатах
 void shapeLines(const Node* shape, std::vector<vec3>& lines);

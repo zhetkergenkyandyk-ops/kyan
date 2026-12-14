@@ -65,7 +65,7 @@ static bool fileEdit(const char* id, std::string& val, const std::string& hint, 
   ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0, .5f});
   if (ImGui::Button((shown + "##f").c_str(), {std::max(40.f, bw), 0})) ImGui::OpenPopup("pick");
   ImGui::PopStyleVar();
-  if (!val.empty()) ui::tooltip(val.c_str()); else ui::tooltip("Выберите файл или перетащите его из «Проекта»");
+  if (!val.empty()) ui::tooltip(val.c_str()); else ui::tooltip("Выберите файл или перетащите его из «Контент-браузера»");
   if (ImGui::BeginDragDropTarget()) { if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QFILE")) { std::string f((const char*)p->Data, p->DataSize - 1);
       std::string e = fs::ext(f); if (filt.empty() || filt.find(e) != std::string::npos) { val = f; ch = true; } } ImGui::EndDragDropTarget(); }
   std::string o; if (quickPick("pick", filt, o)) { val = o; ch = true; }
@@ -145,7 +145,7 @@ static void propRow(Node* n, const PropDef& p) {
 }
 
 static bool groupOpen(const std::string& key, const char* title, bool defOpen = true) {
-  ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(52, 60, 74, 255)); ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(62, 72, 88, 255));
+  ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(67, 67, 67, 255)); ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(80, 80, 80, 255));
   bool o = ImGui::CollapsingHeader((std::string(title) + "##" + key).c_str(), (defOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0) | ImGuiTreeNodeFlags_SpanAvailWidth);
   ImGui::PopStyleColor(2); return o;
 }
@@ -182,7 +182,7 @@ void inspectorDock() {
   float s = ui::scale();
   Node* n = inspected(); s_remoteEdit = S.remote && S.game;
   if (!n) {
-    ImGui::Spacing(); ImGui::TextDisabled("Выделите объект в «Иерархии» или во вьюпорте,");
+    ImGui::Spacing(); ImGui::TextDisabled("Выделите объект в «Структуре» или во вьюпорте,");
     ImGui::TextDisabled("чтобы увидеть и изменить его свойства.");
     return;
   }

@@ -40,7 +40,7 @@ void canvas2d() {
   ImGui::InvisibleButton("##canvas", av, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonMiddle | ImGuiButtonFlags_MouseButtonRight);
   bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
   ImDrawList* dl = ImGui::GetWindowDrawList(); dl->PushClipRect(p0, {p0.x + av.x, p0.y + av.y}, true);
-  dl->AddRectFilled(p0, {p0.x + av.x, p0.y + av.y}, IM_COL32(32, 35, 41, 255));
+  dl->AddRectFilled(p0, {p0.x + av.x, p0.y + av.y}, IM_COL32(39, 39, 39, 255));
   float gw = (float)std::max(S.cfg.width, 1), gh = (float)std::max(S.cfg.height, 1);
   float fit = std::min((av.x - 60 * s) / gw, (av.y - 60 * s) / gh);
   if (!s_userView && (std::fabs(av.x - s_lastAv.x) > 1 || std::fabs(av.y - s_lastAv.y) > 1)) s_zoom = 0;   // пока вид не трогали — вписывать при изменении размера
@@ -62,7 +62,7 @@ void canvas2d() {
   for (float x = std::fmod(o.x - p0.x, step); x < av.x; x += step) dl->AddLine({p0.x + x, p0.y}, {p0.x + x, p0.y + av.y}, IM_COL32(255, 255, 255, 10));
   for (float y = std::fmod(o.y - p0.y, step); y < av.y; y += step) dl->AddLine({p0.x, p0.y + y}, {p0.x + av.x, p0.y + y}, IM_COL32(255, 255, 255, 10));
   // кадр игры
-  dl->AddRectFilled(o, {o.x + fsz.x, o.y + fsz.y}, IM_COL32(52, 58, 70, 255));
+  dl->AddRectFilled(o, {o.x + fsz.x, o.y + fsz.y}, IM_COL32(65, 65, 65, 255));
   dl->AddRect({o.x - 1, o.y - 1}, {o.x + fsz.x + 1, o.y + fsz.y + 1}, IM_COL32(150, 120, 240, 255), 0, 0, 2);
   dl->AddText({o.x, o.y - ImGui::GetFontSize() - 4 * s}, IM_COL32(170, 150, 240, 255), "Окно игры");
   if (r) hud::draw(dl, r, o, fsz, k, false, [](Node*, const char*, const Var*) {}, {-1e9f, -1e9f}, false, false);

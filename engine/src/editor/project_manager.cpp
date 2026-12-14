@@ -290,7 +290,7 @@ static void pageProjects(float s) {
   float detW = 330 * s;
   ImGui::BeginChild("plist", {ImGui::GetContentRegionAvail().x - detW - 12 * s, 0}, 0);
   // панель инструментов
-  if (iconBtn("Add", "Новый проект", {150 * s, 30 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = 0; s_cName = "Новая игра"; s_cErr.clear(); } ImGui::SameLine();
+  if (iconBtn("Add", "Новый проект", {150 * s, 30 * s}, true, IM_COL32(0, 102, 204, 255))) { s_create = true; s_cTmpl = 0; s_cName = "Новая игра"; s_cErr.clear(); } ImGui::SameLine();
   if (iconBtn("Load", "Импорт", {110 * s, 30 * s})) { auto r = pfd::open_file("Импорт проекта: выберите project.quanta", fs::home(), {"Проект Quanta", "project.quanta"}).result(); if (!r.empty()) { addRecent(fs::parent(fs::normalize(r[0]))); s_sel = 0; } } ImGui::SameLine();
   if (iconBtn("Search", "Сканировать", {130 * s, 30 * s})) { auto r = pfd::select_folder("Найти проекты в папке", fs::home()).result(); if (!r.empty()) scanFolder(fs::normalize(r), 0); } ImGui::SameLine();
   ImGui::SetNextItemWidth(std::max(120 * s, ImGui::GetContentRegionAvail().x - 330 * s)); ImGui::InputTextWithHint("##flt", "Фильтр по названию или пути…", &s_filter); ImGui::SameLine();
@@ -326,8 +326,8 @@ static void pageProjects(float s) {
     ImGui::PushID(i); if (s_grid && k % cols) ImGui::SameLine(0, 10 * s);
     ImVec2 p = ImGui::GetCursorScreenPos(); ImVec2 q{p.x + cardW, p.y + cardH};
     bool hov = ImGui::IsMouseHoveringRect(p, q) && ImGui::IsWindowHovered();
-    l->AddRectFilled(p, q, sel ? IM_COL32(28, 46, 74, 255) : hov ? IM_COL32(24, 34, 52, 255) : IM_COL32(18, 26, 40, 255), 8 * s);
-    l->AddRect(p, q, sel ? ui::col::accent : IM_COL32(40, 56, 82, 255), 8 * s, 0, sel ? 1.5f * s : 1);
+    l->AddRectFilled(p, q, sel ? IM_COL32(53, 53, 53, 255) : hov ? IM_COL32(40, 40, 40, 255) : IM_COL32(30, 30, 30, 255), 8 * s);
+    l->AddRect(p, q, sel ? ui::col::accent : IM_COL32(64, 64, 64, 255), 8 * s, 0, sel ? 1.5f * s : 1);
     if (sel) l->AddRectFilledMultiColor({p.x + 1, p.y + 8 * s}, {p.x + 4 * s, q.y - 8 * s}, ui::col::accent, ui::col::accent, ui::col::accent2, ui::col::accent2);
     ImGui::InvisibleButton("##card", {cardW, cardH});
     if (ImGui::IsItemClicked()) s_sel = i;
@@ -347,7 +347,7 @@ static void pageProjects(float s) {
     if (s_grid) {
       // превью-баннер
       ImVec2 b0{p.x + 8 * s, p.y + 8 * s}, b1{q.x - 8 * s, p.y + 96 * s};
-      l->AddRectFilledMultiColor(b0, b1, IM_COL32(20, 40, 70, 255), IM_COL32(44, 30, 82, 255), IM_COL32(30, 22, 56, 255), IM_COL32(14, 30, 52, 255));
+      l->AddRectFilledMultiColor(b0, b1, IM_COL32(47, 47, 47, 255), IM_COL32(56, 56, 56, 255), IM_COL32(39, 39, 39, 255), IM_COL32(35, 35, 35, 255));
       float is = 64 * s; float cx = (b0.x + b1.x) * .5f, cy = (b0.y + b1.y) * .5f; if (logo.ok) l->AddImage(logo.tex, {cx - is * .5f, cy - is * .5f}, {cx + is * .5f, cy + is * .5f}, logo.uv0, logo.uv1, dimc);
       ImGui::PushFont(ui::fontBold); l->AddText({p.x + 12 * s, p.y + 104 * s}, pi.ok ? ui::col::text : ui::col::textDim, pi.name.c_str()); ImGui::PopFont();
       std::string sub = pi.ok ? ("Изменён " + ago(pi.mtime)) : std::string("папка не найдена"); l->AddText({p.x + 12 * s, p.y + 126 * s}, ui::col::textDim, sub.c_str());
@@ -387,7 +387,7 @@ static void pageProjects(float s) {
   ImGui::EndChild(); ImGui::EndChild();
   // подробности
   ImGui::SameLine(0, 12 * s);
-  ImGui::PushStyleColor(ImGuiCol_ChildBg, ui::v4(IM_COL32(14, 21, 33, 255)));
+  ImGui::PushStyleColor(ImGuiCol_ChildBg, ui::v4(IM_COL32(24, 24, 24, 255)));
   ImGui::BeginChild("details", {detW, 0}, ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding); ImGui::PopStyleColor();
   bool has = s_sel >= 0 && s_sel < (int)s_list.size();
   if (!has) {
@@ -397,14 +397,14 @@ static void pageProjects(float s) {
   } else {
     const std::string& d = s_list[s_sel]; const ProjInfo& pi = info(d); ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 p = ImGui::GetCursorScreenPos(); float w = ImGui::GetContentRegionAvail().x, bh = 120 * s;
-    dl->AddRectFilledMultiColor(p, {p.x + w, p.y + bh}, IM_COL32(20, 44, 76, 255), IM_COL32(50, 32, 92, 255), IM_COL32(30, 22, 56, 255), IM_COL32(14, 30, 52, 255));
+    dl->AddRectFilledMultiColor(p, {p.x + w, p.y + bh}, IM_COL32(50, 50, 50, 255), IM_COL32(63, 63, 63, 255), IM_COL32(39, 39, 39, 255), IM_COL32(35, 35, 35, 255));
     ui::Icon logo = ui::icon("LogoBig"); float is = 84 * s; if (logo.ok) dl->AddImage(logo.tex, {p.x + (w - is) * .5f, p.y + (bh - is) * .5f}, {p.x + (w + is) * .5f, p.y + (bh + is) * .5f}, logo.uv0, logo.uv1);
     ImGui::Dummy({w, bh}); ImGui::Spacing();
     ImGui::PushFont(ui::fontTitle); ImGui::TextWrapped("%s", pi.name.c_str()); ImGui::PopFont();
     if (!pi.desc.empty()) ImGui::TextWrapped("%s", pi.desc.c_str()); else ImGui::TextDisabled("Без описания");
     ImGui::Spacing();
     float bw2 = (w - 8 * s) * .5f;
-    if (iconBtn("Edit", "Редактировать", {bw2, 34 * s}, pi.ok, IM_COL32(30, 110, 150, 255))) open(d, false); ImGui::SameLine(0, 8 * s);
+    if (iconBtn("Edit", "Редактировать", {bw2, 34 * s}, pi.ok, IM_COL32(0, 102, 204, 255))) open(d, false); ImGui::SameLine(0, 8 * s);
     if (iconBtn("Play", "Запустить", {bw2, 34 * s}, pi.ok, IM_COL32(40, 120, 80, 255))) open(d, true);
     if (iconBtn("Folder", "Папка", {bw2, 30 * s}, pi.ok)) ed::openFolderExternally(d); ImGui::SameLine(0, 8 * s);
     if (iconBtn("Favorites", isFav(d) ? "Не избранный" : "В избранное", {bw2, 30 * s})) toggleFav(d);
@@ -424,7 +424,7 @@ static void pageProjects(float s) {
     for (auto& b : bars) {
       ImVec2 c = ImGui::GetCursorScreenPos(); ui::Icon ic = ui::icon(b.icon); if (ic.ok) dl->AddImage(ic.tex, {c.x, c.y + 1 * s}, {c.x + 16 * s, c.y + 17 * s}, ic.uv0, ic.uv1);
       dl->AddText({c.x + 22 * s, c.y}, ui::col::text, b.n); float bx = c.x + 120 * s, bw = w - 160 * s;
-      dl->AddRectFilled({bx, c.y + 5 * s}, {bx + bw, c.y + 13 * s}, IM_COL32(30, 40, 58, 255), 4 * s);
+      dl->AddRectFilled({bx, c.y + 5 * s}, {bx + bw, c.y + 13 * s}, IM_COL32(46, 46, 46, 255), 4 * s);
       if (b.v) dl->AddRectFilled({bx, c.y + 5 * s}, {bx + bw * b.v / mx, c.y + 13 * s}, b.c, 4 * s);
       std::string v = std::to_string(b.v); dl->AddText({bx + bw + 8 * s, c.y}, ui::col::textDim, v.c_str()); ImGui::Dummy({w, 20 * s});
     }
@@ -445,8 +445,8 @@ static void pageTemplates(float s) {
   for (int i = 0; i < 2; i++) {
     T& t = ts[i]; if (i) ImGui::SameLine(0, 16 * s); ImGui::PushID(i);
     ImVec2 p = ImGui::GetCursorScreenPos(); ImDrawList* l = ImGui::GetWindowDrawList();
-    l->AddRectFilled(p, {p.x + cw, p.y + ch}, IM_COL32(18, 26, 40, 255), 10 * s); l->AddRect(p, {p.x + cw, p.y + ch}, IM_COL32(44, 62, 92, 255), 10 * s);
-    l->AddRectFilledMultiColor({p.x + 1, p.y + 1}, {p.x + cw - 1, p.y + 90 * s}, i ? IM_COL32(30, 60, 100, 255) : IM_COL32(26, 36, 54, 255), i ? IM_COL32(70, 44, 120, 255) : IM_COL32(34, 40, 62, 255), IM_COL32(24, 30, 50, 255), IM_COL32(18, 28, 46, 255));
+    l->AddRectFilled(p, {p.x + cw, p.y + ch}, IM_COL32(30, 30, 30, 255), 10 * s); l->AddRect(p, {p.x + cw, p.y + ch}, IM_COL32(71, 71, 71, 255), 10 * s);
+    l->AddRectFilledMultiColor({p.x + 1, p.y + 1}, {p.x + cw - 1, p.y + 90 * s}, i ? IM_COL32(68, 68, 68, 255) : IM_COL32(42, 42, 42, 255), i ? IM_COL32(84, 84, 84, 255) : IM_COL32(49, 49, 49, 255), IM_COL32(37, 37, 37, 255), IM_COL32(33, 33, 33, 255));
     ui::Icon ic = ui::icon(t.icon, true); if (ic.ok) l->AddImage(ic.tex, {p.x + 20 * s, p.y + 25 * s}, {p.x + 60 * s, p.y + 65 * s}, ic.uv0, ic.uv1);
     ImGui::PushFont(ui::fontTitle); l->AddText({p.x + 76 * s, p.y + 22 * s}, ui::col::text, t.name); ImGui::PopFont();
     l->AddText({p.x + 76 * s, p.y + 52 * s}, ui::col::accent, i ? "рекомендуется для знакомства" : "минимальный");
@@ -455,7 +455,7 @@ static void pageTemplates(float s) {
     for (int j = 0; j < 6 && t.items[j]; j++) { ImGui::TextColored(ui::v4(ui::col::accent), "✓"); ImGui::SameLine(); ImGui::TextDisabled("%s", t.items[j]); }
     ImGui::PopTextWrapPos(); ImGui::EndGroup();
     ImGui::SetCursorScreenPos({p.x + 20 * s, p.y + ch - 50 * s});
-    if (iconBtn("Add", "Создать по шаблону", {cw - 40 * s, 34 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = t.id; s_cName = t.id ? "Демо Quanta" : "Новая игра"; s_cErr.clear(); }
+    if (iconBtn("Add", "Создать по шаблону", {cw - 40 * s, 34 * s}, true, IM_COL32(0, 102, 204, 255))) { s_create = true; s_cTmpl = t.id; s_cName = t.id ? "Демо Quanta" : "Новая игра"; s_cErr.clear(); }
     ImGui::SetCursorScreenPos({p.x + cw, p.y}); ImGui::Dummy({0, ch}); ImGui::PopID();
   }
 }
@@ -495,8 +495,8 @@ static void pageFeatures(float s) {
   for (auto& f : fs_) {
     if (i % cols) ImGui::SameLine(0, 12 * s); ImVec2 p = ImGui::GetCursorScreenPos(); ImDrawList* l = ImGui::GetWindowDrawList();
     bool hov = ImGui::IsMouseHoveringRect(p, {p.x + cw, p.y + ch});
-    l->AddRectFilled(p, {p.x + cw, p.y + ch}, hov ? IM_COL32(24, 36, 56, 255) : IM_COL32(18, 26, 40, 255), 8 * s); l->AddRect(p, {p.x + cw, p.y + ch}, hov ? ui::col::accent : IM_COL32(40, 56, 82, 255), 8 * s);
-    l->AddCircleFilled({p.x + 30 * s, p.y + 30 * s}, 18 * s, IM_COL32(40, 60, 100, 255));
+    l->AddRectFilled(p, {p.x + cw, p.y + ch}, hov ? IM_COL32(42, 42, 42, 255) : IM_COL32(30, 30, 30, 255), 8 * s); l->AddRect(p, {p.x + cw, p.y + ch}, hov ? ui::col::accent : IM_COL32(64, 64, 64, 255), 8 * s);
+    l->AddCircleFilled({p.x + 30 * s, p.y + 30 * s}, 18 * s, IM_COL32(72, 72, 72, 255));
     ui::Icon ic = ui::icon(f.icon); if (ic.ok) l->AddImage(ic.tex, {p.x + 21 * s, p.y + 21 * s}, {p.x + 39 * s, p.y + 39 * s}, ic.uv0, ic.uv1);
     ImGui::PushFont(ui::fontBold); l->AddText({p.x + 58 * s, p.y + 20 * s}, ui::col::text, f.name); ImGui::PopFont();
     ImGui::SetCursorScreenPos({p.x + 14 * s, p.y + 54 * s}); ImGui::PushTextWrapPos(p.x - ImGui::GetWindowPos().x + cw - 12 * s); ImGui::TextDisabled("%s", f.text); ImGui::PopTextWrapPos();
@@ -556,36 +556,36 @@ void frame(float dt) {
   ImDrawList* dl = ImGui::GetWindowDrawList(); ImVec2 W = ImGui::GetWindowSize(), P = ImGui::GetWindowPos();
   // шапка
   float headH = 76 * s, navW = 210 * s, footH = 28 * s;
-  dl->AddRectFilledMultiColor(P, {P.x + W.x, P.y + headH}, IM_COL32(16, 26, 44, 255), IM_COL32(32, 22, 60, 255), IM_COL32(32, 22, 60, 255), IM_COL32(16, 26, 44, 255));
+  dl->AddRectFilledMultiColor(P, {P.x + W.x, P.y + headH}, IM_COL32(31, 31, 31, 255), IM_COL32(41, 41, 41, 255), IM_COL32(41, 41, 41, 255), IM_COL32(31, 31, 31, 255));
   dl->AddRectFilledMultiColor({P.x, P.y + headH - 2 * s}, {P.x + W.x, P.y + headH}, ui::col::accent, ui::col::accent2, ui::col::accent2, ui::col::accent);
   { ui::Icon ic = ui::icon("LogoBig"); float is = 56 * s; if (ic.ok) dl->AddImage(ic.tex, {P.x + 20 * s, P.y + (headH - is) * .5f}, {P.x + 20 * s + is, P.y + (headH + is) * .5f}, ic.uv0, ic.uv1);
     ImGui::PushFont(ui::fontTitle); dl->AddText({P.x + 88 * s, P.y + 14 * s}, IM_COL32(240, 244, 250, 255), "QUANTA"); float tw = ImGui::CalcTextSize("QUANTA ").x; ImGui::PopFont();
     dl->AddText({P.x + 88 * s + tw, P.y + 24 * s}, IM_COL32(150, 190, 240, 255), "ENGINE"); dl->AddText({P.x + 88 * s, P.y + 46 * s}, IM_COL32(150, 156, 170, 255), "Менеджер проектов  •  версия " QUANTA_VERSION); }
   // правая часть шапки: значок рендера и счётчики
   { std::string g = "Vulkan 1.3  •  " + gpu::deviceName; ImVec2 ts = ImGui::CalcTextSize(g.c_str()); float x = P.x + W.x - ts.x - 40 * s, y = P.y + (headH - 26 * s) * .5f;
-    dl->AddRectFilled({x - 12 * s, y}, {x + ts.x + 12 * s, y + 26 * s}, IM_COL32(20, 34, 56, 255), 13 * s); dl->AddRect({x - 12 * s, y}, {x + ts.x + 12 * s, y + 26 * s}, IM_COL32(54, 214, 245, 120), 13 * s);
+    dl->AddRectFilled({x - 12 * s, y}, {x + ts.x + 12 * s, y + 26 * s}, IM_COL32(40, 40, 40, 255), 13 * s); dl->AddRect({x - 12 * s, y}, {x + ts.x + 12 * s, y + 26 * s}, IM_COL32(0, 122, 242, 120), 13 * s);
     dl->AddText({x, y + (26 * s - ts.y) * .5f}, IM_COL32(170, 220, 245, 255), g.c_str()); }
   // левая навигация
-  dl->AddRectFilled({P.x, P.y + headH}, {P.x + navW, P.y + W.y - footH}, IM_COL32(12, 18, 28, 255));
-  dl->AddLine({P.x + navW, P.y + headH}, {P.x + navW, P.y + W.y - footH}, IM_COL32(38, 54, 78, 255));
+  dl->AddRectFilled({P.x, P.y + headH}, {P.x + navW, P.y + W.y - footH}, IM_COL32(21, 21, 21, 255));
+  dl->AddLine({P.x + navW, P.y + headH}, {P.x + navW, P.y + W.y - footH}, IM_COL32(61, 61, 61, 255));
   ImGui::SetCursorPos({10 * s, headH + 14 * s});
   ImGui::BeginGroup();
   struct N { const char* id; const char* icon; const char* name; } nav[] = {{"proj", "FileList", "Проекты"}, {"tmpl", "New", "Шаблоны"}, {"feat", "Tools", "Возможности"}, {"keys", "Keyboard", "Горячие клавиши"}, {"about", "Info", "О движке"}};
   for (auto& n : nav) {
     bool on = s_tab == n.id; ImVec2 p = ImGui::GetCursorScreenPos(); ImVec2 sz{navW - 20 * s, 38 * s};
     if (ImGui::InvisibleButton(n.id, sz)) s_tab = n.id; bool hov = ImGui::IsItemHovered();
-    if (on || hov) dl->AddRectFilled(p, {p.x + sz.x, p.y + sz.y}, on ? IM_COL32(28, 46, 74, 255) : IM_COL32(22, 32, 48, 255), 7 * s);
+    if (on || hov) dl->AddRectFilled(p, {p.x + sz.x, p.y + sz.y}, on ? IM_COL32(53, 53, 53, 255) : IM_COL32(37, 37, 37, 255), 7 * s);
     if (on) dl->AddRectFilledMultiColor({p.x, p.y + 6 * s}, {p.x + 3 * s, p.y + sz.y - 6 * s}, ui::col::accent, ui::col::accent, ui::col::accent2, ui::col::accent2);
     ui::Icon ic = ui::icon(n.icon); if (ic.ok) dl->AddImage(ic.tex, {p.x + 14 * s, p.y + 11 * s}, {p.x + 30 * s, p.y + 27 * s}, ic.uv0, ic.uv1, on ? 0xFFFFFFFF : 0xB0FFFFFF);
     dl->AddText({p.x + 42 * s, p.y + (sz.y - ImGui::GetFontSize()) * .5f}, on ? ui::col::text : ui::col::textDim, n.name);
     if (!strcmp(n.id, "proj")) { std::string c = std::to_string(s_list.size()); ImVec2 ts = ImGui::CalcTextSize(c.c_str()); float cx = p.x + sz.x - 14 * s - ts.x;
-      dl->AddRectFilled({cx - 7 * s, p.y + 10 * s}, {cx + ts.x + 7 * s, p.y + 28 * s}, IM_COL32(40, 60, 100, 255), 9 * s); dl->AddText({cx, p.y + (sz.y - ts.y) * .5f}, ui::col::text, c.c_str()); }
+      dl->AddRectFilled({cx - 7 * s, p.y + 10 * s}, {cx + ts.x + 7 * s, p.y + 28 * s}, IM_COL32(72, 72, 72, 255), 9 * s); dl->AddText({cx, p.y + (sz.y - ts.y) * .5f}, ui::col::text, c.c_str()); }
     ImGui::Dummy({0, 2 * s});
   }
   ImGui::EndGroup();
   // быстрые действия внизу навигации
   ImGui::SetCursorPos({10 * s, W.y - footH - 96 * s});
-  if (iconBtn("Add", "Новый проект", {navW - 20 * s, 36 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = 0; s_cName = "Новая игра"; s_cErr.clear(); }
+  if (iconBtn("Add", "Новый проект", {navW - 20 * s, 36 * s}, true, IM_COL32(0, 102, 204, 255))) { s_create = true; s_cTmpl = 0; s_cName = "Новая игра"; s_cErr.clear(); }
   ImGui::SetCursorPosX(10 * s); if (iconBtn("Folder", "Папка проектов", {navW - 20 * s, 32 * s})) { fs::mkdirs(s_cParent); ed::openFolderExternally(s_cParent); }
   // содержимое
   ImGui::SetCursorPos({navW + 1, headH});
@@ -595,7 +595,7 @@ void frame(float dt) {
   if (s_tab == "proj") pageProjects(s); else if (s_tab == "tmpl") pageTemplates(s); else if (s_tab == "feat") pageFeatures(s); else if (s_tab == "keys") pageKeys(s); else pageAbout(s);
   ImGui::EndChild();
   // строка состояния
-  { float y = P.y + W.y - footH; dl->AddRectFilled({P.x, y}, {P.x + W.x, P.y + W.y}, IM_COL32(10, 15, 24, 255)); dl->AddLine({P.x, y}, {P.x + W.x, y}, IM_COL32(38, 54, 78, 255));
+  { float y = P.y + W.y - footH; dl->AddRectFilled({P.x, y}, {P.x + W.x, P.y + W.y}, IM_COL32(18, 18, 18, 255)); dl->AddLine({P.x, y}, {P.x + W.x, y}, IM_COL32(61, 61, 61, 255));
     std::string t = "Проектов: " + std::to_string(s_list.size()) + "    Избранных: " + std::to_string(s_fav.size()) + "    Папка по умолчанию: " + s_cParent;
     dl->AddText({P.x + 14 * s, y + (footH - ImGui::GetFontSize()) * .5f}, ui::col::textDim, t.c_str());
     const char* h = "Двойной щелчок — открыть  •  ПКМ — меню проекта"; ImVec2 hs = ImGui::CalcTextSize(h); dl->AddText({P.x + W.x - hs.x - 14 * s, y + (footH - hs.y) * .5f}, ui::col::textDim, h); }

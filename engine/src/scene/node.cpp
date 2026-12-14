@@ -274,8 +274,10 @@ void init() {
     V3(c, "velocity", "Скорость", {0, 0, 0}); auto& fa = F(c, "floor_max_angle", "Макс. угол пола", .785398f, 0, 1.5708f, .001f); fa.degrees = true; }
   { auto& c = def("RigidBody3D", "CollisionObject3D", "RigidBody3D", "Твёрдое тело: падает, сталкивается и отскакивает само (физика).", true);
     F(c, "mass", "Масса", 1, .001f, 1e5f, .01f); F(c, "gravity_scale", "Множитель гравитации", 1, -16, 16, .01f);
-    V3(c, "linear_velocity", "Линейная скорость", {0, 0, 0}); F(c, "friction", "Трение", .6f, 0, 1, .01f); F(c, "bounce", "Упругость", .2f, 0, 1, .01f);
-    F(c, "linear_damp", "Затухание", .05f, 0, 100, .01f); B(c, "freeze", "Заморожено", false); c.signals = {"body_entered(body)", "body_exited(body)"}; }
+    V3(c, "linear_velocity", "Линейная скорость", {0, 0, 0}); V3(c, "angular_velocity", "Угловая скорость", {0, 0, 0}).hint = "рад/с";
+    F(c, "friction", "Трение", .6f, 0, 2, .01f); F(c, "bounce", "Упругость", .2f, 0, 1, .01f); F(c, "rolling_friction", "Сопротивление качению", .04f, 0, 1, .001f);
+    F(c, "linear_damp", "Линейное затухание", .02f, 0, 100, .01f); F(c, "angular_damp", "Угловое затухание", .05f, 0, 100, .01f);
+    B(c, "lock_rotation", "Без вращения", false); B(c, "freeze", "Заморожено", false); c.signals = {"body_entered(body)", "body_exited(body)"}; }
   { auto& c = def("Area3D", "CollisionObject3D", "Area3D", "Область: замечает тела, которые входят в неё и выходят (сигналы body_entered / body_exited).", true);
     B(c, "monitoring", "Отслеживание", true); c.signals = {"body_entered(body)", "body_exited(body)"}; }
   { auto& c = def("CollisionShape3D", "Node3D", "CollisionShape3D", "Форма столкновений для физического тела (родителя).", true);

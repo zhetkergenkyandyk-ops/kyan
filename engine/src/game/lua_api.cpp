@@ -484,8 +484,12 @@ static int m_get_floor_normal(lua_State* L) { NODE; push3(L, needRT(L)->world.st
 static int m_get_wall_normal(lua_State* L) { NODE; push3(L, needRT(L)->world.st(n).wallN); return 1; }
 // RigidBody3D
 static int m_reset_physics_interpolation(lua_State* L) { NODE; Runtime* R = needRT(L); n->walk([&](Node* q) { R->resetInterpolation(q); }); return 0; }
-static int m_apply_impulse(lua_State* L) { NODE; Runtime* R = needRT(L); vec3 j = check3(L, 2); n->set("linear_velocity", Var::Vec3(n->v3("linear_velocity") + j / std::max(n->f("mass"), .001f))); R->world.st(n).sleep = 0; return 0; }
-static int m_apply_force(lua_State* L) { NODE; Runtime* R = needRT(L); vec3 f = check3(L, 2); n->set("linear_velocity", Var::Vec3(n->v3("linear_velocity") + f * (R->stepDt / std::max(n->f("mass"), .001f)))); R->world.st(n).sleep = 0; return 0; }
+static int m_apply_impulse(lua_State* L) { NODE; Runtime* R = needRT(L); R->world.applyImpulse(n, check3(L, 2), opt3(L, 3, vec3())); return 0; }
+static int m_apply_central_impulse(lua_State* L) { NODE; Runtime* R = needRT(L); R->world.applyImpulse(n, check3(L, 2)); return 0; }
+static int m_apply_force(lua_State* L) { NODE; Runtime* R = needRT(L); R->world.applyImpulse(n, check3(L, 2) * R->stepDt, opt3(L, 3, vec3())); return 0; }
+static int m_apply_central_force(lua_State* L) { NODE; Runtime* R = needRT(L); R->world.applyImpulse(n, check3(L, 2) * R->stepDt); return 0; }
+static int m_apply_torque_impulse(lua_State* L) { NODE; Runtime* R = needRT(L); R->world.applyImpulse(n, {}, {}, check3(L, 2)); return 0; }
+static int m_apply_torque(lua_State* L) { NODE; Runtime* R = needRT(L); R->world.applyImpulse(n, {}, {}, check3(L, 2) * R->stepDt); return 0; }
 // Area3D
 static int m_get_overlapping_bodies(lua_State* L) { NODE; auto v = needRT(L)->world.overlapping(n); lua_newtable(L); for (size_t i = 0; i < v.size(); i++) { pushNode(L, v[i]); lua_rawseti(L, -2, (lua_Integer)i + 1); } return 1; }
 static int m_has_overlapping_bodies(lua_State* L) { NODE; lua_pushboolean(L, !needRT(L)->world.overlapping(n).empty()); return 1; }
@@ -581,10 +585,12 @@ static std::vector<Method>& methods() {
     {"get_floor_normal", "CharacterBody3D", m_get_floor_normal, "get_floor_normal()", "Нормаль пола."},
     {"get_wall_normal", "CharacterBody3D", m_get_wall_normal, "get_wall_normal()", "Нормаль стены."},
     {"reset_physics_interpolation", "Node3D", m_reset_physics_interpolation, "reset_physics_interpolation()", "После телепорта: не сглаживать перемещение (объект и его дети сразу на новом месте)."},
-    {"apply_impulse", "RigidBody3D", m_apply_impulse, "apply_impulse(импульс)", "Толчок (меняет скорость на импульс/массу)."},
-    {"apply_central_impulse", "RigidBody3D", m_apply_impulse, "apply_central_impulse(импульс)", "То же, что apply_impulse."},
-    {"apply_force", "RigidBody3D", m_apply_force, "apply_force(сила)", "Сила на текущий шаг."},
-    {"apply_central_force", "RigidBody3D", m_apply_force, "apply_central_force(сила)", "То же, что apply_force."},
+    {"apply_impulse", "RigidBody3D", m_apply_impulse, "apply_impulse(импульс, [точка])", "Импульс в точке (смещение от начала тела в мировых осях): меняет линейную и угловую скорость."},
+    {"apply_central_impulse", "RigidBody3D", m_apply_central_impulse, "apply_central_impulse(импульс)", "Импульс в центр масс."},
+    {"apply_force", "RigidBody3D", m_apply_force, "apply_force(сила, [точка])", "Сила на текущий шаг физики, приложенная в точке."},
+    {"apply_central_force", "RigidBody3D", m_apply_central_force, "apply_central_force(сила)", "Сила в центр масс на текущий шаг."},
+    {"apply_torque", "RigidBody3D", m_apply_torque, "apply_torque(момент)", "Момент силы на текущий шаг (Н·м)."},
+    {"apply_torque_impulse", "RigidBody3D", m_apply_torque_impulse, "apply_torque_impulse(импульс)", "Угловой импульс."},
     {"get_overlapping_bodies", "Area3D", m_get_overlapping_bodies, "get_overlapping_bodies()", "Тела внутри области."},
     {"has_overlapping_bodies", "Area3D", m_has_overlapping_bodies, "has_overlapping_bodies()", "Есть ли тела внутри."},
     {"overlaps_body", "Area3D", m_overlaps_body, "overlaps_body(тело)", "Находится ли тело внутри."},
@@ -1028,7 +1034,7 @@ const std::vector<DocClass>& docs() {
   static std::vector<DocClass> d;
   if (!d.empty()) return d;
   DocClass g{"Глобальные функции", "Доступны в любом скрипте без префикса.", {}};
-  g.methods = {{"print", "print(...)", "Вывести значения в панель «Журнал»."}, {"str", "str(...)", "Склеить значения в строку."},
+  g.methods = {{"print", "print(...)", "Вывести значения в панель «Журнал вывода»."}, {"str", "str(...)", "Склеить значения в строку."},
     {"push_error / push_warning", "push_error(текст)", "Сообщить об ошибке / предупреждении (видно в «Отладчике»)."},
     {"lerp", "lerp(a, b, t)", "Линейная интерполяция чисел или векторов."}, {"clamp", "clamp(x, мин, макс)", "Ограничить число."},
     {"move_toward", "move_toward(от, к, шаг)", "Сдвинуть число/вектор к цели не больше чем на шаг."}, {"lerp_angle", "lerp_angle(a, b, t)", "Интерполяция углов (через кратчайший путь)."},

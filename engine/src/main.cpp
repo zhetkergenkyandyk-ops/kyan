@@ -4,7 +4,7 @@
 //   quanta --run <папка>         запустить игру проекта
 //   экспортированная игра        (пак встроен в exe или лежит рядом как .pck) — сразу игра
 // Проверка без окна: --shot файл.png --frames N [--ws 0..3] [--play] [--select путь] [--script res://x.lua] [--demo папка]
-// Замер физики (без окна): --bench-physics N [--bench-steps 360]
+// Замер физики (без окна): --bench-physics N [--bench-steps 360]; проверка физики опытами: --phys-test
 // Замер частиц: --bench … --bench-particles N [--bench-particles-cpu] (облако из N частиц на видеокарте или на процессоре)
 // Замер: --bench N [--bench-objects 1500] [--bench-lights 128] [--bench-size 1280x720] [--bench-scale 0.67] [--bench-static] [--bench-lamp-shadows] [--bench-night] [--bench-fx] [--bench-city] [--bench-quality 0..5] [--bench-no-occlusion] [--shot файл.png]
 // Стартовая сцена в редакторе (для снимков): --starter 0..5, открыть сцену проекта: --open res://x.tscn
@@ -287,6 +287,84 @@ static int runPhysBench(int n, int steps) {
   fflush(stdout); return 0;
 }
 
+
+// ---------------- проверка физики (--phys-test): опыты с известным ответом ----------------
+static int runPhysTest() {
+  classdb::init(); int fails = 0;
+  auto shape = [](int t, vec3 size, float r = .5f, float h = 2) { auto cs = makeNode("CollisionShape3D", "Shape"); cs->set("shape", Var::Int(t));
+    if (t == 0) cs->set("size", Var::Vec3(size)); else { cs->set("radius", Var::Float(r)); cs->set("height", Var::Float(h)); } return cs; };
+  auto floorOf = [&](Node* root, float fr, float bo, vec3 rot = {}) { auto fl = makeNode("StaticBody3D", "Floor"); fl->add(shape(0, {200, 1, 200}));
+    fl->set("position", Var::Vec3({0, -.5f, 0})); fl->set("rotation", Var::Vec3(rot)); fl->set("friction", Var::Float(fr)); fl->set("bounce", Var::Float(bo)); return root->add(std::move(fl)); };
+  auto rigid = [&](Node* root, int t, vec3 pos, vec3 size, float r = .5f) { auto b = makeNode("RigidBody3D", "Body"); b->add(shape(t, size, r, 2)); b->set("position", Var::Vec3(pos)); return root->add(std::move(b)); };
+  auto run = [](phys::World& w, Node* root, float sec, const std::function<void(int)>& each = nullptr) { int n = (int)std::lround(sec * 60);
+    for (int i = 0; i < n; i++) { w.sync(root); w.step(1 / 60.f); w.notePlatforms(); if (each) each(i); } };
+  auto check = [&](const char* name, bool ok, const char* fmt, double a, double b = 0) { printf("  [%s] %-44s ", ok ? " OK " : "FAIL", name); printf(fmt, a, b); printf("\n"); if (!ok) fails++; };
+  printf("\n=== Quanta: проверка физики ===\n");
+  { // 1. упругий мяч: высота отскока ≈ e² · h
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), .5f, .8f); Node* b = rigid(root.get(), 1, {0, 5.5f, 0}, {}, .5f); b->set("bounce", Var::Float(.8f)); b->set("linear_damp", Var::Float(0));
+    phys::World w; float peak = 0; bool down = false;
+    run(w, root.get(), 3, [&](int) { float y = b->global().pos().y - .5f; vec3 v = b->v3("linear_velocity"); if (v.y < -1) down = true; if (down && v.y > 0) peak = std::max(peak, y); });
+    check("отскок мяча (e=0,8, с 5 м → ~3,2 м)", peak > 2.8f && peak < 3.5f, "%.2f м", peak); }
+  { // 2. ящик ложится на пол и засыпает
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), 1, 0); Node* b = rigid(root.get(), 0, {0, 2, 0}, {1, 1, 1}); b->set("bounce", Var::Float(0));
+    phys::World w; int still = -1; run(w, root.get(), 4, [&](int i) { if (still < 0 && length(b->v3("linear_velocity")) < .001f && w.st(b).sleep >= 30) still = i; });
+    float y = b->global().pos().y; check("ящик лёг на пол (y = 0,5)", std::fabs(y - .5f) < .02f, "y = %.3f", y);
+    check("ящик заснул", still >= 0 && still < 200, "через %.2f с", still / 60.0); }
+  { // 3. ящик, брошенный на ребро, опрокидывается и ложится гранью
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), .6f, 0); Node* b = rigid(root.get(), 0, {0, 1.5f, 0}, {1, 1, 1}); b->set("rotation", Var::Vec3({.5f, 0, .7f}));
+    phys::World w; run(w, root.get(), 5); mat4 G = b->global(); float up = std::max({std::fabs(G.col(0).y), std::fabs(G.col(1).y), std::fabs(G.col(2).y)});
+    check("ящик на ребре опрокинулся на грань", up > .999f && std::fabs(G.pos().y - .5f) < .03f, "ось вверх %.4f, y = %.3f", up, G.pos().y); }
+  { // 4. башня из 10 ящиков стоит
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), .6f, 0); std::vector<Node*> bs;
+    for (int i = 0; i < 10; i++) { Node* b = rigid(root.get(), 0, {0, .5f + i * 1.0f, 0}, {1, 1, 1}); b->set("bounce", Var::Float(0)); bs.push_back(b); }
+    phys::World w; run(w, root.get(), 10); vec3 top = bs.back()->global().pos();
+    check("башня из 10 ящиков за 10 с не упала", std::fabs(top.x) < .05f && std::fabs(top.z) < .05f && top.y > 9.3f, "верх: сдвиг %.3f м, y = %.2f", hypot2(top.x, top.z), top.y); }
+  { // 5. трение на наклоне: tg 20° < μ — стоит, tg 45° > μ — скользит
+    for (int k = 0; k < 2; k++) { float ang = k ? .785f : .349f;
+      auto root = makeNode("Node3D", "T"); floorOf(root.get(), .8f, 0, {0, 0, ang});
+      vec3 nrm(-std::sin(ang), std::cos(ang), 0); Node* b = rigid(root.get(), 0, nrm * .52f, {1, 1, 1}); b->set("rotation", Var::Vec3({0, 0, ang})); b->set("friction", Var::Float(.8f)); b->set("bounce", Var::Float(0));
+      phys::World w; vec3 p0 = b->global().pos(); run(w, root.get(), 2); float d = length(b->global().pos() - p0);
+      if (k == 0) check("ящик на склоне 20° (μ=0,8) стоит", d < .05f, "сдвиг %.3f м", d);
+      else check("ящик на склоне 45° (μ=0,8) скользит", d > 2, "сдвиг %.2f м", d); } }
+  { // 6. шар, пущенный скольжением, начинает катиться при v = 5/7 v0 (сплошной шар)
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), .3f, 0); Node* b = rigid(root.get(), 1, {0, .5f, 0}, {}, .5f);
+    b->set("friction", Var::Float(.3f)); b->set("bounce", Var::Float(0)); b->set("rolling_friction", Var::Float(0)); b->set("linear_damp", Var::Float(0)); b->set("angular_damp", Var::Float(0));
+    b->set("linear_velocity", Var::Vec3({7, 0, 0})); phys::World w; run(w, root.get(), 2);
+    float v = b->v3("linear_velocity").x, wz = b->v3("angular_velocity").z;
+    check("шар: скольжение → качение, v = 5/7 v0 = 5,0", std::fabs(v - 5) < .15f, "v = %.2f м/с", v);
+    check("шар катится без проскальзывания (v = ω·r)", std::fabs(v + wz * .5f) < .1f, "v - ωr = %.3f", v + wz * .5f); }
+  { // 7. пуля 300 м/с не пролетает сквозь стену 10 см
+    auto root = makeNode("Node3D", "T"); auto wl = makeNode("StaticBody3D", "Wall"); wl->add(shape(0, {.1f, 10, 10})); wl->set("position", Var::Vec3({5, 0, 0})); root->add(std::move(wl));
+    Node* b = rigid(root.get(), 1, {0, 0, 0}, {}, .05f); b->set("gravity_scale", Var::Float(0)); b->set("linear_velocity", Var::Vec3({300, 0, 0}));
+    phys::World w; run(w, root.get(), .5f); float x = b->global().pos().x;
+    check("пуля 300 м/с не прошла сквозь стену 10 см", x < 5, "x = %.2f", x); }
+  { // 8. свободное падение: за 1 с — 4,9 м
+    auto root = makeNode("Node3D", "T"); Node* b = rigid(root.get(), 1, {0, 100, 0}, {}, .5f); b->set("linear_damp", Var::Float(0));
+    phys::World w; run(w, root.get(), 1); float d = 100 - b->global().pos().y;
+    check("свободное падение за 1 с (g·t²/2 = 4,9 м)", std::fabs(d - 4.9f) < .1f, "%.3f м", d); }
+  { // 9. удар шаров: импульс сохраняется (равные массы, упругий — обмен скоростями)
+    auto root = makeNode("Node3D", "T"); Node* a = rigid(root.get(), 1, {0, 0, 0}, {}, .5f), *c = rigid(root.get(), 1, {2, 0, 0}, {}, .5f);
+    for (Node* q : {a, c}) { q->set("gravity_scale", Var::Float(0)); q->set("linear_damp", Var::Float(0)); q->set("bounce", Var::Float(1)); }
+    a->set("linear_velocity", Var::Vec3({4, 0, 0})); phys::World w; run(w, root.get(), 1);
+    float va = a->v3("linear_velocity").x, vc = c->v3("linear_velocity").x;
+    check("упругий удар равных шаров: обмен скоростями", std::fabs(va) < .3f && std::fabs(vc - 4) < .3f, "v1 = %.2f, v2 = %.2f", va, vc);
+    check("импульс сохраняется", std::fabs(va + vc - 4) < .05f, "сумма %.3f (было 4)", va + vc); }
+  { // 10. момент силы: угловое ускорение = M / I (куб 1 м, 1 кг: I = 1/6)
+    auto root = makeNode("Node3D", "T"); Node* b = rigid(root.get(), 0, {0, 0, 0}, {1, 1, 1}); b->set("gravity_scale", Var::Float(0)); b->set("angular_damp", Var::Float(0));
+    phys::World w; w.sync(root.get()); w.applyImpulse(b, {}, {}, {0, 1, 0}); float wy = b->v3("angular_velocity").y;
+    check("угловой импульс 1 Н·м·с куба 1 кг → ω = 6 рад/с", std::fabs(wy - 6) < .01f, "ω = %.3f", wy); }
+  { // 11. капсула, брошенная наклонно, ложится на бок; ящик на ящике под углом сползает и ложится
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), .6f, 0);
+    Node* cp = rigid(root.get(), 2, {-4, 3, 0}, {}, .5f); cp->set("rotation", Var::Vec3({0, 0, 1.2f}));
+    Node* b1 = rigid(root.get(), 0, {4, .5f, 0}, {1, 1, 1}); Node* b2 = rigid(root.get(), 0, {4.3f, 1.8f, 0}, {1, 1, 1}); b2->set("rotation", Var::Vec3({0, .4f, .5f}));
+    phys::World w; run(w, root.get(), 6);
+    float yc = cp->global().pos().y; mat4 G = b2->global(); float up = std::max({std::fabs(G.col(0).y), std::fabs(G.col(1).y), std::fabs(G.col(2).y)});
+    check("капсула легла на бок: y = 0,5", std::fabs(yc - .5f) < .03f, "y = %.3f", yc);
+    check("ящик на ящике лёг гранью", up > .995f, "ось вверх %.4f", up); }
+  printf("  итог: %s (%d ошибок)\n", fails ? "ЕСТЬ ОШИБКИ" : "всё верно", fails);
+  fflush(stdout); return fails ? 1 : 0;
+}
+
 int main(int argc, char** argv) {
   { int r = cli::run(argc, argv); if (r >= 0) return r; }   // консольные команды — без окна
   std::string shot, path, run, demo, select, script, focus, cmd, openSc; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
@@ -307,6 +385,7 @@ int main(int argc, char** argv) {
     else if (a == "--bench-physics") benchPhys = atoi(next().c_str()); else if (a == "--bench-steps") benchSteps = atoi(next().c_str());
     else if (fs::exists(fs::join(a, "project.quanta"))) path = a;
   }
+  for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--phys-test") return runPhysTest();
   if (benchPhys > 0) return runPhysBench(benchPhys, std::max(benchSteps, 1));
   if (bench > 0) return runBench(bench, benchN, benchK, benchW, benchH, shot, benchStatic, benchLampSh, benchNight, benchScale, benchFx);
   bool hidden = !shot.empty();

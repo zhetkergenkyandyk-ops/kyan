@@ -1,4 +1,4 @@
-// Интерфейс: Dear ImGui поверх Vulkan-слоя движка (bindless), своя тёмно-синяя тема Quanta, шрифты, иконки
+// Интерфейс: Dear ImGui поверх Vulkan-слоя движка (bindless), тема в духе Unreal Engine 5, шрифты, иконки
 #pragma once
 #include <imgui.h>
 #include <string>
