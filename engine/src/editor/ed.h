@@ -65,6 +65,11 @@ struct State {
   bool vsync = false, bgEconomy = false;   // настройки редактора: вертикальная синхронизация, экономия в фоне (обе выключены — без ограничений)
   int tool = 1; bool localSpace = false, snap = false; float snapT = 1, snapR = 15, snapS = .1f; bool camPreview = false;
   float flySpeed = 4; world::Preview pv;
+  // точность (Настройки редактора → Точность; запоминаются в editor_settings.cfg)
+  int numDecimals = 4, angDecimals = 2;   // знаков после запятой в числах и углах
+  float dragSpeed = 1;                     // множитель скорости перетаскивания чисел (Shift — ×10, Alt — ×0,1)
+  bool allProps = true;                    // показывать все свойства сразу (без «Ещё N свойств»)
+  float nudgeT = .1f;                      // шаг стрелок/PgUp/PgDn при выключенной привязке, м
   // оболочка: панели и инструменты
   // по умолчанию открыто только нужное каждый день; остальное — «Вид → Панели» или кнопка «Панели» слева
   bool pAssets = false, pProfiler = false, pConsole = false, pRender = false, pSearch = false, pTodo = false, pStats = false, pCheck = false, pParts = true;

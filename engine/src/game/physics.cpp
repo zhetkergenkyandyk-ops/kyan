@@ -222,7 +222,7 @@ void World::sync(Node* root) {
   prev.clear();   // остались тела узлов, которых больше нет
   if (structChanged) reindex();
   if (structChanged || treeDirty) buildTree();
-  staticMoved = false;
+  staticMoved = false; refreshParams();
   // сетка подвижных: при смене состава тел — перестроить при первом запросе; иначе остаётся, а тела, вышедшие из своих
   // ячеек, уходят в loose (как в шаге) — те же кандидаты, но без сортировки всей сетки каждый шаг
   if (structChanged || treeDirty || !grid.built || grid.st.size() != bodies.size()) grid.built = false;
@@ -355,6 +355,11 @@ static void moveShapes(Body& b, vec3 d) { b.dirty = true; for (auto& s : b.shape
 // только положение: раньше матрица раскладывалась заново (поворот через asin/atan2 — медленно, и поворот понемногу «плыл»)
 static void setGlobalPos(Node* n, vec3 p) { n->setGlobalPos(p); }
 
+void World::refreshParams() {
+  for (auto& b : bodies) { if (!b.n || b.kind < 0) continue; const Node* n = b.n;
+    b.layer = (uint32_t)std::max(n->i("collision_layer"), 0); b.mask = (uint32_t)std::max(n->i("collision_mask"), 0);
+    if (b.kind == 0 && n->is("StaticBody3D")) { b.cv = n->v3("constant_linear_velocity"); b.cw = n->v3("constant_angular_velocity"); } else { b.cv = b.cw = vec3(); } }
+}
 // ---------------- персонаж ----------------
 void World::notePlatforms() {
   platG.clear(); for (auto& b : bodies) if (b.kind == 0 && b.n && !b.n->freed && b.n->type == "AnimatableBody3D") platG[b.n->id] = b.n->global();
@@ -367,7 +372,12 @@ bool World::moveAndSlide(Node* n, float dt) {
   if (wasFloor && floorWas && me && !me->shapes.empty()) { auto pg = platG.find(floorWas); auto bi = index.find(floorWas);
     if (pg != platG.end() && bi != index.end() && bi->second >= 0 && bi->second < (int)bodies.size() && bodies[bi->second].n && !bodies[bi->second].n->freed) {
       mat4 D = bodies[bi->second].n->global() * inverse(pg->second); vec3 p0 = n->global().pos(), p1 = xformPoint(D, p0), d = p1 - p0;
-      if (length(d) > 1e-6f && length(d) < 5) { int mi0 = (int)(me - bodies.data()); setGlobalPos(n, p1); moveShapes(*me, d); noteMoved(mi0); } } }
+      if (length(d) > 1e-6f && length(d) < 5 && n->b("ride_platforms")) { int mi0 = (int)(me - bodies.data()); setGlobalPos(n, p1); moveShapes(*me, d); noteMoved(mi0); } } }
+  // стоял на поверхности со скоростью (конвейер, карусель) — едет вместе с ней
+  if (wasFloor && floorWas && me && !me->shapes.empty() && n->b("ride_platforms")) { auto bi = index.find(floorWas);
+    if (bi != index.end() && bi->second >= 0 && bi->second < (int)bodies.size()) { const Body& fb = bodies[bi->second];
+      if (fb.n && !fb.n->freed && (dot(fb.cv, fb.cv) > 0 || dot(fb.cw, fb.cw) > 0)) { vec3 p0 = n->global().pos(); vec3 d = (fb.cv + cross(fb.cw, p0 - fb.n->global().pos())) * dt;
+        if (length(d) > 1e-7f && length(d) < 5) { int mi0 = (int)(me - bodies.data()); setGlobalPos(n, p0 + d); moveShapes(*me, d); noteMoved(mi0); } } } }
   if (!me || me->shapes.empty()) { setGlobalPos(n, n->global().pos() + vel * dt); return false; }
   int mi = (int)(me - bodies.data()); if (me->kind == 0) staticMoved = true;   // сдвигаем статику: дерево статики до sync устарело
   std::vector<int> cand;
@@ -375,30 +385,33 @@ bool World::moveAndSlide(Node* n, float dt) {
   float minDim = 1e9f; for (auto& s : me->shapes) minDim = std::min(minDim, s.type == 0 ? std::min(s.half.x, std::min(s.half.y, s.half.z)) : s.r);
   float len = length(vel * dt); int steps = clampi((int)std::ceil(len / std::max(minDim * .45f, .02f)), 1, 24);
   bool collided = false;
+  const int maxSlides = clampi(n->i("max_slides"), 1, 32); const bool stopOnSlope = n->b("floor_stop_on_slope"), slideCeil = n->b("slide_on_ceiling");
+  const float charMass = std::max(n->f("mass"), .1f), pushK = std::max(n->f("push_force"), 0.f);
   auto resolve = [&](bool snapping) {
-    for (int it = 0; it < 6; it++) {
+    for (int it = 0; it < maxSlides; it++) {
       vec3 bn; float bd = 0; Body* other = nullptr;
       candidates(me->box, mi, cand);   // те же тела и в том же порядке, что и полный перебор с проверкой коробок
-      for (auto& ms : me->shapes) for (int oi : cand) { Body& b = bodies[oi];
+      for (auto& ms : me->shapes) for (int oi : cand) { Body& b = bodies[oi]; if (!layersHit(*me, b)) continue;
         for (auto& os : b.shapes) { vec3 nn; float dd; if (deepest(ms, os, nn, dd) && dd > bd) { bd = dd; bn = nn; other = &b; } } }
       if (bd <= 1e-5f) break;
       collided = true; vec3 push = bn * bd;
-      if (bn.y >= cosMax) { S.onFloor = true; S.floorN = bn; S.floorId = other && other->n ? other->n->id : 0; push = vec3(0, bd / std::max(bn.y, .2f), 0); if (vel.y < 0) vel.y = 0; }
-      else { if (bn.y <= -.7f) { S.onCeil = true; } else { S.onWall = true; S.wallN = bn; }
+      if (bn.y >= cosMax) { S.onFloor = true; S.floorN = bn; S.floorId = other && other->n ? other->n->id : 0;
+        if (stopOnSlope) push = vec3(0, bd / std::max(bn.y, .2f), 0); if (vel.y < 0) vel.y = 0; }
+      else { if (bn.y <= -.7f) { S.onCeil = true; if (!slideCeil) { vel.x = vel.z = 0; } } else { S.onWall = true; S.wallN = bn; }
         float vn = dot(vel, bn); if (vn < 0 && !snapping) vel -= bn * vn; }
-      if (other && other->kind == 2 && !other->n->b("freeze")) {   // толкаем твёрдое тело: импульс в точке касания (высокий ящик опрокинется)
+      if (other && other->kind == 2 && pushK > 0 && !other->n->b("freeze")) {   // толкаем твёрдое тело: импульс в точке касания (высокий ящик опрокинется)
         Node* on = other->n; vec3 dir = -bn; dir.y = std::max(dir.y, 0.f); float dl = length(dir);
         if (dl > 1e-4f) { dir = dir / dl; float want = std::min(std::max(dot(vel0, dir), 0.f), 8.f), have = dot(on->v3("linear_velocity"), dir);
-          if (want > have) { float m = std::max(on->f("mass"), .05f), mcap = std::min(m, 80.f);   // персонаж «весит» около 80 кг: тяжёлое толкается медленнее
+          if (want > have) { float m = std::max(on->f("mass"), .05f), mcap = std::min(m, charMass);   // масса персонажа: тяжёлое толкается медленнее
             vec3 c = pos; const AABB& ob = other->box; c = {clampf(c.x, ob.lo.x, ob.hi.x), clampf(c.y, ob.lo.y, ob.hi.y), clampf(c.z, ob.lo.z, ob.hi.z)};
-            applyImpulse(on, dir * ((want - have) * mcap * .5f), c - on->global().pos()); } } }
+            applyImpulse(on, dir * ((want - have) * mcap * .5f * pushK), c - on->global().pos()); } } }
       pos += push; moveShapes(*me, push); noteMoved(mi);
     }
   };
   for (int s = 0; s < steps; s++) { vec3 d = vel * (dt / steps); pos += d; moveShapes(*me, d); noteMoved(mi); resolve(false); }
   // прилипание к полу (спуск по склонам и ступенькам)
-  if (wasFloor && !S.onFloor && vel.y <= .01f) {
-    float snap = .12f + length(vec3(vel.x, 0, vel.z)) * dt * 1.2f; vec3 sv(0, -snap, 0); vec3 save = pos;
+  if (wasFloor && !S.onFloor && vel.y <= .01f && n->f("floor_snap_length") > 0) {
+    float snap = n->f("floor_snap_length"); snap = snap > 0 ? snap + length(vec3(vel.x, 0, vel.z)) * dt * 1.2f : 0; vec3 sv(0, -snap, 0); vec3 save = pos;
     pos += sv; moveShapes(*me, sv); noteMoved(mi); bool f0 = S.onFloor; resolve(true);
     if (!S.onFloor) { vec3 back = save - pos; pos = save; moveShapes(*me, back); noteMoved(mi); S.onFloor = f0; }
   }
@@ -492,7 +505,7 @@ void shapeUnitInertia(const Shape& s, float& vol, vec3& I) {
   I = {ix, iy, ix};
 }
 struct MassInfo { float mass = 1, invMass = 1; vec3 com; m3 invI; };   // com и invI — в системе тела (без масштаба)
-MassInfo massInfo(const Body& b, const mat4& Rb, float mass, bool lockRot) {
+MassInfo massInfo(const Body& b, const mat4& Rb, float mass, bool lockRot, vec3 comOff = {}, float iscale = 1) {
   MassInfo mi; mi.mass = std::max(mass, .001f); mi.invMass = 1 / mi.mass;
   float vt = 0; struct P { float v; vec3 I; m3 R; vec3 o; }; P ps[16]; int np = 0;
   m3 RbT = m3T(rotOf(Rb)); vec3 pb = Rb.pos();
@@ -505,7 +518,12 @@ MassInfo massInfo(const Body& b, const mat4& Rb, float mass, bool lockRot) {
     m3 Is = m3mul(m3mul(ps[i].R, m3diag(ps[i].I * m)), m3T(ps[i].R));                 // поворот формы в тело
     float oo = dot(o, o); m3 pa = {{vec3(oo - o.x * o.x, -o.y * o.x, -o.z * o.x), vec3(-o.x * o.y, oo - o.y * o.y, -o.z * o.y), vec3(-o.x * o.z, -o.y * o.z, oo - o.z * o.z)}};
     I = m3add(I, m3add(Is, m3scale(pa, m))); }                                      // + теорема Штейнера
-  mi.com = com; mi.invI = lockRot ? m3zero() : m3inv(I);
+  // смещённый центр масс: инерция относительно новой точки (теорема Штейнера), затем множитель инерции
+  float dd = dot(comOff, comOff);
+  if (dd > 0) { vec3 o = comOff; m3 pa = {{vec3(dd - o.x * o.x, -o.y * o.x, -o.z * o.x), vec3(-o.x * o.y, dd - o.y * o.y, -o.z * o.y), vec3(-o.x * o.z, -o.y * o.z, dd - o.z * o.z)}};
+    I = m3add(I, m3scale(pa, mi.mass)); }
+  I = m3scale(I, std::max(iscale, .01f));
+  mi.com = com + comOff; mi.invI = lockRot ? m3zero() : m3inv(I);
   return mi;
 }
 
@@ -619,6 +637,7 @@ void collide(const Shape& A, const Shape& B, float margin, std::vector<Cand>& ou
 struct SB {   // тело в решателе
   int bi = -1; Node* n = nullptr; float invM = 0; m3 invIl, invI, dq; vec3 com, x, v, w, dp, scale; quat q, q0;
   float gscale = 1, ldamp = 0, adamp = 0; bool dyn = false; int island = -1; float roll = 0;
+  vec3 g, F, T, lockL{1, 1, 1}, lockA{1, 1, 1}; bool locked = false, ccd = true, canSleep = true; float maxV = 500, maxW = 120;
 };
 struct CP { vec3 rA, rB, lA, rnA, rnB, wnA, wnB, rtA[2], rtB[2], wtA[2], wtB[2]; float adj = 0, nM = 0, tM[2] = {0, 0}, rel = 0, Pn = 0, Pt[2] = {0, 0}, maxPn = 0; };
 struct Man {
@@ -661,7 +680,7 @@ void World::applyImpulse(Node* n, vec3 J, vec3 at, vec3 angular) {
   if (dot(L, L) > 0 && !n->b("lock_rotation")) { Body* b = body(n);
     mat4 G = n->global(); vec3 sc; mat4 R = unscaled(G, sc); m3 Rm = rotOf(R);
     m3 invIl = m3diag({1 / (m * .1667f), 1 / (m * .1667f), 1 / (m * .1667f)}); vec3 com(0, 0, 0);
-    if (b && !b->shapes.empty()) { MassInfo mi = massInfo(*b, R, m, false); invIl = mi.invI; com = mi.com; }
+    if (b && !b->shapes.empty()) { MassInfo mi = massInfo(*b, R, m, false, n->v3("center_of_mass"), n->f("inertia_scale")); invIl = mi.invI; com = mi.com; }
     if (dot(at, at) > 0) L = cross(at - Rm * com, J) + angular;
     m3 invI = m3mul(m3mul(Rm, invIl), m3T(Rm));
     n->set("angular_velocity", Var::Vec3(n->v3("angular_velocity") + invI * L)); }
@@ -671,33 +690,59 @@ void World::applyImpulse(Node* n, vec3 J, vec3 at, vec3 angular) {
 void World::stepRigid(float dt) {
   if (!rg) rg.reset(new Rigid);
   Rigid& R = *rg; const int N = (int)bodies.size();
-  const int SUB = 4; const float h = dt / SUB, invH = 1 / h;
-  const int SLEEP_FRAMES = 30; const float SLEEP_V = .06f, SLEEP_W = .08f;
+  const Config& C0 = cfg;
+  const int SUB = clampi(C0.substeps, 1, 64), ITER = clampi(C0.iterations, 1, 64), RELAX = clampi(C0.relaxIterations, 0, 64); const float h = dt / SUB, invH = 1 / h;
+  const int SLEEP_FRAMES = std::max(1, (int)std::ceil(std::max(C0.sleepTime, 0.f) / dt)); const float SLEEP_V = C0.sleepLinear, SLEEP_W = C0.sleepAngular;
+  // зоны с гравитацией и сопротивлением среды (Area3D): по пересечениям прошлого шага
+  struct AreaFx { vec3 add; bool rep = false; int prio = INT32_MIN; vec3 repG; bool damp = false; float ld = 0, ad = 0; };
+  std::unordered_map<uint64_t, AreaFx> afx;
+  for (auto& a : bodies) { if (a.kind != 3 || !a.n || a.n->freed) continue; int mode = a.n->i("gravity_space_override"); bool dmp = a.n->b("damp_override"); if (!mode && !dmp) continue;
+    auto sit = state.find(a.n->id); if (sit == state.end()) continue;
+    mat4 AG = a.n->global(); float g = a.n->f("gravity"); bool pt = a.n->b("gravity_point"); vec3 dir = a.n->v3("gravity_direction"); float dl = length(dir); dir = dl > 0 ? dir / dl : vec3(0, -1, 0);
+    vec3 ctr = xformPoint(AG, a.n->v3("gravity_point_center")); int prio = a.n->i("priority");
+    for (uint64_t id : sit->second.overlaps) { AreaFx& F = afx[id];
+      if (mode) { vec3 gv = dir * g;
+        if (pt) { Node* on = nullptr; eachById(id, [&](Node* o) { on = o; }); if (on) { vec3 d = ctr - on->global().pos(); float l = length(d); gv = l > 1e-4f ? d * (g / l) : vec3(); } }
+        if (mode == 1) F.add += gv; else if (prio >= F.prio) { F.rep = true; F.prio = prio; F.repG = gv; } }
+      if (dmp) { F.damp = true; F.ld = std::max(F.ld, a.n->f("linear_damp")); F.ad = std::max(F.ad, a.n->f("angular_damp")); } } }
   R.sb.clear(); R.slot.assign(N, -1);
   // 1) подвижные тела: масса, инерция, центр масс, скорость
   for (int bi = 0; bi < N; bi++) { Body& b = bodies[bi];
     if (b.kind != 2 || !b.n || b.shapes.empty()) continue; params(b, stepNo); if (b.freeze) continue;
     Node* n = b.n; SB s; s.bi = bi; s.n = n; s.dyn = true;
     mat4 G = n->global(); mat4 Ru = unscaled(G, s.scale);
-    MassInfo mi = massInfo(b, Ru, b.mass, n->b("lock_rotation"));
+    MassInfo mi = massInfo(b, Ru, b.mass, n->b("lock_rotation"), n->v3("center_of_mass"), n->f("inertia_scale"));
     s.invM = mi.invMass; s.invIl = mi.invI; s.com = mi.com;
     m3 Rm = rotOf(Ru); s.q = s.q0 = quatFromMat(Ru); s.x = Ru.pos() + Rm * s.com;
     s.invI = m3mul(m3mul(Rm, s.invIl), m3T(Rm));
     s.v = n->v3("linear_velocity"); s.w = n->v3("angular_velocity");
     s.gscale = b.gscale; s.ldamp = b.damp; s.adamp = n->f("angular_damp"); s.roll = n->f("rolling_friction");
+    s.F = n->v3("constant_force"); s.T = n->v3("constant_torque"); s.maxV = std::max(n->f("max_linear_velocity"), 0.f); s.maxW = std::max(n->f("max_angular_velocity"), 0.f);
+    s.ccd = n->b("continuous_cd"); s.canSleep = n->b("can_sleep") && C0.sleeping;
+    s.lockL = {n->b("lock_linear_x") ? 0.f : 1.f, n->b("lock_linear_y") ? 0.f : 1.f, n->b("lock_linear_z") ? 0.f : 1.f};
+    s.lockA = {n->b("lock_angular_x") ? 0.f : 1.f, n->b("lock_angular_y") ? 0.f : 1.f, n->b("lock_angular_z") ? 0.f : 1.f};
+    s.locked = s.lockL.x * s.lockL.y * s.lockL.z * s.lockA.x * s.lockA.y * s.lockA.z == 0;
+    if (s.lockA.x * s.lockA.y * s.lockA.z == 0) { m3 Pm = m3diag(s.lockA); s.invI = m3mul(m3mul(Pm, s.invI), Pm); }   // запрет вращения вокруг мировых осей
+    if (s.lockL.x * s.lockL.y * s.lockL.z == 0) { s.v = s.v * s.lockL; } s.w = s.w * s.lockA;
+    s.g = gravity * s.gscale;
+    { auto fx = afx.find(n->id); if (fx != afx.end()) { const AreaFx& F = fx->second; vec3 base = F.rep ? F.repG : gravity; s.g = (base + F.add) * s.gscale;
+        if (F.damp) { s.ldamp = F.ld; s.adamp = F.ad; } } }
     R.slot[bi] = (int)R.sb.size(); R.sb.push_back(s); }
   const int NS = (int)R.sb.size();
-  auto asleep = [&](int k) { const SB& s = R.sb[k]; State& S = st(s.n); return S.sleep >= SLEEP_FRAMES && length(s.v) < SLEEP_V && length(s.w) < SLEEP_W; };
+  auto asleep = [&](int k) { const SB& s = R.sb[k]; State& S = st(s.n); return s.canSleep && S.sleep >= SLEEP_FRAMES && length(s.v) < SLEEP_V && length(s.w) < SLEEP_W; };
   std::vector<uint8_t> sleeping(NS, 0); for (int k = 0; k < NS; k++) sleeping[k] = asleep(k);
   // скорость кинематических тел: персонаж — velocity, движущееся тело — по сдвигу с прошлого шага
   auto kinVel = [&](const Body& o) -> vec3 {
     if (!o.n) return {}; if (o.kind == 1) return o.n->v3("velocity");
     if (o.kind == 2) return o.n->v3("linear_velocity");   // замороженное
-    auto it = platG.find(o.n->id); if (it != platG.end()) return (o.n->global().pos() - it->second.pos()) / dt;
-    return {}; };
+    auto it = platG.find(o.n->id); if (it != platG.end()) return (o.n->global().pos() - it->second.pos()) / dt + o.cv;
+    return o.cv; };
+  // скорость точки неподвижной поверхности: движение тела + «конвейер» и «карусель» (constant_linear/angular_velocity)
+  auto kinVelAt = [&](const Body& o, vec3 p) -> vec3 { vec3 v = kinVel(o); if (o.n && dot(o.cw, o.cw) > 0) v += cross(o.cw, p - o.n->global().pos()); return v; };
   // 2) широкая фаза: подвижные — сортировка с проходом по оси X; статика — BVH. Узкая — в потоках, по телу
   std::vector<std::pair<float, int>> sap; sap.reserve(NS); std::vector<AABB> ex(NS);
-  for (int k = 0; k < NS; k++) { const SB& s = R.sb[k]; AABB e = bodies[s.bi].box; float m = .02f + length(s.v) * dt * 1.2f + length(s.w) * dt * .5f;
+  const float specM = std::max(C0.speculativeMargin, 0.f);
+  for (int k = 0; k < NS; k++) { const SB& s = R.sb[k]; AABB e = bodies[s.bi].box; float m = specM + (s.ccd ? length(s.v) * dt * 1.2f + length(s.w) * dt * .5f : 0.f);
     e.lo -= vec3(m); e.hi += vec3(m); ex[k] = e; sap.push_back({e.lo.x, k}); }
   std::sort(sap.begin(), sap.end());
   std::vector<std::vector<int>> pairs(NS);   // для тела k — другие подвижные (k < j), с которыми коробки пересекаются
@@ -705,14 +750,15 @@ void World::stepRigid(float dt) {
     for (size_t j = i + 1; j < sap.size() && sap[j].first <= a.hi.x; j++) { int l = sap[j].second; const AABB& b = ex[l];
       if (a.lo.y > b.hi.y || a.hi.y < b.lo.y || a.lo.z > b.hi.z || a.hi.z < b.lo.z) continue;
       if (sleeping[k] && sleeping[l]) continue;
+      if (!layersHit(bodies[R.sb[k].bi], bodies[R.sb[l].bi])) continue;
       if (k < l) pairs[k].push_back(l); else pairs[l].push_back(k); } }
   // прочие (не твёрдые) тела, кроме статики в дереве: персонажи, замороженные — перебираются по коробкам
   std::vector<int> others; for (int bi : dyn) if (R.slot[bi] < 0 && movable(bodies[bi])) others.push_back(bi);
   if ((int)R.perBody.size() < NS) R.perBody.resize(NS);
   auto makeMan = [&](int k, int l, int ob, const Body& A, const Body& B, std::vector<Man>& outM, std::vector<Cand>& cv) {
     const SB& sa = R.sb[k];
-    float va = length(sa.v), vb = l >= 0 ? length(R.sb[l].v) : length(kinVel(B));
-    float margin = std::min(.02f + (va + vb) * dt * 1.1f, 200.f);
+    float va = sa.ccd ? length(sa.v) : 0.f, vb = l >= 0 ? (R.sb[l].ccd ? length(R.sb[l].v) : 0.f) : length(kinVel(B));
+    float margin = std::min(specM + (va + vb) * dt * 1.1f, 200.f);
     for (int ia = 0; ia < (int)A.shapes.size(); ia++) for (int ib = 0; ib < (int)B.shapes.size(); ib++) {
       const Shape& SA = A.shapes[ia]; const Shape& SBs = B.shapes[ib];
       AABB qa = SA.box; qa.lo -= vec3(margin); qa.hi += vec3(margin); if (!TriMesh::ov(qa, SBs.box)) continue;
@@ -749,8 +795,8 @@ void World::stepRigid(float dt) {
     const SB& sa = R.sb[k]; const Body& A = bodies[sa.bi];
     auto nodeOk = [&](const BoxTree::N& nd) { return TriMesh::ov(nd.b, ex[k]); }; auto bodyOk = [&](const Body& b) { return TriMesh::ov(ex[k], b.box); };
     gatherStatics(*this, nodeOk, bodyOk, sa.bi, cand);
-    for (int bi : cand) makeMan(k, -1, bi, A, bodies[bi], outM, cv);
-    for (int bi : others) if (bi != sa.bi && TriMesh::ov(ex[k], bodies[bi].box)) makeMan(k, -1, bi, A, bodies[bi], outM, cv); });
+    for (int bi : cand) if (layersHit(A, bodies[bi])) makeMan(k, -1, bi, A, bodies[bi], outM, cv);
+    for (int bi : others) if (bi != sa.bi && layersHit(A, bodies[bi]) && TriMesh::ov(ex[k], bodies[bi].box)) makeMan(k, -1, bi, A, bodies[bi], outM, cv); });
   R.man.clear(); for (int k = 0; k < NS; k++) { for (auto& m : R.perStatic[k]) R.man.push_back(m); for (auto& m : R.perBody[k]) R.man.push_back(m); }
   if ((int)R.islandBody.size() < NI) { R.islandBody.resize(NI); R.islandMan.resize(NI); }
   for (int i = 0; i < NI; i++) { R.islandBody[i].clear(); R.islandMan[i].clear(); }
@@ -761,7 +807,7 @@ void World::stepRigid(float dt) {
     SB& A = R.sb[M.a]; const Body& BA = bodies[A.bi]; const Body& BB = M.b >= 0 ? bodies[R.sb[M.b].bi] : bodies[M.ob];
     float fa = BA.friction, fb = !BB.n ? 1.f : BB.kind == 1 ? .5f : BB.n->f("friction"), ea = BA.bounce, eb = BB.n ? BB.n->f("bounce") : 0;
     M.mu = std::sqrt(std::max(fa, 0.f) * std::max(fb, 0.f)); M.e = std::max(ea, eb);
-    M.kv = M.b < 0 ? kinVel(BB) : vec3();
+    { vec3 cp(0, 0, 0); for (int i = 0; i < M.np; i++) cp += M.p[i].lA; if (M.np) cp = cp / (float)M.np; M.kv = M.b < 0 ? kinVelAt(BB, cp) : vec3(); }
     bool roundA = BA.shapes.size() == 1 && roundShape(BA.shapes[0]);
     M.roll = roundA ? A.roll * BA.shapes[0].r : 0;
     const SB* Bp = M.b >= 0 ? &R.sb[M.b] : nullptr;
@@ -785,8 +831,8 @@ void World::stepRigid(float dt) {
   // мягкие контакты: жёсткость 30 Гц (с неподвижными — 60 Гц), затухание 10
   auto soft = [](float hz, float zeta, float hh, float& biasRate, float& massScale, float& impScale) {
     float om = 2 * PI * hz, a1 = 2 * zeta + hh * om, a2 = hh * om * a1, a3 = 1 / (1 + a2); biasRate = om / a1; massScale = a2 * a3; impScale = a3; };
-  float hz = std::min(30.f, .25f / h); float brD, msD, isD, brS, msS, isS; soft(hz, 10, h, brD, msD, isD); soft(2 * hz, 10, h, brS, msS, isS);
-  const float maxPush = 3.f, restThresh = 1.f;
+  float hz = std::min(std::max(C0.contactHz, .1f), .25f / h), zeta = std::max(C0.contactDamping, 0.f); float brD, msD, isD, brS, msS, isS; soft(hz, zeta, h, brD, msD, isD); soft(2 * hz, zeta, h, brS, msS, isS);
+  const float maxPush = std::max(C0.maxPush, 0.f), restThresh = std::max(C0.restitutionThreshold, 0.f);
   // импульсы по нормали и касательным: скорость тела меняется на P/m, угловая — на I⁻¹(r × P)
   auto pushN = [&](const Man& M, const CP& c, float imp) { SB& A = R.sb[M.a]; A.v -= M.n * (imp * A.invM); A.w -= c.wnA * imp;
     if (M.b >= 0) { SB& B = R.sb[M.b]; B.v += M.n * (imp * B.invM); B.w += c.wnB * imp; } };
@@ -822,15 +868,17 @@ void World::stepRigid(float dt) {
     auto& bs = R.islandBody[ii]; auto& ms = R.islandMan[ii];
     for (int k : bs) { SB& s = R.sb[k]; s.dp = {}; s.q0 = s.q; s.dq = m3diag({1, 1, 1}); }
     for (int sub = 0; sub < SUB; sub++) {
-      for (int k : bs) { SB& s = R.sb[k];   // скорости: тяжесть и затухание (сопротивление среды)
-        s.v = s.v * (1 / (1 + h * s.ldamp)) + gravity * (s.gscale * h); s.w = s.w * (1 / (1 + h * s.adamp));
-        float lv = length(s.v); if (lv > 500) s.v = s.v * (500 / lv); float lw = length(s.w); if (lw > 120) s.w = s.w * (120 / lw); }
+      for (int k : bs) { SB& s = R.sb[k];   // скорости: тяжесть (с зонами), постоянные силы, затухание (сопротивление среды)
+        s.v = s.v * (1 / (1 + h * s.ldamp)) + (s.g + s.F * s.invM) * h; s.w = s.w * (1 / (1 + h * s.adamp)) + s.invI * s.T * h;
+        float lv = length(s.v); if (lv > s.maxV) s.v = s.v * (s.maxV / lv); float lw = length(s.w); if (lw > s.maxW) s.w = s.w * (s.maxW / lw);
+        if (s.locked) { s.v = s.v * s.lockL; s.w = s.w * s.lockA; } }
       for (int mi : ms) {   // тёплый старт — в каждом подшаге: накопленные импульсы держат вес стопки с первой итерации
         Man& M = R.man[mi]; for (int i = 0; i < M.np; i++) { CP& c = M.p[i]; pushN(M, c, c.Pn); pushT(M, c, c.Pt[0], c.Pt[1]); }
         if (M.roll > 0) { SB& A = R.sb[M.a]; A.w -= A.invI * M.Proll; if (M.b >= 0) { SB& B = R.sb[M.b]; B.w += B.invI * M.Proll; } } }
-      for (int mi : ms) solveMan(R.man[mi], true);
-      for (int k : bs) { SB& s = R.sb[k]; s.x += s.v * h; s.dp += s.v * h; s.q = integrateQ(s.q, s.w, h); s.dq = rotQ(s.q * conj(s.q0)); }
-      for (int mi : ms) solveMan(R.man[mi], false);   // «расслабление»: без смещения — тела не отпрыгивают от проникновения
+      for (int it = 0; it < ITER; it++) for (int mi : ms) solveMan(R.man[mi], true);
+      for (int k : bs) { SB& s = R.sb[k]; if (s.locked) { s.v = s.v * s.lockL; s.w = s.w * s.lockA; } s.x += s.v * h; s.dp += s.v * h; s.q = integrateQ(s.q, s.w, h); s.dq = rotQ(s.q * conj(s.q0)); }
+      for (int it = 0; it < RELAX; it++) for (int mi : ms) solveMan(R.man[mi], false);   // «расслабление»: без смещения — тела не отпрыгивают от проникновения
+      for (int k : bs) { SB& s = R.sb[k]; if (s.locked) { s.v = s.v * s.lockL; s.w = s.w * s.lockA; } }
     }
     for (int mi : ms) { Man& M = R.man[mi]; if (M.e <= 0) continue;   // упругость: по скорости сближения до удара
       for (int i = 0; i < M.np; i++) { CP& c = M.p[i]; if (c.rel > -restThresh || c.maxPn <= 0) continue;
@@ -850,7 +898,7 @@ void World::stepRigid(float dt) {
     addId(touch[M.a], BB.n->id); if (M.b >= 0) addId(touch[M.b], R.sb[M.a].n->id); }
   for (int k = 0; k < NS; k++) { SB& s = R.sb[k]; Node* n = s.n; State& S = st(n);
     if (islSleep[s.island]) { if (length(s.v) > 0 || length(s.w) > 0) { n->set("linear_velocity", Var::Vec3({})); n->set("angular_velocity", Var::Vec3({})); } continue; }
-    bool slow = length(s.v) < SLEEP_V && length(s.w) < SLEEP_W; S.sleep = slow ? S.sleep + 1 : 0;
+    bool slow = s.canSleep && length(s.v) < SLEEP_V && length(s.w) < SLEEP_W; S.sleep = slow ? S.sleep + 1 : 0;
     m3 Rm = rotQ(s.q); vec3 origin = s.x - Rm * s.com;
     mat4 G; for (int c = 0; c < 3; c++) { vec3 col = Rm.c[c] * s.scale[c]; G.m[c * 4] = col.x; G.m[c * 4 + 1] = col.y; G.m[c * 4 + 2] = col.z; }
     G.m[12] = origin.x; G.m[13] = origin.y; G.m[14] = origin.z;
@@ -877,7 +925,7 @@ void World::step(float dt) {
   auto overlapsOf = [&](size_t ai, std::vector<int>& cand, std::vector<std::pair<uint64_t, Node*>>& now, Lane* L) {
     Body& a = bodies[ai];
     now.clear(); if (L) candidatesMT(a.box, (int)ai, -1, *L, cand); else candidates(a.box, (int)ai, cand);
-    for (int oi : cand) { Body& o = bodies[oi]; bool hit = false;
+    for (int oi : cand) { Body& o = bodies[oi]; bool hit = false; if (!(a.mask & o.layer)) continue;
       for (auto& as : a.shapes) { for (auto& os : o.shapes) { vec3 nn; float dd; if (as.type != 4 && deepest(as, os, nn, dd)) { hit = true; break; } if (os.type != 4 && deepest(os, as, nn, dd)) { hit = true; break; } } if (hit) break; }
       if (hit) now.push_back({o.n->id, o.n}); }
     // по возрастанию id; при повторе id остаётся последнее тело (как было с std::map)
@@ -931,13 +979,13 @@ static float rayCapsule(vec3 ro, vec3 rd, vec3 pa, vec3 pb, float ra) {
     vec3 oc = y <= 0 ? oa : ro - pb; b = dot(rd, oc); c = dot(oc, oc) - ra * ra; h = b * b - c; if (h > 0) { float t2 = -b - std::sqrt(h); if (t2 >= 0) return t2; } }
   return -1;
 }
-bool World::raycast(vec3 from, vec3 to, Hit& h, const std::vector<uint64_t>& exclude) const {
+bool World::raycast(vec3 from, vec3 to, Hit& h, const std::vector<uint64_t>& exclude, uint32_t mask) const {
   vec3 rd = to - from; float L = length(rd); if (L < 1e-8f) return false; rd = rd / L; float best = L; bool any = false;
   // кандидаты — тела, чья коробка задевает коробку отрезка (с запасом на округление): остальные луч задеть не может.
   // Перебор по возрастанию индекса — как раньше, поэтому и при равных расстояниях попадание то же.
   AABB q; q.add(from); q.add(to); float mq = slack(q); std::vector<int> cand;
   gather(*this, [&](const BoxTree::N& nd) { return ovm(nd.b, q, nd.m + mq); }, [&](const Body& b) { return ovm(q, b.box, mq + slack(b.box)); }, -1, cand);
-  for (int bi : cand) { const Body& b = bodies[bi];
+  for (int bi : cand) { const Body& b = bodies[bi]; if (!(b.layer & mask)) continue;
     if (std::find(exclude.begin(), exclude.end(), b.n->id) != exclude.end()) continue;
     for (auto& s : b.shapes) {
       float t = -1; vec3 nrm;

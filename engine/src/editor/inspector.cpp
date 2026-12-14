@@ -9,6 +9,7 @@
 namespace ed {
 static std::string s_propFilter;
 static bool s_remoteEdit = false;
+static Var s_propClip; static int s_propClipType = -1;   // буфер «Копировать значение» свойства
 
 // применить значение ко всем выделенным объектам, у которых есть это свойство
 static void applyProp(Node* n, const std::string& name, const Var& v, const char* label) {
@@ -31,6 +32,12 @@ static bool revertButton(bool show, const char* id) {
   if (!show) return false; ImGui::SameLine(0, 2); return toolButton(id, "Reload", "Вернуть значение по умолчанию");
 }
 static float fieldW(bool revert) { return ImGui::GetContentRegionAvail().x - (revert ? 26 * ui::scale() : 0); }
+// точность: число знаков из «Настройки редактора → Точность»; значения не округляются до показанных знаков
+static const ImGuiSliderFlags kPrecise = ImGuiSliderFlags_NoRoundToFormat;
+static std::string numFmt(bool angle, const std::string& suffix = "") {
+  char f[16]; snprintf(f, sizeof f, "%%.%df", clampi(angle ? S.angDecimals : S.numDecimals, 0, 7)); std::string r = f; if (!suffix.empty()) r += " " + suffix; return r;
+}
+static float dragSp(float base) { return base * S.dragSpeed; }
 
 // поле вектора с цветными подписями осей; возвращает индекс изменённой оси или -1
 static bool vecEdit(const char* id, float* v, int n, float speed, const char* fmt, float mn, float mx, float width) {
@@ -41,7 +48,7 @@ static bool vecEdit(const char* id, float* v, int n, float speed, const char* fm
     if (i) ImGui::SameLine(0, sp);
     ImVec2 p = ImGui::GetCursorScreenPos(); ImGui::SetNextItemWidth(w); ImGui::PushID(i);
     char f[32]; snprintf(f, sizeof f, "   %s", fmt);
-    ch |= ImGui::DragFloat("##v", &v[i], speed, mn, mx, f);
+    ch |= ImGui::DragFloat("##v", &v[i], speed, mn, mx, f, kPrecise);
     ImGui::GetWindowDrawList()->AddText({p.x + 5 * s, p.y + ImGui::GetStyle().FramePadding.y}, cols[i], nm[i]);
     ImGui::PopID();
   }
@@ -89,10 +96,10 @@ static bool varEdit(const char* id, Var& v, float width) {
   bool ch = false; ImGui::PushID(id); ImGui::SetNextItemWidth(width);
   switch (v.t) {
     case Var::BOOL: ch = ImGui::Checkbox("Вкл", &v.b); break;
-    case Var::INT: { int x = (int)v.i; if (ImGui::DragInt("##i", &x, .2f)) { v.i = x; ch = true; } break; }
-    case Var::FLOAT: { float x = (float)v.f; if (ImGui::DragFloat("##f", &x, .01f, 0, 0, "%.3f")) { v.f = x; ch = true; } break; }
-    case Var::VEC2: ch = vecEdit("v2", &v.v.x, 2, .01f, "%.3f", 0, 0, width); break;
-    case Var::VEC3: ch = vecEdit("v3", &v.v.x, 3, .01f, "%.3f", 0, 0, width); break;
+    case Var::INT: { int x = (int)v.i; if (ImGui::DragInt("##i", &x, dragSp(.2f))) { v.i = x; ch = true; } break; }
+    case Var::FLOAT: { float x = (float)v.f; if (ImGui::DragFloat("##f", &x, dragSp(.01f), 0, 0, numFmt(false).c_str(), kPrecise)) { v.f = x; ch = true; } break; }
+    case Var::VEC2: ch = vecEdit("v2", &v.v.x, 2, dragSp(.01f), numFmt(false).c_str(), 0, 0, width); break;
+    case Var::VEC3: ch = vecEdit("v3", &v.v.x, 3, dragSp(.01f), numFmt(false).c_str(), 0, 0, width); break;
     case Var::COLOR: ch = colorEdit("c", v.v, width, true); break;
     case Var::STRING: ch = ImGui::InputText("##s", &v.s); break;
     default: ImGui::TextDisabled("nil"); break;
@@ -104,24 +111,40 @@ static void propRow(Node* n, const PropDef& p) {
   const Var& cur = n->get(p.name); bool mod = cur != p.def;
   float s = ui::scale(); (void)s;
   ImGui::PushID(p.name.c_str());
-  rowLabel(p.label.c_str(), (p.tip.empty() ? p.name : p.name + "\n" + p.tip).c_str(), mod);
+  rowLabel(p.label.c_str(), (p.tip.empty() ? p.name : p.name + "\n" + p.tip + "\nПравый щелчок — копировать, вставить, точное значение").c_str(), mod);
   float w = fieldW(mod); Var v = cur; bool ch = false;
+  // меню значения: копировать/вставить между объектами, округлить до шага, сбросить
+  Var pv; bool pch = false;
+  if (ImGui::BeginPopupContextItem("pctx")) {
+    if (ImGui::MenuItem("Копировать значение")) { s_propClip = cur; s_propClipType = (int)p.type; ImGui::SetClipboardText(cur.text().c_str()); }
+    if (ImGui::MenuItem("Вставить значение", nullptr, false, s_propClipType == (int)p.type && !(n->fromInstance && !S.remote))) { pv = s_propClip; pch = true; }
+    bool numeric = p.type == PT::Float || p.type == PT::Vec2 || p.type == PT::Vec3;
+    if (numeric) {
+      float st = p.degrees ? S.snapR * PI / 180 : S.snapT; char lb[64]; snprintf(lb, sizeof lb, "Округлить до шага привязки (%g%s)", p.degrees ? S.snapR : S.snapT, p.degrees ? "°" : "");
+      auto rnd = [&](float x) { return std::round(x / st) * st; };
+      if (ImGui::MenuItem(lb)) { pv = cur; if (p.type == PT::Float) pv = Var::Float(clampf(rnd((float)cur.num()), p.mn, p.mx)); else { pv.v.x = rnd(pv.v.x); pv.v.y = rnd(pv.v.y); pv.v.z = rnd(pv.v.z); } pch = true; }
+      if (ImGui::MenuItem("Обнулить", nullptr, false, p.type != PT::Float || (p.mn <= 0 && p.mx >= 0))) { pv = cur; pv.v = {0, 0, 0, pv.v.w}; if (p.type == PT::Float) pv = Var::Float(0); pch = true; }
+    }
+    if (ImGui::MenuItem("Сбросить к умолчанию", nullptr, false, mod)) { pv = p.def; pch = true; }
+    ImGui::Separator(); ImGui::TextDisabled("Точно: %s", cur.text().c_str());
+    ImGui::TextDisabled("Ctrl+щелчок по полю — ввести число; Shift — быстрее, Alt — медленнее");
+    ImGui::EndPopup(); }
   ImGui::BeginDisabled(n->fromInstance && !S.remote);
   switch (p.type) {
     case PT::Bool: ch = ImGui::Checkbox("Вкл", &v.b); v.t = Var::BOOL; break;
     case PT::Int: { int x = (int)v.num(); ImGui::SetNextItemWidth(w);
       float sp = p.mx - p.mn > 1e5f ? std::max(.2f, std::fabs((float)x) * .01f) : .2f;   // большие числа (частицы) — шаг растёт с величиной
-      if (ImGui::DragInt("##i", &x, sp, (int)p.mn, (int)p.mx)) { v = Var::Int(clampi(x, (int)p.mn, (int)p.mx)); ch = true; } break; }
+      if (ImGui::DragInt("##i", &x, dragSp(sp), (int)p.mn, (int)p.mx)) { v = Var::Int(clampi(x, (int)p.mn, (int)p.mx)); ch = true; } break; }
     case PT::Float: {
-      float x = (float)v.num(); float k = p.degrees ? 180 / PI : 1; float d = x * k; std::string fmt = "%.3f"; if (!p.hint.empty()) fmt += " " + p.hint; else if (p.degrees) fmt += " °";
+      float x = (float)v.num(); float k = p.degrees ? 180 / PI : 1; float d = x * k; std::string fmt = numFmt(p.degrees, !p.hint.empty() ? p.hint : p.degrees ? "°" : "");
       ImGui::SetNextItemWidth(w);
-      if (p.mn > -1e8f && p.mx < 1e8f && p.mx - p.mn <= 1.0001f && p.mn >= 0) { if (ImGui::SliderFloat("##f", &d, p.mn * k, p.mx * k, fmt.c_str())) ch = true; }
-      else if (ImGui::DragFloat("##f", &d, p.step * (p.degrees ? 10 : 1), p.mn * k, p.mx * k, fmt.c_str())) ch = true;
+      if (p.mn > -1e8f && p.mx < 1e8f && p.mx - p.mn <= 1.0001f && p.mn >= 0) { if (ImGui::SliderFloat("##f", &d, p.mn * k, p.mx * k, fmt.c_str(), kPrecise)) ch = true; }
+      else if (ImGui::DragFloat("##f", &d, dragSp(p.step * (p.degrees ? 10 : 1)), p.mn * k, p.mx * k, fmt.c_str(), kPrecise)) ch = true;
       if (ch) v = Var::Float(clampf(d / k, p.mn, p.mx)); break; }
-    case PT::Vec2: { float a[2] = {v.v.x, v.v.y}; if (vecEdit("v", a, 2, p.step > 0 ? p.step * (p.step < 1 ? 10 : 1) : 1, "%.2f", 0, 0, w)) { v = Var::Vec2(a[0], a[1]); ch = true; } break; }
+    case PT::Vec2: { float a[2] = {v.v.x, v.v.y}; if (vecEdit("v", a, 2, dragSp(p.step > 0 ? p.step * (p.step < 1 ? 10 : 1) : 1), numFmt(false).c_str(), 0, 0, w)) { v = Var::Vec2(a[0], a[1]); ch = true; } break; }
     case PT::Vec3: {
       float k = p.degrees ? 180 / PI : 1; float a[3] = {v.v.x * k, v.v.y * k, v.v.z * k};
-      if (vecEdit("v", a, 3, p.degrees ? .5f : p.step, p.degrees ? "%.1f°" : "%.3f", 0, 0, w)) { v = Var::Vec3({a[0] / k, a[1] / k, a[2] / k}); ch = true; } break; }
+      if (vecEdit("v", a, 3, dragSp(p.degrees ? .5f : p.step), p.degrees ? (numFmt(true) + "°").c_str() : numFmt(false).c_str(), 0, 0, w)) { v = Var::Vec3({a[0] / k, a[1] / k, a[2] / k}); ch = true; } break; }
     case PT::Color: ch = colorEdit("c", v.v, w, true); v.t = Var::COLOR; break;
     case PT::String: ImGui::SetNextItemWidth(w); ch = ImGui::InputText("##s", &v.s); v.t = Var::STRING; break;
     case PT::Multiline: ch = ImGui::InputTextMultiline("##m", &v.s, {w, ImGui::GetTextLineHeight() * 3.6f}); v.t = Var::STRING; break;
@@ -135,6 +158,7 @@ static void propRow(Node* n, const PropDef& p) {
   }
   ImGui::EndDisabled();
   if (revertButton(mod, "rv")) { v = p.def; ch = true; }
+  if (pch) { v = pv; ch = true; }
   if (ch) {
     // удобные значения по умолчанию при смене типа сетки / привязки
     if (p.name == "mesh") { int m = (int)v.num(); if ((m == 3 || m == 4) && std::fabs(n->f("height") - 1) < 1e-4f) n->set("height", Var::Float(2)); if (m == 2 && std::fabs(n->f("height") - 2) < 1e-4f) n->set("height", Var::Float(1)); }
@@ -219,7 +243,7 @@ void inspectorDock() {
       if (!open) continue;
       if (!g.empty()) ImGui::Indent(6 * s);
       std::vector<const PropDef*> rows; for (auto* p : own) if (p->group == g) rows.push_back(p);
-      std::string key = c->name + "|" + g; bool lng = rows.size() > kLongGroup && s_propFilter.empty(), all = !lng || s_moreOpen.count(key);
+      std::string key = c->name + "|" + g; bool lng = !S.allProps && rows.size() > kLongGroup && s_propFilter.empty(), all = !lng || s_moreOpen.count(key);
       size_t hidden = 0; std::string names;
       for (size_t i = 0; i < rows.size(); i++) {
         if (all || i < kMainRows || n->get(rows[i]->name) != rows[i]->def) { propRow(n, *rows[i]); continue; }

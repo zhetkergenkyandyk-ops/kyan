@@ -23,6 +23,10 @@ struct Settings {
   bool frameStats = false; // поверх игры: частота кадров, 1% и 0,1% low, график времени кадра
   bool polyCounter = true; // поверх игры: счётчик полигонов в правом нижнем углу (в кадре и в сцене)
   float gravity = 9.8f; vec4 clearColor{.3f, .3f, .3f, 1};
+  vec3 gravityDir{0, -1, 0};   // направление тяжести
+  int physicsTps = 60;         // шагов физики в секунду
+  int maxPhysicsSteps = 6;     // больше шагов за кадр не делается (иначе физика идёт медленнее настоящего времени)
+  phys::Config phys;           // точные настройки решателя
   bool physInterp = true;  // сглаживание физики: между шагами физики (60 в секунду) положения тел и персонажей интерполируются — плавно при любой частоте кадров
   int quality = 4;         // качество графики: 0 низкое, 1 среднее, 2 высокое, 3 ультра, 4 ультра с лучами, 5 кино
   float renderScale = 1;   // масштаб рендера 3D (0.5..2): меньше — быстрее (TAA восстанавливает полное разрешение), больше 1 — суперсэмплинг
@@ -34,6 +38,9 @@ void defaultActions(Settings& s);
 bool loadSettings(const std::string& projectDir, Settings& s);
 bool saveSettings(const std::string& projectDir, const Settings& s);
 std::string keyName(int code);
+// камера из объекта Camera3D: G — его мировое преобразование (как нарисовано), aspect — ширина/высота кадра.
+// Учитывает режим поля зрения (по вертикали/горизонтали/фокусное расстояние), сдвиги h_offset/v_offset
+void cameraFromNode(const Node* cn, mat4 G, float aspect, rnd::Camera& cam);
 int keyCode(const std::string& name);       // -1 — неизвестно
 std::vector<std::string> allKeyNames();
 

@@ -70,7 +70,16 @@ bool loadSettings(const std::string& dir, Settings& s) {
       else if (k == "window/frame_limit") s.frameLimit = std::min(std::max((int)x.num(), -2), 1000);
       else if (k == "window/frame_pacing") s.framePacing = x.truthy(); else if (k == "debug/frame_stats") s.frameStats = x.truthy();
       else if (k == "debug/poly_counter") s.polyCounter = x.truthy(); }
-    else if (sec == "physics") { if (k == "gravity") s.gravity = (float)x.num(); else if (k == "interpolation") s.physInterp = x.truthy(); }
+    else if (sec == "physics") { phys::Config& P = s.phys; auto f = [&](float lo, float hi) { return std::min(std::max((float)x.num(), lo), hi); };
+      if (k == "gravity") s.gravity = (float)x.num(); else if (k == "interpolation") s.physInterp = x.truthy();
+      else if (k == "gravity_direction" && x.t == Var::VEC3) s.gravityDir = x.v3();
+      else if (k == "ticks_per_second") s.physicsTps = (int)f(10, 1000); else if (k == "max_steps_per_frame") s.maxPhysicsSteps = (int)f(1, 64);
+      else if (k == "solver/substeps") P.substeps = (int)f(1, 64); else if (k == "solver/iterations") P.iterations = (int)f(1, 64); else if (k == "solver/relax_iterations") P.relaxIterations = (int)f(0, 64);
+      else if (k == "solver/contact_hz") P.contactHz = f(.1f, 1000); else if (k == "solver/contact_damping") P.contactDamping = f(0, 100);
+      else if (k == "solver/max_push_velocity") P.maxPush = f(0, 1000); else if (k == "solver/restitution_threshold") P.restitutionThreshold = f(0, 100);
+      else if (k == "solver/speculative_margin") P.speculativeMargin = f(0, 10);
+      else if (k == "sleep/enabled") P.sleeping = x.truthy(); else if (k == "sleep/time") P.sleepTime = f(0, 60);
+      else if (k == "sleep/linear_threshold") P.sleepLinear = f(0, 100); else if (k == "sleep/angular_threshold") P.sleepAngular = f(0, 100); }
     else if (sec == "rendering") { if (k == "clear_color") s.clearColor = x.v; else if (k == "render_scale") s.renderScale = std::min(std::max((float)x.num(), .25f), 2.f); else if (k == "quality") s.quality = std::min(std::max((int)x.num(), 0), 5);
       else if (k == "dynamic_resolution") s.dynamicRes = x.truthy(); else if (k == "target_fps") s.targetFps = std::min(std::max((int)x.num(), 20), 360); else if (k == "min_render_scale") s.minScale = std::min(std::max((float)x.num(), .25f), 1.f); }
     else if (sec == "input") s.actions.push_back({k, strList(v)});
@@ -86,7 +95,14 @@ bool saveSettings(const std::string& dir, const Settings& s) {
        "\nwindow/fullscreen = " + (s.fullscreen ? "true" : "false") +
        "\n; частота кадров: 0 — без ограничения, -1 — вертикальная синхронизация, -2 — синхронизация и на 3 ниже частоты монитора (G-Sync/FreeSync), N — не больше N кадров в секунду\nwindow/frame_limit = " + std::to_string(s.frameLimit) +
        (s.framePacing ? std::string() : "\nwindow/frame_pacing = false") + (s.frameStats ? "\ndebug/frame_stats = true" : std::string()) + "\ndebug/poly_counter = " + (s.polyCounter ? "true" : "false") +
-       "\n\n[physics]\ngravity = " + Var::Float(s.gravity).text() + "\ninterpolation = " + (s.physInterp ? "true" : "false") +
+       "\n\n[physics]\ngravity = " + Var::Float(s.gravity).text() + "\ngravity_direction = " + Var::Vec3(s.gravityDir).text() + "\ninterpolation = " + (s.physInterp ? "true" : "false") +
+       "\nticks_per_second = " + std::to_string(s.physicsTps) + "\nmax_steps_per_frame = " + std::to_string(s.maxPhysicsSteps) +
+       "\nsolver/substeps = " + std::to_string(s.phys.substeps) + "\nsolver/iterations = " + std::to_string(s.phys.iterations) + "\nsolver/relax_iterations = " + std::to_string(s.phys.relaxIterations) +
+       "\nsolver/contact_hz = " + Var::Float(s.phys.contactHz).text() + "\nsolver/contact_damping = " + Var::Float(s.phys.contactDamping).text() +
+       "\nsolver/max_push_velocity = " + Var::Float(s.phys.maxPush).text() + "\nsolver/restitution_threshold = " + Var::Float(s.phys.restitutionThreshold).text() +
+       "\nsolver/speculative_margin = " + Var::Float(s.phys.speculativeMargin).text() +
+       "\nsleep/enabled = " + (s.phys.sleeping ? "true" : "false") + "\nsleep/time = " + Var::Float(s.phys.sleepTime).text() +
+       "\nsleep/linear_threshold = " + Var::Float(s.phys.sleepLinear).text() + "\nsleep/angular_threshold = " + Var::Float(s.phys.sleepAngular).text() +
        "\n\n[rendering]\nclear_color = " + Var::Color(s.clearColor).text() + "\nrender_scale = " + Var::Float(s.renderScale).text() + "\nquality = " + std::to_string(s.quality) +
        (s.dynamicRes ? "\ndynamic_resolution = true\ntarget_fps = " + std::to_string(s.targetFps) + "\nmin_render_scale = " + Var::Float(s.minScale).text() : std::string()) + "\n\n[input]\n";
   for (auto& a : s.actions) { o += a.first + " = ["; for (size_t i = 0; i < a.second.size(); i++) o += (i ? ", " : "") + Var::Str(a.second[i]).text(); o += "]\n"; }
@@ -134,8 +150,8 @@ Rect rectOf(const Node* c, ImVec2 origin, ImVec2 size, float s) {
   ImVec2 a{origin.x + size.x * ax + (p.x - z.x * ax) * s, origin.y + size.y * ay + (p.y - z.y * ay) * s};
   return {a, {a.x + z.x * s, a.y + z.y * s}};
 }
-static void text(ImDrawList* dl, ImFont* f, float sz, ImVec2 p, ImU32 c, const std::string& t, bool outline, float s) {
-  if (outline) { ImU32 oc = IM_COL32(0, 0, 0, (int)(((c >> 24) & 255) * .8f)); float o = std::max(1.f, sz * .06f);
+static void text(ImDrawList* dl, ImFont* f, float sz, ImVec2 p, ImU32 c, const std::string& t, bool outline, float s, ImU32 ocol = 0, float osize = .06f) {
+  if (outline) { ImU32 oc = ocol ? ocol : IM_COL32(0, 0, 0, (int)(((c >> 24) & 255) * .8f)); float o = std::max(1.f, sz * osize);
     for (int i = 0; i < 8; i++) { float a = i * TAU / 8; dl->AddText(f, sz, {p.x + std::cos(a) * o, p.y + std::sin(a) * o}, oc, t.c_str()); } }
   dl->AddText(f, sz, p, c, t.c_str()); (void)s;
 }
@@ -191,15 +207,27 @@ static void drawNode(ImDrawList* dl, Node* n, ImVec2 origin, ImVec2 size, float 
       else if (!interactive) dl->AddRect(r.a, r.b, col({1, 1, 1, .3f}, mod));
     }
     else if (ty == "Label") {
-      float fs = n->f("font_size") * s; int al = n->i("horizontal_alignment"); float y = r.a.y;
-      for (auto& line : lines(n->s("text"))) { ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, line.c_str()); float x = al == 0 ? r.a.x : al == 1 ? (r.a.x + r.b.x - ts.x) * .5f : r.b.x - ts.x;
-        text(dl, f, fs, {x, y}, col(n->c("font_color"), mod), line, n->b("outline"), s); y += fs * 1.15f; }
+      float fs = n->f("font_size") * s; int al = n->i("horizontal_alignment"), va = n->i("vertical_alignment"); float ls = fs * n->f("line_spacing");
+      std::vector<std::string> ls0 = lines(n->s("text")), ln;
+      if (n->b("autowrap") && r.b.x - r.a.x > fs) { float ww = r.b.x - r.a.x;   // перенос по словам по ширине надписи
+        for (auto& l : ls0) { const char* b = l.c_str(); const char* e = b + l.size(); if (b == e) { ln.push_back(""); continue; }
+          while (b < e) { const char* w = f->CalcWordWrapPositionA(fs / f->FontSize, b, e, ww); if (w == b) w = b + 1; std::string part(b, w); while (!part.empty() && part.back() == ' ') part.pop_back(); ln.push_back(part); b = w; while (b < e && *b == ' ') b++; } } }
+      else ln = ls0;
+      float th = ln.empty() ? 0 : ls * (ln.size() - 1) + fs; float y = va == 0 ? r.a.y : va == 1 ? (r.a.y + r.b.y - th) * .5f : r.b.y - th;
+      vec4 oc = n->c("outline_color"); ImU32 ocol = col({oc.x, oc.y, oc.z, std::max(oc.w, 1e-3f)}, mod); float osz = n->f("outline_size");
+      bool clip = n->b("clip_text"); if (clip) dl->PushClipRect(r.a, r.b, true);
+      for (auto& line : ln) { ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, line.c_str()); float x = al == 0 ? r.a.x : al == 1 ? (r.a.x + r.b.x - ts.x) * .5f : r.b.x - ts.x;
+        text(dl, f, fs, {x, y}, col(n->c("font_color"), mod), line, n->b("outline"), s, ocol, osz); y += ls; }
+      if (clip) dl->PopClipRect();
     } else if (ty == "Button") {
-      hoverSignals(); if (clickable()) emit(n, "pressed", nullptr);
-      bool pr = s_armed == n->id && hov; vec4 bg = pr ? vec4(.12f, .14f, .17f, .95f) : hov ? vec4(.27f, .3f, .36f, .95f) : vec4(.19f, .21f, .25f, .92f);
-      dl->AddRectFilled(r.a, r.b, col(bg, mod), 4 * s); dl->AddRect(r.a, r.b, col(hov ? vec4(.44f, .73f, .98f, 1) : vec4(.35f, .38f, .44f, 1), mod), 4 * s, 0, std::max(1.f, s));
-      float fs = n->f("font_size") * s; std::string t = n->s("text"); ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, t.c_str());
-      dl->AddText(f, fs, {(r.a.x + r.b.x - ts.x) * .5f, (r.a.y + r.b.y - ts.y) * .5f}, col({.9f, .91f, .93f, 1}, mod), t.c_str());
+      bool dis = n->b("disabled"); hoverSignals(); if (clickable() && !dis) emit(n, "pressed", nullptr);
+      bool ho = hov && !dis, pr = s_armed == n->id && ho; vec4 bg = n->c(pr ? "color_pressed" : ho ? "color_hover" : "color_normal");
+      vec4 dm = dis ? vec4(.6f, .6f, .6f, .6f) : vec4(1, 1, 1, 1); vec4 m2 = {mod.x * dm.x, mod.y * dm.y, mod.z * dm.z, mod.w * dm.w};
+      float cr = n->f("corner_radius") * s, bw = n->f("border_width") * s;
+      dl->AddRectFilled(r.a, r.b, col(bg, m2), cr); if (bw > 0) dl->AddRect(r.a, r.b, col(n->c(ho ? "border_hover" : "border_color"), m2), cr, 0, bw);
+      float fs = n->f("font_size") * s; std::string t = n->s("text"); ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, t.c_str()); int al = n->i("horizontal_alignment"); float pad = 8 * s + bw;
+      float tx = al == 0 ? r.a.x + pad : al == 2 ? r.b.x - pad - ts.x : (r.a.x + r.b.x - ts.x) * .5f;
+      dl->AddText(f, fs, {tx, (r.a.y + r.b.y - ts.y) * .5f}, col(n->c("font_color"), m2), t.c_str());
     } else if (ty == "TextureButton") {
       if (interactive) { if (hov && s_hoverTB != n->id) { s_hoverTB = n->id; emit(n, "mouse_entered", nullptr); } else if (!hov && s_hoverTB == n->id) { s_hoverTB = 0; emit(n, "mouse_exited", nullptr); } }
       if (clickable()) emit(n, "pressed", nullptr);
@@ -269,10 +297,15 @@ static void drawNode(ImDrawList* dl, Node* n, ImVec2 origin, ImVec2 size, float 
       float ax = r.b.x - 14 * s, aw = 5 * s; dl->AddTriangleFilled({ax - aw, cy - aw * .5f}, {ax + aw, cy - aw * .5f}, {ax, cy + aw * .6f}, col({.8f, .82f, .86f, 1}, mod));
       if (s_open == n->id) s_popups.push_back({r, n, fs, mod});
     } else if (ty == "ProgressBar") {
-      float mx = n->f("max_value"), v = n->f("value"), k = mx != 0 ? clampf(v / mx, 0, 1) : 0;
-      dl->AddRectFilled(r.a, r.b, col({.1f, .11f, .13f, .85f}, mod), 3 * s);
-      if (k > 0) dl->AddRectFilled(r.a, {r.a.x + (r.b.x - r.a.x) * k, r.b.y}, col(n->c("fill_color"), mod), 3 * s);
-      if (n->b("show_percentage")) { char b[16]; snprintf(b, sizeof b, "%d%%", (int)std::lround(k * 100)); float fs = std::min((r.b.y - r.a.y) * .8f, 18 * s); ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, b);
+      float mn = n->f("min_value"), mx = n->f("max_value"), v = n->f("value"), k = mx != mn ? clampf((v - mn) / (mx - mn), 0, 1) : 0;
+      float cr = n->f("corner_radius") * s, bw = n->f("border_width") * s; int fm = n->i("fill_mode");
+      dl->AddRectFilled(r.a, r.b, col(n->c("back_color"), mod), cr);
+      if (k > 0) { float W = r.b.x - r.a.x, H = r.b.y - r.a.y; ImVec2 a = r.a, b = r.b;
+        if (fm == 0) b.x = r.a.x + W * k; else if (fm == 1) a.x = r.b.x - W * k; else if (fm == 2) a.y = r.b.y - H * k; else if (fm == 3) b.y = r.a.y + H * k;
+        else { float cx = (r.a.x + r.b.x) * .5f; a.x = cx - W * k * .5f; b.x = cx + W * k * .5f; }
+        dl->AddRectFilled(a, b, col(n->c("fill_color"), mod), cr); }
+      if (bw > 0) dl->AddRect(r.a, r.b, col(n->c("border_color"), mod), cr, 0, bw);
+      if (n->b("show_percentage")) { char b[24]; snprintf(b, sizeof b, "%.*f%%", clampi(n->i("percent_decimals"), 0, 4), k * 100); float fs = std::min((r.b.y - r.a.y) * .8f, 18 * s); ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, 0, b);
         text(dl, f, fs, {(r.a.x + r.b.x - ts.x) * .5f, (r.a.y + r.b.y - ts.y) * .5f}, col({1, 1, 1, 1}, mod), b, true, s); }
     } else if (ty == "RadialProgress") {
       float mx = n->f("max_value"), v = n->f("value"), k = mx != 0 ? clampf(v / mx, 0, 1) : 0; float th = n->f("thickness") * s;
@@ -318,7 +351,7 @@ void Runtime::updateRay(Node* n) {
   RayRes& r = rays[n->id]; r = RayRes(); if (!n->b("enabled")) return;
   mat4 G = n->global(); vec3 t = n->v3("target_position"); vec3 from = G.pos(), to = from + G.col(0) * t.x + G.col(1) * t.y + G.col(2) * t.z;
   std::vector<uint64_t> ex; if (n->b("exclude_parent") && n->parent) ex.push_back(n->parent->id);
-  phys::Hit h; if (world.raycast(from, to, h, ex)) { r.hit = true; r.pos = h.pos; r.normal = h.normal; r.collider = h.collider ? h.collider->id : 0; }
+  phys::Hit h; if (world.raycast(from, to, h, ex, (uint32_t)std::max(n->i("collision_mask"), 0))) { r.hit = true; r.pos = h.pos; r.normal = h.normal; r.collider = h.collider ? h.collider->id : 0; }
 }
 void Runtime::stop() {
   if (weLocked) { app::setCursorLocked(false); weLocked = false; }
@@ -396,7 +429,7 @@ void Runtime::flushFree() {
 }
 void Runtime::changeScene(const std::string& path) { changeTo = path; }
 bool Runtime::start(std::unique_ptr<Node> root, const std::string& path) {
-  world.clear(); beh.clear(); scene = std::move(root); scenePath = path; world.gravity = {0, -cfg.gravity, 0};
+  world.clear(); beh.clear(); scene = std::move(root); scenePath = path; { vec3 gd = cfg.gravityDir; float gl = length(gd); world.gravity = (gl > 1e-6f ? gd / gl : vec3(0, -1, 0)) * cfg.gravity; } world.cfg = cfg.phys;
   if (!scene) return false;
   if (autoloads.empty()) for (auto& a : cfg.autoload) {
     auto n = makeNode("Node", a.first); n->script = a.second; Node* raw = n.get(); autoloads.push_back(std::move(n)); registerNode(raw); raw->inTree = true;
@@ -445,14 +478,15 @@ void Runtime::update(const FrameIn& f) {
     auto each = [&](const std::vector<uint64_t>& ids, const std::function<void(Node*)>& fn) { for (uint64_t id : ids) { auto it = nodes.find(id); if (it != nodes.end() && !it->second->freed && it->second->inTree) fn(it->second); } };
     if (!events.empty()) { auto ids = snapshot(); std::reverse(ids.begin(), ids.end());
       for (auto& e : events) each(ids, [&](Node* n) { lapi::callInput(this, n, e); }); }
-    physAcc += dt; int steps = 0; const float h = 1 / 60.f; double tS = 0, tP = 0;
+    physAcc += dt; int steps = 0; const float h = 1.f / (float)clampi(cfg.physicsTps, 10, 1000); double tS = 0, tP = 0;
     // бюджет физики: шагов за кадр — сколько помещается в PHYS_BUDGET_MS по замеру среднего шага (не больше 6).
     // Раньше всегда до 6: если шаг дорогой (тысячи тел, тяжёлые скрипты), долгий кадр требовал ещё больше шагов, тот кадр
     // становился ещё дольше — «спираль»: 6 шагов по 40 мс = 4 к/с, а процессор занят одним потоком (~20% общей загрузки),
     // видеокарта простаивает. Теперь кадр короткий, видеокарта получает больше кадров, а физика, которая не успевает
     // за настоящим временем, просто идёт медленнее (как в Unity — «Maximum Allowed Timestep»)
     const float PHYS_BUDGET_MS = 25.f;
-    maxSteps = msStep > 0 ? clampi((int)(PHYS_BUDGET_MS / msStep), 1, 6) : 6;
+    const int capSteps = clampi(cfg.maxPhysicsSteps, 1, 64);
+    maxSteps = msStep > 0 ? clampi((int)(PHYS_BUDGET_MS / msStep), 1, capSteps) : capSteps;
     while (physAcc >= h && steps < maxSteps) {
       auto tStep = std::chrono::steady_clock::now();
       physAcc -= h; steps++; if (cfg.physInterp) interpBefore(); beh::physicsMove(*this, h); world.sync(scene.get()); stepDt = h; inPhysics = true;
@@ -555,7 +589,7 @@ static bool lerpTRS(const mat4& a, const mat4& b, float t, mat4& out) {
 void Runtime::interpFrame() {
   interpL.clear();
   if (!cfg.physInterp || interp.empty()) return;
-  float a = clampf(physAcc * 60.f, 0.f, 1.f);   // доля пути до следующего шага физики (шаг — 1/60 с)
+  float a = clampf(physAcc * (float)clampi(cfg.physicsTps, 10, 1000), 0.f, 1.f);   // доля пути до следующего шага физики
   for (auto it = interp.begin(); it != interp.end();) {
     auto nit = nodes.find(it->first);
     if (nit == nodes.end() || nit->second->freed || nit->second->tver != it->second.tver) { it = interp.erase(it); continue; }   // удалён или сдвинут после шага
@@ -571,6 +605,17 @@ static float dynamicScale(Runtime& R, rnd::View* v) {
   if (!c.dynamicRes) { R.dyn = rnd::AutoScale(); return c.renderScale; }
   return rnd::autoScale(R.dyn, c.minScale, hi, c.targetFps);
 }
+void cameraFromNode(const Node* cn, mat4 G, float aspect, rnd::Camera& cam) {
+  for (int k = 0; k < 3; k++) { vec3 a = G.col(k); float l = length(a); if (l > 1e-6f) for (int i = 0; i < 3; i++) G.m[k * 4 + i] /= l; }
+  vec3 off = G.col(0) * cn->f("h_offset") + G.col(1) * cn->f("v_offset"); G.m[12] += off.x; G.m[13] += off.y; G.m[14] += off.z;
+  cam.view = inverse(G); cam.pos = G.pos(); cam.znear = cn->f("near"); cam.zfar = cn->f("far"); cam.ortho = cn->i("projection") == 1;
+  aspect = std::max(aspect, 1e-4f);
+  int km = cn->i("keep_aspect"); float fov = cn->f("fov");
+  if (km == 2) { float sh = std::max(cn->f("sensor_height"), .01f), fl = std::max(cn->f("focal_length"), .01f); fov = 2 * std::atan(sh * .5f / fl) * 180 / PI; }   // по фокусному расстоянию (как у объектива)
+  else if (km == 1) fov = 2 * std::atan(std::tan(fov * PI / 360) / aspect) * 180 / PI;   // задано по горизонтали → по вертикали
+  cam.fov = clampf(fov, .01f, 179.9f);
+  float sz = cn->f("size"); cam.size = km == 1 ? sz / aspect : sz;   // ортогональная: размер по высоте или ширине
+}
 void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
   rnd::setScale(v, dynamicScale(*this, v)); rnd::setQuality(v, cfg.quality);
   auto r0 = std::chrono::steady_clock::now();
@@ -581,7 +626,7 @@ void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
   if (frame.camera) {
     Node* cn = frame.camera; mat4 G = frame.cameraG;   // как нарисована: со сглаживанием физики (камера на персонаже не дёргается)
     for (int k = 0; k < 3; k++) { vec3 a = G.col(k); float l = length(a); if (l > 1e-6f) for (int i = 0; i < 3; i++) G.m[k * 4 + i] /= l; }
-    cam.view = inverse(G); cam.pos = G.pos(); cam.fov = cn->f("fov"); cam.znear = cn->f("near"); cam.zfar = cn->f("far"); cam.ortho = cn->i("projection") == 1; cam.size = cn->f("size");
+    cameraFromNode(cn, G, (float)w / std::max(h, 1), cam);
   } else { cam.pos = {0, 2, 6}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0}); }
   view = cam.view; proj = rnd::projection(cam, (float)w / std::max(h, 1));
   rnd::Overlay ov; rnd::render(c, v, slot, cam, frame.draws, frame.lights, frame.sun, frame.env, (float)time, dt, ov, &frame.emitters);

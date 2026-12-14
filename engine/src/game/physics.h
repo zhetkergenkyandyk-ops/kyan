@@ -24,6 +24,24 @@ struct Body {
   bool dirty = false;                // формы сдвинуты шагом — при sync пересобрать
   // свойства тела на время одного step (скрипты внутри шага не работают, поэтому читаются один раз, а не на каждый контакт)
   float mass = 1, bounce = 0, friction = 1, gscale = 1, damp = 0; bool freeze = false; uint32_t pstep = 0;
+  uint32_t layer = 1, mask = 1;      // слой и маска столкновений (обновляются в sync)
+  vec3 cv, cw;                       // StaticBody3D: скорость и вращение поверхности (конвейер, карусель)
+};
+// столкновение: слой одного входит в маску другого
+inline bool layersHit(const Body& a, const Body& b) { return (a.layer & b.mask) || (b.layer & a.mask); }
+// точные настройки решателя (Проект → Настройки → Физика)
+struct Config {
+  int substeps = 4;              // подшагов на шаг физики
+  int iterations = 1;            // проходов решателя контактов на подшаг
+  int relaxIterations = 1;       // проходов «расслабления» (без выталкивания) на подшаг
+  float contactHz = 30;          // жёсткость контактов между подвижными телами, Гц (с неподвижными — вдвое выше)
+  float contactDamping = 10;     // затухание контактов (безразмерное, 1 — критическое)
+  float maxPush = 3;             // наибольшая скорость выталкивания из проникновения, м/с
+  float restitutionThreshold = 1;// упругость действует при скорости удара выше этой, м/с
+  float speculativeMargin = .02f;// запас поиска контактов, м
+  bool sleeping = true;          // засыпание покоящихся тел
+  float sleepTime = .5f;         // сколько секунд тело должно почти не двигаться, чтобы заснуть
+  float sleepLinear = .06f, sleepAngular = .08f;   // пороги скорости для сна, м/с и рад/с
 };
 struct State {               // состояние тела между шагами
   bool onFloor = false, onWall = false, onCeil = false; vec3 floorN{0, 1, 0}, wallN; int sleep = 0; uint64_t floorId = 0;   // на чём стоит (движущаяся платформа везёт)
@@ -36,13 +54,14 @@ struct BoxTree {             // BVH по коробкам статических
 };
 
 struct World {
-  vec3 gravity{0, -9.8f, 0};
+  vec3 gravity{0, -9.8f, 0}; Config cfg;
   std::vector<Body> bodies; std::map<uint64_t, State> state;
   std::function<void(Node* who, const char* signal, Node* other)> emit;   // body_entered / body_exited
   void sync(Node* root);                       // собрать тела и формы из дерева (неизменившиеся тела берутся готовыми)
   void step(float dt);                         // твёрдые тела и области
   bool moveAndSlide(Node* n, float dt);        // CharacterBody3D: velocity → движение со скольжением
-  bool raycast(vec3 from, vec3 to, Hit& h, const std::vector<uint64_t>& exclude = {}) const;
+  bool raycast(vec3 from, vec3 to, Hit& h, const std::vector<uint64_t>& exclude = {}, uint32_t mask = 0xFFFFFFFFu) const;
+  void refreshParams();                        // слои, маски, скорость поверхностей — из свойств узлов
   std::vector<Node*> overlapping(Node* area) const;
   State& st(Node* n) { return state[n->id]; }
   Body* body(Node* n);

@@ -289,6 +289,12 @@ static int runPhysBench(int n, int steps) {
 
 
 // ---------------- проверка физики (--phys-test): опыты с известным ответом ----------------
+static int s_physPreset = 0;   // --phys-preset 1|2: «Точно» / «Очень точно» из настроек проекта
+static void physPreset(phys::World& w, int& tps) {
+  w.cfg = phys::Config(); tps = 60;
+  if (s_physPreset == 1) { tps = 120; w.cfg.substeps = 8; w.cfg.iterations = 2; w.cfg.relaxIterations = 2; w.cfg.contactHz = 60; }
+  if (s_physPreset == 2) { tps = 240; w.cfg.substeps = 16; w.cfg.iterations = 4; w.cfg.relaxIterations = 2; w.cfg.contactHz = 120; w.cfg.speculativeMargin = .01f; }
+}
 static int runPhysTest() {
   classdb::init(); int fails = 0;
   auto shape = [](int t, vec3 size, float r = .5f, float h = 2) { auto cs = makeNode("CollisionShape3D", "Shape"); cs->set("shape", Var::Int(t));
@@ -296,10 +302,10 @@ static int runPhysTest() {
   auto floorOf = [&](Node* root, float fr, float bo, vec3 rot = {}) { auto fl = makeNode("StaticBody3D", "Floor"); fl->add(shape(0, {200, 1, 200}));
     fl->set("position", Var::Vec3({0, -.5f, 0})); fl->set("rotation", Var::Vec3(rot)); fl->set("friction", Var::Float(fr)); fl->set("bounce", Var::Float(bo)); return root->add(std::move(fl)); };
   auto rigid = [&](Node* root, int t, vec3 pos, vec3 size, float r = .5f) { auto b = makeNode("RigidBody3D", "Body"); b->add(shape(t, size, r, 2)); b->set("position", Var::Vec3(pos)); return root->add(std::move(b)); };
-  auto run = [](phys::World& w, Node* root, float sec, const std::function<void(int)>& each = nullptr) { int n = (int)std::lround(sec * 60);
-    for (int i = 0; i < n; i++) { w.sync(root); w.step(1 / 60.f); w.notePlatforms(); if (each) each(i); } };
+  auto run = [](phys::World& w, Node* root, float sec, const std::function<void(int)>& each = nullptr) { int tps; physPreset(w, tps); int n = (int)std::lround(sec * tps), k = tps / 60;
+    for (int i = 0; i < n; i++) { w.sync(root); w.step(1.f / tps); w.notePlatforms(); if (each && (i + 1) % k == 0) each((i + 1) / k - 1); } };
   auto check = [&](const char* name, bool ok, const char* fmt, double a, double b = 0) { printf("  [%s] %-44s ", ok ? " OK " : "FAIL", name); printf(fmt, a, b); printf("\n"); if (!ok) fails++; };
-  printf("\n=== Quanta: проверка физики ===\n");
+  printf("\n=== Quanta: проверка физики%s ===\n", s_physPreset == 1 ? " («Точно»: 120 Гц, 8 подшагов)" : s_physPreset == 2 ? " («Очень точно»: 240 Гц, 16 подшагов)" : "");
   { // 1. упругий мяч: высота отскока ≈ e² · h
     auto root = makeNode("Node3D", "T"); floorOf(root.get(), .5f, .8f); Node* b = rigid(root.get(), 1, {0, 5.5f, 0}, {}, .5f); b->set("bounce", Var::Float(.8f)); b->set("linear_damp", Var::Float(0));
     phys::World w; float peak = 0; bool down = false;
@@ -361,6 +367,30 @@ static int runPhysTest() {
     float yc = cp->global().pos().y; mat4 G = b2->global(); float up = std::max({std::fabs(G.col(0).y), std::fabs(G.col(1).y), std::fabs(G.col(2).y)});
     check("капсула легла на бок: y = 0,5", std::fabs(yc - .5f) < .03f, "y = %.3f", yc);
     check("ящик на ящике лёг гранью", up > .995f, "ось вверх %.4f", up); }
+  { // 12. слои столкновений: ящик со слоем 2 проходит сквозь пол со маской 1
+    auto root = makeNode("Node3D", "T"); Node* fl = floorOf(root.get(), .6f, 0); fl->set("collision_mask", Var::Int(1)); fl->set("collision_layer", Var::Int(1));
+    Node* b = rigid(root.get(), 0, {0, 2, 0}, {1, 1, 1}); b->set("collision_layer", Var::Int(2)); b->set("collision_mask", Var::Int(2));
+    phys::World w; run(w, root.get(), 1.5f); float y = b->global().pos().y;
+    check("слои: ящик другого слоя прошёл сквозь пол", y < -2, "y = %.2f", y); }
+  { // 13. постоянная сила F = m·a: 2 Н на 1 кг без тяжести → за 1 с v = 2 м/с
+    auto root = makeNode("Node3D", "T"); Node* b = rigid(root.get(), 0, {0, 0, 0}, {1, 1, 1}); b->set("gravity_scale", Var::Float(0)); b->set("linear_damp", Var::Float(0));
+    b->set("constant_force", Var::Vec3({2, 0, 0})); phys::World w; run(w, root.get(), 1); float v = b->v3("linear_velocity").x;
+    check("постоянная сила 2 Н, 1 кг: за 1 с v = 2 м/с", std::fabs(v - 2) < .02f, "v = %.3f", v); }
+  { // 14. блокировка осей: ящик с запретом движения по Y висит
+    auto root = makeNode("Node3D", "T"); Node* b = rigid(root.get(), 0, {0, 5, 0}, {1, 1, 1}); b->set("lock_linear_y", Var::Bool(true));
+    phys::World w; run(w, root.get(), 1); float y = b->global().pos().y;
+    check("блок оси Y: ящик не падает", std::fabs(y - 5) < .001f, "y = %.4f", y); }
+  { // 15. конвейер: ящик на полу со скоростью поверхности 2 м/с разгоняется до 2 м/с
+    auto root = makeNode("Node3D", "T"); Node* fl = floorOf(root.get(), 1, 0); fl->set("constant_linear_velocity", Var::Vec3({2, 0, 0}));
+    Node* b = rigid(root.get(), 0, {0, .5f, 0}, {1, 1, 1}); b->set("friction", Var::Float(1)); b->set("bounce", Var::Float(0));
+    phys::World w; run(w, root.get(), 2); float v = b->v3("linear_velocity").x;
+    check("конвейер 2 м/с везёт ящик", std::fabs(v - 2) < .1f, "v = %.2f м/с", v); }
+  { // 16. зона с заменой тяжести: внутри тяжесть направлена вверх
+    auto root = makeNode("Node3D", "T"); auto ar = makeNode("Area3D", "Zone"); ar->add(shape(0, {20, 20, 20}));
+    ar->set("gravity_space_override", Var::Int(2)); ar->set("gravity_direction", Var::Vec3({0, 1, 0})); ar->set("gravity", Var::Float(9.8f)); root->add(std::move(ar));
+    Node* b = rigid(root.get(), 1, {0, 0, 0}, {}, .5f); b->set("linear_damp", Var::Float(0));
+    phys::World w; run(w, root.get(), .5f); float vy = b->v3("linear_velocity").y;
+    check("зона: тяжесть вверх, тело поднимается", vy > 4, "vy = %.2f м/с", vy); }
   printf("  итог: %s (%d ошибок)\n", fails ? "ЕСТЬ ОШИБКИ" : "всё верно", fails);
   fflush(stdout); return fails ? 1 : 0;
 }
@@ -385,6 +415,7 @@ int main(int argc, char** argv) {
     else if (a == "--bench-physics") benchPhys = atoi(next().c_str()); else if (a == "--bench-steps") benchSteps = atoi(next().c_str());
     else if (fs::exists(fs::join(a, "project.quanta"))) path = a;
   }
+  for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--phys-preset") s_physPreset = std::min(std::max(atoi(argv[i + 1]), 0), 2);
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--phys-test") return runPhysTest();
   if (benchPhys > 0) return runPhysBench(benchPhys, std::max(benchSteps, 1));
   if (bench > 0) return runBench(bench, benchN, benchK, benchW, benchH, shot, benchStatic, benchLampSh, benchNight, benchScale, benchFx);

@@ -512,9 +512,6 @@ static void settingsWindow() {
         ui::tooltip("Поверх игры: частота кадров, 1% и 0,1% low (средняя частота самых медленных кадров — то, что видно как рывки), худший кадр и график времени кадра");
         row("Счётчик полигонов в игре"); ch |= ImGui::Checkbox("##pc", &c.polyCounter);
         ui::tooltip("В правом нижнем углу запущенной игры (отдельное окно и экспорт): полигонов нарисовано в кадре и всего в сцене.\nДля выпуска игры — выключите. Во вкладке «Игра» редактора счётчик включается в «Вид → Счётчик полигонов»");
-        row("Гравитация, м/с²"); ch |= ImGui::DragFloat("##gr", &c.gravity, .05f, 0, 100);
-        row("Сглаживание физики"); ch |= ImGui::Checkbox("##pi", &c.physInterp);
-        ui::tooltip("Физика считается 60 раз в секунду. Когда кадров больше (или меньше), положения тел, персонажей и камеры\nмежду шагами интерполируются — движение плавное при любой частоте кадров. Телепорт (скачок больше 5 м) не сглаживается;\nиз Lua — node:reset_physics_interpolation()");
         row("Качество графики"); { const char* qn[] = {"Низкое", "Среднее", "Высокое", "Ультра", "Ультра (RT)", "Кино"}; if (ImGui::Combo("##gq", &c.quality, qn, 6)) ch = true;
           ui::tooltip("Ультра (RT) — всё лучами (тени, отражения, непрямой свет и AO) на видеокартах с аппаратными лучами (GeForce RTX, Radeon RX 6000 и новее);\nбез них — как «Ультра».\n"
                       "Кино — «Ультра (RT)», и AO, непрямой свет и отражения считаются в полном разрешении (вчетверо больше лучей), геометрия детальнее: для мощных видеокарт и роликов"); }
@@ -535,6 +532,59 @@ static void settingsWindow() {
         row("Цвет фона (без WorldEnvironment)"); ch |= ImGui::ColorEdit4("##cc", &c.clearColor.x, ImGuiColorEditFlags_NoAlpha);
         ImGui::EndTable();
       }
+      ImGui::EndTabItem();
+    }
+    if (ImGui::BeginTabItem("Физика")) {
+      const ImGuiSliderFlags P = ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp; auto& q = c.phys;
+      if (ImGui::BeginTable("ph", 2, ImGuiTableFlags_SizingStretchProp)) {
+        ImGui::TableSetupColumn("k", ImGuiTableColumnFlags_WidthFixed, 260 * ui::scale()); ImGui::TableSetupColumn("v");
+        auto row = [](const char* k) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("%s", k); ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1); };
+        auto sec = [](const char* t) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::Spacing(); ImGui::TextUnformatted(t); ImGui::TableNextColumn(); };
+        sec("Мир");
+        row("Гравитация, м/с²"); ch |= ImGui::DragFloat("##gr", &c.gravity, .01f, 0, 1000, "%.4f", P);
+        ui::tooltip("Земля — 9,80665; Луна — 1,62; Марс — 3,71; Юпитер — 24,79");
+        row("Направление гравитации"); { vec3 d = c.gravityDir; if (ImGui::DragFloat3("##gd", &d.x, .01f, -1, 1, "%.4f", P)) { c.gravityDir = d; ch = true; } }
+        ui::tooltip("Вектор (нормализуется при запуске): (0, −1, 0) — вниз. Можно наклонить мир или сделать тяжесть «вбок»");
+        { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::TableNextColumn(); const struct { const char* n; float g; } pl[] = {{"Земля", 9.80665f}, {"Луна", 1.62f}, {"Марс", 3.721f}, {"Юпитер", 24.79f}, {"Невесомость", 0}};
+          for (auto& x : pl) { if (ImGui::SmallButton(x.n)) { c.gravity = x.g; ch = true; } ImGui::SameLine(); } ImGui::NewLine(); }
+        sec("Время");
+        row("Шагов физики в секунду"); ch |= ImGui::SliderInt("##tps", &c.physicsTps, 10, 1000, "%d Гц", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
+        ui::tooltip("Чаще — точнее (быстрые тела, высокие стопки, мелкие детали), но дороже для процессора. 60 — обычно, 120–240 — для точных симуляций");
+        row("Наибольшее число шагов за кадр"); ch |= ImGui::SliderInt("##mps", &c.maxPhysicsSteps, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
+        ui::tooltip("Если кадр долгий, физика догоняет время несколькими шагами. Больше этого числа — физика замедляется, а не «взрывается»");
+        row("Сглаживание физики"); ch |= ImGui::Checkbox("##pi", &c.physInterp);
+        ui::tooltip("Когда кадров больше (или меньше), чем шагов физики, положения тел, персонажей и камеры\nмежду шагами интерполируются — движение плавное при любой частоте кадров. Телепорт (скачок больше 5 м) не сглаживается;\nиз Lua — node:reset_physics_interpolation()");
+        sec("Решатель");
+        row("Подшагов на шаг"); ch |= ImGui::SliderInt("##sub", &q.substeps, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
+        ui::tooltip("Главная настройка точности: больше подшагов — жёстче контакты, устойчивее стопки и цепи, меньше проникновение. 4 — обычно, 8–16 — точно");
+        row("Итераций решателя"); ch |= ImGui::SliderInt("##it", &q.iterations, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
+        row("Итераций расслабления"); ch |= ImGui::SliderInt("##rl", &q.relaxIterations, 0, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
+        ui::tooltip("Проходы без выталкивания: убирают лишнюю скорость, которую дало исправление проникновения (тела не подпрыгивают)");
+        row("Жёсткость контактов, Гц"); ch |= ImGui::DragFloat("##hz", &q.contactHz, .1f, .1f, 1000, "%.3f", P);
+        ui::tooltip("Частота «пружины» контакта между подвижными телами (с неподвижными — вдвое выше). Выше — твёрже, но нужно больше подшагов");
+        row("Затухание контактов"); ch |= ImGui::DragFloat("##dmp", &q.contactDamping, .05f, 0, 100, "%.3f", P);
+        ui::tooltip("1 — критическое затухание; больше — контакт мягко гасит колебания");
+        row("Скорость выталкивания, м/с"); ch |= ImGui::DragFloat("##mp", &q.maxPush, .01f, 0, 1000, "%.3f", P);
+        ui::tooltip("Наибольшая скорость, с которой тела расталкиваются из проникновения");
+        row("Порог упругости, м/с"); ch |= ImGui::DragFloat("##rt", &q.restitutionThreshold, .01f, 0, 100, "%.3f", P);
+        ui::tooltip("Отскок («Упругость») действует только при ударе быстрее этой скорости — медленные касания не дрожат");
+        row("Запас поиска контактов, м"); ch |= ImGui::DragFloat("##sm", &q.speculativeMargin, .0005f, 0, 10, "%.4f", P);
+        ui::tooltip("Контакты ищутся заранее на этом расстоянии — быстрые тела не проходят сквозь тонкие стены");
+        sec("Засыпание");
+        row("Засыпание тел"); ch |= ImGui::Checkbox("##sl", &q.sleeping);
+        ui::tooltip("Покоящиеся тела не считаются, пока их не толкнут. Выключите для точных долгих опытов");
+        if (q.sleeping) {
+          row("Время до сна, с"); ch |= ImGui::DragFloat("##st", &q.sleepTime, .01f, 0, 60, "%.3f", P);
+          row("Порог скорости, м/с"); ch |= ImGui::DragFloat("##sv", &q.sleepLinear, .001f, 0, 100, "%.4f", P);
+          row("Порог вращения, рад/с"); ch |= ImGui::DragFloat("##sw", &q.sleepAngular, .001f, 0, 100, "%.4f", P);
+        }
+        ImGui::EndTable();
+      }
+      ImGui::Spacing();
+      if (ImGui::Button("Обычно")) { c.physicsTps = 60; q = phys::Config(); ch = true; } ImGui::SameLine();
+      if (ImGui::Button("Точно")) { c.physicsTps = 120; q = phys::Config(); q.substeps = 8; q.iterations = 2; q.relaxIterations = 2; q.contactHz = 60; ch = true; } ImGui::SameLine();
+      if (ImGui::Button("Очень точно")) { c.physicsTps = 240; q = phys::Config(); q.substeps = 16; q.iterations = 4; q.relaxIterations = 2; q.contactHz = 120; q.speculativeMargin = .01f; ch = true; }
+      ui::tooltip("Для симуляций: в 8 раз больше вычислений, чем «Обычно»");
       ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("Карта ввода")) {
@@ -834,7 +884,10 @@ static int s_prefQ = -2, s_prefPolys = -1; static float s_prefScale = -1, s_pref
 static void saveEditorPrefs() {
   std::string o = "ui_scale = " + Var::Float(S.uiScale).text() + "\nvsync = " + (S.vsync ? "true" : "false") + "\nbackground_economy = " + (S.bgEconomy ? "true" : "false") +
                   "\nview_quality = " + std::to_string(S.viewQuality) + "\nview_scale = " + Var::Float(S.viewScale).text() + "\nview_scale_v = 2" + "\nfly_speed = " + Var::Float(S.flySpeed).text() +
-                  "\npoly_counter = " + (S.showPolys ? "true" : "false") + "\n";
+                  "\npoly_counter = " + (S.showPolys ? "true" : "false") +
+                  "\nnum_decimals = " + std::to_string(S.numDecimals) + "\nangle_decimals = " + std::to_string(S.angDecimals) + "\ndrag_speed = " + Var::Float(S.dragSpeed).text() +
+                  "\nall_props = " + (S.allProps ? "true" : "false") + "\nnudge_step = " + Var::Float(S.nudgeT).text() +
+                  "\nsnap_move = " + Var::Float(S.snapT).text() + "\nsnap_rotate = " + Var::Float(S.snapR).text() + "\nsnap_scale = " + Var::Float(S.snapS).text() + "\n";
   fs::mkdirs(fs::configDir()); fs::writeText(fs::join(fs::configDir(), "editor_settings.cfg"), o);
   s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed; s_prefPolys = S.showPolys;
 }
@@ -854,6 +907,14 @@ static void loadEditorPrefs() {
   S.viewScale = S.viewScale <= 0 ? 0.f : clampf(S.viewScale, .5f, 2.f);
   if (kv.count("fly_speed")) S.flySpeed = clampf(num("fly_speed", 4), .2f, 200);
   if (kv.count("poly_counter")) S.showPolys = kv["poly_counter"] == "true";   // нет ключа (настройки до 0.8.1) — счётчик включён
+  if (kv.count("num_decimals")) S.numDecimals = clampi((int)num("num_decimals", 4), 0, 7);
+  if (kv.count("angle_decimals")) S.angDecimals = clampi((int)num("angle_decimals", 2), 0, 7);
+  if (kv.count("drag_speed")) S.dragSpeed = clampf(num("drag_speed", 1), .01f, 10);
+  if (kv.count("all_props")) S.allProps = kv["all_props"] == "true";
+  if (kv.count("nudge_step")) S.nudgeT = clampf(num("nudge_step", .1f), .0001f, 100);
+  if (kv.count("snap_move")) S.snapT = clampf(num("snap_move", 1), .0001f, 1000);
+  if (kv.count("snap_rotate")) S.snapR = clampf(num("snap_rotate", 15), .01f, 180);
+  if (kv.count("snap_scale")) S.snapS = clampf(num("snap_scale", .1f), .0001f, 100);
   s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed; s_prefPolys = S.showPolys;
 }
 static void editorSettings() {
@@ -867,6 +928,21 @@ static void editorSettings() {
     if (ImGui::IsItemDeactivatedAfterEdit()) saveEditorPrefs();
     ImGui::TextDisabled("Применится после перезапуска редактора.");
     ImGui::SliderFloat("Скорость полёта камеры", &S.flySpeed, .5f, 50, "%.1f м/с");
+    ImGui::SeparatorText("Точность");
+    { bool ch = false; float w = 200 * ui::scale();
+      ImGui::SetNextItemWidth(w); ch |= ImGui::SliderInt("Знаков в числах", &S.numDecimals, 0, 7);
+      ui::tooltip("Сколько знаков после запятой показывают поля инспектора (метры, массы, силы…).\nЗначение хранится полностью — показ его не округляет");
+      ImGui::SetNextItemWidth(w); ch |= ImGui::SliderInt("Знаков в углах", &S.angDecimals, 0, 7);
+      ImGui::SetNextItemWidth(w); ch |= ImGui::SliderFloat("Скорость перетаскивания чисел", &S.dragSpeed, .01f, 10, "×%.2f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_NoRoundToFormat);
+      ui::tooltip("Насколько меняется число при перетаскивании мышью.\nВо время перетаскивания: Shift — в 10 раз быстрее, Alt — в 10 раз медленнее.\nCtrl+щелчок по полю — ввести число с клавиатуры");
+      ch |= ImGui::Checkbox("Показывать все свойства сразу", &S.allProps);
+      ui::tooltip("Выключено — в длинных группах видны первые свойства и изменённые, остальные — по «Ещё N свойств»");
+      ImGui::SetNextItemWidth(w); ch |= ImGui::DragFloat("Шаг привязки: перемещение, м", &S.snapT, .005f, .0001f, 1000, "%.4f", ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp);
+      ImGui::SetNextItemWidth(w); ch |= ImGui::DragFloat("Шаг привязки: вращение, °", &S.snapR, .05f, .01f, 180, "%.2f", ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp);
+      ImGui::SetNextItemWidth(w); ch |= ImGui::DragFloat("Шаг привязки: масштаб", &S.snapS, .001f, .0001f, 100, "%.4f", ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp);
+      ImGui::SetNextItemWidth(w); ch |= ImGui::DragFloat("Шаг стрелок без привязки, м", &S.nudgeT, .001f, .0001f, 100, "%.4f", ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp);
+      ui::tooltip("Стрелки и PageUp/PageDown во вьюпорте сдвигают выделенное на этот шаг (Shift — ×10, Alt — ×0,1)");
+      if (ch && !ImGui::IsMouseDown(0)) saveEditorPrefs(); if (ImGui::IsItemDeactivatedAfterEdit()) saveEditorPrefs(); }
     ImGui::SeparatorText("Производительность");
     if (ImGui::Checkbox("Вертикальная синхронизация", &S.vsync)) { gpu::setVsync(S.vsync); saveEditorPrefs(); }
     ui::tooltip("Выключено (по умолчанию) — редактор рисует столько кадров, сколько тянет видеокарта, без разрывов картинки (показ MAILBOX).\nВключено — не чаще частоты монитора: меньше нагрузка и нагрев");

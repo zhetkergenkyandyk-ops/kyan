@@ -130,9 +130,9 @@ static void bracketBox(const AABB& b, const mat4& M, ImU32 col) {
 }
 static void circle3(vec3 c, vec3 a, vec3 b, float r, ImU32 col, int seg = 48) { vec3 prev = c + a * r; for (int i = 1; i <= seg; i++) { float t = i * TAU / seg; vec3 p = c + (a * std::cos(t) + b * std::sin(t)) * r; line3(prev, p, col, 1.2f); prev = p; } }
 static void cameraFrustum(Node* n, ImU32 col) {
-  mat4 G = n->global(); for (int k = 0; k < 3; k++) { vec3 a = G.col(k); float l = length(a); if (l > 1e-6f) for (int i = 0; i < 3; i++) G.m[k * 4 + i] /= l; }
   float asp = (float)S.cfg.width / std::max(S.cfg.height, 1); float d = 1.2f; float hh, hw;
-  if (n->i("projection") == 1) { hh = n->f("size") * .5f; hw = hh * asp; } else { hh = std::tan(n->f("fov") * PI / 360) * d; hw = hh * asp; }
+  rnd::Camera rc; game::cameraFromNode(n, n->global(), asp, rc); mat4 G = inverse(rc.view);   // как в игре: со сдвигами и режимом поля зрения
+  if (rc.ortho) { hh = rc.size * .5f; hw = hh * asp; } else { hh = std::tan(rc.fov * PI / 360) * d; hw = hh * asp; }
   vec3 o = G.pos(); vec3 c[4]; int k = 0; for (float y : {-1.f, 1.f}) for (float x : {-1.f, 1.f}) c[k++] = xformPoint(G, {x * hw, y * hh, -d});
   bool ortho = n->i("projection") == 1; vec3 o2[4]; for (int i = 0; i < 4; i++) o2[i] = ortho ? xformPoint(G, {(i & 1 ? 1 : -1) * hw, (i & 2 ? 1 : -1) * hh, 0}) : o;
   for (int i = 0; i < 4; i++) line3(o2[i], c[i], col);
@@ -281,8 +281,17 @@ static void toolbar(SceneTab* t) {
   if (toolButton("local", "Object", S.localSpace ? "Локальные оси (T): гизмо по осям объекта" : "Глобальные оси (T): гизмо по осям мира", S.localSpace)) S.localSpace = !S.localSpace; ImGui::SameLine();
   if (toolButton("snap", "Snap", "Привязка к шагу (Y; Ctrl — временно)\nПравый щелчок — шаги привязки", S.snap)) S.snap = !S.snap; ImGui::SameLine();
   if (toolButton("surf", "SnapSurface", S.dragSurface ? "Перетаскивание мышью ставит объект на поверхность под курсором (вкл.)\nShift при перетаскивании — по вертикали" : "Перетаскивание мышью — по горизонтали (прилипание к поверхностям выкл.)", S.dragSurface)) S.dragSurface = !S.dragSurface;
-  if (ImGui::BeginPopupContextItem("snapset")) { ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Перемещение, м", &S.snapT, .05f, .01f, 100, "%.2f");
-    ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Вращение, °", &S.snapR, .5f, 1, 180, "%.1f"); ImGui::SetNextItemWidth(120 * s); ImGui::DragFloat("Масштаб", &S.snapS, .01f, .01f, 10, "%.2f"); ImGui::EndPopup(); }
+  if (ImGui::BeginPopupContextItem("snapset")) { const ImGuiSliderFlags fl = ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp;
+    ImGui::TextDisabled("Шаги привязки (Ctrl+щелчок — ввести число)");
+    ImGui::SetNextItemWidth(140 * s); ImGui::DragFloat("Перемещение, м", &S.snapT, .005f, .0001f, 1000, "%.4f", fl);
+    ImGui::SetNextItemWidth(140 * s); ImGui::DragFloat("Вращение, °", &S.snapR, .05f, .01f, 180, "%.2f", fl);
+    ImGui::SetNextItemWidth(140 * s); ImGui::DragFloat("Масштаб", &S.snapS, .001f, .0001f, 100, "%.4f", fl);
+    ImGui::SetNextItemWidth(140 * s); ImGui::DragFloat("Стрелки без привязки, м", &S.nudgeT, .001f, .0001f, 100, "%.4f", fl);
+    ui::tooltip("Шаг сдвига выделенного стрелками и PageUp/PageDown, когда привязка выключена (Shift — ×10, Alt — ×0,1)");
+    ImGui::Separator(); ImGui::TextDisabled("Быстро:");
+    const float pre[] = {.001f, .01f, .05f, .1f, .25f, .5f, 1, 2}; for (float v : pre) { ImGui::SameLine(); char b[16]; snprintf(b, sizeof b, "%g", v); if (ImGui::SmallButton(b)) S.snapT = v; }
+    ImGui::TextDisabled("Углы: "); const float pr[] = {1, 5, 7.5f, 10, 15, 30, 45, 90}; for (float v : pr) { ImGui::SameLine(); char b[16]; snprintf(b, sizeof b, "%g°", v); if (ImGui::SmallButton(b)) S.snapR = v; }
+    ImGui::EndPopup(); }
   ImGui::SameLine(0, 10 * s); ImGui::TextDisabled("|"); ImGui::SameLine(0, 10 * s);
   { ImGui::PushStyleColor(ImGuiCol_Button, ui::v4(IM_COL32(30, 110, 150, 255))); ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ui::v4(IM_COL32(40, 140, 185, 255)));
     if (ImGui::Button("+ Создать")) ImGui::OpenPopup("createmenu"); ImGui::PopStyleColor(2); ui::tooltip("Быстро создать фигуру, физическое тело, свет, игрока…\nПравый щелчок во вьюпорте — создать в точке под курсором"); ImGui::SameLine();
@@ -714,7 +723,7 @@ void viewport3d(VkCommandBuffer c) {
     if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) mv -= axis(rr); if (ImGui::IsKeyPressed(ImGuiKey_RightArrow)) mv += axis(rr);
     if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) mv += axis(ff); if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) mv -= axis(ff);
     if (ImGui::IsKeyPressed(ImGuiKey_PageUp)) mv.y += 1; if (ImGui::IsKeyPressed(ImGuiKey_PageDown)) mv.y -= 1;
-    if (mv.x != 0 || mv.y != 0 || mv.z != 0) { float st = (S.snap ? S.snapT : .1f) * (io.KeyShift ? 10.f : 1.f); int k = 0;
+    if (mv.x != 0 || mv.y != 0 || mv.z != 0) { float st = (S.snap ? S.snapT : S.nudgeT) * (io.KeyShift ? 10.f : 1.f) * (io.KeyAlt ? .1f : 1.f); int k = 0;
       for (Node* q : topSelection()) if (movable(q)) { mat4 G = q->global(); G.m[12] += mv.x * st; G.m[13] += mv.y * st; G.m[14] += mv.z * st; q->setGlobal(G); k++; }
       if (k) changed("Сдвиг стрелками"); }
   }
@@ -733,8 +742,7 @@ void viewport3d(VkCommandBuffer c) {
   if (cm.ortho) { vec3 e2 = cm.pivot - cm.fwd() * 1000.f; mat4 B = cm.basis(); B.m[12] = e2.x; B.m[13] = e2.y; B.m[14] = e2.z; V = inverse(B); cam.view = V; cam.pos = e2; cam.zfar = 3000; }
   Node* prevCam = nullptr;
   if (S.camPreview) { Node* sc = selected(); if (sc && sc->type == "Camera3D") { prevCam = sc;
-      mat4 G = sc->global(); for (int k = 0; k < 3; k++) { vec3 a = G.col(k); float l = length(a); if (l > 1e-6f) for (int i = 0; i < 3; i++) G.m[k * 4 + i] /= l; }
-      V = inverse(G); cam.view = V; cam.pos = G.pos(); cam.fov = sc->f("fov"); cam.znear = sc->f("near"); cam.zfar = sc->f("far"); cam.ortho = sc->i("projection") == 1; cam.size = sc->f("size"); } }
+      game::cameraFromNode(sc, sc->global(), asp, cam); V = cam.view; } }
   s_V = V; s_near = cam.znear;
   s_P = cam.ortho ? glOrtho(cam.size * .5f * asp, cam.size * .5f, cam.znear, cam.zfar) : glPersp(cam.fov * PI / 180, asp, cam.znear, cam.zfar);
   // рендер
