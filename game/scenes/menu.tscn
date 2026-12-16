@@ -1,0 +1,1963 @@
+[quanta_scene format=1]
+
+[node name="Меню" type="Node3D"]
+script = "res://scripts/menu.lua"
+
+[node name="Окружение" type="WorldEnvironment" parent="."]
+background_mode = 1
+background_color = Color(0.0100, 0.0150, 0.0350, 1.0000)
+ambient_light_source = 2
+ambient_light_color = Color(0.2500, 0.2700, 0.3800, 1.0000)
+ambient_light_energy = 0.3
+tonemap_mode = 5
+tonemap_exposure = 1.0
+auto_exposure = false
+ssr_enabled = true
+ssao_enabled = true
+glow_enabled = true
+glow_intensity = 1.1
+glow_hdr_threshold = 1.1
+volumetric_fog_enabled = false
+volumetric_fog_density = 0.003
+volumetric_fog_anisotropy = 0.6
+volumetric_fog_length = 80
+ssil_enabled = true
+gi_method = 0
+ray_tracing = 2
+rt_distance = 60
+contact_shadows = true
+vignette = 0.45
+chromatic_aberration = 0.15
+film_grain = 0.05
+sharpen = 0.3
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 1.1
+
+[node name="Луна" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.5000, 2.4000, 0.0000)
+light_color = Color(0.5500, 0.6500, 1.0000, 1.0000)
+light_energy = 0.35
+shadow_enabled = true
+
+[node name="Крыша" type="StaticBody3D" parent="."]
+
+[node name="Форма" type="CollisionShape3D" parent="Крыша"]
+shape = 0
+size = Vector3(40.0000, 1.0000, 40.0000)
+position = Vector3(0.0000, -0.5000, 0.0000)
+
+[node name="Пол" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(40.0000, 1.0000, 40.0000)
+position = Vector3(0.0000, -0.5000, 0.0000)
+albedo_texture = "res://textures/concrete_albedo.png"
+normal_texture = "res://textures/concrete_normal.png"
+orm_texture = "res://textures/concrete_orm.png"
+roughness = 1.0
+metallic = 1.0
+uv1_triplanar = true
+uv1_scale = Vector3(0.2500, 0.2500, 1.0000)
+
+[node name="Подиум" type="MeshInstance3D" parent="Крыша"]
+mesh = 4
+top_radius = 3.2
+bottom_radius = 3.2
+height = 0.2
+radial_segments = 64
+position = Vector3(0.0000, 0.1000, 0.0000)
+albedo_texture = "res://textures/marble_albedo.png"
+normal_texture = "res://textures/marble_normal.png"
+orm_texture = "res://textures/marble_orm.png"
+roughness = 1.0
+metallic = 1.0
+uv1_triplanar = true
+uv1_scale = Vector3(0.5000, 0.5000, 1.0000)
+
+[node name="Кольцо" type="MeshInstance3D" parent="Крыша"]
+mesh = 7
+inner_radius = 3.15
+outer_radius = 3.3
+position = Vector3(0.0000, 0.2000, 0.0000)
+albedo_color = Color(1.0000, 0.7500, 0.3500, 1.0000)
+emission = Color(1.0000, 0.7000, 0.3000, 1.0000)
+emission_energy = 6
+
+[node name="Парапет0" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(40.0000, 1.1000, 0.4000)
+position = Vector3(0.0000, 0.5500, -20.0000)
+albedo_texture = "res://textures/concrete_albedo.png"
+normal_texture = "res://textures/concrete_normal.png"
+orm_texture = "res://textures/concrete_orm.png"
+roughness = 1.0
+metallic = 1.0
+uv1_triplanar = true
+uv1_scale = Vector3(0.5000, 0.5000, 1.0000)
+
+[node name="Стекло0" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(40.0000, 1.0000, 0.0500)
+position = Vector3(0.0000, 1.6000, -20.0000)
+albedo_color = Color(0.7000, 0.8500, 1.0000, 0.1800)
+transparency = 2
+roughness = 0.05
+metallic = 0.0
+
+[node name="Парапет1" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(40.0000, 1.1000, 0.4000)
+position = Vector3(0.0000, 0.5500, 20.0000)
+albedo_texture = "res://textures/concrete_albedo.png"
+normal_texture = "res://textures/concrete_normal.png"
+orm_texture = "res://textures/concrete_orm.png"
+roughness = 1.0
+metallic = 1.0
+uv1_triplanar = true
+uv1_scale = Vector3(0.5000, 0.5000, 1.0000)
+
+[node name="Стекло1" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(40.0000, 1.0000, 0.0500)
+position = Vector3(0.0000, 1.6000, 20.0000)
+albedo_color = Color(0.7000, 0.8500, 1.0000, 0.1800)
+transparency = 2
+roughness = 0.05
+metallic = 0.0
+
+[node name="Парапет2" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.4000, 1.1000, 40.0000)
+position = Vector3(-20.0000, 0.5500, 0.0000)
+albedo_texture = "res://textures/concrete_albedo.png"
+normal_texture = "res://textures/concrete_normal.png"
+orm_texture = "res://textures/concrete_orm.png"
+roughness = 1.0
+metallic = 1.0
+uv1_triplanar = true
+uv1_scale = Vector3(0.5000, 0.5000, 1.0000)
+
+[node name="Стекло2" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.0500, 1.0000, 40.0000)
+position = Vector3(-20.0000, 1.6000, 0.0000)
+albedo_color = Color(0.7000, 0.8500, 1.0000, 0.1800)
+transparency = 2
+roughness = 0.05
+metallic = 0.0
+
+[node name="Парапет3" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.4000, 1.1000, 40.0000)
+position = Vector3(20.0000, 0.5500, 0.0000)
+albedo_texture = "res://textures/concrete_albedo.png"
+normal_texture = "res://textures/concrete_normal.png"
+orm_texture = "res://textures/concrete_orm.png"
+roughness = 1.0
+metallic = 1.0
+uv1_triplanar = true
+uv1_scale = Vector3(0.5000, 0.5000, 1.0000)
+
+[node name="Стекло3" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.0500, 1.0000, 40.0000)
+position = Vector3(20.0000, 1.6000, 0.0000)
+albedo_color = Color(0.7000, 0.8500, 1.0000, 0.1800)
+transparency = 2
+roughness = 0.05
+metallic = 0.0
+
+[node name="Столик" type="MeshInstance3D" parent="Крыша"]
+mesh = 4
+top_radius = 0.45
+bottom_radius = 0.45
+height = 0.05
+radial_segments = 48
+position = Vector3(1.4000, 0.9200, 0.6000)
+albedo_texture = "res://textures/metal_albedo.png"
+normal_texture = "res://textures/metal_normal.png"
+orm_texture = "res://textures/metal_orm.png"
+roughness = 1.0
+metallic = 1.0
+uv1_triplanar = true
+uv1_scale = Vector3(1.0000, 1.0000, 1.0000)
+
+[node name="Ножка" type="MeshInstance3D" parent="Крыша"]
+mesh = 4
+top_radius = 0.04
+bottom_radius = 0.06
+height = 0.9
+position = Vector3(1.4000, 0.5500, 0.6000)
+albedo_texture = "res://textures/metal_albedo.png"
+normal_texture = "res://textures/metal_normal.png"
+orm_texture = "res://textures/metal_orm.png"
+roughness = 1.0
+metallic = 1.0
+uv1_triplanar = true
+uv1_scale = Vector3(1.0000, 1.0000, 1.0000)
+
+[node name="Карта0" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.0630, 0.0030, 0.0880)
+position = Vector3(1.3210, 0.9800, 0.6155)
+rotation = Vector3(0.0000, -0.6000, 0.0000)
+albedo_color = Color(0.9500, 0.9300, 0.8800, 1.0000)
+roughness = 0.4
+
+[node name="Карта1" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.0630, 0.0030, 0.0880)
+position = Vector3(1.3455, 0.9820, 0.6289)
+rotation = Vector3(0.0000, -0.4000, 0.0000)
+albedo_color = Color(0.9500, 0.9300, 0.8800, 1.0000)
+roughness = 0.4
+
+[node name="Карта2" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.0630, 0.0030, 0.0880)
+position = Vector3(1.3722, 0.9840, 0.6372)
+rotation = Vector3(0.0000, -0.2000, 0.0000)
+albedo_color = Color(0.9500, 0.9300, 0.8800, 1.0000)
+roughness = 0.4
+
+[node name="Карта3" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.0630, 0.0030, 0.0880)
+position = Vector3(1.4000, 0.9860, 0.6400)
+rotation = Vector3(0.0000, 0.0000, 0.0000)
+albedo_color = Color(0.9500, 0.9300, 0.8800, 1.0000)
+roughness = 0.4
+
+[node name="Карта4" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.0630, 0.0030, 0.0880)
+position = Vector3(1.4278, 0.9880, 0.6372)
+rotation = Vector3(0.0000, 0.2000, 0.0000)
+albedo_color = Color(0.9500, 0.9300, 0.8800, 1.0000)
+roughness = 0.4
+
+[node name="Карта5" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.0630, 0.0030, 0.0880)
+position = Vector3(1.4545, 0.9900, 0.6289)
+rotation = Vector3(0.0000, 0.4000, 0.0000)
+albedo_color = Color(0.9500, 0.9300, 0.8800, 1.0000)
+roughness = 0.4
+
+[node name="Карта6" type="MeshInstance3D" parent="Крыша"]
+mesh = 1
+size = Vector3(0.0630, 0.0030, 0.0880)
+position = Vector3(1.4790, 0.9920, 0.6155)
+rotation = Vector3(0.0000, 0.6000, 0.0000)
+albedo_color = Color(0.9500, 0.9300, 0.8800, 1.0000)
+roughness = 0.4
+
+[node name="Прожектор0" type="SpotLight3D" parent="."]
+position = Vector3(-6.0000, 7.0000, -6.0000)
+rotation = Vector3(-1.3500, -2.3562, 0.0000)
+light_color = Color(1.0000, 0.8000, 0.5000, 1.0000)
+light_energy = 90
+spot_range = 18
+spot_angle = 22
+shadow_enabled = true
+
+[node name="Прожектор1" type="SpotLight3D" parent="."]
+position = Vector3(6.0000, 7.0000, -6.0000)
+rotation = Vector3(-1.3500, 2.3562, 0.0000)
+light_color = Color(0.5000, 0.7500, 1.0000, 1.0000)
+light_energy = 90
+spot_range = 18
+spot_angle = 22
+shadow_enabled = true
+
+[node name="Прожектор2" type="SpotLight3D" parent="."]
+position = Vector3(-6.0000, 7.0000, 6.0000)
+rotation = Vector3(-1.3500, -0.7854, 0.0000)
+light_color = Color(1.0000, 0.8000, 0.5000, 1.0000)
+light_energy = 90
+spot_range = 18
+spot_angle = 22
+shadow_enabled = true
+
+[node name="Прожектор3" type="SpotLight3D" parent="."]
+position = Vector3(6.0000, 7.0000, 6.0000)
+rotation = Vector3(-1.3500, 0.7854, 0.0000)
+light_color = Color(0.5000, 0.7500, 1.0000, 1.0000)
+light_energy = 90
+spot_range = 18
+spot_angle = 22
+shadow_enabled = true
+
+[node name="СветГероя" type="OmniLight3D" parent="."]
+position = Vector3(2.0000, 2.4000, 2.6000)
+light_color = Color(1.0000, 0.8200, 0.6000, 1.0000)
+light_energy = 40
+omni_range = 8
+shadow_enabled = true
+
+[node name="Контровой" type="OmniLight3D" parent="."]
+position = Vector3(-1.5000, 2.8000, -2.5000)
+light_color = Color(0.4000, 0.7000, 1.0000, 1.0000)
+light_energy = 50
+omni_range = 8
+
+[node name="Ян" type="Humanoid3D" parent="."]
+position = Vector3(0.0000, 0.2000, 0.0000)
+rotation = Vector3(0.0000, 3.6416, 0.0000)
+face_motion = false
+height = 1.78
+animation = 1
+shirt_color = Color(0.0900, 0.1000, 0.2200, 1.0000)
+pants_color = Color(0.0400, 0.0400, 0.0500, 1.0000)
+shoes_color = Color(0.0200, 0.0200, 0.0200, 1.0000)
+skin_color = Color(0.8600, 0.6800, 0.5600, 1.0000)
+hair_color = Color(0.1000, 0.0700, 0.0500, 1.0000)
+
+[node name="Голограмма" type="Node3D" parent="."]
+position = Vector3(-1.2000, 3.6000, -3.4000)
+
+[node name="Туз" type="Sprite3D" parent="Голограмма"]
+texture = "res://textures/card_ace.png"
+pixel_size = 1.6
+billboard = 2
+modulate = Color(0.6000, 0.9000, 1.0000, 0.8500)
+
+[node name="Кольцо" type="MeshInstance3D" parent="Голограмма"]
+mesh = 7
+inner_radius = 1.9
+outer_radius = 2.0
+albedo_color = Color(0.3000, 0.8000, 1.0000, 1.0000)
+emission = Color(0.3000, 0.8000, 1.0000, 1.0000)
+emission_energy = 10
+
+[node name="Вращение" type="Rotator3D" parent="Голограмма/Кольцо"]
+speed = Vector3(30.0000, 55.0000, 0.0000)
+
+[node name="Кольцо2" type="MeshInstance3D" parent="Голограмма"]
+mesh = 7
+inner_radius = 2.3
+outer_radius = 2.36
+albedo_color = Color(1.0000, 0.7500, 0.3500, 1.0000)
+emission = Color(1.0000, 0.7000, 0.3000, 1.0000)
+emission_energy = 8
+
+[node name="Вращение" type="Rotator3D" parent="Голограмма/Кольцо2"]
+speed = Vector3(-45.0000, 20.0000, 15.0000)
+
+[node name="Свет" type="OmniLight3D" parent="Голограмма"]
+light_color = Color(0.4000, 0.8000, 1.0000, 1.0000)
+light_energy = 60
+omni_range = 14
+
+[node name="Искры" type="GPUParticles3D" parent="Голограмма"]
+amount = 1800
+lifetime = 3.0
+emission_shape = 3
+emission_radius = 2.0
+color_start = Color(0.5000, 0.9000, 1.0000, 1.0000)
+color_end = Color(0.9000, 0.5000, 1.0000, 0.0000)
+emission_energy = 4
+initial_velocity_min = 0.1
+initial_velocity_max = 0.8
+
+[node name="Город" type="Node3D" parent="."]
+
+[node name="Башня1" type="MeshInstance3D" parent="Город"]
+position = Vector3(51.7676, -98.2059, -1.4595)
+mesh = 1
+size = Vector3(27.7168, 243.5882, 17.0141)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7463, 0.7463, 0.7463, 1.0000)
+rotation = Vector3(0.0000, 0.1821, 0.0000)
+
+[node name="Башня2" type="MeshInstance3D" parent="Город"]
+position = Vector3(63.6094, -103.7740, 10.7658)
+mesh = 1
+size = Vector3(17.2574, 232.4519, 17.2700)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9307, 0.9307, 0.9307, 1.0000)
+rotation = Vector3(0.0000, 0.3887, 0.0000)
+
+[node name="Огонь2" type="MeshInstance3D" parent="Город"]
+position = Vector3(63.6094, 13.9519, 10.7658)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня3" type="MeshInstance3D" parent="Город"]
+position = Vector3(76.7609, -76.1872, 42.3053)
+mesh = 1
+size = Vector3(26.3879, 287.6255, 21.5535)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6186, 0.6186, 0.6186, 1.0000)
+rotation = Vector3(0.0000, 2.6956, 0.0000)
+
+[node name="Огонь3" type="MeshInstance3D" parent="Город"]
+position = Vector3(76.7609, 69.1255, 42.3053)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня4" type="MeshInstance3D" parent="Город"]
+position = Vector3(39.4871, -115.9637, 31.1596)
+mesh = 1
+size = Vector3(21.5527, 208.0726, 27.4258)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8326, 0.8326, 0.8326, 1.0000)
+rotation = Vector3(0.0000, 2.0062, 0.0000)
+
+[node name="Огонь4" type="MeshInstance3D" parent="Город"]
+position = Vector3(39.4871, -10.4274, 31.1596)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня5" type="MeshInstance3D" parent="Город"]
+position = Vector3(26.8665, -90.9800, 39.5660)
+mesh = 1
+size = Vector3(17.0728, 258.0400, 18.8834)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7710, 0.7710, 0.7710, 1.0000)
+rotation = Vector3(0.0000, 0.9864, 0.0000)
+
+[node name="Башня6" type="MeshInstance3D" parent="Город"]
+position = Vector3(21.1497, -112.7952, 54.5318)
+mesh = 1
+size = Vector3(30.2988, 214.4097, 25.7859)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8298, 0.8298, 0.8298, 1.0000)
+rotation = Vector3(0.0000, 1.6491, 0.0000)
+
+[node name="Башня7" type="MeshInstance3D" parent="Город"]
+position = Vector3(4.8696, -104.0939, 57.7523)
+mesh = 1
+size = Vector3(33.6431, 231.8123, 17.6529)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9029, 0.9029, 0.9029, 1.0000)
+rotation = Vector3(0.0000, 0.4772, 0.0000)
+
+[node name="Огонь7" type="MeshInstance3D" parent="Город"]
+position = Vector3(4.8696, 13.3123, 57.7523)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня8" type="MeshInstance3D" parent="Город"]
+position = Vector3(-3.5347, -81.2261, 74.9864)
+mesh = 1
+size = Vector3(29.7623, 277.5478, 24.0224)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7255, 0.7255, 0.7255, 1.0000)
+rotation = Vector3(0.0000, 2.1832, 0.0000)
+
+[node name="Башня9" type="MeshInstance3D" parent="Город"]
+position = Vector3(-24.0183, -101.2951, 60.9689)
+mesh = 1
+size = Vector3(31.1194, 237.4098, 29.2255)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8657, 0.8657, 0.8657, 1.0000)
+rotation = Vector3(0.0000, 0.1905, 0.0000)
+
+[node name="Башня10" type="MeshInstance3D" parent="Город"]
+position = Vector3(-52.6727, -105.7104, 72.5931)
+mesh = 1
+size = Vector3(30.7946, 228.5791, 19.9843)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8675, 0.8675, 0.8675, 1.0000)
+rotation = Vector3(0.0000, 0.0708, 0.0000)
+
+[node name="Огонь10" type="MeshInstance3D" parent="Город"]
+position = Vector3(-52.6727, 10.0791, 72.5931)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня11" type="MeshInstance3D" parent="Город"]
+position = Vector3(-35.8044, -118.5330, 35.2852)
+mesh = 1
+size = Vector3(17.0612, 202.9340, 26.7553)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6990, 0.6990, 0.6990, 1.0000)
+rotation = Vector3(0.0000, 1.2276, 0.0000)
+
+[node name="Башня12" type="MeshInstance3D" parent="Город"]
+position = Vector3(-55.5814, -84.0360, 34.1101)
+mesh = 1
+size = Vector3(25.8899, 271.9280, 28.3674)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9456, 0.9456, 0.9456, 1.0000)
+rotation = Vector3(0.0000, 0.8742, 0.0000)
+
+[node name="Огонь12" type="MeshInstance3D" parent="Город"]
+position = Vector3(-55.5814, 53.4280, 34.1101)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня13" type="MeshInstance3D" parent="Город"]
+position = Vector3(-81.8454, -116.1891, 22.1462)
+mesh = 1
+size = Vector3(33.2392, 207.6218, 18.1129)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6928, 0.6928, 0.6928, 1.0000)
+rotation = Vector3(0.0000, 0.7327, 0.0000)
+
+[node name="Огонь13" type="MeshInstance3D" parent="Город"]
+position = Vector3(-81.8454, -10.8782, 22.1462)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня14" type="MeshInstance3D" parent="Город"]
+position = Vector3(-56.8178, -106.5373, -0.8103)
+mesh = 1
+size = Vector3(16.0737, 226.9254, 21.8653)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8265, 0.8265, 0.8265, 1.0000)
+rotation = Vector3(0.0000, 2.9927, 0.0000)
+
+[node name="Башня15" type="MeshInstance3D" parent="Город"]
+position = Vector3(-70.6331, -80.0233, -17.5953)
+mesh = 1
+size = Vector3(28.1716, 279.9533, 16.7559)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9120, 0.9120, 0.9120, 1.0000)
+rotation = Vector3(0.0000, 2.7460, 0.0000)
+
+[node name="Башня16" type="MeshInstance3D" parent="Город"]
+position = Vector3(-56.2385, -121.8876, -28.2921)
+mesh = 1
+size = Vector3(17.8637, 196.2248, 24.8801)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6269, 0.6269, 0.6269, 1.0000)
+rotation = Vector3(0.0000, 0.6555, 0.0000)
+
+[node name="Огонь16" type="MeshInstance3D" parent="Город"]
+position = Vector3(-56.2385, -22.2752, -28.2921)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня17" type="MeshInstance3D" parent="Город"]
+position = Vector3(-36.2460, -119.9268, -30.4919)
+mesh = 1
+size = Vector3(16.0042, 200.1464, 18.1177)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7454, 0.7454, 0.7454, 1.0000)
+rotation = Vector3(0.0000, 0.0801, 0.0000)
+
+[node name="Башня18" type="MeshInstance3D" parent="Город"]
+position = Vector3(-28.5791, -106.7918, -43.0645)
+mesh = 1
+size = Vector3(20.5406, 226.4163, 20.8635)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6491, 0.6491, 0.6491, 1.0000)
+rotation = Vector3(0.0000, 2.6657, 0.0000)
+
+[node name="Башня19" type="MeshInstance3D" parent="Город"]
+position = Vector3(-24.0173, -107.8682, -62.3037)
+mesh = 1
+size = Vector3(17.5459, 224.2636, 17.4306)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7059, 0.7059, 0.7059, 1.0000)
+rotation = Vector3(0.0000, 2.6026, 0.0000)
+
+[node name="Огонь19" type="MeshInstance3D" parent="Город"]
+position = Vector3(-24.0173, 5.7636, -62.3037)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня20" type="MeshInstance3D" parent="Город"]
+position = Vector3(-17.1955, -97.8414, -86.0939)
+mesh = 1
+size = Vector3(25.5086, 244.3172, 18.0524)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6108, 0.6108, 0.6108, 1.0000)
+rotation = Vector3(0.0000, 1.6583, 0.0000)
+
+[node name="Башня21" type="MeshInstance3D" parent="Город"]
+position = Vector3(13.5872, -116.6479, -75.1098)
+mesh = 1
+size = Vector3(20.7001, 206.7042, 21.1338)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9088, 0.9088, 0.9088, 1.0000)
+rotation = Vector3(0.0000, 1.6723, 0.0000)
+
+[node name="Башня22" type="MeshInstance3D" parent="Город"]
+position = Vector3(18.1068, -82.3686, -51.9731)
+mesh = 1
+size = Vector3(30.6072, 275.2629, 29.7890)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9224, 0.9224, 0.9224, 1.0000)
+rotation = Vector3(0.0000, 2.5696, 0.0000)
+
+[node name="Башня23" type="MeshInstance3D" parent="Город"]
+position = Vector3(36.3016, -123.6031, -57.8466)
+mesh = 1
+size = Vector3(22.4001, 192.7937, 16.4057)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7118, 0.7118, 0.7118, 1.0000)
+rotation = Vector3(0.0000, 0.8138, 0.0000)
+
+[node name="Башня24" type="MeshInstance3D" parent="Город"]
+position = Vector3(51.7686, -77.2500, -39.5134)
+mesh = 1
+size = Vector3(32.8664, 285.5001, 29.8325)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7459, 0.7459, 0.7459, 1.0000)
+rotation = Vector3(0.0000, 0.6923, 0.0000)
+
+[node name="Огонь24" type="MeshInstance3D" parent="Город"]
+position = Vector3(51.7686, 67.0001, -39.5134)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня25" type="MeshInstance3D" parent="Город"]
+position = Vector3(46.7106, -82.9782, -27.4847)
+mesh = 1
+size = Vector3(27.2332, 274.0436, 28.6043)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7918, 0.7918, 0.7918, 1.0000)
+rotation = Vector3(0.0000, 2.0504, 0.0000)
+
+[node name="Башня26" type="MeshInstance3D" parent="Город"]
+position = Vector3(71.2077, -87.4930, -22.6604)
+mesh = 1
+size = Vector3(32.3760, 265.0140, 26.9522)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7912, 0.7912, 0.7912, 1.0000)
+rotation = Vector3(0.0000, 0.5606, 0.0000)
+
+[node name="Башня27" type="MeshInstance3D" parent="Город"]
+position = Vector3(155.0061, -84.8960, -4.1547)
+mesh = 1
+size = Vector3(33.4898, 270.2080, 21.5417)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9787, 0.9787, 0.9787, 1.0000)
+rotation = Vector3(0.0000, 2.2759, 0.0000)
+
+[node name="Огонь27" type="MeshInstance3D" parent="Город"]
+position = Vector3(155.0061, 51.7080, -4.1547)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня28" type="MeshInstance3D" parent="Город"]
+position = Vector3(105.5050, -104.0369, 13.2707)
+mesh = 1
+size = Vector3(32.2873, 231.9261, 27.2910)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9306, 0.9306, 0.9306, 1.0000)
+rotation = Vector3(0.0000, 3.0782, 0.0000)
+
+[node name="Башня29" type="MeshInstance3D" parent="Город"]
+position = Vector3(128.0963, -42.1832, 46.1304)
+mesh = 1
+size = Vector3(18.3577, 355.6335, 16.1994)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8599, 0.8599, 0.8599, 1.0000)
+rotation = Vector3(0.0000, 1.6535, 0.0000)
+
+[node name="Башня30" type="MeshInstance3D" parent="Город"]
+position = Vector3(137.2449, -96.1124, 82.9808)
+mesh = 1
+size = Vector3(30.8708, 247.7752, 18.9546)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7172, 0.7172, 0.7172, 1.0000)
+rotation = Vector3(0.0000, 0.7553, 0.0000)
+
+[node name="Башня31" type="MeshInstance3D" parent="Город"]
+position = Vector3(96.6391, -88.4662, 81.5132)
+mesh = 1
+size = Vector3(18.3593, 263.0676, 28.7402)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7833, 0.7833, 0.7833, 1.0000)
+rotation = Vector3(0.0000, 1.8317, 0.0000)
+
+[node name="Башня32" type="MeshInstance3D" parent="Город"]
+position = Vector3(100.3814, -75.7370, 129.4741)
+mesh = 1
+size = Vector3(25.0297, 288.5260, 23.4455)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6075, 0.6075, 0.6075, 1.0000)
+rotation = Vector3(0.0000, 1.3820, 0.0000)
+
+[node name="Огонь32" type="MeshInstance3D" parent="Город"]
+position = Vector3(100.3814, 70.0260, 129.4741)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня33" type="MeshInstance3D" parent="Город"]
+position = Vector3(79.8410, -60.6105, 132.7822)
+mesh = 1
+size = Vector3(19.1022, 318.7790, 22.6289)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8226, 0.8226, 0.8226, 1.0000)
+rotation = Vector3(0.0000, 1.0236, 0.0000)
+
+[node name="Башня34" type="MeshInstance3D" parent="Город"]
+position = Vector3(40.7809, -96.3629, 148.3160)
+mesh = 1
+size = Vector3(17.9100, 247.2741, 23.8441)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7108, 0.7108, 0.7108, 1.0000)
+rotation = Vector3(0.0000, 2.4249, 0.0000)
+
+[node name="Башня35" type="MeshInstance3D" parent="Город"]
+position = Vector3(12.5292, -69.0604, 151.4822)
+mesh = 1
+size = Vector3(32.4248, 301.8792, 22.2055)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8022, 0.8022, 0.8022, 1.0000)
+rotation = Vector3(0.0000, 1.6082, 0.0000)
+
+[node name="Башня36" type="MeshInstance3D" parent="Город"]
+position = Vector3(-11.4306, -62.5587, 134.5116)
+mesh = 1
+size = Vector3(24.6047, 314.8827, 29.1810)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9506, 0.9506, 0.9506, 1.0000)
+rotation = Vector3(0.0000, 2.9584, 0.0000)
+
+[node name="Огонь36" type="MeshInstance3D" parent="Город"]
+position = Vector3(-11.4306, 96.3827, 134.5116)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня37" type="MeshInstance3D" parent="Город"]
+position = Vector3(-46.8742, -105.8784, 158.9787)
+mesh = 1
+size = Vector3(31.1200, 228.2433, 17.9199)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7768, 0.7768, 0.7768, 1.0000)
+rotation = Vector3(0.0000, 0.2278, 0.0000)
+
+[node name="Огонь37" type="MeshInstance3D" parent="Город"]
+position = Vector3(-46.8742, 9.7433, 158.9787)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня38" type="MeshInstance3D" parent="Город"]
+position = Vector3(-55.7036, -103.4165, 134.1013)
+mesh = 1
+size = Vector3(30.1108, 233.1670, 28.5584)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8864, 0.8864, 0.8864, 1.0000)
+rotation = Vector3(0.0000, 2.0732, 0.0000)
+
+[node name="Огонь38" type="MeshInstance3D" parent="Город"]
+position = Vector3(-55.7036, 14.6670, 134.1013)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня39" type="MeshInstance3D" parent="Город"]
+position = Vector3(-108.9773, -85.1307, 127.2881)
+mesh = 1
+size = Vector3(19.9526, 269.7385, 29.3351)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7949, 0.7949, 0.7949, 1.0000)
+rotation = Vector3(0.0000, 3.1082, 0.0000)
+
+[node name="Башня40" type="MeshInstance3D" parent="Город"]
+position = Vector3(-89.3398, -100.3192, 90.7746)
+mesh = 1
+size = Vector3(25.2809, 239.3617, 20.7476)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7274, 0.7274, 0.7274, 1.0000)
+rotation = Vector3(0.0000, 2.2676, 0.0000)
+
+[node name="Огонь40" type="MeshInstance3D" parent="Город"]
+position = Vector3(-89.3398, 20.8617, 90.7746)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня41" type="MeshInstance3D" parent="Город"]
+position = Vector3(-109.4358, -68.2055, 66.4575)
+mesh = 1
+size = Vector3(16.3255, 303.5891, 20.6410)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8049, 0.8049, 0.8049, 1.0000)
+rotation = Vector3(0.0000, 0.2019, 0.0000)
+
+[node name="Башня42" type="MeshInstance3D" parent="Город"]
+position = Vector3(-159.1713, -112.0309, 53.3598)
+mesh = 1
+size = Vector3(17.8860, 215.9382, 19.7179)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9116, 0.9116, 0.9116, 1.0000)
+rotation = Vector3(0.0000, 0.8492, 0.0000)
+
+[node name="Огонь42" type="MeshInstance3D" parent="Город"]
+position = Vector3(-159.1713, -2.5618, 53.3598)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня43" type="MeshInstance3D" parent="Город"]
+position = Vector3(-160.1888, -103.7974, 32.0117)
+mesh = 1
+size = Vector3(30.7416, 232.4052, 19.6205)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9677, 0.9677, 0.9677, 1.0000)
+rotation = Vector3(0.0000, 1.7917, 0.0000)
+
+[node name="Башня44" type="MeshInstance3D" parent="Город"]
+position = Vector3(-99.1003, -109.5689, 6.5189)
+mesh = 1
+size = Vector3(28.3877, 220.8621, 21.9544)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9753, 0.9753, 0.9753, 1.0000)
+rotation = Vector3(0.0000, 1.9921, 0.0000)
+
+[node name="Башня45" type="MeshInstance3D" parent="Город"]
+position = Vector3(-158.1062, -80.9670, -18.7754)
+mesh = 1
+size = Vector3(17.1992, 278.0660, 28.0788)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7357, 0.7357, 0.7357, 1.0000)
+rotation = Vector3(0.0000, 1.7366, 0.0000)
+
+[node name="Башня46" type="MeshInstance3D" parent="Город"]
+position = Vector3(-98.9593, -106.7911, -34.1679)
+mesh = 1
+size = Vector3(25.4845, 226.4177, 19.3381)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6646, 0.6646, 0.6646, 1.0000)
+rotation = Vector3(0.0000, 0.1582, 0.0000)
+
+[node name="Огонь46" type="MeshInstance3D" parent="Город"]
+position = Vector3(-98.9593, 7.9177, -34.1679)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня47" type="MeshInstance3D" parent="Город"]
+position = Vector3(-102.0407, -77.4934, -59.0111)
+mesh = 1
+size = Vector3(29.6710, 285.0133, 20.0595)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6712, 0.6712, 0.6712, 1.0000)
+rotation = Vector3(0.0000, 1.0896, 0.0000)
+
+[node name="Огонь47" type="MeshInstance3D" parent="Город"]
+position = Vector3(-102.0407, 66.5133, -59.0111)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня48" type="MeshInstance3D" parent="Город"]
+position = Vector3(-73.5855, -100.7908, -61.8885)
+mesh = 1
+size = Vector3(29.1954, 238.4185, 23.7147)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7899, 0.7899, 0.7899, 1.0000)
+rotation = Vector3(0.0000, 2.9348, 0.0000)
+
+[node name="Огонь48" type="MeshInstance3D" parent="Город"]
+position = Vector3(-73.5855, 19.9185, -61.8885)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня49" type="MeshInstance3D" parent="Город"]
+position = Vector3(-71.4976, -85.5185, -105.4620)
+mesh = 1
+size = Vector3(24.9100, 268.9629, 27.6846)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8027, 0.8027, 0.8027, 1.0000)
+rotation = Vector3(0.0000, 2.1595, 0.0000)
+
+[node name="Башня50" type="MeshInstance3D" parent="Город"]
+position = Vector3(-73.6927, -84.6477, -139.1075)
+mesh = 1
+size = Vector3(28.7211, 270.7047, 24.9037)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7390, 0.7390, 0.7390, 1.0000)
+rotation = Vector3(0.0000, 0.1708, 0.0000)
+
+[node name="Огонь50" type="MeshInstance3D" parent="Город"]
+position = Vector3(-73.6927, 52.2047, -139.1075)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня51" type="MeshInstance3D" parent="Город"]
+position = Vector3(-51.0464, -108.6636, -141.6496)
+mesh = 1
+size = Vector3(20.6007, 222.6727, 18.2855)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9365, 0.9365, 0.9365, 1.0000)
+rotation = Vector3(0.0000, 2.7335, 0.0000)
+
+[node name="Башня52" type="MeshInstance3D" parent="Город"]
+position = Vector3(-14.3661, -103.1850, -112.2504)
+mesh = 1
+size = Vector3(21.2751, 233.6299, 22.4323)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7783, 0.7783, 0.7783, 1.0000)
+rotation = Vector3(0.0000, 0.8266, 0.0000)
+
+[node name="Башня53" type="MeshInstance3D" parent="Город"]
+position = Vector3(22.7484, -91.7839, -134.1149)
+mesh = 1
+size = Vector3(20.4000, 256.4322, 29.5193)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7426, 0.7426, 0.7426, 1.0000)
+rotation = Vector3(0.0000, 0.0034, 0.0000)
+
+[node name="Огонь53" type="MeshInstance3D" parent="Город"]
+position = Vector3(22.7484, 37.9322, -134.1149)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня54" type="MeshInstance3D" parent="Город"]
+position = Vector3(35.7989, -114.6287, -127.7876)
+mesh = 1
+size = Vector3(19.6176, 210.7426, 23.0663)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7057, 0.7057, 0.7057, 1.0000)
+rotation = Vector3(0.0000, 0.2818, 0.0000)
+
+[node name="Огонь54" type="MeshInstance3D" parent="Город"]
+position = Vector3(35.7989, -7.7574, -127.7876)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня55" type="MeshInstance3D" parent="Город"]
+position = Vector3(36.6399, -71.0813, -89.4757)
+mesh = 1
+size = Vector3(21.4764, 297.8375, 19.2593)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8117, 0.8117, 0.8117, 1.0000)
+rotation = Vector3(0.0000, 2.3567, 0.0000)
+
+[node name="Башня56" type="MeshInstance3D" parent="Город"]
+position = Vector3(101.3626, -41.1453, -124.9987)
+mesh = 1
+size = Vector3(23.0113, 357.7094, 20.5659)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6598, 0.6598, 0.6598, 1.0000)
+rotation = Vector3(0.0000, 2.2738, 0.0000)
+
+[node name="Башня57" type="MeshInstance3D" parent="Город"]
+position = Vector3(108.4466, -59.9611, -114.4195)
+mesh = 1
+size = Vector3(32.0550, 320.0778, 24.7826)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9249, 0.9249, 0.9249, 1.0000)
+rotation = Vector3(0.0000, 0.4374, 0.0000)
+
+[node name="Башня58" type="MeshInstance3D" parent="Город"]
+position = Vector3(134.0695, -71.1954, -82.8827)
+mesh = 1
+size = Vector3(30.4842, 297.6092, 27.5697)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9571, 0.9571, 0.9571, 1.0000)
+rotation = Vector3(0.0000, 2.1443, 0.0000)
+
+[node name="Башня59" type="MeshInstance3D" parent="Город"]
+position = Vector3(89.1605, -107.1313, -39.0500)
+mesh = 1
+size = Vector3(18.3957, 225.7375, 21.0499)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9343, 0.9343, 0.9343, 1.0000)
+rotation = Vector3(0.0000, 1.7538, 0.0000)
+
+[node name="Башня60" type="MeshInstance3D" parent="Город"]
+position = Vector3(144.0757, -55.1727, -23.9319)
+mesh = 1
+size = Vector3(24.8073, 329.6546, 16.0464)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8993, 0.8993, 0.8993, 1.0000)
+rotation = Vector3(0.0000, 1.5793, 0.0000)
+
+[node name="Башня61" type="MeshInstance3D" parent="Город"]
+position = Vector3(184.5174, -109.4163, 4.7040)
+mesh = 1
+size = Vector3(29.2622, 221.1675, 19.5307)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7062, 0.7062, 0.7062, 1.0000)
+rotation = Vector3(0.0000, 2.2901, 0.0000)
+
+[node name="Огонь61" type="MeshInstance3D" parent="Город"]
+position = Vector3(184.5174, 2.6675, 4.7040)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня62" type="MeshInstance3D" parent="Город"]
+position = Vector3(310.4558, -79.0742, 61.4639)
+mesh = 1
+size = Vector3(24.8911, 281.8515, 21.3558)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8735, 0.8735, 0.8735, 1.0000)
+rotation = Vector3(0.0000, 2.4083, 0.0000)
+
+[node name="Башня63" type="MeshInstance3D" parent="Город"]
+position = Vector3(175.7579, -59.2587, 61.5797)
+mesh = 1
+size = Vector3(18.6537, 321.4826, 19.5552)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7218, 0.7218, 0.7218, 1.0000)
+rotation = Vector3(0.0000, 1.7828, 0.0000)
+
+[node name="Огонь63" type="MeshInstance3D" parent="Город"]
+position = Vector3(175.7579, 102.9826, 61.5797)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня64" type="MeshInstance3D" parent="Город"]
+position = Vector3(197.0025, -64.3219, 83.5108)
+mesh = 1
+size = Vector3(28.0960, 311.3561, 25.6906)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7163, 0.7163, 0.7163, 1.0000)
+rotation = Vector3(0.0000, 1.6219, 0.0000)
+
+[node name="Огонь64" type="MeshInstance3D" parent="Город"]
+position = Vector3(197.0025, 92.8561, 83.5108)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня65" type="MeshInstance3D" parent="Город"]
+position = Vector3(156.0854, -41.6406, 112.1233)
+mesh = 1
+size = Vector3(32.0859, 356.7189, 18.7895)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9745, 0.9745, 0.9745, 1.0000)
+rotation = Vector3(0.0000, 0.0550, 0.0000)
+
+[node name="Огонь65" type="MeshInstance3D" parent="Город"]
+position = Vector3(156.0854, 138.2189, 112.1233)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня66" type="MeshInstance3D" parent="Город"]
+position = Vector3(211.3031, -99.2622, 234.1214)
+mesh = 1
+size = Vector3(24.0901, 241.4756, 19.7612)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9782, 0.9782, 0.9782, 1.0000)
+rotation = Vector3(0.0000, 0.6616, 0.0000)
+
+[node name="Башня67" type="MeshInstance3D" parent="Город"]
+position = Vector3(158.9187, -53.4837, 194.2694)
+mesh = 1
+size = Vector3(33.1493, 333.0326, 17.8565)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8035, 0.8035, 0.8035, 1.0000)
+rotation = Vector3(0.0000, 2.7847, 0.0000)
+
+[node name="Башня68" type="MeshInstance3D" parent="Город"]
+position = Vector3(150.0977, -114.7307, 265.7024)
+mesh = 1
+size = Vector3(24.7505, 210.5386, 16.3477)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7967, 0.7967, 0.7967, 1.0000)
+rotation = Vector3(0.0000, 1.4154, 0.0000)
+
+[node name="Огонь68" type="MeshInstance3D" parent="Город"]
+position = Vector3(150.0977, -7.9614, 265.7024)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня69" type="MeshInstance3D" parent="Город"]
+position = Vector3(81.6630, -114.8694, 209.5222)
+mesh = 1
+size = Vector3(21.6894, 210.2612, 27.7632)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9003, 0.9003, 0.9003, 1.0000)
+rotation = Vector3(0.0000, 2.6348, 0.0000)
+
+[node name="Огонь69" type="MeshInstance3D" parent="Город"]
+position = Vector3(81.6630, -8.2388, 209.5222)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня70" type="MeshInstance3D" parent="Город"]
+position = Vector3(24.7039, -87.0834, 277.2902)
+mesh = 1
+size = Vector3(32.2282, 265.8333, 20.0577)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7572, 0.7572, 0.7572, 1.0000)
+rotation = Vector3(0.0000, 3.1362, 0.0000)
+
+[node name="Башня71" type="MeshInstance3D" parent="Город"]
+position = Vector3(5.2830, -107.3718, 237.0088)
+mesh = 1
+size = Vector3(20.9528, 225.2565, 16.6758)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9339, 0.9339, 0.9339, 1.0000)
+rotation = Vector3(0.0000, 0.8969, 0.0000)
+
+[node name="Башня72" type="MeshInstance3D" parent="Город"]
+position = Vector3(-24.9201, -86.9988, 212.0714)
+mesh = 1
+size = Vector3(25.1973, 266.0024, 18.6579)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9825, 0.9825, 0.9825, 1.0000)
+rotation = Vector3(0.0000, 2.7766, 0.0000)
+
+[node name="Башня73" type="MeshInstance3D" parent="Город"]
+position = Vector3(-101.1087, -61.0321, 290.3452)
+mesh = 1
+size = Vector3(32.9326, 317.9359, 23.6892)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6198, 0.6198, 0.6198, 1.0000)
+rotation = Vector3(0.0000, 2.2996, 0.0000)
+
+[node name="Огонь73" type="MeshInstance3D" parent="Город"]
+position = Vector3(-101.1087, 99.4359, 290.3452)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня74" type="MeshInstance3D" parent="Город"]
+position = Vector3(-131.4418, -45.4917, 234.0706)
+mesh = 1
+size = Vector3(21.1517, 349.0166, 16.6857)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6509, 0.6509, 0.6509, 1.0000)
+rotation = Vector3(0.0000, 1.4827, 0.0000)
+
+[node name="Огонь74" type="MeshInstance3D" parent="Город"]
+position = Vector3(-131.4418, 130.5166, 234.0706)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня75" type="MeshInstance3D" parent="Город"]
+position = Vector3(-158.3777, -65.8004, 233.5179)
+mesh = 1
+size = Vector3(33.5733, 308.3993, 19.6424)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7203, 0.7203, 0.7203, 1.0000)
+rotation = Vector3(0.0000, 1.7500, 0.0000)
+
+[node name="Огонь75" type="MeshInstance3D" parent="Город"]
+position = Vector3(-158.3777, 89.8993, 233.5179)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня76" type="MeshInstance3D" parent="Город"]
+position = Vector3(-132.6546, -77.7193, 147.5849)
+mesh = 1
+size = Vector3(19.7417, 284.5614, 28.6834)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6880, 0.6880, 0.6880, 1.0000)
+rotation = Vector3(0.0000, 2.8457, 0.0000)
+
+[node name="Башня77" type="MeshInstance3D" parent="Город"]
+position = Vector3(-157.0298, -89.3534, 116.0210)
+mesh = 1
+size = Vector3(19.4633, 261.2933, 17.2700)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6364, 0.6364, 0.6364, 1.0000)
+rotation = Vector3(0.0000, 0.7509, 0.0000)
+
+[node name="Огонь77" type="MeshInstance3D" parent="Город"]
+position = Vector3(-157.0298, 42.7933, 116.0210)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня78" type="MeshInstance3D" parent="Город"]
+position = Vector3(-272.0742, -83.9587, 134.8327)
+mesh = 1
+size = Vector3(29.4938, 272.0825, 21.7789)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8097, 0.8097, 0.8097, 1.0000)
+rotation = Vector3(0.0000, 1.1834, 0.0000)
+
+[node name="Огонь78" type="MeshInstance3D" parent="Город"]
+position = Vector3(-272.0742, 53.5825, 134.8327)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня79" type="MeshInstance3D" parent="Город"]
+position = Vector3(-199.5462, -77.2453, 80.6816)
+mesh = 1
+size = Vector3(33.4183, 285.5094, 17.7622)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8519, 0.8519, 0.8519, 1.0000)
+rotation = Vector3(0.0000, 2.7094, 0.0000)
+
+[node name="Огонь79" type="MeshInstance3D" parent="Город"]
+position = Vector3(-199.5462, 67.0094, 80.6816)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня80" type="MeshInstance3D" parent="Город"]
+position = Vector3(-207.0787, -43.4542, 40.6239)
+mesh = 1
+size = Vector3(23.1956, 353.0915, 22.2420)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9395, 0.9395, 0.9395, 1.0000)
+rotation = Vector3(0.0000, 2.7409, 0.0000)
+
+[node name="Огонь80" type="MeshInstance3D" parent="Город"]
+position = Vector3(-207.0787, 134.5915, 40.6239)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня81" type="MeshInstance3D" parent="Город"]
+position = Vector3(-277.1013, -70.9618, 20.7774)
+mesh = 1
+size = Vector3(32.1225, 298.0765, 22.6258)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6001, 0.6001, 0.6001, 1.0000)
+rotation = Vector3(0.0000, 1.2294, 0.0000)
+
+[node name="Башня82" type="MeshInstance3D" parent="Город"]
+position = Vector3(-292.5238, -106.8216, -62.0967)
+mesh = 1
+size = Vector3(33.5003, 226.3569, 19.4785)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6618, 0.6618, 0.6618, 1.0000)
+rotation = Vector3(0.0000, 1.6402, 0.0000)
+
+[node name="Башня83" type="MeshInstance3D" parent="Город"]
+position = Vector3(-259.2019, -80.7006, -104.9733)
+mesh = 1
+size = Vector3(27.6523, 278.5988, 26.7072)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8206, 0.8206, 0.8206, 1.0000)
+rotation = Vector3(0.0000, 0.1242, 0.0000)
+
+[node name="Башня84" type="MeshInstance3D" parent="Город"]
+position = Vector3(-280.5133, -105.4025, -128.1238)
+mesh = 1
+size = Vector3(27.6191, 229.1950, 20.2530)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7007, 0.7007, 0.7007, 1.0000)
+rotation = Vector3(0.0000, 1.9980, 0.0000)
+
+[node name="Башня85" type="MeshInstance3D" parent="Город"]
+position = Vector3(-156.2936, -85.8939, -99.3565)
+mesh = 1
+size = Vector3(25.4399, 268.2123, 24.1605)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6894, 0.6894, 0.6894, 1.0000)
+rotation = Vector3(0.0000, 1.8873, 0.0000)
+
+[node name="Огонь85" type="MeshInstance3D" parent="Город"]
+position = Vector3(-156.2936, 49.7123, -99.3565)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня86" type="MeshInstance3D" parent="Город"]
+position = Vector3(-176.3211, -48.7169, -165.4635)
+mesh = 1
+size = Vector3(33.2609, 342.5661, 25.0241)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7901, 0.7901, 0.7901, 1.0000)
+rotation = Vector3(0.0000, 0.7372, 0.0000)
+
+[node name="Огонь86" type="MeshInstance3D" parent="Город"]
+position = Vector3(-176.3211, 124.0661, -165.4635)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня87" type="MeshInstance3D" parent="Город"]
+position = Vector3(-145.9659, -77.6267, -235.6264)
+mesh = 1
+size = Vector3(21.5332, 284.7465, 16.3050)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.8698, 0.8698, 0.8698, 1.0000)
+rotation = Vector3(0.0000, 1.3188, 0.0000)
+
+[node name="Огонь87" type="MeshInstance3D" parent="Город"]
+position = Vector3(-145.9659, 66.2465, -235.6264)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня88" type="MeshInstance3D" parent="Город"]
+position = Vector3(-132.9252, -89.6461, -279.1121)
+mesh = 1
+size = Vector3(20.0821, 260.7077, 16.4774)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7682, 0.7682, 0.7682, 1.0000)
+rotation = Vector3(0.0000, 2.1433, 0.0000)
+
+[node name="Огонь88" type="MeshInstance3D" parent="Город"]
+position = Vector3(-132.9252, 42.2077, -279.1121)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня89" type="MeshInstance3D" parent="Город"]
+position = Vector3(-74.3474, -42.2606, -272.2030)
+mesh = 1
+size = Vector3(25.0878, 355.4788, 18.8731)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7247, 0.7247, 0.7247, 1.0000)
+rotation = Vector3(0.0000, 2.5748, 0.0000)
+
+[node name="Огонь89" type="MeshInstance3D" parent="Город"]
+position = Vector3(-74.3474, 136.9788, -272.2030)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня90" type="MeshInstance3D" parent="Город"]
+position = Vector3(-57.1349, -77.8176, -279.4881)
+mesh = 1
+size = Vector3(21.3088, 284.3647, 29.3270)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6749, 0.6749, 0.6749, 1.0000)
+rotation = Vector3(0.0000, 0.7012, 0.0000)
+
+[node name="Огонь90" type="MeshInstance3D" parent="Город"]
+position = Vector3(-57.1349, 65.8647, -279.4881)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня91" type="MeshInstance3D" parent="Город"]
+position = Vector3(8.2656, -99.0288, -312.4611)
+mesh = 1
+size = Vector3(18.6349, 241.9424, 21.5084)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9896, 0.9896, 0.9896, 1.0000)
+rotation = Vector3(0.0000, 0.4456, 0.0000)
+
+[node name="Огонь91" type="MeshInstance3D" parent="Город"]
+position = Vector3(8.2656, 23.4424, -312.4611)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня92" type="MeshInstance3D" parent="Город"]
+position = Vector3(20.0922, -60.0457, -231.1601)
+mesh = 1
+size = Vector3(32.1670, 319.9086, 28.3702)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9990, 0.9990, 0.9990, 1.0000)
+rotation = Vector3(0.0000, 2.9252, 0.0000)
+
+[node name="Огонь92" type="MeshInstance3D" parent="Город"]
+position = Vector3(20.0922, 101.4086, -231.1601)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня93" type="MeshInstance3D" parent="Город"]
+position = Vector3(81.0284, -65.1678, -299.9511)
+mesh = 1
+size = Vector3(29.4336, 309.6645, 16.4465)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7514, 0.7514, 0.7514, 1.0000)
+rotation = Vector3(0.0000, 1.1740, 0.0000)
+
+[node name="Огонь93" type="MeshInstance3D" parent="Город"]
+position = Vector3(81.0284, 91.1645, -299.9511)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня94" type="MeshInstance3D" parent="Город"]
+position = Vector3(71.2587, -43.3364, -160.2905)
+mesh = 1
+size = Vector3(21.0365, 353.3272, 20.9205)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6495, 0.6495, 0.6495, 1.0000)
+rotation = Vector3(0.0000, 3.0278, 0.0000)
+
+[node name="Огонь94" type="MeshInstance3D" parent="Город"]
+position = Vector3(71.2587, 134.8272, -160.2905)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня95" type="MeshInstance3D" parent="Город"]
+position = Vector3(167.3807, -111.3057, -241.8576)
+mesh = 1
+size = Vector3(30.7961, 217.3886, 22.0543)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7894, 0.7894, 0.7894, 1.0000)
+rotation = Vector3(0.0000, 1.1703, 0.0000)
+
+[node name="Башня96" type="MeshInstance3D" parent="Город"]
+position = Vector3(152.9871, -84.1899, -168.8049)
+mesh = 1
+size = Vector3(32.1459, 271.6203, 16.4239)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9247, 0.9247, 0.9247, 1.0000)
+rotation = Vector3(0.0000, 2.4073, 0.0000)
+
+[node name="Огонь96" type="MeshInstance3D" parent="Город"]
+position = Vector3(152.9871, 53.1203, -168.8049)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня97" type="MeshInstance3D" parent="Город"]
+position = Vector3(140.4620, -58.9535, -118.9694)
+mesh = 1
+size = Vector3(32.5614, 322.0930, 19.5982)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.9594, 0.9594, 0.9594, 1.0000)
+rotation = Vector3(0.0000, 1.0647, 0.0000)
+
+[node name="Огонь97" type="MeshInstance3D" parent="Город"]
+position = Vector3(140.4620, 103.5930, -118.9694)
+mesh = 1
+size = Vector3(1.0000, 2.5000, 1.0000)
+albedo_color = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission = Color(1.0000, 0.1000, 0.0800, 1.0000)
+emission_energy = 12
+
+[node name="Башня98" type="MeshInstance3D" parent="Город"]
+position = Vector3(243.7901, -91.2637, -102.5010)
+mesh = 1
+size = Vector3(20.7191, 257.4725, 26.0329)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7103, 0.7103, 0.7103, 1.0000)
+rotation = Vector3(0.0000, 0.0118, 0.0000)
+
+[node name="Башня99" type="MeshInstance3D" parent="Город"]
+position = Vector3(258.7916, -97.4600, -65.3987)
+mesh = 1
+size = Vector3(32.9785, 245.0799, 16.3396)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.7901, 0.7901, 0.7901, 1.0000)
+rotation = Vector3(0.0000, 3.0043, 0.0000)
+
+[node name="Башня100" type="MeshInstance3D" parent="Город"]
+position = Vector3(208.1642, -45.3925, -36.8562)
+mesh = 1
+size = Vector3(23.7389, 349.2149, 22.9086)
+albedo_texture = "res://textures/city_windows.png"
+shading_mode = 0
+uv1_scale = Vector3(0.1250, 0.0909, 1.0000)
+cast_shadow = false
+uv1_triplanar = true
+albedo_color = Color(0.6732, 0.6732, 0.6732, 1.0000)
+rotation = Vector3(0.0000, 2.5201, 0.0000)
+
+[node name="Улицы" type="MeshInstance3D" parent="Город"]
+position = Vector3(0.0000, -220.0000, 0.0000)
+mesh = 5
+plane_size = Vector2(2400, 2400)
+albedo_color = Color(0.0200, 0.0200, 0.0300, 1.0000)
+emission = Color(1.0000, 0.6000, 0.2500, 1.0000)
+emission_energy = 0.6
+roughness = 1.0
+
+[node name="Камера" type="Camera3D" parent="."]
+position = Vector3(3.5000, 1.7000, 4.5000)
+fov = 55
+near = 0.05
+far = 3000
+current = true

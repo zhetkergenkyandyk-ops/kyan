@@ -1,0 +1,41 @@
+; Проект Quanta Engine
+
+[application]
+config/name = "Ловкость рук"
+config/description = "Стелс-приключение иллюзиониста-одиночки"
+run/main_scene = "res://scenes/menu.tscn"
+
+[display]
+window/width = 1600
+window/height = 900
+window/fullscreen = false
+window/frame_limit = 0
+debug/poly_counter = false
+
+[rendering]
+quality = 3
+dynamic_resolution = true
+target_fps = 60
+min_render_scale = 0.6
+
+[input]
+move_left = ["A", "Left", "Pad LX-"]
+move_right = ["D", "Right", "Pad LX+"]
+move_forward = ["W", "Up", "Pad LY-"]
+move_back = ["S", "Down", "Pad LY+"]
+jump = ["Space", "Pad A"]
+sprint = ["Shift", "Pad LStick"]
+sneak = ["Ctrl", "C", "Pad B"]
+interact = ["E", "Pad X"]
+aim = ["Mouse Right", "Pad LT"]
+fire = ["Mouse Left", "Pad RT"]
+throw_card = ["Q", "Pad RB"]
+sleep_card = ["G", "Pad LB"]
+smoke = ["F", "Pad Y"]
+instinct = ["Tab", "Pad RStick"]
+journal = ["J", "Pad Back"]
+pause = ["Escape", "Pad Start"]
+look_left = ["Pad RX-"]
+look_right = ["Pad RX+"]
+look_up = ["Pad RY-"]
+look_down = ["Pad RY+"]
