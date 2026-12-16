@@ -1,0 +1,46 @@
+; Проект Quanta Engine
+[application]
+config/name = "ЗАПИСЬ 0417"
+run/main_scene = "res://scenes/test.tscn"
+
+[display]
+window/width = 1280
+window/height = 720
+window/fullscreen = false
+window/frame_limit = -2
+debug/poly_counter = false
+
+[physics]
+gravity = 9.8
+gravity_direction = Vector3(0.0, -1.0, 0.0)
+interpolation = true
+ticks_per_second = 60
+max_steps_per_frame = 6
+
+[rendering]
+clear_color = Color(0.0, 0.0, 0.0, 1.0)
+render_scale = 1.0
+quality = 4
+
+[input]
+ui_accept = ["Enter", "KpEnter", "Space"]
+ui_cancel = ["Escape"]
+move_left = ["A", "Left"]
+move_right = ["D", "Right"]
+move_forward = ["W", "Up"]
+move_back = ["S", "Down"]
+jump = ["Space"]
+sprint = ["Shift"]
+crouch = ["C", "Ctrl"]
+interact = ["F"]
+fire = ["Mouse Left"]
+aim = ["Mouse Right"]
+reload = ["R"]
+lean_left = ["Q"]
+lean_right = ["E"]
+flashlight = ["T"]
+heal = ["H"]
+firemode = ["B"]
+ammo_check = ["X"]
+pause = ["Escape", "P"]
+skip = ["Enter", "Space"]

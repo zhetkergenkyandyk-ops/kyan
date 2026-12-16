@@ -1,0 +1,5351 @@
+[quanta_scene format=1]
+
+[node name="Тест" type="Node3D"]
+script = "res://scripts/test_root.lua"
+
+[node name="Окружение" type="WorldEnvironment" parent="."]
+background_mode = 2
+sky_type = 1
+turbidity = 3.0
+tonemap_mode = 4
+tonemap_exposure = 1.0
+auto_exposure = true
+ssao_enabled = true
+ssao_intensity = 1.4
+ssr_enabled = true
+glow_enabled = true
+glow_intensity = 0.8
+fog_enabled = true
+fog_density = 0.012
+fog_light_color = Color(0.62, 0.64, 0.66, 1.0)
+fog_sun_scatter = 0.4
+fog_height = 4.0
+fog_height_density = 0.25
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.018
+volumetric_fog_anisotropy = 0.6
+volumetric_fog_length = 90.0
+volumetric_fog_intensity = 1.0
+adjustment_enabled = true
+adjustment_brightness = 1.0
+adjustment_contrast = 1.08
+adjustment_saturation = 0.78
+vignette = 0.75
+chromatic_aberration = 0.55
+film_grain = 0.32
+motion_blur = 0.55
+sharpen = 0.55
+contact_shadows = true
+ssil_enabled = true
+clouds_enabled = true
+clouds_coverage = 0.62
+clouds_density = 0.6
+clouds_shadows = true
+wind_strength = 0.6
+ray_tracing = 2
+
+[node name="Солнце" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.20944, -0.5236, 0.0)
+light_energy = 2.2
+light_color = Color(1.0, 0.82, 0.62, 1.0)
+shadow_enabled = true
+shadow_soft = true
+shadow_virtual = true
+directional_shadow_max_distance = 160.0
+
+[node name="Земля" type="Terrain3D" parent="."]
+generator = 5
+size = 300.0
+resolution = 513
+height = 2.0
+seed = 7
+collision = true
+layer1_tint = Color(0.62, 0.58, 0.42, 1.0)
+layer1_roughness = 0.95
+layer2_tint = Color(0.5, 0.45, 0.38, 1.0)
+layer3_tint = Color(0.55, 0.48, 0.38, 1.0)
+layer4_tint = Color(0.6, 0.58, 0.5, 1.0)
+normal_strength = 1.2
+
+[node name="Трава" type="Grass3D" parent="."]
+position = Vector3(0.0, 0.0, 0.0)
+size = Vector2(60.0, 60.0)
+density = 35.0
+lod_distance = 55.0
+blade_height = 0.45
+dry_amount = 0.55
+color_base = Color(0.22, 0.26, 0.12, 1.0)
+color_tip = Color(0.5, 0.52, 0.28, 1.0)
+dry_color = Color(0.62, 0.55, 0.36, 1.0)
+flowers = 0.0
+seed = 1
+
+[node name="Дерево" type="Tree3D" parent="."]
+position = Vector3(-32.09628, 0.0, -29.64617)
+tree_type = 2
+season = 1
+count = 1
+seed = 9895
+height = 11.87321
+leaf_density = 0.33198
+
+[node name="Дерево1" type="Tree3D" parent="."]
+position = Vector3(-21.6552, 0.0, -26.72945)
+tree_type = 2
+season = 1
+count = 1
+seed = 9025
+height = 10.47084
+leaf_density = 0.41909
+
+[node name="Дерево2" type="Tree3D" parent="."]
+position = Vector3(-15.23789, 0.0, -27.30831)
+tree_type = 2
+season = 1
+count = 1
+seed = 2468
+height = 10.45674
+leaf_density = 0.24184
+
+[node name="Дерево3" type="Tree3D" parent="."]
+position = Vector3(-4.09332, 0.0, -30.88051)
+tree_type = 0
+season = 1
+count = 1
+seed = 2612
+height = 13.53565
+leaf_density = 0.33413
+
+[node name="Дерево4" type="Tree3D" parent="."]
+position = Vector3(-1.58986, 0.0, -33.75191)
+tree_type = 2
+season = 1
+count = 1
+seed = 7746
+height = 12.57928
+leaf_density = 0.40323
+
+[node name="Дерево5" type="Tree3D" parent="."]
+position = Vector3(6.60087, 0.0, -27.69513)
+tree_type = 2
+season = 1
+count = 1
+seed = 9453
+height = 11.70103
+leaf_density = 0.40647
+
+[node name="Дерево6" type="Tree3D" parent="."]
+position = Vector3(18.03093, 0.0, -33.22037)
+tree_type = 0
+season = 1
+count = 1
+seed = 4227
+height = 14.74806
+leaf_density = 0.30159
+
+[node name="Дерево7" type="Tree3D" parent="."]
+position = Vector3(23.51319, 0.0, -31.59179)
+tree_type = 2
+season = 1
+count = 1
+seed = 6323
+height = 12.45803
+leaf_density = 0.32216
+
+[node name="Дерево8" type="Tree3D" parent="."]
+position = Vector3(29.26061, 0.0, -32.14091)
+tree_type = 2
+season = 1
+count = 1
+seed = 470
+height = 14.10994
+leaf_density = 0.41811
+
+[node name="Дом" type="Node3D" parent="."]
+position = Vector3(8.0, 0.0, -12.0)
+rotation = Vector3(0.0, 0.3, 0.0)
+
+[node name="Стена" type="StaticBody3D" parent="Дом"]
+position = Vector3(-3.1, 1.4, 3.0)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.8, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена"]
+size = Vector3(0.8, 2.8, 0.25)
+
+[node name="Отделка" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(-3.1, 1.4, 3.131)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(0.8, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена1" type="StaticBody3D" parent="Дом"]
+position = Vector3(-2.1, 0.45, 3.0)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена1"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена1"]
+size = Vector3(1.2, 0.9, 0.25)
+
+[node name="Отделка1" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(-2.1, 0.45, 3.131)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена2" type="StaticBody3D" parent="Дом"]
+position = Vector3(-2.1, 2.4, 3.0)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена2"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена2"]
+size = Vector3(1.2, 0.8, 0.25)
+
+[node name="Отделка2" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(-2.1, 2.4, 3.131)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена3" type="StaticBody3D" parent="Дом"]
+position = Vector3(-1.0, 1.4, 3.0)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена3"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.0, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена3"]
+size = Vector3(1.0, 2.8, 0.25)
+
+[node name="Отделка3" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(-1.0, 1.4, 3.131)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(1.0, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена4" type="StaticBody3D" parent="Дом"]
+position = Vector3(0.0, 2.45, 3.0)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена4"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.0, 0.7, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена4"]
+size = Vector3(1.0, 0.7, 0.25)
+
+[node name="Отделка4" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(0.0, 2.45, 3.131)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(1.0, 0.7, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена5" type="StaticBody3D" parent="Дом"]
+position = Vector3(1.0, 1.4, 3.0)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена5"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.0, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена5"]
+size = Vector3(1.0, 2.8, 0.25)
+
+[node name="Отделка5" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(1.0, 1.4, 3.131)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(1.0, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена6" type="StaticBody3D" parent="Дом"]
+position = Vector3(2.1, 0.45, 3.0)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена6"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена6"]
+size = Vector3(1.2, 0.9, 0.25)
+
+[node name="Отделка6" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(2.1, 0.45, 3.131)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена7" type="StaticBody3D" parent="Дом"]
+position = Vector3(2.1, 2.4, 3.0)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена7"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена7"]
+size = Vector3(1.2, 0.8, 0.25)
+
+[node name="Отделка7" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(2.1, 2.4, 3.131)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена8" type="StaticBody3D" parent="Дом"]
+position = Vector3(3.1, 1.4, 3.0)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена8"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.8, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена8"]
+size = Vector3(0.8, 2.8, 0.25)
+
+[node name="Отделка8" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(3.1, 1.4, 3.131)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(0.8, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена9" type="StaticBody3D" parent="Дом"]
+position = Vector3(2.05, 1.4, -3.0)
+rotation = Vector3(0.0, -3.14159, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена9"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.9, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена9"]
+size = Vector3(2.9, 2.8, 0.25)
+
+[node name="Отделка9" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(2.05, 1.4, -3.131)
+rotation = Vector3(0.0, -3.14159, 0.0)
+size = Vector3(2.9, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена10" type="StaticBody3D" parent="Дом"]
+position = Vector3(0.0, 0.45, -3.0)
+rotation = Vector3(0.0, -3.14159, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена10"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена10"]
+size = Vector3(1.2, 0.9, 0.25)
+
+[node name="Отделка10" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(0.0, 0.45, -3.131)
+rotation = Vector3(0.0, -3.14159, 0.0)
+size = Vector3(1.2, 0.9, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена11" type="StaticBody3D" parent="Дом"]
+position = Vector3(0.0, 2.4, -3.0)
+rotation = Vector3(0.0, -3.14159, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена11"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена11"]
+size = Vector3(1.2, 0.8, 0.25)
+
+[node name="Отделка11" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(0.0, 2.4, -3.131)
+rotation = Vector3(0.0, -3.14159, 0.0)
+size = Vector3(1.2, 0.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена12" type="StaticBody3D" parent="Дом"]
+position = Vector3(-2.05, 1.4, -3.0)
+rotation = Vector3(0.0, -3.14159, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена12"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.9, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена12"]
+size = Vector3(2.9, 2.8, 0.25)
+
+[node name="Отделка12" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(-2.05, 1.4, -3.131)
+rotation = Vector3(0.0, -3.14159, 0.0)
+size = Vector3(2.9, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена13" type="StaticBody3D" parent="Дом"]
+position = Vector3(3.5, 1.4, 1.8)
+rotation = Vector3(0.0, 1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена13"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.4, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена13"]
+size = Vector3(2.4, 2.8, 0.25)
+
+[node name="Отделка13" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(3.631, 1.4, 1.8)
+rotation = Vector3(0.0, 1.5708, 0.0)
+size = Vector3(2.4, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена14" type="StaticBody3D" parent="Дом"]
+position = Vector3(3.5, 0.45, 0.0)
+rotation = Vector3(0.0, 1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена14"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена14"]
+size = Vector3(1.2, 0.9, 0.25)
+
+[node name="Отделка14" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(3.631, 0.45, 0.0)
+rotation = Vector3(0.0, 1.5708, 0.0)
+size = Vector3(1.2, 0.9, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена15" type="StaticBody3D" parent="Дом"]
+position = Vector3(3.5, 2.4, 0.0)
+rotation = Vector3(0.0, 1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена15"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена15"]
+size = Vector3(1.2, 0.8, 0.25)
+
+[node name="Отделка15" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(3.631, 2.4, 0.0)
+rotation = Vector3(0.0, 1.5708, 0.0)
+size = Vector3(1.2, 0.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена16" type="StaticBody3D" parent="Дом"]
+position = Vector3(3.5, 1.4, -1.8)
+rotation = Vector3(0.0, 1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена16"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.4, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена16"]
+size = Vector3(2.4, 2.8, 0.25)
+
+[node name="Отделка16" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(3.631, 1.4, -1.8)
+rotation = Vector3(0.0, 1.5708, 0.0)
+size = Vector3(2.4, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена17" type="StaticBody3D" parent="Дом"]
+position = Vector3(-3.5, 1.4, -1.8)
+rotation = Vector3(0.0, -1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена17"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.4, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена17"]
+size = Vector3(2.4, 2.8, 0.25)
+
+[node name="Отделка17" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(-3.631, 1.4, -1.8)
+rotation = Vector3(0.0, -1.5708, 0.0)
+size = Vector3(2.4, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена18" type="StaticBody3D" parent="Дом"]
+position = Vector3(-3.5, 0.45, 0.0)
+rotation = Vector3(0.0, -1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена18"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена18"]
+size = Vector3(1.2, 0.9, 0.25)
+
+[node name="Отделка18" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(-3.631, 0.45, 0.0)
+rotation = Vector3(0.0, -1.5708, 0.0)
+size = Vector3(1.2, 0.9, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена19" type="StaticBody3D" parent="Дом"]
+position = Vector3(-3.5, 2.4, 0.0)
+rotation = Vector3(0.0, -1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена19"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена19"]
+size = Vector3(1.2, 0.8, 0.25)
+
+[node name="Отделка19" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(-3.631, 2.4, 0.0)
+rotation = Vector3(0.0, -1.5708, 0.0)
+size = Vector3(1.2, 0.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена20" type="StaticBody3D" parent="Дом"]
+position = Vector3(-3.5, 1.4, 1.8)
+rotation = Vector3(0.0, -1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стена20"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.4, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стена20"]
+size = Vector3(2.4, 2.8, 0.25)
+
+[node name="Отделка20" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(-3.631, 1.4, 1.8)
+rotation = Vector3(0.0, -1.5708, 0.0)
+size = Vector3(2.4, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Фундамент" type="StaticBody3D" parent="Дом"]
+position = Vector3(0.0, -0.15, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Фундамент"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(7.5, 0.5, 6.5)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Фундамент"]
+size = Vector3(7.5, 0.5, 6.5)
+
+[node name="Пол" type="StaticBody3D" parent="Дом"]
+position = Vector3(0.0, 0.11, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+groups = ["wood"]
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Пол"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(6.5, 0.04, 5.5)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+roughness = 0.85
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Пол"]
+size = Vector3(6.5, 0.04, 5.5)
+
+[node name="Потолок" type="StaticBody3D" parent="Дом"]
+position = Vector3(0.0, 2.85, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Потолок"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(7.0, 0.12, 6.0)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+roughness = 0.85
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Потолок"]
+size = Vector3(7.0, 0.12, 6.0)
+
+[node name="Скат" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(0.0, 4.04228, -1.7)
+rotation = Vector3(-0.55, 0.0, 0.0)
+size = Vector3(7.8, 0.06, 3.98816)
+albedo_texture = "res://tex/roof.png"
+normal_texture = "res://tex/roof_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+roughness = 0.6
+metallic = 0.4
+
+[node name="Скат1" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(0.0, 4.04228, 1.7)
+rotation = Vector3(0.55, 0.0, 0.0)
+size = Vector3(7.8, 0.06, 3.98816)
+albedo_texture = "res://tex/roof.png"
+normal_texture = "res://tex/roof_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+roughness = 0.6
+metallic = 0.4
+
+[node name="Фронтон" type="MeshInstance3D" parent="Дом"]
+mesh = 6
+size = Vector3(6.0, 1.83932, 0.2)
+position = Vector3(-3.4, 3.81966, 0.0)
+rotation = Vector3(0.0, 1.5708, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Фронтон1" type="MeshInstance3D" parent="Дом"]
+mesh = 6
+size = Vector3(6.0, 1.83932, 0.2)
+position = Vector3(3.4, 3.81966, 0.0)
+rotation = Vector3(0.0, 1.5708, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стол" type="StaticBody3D" parent="Дом"]
+position = Vector3(1.59612, 0.85, 1.34348)
+rotation = Vector3(0.0, -0.26607, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стол"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.3, 0.06, 0.8)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стол"]
+size = Vector3(1.3, 0.06, 0.8)
+
+[node name="Ножка" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(1.04612, 0.43, 1.04348)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.06, 0.8, 0.06)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Ножка1" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(2.14612, 0.43, 1.64348)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.06, 0.8, 0.06)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Ножка2" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(1.04612, 0.43, 1.64348)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.06, 0.8, 0.06)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Ножка3" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(2.14612, 0.43, 1.04348)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.06, 0.8, 0.06)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стул" type="StaticBody3D" parent="Дом"]
+position = Vector3(2.59612, 0.25, 1.54348)
+rotation = Vector3(1.3, 2.5065, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Стул"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.45, 0.05, 0.45)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Стул"]
+size = Vector3(0.45, 0.05, 0.45)
+
+[node name="Шкаф" type="StaticBody3D" parent="Дом"]
+position = Vector3(3.0, 1.0, -2.3)
+rotation = Vector3(0.0, 0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Шкаф"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.55, 2.0, 1.1)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Шкаф"]
+size = Vector3(0.55, 2.0, 1.1)
+
+[node name="Кровать" type="StaticBody3D" parent="Дом"]
+position = Vector3(-2.4, 0.35, -2.2)
+rotation = Vector3(0.0, 0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом/Кровать"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.9, 0.45, 0.95)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.55, 0.6, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом/Кровать"]
+size = Vector3(1.9, 0.45, 0.95)
+
+[node name="Мусор" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(-1.4905, 0.16, -1.43891)
+rotation = Vector3(0.0, 1.91541, 0.0)
+size = Vector3(0.11072, 0.04, 0.23625)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мусор1" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(1.82202, 0.16, 1.80122)
+rotation = Vector3(0.0, 1.5062, 0.0)
+size = Vector3(0.25272, 0.04, 0.17441)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мусор2" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(2.40725, 0.16, 1.85516)
+rotation = Vector3(0.0, 1.27083, 0.0)
+size = Vector3(0.2092, 0.04, 0.28637)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мусор3" type="MeshInstance3D" parent="Дом"]
+mesh = 1
+position = Vector3(2.30439, 0.16, -1.67756)
+rotation = Vector3(0.0, 0.97543, 0.0)
+size = Vector3(0.15323, 0.04, 0.14612)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Дом1" type="Node3D" parent="."]
+position = Vector3(-10.0, 0.0, -14.0)
+rotation = Vector3(0.0, -0.2, 0.0)
+
+[node name="Стена" type="StaticBody3D" parent="Дом1"]
+position = Vector3(-2.6, 1.4, 2.5)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.8, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена"]
+size = Vector3(0.8, 2.8, 0.25)
+
+[node name="Отделка" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-2.6, 1.4, 2.631)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(0.8, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена1" type="StaticBody3D" parent="Дом1"]
+position = Vector3(-1.6, 0.45, 2.5)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена1"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена1"]
+size = Vector3(1.2, 0.9, 0.25)
+
+[node name="Отделка1" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-1.6, 0.45, 2.631)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена2" type="StaticBody3D" parent="Дом1"]
+position = Vector3(-1.6, 2.4, 2.5)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена2"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена2"]
+size = Vector3(1.2, 0.8, 0.25)
+
+[node name="Отделка2" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-1.6, 2.4, 2.631)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена3" type="StaticBody3D" parent="Дом1"]
+position = Vector3(-0.75, 1.4, 2.5)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена3"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.5, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена3"]
+size = Vector3(0.5, 2.8, 0.25)
+
+[node name="Отделка3" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-0.75, 1.4, 2.631)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(0.5, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена4" type="StaticBody3D" parent="Дом1"]
+position = Vector3(0.0, 2.45, 2.5)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена4"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.0, 0.7, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена4"]
+size = Vector3(1.0, 0.7, 0.25)
+
+[node name="Отделка4" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(0.0, 2.45, 2.631)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(1.0, 0.7, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена5" type="StaticBody3D" parent="Дом1"]
+position = Vector3(0.54014, 1.4, 2.5)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена5"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.08029, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена5"]
+size = Vector3(0.08029, 2.8, 0.25)
+
+[node name="Отделка5" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(0.54014, 1.4, 2.631)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(0.08029, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена6" type="StaticBody3D" parent="Дом1"]
+position = Vector3(1.79014, 0.75398, 2.5)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена6"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.41971, 1.50796, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена6"]
+size = Vector3(2.41971, 1.50796, 0.25)
+
+[node name="Отделка6" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(1.79014, 0.75398, 2.631)
+rotation = Vector3(0.0, -0.0, 0.0)
+size = Vector3(2.41971, 1.50796, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 665
+rock_detail = 4
+position = Vector3(2.94499, 0.2, 3.34465)
+scale = Vector3(0.4145, 0.36641, 0.87168)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень1" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 256
+rock_detail = 4
+position = Vector3(-0.0023, 0.2, 2.24359)
+scale = Vector3(0.83422, 0.34519, 0.45099)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень2" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 817
+rock_detail = 4
+position = Vector3(0.03998, 0.2, 2.05896)
+scale = Vector3(0.85817, 0.44143, 0.4798)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень3" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 793
+rock_detail = 4
+position = Vector3(0.96, 0.2, 2.38967)
+scale = Vector3(0.46612, 0.49308, 0.40266)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена7" type="StaticBody3D" parent="Дом1"]
+position = Vector3(1.8, 1.4, -2.5)
+rotation = Vector3(0.0, -3.14159, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена7"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.4, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена7"]
+size = Vector3(2.4, 2.8, 0.25)
+
+[node name="Отделка7" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(1.8, 1.4, -2.631)
+rotation = Vector3(0.0, -3.14159, 0.0)
+size = Vector3(2.4, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена8" type="StaticBody3D" parent="Дом1"]
+position = Vector3(0.0, 0.45, -2.5)
+rotation = Vector3(0.0, -3.14159, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена8"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена8"]
+size = Vector3(1.2, 0.9, 0.25)
+
+[node name="Отделка8" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(0.0, 0.45, -2.631)
+rotation = Vector3(0.0, -3.14159, 0.0)
+size = Vector3(1.2, 0.9, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена9" type="StaticBody3D" parent="Дом1"]
+position = Vector3(0.0, 2.4, -2.5)
+rotation = Vector3(0.0, -3.14159, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена9"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена9"]
+size = Vector3(1.2, 0.8, 0.25)
+
+[node name="Отделка9" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(0.0, 2.4, -2.631)
+rotation = Vector3(0.0, -3.14159, 0.0)
+size = Vector3(1.2, 0.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена10" type="StaticBody3D" parent="Дом1"]
+position = Vector3(-0.87891, 1.4, -2.5)
+rotation = Vector3(0.0, -3.14159, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена10"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.55781, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена10"]
+size = Vector3(0.55781, 2.8, 0.25)
+
+[node name="Отделка10" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-0.87891, 1.4, -2.631)
+rotation = Vector3(0.0, -3.14159, 0.0)
+size = Vector3(0.55781, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена11" type="StaticBody3D" parent="Дом1"]
+position = Vector3(-2.07891, 0.78641, -2.5)
+rotation = Vector3(0.0, -3.14159, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена11"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.84219, 1.57282, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена11"]
+size = Vector3(1.84219, 1.57282, 0.25)
+
+[node name="Отделка11" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-2.07891, 0.78641, -2.631)
+rotation = Vector3(0.0, -3.14159, 0.0)
+size = Vector3(1.84219, 1.57282, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень4" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 708
+rock_detail = 4
+position = Vector3(-0.81347, 0.2, -2.42155)
+scale = Vector3(0.73892, 0.30119, 0.87049)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень5" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 271
+rock_detail = 4
+position = Vector3(-0.62138, 0.2, -2.73355)
+scale = Vector3(0.41079, 0.35373, 0.8679)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень6" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 318
+rock_detail = 4
+position = Vector3(-1.68537, 0.2, -2.29378)
+scale = Vector3(0.40169, 0.41948, 0.56895)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень7" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 263
+rock_detail = 4
+position = Vector3(-2.25638, 0.2, -2.10716)
+scale = Vector3(0.49239, 0.36813, 0.48806)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена12" type="StaticBody3D" parent="Дом1"]
+position = Vector3(3.0, 1.4, 1.55)
+rotation = Vector3(0.0, 1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена12"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.9, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена12"]
+size = Vector3(1.9, 2.8, 0.25)
+
+[node name="Отделка12" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(3.131, 1.4, 1.55)
+rotation = Vector3(0.0, 1.5708, 0.0)
+size = Vector3(1.9, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена13" type="StaticBody3D" parent="Дом1"]
+position = Vector3(3.0, 0.45, 0.0)
+rotation = Vector3(0.0, 1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена13"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.9, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена13"]
+size = Vector3(1.2, 0.9, 0.25)
+
+[node name="Отделка13" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(3.131, 0.45, 0.0)
+rotation = Vector3(0.0, 1.5708, 0.0)
+size = Vector3(1.2, 0.9, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена14" type="StaticBody3D" parent="Дом1"]
+position = Vector3(3.0, 2.4, 0.0)
+rotation = Vector3(0.0, 1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена14"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.2, 0.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена14"]
+size = Vector3(1.2, 0.8, 0.25)
+
+[node name="Отделка14" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(3.131, 2.4, 0.0)
+rotation = Vector3(0.0, 1.5708, 0.0)
+size = Vector3(1.2, 0.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена15" type="StaticBody3D" parent="Дом1"]
+position = Vector3(3.0, 1.4, -1.55)
+rotation = Vector3(0.0, 1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена15"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.9, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена15"]
+size = Vector3(1.9, 2.8, 0.25)
+
+[node name="Отделка15" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(3.131, 1.4, -1.55)
+rotation = Vector3(0.0, 1.5708, 0.0)
+size = Vector3(1.9, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена16" type="StaticBody3D" parent="Дом1"]
+position = Vector3(-3.0, 1.4, -1.0002)
+rotation = Vector3(0.0, -1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена16"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.99959, 2.8, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена16"]
+size = Vector3(2.99959, 2.8, 0.25)
+
+[node name="Отделка16" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-3.131, 1.4, -1.0002)
+rotation = Vector3(0.0, -1.5708, 0.0)
+size = Vector3(2.99959, 2.8, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стена17" type="StaticBody3D" parent="Дом1"]
+position = Vector3(-3.0, 0.77485, 1.4998)
+rotation = Vector3(0.0, -1.5708, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стена17"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.00041, 1.5497, 0.25)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стена17"]
+size = Vector3(2.00041, 1.5497, 0.25)
+
+[node name="Отделка17" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-3.131, 0.77485, 1.4998)
+rotation = Vector3(0.0, -1.5708, 0.0)
+size = Vector3(2.00041, 1.5497, 0.01)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень8" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 186
+rock_detail = 4
+position = Vector3(-2.42452, 0.2, 0.26809)
+scale = Vector3(0.68926, 0.25227, 0.42336)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень9" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 525
+rock_detail = 4
+position = Vector3(-2.09121, 0.2, 0.98506)
+scale = Vector3(0.52304, 0.45487, 0.6311)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень10" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 881
+rock_detail = 4
+position = Vector3(-2.9506, 0.2, 1.76038)
+scale = Vector3(0.45403, 0.4371, 0.79861)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень11" type="MeshInstance3D" parent="Дом1"]
+mesh = 10
+rock_seed = 152
+rock_detail = 4
+position = Vector3(-3.13405, 0.2, 2.048)
+scale = Vector3(0.50424, 0.37822, 0.58131)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/plaster.png"
+normal_texture = "res://tex/plaster_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Фундамент" type="StaticBody3D" parent="Дом1"]
+position = Vector3(0.0, -0.15, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Фундамент"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(6.5, 0.5, 5.5)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Фундамент"]
+size = Vector3(6.5, 0.5, 5.5)
+
+[node name="Пол" type="StaticBody3D" parent="Дом1"]
+position = Vector3(0.0, 0.11, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+groups = ["wood"]
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Пол"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(5.5, 0.04, 4.5)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+roughness = 0.85
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Пол"]
+size = Vector3(5.5, 0.04, 4.5)
+
+[node name="Балка" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-0.64016, 2.7, 1.41399)
+rotation = Vector3(0.0, 0.02709, -0.05626)
+size = Vector3(5.4, 0.16, 0.16)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Балка1" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-0.7328, 2.7, -1.07507)
+rotation = Vector3(0.0, -0.25308, -0.10534)
+size = Vector3(5.4, 0.16, 0.16)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Балка2" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(0.7567, 2.7, 1.65576)
+rotation = Vector3(0.0, -0.20308, -0.13543)
+size = Vector3(5.4, 0.16, 0.16)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стол" type="StaticBody3D" parent="Дом1"]
+position = Vector3(1.4601, 0.85, 0.08383)
+rotation = Vector3(0.0, -0.05647, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стол"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.3, 0.06, 0.8)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стол"]
+size = Vector3(1.3, 0.06, 0.8)
+
+[node name="Ножка" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(0.9101, 0.43, -0.21617)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.06, 0.8, 0.06)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Ножка1" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(2.0101, 0.43, 0.38383)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.06, 0.8, 0.06)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Ножка2" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(0.9101, 0.43, 0.38383)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.06, 0.8, 0.06)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Ножка3" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(2.0101, 0.43, -0.21617)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.06, 0.8, 0.06)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Стул" type="StaticBody3D" parent="Дом1"]
+position = Vector3(2.4601, 0.25, 0.28383)
+rotation = Vector3(1.3, 1.78188, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Стул"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.45, 0.05, 0.45)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Стул"]
+size = Vector3(0.45, 0.05, 0.45)
+
+[node name="Шкаф" type="StaticBody3D" parent="Дом1"]
+position = Vector3(2.5, 1.0, -1.8)
+rotation = Vector3(0.0, 0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Шкаф"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.55, 2.0, 1.1)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.45, 0.4, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Шкаф"]
+size = Vector3(0.55, 2.0, 1.1)
+
+[node name="Кровать" type="StaticBody3D" parent="Дом1"]
+position = Vector3(-1.9, 0.35, -1.7)
+rotation = Vector3(0.0, 0.0, 0.0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Дом1/Кровать"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(1.9, 0.45, 0.95)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.55, 0.6, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Дом1/Кровать"]
+size = Vector3(1.9, 0.45, 0.95)
+
+[node name="Мусор" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-0.22167, 0.16, -0.31297)
+rotation = Vector3(0.0, 2.40499, 0.0)
+size = Vector3(0.11671, 0.04, 0.28321)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+roughness = 0.85
+metallic = 0.0
+
+[node name="Мусор1" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-0.82907, 0.16, -1.17176)
+rotation = Vector3(0.0, 1.8912, 0.0)
+size = Vector3(0.39439, 0.04, 0.21281)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мусор2" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(1.44005, 0.16, -1.57348)
+rotation = Vector3(0.0, 0.88444, 0.0)
+size = Vector3(0.23037, 0.04, 0.12985)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мусор3" type="MeshInstance3D" parent="Дом1"]
+mesh = 1
+position = Vector3(-0.23423, 0.16, 1.9972)
+rotation = Vector3(0.0, 2.88039, 0.0)
+size = Vector3(0.35568, 0.04, 0.2952)
+albedo_texture = "res://tex/wallpaper.png"
+normal_texture = "res://tex/wallpaper_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешки" type="Node3D" parent="."]
+
+[node name="Мешок" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-2.73463, 0.105, -4.97915)
+rotation = Vector3(0.0, 0.0422, 1.5414)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок1" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-2.16018, 0.105, -5.00303)
+rotation = Vector3(0.0, 0.02425, 1.60544)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок2" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-1.61625, 0.105, -5.0283)
+rotation = Vector3(0.0, 0.05372, 1.56273)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок3" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-1.02951, 0.105, -5.02987)
+rotation = Vector3(0.0, -0.00874, 1.59738)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок4" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-0.49085, 0.105, -4.97328)
+rotation = Vector3(0.0, 0.06423, 1.51447)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок5" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(0.06102, 0.105, -4.99752)
+rotation = Vector3(0.0, 0.07026, 1.55654)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок6" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(0.62866, 0.105, -5.00467)
+rotation = Vector3(0.0, -0.07535, 1.5374)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок7" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(1.19752, 0.105, -5.00025)
+rotation = Vector3(0.0, -0.04271, 1.5385)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок8" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-2.45125, 0.275, -5.00242)
+rotation = Vector3(0.0, -0.03363, 1.51338)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок9" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-1.8665, 0.275, -4.99661)
+rotation = Vector3(0.0, 0.02277, 1.53311)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок10" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-1.3003, 0.275, -4.9784)
+rotation = Vector3(0.0, -0.06066, 1.55072)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок11" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-0.75114, 0.275, -4.98733)
+rotation = Vector3(0.0, 0.06983, 1.56145)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок12" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-0.1868, 0.275, -4.98978)
+rotation = Vector3(0.0, -0.03146, 1.58131)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок13" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(0.3753, 0.275, -4.97923)
+rotation = Vector3(0.0, 0.00085, 1.58148)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок14" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(0.90138, 0.275, -5.01544)
+rotation = Vector3(0.0, 0.04758, 1.56051)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок15" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(1.46692, 0.275, -4.99707)
+rotation = Vector3(0.0, 0.03249, 1.59173)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок16" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-2.72501, 0.445, -5.00366)
+rotation = Vector3(0.0, 0.00135, 1.60421)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок17" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-2.15916, 0.445, -5.0064)
+rotation = Vector3(0.0, -0.00165, 1.51435)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок18" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-1.61826, 0.445, -4.9878)
+rotation = Vector3(0.0, 0.07731, 1.58198)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок19" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-1.04426, 0.445, -5.01978)
+rotation = Vector3(0.0, 0.00036, 1.62865)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок20" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-0.46918, 0.445, -4.99762)
+rotation = Vector3(0.0, 0.05765, 1.53866)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок21" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(0.08055, 0.445, -4.97285)
+rotation = Vector3(0.0, 0.01245, 1.56589)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок22" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(0.63077, 0.445, -4.99712)
+rotation = Vector3(0.0, 0.07314, 1.51148)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок23" type="MeshInstance3D" parent="Мешки"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(1.21135, 0.445, -4.98077)
+rotation = Vector3(0.0, 0.06179, 1.59966)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="МешкиКол" type="StaticBody3D" parent="Мешки"]
+position = Vector3(-0.5, 0.255, -5.0)
+rotation = Vector3(0.0, -0.0, 0.0)
+
+[node name="Форма" type="CollisionShape3D" parent="Мешки/МешкиКол"]
+size = Vector3(5.0, 0.55, 0.34)
+
+[node name="Бруствер" type="StaticBody3D" parent="."]
+position = Vector3(-8.4857, 0.575, -2.52859)
+rotation = Vector3(0.0, -0.46365, 0.08)
+
+[node name="Сетка" type="MeshInstance3D" parent="Бруствер"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(7.7082, 1.25, 0.9)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Бруствер"]
+size = Vector3(7.7082, 1.25, 0.9)
+
+[node name="Мешки1" type="Node3D" parent="."]
+
+[node name="Мешок" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-11.04628, 0.105, -3.63804)
+rotation = Vector3(0.0, -0.43194, 1.53579)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок1" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-10.51864, 0.105, -3.39974)
+rotation = Vector3(0.0, -0.52025, 1.56396)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок2" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-10.03862, 0.105, -3.1211)
+rotation = Vector3(0.0, -0.39268, 1.62621)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок3" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-9.52343, 0.105, -2.88442)
+rotation = Vector3(0.0, -0.39869, 1.57602)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок4" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-9.04512, 0.105, -2.64984)
+rotation = Vector3(0.0, -0.40277, 1.51327)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок5" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-8.52403, 0.105, -2.39062)
+rotation = Vector3(0.0, -0.50621, 1.52866)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок6" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-8.03842, 0.105, -2.1371)
+rotation = Vector3(0.0, -0.52229, 1.62947)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок7" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-7.53185, 0.105, -1.88047)
+rotation = Vector3(0.0, -0.42932, 1.5743)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок8" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-7.0233, 0.105, -1.61158)
+rotation = Vector3(0.0, -0.42923, 1.61702)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок9" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-6.51462, 0.105, -1.3723)
+rotation = Vector3(0.0, -0.46326, 1.51176)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок10" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-10.77648, 0.275, -3.50981)
+rotation = Vector3(0.0, -0.50528, 1.52448)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок11" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-10.27747, 0.275, -3.25433)
+rotation = Vector3(0.0, -0.54234, 1.5733)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок12" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-9.79368, 0.275, -3.02034)
+rotation = Vector3(0.0, -0.40708, 1.51522)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок13" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-9.27091, 0.275, -2.76667)
+rotation = Vector3(0.0, -0.51794, 1.52057)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок14" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-8.76403, 0.275, -2.51701)
+rotation = Vector3(0.0, -0.44361, 1.59768)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок15" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-8.2689, 0.275, -2.28356)
+rotation = Vector3(0.0, -0.50056, 1.58392)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок16" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-7.78318, 0.275, -2.02323)
+rotation = Vector3(0.0, -0.41714, 1.57432)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок17" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-7.2652, 0.275, -1.75849)
+rotation = Vector3(0.0, -0.40977, 1.54383)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок18" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-6.78107, 0.275, -1.50949)
+rotation = Vector3(0.0, -0.40987, 1.59667)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок19" type="MeshInstance3D" parent="Мешки1"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-6.27976, 0.275, -1.26749)
+rotation = Vector3(0.0, -0.42455, 1.60566)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="МешкиКол" type="StaticBody3D" parent="Мешки1"]
+position = Vector3(-8.55279, 0.17, -2.39443)
+rotation = Vector3(0.0, -0.46365, 0.0)
+
+[node name="Форма" type="CollisionShape3D" parent="Мешки1/МешкиКол"]
+size = Vector3(6.1082, 0.38, 0.34)
+
+[node name="Бруствер1" type="StaticBody3D" parent="."]
+position = Vector3(-9.5143, 0.575, -0.47141)
+rotation = Vector3(0.0, -0.46365, -0.08)
+
+[node name="Сетка" type="MeshInstance3D" parent="Бруствер1"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(7.7082, 1.25, 0.9)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Бруствер1"]
+size = Vector3(7.7082, 1.25, 0.9)
+
+[node name="Настил" type="StaticBody3D" parent="."]
+position = Vector3(-9.0, 0.05, -1.5)
+rotation = Vector3(0.0, -0.46365, 0.0)
+groups = ["wood"]
+
+[node name="Сетка" type="MeshInstance3D" parent="Настил"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(7.1082, 0.06, 1.4)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+roughness = 0.85
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Настил"]
+size = Vector3(7.1082, 0.06, 1.4)
+
+[node name="Бруствер2" type="StaticBody3D" parent="."]
+position = Vector3(-3.04314, 0.575, 2.36209)
+rotation = Vector3(0.0, -0.98279, 0.08)
+
+[node name="Сетка" type="MeshInstance3D" parent="Бруствер2"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(8.2111, 1.25, 0.9)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Бруствер2"]
+size = Vector3(8.2111, 1.25, 0.9)
+
+[node name="Бруствер3" type="StaticBody3D" parent="."]
+position = Vector3(-4.95686, 0.575, 3.63791)
+rotation = Vector3(0.0, -0.98279, -0.08)
+
+[node name="Сетка" type="MeshInstance3D" parent="Бруствер3"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(8.2111, 1.25, 0.9)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Бруствер3"]
+size = Vector3(8.2111, 1.25, 0.9)
+
+[node name="Мешки2" type="Node3D" parent="."]
+
+[node name="Мешок" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-6.50881, 0.105, 1.01416)
+rotation = Vector3(0.0, -0.95125, 1.57873)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок1" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-6.19548, 0.105, 1.48492)
+rotation = Vector3(0.0, -0.95934, 1.59683)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок2" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-5.87857, 0.105, 1.97778)
+rotation = Vector3(0.0, -0.90766, 1.56721)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок3" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-5.57832, 0.105, 2.46202)
+rotation = Vector3(0.0, -1.01374, 1.53808)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок4" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-5.25523, 0.105, 2.90585)
+rotation = Vector3(0.0, -1.04094, 1.59651)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок5" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-4.95283, 0.105, 3.3449)
+rotation = Vector3(0.0, -1.02324, 1.5957)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок6" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-4.63832, 0.105, 3.82826)
+rotation = Vector3(0.0, -1.03882, 1.61598)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок7" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-4.35531, 0.105, 4.29807)
+rotation = Vector3(0.0, -0.99167, 1.51355)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок8" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-4.03547, 0.105, 4.7929)
+rotation = Vector3(0.0, -1.0076, 1.57734)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок9" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-3.71925, 0.105, 5.22109)
+rotation = Vector3(0.0, -0.94771, 1.61802)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок10" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-3.40657, 0.105, 5.69216)
+rotation = Vector3(0.0, -1.00032, 1.54565)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок11" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-6.35379, 0.275, 1.25839)
+rotation = Vector3(0.0, -1.0534, 1.561)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок12" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-6.05868, 0.275, 1.72844)
+rotation = Vector3(0.0, -1.02805, 1.58674)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок13" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-5.73734, 0.275, 2.2169)
+rotation = Vector3(0.0, -1.0342, 1.52829)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок14" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-5.41433, 0.275, 2.64551)
+rotation = Vector3(0.0, -0.96929, 1.55204)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок15" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-5.11268, 0.275, 3.12575)
+rotation = Vector3(0.0, -0.98785, 1.53415)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок16" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-4.78615, 0.275, 3.62512)
+rotation = Vector3(0.0, -1.02236, 1.51758)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок17" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-4.49749, 0.275, 4.04342)
+rotation = Vector3(0.0, -0.99068, 1.59336)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок18" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-4.18275, 0.275, 4.52113)
+rotation = Vector3(0.0, -0.99505, 1.5472)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок19" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-3.88714, 0.275, 5.0252)
+rotation = Vector3(0.0, -0.92784, 1.58518)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок20" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-3.5599, 0.275, 5.48261)
+rotation = Vector3(0.0, -1.03551, 1.57385)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Мешок21" type="MeshInstance3D" parent="Мешки2"]
+mesh = 3
+radius = 0.12
+height = 0.58
+radial_segments = 10
+rings = 3
+position = Vector3(-3.24213, 0.275, 5.91002)
+rotation = Vector3(0.0, -1.00799, 1.621)
+scale = Vector3(1.0, 1.0, 0.72)
+albedo_texture = "res://tex/burlap.png"
+normal_texture = "res://tex/burlap_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.66667, 1.66667, 1.66667)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="МешкиКол" type="StaticBody3D" parent="Мешки2"]
+position = Vector3(-4.83205, 0.17, 3.5547)
+rotation = Vector3(0.0, -0.98279, 0.0)
+
+[node name="Форма" type="CollisionShape3D" parent="Мешки2/МешкиКол"]
+size = Vector3(6.6111, 0.38, 0.34)
+
+[node name="Настил1" type="StaticBody3D" parent="."]
+position = Vector3(-4.0, 0.05, 3.0)
+rotation = Vector3(0.0, -0.98279, 0.0)
+groups = ["wood"]
+
+[node name="Сетка" type="MeshInstance3D" parent="Настил1"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(7.6111, 0.06, 1.4)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.625, 0.625, 0.625)
+normal_scale = 1.0
+roughness = 0.85
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Настил1"]
+size = Vector3(7.6111, 0.06, 1.4)
+
+[node name="Машина" type="StaticBody3D" parent="."]
+position = Vector3(4.0, 0.0, -4.0)
+rotation = Vector3(-0.02925, 0.6, 0.04169)
+groups = ["metal"]
+
+[node name="Корпус" type="MeshInstance3D" parent="Машина"]
+mesh = 1
+position = Vector3(0.0, 0.75, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(4.1, 0.7, 1.85)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Кабина" type="MeshInstance3D" parent="Машина"]
+mesh = 1
+position = Vector3(-0.492, 1.45, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(2.255, 0.75, 1.7575)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Решётка" type="MeshInstance3D" parent="Машина"]
+mesh = 1
+position = Vector3(2.0, 0.75, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.1, 0.45, 1.48)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+
+[node name="Колесо" type="MeshInstance3D" parent="Машина"]
+mesh = 4
+top_radius = 0.42
+bottom_radius = 0.42
+height = 0.3
+radial_segments = 18
+position = Vector3(1.353, 0.42, 0.925)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.03, 0.03, 0.03, 1.0)
+roughness = 0.95
+metallic = 0.0
+
+[node name="Колесо1" type="MeshInstance3D" parent="Машина"]
+mesh = 4
+top_radius = 0.42
+bottom_radius = 0.42
+height = 0.3
+radial_segments = 18
+position = Vector3(1.353, 0.42, -0.925)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Колесо2" type="MeshInstance3D" parent="Машина"]
+mesh = 4
+top_radius = 0.42
+bottom_radius = 0.42
+height = 0.3
+radial_segments = 18
+position = Vector3(-1.353, 0.42, 0.925)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Колесо3" type="MeshInstance3D" parent="Машина"]
+mesh = 4
+top_radius = 0.42
+bottom_radius = 0.42
+height = 0.3
+radial_segments = 18
+position = Vector3(-1.353, 0.42, -0.925)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Форма" type="CollisionShape3D" parent="Машина"]
+size = Vector3(4.1, 1.6, 1.85)
+position = Vector3(0.0, 0.8, 0.0)
+
+[node name="Дым" type="GPUParticles3D" parent="Машина"]
+position = Vector3(0.0, 1.8, 0.0)
+amount = 60
+lifetime = 7.0
+draw_mode = 1
+direction = Vector3(0.0, 1.0, 0.0)
+spread = 12.0
+initial_velocity_min = 0.6
+initial_velocity_max = 1.4
+gravity = Vector3(0.3, 0.25, 0.0)
+scale_start = 0.8
+scale_end = 4.5
+turbulence = 0.4
+color_start = Color(0.12, 0.11, 0.1, 0.65)
+color_end = Color(0.25, 0.24, 0.23, 0.0)
+emitting = true
+
+[node name="Броня" type="StaticBody3D" parent="."]
+position = Vector3(-6.0, 0.0, -22.0)
+rotation = Vector3(0.0, 1.2, 0.0456)
+groups = ["metal"]
+
+[node name="Корпус" type="MeshInstance3D" parent="Броня"]
+mesh = 1
+position = Vector3(0.0, 1.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(6.6, 1.1, 3.0)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Нос" type="MeshInstance3D" parent="Броня"]
+mesh = 1
+position = Vector3(3.0, 1.2, 0.0)
+rotation = Vector3(0.0, 0.0, -0.45)
+size = Vector3(1.2, 0.8, 2.9)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Башня" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.8
+bottom_radius = 1.0
+height = 0.55
+position = Vector3(0.4, 1.85, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/concrete.png"
+normal_texture = "res://tex/concrete_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_scale = 1.0
+albedo_color = Color(0.12, 0.11, 0.1, 1.0)
+roughness = 0.9
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Пушка" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.06
+bottom_radius = 0.06
+height = 2.4
+position = Vector3(1.9, 1.9, 0.0)
+rotation = Vector3(0.0, 0.0, 1.4908)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(-2.5, 0.42, -1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток1" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(-2.5, 0.42, 1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток2" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(-1.5, 0.42, -1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток3" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(-1.5, 0.42, 1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток4" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(-0.5, 0.42, -1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток5" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(-0.5, 0.42, 1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток6" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(0.5, 0.42, -1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток7" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(0.5, 0.42, 1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток8" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(1.5, 0.42, -1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток9" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(1.5, 0.42, 1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток10" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(2.5, 0.42, -1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Каток11" type="MeshInstance3D" parent="Броня"]
+mesh = 4
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.3
+position = Vector3(2.5, 0.42, 1.35)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+radial_segments = 16
+rings = 8
+
+[node name="Форма" type="CollisionShape3D" parent="Броня"]
+size = Vector3(6.8, 2.0, 3.1)
+position = Vector3(0.0, 1.0, 0.0)
+
+[node name="Дым" type="GPUParticles3D" parent="Броня"]
+position = Vector3(0.4, 2.2, 0.0)
+amount = 80
+lifetime = 8.0
+draw_mode = 1
+direction = Vector3(0.0, 1.0, 0.0)
+spread = 10.0
+initial_velocity_min = 0.8
+initial_velocity_max = 1.6
+gravity = Vector3(0.4, 0.3, 0.0)
+scale_start = 1.0
+scale_end = 6.0
+turbulence = 0.5
+color_start = Color(0.08, 0.08, 0.08, 0.7)
+color_end = Color(0.22, 0.22, 0.22, 0.0)
+emitting = true
+
+[node name="Воронка" type="MeshInstance3D" parent="."]
+mesh = 4
+top_radius = 2.0
+bottom_radius = 1.6
+height = 0.04
+position = Vector3(1.0, 0.02, -9.0)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+albedo_color = Color(0.7, 0.7, 0.7, 1.0)
+roughness = 0.9
+metallic = 0.0
+cast_shadow = false
+radial_segments = 16
+rings = 8
+
+[node name="Камень" type="MeshInstance3D" parent="."]
+mesh = 10
+rock_seed = 508
+rock_detail = 4
+position = Vector3(2.32861, 0.1, -7.50507)
+scale = Vector3(0.82372, 0.30275, 0.52753)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень1" type="MeshInstance3D" parent="."]
+mesh = 10
+rock_seed = 500
+rock_detail = 4
+position = Vector3(1.13765, 0.1, -10.99526)
+scale = Vector3(0.63612, 0.22592, 0.50498)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень2" type="MeshInstance3D" parent="."]
+mesh = 10
+rock_seed = 3
+rock_detail = 4
+position = Vector3(2.96836, 0.1, -8.64566)
+scale = Vector3(0.81788, 0.23655, 0.78114)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень3" type="MeshInstance3D" parent="."]
+mesh = 10
+rock_seed = 105
+rock_detail = 4
+position = Vector3(0.33238, 0.1, -10.88528)
+scale = Vector3(0.53317, 0.31037, 0.69558)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень4" type="MeshInstance3D" parent="."]
+mesh = 10
+rock_seed = 962
+rock_detail = 4
+position = Vector3(2.62851, 0.1, -10.16101)
+scale = Vector3(0.41529, 0.15509, 0.67071)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень5" type="MeshInstance3D" parent="."]
+mesh = 10
+rock_seed = 541
+rock_detail = 4
+position = Vector3(2.46851, 0.1, -10.35775)
+scale = Vector3(0.74324, 0.34381, 0.76293)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Камень6" type="MeshInstance3D" parent="."]
+mesh = 10
+rock_seed = 237
+rock_detail = 4
+position = Vector3(1.35386, 0.1, -7.03155)
+scale = Vector3(0.61894, 0.24916, 0.51654)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/mud.png"
+normal_texture = "res://tex/mud_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.33333, 0.33333, 0.33333)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Ёж" type="StaticBody3D" parent="."]
+position = Vector3(-2.0, 0.0, -8.0)
+rotation = Vector3(0.0, 0.40309, 0.0)
+groups = ["metal"]
+
+[node name="Балка" type="MeshInstance3D" parent="Ёж"]
+mesh = 1
+position = Vector3(0.0, 0.7, 0.0)
+rotation = Vector3(0.6, 0.0, 0.0)
+size = Vector3(0.14, 1.9, 0.14)
+albedo_texture = "res://tex/rust.png"
+normal_texture = "res://tex/rust_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.75
+metallic = 0.3
+
+[node name="Балка1" type="MeshInstance3D" parent="Ёж"]
+mesh = 1
+position = Vector3(0.0, 0.7, 0.0)
+rotation = Vector3(-0.6, 0.0, 0.0)
+size = Vector3(0.14, 1.9, 0.14)
+albedo_texture = "res://tex/rust.png"
+normal_texture = "res://tex/rust_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.75
+metallic = 0.3
+
+[node name="Балка2" type="MeshInstance3D" parent="Ёж"]
+mesh = 1
+position = Vector3(0.0, 0.7, 0.0)
+rotation = Vector3(0.0, 0.0, 1.6708)
+size = Vector3(0.14, 1.9, 0.14)
+albedo_texture = "res://tex/rust.png"
+normal_texture = "res://tex/rust_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.75
+metallic = 0.3
+
+[node name="Форма" type="CollisionShape3D" parent="Ёж"]
+size = Vector3(1.3, 1.4, 1.3)
+position = Vector3(0.0, 0.7, 0.0)
+
+[node name="Бочка" type="StaticBody3D" parent="."]
+position = Vector3(3.0, 0.45, -7.0)
+rotation = Vector3(0.0, 2.5423, 0.0)
+groups = ["metal"]
+
+[node name="Сетка" type="MeshInstance3D" parent="Бочка"]
+mesh = 4
+top_radius = 0.3
+bottom_radius = 0.3
+height = 0.9
+radial_segments = 20
+albedo_texture = "res://tex/rust.png"
+normal_texture = "res://tex/rust_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(0.66667, 0.66667, 0.66667)
+normal_scale = 1.0
+roughness = 0.75
+metallic = 0.3
+
+[node name="Форма" type="CollisionShape3D" parent="Бочка"]
+shape = 3
+radius = 0.3
+height = 0.9
+
+[node name="Ящик" type="StaticBody3D" parent="."]
+position = Vector3(1.5, 0.0, -3.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+script = "res://scripts/item.lua"
+prompt = "Взять патроны"
+kind = "ammo"
+id = "ammo1"
+
+[node name="Корпус" type="MeshInstance3D" parent="Ящик"]
+mesh = 1
+position = Vector3(0.0, 0.2, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.85, 0.4, 0.45)
+albedo_texture = "res://tex/planks.png"
+normal_texture = "res://tex/planks_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.55, 0.62, 0.45, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Крышка" type="MeshInstance3D" parent="Ящик"]
+mesh = 1
+position = Vector3(0.0, 0.41, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.87, 0.03, 0.47)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+
+[node name="Форма" type="CollisionShape3D" parent="Ящик"]
+size = Vector3(0.85, 0.42, 0.45)
+position = Vector3(0.0, 0.21, 0.0)
+
+[node name="Враг1" type="CharacterBody3D" parent="."]
+position = Vector3(-1.0, 0.0, -7.0)
+rotation = Vector3(0.0, 0.3, 0.0)
+script = "res://scripts/enemy.lua"
+groups = ["enemy"]
+role = "guard"
+
+[node name="Shape" type="CollisionShape3D" parent="Враг1"]
+shape = 2
+radius = 0.32
+height = 1.8
+position = Vector3(0.0, 0.9, 0.0)
+
+[node name="Body" type="Humanoid3D" parent="Враг1"]
+face_motion = false
+shirt_color = Color(0.17806, 0.2, 0.19, 1.0)
+pants_color = Color(0.17, 0.17, 0.17, 1.0)
+skin_color = Color(0.1, 0.1, 0.1, 1.0)
+shoes_color = Color(0.05, 0.05, 0.05, 1.0)
+hair_color = Color(0.05, 0.05, 0.05, 1.0)
+
+[node name="Каска" type="MeshInstance3D" parent="Враг1/Body"]
+mesh = 14
+radius = 0.148
+position = Vector3(0.0, 1.585, 0.005)
+rotation = Vector3(-0.12, 0.0, 0.0)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(2.0, 2.0, 2.0)
+normal_scale = 1.0
+albedo_color = Color(0.25, 0.25, 0.27, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Козырёк" type="MeshInstance3D" parent="Враг1/Body"]
+mesh = 4
+top_radius = 0.155
+bottom_radius = 0.158
+height = 0.03
+position = Vector3(0.0, 1.59, 0.01)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(2.0, 2.0, 2.0)
+normal_scale = 1.0
+albedo_color = Color(0.25, 0.25, 0.27, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Бронежилет" type="MeshInstance3D" parent="Враг1/Body"]
+mesh = 1
+position = Vector3(0.0, 1.21, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.4, 0.36, 0.27)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.42, 0.42, 0.48, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок" type="MeshInstance3D" parent="Враг1/Body"]
+mesh = 1
+position = Vector3(-0.11, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.42, 0.42, 0.48, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок1" type="MeshInstance3D" parent="Враг1/Body"]
+mesh = 1
+position = Vector3(0.0, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.42, 0.42, 0.48, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок2" type="MeshInstance3D" parent="Враг1/Body"]
+mesh = 1
+position = Vector3(0.11, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.42, 0.42, 0.48, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Рюкзак" type="MeshInstance3D" parent="Враг1/Body"]
+mesh = 1
+position = Vector3(0.0, 1.22, 0.2)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.3, 0.4, 0.15)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.42, 0.42, 0.48, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Лента" type="MeshInstance3D" parent="Враг1/Body"]
+mesh = 4
+top_radius = 0.065
+bottom_radius = 0.065
+height = 0.06
+position = Vector3(-0.215, 1.33, 0.0)
+albedo_color = Color(0.15, 0.3, 0.8, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Автомат" type="Node3D" parent="Враг1/Body"]
+position = Vector3(0.02, 1.06, -0.2)
+rotation = Vector3(0.0, 0.0, 0.62)
+
+[node name="Ствольная" type="MeshInstance3D" parent="Враг1/Body/Автомат"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.52, 0.07, 0.05)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+
+[node name="Цевьё" type="MeshInstance3D" parent="Враг1/Body/Автомат"]
+mesh = 1
+position = Vector3(-0.38, 0.01, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.26, 0.045, 0.045)
+albedo_color = Color(0.18, 0.11, 0.06, 1.0)
+roughness = 0.6
+metallic = 0.0
+
+[node name="Приклад" type="MeshInstance3D" parent="Враг1/Body/Автомат"]
+mesh = 1
+position = Vector3(0.36, -0.02, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.24, 0.07, 0.04)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+
+[node name="Магазин" type="MeshInstance3D" parent="Враг1/Body/Автомат"]
+mesh = 1
+position = Vector3(-0.05, -0.1, 0.0)
+rotation = Vector3(0.0, 0.0, 0.3)
+size = Vector3(0.06, 0.16, 0.035)
+albedo_color = Color(0.2, 0.1, 0.05, 1.0)
+roughness = 0.6
+metallic = 0.0
+
+[node name="Враг2" type="CharacterBody3D" parent="."]
+position = Vector3(2.5, 0.0, -10.0)
+rotation = Vector3(0.0, -0.2, 0.0)
+script = "res://scripts/enemy.lua"
+groups = ["enemy"]
+role = "guard"
+
+[node name="Shape" type="CollisionShape3D" parent="Враг2"]
+shape = 2
+radius = 0.32
+height = 1.8
+position = Vector3(0.0, 0.9, 0.0)
+
+[node name="Body" type="Humanoid3D" parent="Враг2"]
+face_motion = false
+shirt_color = Color(0.18416, 0.2, 0.19, 1.0)
+pants_color = Color(0.17, 0.17, 0.17, 1.0)
+skin_color = Color(0.1, 0.1, 0.1, 1.0)
+shoes_color = Color(0.05, 0.05, 0.05, 1.0)
+hair_color = Color(0.05, 0.05, 0.05, 1.0)
+
+[node name="Каска" type="MeshInstance3D" parent="Враг2/Body"]
+mesh = 14
+radius = 0.148
+position = Vector3(0.0, 1.585, 0.005)
+rotation = Vector3(-0.12, 0.0, 0.0)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(2.0, 2.0, 2.0)
+normal_scale = 1.0
+albedo_color = Color(0.25, 0.25, 0.27, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Козырёк" type="MeshInstance3D" parent="Враг2/Body"]
+mesh = 4
+top_radius = 0.155
+bottom_radius = 0.158
+height = 0.03
+position = Vector3(0.0, 1.59, 0.01)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(2.0, 2.0, 2.0)
+normal_scale = 1.0
+albedo_color = Color(0.25, 0.25, 0.27, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Бронежилет" type="MeshInstance3D" parent="Враг2/Body"]
+mesh = 1
+position = Vector3(0.0, 1.21, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.4, 0.36, 0.27)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.42, 0.42, 0.48, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок" type="MeshInstance3D" parent="Враг2/Body"]
+mesh = 1
+position = Vector3(-0.11, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.42, 0.42, 0.48, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок1" type="MeshInstance3D" parent="Враг2/Body"]
+mesh = 1
+position = Vector3(0.0, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.42, 0.42, 0.48, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок2" type="MeshInstance3D" parent="Враг2/Body"]
+mesh = 1
+position = Vector3(0.11, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.42, 0.42, 0.48, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Рюкзак" type="MeshInstance3D" parent="Враг2/Body"]
+mesh = 1
+position = Vector3(0.0, 1.22, 0.2)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.3, 0.4, 0.15)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+albedo_color = Color(0.42, 0.42, 0.48, 1.0)
+roughness = 0.9
+metallic = 0.0
+
+[node name="Лента" type="MeshInstance3D" parent="Враг2/Body"]
+mesh = 4
+top_radius = 0.065
+bottom_radius = 0.065
+height = 0.06
+position = Vector3(-0.215, 1.33, 0.0)
+albedo_color = Color(0.15, 0.3, 0.8, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Автомат" type="Node3D" parent="Враг2/Body"]
+position = Vector3(0.02, 1.06, -0.2)
+rotation = Vector3(0.0, 0.0, 0.62)
+
+[node name="Ствольная" type="MeshInstance3D" parent="Враг2/Body/Автомат"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.52, 0.07, 0.05)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+
+[node name="Цевьё" type="MeshInstance3D" parent="Враг2/Body/Автомат"]
+mesh = 1
+position = Vector3(-0.38, 0.01, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.26, 0.045, 0.045)
+albedo_color = Color(0.18, 0.11, 0.06, 1.0)
+roughness = 0.6
+metallic = 0.0
+
+[node name="Приклад" type="MeshInstance3D" parent="Враг2/Body/Автомат"]
+mesh = 1
+position = Vector3(0.36, -0.02, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.24, 0.07, 0.04)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+
+[node name="Магазин" type="MeshInstance3D" parent="Враг2/Body/Автомат"]
+mesh = 1
+position = Vector3(-0.05, -0.1, 0.0)
+rotation = Vector3(0.0, 0.0, 0.3)
+size = Vector3(0.06, 0.16, 0.035)
+albedo_color = Color(0.2, 0.1, 0.05, 1.0)
+roughness = 0.6
+metallic = 0.0
+
+[node name="Батя" type="CharacterBody3D" parent="."]
+position = Vector3(1.5, 0.0, -1.5)
+rotation = Vector3(0.0, 3.0, 0.0)
+script = "res://scripts/ally.lua"
+groups = ["ally", "friendly"]
+callsign = "Батя"
+
+[node name="Shape" type="CollisionShape3D" parent="Батя"]
+shape = 2
+radius = 0.32
+height = 1.8
+position = Vector3(0.0, 0.9, 0.0)
+
+[node name="Body" type="Humanoid3D" parent="Батя"]
+face_motion = false
+shirt_color = Color(0.23806, 0.29, 0.17, 1.0)
+pants_color = Color(0.24, 0.26, 0.16, 1.0)
+skin_color = Color(0.86, 0.68, 0.55, 1.0)
+shoes_color = Color(0.08, 0.07, 0.06, 1.0)
+hair_color = Color(0.15, 0.12, 0.08, 1.0)
+
+[node name="Каска" type="MeshInstance3D" parent="Батя/Body"]
+mesh = 14
+radius = 0.148
+position = Vector3(0.0, 1.585, 0.005)
+rotation = Vector3(-0.12, 0.0, 0.0)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(2.0, 2.0, 2.0)
+normal_scale = 1.0
+albedo_color = Color(0.75, 0.8, 0.7, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Козырёк" type="MeshInstance3D" parent="Батя/Body"]
+mesh = 4
+top_radius = 0.155
+bottom_radius = 0.158
+height = 0.03
+position = Vector3(0.0, 1.59, 0.01)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(2.0, 2.0, 2.0)
+normal_scale = 1.0
+albedo_color = Color(0.75, 0.8, 0.7, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Бронежилет" type="MeshInstance3D" parent="Батя/Body"]
+mesh = 1
+position = Vector3(0.0, 1.21, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.4, 0.36, 0.27)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок" type="MeshInstance3D" parent="Батя/Body"]
+mesh = 1
+position = Vector3(-0.11, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок1" type="MeshInstance3D" parent="Батя/Body"]
+mesh = 1
+position = Vector3(0.0, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок2" type="MeshInstance3D" parent="Батя/Body"]
+mesh = 1
+position = Vector3(0.11, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Рюкзак" type="MeshInstance3D" parent="Батя/Body"]
+mesh = 1
+position = Vector3(0.0, 1.22, 0.2)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.3, 0.4, 0.15)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Лента" type="MeshInstance3D" parent="Батя/Body"]
+mesh = 4
+top_radius = 0.065
+bottom_radius = 0.065
+height = 0.06
+position = Vector3(-0.215, 1.33, 0.0)
+albedo_color = Color(0.9, 0.75, 0.1, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Автомат" type="Node3D" parent="Батя/Body"]
+position = Vector3(0.02, 1.06, -0.2)
+rotation = Vector3(0.0, 0.0, 0.62)
+
+[node name="Ствольная" type="MeshInstance3D" parent="Батя/Body/Автомат"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.52, 0.07, 0.05)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+
+[node name="Цевьё" type="MeshInstance3D" parent="Батя/Body/Автомат"]
+mesh = 1
+position = Vector3(-0.38, 0.01, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.26, 0.045, 0.045)
+albedo_color = Color(0.18, 0.11, 0.06, 1.0)
+roughness = 0.6
+metallic = 0.0
+
+[node name="Приклад" type="MeshInstance3D" parent="Батя/Body/Автомат"]
+mesh = 1
+position = Vector3(0.36, -0.02, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.24, 0.07, 0.04)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+
+[node name="Магазин" type="MeshInstance3D" parent="Батя/Body/Автомат"]
+mesh = 1
+position = Vector3(-0.05, -0.1, 0.0)
+rotation = Vector3(0.0, 0.0, 0.3)
+size = Vector3(0.06, 0.16, 0.035)
+albedo_color = Color(0.2, 0.1, 0.05, 1.0)
+roughness = 0.6
+metallic = 0.0
+
+[node name="Погибший" type="Node3D" parent="."]
+position = Vector3(0.0, 0.0, -4.5)
+rotation = Vector3(0.0, 0.5, 0.0)
+
+[node name="Тело" type="Humanoid3D" parent="Погибший"]
+animation = 1
+face_motion = false
+animation_speed = 0.0
+rotation = Vector3(1.52, 0.0, -0.14625)
+position = Vector3(0.0, 0.02, 0.0)
+shirt_color = Color(0.23806, 0.29, 0.17, 1.0)
+pants_color = Color(0.24, 0.26, 0.16, 1.0)
+skin_color = Color(0.86, 0.68, 0.55, 1.0)
+shoes_color = Color(0.08, 0.07, 0.06, 1.0)
+hair_color = Color(0.15, 0.12, 0.08, 1.0)
+
+[node name="Каска" type="MeshInstance3D" parent="Погибший/Тело"]
+mesh = 14
+radius = 0.148
+position = Vector3(0.0, 1.585, 0.005)
+rotation = Vector3(-0.12, 0.0, 0.0)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(2.0, 2.0, 2.0)
+normal_scale = 1.0
+albedo_color = Color(0.75, 0.8, 0.7, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Козырёк" type="MeshInstance3D" parent="Погибший/Тело"]
+mesh = 4
+top_radius = 0.155
+bottom_radius = 0.158
+height = 0.03
+position = Vector3(0.0, 1.59, 0.01)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(2.0, 2.0, 2.0)
+normal_scale = 1.0
+albedo_color = Color(0.75, 0.8, 0.7, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Бронежилет" type="MeshInstance3D" parent="Погибший/Тело"]
+mesh = 1
+position = Vector3(0.0, 1.21, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.4, 0.36, 0.27)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок" type="MeshInstance3D" parent="Погибший/Тело"]
+mesh = 1
+position = Vector3(-0.11, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок1" type="MeshInstance3D" parent="Погибший/Тело"]
+mesh = 1
+position = Vector3(0.0, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Подсумок2" type="MeshInstance3D" parent="Погибший/Тело"]
+mesh = 1
+position = Vector3(0.11, 1.11, -0.155)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.09, 0.11, 0.05)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Рюкзак" type="MeshInstance3D" parent="Погибший/Тело"]
+mesh = 1
+position = Vector3(0.0, 1.22, 0.2)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.3, 0.4, 0.15)
+albedo_texture = "res://tex/canvas.png"
+normal_texture = "res://tex/canvas_n.png"
+uv1_triplanar = true
+uv1_scale = Vector3(1.25, 1.25, 1.25)
+normal_scale = 1.0
+roughness = 0.9
+metallic = 0.0
+
+[node name="Лента" type="MeshInstance3D" parent="Погибший/Тело"]
+mesh = 4
+top_radius = 0.065
+bottom_radius = 0.065
+height = 0.06
+position = Vector3(-0.215, 1.33, 0.0)
+albedo_color = Color(0.9, 0.75, 0.1, 1.0)
+roughness = 0.8
+metallic = 0.0
+radial_segments = 16
+rings = 8
+
+[node name="Автомат" type="Node3D" parent="Погибший/Тело"]
+position = Vector3(0.02, 1.06, -0.2)
+rotation = Vector3(0.0, 0.0, 0.62)
+
+[node name="Ствольная" type="MeshInstance3D" parent="Погибший/Тело/Автомат"]
+mesh = 1
+position = Vector3(0.0, 0.0, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.52, 0.07, 0.05)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+
+[node name="Цевьё" type="MeshInstance3D" parent="Погибший/Тело/Автомат"]
+mesh = 1
+position = Vector3(-0.38, 0.01, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.26, 0.045, 0.045)
+albedo_color = Color(0.18, 0.11, 0.06, 1.0)
+roughness = 0.6
+metallic = 0.0
+
+[node name="Приклад" type="MeshInstance3D" parent="Погибший/Тело/Автомат"]
+mesh = 1
+position = Vector3(0.36, -0.02, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+size = Vector3(0.24, 0.07, 0.04)
+albedo_color = Color(0.05, 0.05, 0.055, 1.0)
+roughness = 0.45
+metallic = 0.75
+
+[node name="Магазин" type="MeshInstance3D" parent="Погибший/Тело/Автомат"]
+mesh = 1
+position = Vector3(-0.05, -0.1, 0.0)
+rotation = Vector3(0.0, 0.0, 0.3)
+size = Vector3(0.06, 0.16, 0.035)
+albedo_color = Color(0.2, 0.1, 0.05, 1.0)
+roughness = 0.6
+metallic = 0.0
+
+[node name="Start" type="Marker3D" parent="."]
+position = Vector3(0.0, 0.1, 0.0)
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0.0, 0.1, 0.0)
+rotation = Vector3(0.0, 0.0, 0.0)
+script = "res://scripts/player.lua"
+floor_snap_length = 0.3
+push_force = 0.6
+groups = ["player", "friendly"]
+
+[node name="Shape" type="CollisionShape3D" parent="Player"]
+shape = 2
+radius = 0.33
+height = 1.75
+position = Vector3(0.0, 0.875, 0.0)
+
+[node name="Neck" type="Node3D" parent="Player"]
+position = Vector3(0.0, 1.36, 0.0)
+
+[node name="Cam" type="Camera3D" parent="Player/Neck"]
+current = true
+fov = 84.0
+near = 0.02
+far = 1500.0
+position = Vector3(0.0, 0.0, 0.03)
+
+[node name="Torch" type="SpotLight3D" parent="Player/Neck/Cam"]
+position = Vector3(0.12, -0.12, 0.0)
+spot_range = 35.0
+spot_angle = 24.0
+light_energy = 7.0
+light_size = 0.02
+light_color = Color(1.0, 0.96, 0.88, 1.0)
+shadow_enabled = true
+visible = false
+
+[node name="Rig" type="Node3D" parent="Player/Neck/Cam"]
+position = Vector3(0.17, -0.235, -0.06)
+
+[node name="Ствольная коробка" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.052, 0.072, 0.33)
+position = Vector3(0.0, 0.0, -0.13)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Крышка" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.046, 0.02, 0.3)
+position = Vector3(0.0, 0.041, -0.12)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Планка" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.024, 0.01, 0.16)
+position = Vector3(0.0, 0.056, -0.17)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Целик" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.03, 0.022, 0.03)
+position = Vector3(0.0, 0.055, -0.29)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Цевьё низ" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.06, 0.055, 0.2)
+position = Vector3(0.0, -0.004, -0.39)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/planks.png"
+uv1_triplanar = true
+uv1_scale = Vector3(4.0, 4.0, 4.0)
+albedo_color = Color(0.75, 0.45, 0.3, 1.0)
+roughness = 0.55
+cast_shadow = false
+
+[node name="Цевьё верх" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.044, 0.032, 0.19)
+position = Vector3(0.0, 0.043, -0.385)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_texture = "res://tex/planks.png"
+uv1_triplanar = true
+uv1_scale = Vector3(4.0, 4.0, 4.0)
+albedo_color = Color(0.75, 0.45, 0.3, 1.0)
+roughness = 0.55
+cast_shadow = false
+
+[node name="Ствол" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 4
+top_radius = 0.011
+bottom_radius = 0.011
+height = 0.33
+radial_segments = 16
+position = Vector3(0.0, 0.012, -0.62)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Газовый блок" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.028, 0.03, 0.035)
+position = Vector3(0.0, 0.03, -0.715)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Мушка" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.01, 0.045, 0.01)
+position = Vector3(0.0, 0.055, -0.722)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="ДТК" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 4
+top_radius = 0.017
+bottom_radius = 0.017
+height = 0.08
+radial_segments = 16
+position = Vector3(0.0, 0.012, -0.805)
+rotation = Vector3(1.5708, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Магазин 1" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.028, 0.09, 0.07)
+position = Vector3(0.0, -0.075, -0.205)
+rotation = Vector3(0.12, 0.0, 0.0)
+albedo_color = Color(0.06, 0.055, 0.05, 1.0)
+metallic = 0.0
+roughness = 0.7
+cast_shadow = false
+
+[node name="Магазин 2" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.028, 0.09, 0.068)
+position = Vector3(0.0, -0.155, -0.19)
+rotation = Vector3(0.32, 0.0, 0.0)
+albedo_color = Color(0.06, 0.055, 0.05, 1.0)
+metallic = 0.0
+roughness = 0.7
+cast_shadow = false
+
+[node name="Магазин 3" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.028, 0.085, 0.066)
+position = Vector3(0.0, -0.228, -0.155)
+rotation = Vector3(0.52, 0.0, 0.0)
+albedo_color = Color(0.06, 0.055, 0.05, 1.0)
+metallic = 0.0
+roughness = 0.7
+cast_shadow = false
+
+[node name="Рукоять" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.034, 0.11, 0.045)
+position = Vector3(0.0, -0.075, -0.025)
+rotation = Vector3(-0.35, 0.0, 0.0)
+albedo_color = Color(0.06, 0.055, 0.05, 1.0)
+metallic = 0.0
+roughness = 0.7
+cast_shadow = false
+
+[node name="Скоба" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.012, 0.01, 0.07)
+position = Vector3(0.0, -0.045, -0.07)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Приклад" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.04, 0.07, 0.24)
+position = Vector3(0.0, -0.015, 0.14)
+rotation = Vector3(0.1, 0.0, 0.0)
+albedo_color = Color(0.06, 0.055, 0.05, 1.0)
+metallic = 0.0
+roughness = 0.7
+cast_shadow = false
+
+[node name="Коллиматор база" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.034, 0.012, 0.06)
+position = Vector3(0.0, 0.068, -0.19)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Коллиматор бок" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.004, 0.036, 0.055)
+position = Vector3(-0.0185, 0.092, -0.19)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Коллиматор бок1" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.004, 0.036, 0.055)
+position = Vector3(0.0185, 0.092, -0.19)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Коллиматор верх" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.041, 0.004, 0.055)
+position = Vector3(0.0, 0.112, -0.19)
+rotation = Vector3(0.0, 0.0, 0.0)
+albedo_color = Color(0.045, 0.045, 0.05, 1.0)
+metallic = 0.75
+roughness = 0.42
+cast_shadow = false
+
+[node name="Точка" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 2
+radius = 0.0012
+height = 0.0024
+position = Vector3(0.0, 0.092, -0.215)
+albedo_color = Color(1.0, 0.1, 0.05, 1.0)
+emission = Color(1.0, 0.1, 0.05, 1.0)
+emission_energy = 12.0
+shading_mode = 0
+cast_shadow = false
+radial_segments = 16
+rings = 8
+
+[node name="Правое предплечье" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 3
+radius = 0.043
+height = 0.36132
+position = Vector3(0.055, -0.15, 0.095)
+rotation = Vector3(2.10424, 0.48251, 0.0)
+albedo_texture = "res://tex/canvas.png"
+uv1_triplanar = true
+uv1_scale = Vector3(3.0, 3.0, 3.0)
+roughness = 0.9
+cast_shadow = false
+radial_segments = 16
+rings = 8
+
+[node name="Правая кисть" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.06, 0.09, 0.1)
+position = Vector3(0.004, -0.07, -0.03)
+rotation = Vector3(-0.3, 0.0, 0.0)
+albedo_color = Color(0.08, 0.08, 0.07, 1.0)
+roughness = 0.8
+cast_shadow = false
+
+[node name="Левое предплечье" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 3
+radius = 0.045
+height = 0.51497
+position = Vector3(-0.105, -0.13, -0.255)
+rotation = Vector3(2.11494, -0.54985, 0.0)
+albedo_texture = "res://tex/canvas.png"
+uv1_triplanar = true
+uv1_scale = Vector3(3.0, 3.0, 3.0)
+roughness = 0.9
+cast_shadow = false
+radial_segments = 16
+rings = 8
+
+[node name="Левая кисть" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 1
+size = Vector3(0.07, 0.07, 0.11)
+position = Vector3(-0.012, -0.015, -0.41)
+rotation = Vector3(0.0, 0.0, 0.3)
+albedo_color = Color(0.08, 0.08, 0.07, 1.0)
+roughness = 0.8
+cast_shadow = false
+
+[node name="Muzzle" type="Marker3D" parent="Player/Neck/Cam/Rig"]
+position = Vector3(0.0, 0.012, -0.85)
+
+[node name="FlashLight" type="OmniLight3D" parent="Player/Neck/Cam/Rig"]
+position = Vector3(0.0, 0.03, -0.9)
+light_color = Color(1.0, 0.7, 0.35, 1.0)
+light_energy = 0.0
+omni_range = 7.0
+shadow_enabled = false
+
+[node name="FlashMesh" type="MeshInstance3D" parent="Player/Neck/Cam/Rig"]
+mesh = 2
+radius = 0.05
+height = 0.1
+position = Vector3(0.0, 0.012, -0.9)
+scale = Vector3(1.0, 1.0, 2.2)
+albedo_color = Color(1.0, 0.65, 0.25, 1.0)
+emission = Color(1.0, 0.6, 0.2, 1.0)
+emission_energy = 30.0
+shading_mode = 0
+cast_shadow = false
+visible = false
+radial_segments = 16
+rings = 8
+
+[node name="HUD" type="Control" parent="."]
+anchor = 9
+script = "res://scripts/hud.lua"
+groups = ["hud"]
+
+[node name="Hurt" type="ColorRect" parent="HUD"]
+anchor = 9
+color = Color(0.45, 0.0, 0.0, 0.0)
+
+[node name="RecDot" type="Panel" parent="HUD"]
+anchor = 2
+position = Vector2(-468.0, 26.0)
+size = Vector2(16.0, 16.0)
+color = Color(0.9, 0.08, 0.05, 1.0)
+corner_radius = 8
+border_width = 0
+
+[node name="RecLabel" type="Label" parent="HUD"]
+anchor = 2
+position = Vector2(-410.0, 19.0)
+size = Vector2(60.0, 30.0)
+text = "REC"
+font_size = 22
+horizontal_alignment = 0
+font_color = Color(1.0, 1.0, 1.0, 0.95)
+outline = true
+
+[node name="RecTime" type="Label" parent="HUD"]
+anchor = 2
+position = Vector2(-24.0, 50.0)
+size = Vector2(620.0, 30.0)
+text = ""
+font_size = 19
+horizontal_alignment = 2
+font_color = Color(1.0, 1.0, 1.0, 0.9)
+outline = true
+
+[node name="Objective" type="Label" parent="HUD"]
+anchor = 0
+position = Vector2(28.0, 26.0)
+size = Vector2(760.0, 60.0)
+text = ""
+font_size = 19
+horizontal_alignment = 0
+font_color = Color(1.0, 1.0, 1.0, 0.8)
+outline = true
+autowrap = true
+
+[node name="Subs" type="Label" parent="HUD"]
+anchor = 7
+position = Vector2(0.0, -70.0)
+size = Vector2(1300.0, 80.0)
+text = ""
+font_size = 25
+horizontal_alignment = 1
+font_color = Color(1.0, 1.0, 1.0, 1.0)
+outline = true
+autowrap = true
+
+[node name="Hint" type="Label" parent="HUD"]
+anchor = 7
+position = Vector2(0.0, -170.0)
+size = Vector2(900.0, 40.0)
+text = ""
+font_size = 21
+horizontal_alignment = 1
+font_color = Color(1.0, 0.92, 0.6, 1.0)
+outline = true
+
+[node name="Ammo" type="Label" parent="HUD"]
+anchor = 8
+position = Vector2(-30.0, -26.0)
+size = Vector2(400.0, 36.0)
+text = ""
+font_size = 22
+horizontal_alignment = 2
+font_color = Color(1.0, 1.0, 1.0, 0.9)
+outline = true
+
+[node name="Dot" type="ColorRect" parent="HUD"]
+anchor = 4
+position = Vector2(0.0, 0.0)
+size = Vector2(3.0, 3.0)
+color = Color(1.0, 1.0, 1.0, 0.55)
+
+[node name="Fade" type="ColorRect" parent="HUD"]
+anchor = 9
+color = Color(0.0, 0.0, 0.0, 1.0)
+
+[node name="Title" type="Label" parent="HUD"]
+anchor = 4
+position = Vector2(0.0, -30.0)
+size = Vector2(1400.0, 70.0)
+text = ""
+font_size = 46
+horizontal_alignment = 1
+font_color = Color(1.0, 1.0, 1.0, 1.0)
+outline = true
+
+[node name="TitleSub" type="Label" parent="HUD"]
+anchor = 4
+position = Vector2(0.0, 40.0)
+size = Vector2(1400.0, 40.0)
+text = ""
+font_size = 23
+horizontal_alignment = 1
+font_color = Color(0.85, 0.85, 0.85, 1.0)
+outline = true
+
+[node name="Dead" type="Control" parent="HUD"]
+anchor = 9
+
+[node name="Text" type="Label" parent="HUD/Dead"]
+anchor = 4
+position = Vector2(0.0, 0.0)
+size = Vector2(1200.0, 80.0)
+text = "СИГНАЛ ПОТЕРЯН"
+font_size = 52
+horizontal_alignment = 1
+font_color = Color(0.9, 0.9, 0.9, 1.0)
+outline = true
+
+[node name="Sub" type="Label" parent="HUD/Dead"]
+anchor = 4
+position = Vector2(0.0, 60.0)
+size = Vector2(1200.0, 40.0)
+text = "запись прервана · возврат к контрольной точке"
+font_size = 22
+horizontal_alignment = 1
+font_color = Color(0.7, 0.7, 0.7, 1.0)
+outline = true
+
+[node name="Pause" type="Panel" parent="HUD"]
+anchor = 4
+position = Vector2(0.0, 0.0)
+size = Vector2(560.0, 500.0)
+color = Color(0.05, 0.06, 0.07, 0.92)
+border_color = Color(0.8, 0.2, 0.15, 0.8)
+border_width = 2
+corner_radius = 4
+
+[node name="Head" type="Label" parent="HUD/Pause"]
+anchor = 1
+position = Vector2(0.0, 24.0)
+size = Vector2(500.0, 50.0)
+text = "ЗАПИСЬ ПРИОСТАНОВЛЕНА"
+font_size = 30
+horizontal_alignment = 1
+font_color = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="Resume" type="Button" parent="HUD/Pause"]
+anchor = 1
+position = Vector2(0.0, 90.0)
+size = Vector2(400.0, 46.0)
+text = "Продолжить"
+font_size = 21
+color_normal = Color(0.12, 0.13, 0.15, 1.0)
+color_hover = Color(0.55, 0.12, 0.08, 1.0)
+color_pressed = Color(0.35, 0.08, 0.05, 1.0)
+border_color = Color(0.5, 0.5, 0.5, 0.6)
+border_width = 1
+corner_radius = 3
+font_color = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="Checkpoint" type="Button" parent="HUD/Pause"]
+anchor = 1
+position = Vector2(0.0, 145.0)
+size = Vector2(400.0, 46.0)
+text = "С контрольной точки"
+font_size = 21
+color_normal = Color(0.12, 0.13, 0.15, 1.0)
+color_hover = Color(0.55, 0.12, 0.08, 1.0)
+color_pressed = Color(0.35, 0.08, 0.05, 1.0)
+border_color = Color(0.5, 0.5, 0.5, 0.6)
+border_width = 1
+corner_radius = 3
+font_color = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="Restart" type="Button" parent="HUD/Pause"]
+anchor = 1
+position = Vector2(0.0, 200.0)
+size = Vector2(400.0, 46.0)
+text = "Начать главу заново"
+font_size = 21
+color_normal = Color(0.12, 0.13, 0.15, 1.0)
+color_hover = Color(0.55, 0.12, 0.08, 1.0)
+color_pressed = Color(0.35, 0.08, 0.05, 1.0)
+border_color = Color(0.5, 0.5, 0.5, 0.6)
+border_width = 1
+corner_radius = 3
+font_color = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="Menu" type="Button" parent="HUD/Pause"]
+anchor = 1
+position = Vector2(0.0, 255.0)
+size = Vector2(400.0, 46.0)
+text = "Выйти в меню"
+font_size = 21
+color_normal = Color(0.12, 0.13, 0.15, 1.0)
+color_hover = Color(0.55, 0.12, 0.08, 1.0)
+color_pressed = Color(0.35, 0.08, 0.05, 1.0)
+border_color = Color(0.5, 0.5, 0.5, 0.6)
+border_width = 1
+corner_radius = 3
+font_color = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="SensLabel" type="Label" parent="HUD/Pause"]
+anchor = 1
+position = Vector2(0.0, 320.0)
+size = Vector2(400.0, 30.0)
+text = "Чувствительность мыши"
+font_size = 18
+horizontal_alignment = 1
+font_color = Color(0.9, 0.9, 0.9, 1.0)
+
+[node name="Sens" type="Slider" parent="HUD/Pause"]
+anchor = 1
+position = Vector2(0.0, 355.0)
+size = Vector2(400.0, 26.0)
+min_value = 0.2
+max_value = 3.0
+step = 0.05
+value = 1.0
+fill_color = Color(0.8, 0.2, 0.15, 1.0)
+
+[node name="Cross" type="CheckBox" parent="HUD/Pause"]
+anchor = 1
+position = Vector2(0.0, 400.0)
+size = Vector2(400.0, 30.0)
+text = "Точка в центре экрана"
+font_size = 18
+button_pressed = true
+
+[node name="Keys" type="Label" parent="HUD/Pause"]
+anchor = 7
+position = Vector2(0.0, -14.0)
+size = Vector2(540.0, 40.0)
+text = "WASD · Shift бег · C присед · Q/E наклон · ПКМ прицел · R перезарядка · B режим огня · H бинт · F действие · T фонарь"
+font_size = 13
+horizontal_alignment = 1
+font_color = Color(0.7, 0.7, 0.7, 1.0)
+autowrap = true
