@@ -70,6 +70,14 @@ struct State {
   float dragSpeed = 1;                     // множитель скорости перетаскивания чисел (Shift — ×10, Alt — ×0,1)
   bool allProps = true;                    // показывать все свойства сразу (без «Ещё N свойств»)
   float nudgeT = .1f;                      // шаг стрелок/PgUp/PgDn при выключенной привязке, м
+  bool trimZeros = false;                  // не показывать нули в конце (1,5 вместо 1,5000)
+  bool wheelStep = true;                   // Ctrl + колесо над числом — шаг ± (Shift ×10, Alt ×0,1)
+  bool stepButtons = false;                // кнопки − и + у чисел
+  bool overMax = true;                     // формулой можно задать больше рекомендуемого максимума (не у углов и долей)
+  bool colorNumbers = true;                // цвет — сразу числами R G B A (0–1), а не только образцом
+  bool showWorld = true;                   // строки «в мире» у 3D-объектов внутри родителя
+  bool lockScale = false;                  // масштаб и размер меняются пропорционально по всем осям
+  float labelFrac = .42f;                  // ширина столбца подписей в инспекторе (доля ширины)
   // оболочка: панели и инструменты
   // по умолчанию открыто только нужное каждый день; остальное — «Вид → Панели» или кнопка «Панели» слева
   bool pAssets = false, pProfiler = false, pConsole = false, pRender = false, pSearch = false, pTodo = false, pStats = false, pCheck = false, pParts = true;
@@ -170,4 +178,20 @@ Node* ensureRoot3D();                                      // корень 3D-с
 Node* quickCreate(const std::string& id, const vec3* at = nullptr, bool surface = true);   // at — точка в мире (иначе перед камерой)
 void starterScene(int kind);                               // 0 3D-мир, 1 открытый мир, 2 пустой 3D, 3 интерфейс, 4 витрина графики, 5 витрина природы
 bool quickCreateMenu(const vec3* at);                      // пункты меню «Создать» (внутри BeginMenu/BeginPopup)
+// точные поля чисел (numfield.cpp): перетаскивание (Shift ×10, Alt ×0,1), Ctrl+щелчок или двойной щелчок — ввод формулы
+// с единицами («25 см», «1/3», «+=0,5», «45°»), Ctrl+колесо — шаг; значение хранится полностью
+struct NumOpt {
+  double mn = -1e300, mx = 1e300;          // диапазон перетаскивания (рекомендуемый)
+  double hardMn = -1e300, hardMx = 1e300;  // что можно задать формулой
+  double step = 0;                         // шаг колеса и кнопок (0 — скорость перетаскивания)
+  int decimals = 4; std::string prefix, suffix;   // показ (prefix — отступ под подпись оси)
+  bool angle = false;                      // поле в градусах (единицы rad/turn переводятся)
+  bool fill = false;                       // полоса заполнения (доли 0–1)
+  bool buttons = false;                    // кнопки − и +
+};
+bool numDouble(const char* id, double& v, float speed, const NumOpt& o, float width);
+bool numInt(const char* id, int64_t& v, float speed, int64_t mn, int64_t mx, float width, const char* suffix = "");
+bool numEditing();                                         // открыт ввод формулы (Esc закрывает его, а не окно)
+void numHelpTooltip();                                     // подсказка по формулам и единицам
+std::string numFormat(double v, int decimals, const std::string& suffix, bool active);   // «%.4f м» (без нулей в конце, если так настроено)
 }

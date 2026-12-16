@@ -516,7 +516,7 @@ static void settingsWindow() {
           ui::tooltip("Ультра (RT) — всё лучами (тени, отражения, непрямой свет и AO) на видеокартах с аппаратными лучами (GeForce RTX, Radeon RX 6000 и новее);\nбез них — как «Ультра».\n"
                       "Кино — «Ультра (RT)», и AO, непрямой свет и отражения считаются в полном разрешении (вчетверо больше лучей), геометрия детальнее: для мощных видеокарт и роликов"); }
         ui::tooltip("Высокое и ультра — с виртуальными тенями солнца и объёмным непрямым светом (если включены в сцене); среднее и низкое — быстрее, для слабых видеокарт.\nКластерная геометрия (скалы, крупные модели): ошибка упрощения на экране — до 1 пикселя на высоком и ультра, 2 на среднем, 3 на низком");
-        row("Масштаб рендера 3D"); { int pct = (int)std::lround(c.renderScale * 100); if (ImGui::SliderInt("##rs", &pct, 50, 200, "%d%%")) { c.renderScale = pct / 100.f; ch = true; } }
+        row("Масштаб рендера 3D"); { float pct = c.renderScale * 100; if (ImGui::SliderFloat("##rs", &pct, 50, 200, "%.1f%%", ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp)) { c.renderScale = pct / 100.f; ch = true; } }
         ui::tooltip("Меньше 100% — игра считает 3D в меньшем разрешении, а временной апскейл (TAAU) собирает полное из нескольких кадров:\n"
                     "67% — режим «Качество» (как у DLSS/FSR): почти без потери чёткости и примерно вдвое меньше пикселей; 58% — «Баланс»; 50% — «Производительность».\n"
                     "Больше 100% — суперсэмплинг: картинка считается крупнее и уменьшается до экрана — чище тонкие детали и края, видеокарта загружена сильнее.\n"
@@ -526,10 +526,10 @@ static void settingsWindow() {
         if (c.dynamicRes) {
           row("Целевая частота кадров"); { const int fv[] = {30, 60, 90, 120, 144}; const char* fn[] = {"30", "60", "90", "120", "144"}; int cur = 1; for (int i = 0; i < 5; i++) if (c.targetFps == fv[i]) cur = i;
             if (ImGui::Combo("##tf", &cur, fn, 5)) { c.targetFps = fv[cur]; ch = true; } }
-          row("Наименьший масштаб"); { int pct = (int)std::lround(c.minScale * 100); if (ImGui::SliderInt("##mins", &pct, 25, 100, "%d%%")) { c.minScale = pct / 100.f; ch = true; } }
+          row("Наименьший масштаб"); { float pct = c.minScale * 100; if (ImGui::SliderFloat("##mins", &pct, 25, 100, "%.1f%%", ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp)) { c.minScale = pct / 100.f; ch = true; } }
           ui::tooltip("Ниже этого масштаба динамическое разрешение не опускается. Наибольший — «Масштаб рендера 3D» выше");
         }
-        row("Цвет фона (без WorldEnvironment)"); ch |= ImGui::ColorEdit4("##cc", &c.clearColor.x, ImGuiColorEditFlags_NoAlpha);
+        row("Цвет фона (без WorldEnvironment)"); ch |= ImGui::ColorEdit4("##cc", &c.clearColor.x, ImGuiColorEditFlags_NoAlpha | ImGuiColorEditFlags_Float);
         ImGui::EndTable();
       }
       ImGui::EndTabItem();
@@ -880,16 +880,19 @@ static void quickOpen() {
   std::string o; if (quickPick("quick_open", ".tscn,.lua", o)) { if (fs::ext(o) == ".lua") openScript(o); else openScene(o); }
 }
 // ---------------- настройки редактора (общие для всех проектов: editor_settings.cfg в папке настроек) ----------------
-static int s_prefQ = -2, s_prefPolys = -1; static float s_prefScale = -1, s_prefFly = -1; static double s_prefCheck = 0;
+static int s_prefQ = -2, s_prefPolys = -1, s_prefLock = -1; static float s_prefScale = -1, s_prefFly = -1; static double s_prefCheck = 0;
 static void saveEditorPrefs() {
   std::string o = "ui_scale = " + Var::Float(S.uiScale).text() + "\nvsync = " + (S.vsync ? "true" : "false") + "\nbackground_economy = " + (S.bgEconomy ? "true" : "false") +
                   "\nview_quality = " + std::to_string(S.viewQuality) + "\nview_scale = " + Var::Float(S.viewScale).text() + "\nview_scale_v = 2" + "\nfly_speed = " + Var::Float(S.flySpeed).text() +
                   "\npoly_counter = " + (S.showPolys ? "true" : "false") +
                   "\nnum_decimals = " + std::to_string(S.numDecimals) + "\nangle_decimals = " + std::to_string(S.angDecimals) + "\ndrag_speed = " + Var::Float(S.dragSpeed).text() +
                   "\nall_props = " + (S.allProps ? "true" : "false") + "\nnudge_step = " + Var::Float(S.nudgeT).text() +
-                  "\nsnap_move = " + Var::Float(S.snapT).text() + "\nsnap_rotate = " + Var::Float(S.snapR).text() + "\nsnap_scale = " + Var::Float(S.snapS).text() + "\n";
+                  "\nsnap_move = " + Var::Float(S.snapT).text() + "\nsnap_rotate = " + Var::Float(S.snapR).text() + "\nsnap_scale = " + Var::Float(S.snapS).text() +
+                  "\ntrim_zeros = " + (S.trimZeros ? "true" : "false") + "\nwheel_step = " + (S.wheelStep ? "true" : "false") + "\nstep_buttons = " + (S.stepButtons ? "true" : "false") +
+                  "\nover_max = " + (S.overMax ? "true" : "false") + "\ncolor_numbers = " + (S.colorNumbers ? "true" : "false") + "\nshow_world = " + (S.showWorld ? "true" : "false") +
+                  "\nlock_scale = " + (S.lockScale ? "true" : "false") + "\nlabel_width = " + Var::Float(S.labelFrac).text() + "\n";
   fs::mkdirs(fs::configDir()); fs::writeText(fs::join(fs::configDir(), "editor_settings.cfg"), o);
-  s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed; s_prefPolys = S.showPolys;
+  s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed; s_prefPolys = S.showPolys; s_prefLock = S.lockScale;
 }
 static void loadEditorPrefs() {
   static bool done = false; if (done) return; done = true;
@@ -907,34 +910,63 @@ static void loadEditorPrefs() {
   S.viewScale = S.viewScale <= 0 ? 0.f : clampf(S.viewScale, .5f, 2.f);
   if (kv.count("fly_speed")) S.flySpeed = clampf(num("fly_speed", 4), .2f, 200);
   if (kv.count("poly_counter")) S.showPolys = kv["poly_counter"] == "true";   // нет ключа (настройки до 0.8.1) — счётчик включён
-  if (kv.count("num_decimals")) S.numDecimals = clampi((int)num("num_decimals", 4), 0, 7);
-  if (kv.count("angle_decimals")) S.angDecimals = clampi((int)num("angle_decimals", 2), 0, 7);
+  if (kv.count("num_decimals")) S.numDecimals = clampi((int)num("num_decimals", 4), 0, 9);
+  if (kv.count("angle_decimals")) S.angDecimals = clampi((int)num("angle_decimals", 2), 0, 9);
+  auto flag = [&](const char* k, bool& v) { if (kv.count(k)) v = kv[k] == "true"; };
+  flag("trim_zeros", S.trimZeros); flag("wheel_step", S.wheelStep); flag("step_buttons", S.stepButtons); flag("over_max", S.overMax);
+  flag("color_numbers", S.colorNumbers); flag("show_world", S.showWorld); flag("lock_scale", S.lockScale);
+  if (kv.count("label_width")) S.labelFrac = clampf(num("label_width", .42f), .15f, .75f);
   if (kv.count("drag_speed")) S.dragSpeed = clampf(num("drag_speed", 1), .01f, 10);
   if (kv.count("all_props")) S.allProps = kv["all_props"] == "true";
   if (kv.count("nudge_step")) S.nudgeT = clampf(num("nudge_step", .1f), .0001f, 100);
   if (kv.count("snap_move")) S.snapT = clampf(num("snap_move", 1), .0001f, 1000);
   if (kv.count("snap_rotate")) S.snapR = clampf(num("snap_rotate", 15), .01f, 180);
   if (kv.count("snap_scale")) S.snapS = clampf(num("snap_scale", .1f), .0001f, 100);
-  s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed; s_prefPolys = S.showPolys;
+  s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed; s_prefPolys = S.showPolys; s_prefLock = S.lockScale;
 }
 static void editorSettings() {
   // качество и масштаб вьюпорта, скорость полёта, счётчик полигонов меняются в других местах — запоминаются через секунду после смены
-  if (app::time() > s_prefCheck + 1) { s_prefCheck = app::time(); if (s_prefQ != -2 && (S.viewQuality != s_prefQ || S.viewScale != s_prefScale || S.flySpeed != s_prefFly || (int)S.showPolys != s_prefPolys) && !app::anyDown()) saveEditorPrefs(); }
+  if (app::time() > s_prefCheck + 1) { s_prefCheck = app::time(); if (s_prefQ != -2 && (S.viewQuality != s_prefQ || S.viewScale != s_prefScale || S.flySpeed != s_prefFly || (int)S.showPolys != s_prefPolys || (int)S.lockScale != s_prefLock) && !app::anyDown()) saveEditorPrefs(); }
   if (!S.winEditorSettings) return;
-  ImGui::SetNextWindowSize({480 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
+  ImGui::SetNextWindowSize({560 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
   if (ImGui::Begin("Настройки редактора###edset", &S.winEditorSettings, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoResize)) {
     float sc = S.uiScale; ImGui::SetNextItemWidth(200 * ui::scale());
     if (ImGui::SliderFloat("Масштаб интерфейса", &sc, .75f, 2.5f, "%.2f")) S.uiScale = sc;
     if (ImGui::IsItemDeactivatedAfterEdit()) saveEditorPrefs();
     ImGui::TextDisabled("Применится после перезапуска редактора.");
-    ImGui::SliderFloat("Скорость полёта камеры", &S.flySpeed, .5f, 50, "%.1f м/с");
+    ImGui::SliderFloat("Скорость полёта камеры", &S.flySpeed, .2f, 200, "%.2f м/с", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_NoRoundToFormat);
     ImGui::SeparatorText("Точность");
     { bool ch = false; float w = 200 * ui::scale();
-      ImGui::SetNextItemWidth(w); ch |= ImGui::SliderInt("Знаков в числах", &S.numDecimals, 0, 7);
-      ui::tooltip("Сколько знаков после запятой показывают поля инспектора (метры, массы, силы…).\nЗначение хранится полностью — показ его не округляет");
-      ImGui::SetNextItemWidth(w); ch |= ImGui::SliderInt("Знаков в углах", &S.angDecimals, 0, 7);
+      ImGui::TextDisabled("Набор:"); ImGui::SameLine();
+      if (ImGui::SmallButton("Обычная")) { S.numDecimals = 2; S.angDecimals = 1; S.dragSpeed = 1; S.trimZeros = true; ch = true; } ImGui::SameLine();
+      ui::tooltip("2 знака в числах, 1 в углах, без лишних нулей");
+      if (ImGui::SmallButton("Точная")) { S.numDecimals = 4; S.angDecimals = 2; S.dragSpeed = 1; S.trimZeros = false; ch = true; } ImGui::SameLine();
+      ui::tooltip("4 знака в числах, 2 в углах (по умолчанию)");
+      if (ImGui::SmallButton("Максимальная")) { S.numDecimals = 7; S.angDecimals = 5; S.dragSpeed = .25f; S.trimZeros = true; ch = true; }
+      ui::tooltip("7 знаков в числах (точность float), 5 в углах, медленное перетаскивание, без лишних нулей");
+      ImGui::SetNextItemWidth(w); ch |= ImGui::SliderInt("Знаков в числах", &S.numDecimals, 0, 9);
+      ui::tooltip("Сколько знаков после запятой показывают поля инспектора (метры, массы, силы…).\nЗначение хранится полностью — показ его не округляет, а в сцену записывается без потерь");
+      ImGui::SetNextItemWidth(w); ch |= ImGui::SliderInt("Знаков в углах", &S.angDecimals, 0, 9);
+      ch |= ImGui::Checkbox("Не показывать нули в конце", &S.trimZeros);
+      ui::tooltip("1,5 вместо 1,5000. Во время перетаскивания видны все знаки, чтобы цифры не прыгали");
       ImGui::SetNextItemWidth(w); ch |= ImGui::SliderFloat("Скорость перетаскивания чисел", &S.dragSpeed, .01f, 10, "×%.2f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_NoRoundToFormat);
-      ui::tooltip("Насколько меняется число при перетаскивании мышью.\nВо время перетаскивания: Shift — в 10 раз быстрее, Alt — в 10 раз медленнее.\nCtrl+щелчок по полю — ввести число с клавиатуры");
+      ui::tooltip("Насколько меняется число при перетаскивании мышью.\nВо время перетаскивания: Shift — в 10 раз быстрее, Alt — в 10 раз медленнее.\nCtrl+щелчок или двойной щелчок по полю — ввести число или формулу");
+      ImGui::SameLine(); ImGui::TextDisabled("(?)"); if (ImGui::IsItemHovered() && ImGui::BeginTooltip()) { numHelpTooltip(); ImGui::EndTooltip(); }
+      ch |= ImGui::Checkbox("Ctrl + колесо мыши меняет число на шаг", &S.wheelStep);
+      ui::tooltip("Наведите на поле и крутите колесо с Ctrl: шаг свойства (Shift — ×10, Alt — ×0,1; углы — по 1°).\nБез Ctrl колесо, как обычно, прокручивает инспектор");
+      ch |= ImGui::Checkbox("Кнопки − и + у чисел", &S.stepButtons);
+      ui::tooltip("Рядом с каждым числом — кнопки шага (держите — повторяются; Shift — ×10, Alt — ×0,1)");
+      ch |= ImGui::Checkbox("Можно вводить больше рекомендуемого максимума", &S.overMax);
+      ui::tooltip("Перетаскивание остаётся в рекомендуемом диапазоне, а формулой (Ctrl+щелчок) можно задать больше:\nэнергию света 200, дальность 50 000 м и т. п.\n"
+                  "Не касается углов, долей 0–1 и целых чисел. Нижняя граница (например, «не меньше 0») соблюдается всегда");
+      ch |= ImGui::Checkbox("Цвета — сразу числами (R G B A)", &S.colorNumbers);
+      ui::tooltip("Рядом с образцом цвета — четыре числа в долях 0–1 (Ctrl+щелчок — ввести точно).\nЩелчок по образцу — палитра с HSV, HEX и цветовой температурой в кельвинах");
+      ch |= ImGui::Checkbox("Показывать положение, поворот и масштаб в мире", &S.showWorld);
+      ui::tooltip("У 3D-объекта внутри другого объекта — строки «в мире» в группе «Преобразование» (их тоже можно править)");
+      ch |= ImGui::Checkbox("Масштаб и размер — пропорционально (1:1)", &S.lockScale);
+      ui::tooltip("То же, что кнопка «1:1» у масштаба в инспекторе");
+      { int pct = (int)std::lround(S.labelFrac * 100); ImGui::SetNextItemWidth(w);
+        if (ImGui::SliderInt("Ширина подписей в инспекторе", &pct, 15, 75, "%d%%")) { S.labelFrac = pct / 100.f; ch = true; } }
       ch |= ImGui::Checkbox("Показывать все свойства сразу", &S.allProps);
       ui::tooltip("Выключено — в длинных группах видны первые свойства и изменённые, остальные — по «Ещё N свойств»");
       ImGui::SetNextItemWidth(w); ch |= ImGui::DragFloat("Шаг привязки: перемещение, м", &S.snapT, .005f, .0001f, 1000, "%.4f", ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp);

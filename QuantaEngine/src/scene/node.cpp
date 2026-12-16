@@ -1,6 +1,7 @@
 #include "../render/import.h"
 #include "node.h"
 #include "../core/util.h"
+#include "../core/numtext.h"
 #include <sstream>
 #include <cstring>
 #include <cstdio>
@@ -13,26 +14,26 @@
 bool Var::operator==(const Var& o) const {
   if (t != o.t) { if ((t == INT || t == FLOAT) && (o.t == INT || o.t == FLOAT)) return num() == o.num(); return false; }
   switch (t) {
-    case NIL: return true; case BOOL: return b == o.b; case INT: return i == o.i; case FLOAT: return f == o.f;
+    case NIL: return true; case BOOL: return b == o.b; case INT: return i == o.i; case FLOAT: return f == o.f || (float)f == (float)o.f;   // движок читает свойства как float: 0.785398 из файла == 0.785398f по умолчанию
     case VEC2: return v.x == o.v.x && v.y == o.v.y; case VEC3: return v.x == o.v.x && v.y == o.v.y && v.z == o.v.z;
     case COLOR: return v.x == o.v.x && v.y == o.v.y && v.z == o.v.z && v.w == o.v.w; case STRING: return s == o.s;
   }
   return false;
 }
-static std::string fnum(double x) {
-  char b[64]; snprintf(b, sizeof b, "%.7g", x); std::string s = b;
-  if (s.find_first_of(".einn") == std::string::npos) s += ".0";
-  return s;
-}
+// числа в сцене записываются без потерь: самой короткой записью, которая читается обратно в то же число
+// (раньше — 7 значащих цифр: у половины дробных float терялся последний двоичный знак при каждом сохранении)
+static std::string withPoint(std::string s) { if (s.find_first_of(".einn") == std::string::npos) s += ".0"; return s; }
+static std::string fnum(double x) { return withPoint(numtext::fmtDouble(x)); }
+static std::string fnumF(float x) { return withPoint(numtext::fmtFloat(x)); }
 static std::string quote(const std::string& s) {
   std::string r = "\""; for (char c : s) { if (c == '"') r += "\\\""; else if (c == '\\') r += "\\\\"; else if (c == '\n') r += "\\n"; else if (c == '\t') r += "\\t"; else r += c; } return r + "\"";
 }
 std::string Var::text() const {
   switch (t) {
     case NIL: return "null"; case BOOL: return b ? "true" : "false"; case INT: return std::to_string(i); case FLOAT: return fnum(f);
-    case VEC2: return "Vector2(" + fnum(v.x) + ", " + fnum(v.y) + ")";
-    case VEC3: return "Vector3(" + fnum(v.x) + ", " + fnum(v.y) + ", " + fnum(v.z) + ")";
-    case COLOR: return "Color(" + fnum(v.x) + ", " + fnum(v.y) + ", " + fnum(v.z) + ", " + fnum(v.w) + ")";
+    case VEC2: return "Vector2(" + fnumF(v.x) + ", " + fnumF(v.y) + ")";
+    case VEC3: return "Vector3(" + fnumF(v.x) + ", " + fnumF(v.y) + ", " + fnumF(v.z) + ")";
+    case COLOR: return "Color(" + fnumF(v.x) + ", " + fnumF(v.y) + ", " + fnumF(v.z) + ", " + fnumF(v.w) + ")";
     case STRING: return quote(s);
   }
   return "null";
@@ -673,7 +674,7 @@ void Node::set(const std::string& k, const Var& v) {
   Var x = v;   // приведение к типу свойства
   switch (d->type) {
     case PT::Bool: x = Var::Bool(v.truthy()); break;
-    case PT::Int: case PT::Enum: x = Var::Int((int64_t)std::llround(v.num())); if (d->type == PT::Int) x.i = (int64_t)clampf((float)x.i, d->mn, d->mx); break;
+    case PT::Int: case PT::Enum: x = Var::Int((int64_t)std::llround(v.num())); if (d->type == PT::Int) x.i = std::min(std::max(x.i, (int64_t)d->mn), (int64_t)d->mx); break;   // в целых: через float терялись числа больше 16 777 216
     case PT::Float: x = Var::Float(v.num()); break;
     case PT::Vec2: if (v.t != Var::VEC2) x = Var::Vec2(v.v.x, v.v.y); break;
     case PT::Vec3: if (v.t != Var::VEC3) { x = Var::Vec3(v.v3()); } break;

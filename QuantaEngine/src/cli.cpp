@@ -3,6 +3,9 @@
 #include "render/vzm.h"
 #include "render/nsub.h"
 #include "render/import.h"
+#include "core/numtext.h"
+#include "scene/node.h"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -35,8 +38,24 @@ bool safeName(const std::string& n) {
 int run(int argc, char** argv) {
   if (argc < 2) return -1;
   std::string cmd = argv[1];
-  if (cmd != "--vzm2glb" && cmd != "--vzm-list" && cmd != "--vzm-extract" && cmd != "--nsub-build" && cmd != "--nsub2glb" && cmd != "--nsub-check" && cmd != "--model2glb" && cmd != "--model-formats") return -1;
+  if (cmd != "--vzm2glb" && cmd != "--vzm-list" && cmd != "--vzm-extract" && cmd != "--nsub-build" && cmd != "--nsub2glb" && cmd != "--nsub-check" && cmd != "--model2glb" && cmd != "--model-formats" &&
+      cmd != "--precision-test") return -1;
   attachConsole();
+  if (cmd == "--precision-test") {   // формулы в полях, запись чисел в сцену без потерь, разбор векторов и цветов
+    std::string rep; int fails = numtext::selfTest(rep);
+    // значения свойств: текст сцены → значение → текст — без изменений, и число то же до последнего бита
+    uint32_t st = 2024; int bad = 0;
+    for (int k = 0; k < 20000; k++) {
+      auto rnd = [&]() { st = st * 1664525u + 1013904223u; return (float)((st >> 8) / 16777216.0 * 2000 - 1000) * (k % 3 == 0 ? 1e-3f : 1.f); };
+      Var v = Var::Vec3({rnd(), rnd(), rnd()}); Var b = Var::parse(v.text());
+      Var f = Var::Float((double)rnd() / 7); Var g = Var::parse(f.text());
+      if (!(b == v) || b.text() != v.text() || !(g == f) || g.text() != f.text() || (float)g.f != (float)f.f) {
+        if (bad < 3) printf("  %s -> %s | %s -> %s\n", v.text().c_str(), b.text().c_str(), f.text().c_str(), g.text().c_str()); bad++; }
+    }
+    char b[160]; snprintf(b, sizeof b, "Значения сцены: %d из 20000 векторов и чисел изменились после записи и чтения\n", bad); rep += b; if (bad) fails++;
+    fputs(rep.c_str(), stdout);
+    printf(fails ? "ПРОВАЛ: ошибок — %d\n" : "Всё точно: ошибок нет\n", fails); return fails ? 1 : 0;
+  }
   std::vector<std::string> pos; nsub::BuildOpt bo; int level = -1;
   for (int i = 2; i < argc; i++) {
     std::string a = argv[i]; auto val = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };

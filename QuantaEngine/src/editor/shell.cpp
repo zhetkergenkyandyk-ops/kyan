@@ -561,8 +561,8 @@ void renderPanel() {
     lbl("Включено"); ImGui::Checkbox("##penv", &S.previewEnv);
     const char* sky[] = {"Физическое небо", "Процедурное небо", "Цвет"}; lbl("Фон"); ImGui::Combo("##sky", &P.sky, sky, 3);
     const char* tm[] = {"Линейный", "Reinhard", "Filmic", "ACES", "AgX", "AgX сочный", "PBR Neutral"}; lbl("Тонмаппинг"); ImGui::Combo("##tm", &P.tonemap, tm, 7);
-    lbl("Экспозиция"); ImGui::SliderFloat("##ex", &P.exposure, .1f, 4, "%.2f");
-    lbl("Белая точка"); ImGui::SliderFloat("##wh", &P.white, 1, 16, "%.1f");
+    lbl("Экспозиция"); ImGui::SliderFloat("##ex", &P.exposure, .1f, 4, "%.3f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_NoRoundToFormat);
+    lbl("Белая точка"); ImGui::SliderFloat("##wh", &P.white, 1, 16, "%.2f", ImGuiSliderFlags_NoRoundToFormat);
     { const char* rm[] = {"Выключена", "Тени", "Всё"}; lbl("Трассировка лучей"); ImGui::Combo("##rt", &P.rt, rm, 3);
       ui::tooltip("Аппаратные лучи: тени — точные мягкие тени солнца и ламп; всё — ещё отражения и непрямой свет с AO (как Lumen в UE5)"); }
     ImGui::Checkbox("Автоэкспозиция", &P.autoExposure); ImGui::SameLine(170 * s); ImGui::Checkbox("Свечение (glow)", &P.glow);
@@ -570,7 +570,7 @@ void renderPanel() {
     ImGui::Checkbox("Туман", &P.fog); ImGui::SameLine(170 * s); ImGui::Checkbox("Лучи света", &P.volumetric); ui::tooltip("Объёмный туман: видимые лучи солнца и ламп, тени прорезают дымку");
     ImGui::Checkbox("Облака", &P.clouds); ui::tooltip("Объёмные облака на небе: плывут по ветру, отбрасывают тени");
     ImGui::SameLine(170 * s); ImGui::Checkbox("Непрямой свет", &P.ssil); ui::tooltip("Отсветы от освещённых поверхностей на соседние (SSGI)");
-    if (P.fog) { lbl("Плотность тумана"); ImGui::SliderFloat("##fd", &P.fogDensity, .0005f, .1f, "%.4f", ImGuiSliderFlags_Logarithmic); }
+    if (P.fog) { lbl("Плотность тумана"); ImGui::SliderFloat("##fd", &P.fogDensity, .0005f, .1f, "%.5f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_NoRoundToFormat); }
     if (ImGui::Button("Сбросить предпросмотр", {-1, 0})) { bool a = S.previewSun, b = S.previewEnv; P = world::Preview(); S.previewSun = a; S.previewEnv = b; }
     ImGui::EndDisabled();
   }
@@ -578,12 +578,12 @@ void renderPanel() {
     if (sun) ImGui::TextDisabled("Отключено: в сцене есть своё солнце.");
     ImGui::BeginDisabled(sun != nullptr);
     lbl("Включено"); ImGui::Checkbox("##psun", &S.previewSun);
-    lbl("Высота"); ImGui::SliderFloat("##alt", &P.sunAlt, -10, 90, "%.0f°");
-    lbl("Азимут"); ImGui::SliderFloat("##az", &P.sunAz, 0, 360, "%.0f°");
-    lbl("Энергия"); ImGui::SliderFloat("##en", &P.sunEnergy, 0, 8, "%.2f");
-    lbl("Цвет"); ImGui::ColorEdit3("##sc", &P.sunColor.x, ImGuiColorEditFlags_NoInputs);
+    lbl("Высота"); ImGui::SliderFloat("##alt", &P.sunAlt, -10, 90, "%.2f°", ImGuiSliderFlags_NoRoundToFormat);
+    lbl("Азимут"); ImGui::SliderFloat("##az", &P.sunAz, 0, 360, "%.2f°", ImGuiSliderFlags_NoRoundToFormat);
+    lbl("Энергия"); ImGui::SliderFloat("##en", &P.sunEnergy, 0, 8, "%.3f", ImGuiSliderFlags_NoRoundToFormat);
+    lbl("Цвет"); ImGui::ColorEdit3("##sc", &P.sunColor.x, ImGuiColorEditFlags_Float);
     lbl("Тени"); ImGui::Checkbox("##sh", &P.sunShadows);
-    lbl("Дальность теней"); ImGui::SliderFloat("##sd", &P.shadowDist, 10, 500, "%.0f м", ImGuiSliderFlags_Logarithmic);
+    lbl("Дальность теней"); ImGui::SliderFloat("##sd", &P.shadowDist, 10, 500, "%.1f м", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_NoRoundToFormat);
     ImGui::EndDisabled();
   }
   // ---- видеокарта ----

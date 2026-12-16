@@ -311,8 +311,8 @@ static void toolbar(SceneTab* t) {
     ImGui::MenuItem("Реалтайм", nullptr, &S.realtime); ui::tooltip("Включено — вьюпорт обновляется каждый кадр: частицы, вода и анимации идут сами.\nВыключено — кадр рисуется по движению мыши и клавишам (и 4 раза в секунду): меньше нагрузка на видеокарту и батарею.\nОкно в фоне замедляется, только если включено «Экономить ресурсы, когда окно не активно» (Настройки редактора)");
     if (ImGui::BeginMenu("Режим отображения")) { const char* m[] = {"Обычный", "Без освещения", "Нормали", "Только освещение", "Затенение (AO)", "Непрямой свет (GI)", "Виртуальные тени (уровни)", "Кластеры (цвета)"};
       for (int i = 0; i < 8; i++) if (ImGui::MenuItem(m[i], nullptr, S.debugMode == i)) S.debugMode = i; ImGui::EndMenu(); }
-    ImGui::Separator(); ImGui::SetNextItemWidth(140 * s); ImGui::SliderFloat("Поле зрения", &c.fov, 20, 120, "%.0f°");
-    ImGui::SetNextItemWidth(140 * s); ImGui::SliderFloat("Скорость полёта", &S.flySpeed, .2f, 100, "%.1f м/с", ImGuiSliderFlags_Logarithmic);
+    ImGui::Separator(); ImGui::SetNextItemWidth(140 * s); ImGui::SliderFloat("Поле зрения", &c.fov, 20, 120, "%.1f°", ImGuiSliderFlags_NoRoundToFormat);
+    ImGui::SetNextItemWidth(140 * s); ImGui::SliderFloat("Скорость полёта", &S.flySpeed, .2f, 200, "%.2f м/с", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_NoRoundToFormat);
     ImGui::EndPopup();
   }
   Node* sc = selected(); bool isCam = sc && sc->type == "Camera3D";
