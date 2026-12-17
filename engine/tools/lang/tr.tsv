@@ -1,0 +1,897 @@
+# tr UI strings: Russian key <TAB> translation (missing strings fall back to English)
+AgX сочный	AgX canlı
+GI воксели	GI vokseller
+GI конусы	GI konileri
+Lua-консоль	Lua konsolu
+T = {0} с	T = {0} sn
+Аа	Aa
+Автозагрузка	Otomatik yükleme
+Автозапуск	Otomatik başlat
+Азимут	Azimut
+Амортизатор	Amortisör
+Анимация	Animasyon
+Аптечка	İlk yardım çantası
+Арка	Kemer
+Ассеты	Varlıklar
+Аудио	Ses
+Базовый {0}D	Temel {0}D
+Балка	Kiriş
+Бассейн	Havuz
+Батут	Trambolin
+Бег	Koşu
+Бедро	Uyluk
+Бежит	Koşuyor
+Без SSAO	SSAO yok
+Без вращения	Dönmesiz
+Без описания	Açıklama yok
+Белая точка	Beyaz noktası
+Белый	Beyaz
+Берёза	Huş
+Бессмертный	Ölümsüz
+Библиотека	Kütüphane
+Ближняя	Yakın
+Бортик	Kenar
+Бочка	Varil
+Быстро:	Hızlı:
+В избранное	Favorilere ekle
+В конце	Sonunda
+В осях зоны	Bölge eksenlerinde
+В пределах	Sınırlı
+Вариант	Varyant
+Варианты	Varyantlar
+Вверх	Yukarı
+Ведущее	Çekiş tekeri
+Вертикальный	Dikey
+Ветер	Rüzgar
+Взрыв	Patlama
+Взрыв (сила)	Patlama (kuvvet)
+Взрывность	Patlayıcılık
+Вид	Görünüm
+Вид сбоку	Yandan görünüm
+Видеокарта	Ekran kartı
+Видеокарта:	Ekran kartı:
+Видимость	Görünürlük
+Видимый	Görünür
+Видна до	Görünür mesafe
+Виньетка	Vinyet
+Витрина	Vitrin
+Вкл	Açık
+Включена	Etkin
+Включено	Etkin
+Включены	Etkin
+Включён	Etkin
+Влево	Sola
+Внимание	Dikkat
+Вода	Su
+Вода (рябь	Su (dalgacık
+Водоём	Gölet
+Возможности	Özellikler
+Вперёд	İleri
+Вписать кадр	Seçimi sığdır
+Вправо	Sağa
+Вращение	Döndürme
+Вращение (E)	Döndür (E)
+Вращение, °	Döndürme, °
+Время	Zaman
+Время GPU	GPU süresi
+Время до сна	Uykuya kadar süre
+Время жизни	Ömür
+Время кадра	Kare süresi
+Все	Tümü
+Все команды…	Tüm komutlar…
+Все файлы	Tüm dosyalar
+Всегда	Her zaman
+Всего	Toplam
+Вставить	Yapıştır
+Всё	Her şey
+Всё (тени	Her şey (gölgeler
+Выбран	Seçili
+Выбрать	Seç
+Выбрать файл	Dosya seç
+Выбрать…	Seç…
+Выделено:	Seçili:
+Выделить всё	Tümünü seç
+Выйти	Çık
+Выключена	Kapalı
+Выключено	Kapalı
+Выполнить	Çalıştır
+Выравнивание	Hizalama
+Вырезать	Kes
+Выровнять	Hizala
+Высокое	Yüksek
+Высота	Yükseklik
+Высота букв	Harf yüksekliği
+Высота гор	Dağ yüksekliği
+Высота окна	Pencere yüksekliği
+Высота пола	Zemin yüksekliği
+Высота тона	Perde
+Выход	Çıkış
+Вьюпорт	Görüntü alanı
+Вязкость	Viskozite
+Газ	Gaz
+Геометрия	Geometri
+Главная	Ana
+Голень	Baldır
+Голова	Baş
+Горка	Kaydırak
+Горы	Dağlar
+Готово:	Tamam:
+Гравитация	Yerçekimi
+Громкость	Ses düzeyi
+Груз	Ağırlık
+Группа	Grup
+Группы	Gruplar
+Группы:	Gruplar:
+Густота	Yoğunluk
+Гц	Hz
+Далее	İleri
+Дальность	Menzil
+Дальняя	Uzak
+Данные	Veri
+Две стороны	Çift taraflı
+Дверь	Kapı
+Движение	Hareket
+Действие	Eylem
+Дерево	Ağaç
+Дерево / лес	Ağaç / orman
+Деревьев	Ağaçlar
+Детализация	Ayrıntı
+Диск	Disk
+Длина	Uzunluk
+Дно	Taban
+Добавить	Ekle
+Добавить оба	İkisini ekle
+Добавлено «	Eklendi «
+Дождь	Yağmur
+Дом	Ev
+Домино	Domino
+Доска	Tahta
+Дублировать	Çoğalt
+Дублировать…	Çoğalt…
+Дым	Duman
+ЕСТЬ ОШИБКИ	HATALAR VAR
+Ель	Ladin
+Ельник	Ladin ormanı
+Ехать сразу	Hemen hareket et
+Ещё	Daha fazla
+Жидкость	Sıvı
+Журнал	Günlük
+Жёсткость	Sertlik
+Заголовок	Başlık
+Задачи	Görevler
+Задержка	Gecikme
+Задние	Arka yüzler
+Зазор	Boşluk
+Закреплено	Kilitli
+Закрыть	Kapat
+Закрыть все	Tümünü kapat
+Заменить	Değiştir
+Заменить все	Tümünü değiştir
+Заменить на	Şununla değiştir
+Замкнутый	Kapalı
+Заморожено	Dondurulmuş
+Заполнение	Dolgu
+Запуск	Çalıştır
+Запуск сразу	Hemen başlat
+Запустить	Çalıştır
+Засыпание	Uyku
+Затенение	Gölgelendirme
+Затухание	Sönümleme
+Звено	Halka
+Звук	Ses
+Звук {0}D	{0}D ses
+Звук:	Ses:
+Звуки	Sesler
+Здоровье	Sağlık
+Земля	Zemin
+Зеркало	Ayna
+Зерно плёнки	Film greni
+Значение	Değer
+Золото	Altın
+Зона	Bölge
+Зона урона	Hasar bölgesi
+Зона-триггер	Tetik bölgesi
+ИГРА	OYUN
+Игра	Oyun
+Игра: время	Oyun: zaman
+Играть	Oyna
+Играть сразу	Hemen oynat
+Игрок	Oyuncu
+Идёт	Yürüyor
+Иерархии	Hiyerarşi
+Иерархию	Hiyerarşi
+Иерархия	Hiyerarşi
+Из центра	Merkezden
+Избранных:	Favoriler:
+Изгиб неба	Gökyüzü eğriliği
+Излучение	Işıma
+Изменено:	Değişti:
+Изменён	Değişti
+Импорт	İçe aktar
+Имя	Ad
+Имя группы	Grup adı
+Интерфейс	Arayüz
+Искры	Kıvılcımlar
+Испускание	Yayım
+Испускать	Yayıyor
+История	Geçmiş
+Источник	Kaynak
+К камере	Kameraya
+К строке…	Satıra git…
+Кабина	Kabin
+Каждые	Her
+Как	Nasıl
+Как get_node	get_node gibi
+Как в Godot	Godot'taki gibi
+Как везде	Her yerdeki gibi
+Камень	Taş
+Камера	Kamera
+Камера сбоку	Yan kamera
+Камера сзади	Takip kamerası
+Камера:	Kamera:
+Капсула	Kapsül
+Карта ввода	Giriş haritası
+Картинка	Resim
+Качание	Salınım
+Качество	Kalite
+Квадрат	Dörtgen
+Кино	Sinema
+Кирпич	Tuğla
+Кирпич {0}	Tuğla {0}
+Клавиши	Tuşlar
+Клип	Klip
+Ключ	Anahtar
+Кнопка	Düğme
+Код	Kod
+Колено	Diz
+Колесо	Teker
+Колец	Halkalar
+Количество	Miktar
+Коллайдер	Çarpıştırıcı
+Колонна	Sütun
+Колоннада	Sütunlu galeri
+Кольцо	Halka
+Конец	Son
+Конец луча	Işın sonu
+Консоль	Konsol
+Консоль Lua	Lua konsolu
+Конструкции	Yapılar
+Контраст	Kontrast
+Конус	Koni
+Копий	Kopya
+Копий по X	X boyunca kopya
+Копий по Y	Y boyunca kopya
+Копий по Z	Z boyunca kopya
+Копировать	Kopyala
+Коробка	Kutu
+Коррекция	Düzeltme
+Косяк	Kapı kasası
+Крест	Haç
+Круг	Daire
+Круче чем	Şundan dik
+Кручение	Burulma
+Крюк	Kanca
+Куб	Küp
+Куб,Сфера	Küp,Küre
+Куда	Nereye
+Кузов	Gövde
+Л	S
+Лава	Lav
+Лампа тёплая	Sıcak lamba
+Лампочка	Ampul
+Ландшафт	Arazi
+Ледяной блок	Buz blok
+Ледяной пол	Buz zemin
+Лес	Orman
+Лес из	Orman:
+Лестница	Merdiven
+Лето	Yaz
+Лето,Осень	Yaz,Sonbahar
+Лечит	İyileştirir
+Лечит на {0}	{0} iyileştirir
+Линейный	Doğrusal
+Лиственное	Yaprak döken
+Локальное	Yerel
+Локоть	Dirsek
+Лопасти	Kanatlar
+Лопасть {0}	Kanat {0}
+Луг	Çayır
+Луна	Ay
+Луч	Işın
+Лучи света	Işık huzmeleri
+Магия	Büyü
+Макет	Düzen
+Макс. шагов	Maks. adım
+Максимум	Maksimum
+Марс	Mars
+Маска	Maske
+Масса	Kütle
+Масштаб	Ölçek
+Масштаб (R)	Ölçekle (R)
+Масштаб UV	UV ölçeği
+Масштаб до	Ölçek sonu
+Масштаб от	Ölçek başı
+Материал	Malzeme
+Машет рукой	El sallıyor
+Машина	Araba
+Маятник	Sarkaç
+Медь	Bakır
+Мерцание	Titreme
+Место	Konum
+Метка	İşaretçi
+Метод	Metot
+Механизмы	Mekanizmalar
+Меш	Örgü
+Минимум	Minimum
+Мир	Dünya
+Мировые	Küresel
+Модели	Modeller
+Модель	Model
+Модуляция	Modülasyon
+Монета	Para
+Монитор	Monitör
+Мотор	Motor
+Моя игра	Oyunum
+Музыка	Müzik
+Мяч	Top
+Н	N
+Н·м	N·m
+Н·м.	N·m.
+Н·с	N·s
+На рельеф	Araziye
+Наверх	Yukarı
+Надпись	Etiket
+Нажатая	Basılı
+Назад	Geri
+Название	Ad
+Назначение	Amaç
+Наибольшее	En büyük
+Найти	Bul
+Найти далее	Sonrakini bul
+Найти…	Bul…
+Направление	Yön
+Наследует:	Kalıtım:
+Настр.	Ayarlar
+Насыщенность	Doygunluk
+Начало	Başlangıç
+Не больше	En fazla
+Не длиннее	En uzun
+Не избранный	Favori değil
+Не короче	En kısa
+Не сохранять	Kaydetme
+Небо	Gökyüzü
+Невесомость	Ağırlıksızlık
+Недавние	Son kullanılanlar
+Неровность	Pürüzlülük
+Нет	Hayır
+Нет сцены.	Sahne yok.
+Нет файла «	Dosya yok «
+Низкое	Düşük
+Нить	İp
+Ничего	Hiçbiri
+Новая игра	Yeni oyun
+Новая папка	Yeni klasör
+Новая сцена	Yeni sahne
+Новый проект	Yeni proje
+Новый скрипт	Yeni betik
+Номер данных	Veri dizini
+Нормали	Normaller
+О движке	Hakkında
+Обводка	Dış çizgi
+Обзор мышью	Fareyle bakış
+Обзор…	Gözat…
+Облака	Bulutlar
+Область	Alan
+Обновить	Yenile
+Обнулить	Sıfırla
+Общие	Genel
+Объект	Nesne
+Объект скрыт	Nesne gizli
+Обычная	Normal
+Обычно	Normal
+Обычный	Normal
+Огонь	Ateş
+Ограничения	Sınırlar
+Ограничить	Sınırla
+Один раз	Bir kez
+Однократно	Tek seferlik
+Окно игры	Oyun penceresi
+Окружение	Ortam
+Описание	Açıklama
+Опора	Destek
+Опустить	İndir
+Освещается	Aydınlatılır
+Освещение	Aydınlatma
+Осень	Sonbahar
+Оси	Eksenler
+Оставить	Koru
+Оставить мой	Benimkini koru
+Остановить	Durdur
+Остановить.	Durdur.
+Остановиться	Dur
+Остров	Ada
+Ось	Eksen
+Отбросить	Geri itme
+Отключена	Devre dışı
+Отключить	Bağlantıyı kes
+Отключён	Bağlantı kesildi
+Открывание	Açılma
+Открытый мир	Açık dünya
+Открыть	Aç
+Открыть…	Aç…
+Отладка	Hata ayıklama
+Отладчик	Hata ayıklayıcı
+Отмена	İptal
+Отменить	Geri al
+Отражения	Yansımalar
+Отрисовка	Çizim
+Отсечение	Ayıklama
+Отслеживание	İzleme
+Отступы	Kenar boşlukları
+Оттенок	Ton
+Оттенок коры	Kabuk tonu
+Очень точно	Çok hassas
+Очистить	Temizle
+Ошибка	Hata
+Ошибка:	Hata:
+Ошибки	Hatalar
+Ошибок нет	Hata yok
+Ошибок нет.	Hata yok.
+Ошибок: {0}	Hatalar: {0}
+П	S
+ПАУЗА	DURAKLATILDI
+ПКМ (щелчок)	Sağ tık
+ПКМ + WASD	Sağ tık + WASD
+Пандус	Rampa
+Панели	Paneller
+Панель	Panel
+Папка	Klasör
+Папка: {0}	Klasör: {0}
+Папку…	Klasör…
+Пауза	Duraklat
+Пауза (F{0})	Duraklat (F{0})
+Пауза игры.	Oyunu duraklat.
+Первые шаги	İlk adımlar
+Перезарядка	Yeniden doldurma
+Перейти	Git
+Перекладина	Çapraz kiriş
+Перемещение	Taşı
+Персонаж	Karakter
+Перспектива	Perspektif
+Песок	Kum
+Петля	Menteşe
+Петля (ось)	Menteşe (eksen)
+Пирамида	Piramit
+Плавный	Yumuşak
+Пламя	Alev
+Пластик	Plastik
+Плато	Plato
+Платформа	Platform
+Плечо	Üst kol
+Плита	Döşeme
+Плитка	Karo
+Плоскость	Düzlem
+Плотность	Yoğunluk
+Площадка	Platform
+Площадной	Alan ışığı
+Плюс — влево	Artı — sol
+По вертикали	Dikey
+По изменению	Değişince
+По имени	Ada göre
+По кругу	Döngü
+По размеру	Boyuta göre
+По умолчанию	Varsayılan
+По центру	Ortalanmış
+Поворот	Dönüş
+Поворот руля	Direksiyon açısı
+Повтор	Tekrarla
+Повтор через	Tekrar süresi
+Повторить	Yinele
+Под курсором	İmleç altında
+Подбираемое	Toplanabilir
+Подброс	Fırlatma
+Подвес	Asma noktası
+Подвеска	Süspansiyon
+Подключить	Bağla
+Подключить…	Bağla…
+Поднять	Yükselt
+Подробно до	Ayrıntılı mesafe
+Подсказка	İpucu
+Поиск	Ara
+Поиск по API	API'de ara
+Поиск:	Ara:
+Поиск…	Ara…
+Показать	Göster
+Показать.	Göster.
+Показывать %	% göster
+Покрасить	Boya
+Покрытие	Kaplama
+Пол	Zemin
+Пол и стены	Zemin ve duvarlar
+Поле	Alan
+Поле ввода	Metin kutusu
+Поле зрения	Görüş alanı
+Ползун	Kızak
+Ползунок	Kaydırıcı
+Полный экран	Tam ekran
+Положение	Konum
+Полусфера	Yarım küre
+Попиксельно	Piksel başına
+Порог HDR	HDR eşiği
+Порог альфы	Alfa eşiği
+Порода	Tür
+Порывы	Esintiler
+Постамент	Kaide
+Поток	Akış
+Поток (ветер	Akış (rüzgar
+Потом	Sonra
+Правка	Düzen
+Предел угла	Açı sınırı
+Предел хода	Hareket sınırı
+Пределы	Sınırlar
+Предплечье	Ön kol
+Предпросмотр	Önizleme
+Преломление	Kırılma
+При смерти	Ölünce
+Привет!	Merhaba!
+Привязка	Yapıştırma
+Призма	Prizma
+Прикрепить	Ekle
+Приоритет	Öncelik
+Природа	Doğa
+Проверка	Kontrol
+Продолжить:	Devam et:
+Проект	Proje
+Проект:	Proje:
+Проектов:	Projeler:
+Проекты	Projeler
+Проекция	İzdüşüm
+Прожектор	Spot ışık
+Прозрачность	Saydamlık
+Прозрачных	Saydam
+Пройдено	Geçti
+Промежуток	Aralık
+Профайлер	Profil oluşturucu
+Профиль	Profil
+Процедурное	Prosedürel
+Прочее	Diğer
+Пружина	Yay
+Прыгучий мяч	Zıplayan top
+Прыжок	Zıplama
+Пульс	Nabız
+Пустая {0}D	Boş {0}D
+Пустая сцена	Boş sahne
+Пустой	Boş
+Путь	Yol
+Путь:	Yol:
+Радиус	Yarıçap
+Радиус леса	Orman yarıçapı
+Разбиение	Alt bölme
+Разброс	Saçılım
+Развёрнут	Genişletilmiş
+Разгон	Hızlanma
+Разделитель	Ayırıcı
+Размер	Boyut
+Размер поля	Alan boyutu
+Разрушение	Yıkım
+Рамка	Çerçeve
+Растяжение	Esneme
+Растянуть	Uzat
+Реалтайм	Gerçek zamanlı
+Редактор	Düzenleyici
+Режим	Mod
+Резкость	Keskinlik
+Рельеф	Kabartma
+Рендер	İşleme
+Рендер (ЦП)	İşleme (CPU)
+Рендер:	İşleme:
+Решатель	Çözücü
+Ровный	Düz
+Рост	Boy
+Рулевое	Direksiyon
+Ряд домино	Domino dizisi
+С тормозом	Frenli
+СДЕЛАТЬ	YAPILACAK
+Сварка	Kaynak
+Сведения	Bilgi
+Свернуть всё	Tümünü daralt
+Сверху	Üst
+Сверху вниз	Yukarıdan aşağı
+Свет	Işık
+Свет и мир	Işık ve dünya
+Свечение	Parlama
+Свободно	Serbest
+Свой цвет	Özel renk
+Свойства	Özellikler
+Сгладить	Yumuşat
+Сдвиг	Kaydırma
+Сдвиг по	Kaydırma ekseni
+Сдвиг по X	X kaydırma
+Сдвиг по Y	Y kaydırma
+Сезон	Mevsim
+Сейчас	Şimdi
+Сетка	Izgara
+Сзади	Arka
+Сигнал «	Sinyal «
+Сигналы	Sinyaller
+Сила	Kuvvet
+Сила ветра	Rüzgar gücü
+Сила мотора	Motor gücü
+Сила толчка	İtme gücü
+Сила тормоза	Fren gücü
+Сила тяжести	Yerçekimi
+Силы	Kuvvetler
+Скала	Kaya
+Скалы	Kayalar
+Сканировать	Tara
+Склоны	Yamaçlar
+Скорость	Hız
+Скрипт	Betik
+Скрипт:	Betik:
+Скрипты	Betikler
+Скрипты Lua	Lua betikleri
+Скрипт…	Betik…
+Скругление	Köşe yuvarlama
+Скрыть.	Gizle.
+Слева	Sol
+Слева сверху	Sol üst
+Слева снизу	Sol alt
+Следование	Takip
+Слой	Katman
+Слой {0}	Katman {0}
+Сменить	Değiştir
+Сменить тип…	Türü değiştir…
+Смещение	Ofset
+Смещение UV	UV ofseti
+Снег	Kar
+Снизу	Alt
+Снизу вверх	Aşağıdan yukarı
+Снимок: {0}	Ekran görüntüsü: {0}
+События	Olaylar
+Советов: {0}	İpuçları: {0}
+Совпадения:	Eşleşmeler:
+Содержимое	İçerik
+Соединение	Bağlantı
+Создано:	Oluşturuldu:
+Создать	Oluştur
+Солнце	Güneş
+Сообщения	Mesajlar
+Сохранено:	Kaydedildi:
+Сохранить	Kaydet
+Спавнер	Doğurucu
+Спереди	Ön
+Справа	Sağ
+Справа снизу	Sağ alt
+Справка	Yardım
+Среднее	Orta
+Стат.	İstat.
+Статистика	İstatistik
+Стекло	Cam
+Стена	Duvar
+Степень	Üs
+Стержень	Çubuk
+Стиль	Stil
+Стоит	Duruyor
+Столб	Direk
+Столбец	Sütun
+Столбцов	Sütunlar
+Столкновения	Çarpışmalar
+Сторона	Taraf
+Стрелки	Oklar
+Строка	Satır
+Ступеней	Basamaklar
+Сустав	Eklem
+Суставы	Eklemler
+Сухая трава	Kuru çimen
+Сфера	Küre
+Сцена	Sahne
+Сцена пуста	Sahne boş
+Сцена пуста.	Sahne boş.
+Сцену…	Sahne…
+Сцены	Sahneler
+Таймер	Zamanlayıcı
+Танцор	Dansçı
+Танцует	Dans ediyor
+Твины	Ara geçişler
+Твёрдое тело	Katı cisim
+Твёрдый шар	Katı top
+Текст	Metin
+Текст {0}D	{0}D metin
+Текстура	Doku
+Текстура ORM	ORM dokusu
+Текстуры	Dokular
+Текущая	Geçerli
+Телепорт	Işınlayıcı
+Тело	Cisim
+Тело A	Cisim A
+Тело B	Cisim B
+Тени	Gölgeler
+Тип	Tür
+Тип:	Tür:
+Толчки	İtmeler
+Толщина	Kalınlık
+Тонмаппинг	Ton eşleme
+Тор	Simit
+Торможение	Frenleme
+Тормоз	Fren
+Точечный	Noktasal
+Точка	Nokta
+Точно	Hassas
+Точно: {0}	Hassas: {0}
+Точность	Hassasiyet
+Трава	Çimen
+Трава и леса	Çimen ve ormanlar
+Травинки	Otlar
+Трение	Sürtünme
+Триггер-зона	Tetik bölgesi
+Трипланарно	Üç düzlemli
+Трос	Halat
+Труба	Boru
+Туда-обратно	İleri geri
+Туловище	Gövde
+Туман	Sis
+Тяга мотора	Motor çekişi
+Тяжёлый шар	Ağır top
+Убрать	Kaldır
+Увеличить	Yakınlaştır
+Углы:	Açılar:
+Угол	Açı
+Угол покоя	Durgun açı
+Удалено: {0}	Silindi: {0}
+Удалить	Sil
+Удалённое	Uzak
+Узел	Düğüm
+Ультра	Ultra
+Ультра (RT)	Ultra (RT)
+Уменьшить	Uzaklaştır
+Управление	Kontroller
+Упругость	Esneklik
+Урон	Hasar
+Утёс	Uçurum
+Файл	Dosya
+Файл Lua	Lua dosyası
+Файл glTF	glTF dosyası
+Файл модели	Model dosyası
+Файл рельефа	Yükseklik haritası
+Файлов	Dosyalar
+Файлы	Dosyalar
+Фигуры	Şekiller
+Физика	Fizik
+Физическое	Fiziksel
+Фильтр	Filtre
+Финиш	Bitiş
+Флаг	Bayrak
+Флагшток	Bayrak direği
+Флажок	Onay kutusu
+Фокус	Odak
+Фон	Arka plan
+Фон нажатой	Basılı arka plan
+Форма	Şekil
+Форма: сфера	Şekil: küre
+Функции	Fonksiyonlar
+Ход подвески	Süspansiyon yolu
+Холмы	Tepeler
+Хром	Krom
+Цвет	Renk
+Цвет альбедо	Albedo rengi
+Цвет брюк	Pantolon rengi
+Цвет в конце	Bitiş rengi
+Цвет волос	Saç rengi
+Цвет земли	Zemin rengi
+Цвет зенита	Başucu rengi
+Цвет кожи	Ten rengi
+Цвет кофты	Gömlek rengi
+Цвет обводки	Dış çizgi rengi
+Цвет обуви	Ayakkabı rengi
+Цвет очистки	Temizleme rengi
+Цвет рамки	Çerçeve rengi
+Цвет сухой	Kuru renk
+Цвет текста	Metin rengi
+Цвет у земли	Zemine yakın renk
+Цвет фона	Arka plan rengi
+Цвет цветов	Çiçek rengi
+Цвет шрифта	Yazı rengi
+Цветы	Çiçekler
+Цель	Hedef
+Центр	Merkez
+Цепь	Zincir
+Цилиндр	Silindir
+Части	Parçalar
+Частицы	Parçacıklar
+Часто нужные	Sık kullanılan
+Частота	Frekans
+Человек	İnsan
+Число детей.	Alt öğe sayısı.
+Шаблон	Şablon
+Шаблоны	Şablonlar
+Шаг	Adım
+Шаг физики	Fizik adımı
+Шар	Top
+Шар-таран	Yıkım topu
+Шарнир	Mafsal
+Шарнир-точка	Nokta mafsalı
+Шестигранник	Altıgen
+Шея	Boyun
+Шина	Lastik
+Шип	Diken
+Шипы	Dikenler
+Ширина	Genişlik
+Ширина кроны	Taç genişliği
+Ширина окна	Pencere genişliği
+Ширина углов	Köşe genişliği
+Шум	Gürültü
+Щёлкните	Tıklayın
+Экземпляр:	Örnek:
+Экспозиция	Pozlama
+Экспорт	Dışa aktar
+Экспорт игры	Oyunu dışa aktar
+Экспорт: {0}	Dışa aktarma: {0}
+Энергия	Enerji
+Эрозия	Erozyon
+Эффекты	Efektler
+Юпитер	Jüpiter
+Язык	Dil
+Яркость	Parlaklık
+Ящик	Sandık
++ Создать	+ Oluştur
+<пусто>	<boş>
+[пусто]	[boş]
+(авто)	(otomatik)
+(главная)	(ana)
+(скрипт)	(betik)
+(без текста)	(metinsiz)
+(встроенная)	(yerleşik)
+(дискретная)	(harici)
+только что	az önce
+мин назад	dk önce
+ч назад	sa önce
+дн назад	gün önce
+{0}D-сцена	{0}D sahne
+{0}D-объект	{0}D nesne
+{0}D-мир	{0}D dünya
+|  ПАУЗА	|  DURAKLATILDI
+|  Добавить:	|  Ekle:
+_копия	_kopya
+новая_папка	yeni_klasor
+пустая сцена	boş sahne
+рекомендуется	önerilir
+Игрок и транспорт	Oyuncu ve araçlar
+Игровые предметы	Oyun nesneleri
+Движение и логика	Hareket ve mantık
+Фильтр файлов	Dosya filtresi
+Поиск частей…	Parça ara…
+Фильтр: имя или тип	Filtre: ad veya tür
+Полигонов в кадре	Karedeki poligon
+в сцене	sahnede
+Команды и поиск…	Komutlar ve arama…
+Выделите объект в «{q}» или во вьюпорте,	«{q}» içinde veya görüntü alanında bir nesne seçin,
+чтобы увидеть и изменить его свойства.	özelliklerini görmek ve değiştirmek için.
+Фильтр свойств	Özellik filtresi
+Физический объект	Fizik nesnesi
+Статичное тело	Statik cisim
+Движение поверхности	Yüzey hareketi
+Преобразование	Dönüşüm
+Настройки проекта	Proje ayarları
+Настройки редактора	Düzenleyici ayarları
+Сохранить сцену	Sahneyi kaydet
+Открыть сцену	Sahne aç
+Горячие клавиши	Klavye kısayolları
+Создать проект	Proje oluştur
+Папка проектов	Proje klasörü
+Всего проектов: {0}	Toplam proje: {0}
+Избранных: {0}	Favoriler: {0}
+Папка по умолчанию:	Varsayılan klasör:
+Менеджер проектов	Proje yöneticisi
+Язык интерфейса	Arayüz dili
+Свет и мир	Işık ve dünya
+Проектов пока нет. Создайте первый.	Henüz proje yok. İlkini oluşturun.
+Выберите проект в списке,	Listeden bir proje seçin,
+чтобы увидеть подробности.	ayrıntıları görmek için.
+Двойной щелчок — открыть	Çift tık — aç
+{0} мин назад	{0} dk önce
+{0} ч назад	{0} sa önce
+{0} дн назад	{0} gün önce
+{0} сцен	{0} sahne
+{0} скриптов	{0} betik
+ПКМ — меню проекта	Sağ tık — proje menüsü
+Фильтр по названию или пути…	Ada veya yola göre filtrele…

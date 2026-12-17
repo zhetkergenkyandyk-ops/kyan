@@ -3486,3 +3486,10 @@ zip: обрезан файл	zip: file truncated
 Иерархии	Hierarchy
 Иерархию	Hierarchy
 Меш	Mesh
+{0} мин назад	{0} min ago
+{0} ч назад	{0} h ago
+{0} дн назад	{0} days ago
+{0} сцен	{0} scenes
+{0} скриптов	{0} scripts
+ПКМ — меню проекта	RMB — project menu
+Фильтр по названию или пути…	Filter by name or path…

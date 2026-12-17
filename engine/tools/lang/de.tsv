@@ -1,0 +1,897 @@
+# de UI strings: Russian key <TAB> translation (missing strings fall back to English)
+AgX сочный	AgX kräftig
+GI воксели	GI-Voxel
+GI конусы	GI-Kegel
+Lua-консоль	Lua-Konsole
+T = {0} с	T = {0} s
+Аа	Aa
+Автозагрузка	Autoload
+Автозапуск	Autostart
+Азимут	Azimut
+Амортизатор	Stoßdämpfer
+Анимация	Animation
+Аптечка	Medikit
+Арка	Bogen
+Ассеты	Assets
+Аудио	Audio
+Базовый {0}D	Einfach {0}D
+Балка	Balken
+Бассейн	Becken
+Батут	Trampolin
+Бег	Sprinten
+Бедро	Oberschenkel
+Бежит	Läuft
+Без SSAO	Ohne SSAO
+Без вращения	Ohne Rotation
+Без описания	Ohne Beschreibung
+Белая точка	Weißpunkt
+Белый	Weiß
+Берёза	Birke
+Бессмертный	Unsterblich
+Библиотека	Bibliothek
+Ближняя	Nah
+Бортик	Rand
+Бочка	Fass
+Быстро:	Schnell:
+В избранное	Zu Favoriten
+В конце	Am Ende
+В осях зоны	In Zonenachsen
+В пределах	Begrenzt
+Вариант	Variante
+Варианты	Varianten
+Вверх	Hoch
+Ведущее	Antriebsrad
+Вертикальный	Vertikal
+Ветер	Wind
+Взрыв	Explosion
+Взрыв (сила)	Explosion (Kraft)
+Взрывность	Explosivität
+Вид	Ansicht
+Вид сбоку	Seitenansicht
+Видеокарта	Grafikkarte
+Видеокарта:	Grafikkarte:
+Видимость	Sichtbarkeit
+Видимый	Sichtbar
+Видна до	Sichtbar bis
+Виньетка	Vignette
+Витрина	Schaufenster
+Вкл	An
+Включена	Aktiviert
+Включено	Aktiviert
+Включены	Aktiviert
+Включён	Aktiviert
+Влево	Links
+Внимание	Achtung
+Вода	Wasser
+Вода (рябь	Wasser (Wellen
+Водоём	Gewässer
+Возможности	Funktionen
+Вперёд	Vorwärts
+Вписать кадр	Auswahl einpassen
+Вправо	Rechts
+Вращение	Rotation
+Вращение (E)	Drehen (E)
+Вращение, °	Rotation, °
+Время	Zeit
+Время GPU	GPU-Zeit
+Время до сна	Zeit bis Schlaf
+Время жизни	Lebensdauer
+Время кадра	Framezeit
+Все	Alle
+Все команды…	Alle Befehle…
+Все файлы	Alle Dateien
+Всегда	Immer
+Всего	Gesamt
+Вставить	Einfügen
+Всё	Alles
+Всё (тени	Alles (Schatten
+Выбран	Ausgewählt
+Выбрать	Auswählen
+Выбрать файл	Datei wählen
+Выбрать…	Wählen…
+Выделено:	Ausgewählt:
+Выделить всё	Alles auswählen
+Выйти	Beenden
+Выключена	Aus
+Выключено	Aus
+Выполнить	Ausführen
+Выравнивание	Ausrichtung
+Вырезать	Ausschneiden
+Выровнять	Ausrichten
+Высокое	Hoch
+Высота	Höhe
+Высота букв	Buchstabenhöhe
+Высота гор	Berghöhe
+Высота окна	Fensterhöhe
+Высота пола	Bodenhöhe
+Высота тона	Tonhöhe
+Выход	Ausgang
+Вьюпорт	Viewport
+Вязкость	Viskosität
+Газ	Gas
+Геометрия	Geometrie
+Главная	Haupt
+Голень	Unterschenkel
+Голова	Kopf
+Горка	Rutsche
+Горы	Berge
+Готово:	Fertig:
+Гравитация	Schwerkraft
+Громкость	Lautstärke
+Груз	Gewicht
+Группа	Gruppe
+Группы	Gruppen
+Группы:	Gruppen:
+Густота	Dichte
+Гц	Hz
+Далее	Weiter
+Дальность	Reichweite
+Дальняя	Fern
+Данные	Daten
+Две стороны	Beidseitig
+Дверь	Tür
+Движение	Bewegung
+Действие	Aktion
+Дерево	Baum
+Дерево / лес	Baum / Wald
+Деревьев	Bäume
+Детализация	Detailgrad
+Диск	Scheibe
+Длина	Länge
+Дно	Boden
+Добавить	Hinzufügen
+Добавить оба	Beide hinzufügen
+Добавлено «	Hinzugefügt «
+Дождь	Regen
+Дом	Haus
+Домино	Domino
+Доска	Brett
+Дублировать	Duplizieren
+Дублировать…	Duplizieren…
+Дым	Rauch
+ЕСТЬ ОШИБКИ	FEHLER GEFUNDEN
+Ель	Fichte
+Ельник	Fichtenwald
+Ехать сразу	Sofort fahren
+Ещё	Mehr
+Жидкость	Flüssigkeit
+Журнал	Protokoll
+Жёсткость	Steifigkeit
+Заголовок	Titel
+Задачи	Aufgaben
+Задержка	Verzögerung
+Задние	Rückseiten
+Зазор	Abstand
+Закреплено	Gesperrt
+Закрыть	Schließen
+Закрыть все	Alle schließen
+Заменить	Ersetzen
+Заменить все	Alle ersetzen
+Заменить на	Ersetzen durch
+Замкнутый	Geschlossen
+Заморожено	Eingefroren
+Заполнение	Füllung
+Запуск	Start
+Запуск сразу	Sofort starten
+Запустить	Starten
+Засыпание	Schlafen
+Затенение	Schattierung
+Затухание	Dämpfung
+Звено	Glied
+Звук	Ton
+Звук {0}D	{0}D-Ton
+Звук:	Ton:
+Звуки	Töne
+Здоровье	Gesundheit
+Земля	Boden
+Зеркало	Spiegel
+Зерно плёнки	Filmkorn
+Значение	Wert
+Золото	Gold
+Зона	Zone
+Зона урона	Schadenszone
+Зона-триггер	Triggerzone
+ИГРА	SPIEL
+Игра	Spiel
+Игра: время	Spiel: Zeit
+Играть	Spielen
+Играть сразу	Sofort abspielen
+Игрок	Spieler
+Идёт	Geht
+Иерархии	Hierarchie
+Иерархию	Hierarchie
+Иерархия	Hierarchie
+Из центра	Von der Mitte
+Избранных:	Favoriten:
+Изгиб неба	Himmelskrümmung
+Излучение	Emission
+Изменено:	Geändert:
+Изменён	Geändert
+Импорт	Import
+Имя	Name
+Имя группы	Gruppenname
+Интерфейс	Oberfläche
+Искры	Funken
+Испускание	Emission
+Испускать	Aussenden
+История	Verlauf
+Источник	Quelle
+К камере	Zur Kamera
+К строке…	Gehe zu Zeile…
+Кабина	Kabine
+Каждые	Alle
+Как	Wie
+Как get_node	Wie get_node
+Как в Godot	Wie in Godot
+Как везде	Wie überall
+Камень	Stein
+Камера	Kamera
+Камера сбоку	Seitenkamera
+Камера сзади	Verfolgerkamera
+Камера:	Kamera:
+Капсула	Kapsel
+Карта ввода	Eingabebelegung
+Картинка	Bild
+Качание	Oszillator
+Качество	Qualität
+Квадрат	Quad
+Кино	Kino
+Кирпич	Ziegel
+Кирпич {0}	Ziegel {0}
+Клавиши	Tasten
+Клип	Clip
+Ключ	Schlüssel
+Кнопка	Schaltfläche
+Код	Code
+Колено	Knie
+Колесо	Rad
+Колец	Ringe
+Количество	Anzahl
+Коллайдер	Kollider
+Колонна	Säule
+Колоннада	Kolonnade
+Кольцо	Ring
+Конец	Ende
+Конец луча	Strahlende
+Консоль	Konsole
+Консоль Lua	Lua-Konsole
+Конструкции	Bauwerke
+Контраст	Kontrast
+Конус	Kegel
+Копий	Kopien
+Копий по X	Kopien entlang X
+Копий по Y	Kopien entlang Y
+Копий по Z	Kopien entlang Z
+Копировать	Kopieren
+Коробка	Box
+Коррекция	Korrektur
+Косяк	Türrahmen
+Крест	Kreuz
+Круг	Kreis
+Круче чем	Steiler als
+Кручение	Verdrehung
+Крюк	Haken
+Куб	Würfel
+Куб,Сфера	Würfel,Kugel
+Куда	Wohin
+Кузов	Karosserie
+Л	L
+Лава	Lava
+Лампа тёплая	Warme Lampe
+Лампочка	Glühbirne
+Ландшафт	Gelände
+Ледяной блок	Eisblock
+Ледяной пол	Eisboden
+Лес	Wald
+Лес из	Wald aus
+Лестница	Treppe
+Лето	Sommer
+Лето,Осень	Sommer,Herbst
+Лечит	Heilt
+Лечит на {0}	Heilt {0}
+Линейный	Linear
+Лиственное	Laubbaum
+Локальное	Lokal
+Локоть	Ellbogen
+Лопасти	Rotorblätter
+Лопасть {0}	Blatt {0}
+Луг	Wiese
+Луна	Mond
+Луч	Strahl
+Лучи света	Lichtstrahlen
+Магия	Magie
+Макет	Layout
+Макс. шагов	Max. Schritte
+Максимум	Maximum
+Марс	Mars
+Маска	Maske
+Масса	Masse
+Масштаб	Skalierung
+Масштаб (R)	Skalieren (R)
+Масштаб UV	UV-Skalierung
+Масштаб до	Skalierung bis
+Масштаб от	Skalierung von
+Материал	Material
+Машет рукой	Winkt
+Машина	Auto
+Маятник	Pendel
+Медь	Kupfer
+Мерцание	Flackern
+Место	Ort
+Метка	Marker
+Метод	Methode
+Механизмы	Mechanismen
+Меш	Mesh
+Минимум	Minimum
+Мир	Welt
+Мировые	Global
+Модели	Modelle
+Модель	Modell
+Модуляция	Modulation
+Монета	Münze
+Монитор	Monitor
+Мотор	Motor
+Моя игра	Mein Spiel
+Музыка	Musik
+Мяч	Ball
+Н	N
+Н·м	N·m
+Н·м.	N·m.
+Н·с	N·s
+На рельеф	Aufs Gelände
+Наверх	Nach oben
+Надпись	Beschriftung
+Нажатая	Gedrückt
+Назад	Zurück
+Название	Name
+Назначение	Zweck
+Наибольшее	Maximum
+Найти	Suchen
+Найти далее	Weitersuchen
+Найти…	Suchen…
+Направление	Richtung
+Наследует:	Erbt von:
+Настр.	Einst.
+Насыщенность	Sättigung
+Начало	Anfang
+Не больше	Höchstens
+Не длиннее	Nicht länger als
+Не избранный	Kein Favorit
+Не короче	Nicht kürzer als
+Не сохранять	Nicht speichern
+Небо	Himmel
+Невесомость	Schwerelosigkeit
+Недавние	Zuletzt
+Неровность	Rauheit
+Нет	Nein
+Нет сцены.	Keine Szene.
+Нет файла «	Keine Datei «
+Низкое	Niedrig
+Нить	Faden
+Ничего	Nichts
+Новая игра	Neues Spiel
+Новая папка	Neuer Ordner
+Новая сцена	Neue Szene
+Новый проект	Neues Projekt
+Новый скрипт	Neues Skript
+Номер данных	Datenindex
+Нормали	Normalen
+О движке	Über
+Обводка	Umriss
+Обзор мышью	Mausblick
+Обзор…	Durchsuchen…
+Облака	Wolken
+Область	Bereich
+Обновить	Aktualisieren
+Обнулить	Zurücksetzen
+Общие	Allgemein
+Объект	Objekt
+Объект скрыт	Objekt ausgeblendet
+Обычная	Normal
+Обычно	Normal
+Обычный	Normal
+Огонь	Feuer
+Ограничения	Grenzen
+Ограничить	Begrenzen
+Один раз	Einmal
+Однократно	Einmalig
+Окно игры	Spielfenster
+Окружение	Umgebung
+Описание	Beschreibung
+Опора	Stütze
+Опустить	Absenken
+Освещается	Beleuchtet
+Освещение	Beleuchtung
+Осень	Herbst
+Оси	Achsen
+Оставить	Behalten
+Оставить мой	Meine behalten
+Остановить	Stoppen
+Остановить.	Stoppen.
+Остановиться	Anhalten
+Остров	Insel
+Ось	Achse
+Отбросить	Rückstoß
+Отключена	Deaktiviert
+Отключить	Trennen
+Отключён	Getrennt
+Открывание	Öffnen
+Открытый мир	Offene Welt
+Открыть	Öffnen
+Открыть…	Öffnen…
+Отладка	Debug
+Отладчик	Debugger
+Отмена	Abbrechen
+Отменить	Rückgängig
+Отражения	Reflexionen
+Отрисовка	Rendern
+Отсечение	Culling
+Отслеживание	Verfolgung
+Отступы	Ränder
+Оттенок	Farbton
+Оттенок коры	Rindenfarbe
+Очень точно	Sehr genau
+Очистить	Leeren
+Ошибка	Fehler
+Ошибка:	Fehler:
+Ошибки	Fehler
+Ошибок нет	Keine Fehler
+Ошибок нет.	Keine Fehler.
+Ошибок: {0}	Fehler: {0}
+П	R
+ПАУЗА	PAUSE
+ПКМ (щелчок)	RMT (Klick)
+ПКМ + WASD	RMT + WASD
+Пандус	Rampe
+Панели	Panels
+Панель	Panel
+Папка	Ordner
+Папка: {0}	Ordner: {0}
+Папку…	Ordner…
+Пауза	Pause
+Пауза (F{0})	Pause (F{0})
+Пауза игры.	Spiel pausieren.
+Первые шаги	Erste Schritte
+Перезарядка	Nachladen
+Перейти	Gehe zu
+Перекладина	Querbalken
+Перемещение	Verschieben
+Персонаж	Figur
+Перспектива	Perspektive
+Песок	Sand
+Петля	Scharnier
+Петля (ось)	Scharnier (Achse)
+Пирамида	Pyramide
+Плавный	Weich
+Пламя	Flamme
+Пластик	Kunststoff
+Плато	Plateau
+Платформа	Plattform
+Плечо	Oberarm
+Плита	Platte
+Плитка	Fliese
+Плоскость	Ebene
+Плотность	Dichte
+Площадка	Plattform
+Площадной	Flächenlicht
+Плюс — влево	Plus — links
+По вертикали	Vertikal
+По изменению	Bei Änderung
+По имени	Nach Name
+По кругу	Schleife
+По размеру	Nach Größe
+По умолчанию	Standard
+По центру	Zentriert
+Поворот	Drehung
+Поворот руля	Lenkwinkel
+Повтор	Wiederholen
+Повтор через	Wiederholen nach
+Повторить	Wiederholen
+Под курсором	Unter dem Cursor
+Подбираемое	Aufsammelbar
+Подброс	Abschuss
+Подвес	Aufhängepunkt
+Подвеска	Federung
+Подключить	Verbinden
+Подключить…	Verbinden…
+Поднять	Anheben
+Подробно до	Detailliert bis
+Подсказка	Hinweis
+Поиск	Suche
+Поиск по API	API-Suche
+Поиск:	Suche:
+Поиск…	Suche…
+Показать	Anzeigen
+Показать.	Anzeigen.
+Показывать %	% anzeigen
+Покрасить	Malen
+Покрытие	Abdeckung
+Пол	Boden
+Пол и стены	Boden und Wände
+Поле	Feld
+Поле ввода	Eingabefeld
+Поле зрения	Sichtfeld
+Ползун	Schiene
+Ползунок	Schieberegler
+Полный экран	Vollbild
+Положение	Position
+Полусфера	Halbkugel
+Попиксельно	Pro Pixel
+Порог HDR	HDR-Schwelle
+Порог альфы	Alpha-Schwelle
+Порода	Art
+Порывы	Böen
+Постамент	Sockel
+Поток	Strömung
+Поток (ветер	Strömung (Wind
+Потом	Dann
+Правка	Bearbeiten
+Предел угла	Winkelgrenze
+Предел хода	Weggrenze
+Пределы	Grenzen
+Предплечье	Unterarm
+Предпросмотр	Vorschau
+Преломление	Brechung
+При смерти	Bei Tod
+Привет!	Hallo!
+Привязка	Einrasten
+Призма	Prisma
+Прикрепить	Anhängen
+Приоритет	Priorität
+Природа	Natur
+Проверка	Prüfung
+Продолжить:	Fortsetzen:
+Проект	Projekt
+Проект:	Projekt:
+Проектов:	Projekte:
+Проекты	Projekte
+Проекция	Projektion
+Прожектор	Spotlicht
+Прозрачность	Transparenz
+Прозрачных	Transparent
+Пройдено	Bestanden
+Промежуток	Abstand
+Профайлер	Profiler
+Профиль	Profil
+Процедурное	Prozedural
+Прочее	Sonstiges
+Пружина	Feder
+Прыгучий мяч	Flummi
+Прыжок	Sprung
+Пульс	Puls
+Пустая {0}D	Leer {0}D
+Пустая сцена	Leere Szene
+Пустой	Leer
+Путь	Pfad
+Путь:	Pfad:
+Радиус	Radius
+Радиус леса	Waldradius
+Разбиение	Unterteilung
+Разброс	Streuung
+Развёрнут	Ausgeklappt
+Разгон	Beschleunigung
+Разделитель	Trenner
+Размер	Größe
+Размер поля	Feldgröße
+Разрушение	Zerstörung
+Рамка	Rahmen
+Растяжение	Dehnung
+Растянуть	Strecken
+Реалтайм	Echtzeit
+Редактор	Editor
+Режим	Modus
+Резкость	Schärfe
+Рельеф	Relief
+Рендер	Rendern
+Рендер (ЦП)	Rendern (CPU)
+Рендер:	Rendern:
+Решатель	Löser
+Ровный	Eben
+Рост	Größe
+Рулевое	Lenkung
+Ряд домино	Dominoreihe
+С тормозом	Mit Bremse
+СДЕЛАТЬ	TODO
+Сварка	Schweißen
+Сведения	Info
+Свернуть всё	Alle einklappen
+Сверху	Oben
+Сверху вниз	Von oben nach unten
+Свет	Licht
+Свет и мир	Licht und Welt
+Свечение	Leuchten
+Свободно	Frei
+Свой цвет	Eigene Farbe
+Свойства	Eigenschaften
+Сгладить	Glätten
+Сдвиг	Versatz
+Сдвиг по	Versatz entlang
+Сдвиг по X	X-Versatz
+Сдвиг по Y	Y-Versatz
+Сезон	Jahreszeit
+Сейчас	Jetzt
+Сетка	Raster
+Сзади	Hinten
+Сигнал «	Signal «
+Сигналы	Signale
+Сила	Kraft
+Сила ветра	Windstärke
+Сила мотора	Motorkraft
+Сила толчка	Stoßkraft
+Сила тормоза	Bremskraft
+Сила тяжести	Schwerkraft
+Силы	Kräfte
+Скала	Fels
+Скалы	Felsen
+Сканировать	Scannen
+Склоны	Hänge
+Скорость	Geschwindigkeit
+Скрипт	Skript
+Скрипт:	Skript:
+Скрипты	Skripte
+Скрипты Lua	Lua-Skripte
+Скрипт…	Skript…
+Скругление	Eckenradius
+Скрыть.	Ausblenden.
+Слева	Links
+Слева сверху	Oben links
+Слева снизу	Unten links
+Следование	Folgen
+Слой	Ebene
+Слой {0}	Ebene {0}
+Сменить	Ändern
+Сменить тип…	Typ ändern…
+Смещение	Versatz
+Смещение UV	UV-Versatz
+Снег	Schnee
+Снизу	Unten
+Снизу вверх	Von unten nach oben
+Снимок: {0}	Screenshot: {0}
+События	Ereignisse
+Советов: {0}	Tipps: {0}
+Совпадения:	Treffer:
+Содержимое	Inhalt
+Соединение	Verbindung
+Создано:	Erstellt:
+Создать	Erstellen
+Солнце	Sonne
+Сообщения	Meldungen
+Сохранено:	Gespeichert:
+Сохранить	Speichern
+Спавнер	Spawner
+Спереди	Vorne
+Справа	Rechts
+Справа снизу	Unten rechts
+Справка	Hilfe
+Среднее	Mittel
+Стат.	Stat.
+Статистика	Statistik
+Стекло	Glas
+Стена	Wand
+Степень	Exponent
+Стержень	Stab
+Стиль	Stil
+Стоит	Steht
+Столб	Pfeiler
+Столбец	Spalte
+Столбцов	Spalten
+Столкновения	Kollisionen
+Сторона	Seite
+Стрелки	Pfeile
+Строка	Zeile
+Ступеней	Stufen
+Сустав	Gelenk
+Суставы	Gelenke
+Сухая трава	Trockenes Gras
+Сфера	Kugel
+Сцена	Szene
+Сцена пуста	Die Szene ist leer
+Сцена пуста.	Die Szene ist leer.
+Сцену…	Szene…
+Сцены	Szenen
+Таймер	Timer
+Танцор	Tänzer
+Танцует	Tanzt
+Твины	Tweens
+Твёрдое тело	Starrkörper
+Твёрдый шар	Starre Kugel
+Текст	Text
+Текст {0}D	{0}D-Text
+Текстура	Textur
+Текстура ORM	ORM-Textur
+Текстуры	Texturen
+Текущая	Aktuell
+Телепорт	Teleporter
+Тело	Körper
+Тело A	Körper A
+Тело B	Körper B
+Тени	Schatten
+Тип	Typ
+Тип:	Typ:
+Толчки	Stöße
+Толщина	Dicke
+Тонмаппинг	Tonemapping
+Тор	Torus
+Торможение	Bremsen
+Тормоз	Bremse
+Точечный	Punkt
+Точка	Punkt
+Точно	Präzise
+Точно: {0}	Präzise: {0}
+Точность	Genauigkeit
+Трава	Gras
+Трава и леса	Gras und Wälder
+Травинки	Halme
+Трение	Reibung
+Триггер-зона	Triggerzone
+Трипланарно	Triplanar
+Трос	Seil
+Труба	Rohr
+Туда-обратно	Hin und her
+Туловище	Rumpf
+Туман	Nebel
+Тяга мотора	Motorkraft
+Тяжёлый шар	Schwere Kugel
+Убрать	Entfernen
+Увеличить	Vergrößern
+Углы:	Winkel:
+Угол	Winkel
+Угол покоя	Ruhewinkel
+Удалено: {0}	Gelöscht: {0}
+Удалить	Löschen
+Удалённое	Remote
+Узел	Knoten
+Ультра	Ultra
+Ультра (RT)	Ultra (RT)
+Уменьшить	Verkleinern
+Управление	Steuerung
+Упругость	Sprungkraft
+Урон	Schaden
+Утёс	Klippe
+Файл	Datei
+Файл Lua	Lua-Datei
+Файл glTF	glTF-Datei
+Файл модели	Modelldatei
+Файл рельефа	Höhenkarte
+Файлов	Dateien
+Файлы	Dateien
+Фигуры	Formen
+Физика	Physik
+Физическое	Physikalisch
+Фильтр	Filter
+Финиш	Ziel
+Флаг	Flagge
+Флагшток	Fahnenmast
+Флажок	Kontrollkästchen
+Фокус	Fokus
+Фон	Hintergrund
+Фон нажатой	Hintergrund gedrückt
+Форма	Form
+Форма: сфера	Form: Kugel
+Функции	Funktionen
+Ход подвески	Federweg
+Холмы	Hügel
+Хром	Chrom
+Цвет	Farbe
+Цвет альбедо	Albedo-Farbe
+Цвет брюк	Hosenfarbe
+Цвет в конце	Endfarbe
+Цвет волос	Haarfarbe
+Цвет земли	Bodenfarbe
+Цвет зенита	Zenitfarbe
+Цвет кожи	Hautfarbe
+Цвет кофты	Shirtfarbe
+Цвет обводки	Umrissfarbe
+Цвет обуви	Schuhfarbe
+Цвет очистки	Löschfarbe
+Цвет рамки	Rahmenfarbe
+Цвет сухой	Trockenfarbe
+Цвет текста	Textfarbe
+Цвет у земли	Farbe am Boden
+Цвет фона	Hintergrundfarbe
+Цвет цветов	Blütenfarbe
+Цвет шрифта	Schriftfarbe
+Цветы	Blumen
+Цель	Ziel
+Центр	Mitte
+Цепь	Kette
+Цилиндр	Zylinder
+Части	Teile
+Частицы	Partikel
+Часто нужные	Häufig benutzt
+Частота	Frequenz
+Человек	Mensch
+Число детей.	Anzahl der Kinder.
+Шаблон	Vorlage
+Шаблоны	Vorlagen
+Шаг	Schritt
+Шаг физики	Physikschritt
+Шар	Kugel
+Шар-таран	Abrissbirne
+Шарнир	Gelenkpunkt
+Шарнир-точка	Punktgelenk
+Шестигранник	Sechseck
+Шея	Hals
+Шина	Reifen
+Шип	Stachel
+Шипы	Stacheln
+Ширина	Breite
+Ширина кроны	Kronenbreite
+Ширина окна	Fensterbreite
+Ширина углов	Eckenbreite
+Шум	Rauschen
+Щёлкните	Klicken
+Экземпляр:	Instanz:
+Экспозиция	Belichtung
+Экспорт	Export
+Экспорт игры	Spiel exportieren
+Экспорт: {0}	Export: {0}
+Энергия	Energie
+Эрозия	Erosion
+Эффекты	Effekte
+Юпитер	Jupiter
+Язык	Sprache
+Яркость	Helligkeit
+Ящик	Kiste
++ Создать	+ Erstellen
+<пусто>	<leer>
+[пусто]	[leer]
+(авто)	(auto)
+(главная)	(Haupt)
+(скрипт)	(Skript)
+(без текста)	(ohne Text)
+(встроенная)	(integriert)
+(дискретная)	(dediziert)
+только что	gerade eben
+мин назад	Min. her
+ч назад	Std. her
+дн назад	Tg. her
+{0}D-сцена	{0}D-Szene
+{0}D-объект	{0}D-Objekt
+{0}D-мир	{0}D-Welt
+|  ПАУЗА	|  PAUSE
+|  Добавить:	|  Hinzufügen:
+_копия	_Kopie
+новая_папка	neuer_ordner
+пустая сцена	leere Szene
+рекомендуется	empfohlen
+Игрок и транспорт	Spieler und Fahrzeuge
+Игровые предметы	Spielobjekte
+Движение и логика	Bewegung und Logik
+Фильтр файлов	Dateifilter
+Поиск частей…	Teile suchen…
+Фильтр: имя или тип	Filter: Name oder Typ
+Полигонов в кадре	Polygone im Bild
+в сцене	in der Szene
+Команды и поиск…	Befehle und Suche…
+Выделите объект в «{q}» или во вьюпорте,	Wählen Sie ein Objekt in «{q}» oder im Viewport,
+чтобы увидеть и изменить его свойства.	um seine Eigenschaften zu sehen und zu ändern.
+Фильтр свойств	Eigenschaftsfilter
+Физический объект	Physikobjekt
+Статичное тело	Statischer Körper
+Движение поверхности	Oberflächenbewegung
+Преобразование	Transformation
+Настройки проекта	Projekteinstellungen
+Настройки редактора	Editor-Einstellungen
+Сохранить сцену	Szene speichern
+Открыть сцену	Szene öffnen
+Горячие клавиши	Tastenkürzel
+Создать проект	Projekt erstellen
+Папка проектов	Projektordner
+Всего проектов: {0}	Projekte gesamt: {0}
+Избранных: {0}	Favoriten: {0}
+Папка по умолчанию:	Standardordner:
+Менеджер проектов	Projektmanager
+Язык интерфейса	Oberflächensprache
+Свет и мир	Licht und Welt
+Проектов пока нет. Создайте первый.	Noch keine Projekte. Erstellen Sie das erste.
+Выберите проект в списке,	Wählen Sie ein Projekt in der Liste,
+чтобы увидеть подробности.	um Details zu sehen.
+Двойной щелчок — открыть	Doppelklick — öffnen
+{0} мин назад	vor {0} Min.
+{0} ч назад	vor {0} Std.
+{0} дн назад	vor {0} Tagen
+{0} сцен	{0} Szenen
+{0} скриптов	{0} Skripte
+ПКМ — меню проекта	RMT — Projektmenü
+Фильтр по названию или пути…	Nach Name oder Pfad filtern…

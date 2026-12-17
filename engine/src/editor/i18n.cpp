@@ -117,7 +117,7 @@ const std::string& language() { return s_lang; }
 void setLanguage(const std::string& code) {
   bool known = false; for (auto& L : languages()) if (code == L.code) known = true;
   s_lang = known ? code : "ru"; s_chain.clear(); s_cache.clear();
-  if (s_lang != "ru") { if (const Dict* d = dictFor(s_lang)) s_chain.push_back(d); if (s_lang != "en") if (const Dict* d = dictFor("en")) s_chain.push_back(d); }
+  if (s_lang != "ru") { if (const Dict* d = dictFor(s_lang)) s_chain.push_back(d); if (s_lang != "en" && s_lang != "kk") if (const Dict* d = dictFor("en")) s_chain.push_back(d); }   // казахский: чего нет в словаре — по-русски, остальные — по-английски
   GImGuiTextHook = s_chain.empty() ? nullptr : hook;
   fs::mkdirs(fs::configDir()); fs::writeText(cfgPath(), "language = " + s_lang + "\n");
 }
@@ -149,7 +149,7 @@ bool languageCombo(const char* id, float width) {
   if (ImGui::BeginCombo(id, cur->name)) {
     for (auto& L : languages()) { bool sel = s_lang == L.code; float c = coverage(L.code);
       if (ImGui::Selectable(L.name, sel)) { setLanguage(L.code); changed = true; }
-      if (c < .995f) { ImGui::SameLine(width * .62f); ImGui::TextDisabled("%d%%", (int)(c * 100 + .5f)); }
+      if (c < .5f && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", L.code == std::string("kk") ? "Основной интерфейс переведён, подробные подсказки — по-русски" : "Main interface translated, detailed hints in English");
       if (sel) ImGui::SetItemDefaultFocus(); }
     ImGui::EndCombo(); }
   GImGuiTextHookOff--; return changed;
