@@ -119,7 +119,10 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
     // ограничение: N кадров, или на 3 ниже частоты монитора (с G-Sync/FreeSync так нет ни задержки синхронизации, ни разрывов)
     double cap = cfg.frameLimit > 0 ? cfg.frameLimit : cfg.frameLimit == -2 ? std::max(refresh - 3, 24.0) : 0;
     double per = cap > 0 ? 1 / cap : cfg.frameLimit == -1 ? 1 / refresh : 0;
-    float dt = (float)(cfg.framePacing && per > 0 ? pacedDt(raw, per) : raw); if (hidden) dt = 1 / 60.f;
+    // запись кадров (ролики для сайта): QUANTA_RECORD=папка, QUANTA_RECORD_FPS=30, QUANTA_RECORD_SKIP=прогрев без записи
+    static const char* recDir = getenv("QUANTA_RECORD"); static const int recFps = getenv("QUANTA_RECORD_FPS") ? std::max(1, atoi(getenv("QUANTA_RECORD_FPS"))) : 30;
+    static const int recSkip = getenv("QUANTA_RECORD_SKIP") ? atoi(getenv("QUANTA_RECORD_SKIP")) : 0;
+    float dt = (float)(cfg.framePacing && per > 0 ? pacedDt(raw, per) : raw); if (hidden) dt = recDir ? 1.f / recFps : 1 / 60.f;
     VkCommandBuffer c = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);
     if ((int)uiImg.w != sw || (int)uiImg.h != sh) { gpu::waitIdle(); gpu::destroy(uiImg); uiImg = gpu::image(sw, sh, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
     ui::newFrame();
@@ -154,6 +157,7 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
         for (size_t i = 11; i < paceT.size(); i++) { double d = (paceT[i] - paceT[i - 1]) * 1000; a = std::min(a, d); b = std::max(b, d); sm += d; sq2 += d * d; k++; }
         double m = sm / k; printf("Начало кадров (после ограничителя): среднее %.4f мс, от %.4f до %.4f, разброс (σ) %.4f мс\n", m, a, b, std::sqrt(std::max(sq2 / k - m * m, 0.0))); }
       fflush(stdout); break; }
+    if (recDir && hidden && f >= recSkip) { gpu::waitIdle(); char nm[64]; snprintf(nm, sizeof nm, "/f%05d.png", f - recSkip); saveShot(uiImg, std::string(recDir) + nm); }
     if (!shot.empty() && ++f >= frames) { gpu::waitIdle(); saveShot(uiImg, shot);
       auto L = gpu::frameLows(); printf("Кадры: %.1f к/с, 1%% low %.1f, 0,1%% low %.1f, худший %.2f мс (%d кадров)\n", L.avgFps, L.low1, L.low01, L.maxMs, L.n); fflush(stdout); break; }
   }
