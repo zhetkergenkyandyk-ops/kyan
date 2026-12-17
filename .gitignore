@@ -1,0 +1,8 @@
+engine/build_spv/
+build/
+build-*/
+*.obj
+*.o
+__pycache__/
+.DS_Store
+website/node_modules/
