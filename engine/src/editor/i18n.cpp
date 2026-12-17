@@ -77,6 +77,9 @@ std::string trCore(const std::string& s, int depth) {
       return s.substr(0, a) + l + sp + r + s.substr(b); }
     // «Подпись:» / «Подпись…» без пробела после знака
     for (const char* tail : {":", "\xE2\x80\xA6", "?", "!", "."}) { size_t n = strlen(tail); if (core.size() > n && core.compare(core.size() - n, n, tail) == 0 && lookup(core.substr(0, core.size() - n), out)) return s.substr(0, a) + out + tail + s.substr(b); }
+    // имена с номером: «Постамент2» → «Pedestal2»
+    size_t d = core.size(); while (d > 0 && isDigit(core[d - 1])) d--;
+    if (d > 0 && d < core.size() && lookup(core.substr(0, d), out)) return s.substr(0, a) + out + core.substr(d) + s.substr(b);
   }
   return s;
 }

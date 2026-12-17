@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quanta Engine</title>
+<meta name="claude:search" content="Promo website for Quanta Engine, a Vulkan game engine with a visual editor, physics joints, vehicles, no-code gameplay components and Lua scripting. A cinematic dark page with a live WebGL landscape, an interactive physics demo you can drag, real editor screenshots and a language switcher. Similar to a game engine landing page like Unreal or Godot.">
+<meta name="description" content="Quanta Engine — игровой движок на Vulkan 1.3 с редактором, физикой, суставами, машинами и Lua.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#04060a;--bg2:#070b12;--panel:#0b121c;--line:rgba(150,200,240,.14);--ink:#eaf2fa;--mute:#93a7bb;--cy:#3cc4ff;--cy2:#9be6ff;--hot:#ff5b36;--disp:"Unbounded","Inter",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{max-width:100%;display:block}
+h1,h2,h3{font-family:var(--disp);font-weight:700;line-height:1.05;margin:0;letter-spacing:-.01em}
+h2{font-size:clamp(30px,4.4vw,52px);max-width:16ch}
+h3{font-size:18px;font-weight:500;line-height:1.25}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(5vw,16px)}
+.band{padding-block:clamp(64px,9vw,140px)}
+.lead{font-size:clamp(16px,1.5vw,19px);color:var(--mute);max-width:62ch;margin-top:20px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:999px;font:600 16px/1 "Inter",sans-serif;text-decoration:none;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;transition:transform .25s,background .25s,box-shadow .25s}
+.btn:hover{transform:translateY(-2px);background:rgba(255,255,255,.08)}
+.btn:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--cy2);outline-offset:3px}
+.btn.main{background:var(--cy);border-color:var(--cy);color:#02121c;box-shadow:0 10px 40px -10px rgba(60,196,255,.7)}
+.btn.main:hover{background:var(--cy2);box-shadow:0 14px 50px -8px rgba(60,196,255,.9)}
+.btn svg{width:18px;height:18px}
+
+/* навигация */
+header{position:fixed;inset:0 0 auto;z-index:20;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+header.on{background:rgba(4,6,10,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--line)}
+nav{display:flex;align-items:center;gap:22px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 17px/1 var(--disp);flex:none}
+.logo svg{width:34px;height:34px}
+.links{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
+.links a{text-decoration:none;color:var(--mute);font-size:15px;transition:color .2s}
+.links a:hover{color:var(--ink)}
+.lang{position:relative;flex:none}
+.lang select{appearance:none;-webkit-appearance:none;background:rgba(255,255,255,.05);color:var(--ink);border:1px solid var(--line);border-radius:999px;height:40px;padding:0 34px 0 14px;font:500 15px "Inter",sans-serif;cursor:pointer}
+.lang:after{content:"";position:absolute;right:14px;top:17px;width:7px;height:7px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none}
+.lang option{background:#0b121c}
+nav .btn{min-height:40px;padding:0 16px;font-size:15px}
+@media(max-width:900px){.links{display:none}nav .btn{display:none}.lang{margin-left:auto}}
+
+/* герой */
+.hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;isolation:isolate}
+#sky{position:absolute;inset:0;width:100%;height:100%;z-index:-2;background:radial-gradient(120% 80% at 70% 30%,#16324a 0%,#08121e 45%,#04060a 80%)}
+.hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(4,6,10,.55) 0%,rgba(4,6,10,0) 30%,rgba(4,6,10,0) 55%,var(--bg) 100%),linear-gradient(90deg,rgba(4,6,10,.75) 0%,rgba(4,6,10,0) 60%)}
+.hero .wrap{width:100%;padding-top:120px;padding-bottom:clamp(36px,6vw,72px)}
+.hero h1{font-size:clamp(48px,9.5vw,136px);letter-spacing:-.03em;line-height:.95}
+.hero h1 span{display:block;color:var(--cy)}
+.hero .lead{color:#c3d3e2;font-size:clamp(17px,1.7vw,21px);max-width:44ch}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.meta{margin-top:18px;color:var(--mute);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;margin-top:clamp(40px,7vw,90px);background:var(--line);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.stats div{background:rgba(5,9,15,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:20px 22px}
+.stats b{display:block;font:700 clamp(30px,3.6vw,46px)/1 var(--disp);color:var(--ink)}
+.stats div:first-child b{color:var(--cy)}
+.stats span{display:block;margin-top:8px;color:var(--mute);font-size:14px;line-height:1.35}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:last-child{grid-column:1/-1}}
+
+/* редактор */
+.stage{perspective:1600px;margin-top:clamp(36px,5vw,64px)}
+.shot{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 60px 120px -40px rgba(0,0,0,.9),0 0 0 1px rgba(60,196,255,.08),0 0 120px -30px rgba(60,196,255,.45);transform-origin:50% 0;will-change:transform;background:#0b121c}
+.shot img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.shot:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 40%,rgba(155,230,255,.12) 50%,transparent 60%);background-size:250% 100%;animation:sheen 7s ease-in-out infinite;pointer-events:none;z-index:1}
+@keyframes sheen{0%,100%{background-position:120% 0}50%{background-position:-20% 0}}
+.tags{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.tag{border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;color:#c3d3e2;background:rgba(255,255,255,.03);cursor:pointer;transition:border-color .2s,background .2s,color .2s;font-family:inherit;min-height:40px}
+.tag[aria-pressed=true]{border-color:var(--cy);color:var(--ink);background:rgba(60,196,255,.12)}
+.note{color:var(--mute);font-size:13px;margin-top:14px}
+
+/* рендер */
+.render{background:linear-gradient(180deg,var(--bg) 0%,#06101a 100%)}
+.split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center}
+@media(max-width:880px){.split{grid-template-columns:minmax(0,1fr)}}
+.pic{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);aspect-ratio:930/526}
+.pic img{width:100%;height:100%;object-fit:cover;transform:scale(1.12);will-change:transform}
+.pic figcaption{position:absolute;left:14px;bottom:14px;background:rgba(4,6,10,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;color:#d3e1ee}
+.list{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:2px}
+.list li{display:flex;gap:14px;align-items:baseline;padding:13px 0;border-bottom:1px solid var(--line);font-size:16px}
+.list li:before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--cy);box-shadow:0 0 12px var(--cy);transform:translateY(-1px)}
+
+/* физика */
+.phys{background:#06101a;position:relative}
+.demo{position:relative;margin-top:clamp(30px,4vw,48px);border-radius:20px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(90% 120% at 50% 0%,#0f2133 0%,#060c14 70%)}
+#pc{display:block;width:100%;aspect-ratio:1000/520;touch-action:pan-y;cursor:grab}
+#pc.drag{cursor:grabbing}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;padding:14px;border-top:1px solid var(--line);background:rgba(4,6,10,.6)}
+.ctl .btn{min-height:44px;font-size:15px}
+.ctl .btn.hot{border-color:rgba(255,91,54,.5);color:#ffd3c8}
+.joints{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-top:28px}
+.joints div{padding:16px 4px 0;border-top:1px solid var(--line)}
+.joints svg{width:44px;height:44px;margin-bottom:10px}
+.joints b{display:block;font:500 15px/1.25 var(--disp)}
+.joints span{display:block;color:var(--mute);font-size:14px;margin-top:6px;line-height:1.4}
+@media(max-width:1000px){.joints{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.joints{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* без кода */
+.nocode{background:linear-gradient(180deg,#06101a 0%,var(--bg) 100%);overflow:hidden}
+.rows{margin-top:40px;display:grid;gap:12px;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.row{display:flex;gap:12px;width:max-content;animation:run 60s linear infinite}
+.row.b{animation-direction:reverse;animation-duration:75s}
+.rows:hover .row{animation-play-state:paused}
+.row span{flex:none;border:1px solid var(--line);border-radius:12px;padding:12px 16px;font:500 14px/1 "JetBrains Mono",ui-monospace,Consolas,monospace;color:#c8d8e6;background:rgba(255,255,255,.025)}
+.row span.k{color:var(--cy2);border-color:rgba(60,196,255,.35)}
+@keyframes run{to{transform:translateX(-50%)}}
+.comps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(16px,2.4vw,32px);margin-top:56px}
+.comps div{position:relative;padding-top:56px}
+.comps svg{position:absolute;top:0;left:0;width:40px;height:40px}
+.comps b{display:block;font:500 17px/1.2 var(--disp)}
+.comps span{display:block;color:var(--mute);font-size:15px;margin-top:8px}
+@media(max-width:980px){.comps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* lua */
+.code{position:relative;border-radius:18px;border:1px solid var(--line);background:#070d16;overflow:hidden}
+.code pre{margin:0;padding:26px 24px;font:14.5px/1.75 "JetBrains Mono",ui-monospace,Consolas,monospace;overflow-x:auto;color:#d6e3ef}
+.code .bar{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line);color:var(--mute);font-size:13px}
+.code .bar i{width:10px;height:10px;border-radius:50%;background:#1d2a39}
+.code .bar button{margin-left:auto;min-height:36px;padding:0 14px;font-size:14px}
+.kw{color:#ff8f6b}.fn{color:var(--cy2)}.st{color:#b9f0a8}.cm{color:#6f8499;font-style:italic}.nu{color:#ffcf6b}
+
+/* языки */
+.langs{background:var(--bg)}
+.hello{font:700 clamp(54px,11vw,170px)/1 var(--disp);letter-spacing:-.03em;color:var(--ink);height:1.1em;overflow:hidden;margin-top:10px}
+.hello span{display:block;transition:transform .7s cubic-bezier(.7,0,.2,1),opacity .7s;background:linear-gradient(90deg,var(--ink),var(--cy2) 60%,var(--cy));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hello span.out{transform:translateY(-100%);opacity:0}
+.hello span.in{transform:translateY(100%);opacity:0;transition:none}
+.names{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:26px;color:var(--mute);font-size:17px}
+.names b{color:var(--ink);font-weight:500}
+.gal{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:14px;margin-top:48px}
+.gal .big{border-radius:16px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9;background:#0b121c}
+.gal .big img{width:100%;height:100%;object-fit:cover;transition:opacity .35s}
+.thumbs{display:grid;gap:10px;align-content:start}
+.thumbs button{all:unset;cursor:pointer;display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;padding:8px;border-radius:12px;border:1px solid var(--line);color:var(--mute);font-size:15px;transition:border-color .2s,color .2s,background .2s}
+.thumbs button img{width:72px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}
+.thumbs button[aria-pressed=true]{border-color:var(--cy);color:var(--ink);background:rgba(60,196,255,.08)}
+.thumbs button:focus-visible{outline:2px solid var(--cy2);outline-offset:2px}
+@media(max-width:820px){.gal{grid-template-columns:minmax(0,1fr)}.thumbs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* скачать */
+.dl{position:relative;overflow:hidden;background:radial-gradient(80% 120% at 85% 100%,rgba(60,196,255,.22) 0%,rgba(4,6,10,0) 60%),#050a11;border-top:1px solid var(--line)}
+.dl .grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:start}
+@media(max-width:880px){.dl .grid{grid-template-columns:minmax(0,1fr)}}
+.steps{list-style:none;padding:0;margin:30px 0 0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line);font-size:17px}
+.steps li:before{content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--cy);color:var(--cy);font:700 15px var(--disp)}
+.req{border:1px solid var(--line);border-radius:18px;padding:26px;background:rgba(255,255,255,.02)}
+.req h3{margin-bottom:12px}
+.req ul{margin:0;padding-left:18px;color:#c3d3e2}
+.req li{padding:6px 0}
+.req .btn{margin-top:22px;width:100%;justify-content:center}
+.req .note{text-align:center}
+footer{border-top:1px solid var(--line);padding-block:34px;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between}
+
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header id="top">
+  <nav class="wrap">
+    <a class="logo" href="#hero" aria-label="Quanta Engine">
+      <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><g stroke="#3cc4ff" stroke-width="3"><ellipse cx="32" cy="32" rx="28" ry="11"/><ellipse cx="32" cy="32" rx="28" ry="11" transform="rotate(60 32 32)"/><ellipse cx="32" cy="32" rx="28" ry="11" transform="rotate(-60 32 32)"/></g><circle cx="32" cy="32" r="7" fill="#9be6ff"/><circle cx="32" cy="32" r="3.5" fill="#04060a"/></svg>
+      Quanta
+    </a>
+    <div class="links">
+      <a href="#render" data-i="n1">Возможности</a>
+      <a href="#physics" data-i="n2">Физика</a>
+      <a href="#nocode" data-i="n3">Без кода</a>
+      <a href="#lua">Lua</a>
+      <a href="#langs" data-i="n5">Языки</a>
+    </div>
+    <label class="lang"><span class="sr" hidden>Language</span>
+      <select id="lang" aria-label="Language">
+        <option value="ru">Русский</option><option value="en">English</option><option value="kk">Қазақша</option><option value="uk">Українська</option><option value="de">Deutsch</option><option value="es">Español</option>
+      </select>
+    </label>
+    <a class="btn main" href="#download" data-i="n6">Скачать</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero" id="hero">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h1>Quanta<span>Engine</span></h1>
+    <p class="lead" data-i="h_sub">Игровой движок на Vulkan 1.3 с редактором, где игру собирают мышью: свет, физика, суставы, машины и игровая логика — из готовых частей. Lua — когда захочется большего.</p>
+    <div class="cta">
+      <a class="btn main" href="#download"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.4 4.5v7H3zM11.3 4.4 21 3v8.5h-9.7zM3 12.4h7.4v7.1L3 18.5zM11.3 12.4H21V21l-9.7-1.4z"/></svg><span data-i="h_cta1">Скачать для Windows</span></a>
+      <a class="btn" href="#physics" data-i="h_cta2">Попробовать физику</a>
+    </div>
+    <p class="meta" data-i="h_meta">Windows 10 и 11 · 64 бит · видеокарта с Vulkan 1.3</p>
+    <div class="stats" id="stats">
+      <div><b data-n="174">174</b><span data-i="s1">готовых частей</span></div>
+      <div><b data-n="85">85</b><span data-i="s2">типов объектов</span></div>
+      <div><b data-n="7">7</b><span data-i="s3">видов суставов</span></div>
+      <div><b data-n="9">9</b><span data-i="s4">языков редактора</span></div>
+      <div><b data-n="47">47</b><span data-i="s5">физических тестов пройдено</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="editor">
+  <div class="wrap">
+    <h2 data-i="e_h">Редактор, в котором результат виден сразу</h2>
+    <p class="lead" data-i="e_p">Перетащите часть из палитры во вьюпорт — она встанет на поверхность под курсором. Камера, свет, небо и пол уже на месте, F5 — и игра запущена.</p>
+    <div class="stage"><div class="shot" id="shot"><img id="shotImg" src="img/nature.webp" width="1600" height="900" alt="Редактор Quanta: сцена природы с травой, лесом и людьми"></div></div>
+    <div class="tags" id="shotTags">
+      <button class="tag" aria-pressed="true" data-src="img/nature.webp" data-i="e_t1">Природа: почти 11 млн треугольников в сцене</button>
+      <button class="tag" aria-pressed="false" data-src="img/world.webp" data-i="e_t2">Открытый мир: ландшафт правится кистями</button>
+      <button class="tag" aria-pressed="false" data-src="img/showcase.webp" data-i="e_t3">Витрина: стекло, металл, свечение</button>
+    </div>
+    <p class="note" data-i="e_note">Настоящие снимки редактора Quanta, без обработки.</p>
+  </div>
+</section>
+
+<section class="band render" id="render">
+  <div class="wrap split">
+    <figure class="pic" style="margin:0"><img id="par" src="img/world-view.webp" width="930" height="526" alt="Открытый мир в Quanta: горы, трава и лес"><figcaption data-i="r_cap">Открытый мир, вьюпорт редактора</figcaption></figure>
+    <div>
+      <h2 data-i="r_h">Свет, который ведёт себя как настоящий</h2>
+      <p class="lead" data-i="r_p">Аппаратная трассировка лучей на RTX и Radeon, виртуальные тени, объёмный непрямой свет, облака и туман. Скалы из миллионов треугольников рисуются кластерами и сами упрощаются вдали.</p>
+      <ul class="list">
+        <li data-i="r1">Лучи: тени, отражения, непрямой свет и AO</li>
+        <li data-i="r2">Виртуальные тени — точные и вблизи, и вдали</li>
+        <li data-i="r3">Кластерная геометрия на миллионы треугольников</li>
+        <li data-i="r4">Сотни тысяч частиц на видеокарте</li>
+        <li data-i="r5">Трава и леса, качающиеся на ветру</li>
+        <li data-i="r6">Временной апскейл и резкость RCAS</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band phys" id="physics">
+  <div class="wrap">
+    <h2 data-i="p_h">Физика, из которой собирается любой механизм</h2>
+    <p class="lead" data-i="p_p">Твёрдые тела с трением и качением, семь видов суставов с пределами, моторами и пружинами, машины на подвеске, вода с плавучестью, ветер и взрывы. Потяните мост или шар мышью.</p>
+    <div class="demo">
+      <canvas id="pc" aria-label="Physics demo: rope bridge, crates and a wrecking ball"></canvas>
+      <div class="ctl">
+        <button class="btn" id="bDrop" data-i="p_b1">Бросить ящики</button>
+        <button class="btn hot" id="bBoom" data-i="p_b2">Взрыв</button>
+        <button class="btn" id="bCut" data-i="p_b3">Перерезать мост</button>
+        <button class="btn" id="bReset" data-i="p_b4">Сначала</button>
+      </div>
+    </div>
+    <p class="note" data-i="p_note">Упрощённая 2D-модель прямо в браузере; в движке — полноценная 3D-физика с подшагами и островами.</p>
+    <div class="joints" id="joints"></div>
+  </div>
+</section>
+
+<section class="band nocode" id="nocode">
+  <div class="wrap">
+    <h2 data-i="g_h">Игра без единой строчки кода</h2>
+    <p class="lead" data-i="g_p">Положите компонент в объект — и он заработает: персонаж от первого и третьего лица, машина, здоровье и урон, монеты и аптечки, телепорты, прыжковые площадки и переход на следующий уровень.</p>
+  </div>
+  <div class="rows" aria-hidden="true"><div class="row" id="rowA"></div><div class="row b" id="rowB"></div></div>
+  <div class="wrap"><div class="comps" id="comps"></div></div>
+</section>
+
+<section class="band" id="lua">
+  <div class="wrap split">
+    <div>
+      <h2 data-i="l_h">Lua 5.4, когда захочется большего</h2>
+      <p class="lead" data-i="l_p">Скрипты перезагружаются на лету. Свойства объекта доступны по имени, сигналы подключаются одной строкой, а переменные из export видны в инспекторе.</p>
+    </div>
+    <div class="code">
+      <div class="bar"><i></i><i></i><i></i><span>coin.lua</span><button class="btn" id="copy" data-i="l_copy">Копировать</button></div>
+      <pre id="src"><span class="cm" data-i="c1">-- монета: крутится и даёт очки</span>
+<span class="fn">export</span> { speed = <span class="nu">3.0</span>, points = <span class="nu">10</span> }
+
+<span class="kw">function</span> <span class="fn">_ready</span>()
+  <span class="fn">connect</span>(<span class="st">"body_entered"</span>, <span class="kw">function</span>(body)
+    <span class="kw">if</span> body:<span class="fn">is_in_group</span>(<span class="st">"player"</span>) <span class="kw">then</span>
+      <span class="fn">game_add</span>(<span class="st">"score"</span>, points)
+      <span class="fn">queue_free</span>()
+    <span class="kw">end</span>
+  <span class="kw">end</span>)
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">_process</span>(dt)
+  <span class="fn">rotate_y</span>(speed * dt)
+<span class="kw">end</span></pre>
+    </div>
+  </div>
+</section>
+
+<section class="band langs" id="langs">
+  <div class="wrap">
+    <h2 data-i="t_h">Редактор говорит на девяти языках</h2>
+    <div class="hello" aria-hidden="true"><span id="hello">Привет</span></div>
+    <p class="lead" data-i="t_p">Язык меняется на лету, без перезапуска. Для ваших игр — таблица переводов и функция tr().</p>
+    <div class="names"><b>Русский</b><b>English</b><b>Қазақша</b><b>Українська</b><b>Deutsch</b><b>Español</b><b>Français</b><b>Português</b><b>Türkçe</b></div>
+    <div class="gal">
+      <div class="big"><img id="galImg" src="img/world-kk.webp" width="1600" height="900" alt="Редактор Quanta на казахском языке"></div>
+      <div class="thumbs" id="thumbs">
+        <button aria-pressed="true" data-src="img/world-kk.webp"><img src="img/world-kk.webp" alt="" width="72" height="41">Қазақша</button>
+        <button aria-pressed="false" data-src="img/editor-de.webp"><img src="img/editor-de.webp" alt="" width="72" height="41">Deutsch</button>
+        <button aria-pressed="false" data-src="img/manager-fr.webp"><img src="img/manager-fr.webp" alt="" width="72" height="41">Français</button>
+        <button aria-pressed="false" data-src="img/world.webp"><img src="img/world.webp" alt="" width="72" height="41">English</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band dl" id="download">
+  <div class="wrap grid">
+    <div>
+      <h2 data-i="d_h">Скачайте и начните сегодня</h2>
+      <ol class="steps">
+        <li data-i="d1">Распакуйте архив в любую папку</li>
+        <li data-i="d2">Запустите Quanta.exe</li>
+        <li data-i="d3">Выберите шаблон — сцена с небом, солнцем и полом откроется сразу</li>
+      </ol>
+    </div>
+    <div class="req">
+      <h3 data-i="d_req">Требования</h3>
+      <ul>
+        <li data-i="q1">Windows 10 или 11, 64 бит</li>
+        <li data-i="q2">Видеокарта с Vulkan 1.3 и свежий драйвер</li>
+        <li data-i="q3">Для трассировки лучей — GeForce RTX или Radeon RX 6000 и новее</li>
+      </ul>
+      <a class="btn main" href="downloads/QuantaEngine_win.zip" data-i="d_btn">Скачать Quanta Engine</a>
+      <p class="note" data-i="d_hint">В архиве: Quanta.exe, исходный код и README.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Quanta Engine · C++17 · Vulkan 1.3 · Lua 5.4</span>
+    <span data-i="f1">Сторонние компоненты: Dear ImGui, Lua, GLFW, Assimp, miniaudio, stb, cgltf. Шрифты Noto Sans и JetBrains Mono — SIL OFL.</span>
+  </div>
+</footer>
+
+<script>
+{
+const T = {
+en:{n1:"Features",n2:"Physics",n3:"No code",n5:"Languages",n6:"Download",
+h_sub:"A Vulkan 1.3 game engine with an editor where games are built with the mouse: light, physics, joints, vehicles and gameplay logic from ready-made parts. Lua when you want more.",
+h_cta1:"Download for Windows",h_cta2:"Try the physics",h_meta:"Windows 10 and 11 · 64-bit · Vulkan 1.3 GPU",
+s1:"ready-made parts",s2:"object types",s3:"joint types",s4:"editor languages",s5:"physics tests passed",
+e_h:"An editor where you see the result at once",e_p:"Drag a part from the palette into the viewport and it lands on the surface under the cursor. Camera, light, sky and floor are already there; press F5 and the game runs.",
+e_t1:"Nature: almost 11 million triangles in the scene",e_t2:"Open world: terrain sculpted with brushes",e_t3:"Showcase: glass, metal, glow",e_note:"Real screenshots of the Quanta editor, unedited.",
+r_cap:"Open world, editor viewport",r_h:"Light that behaves like the real thing",r_p:"Hardware ray tracing on RTX and Radeon, virtual shadow maps, volumetric indirect light, clouds and fog. Rocks of millions of triangles are drawn in clusters and simplify themselves in the distance.",
+r1:"Ray-traced shadows, reflections, indirect light and AO",r2:"Virtual shadows, sharp both near and far",r3:"Cluster geometry for millions of triangles",r4:"Hundreds of thousands of GPU particles",r5:"Grass and forests swaying in the wind",r6:"Temporal upscaling and RCAS sharpening",
+p_h:"Physics to build any mechanism",p_p:"Rigid bodies with friction and rolling, seven joint types with limits, motors and springs, cars on suspension, water with buoyancy, wind and explosions. Drag the bridge or the ball with your mouse.",
+p_b1:"Drop crates",p_b2:"Explosion",p_b3:"Cut the bridge",p_b4:"Reset",p_note:"A simplified 2D model right in the browser; the engine runs full 3D physics with substeps and islands.",
+j1:"Pin",j1d:"chains, ropes, pendulums",j2:"Hinge",j2d:"doors, wheels, windmills",j3:"Slider",j3d:"pistons, elevators, suspension",j4:"Cone twist",j4d:"ragdoll shoulders and hips",j5:"Weld",j5d:"destructible buildings",j6:"Spring",j6d:"cables, trampolines, rope swings",j7:"6 degrees of freedom",j7d:"any mechanism",
+g_h:"A game without a single line of code",g_p:"Drop a component into an object and it just works: first- and third-person character, car, health and damage, coins and medkits, teleports, jump pads and moving on to the next level.",
+g1:"Character",g1d:"walk, run, jump, first and third person, platformer",g2:"Car",g2d:"throttle, steering, brake, suspension and tire grip",g3:"Health and damage",g3d:"lava, spikes, explosions, death and respawn",g4:"Items",g4d:"coins, medkits, keys; the score counts itself",g5:"Portals and levels",g5d:"teleports, jump pads, finish and scene change",
+l_h:"Lua 5.4 when you want more",l_p:"Scripts reload on the fly. Object properties are available by name, signals connect in one line, and export variables show up in the inspector.",l_copy:"Copy",l_copied:"Copied",c1:"-- coin: spins and gives points",
+t_h:"The editor speaks nine languages",t_p:"The language changes on the fly, without a restart. For your games: a translation table and the tr() function.",
+d_h:"Download and start today",d1:"Unpack the archive into any folder",d2:"Run Quanta.exe",d3:"Pick a template: a scene with sky, sun and floor opens right away",d_req:"Requirements",q1:"Windows 10 or 11, 64-bit",q2:"A Vulkan 1.3 GPU with a recent driver",q3:"For ray tracing: GeForce RTX or Radeon RX 6000 and newer",d_btn:"Download Quanta Engine",d_hint:"The archive contains Quanta.exe, source code and a README.",
+f1:"Third-party components: Dear ImGui, Lua, GLFW, Assimp, miniaudio, stb, cgltf. Fonts Noto Sans and JetBrains Mono, SIL OFL."},
+kk:{n1:"Мүмкіндіктер",n2:"Физика",n3:"Кодсыз",n5:"Тілдер",n6:"Жүктеу",
+h_sub:"Vulkan 1.3 негізіндегі ойын қозғалтқышы. Редакторында ойын тінтуірмен құрастырылады: жарық, физика, буындар, көліктер мен ойын логикасы — дайын бөлшектерден. Көбірек қажет болса — Lua.",
+h_cta1:"Windows үшін жүктеу",h_cta2:"Физиканы байқап көру",h_meta:"Windows 10 және 11 · 64 бит · Vulkan 1.3 бейнекартасы",
+s1:"дайын бөлшек",s2:"нысан түрі",s3:"буын түрі",s4:"редактор тілі",s5:"физика тесті өтті",
+e_h:"Нәтижесі бірден көрінетін редактор",e_p:"Бөлшекті палитрадан вьюпортқа сүйреңіз — ол курсор астындағы бетке орналасады. Камера, жарық, аспан мен еден дайын, F5 басыңыз — ойын іске қосылады.",
+e_t1:"Табиғат: сахнада 11 млн-ға жуық үшбұрыш",e_t2:"Ашық әлем: жер бедері қылқаламмен өзгертіледі",e_t3:"Витрина: шыны, металл, жарқырау",e_note:"Quanta редакторының өңделмеген нақты скриншоттары.",
+r_cap:"Ашық әлем, редактор вьюпорты",r_h:"Шынайы жарық",r_p:"RTX пен Radeon-да аппараттық сәуле трассировкасы, виртуалды көлеңкелер, көлемді жанама жарық, бұлттар мен тұман. Миллиондаған үшбұрыштан тұратын жартастар кластерлермен сызылып, алыста өздігінен жеңілдейді.",
+r1:"Сәулелер: көлеңке, шағылысу, жанама жарық және AO",r2:"Виртуалды көлеңкелер — жақында да, алыста да дәл",r3:"Миллиондаған үшбұрышқа арналған кластерлік геометрия",r4:"Бейнекартада жүз мыңдаған бөлшек",r5:"Желмен тербелетін шөп пен ормандар",r6:"Уақыттық апскейл және RCAS айқындығы",
+p_h:"Кез келген механизм құрастырылатын физика",p_p:"Үйкеліс пен домалауы бар қатты денелер, шектері, моторлары мен серіппелері бар буынның жеті түрі, аспалы көліктер, қалқымалы су, жел мен жарылыстар. Көпірді немесе шарды тінтуірмен тартыңыз.",
+p_b1:"Жәшіктерді тастау",p_b2:"Жарылыс",p_b3:"Көпірді кесу",p_b4:"Басынан",p_note:"Браузердегі жеңілдетілген 2D-модель; қозғалтқышта — толыққанды 3D-физика.",
+j1:"Нүктелік топса",j1d:"шынжыр, арқан, маятник",j2:"Топса",j2d:"есік, дөңгелек, диірмен",j3:"Сырғытпа",j3d:"поршень, лифт, аспа",j4:"Конус",j4d:"рэгдолл иығы мен жамбасы",j5:"Дәнекерлеу",j5d:"қирайтын құрылыстар",j6:"Серіппе",j6d:"трос, батут, тарзанка",j7:"6 еркіндік дәрежесі",j7d:"кез келген механизм",
+g_h:"Бір жол кодсыз ойын",g_p:"Компонентті нысанға салыңыз — ол бірден жұмыс істейді: бірінші және үшінші жақтан кейіпкер, көлік, денсаулық пен зақым, тиындар мен дәрі қобдишалары, телепорттар, секіру алаңдары және келесі деңгейге өту.",
+g1:"Кейіпкер",g1d:"жүру, жүгіру, секіру, бірінші және үшінші жақ, платформер",g2:"Көлік",g2d:"газ, рөл, тежегіш, аспа және шина ілінісі",g3:"Денсаулық пен зақым",g3d:"лава, тікендер, жарылыс, өлім мен қайта туу",g4:"Заттар",g4d:"тиын, дәрі, кілт — ұпай өзі есептеледі",g5:"Порталдар мен деңгейлер",g5d:"телепорт, батут, мәре және сахна ауысуы",
+l_h:"Көбірек қажет болса — Lua 5.4",l_p:"Скрипттер бірден қайта жүктеледі. Нысан қасиеттері атымен қолжетімді, сигналдар бір жолмен қосылады, ал export айнымалылары инспекторда көрінеді.",l_copy:"Көшіру",l_copied:"Көшірілді",c1:"-- тиын: айналады және ұпай береді",
+t_h:"Редактор тоғыз тілде сөйлейді",t_p:"Тіл қайта іске қоспай-ақ ауысады. Ойындарыңыз үшін — аудармалар кестесі және tr() функциясы.",
+d_h:"Жүктеп алып, бүгін бастаңыз",d1:"Мұрағатты кез келген бумаға ашыңыз",d2:"Quanta.exe іске қосыңыз",d3:"Үлгіні таңдаңыз — аспаны, күні мен едені бар сахна бірден ашылады",d_req:"Талаптар",q1:"Windows 10 немесе 11, 64 бит",q2:"Vulkan 1.3 бейнекартасы және жаңа драйвер",q3:"Сәуле трассировкасы үшін — GeForce RTX немесе Radeon RX 6000 және жаңарақ",d_btn:"Quanta Engine жүктеу",d_hint:"Мұрағатта: Quanta.exe, бастапқы код және README.",
+f1:"Бөгде компоненттер: Dear ImGui, Lua, GLFW, Assimp, miniaudio, stb, cgltf. Noto Sans және JetBrains Mono қаріптері — SIL OFL."},
+uk:{n1:"Можливості",n2:"Фізика",n3:"Без коду",n5:"Мови",n6:"Завантажити",
+h_sub:"Ігровий рушій на Vulkan 1.3 з редактором, де гру збирають мишею: світло, фізика, суглоби, машини та ігрова логіка — з готових частин. Lua — коли захочеться більшого.",
+h_cta1:"Завантажити для Windows",h_cta2:"Спробувати фізику",h_meta:"Windows 10 і 11 · 64 біт · відеокарта з Vulkan 1.3",
+s1:"готових частин",s2:"типів об'єктів",s3:"видів суглобів",s4:"мов редактора",s5:"фізичних тестів пройдено",
+e_h:"Редактор, у якому результат видно одразу",e_p:"Перетягніть частину з палітри у вьюпорт — вона стане на поверхню під курсором. Камера, світло, небо й підлога вже на місці, F5 — і гра запущена.",
+e_t1:"Природа: майже 11 млн трикутників у сцені",e_t2:"Відкритий світ: ландшафт редагується пензлями",e_t3:"Вітрина: скло, метал, світіння",e_note:"Справжні знімки редактора Quanta, без обробки.",
+r_cap:"Відкритий світ, вьюпорт редактора",r_h:"Світло, що поводиться як справжнє",r_p:"Апаратне трасування променів на RTX і Radeon, віртуальні тіні, об'ємне непряме світло, хмари й туман. Скелі з мільйонів трикутників малюються кластерами й самі спрощуються вдалині.",
+r1:"Промені: тіні, відбиття, непряме світло й AO",r2:"Віртуальні тіні — точні і зблизька, і вдалині",r3:"Кластерна геометрія на мільйони трикутників",r4:"Сотні тисяч частинок на відеокарті",r5:"Трава й ліси, що гойдаються на вітрі",r6:"Часовий апскейл і різкість RCAS",
+p_h:"Фізика, з якої збирається будь-який механізм",p_p:"Тверді тіла з тертям і коченням, сім видів суглобів з межами, моторами й пружинами, машини на підвісці, вода з плавучістю, вітер і вибухи. Потягніть міст або кулю мишею.",
+p_b1:"Кинути ящики",p_b2:"Вибух",p_b3:"Перерізати міст",p_b4:"Спочатку",p_note:"Спрощена 2D-модель просто в браузері; у рушії — повноцінна 3D-фізика з підкроками та островами.",
+j1:"Шарнір-точка",j1d:"ланцюги, мотузки, маятники",j2:"Петля",j2d:"двері, колеса, млини",j3:"Повзун",j3d:"поршні, ліфти, підвіска",j4:"Конус",j4d:"плечі та стегна регдолу",j5:"Зварювання",j5d:"руйнівні споруди",j6:"Пружина",j6d:"троси, батути, тарзанки",j7:"6 ступенів свободи",j7d:"будь-який механізм",
+g_h:"Гра без жодного рядка коду",g_p:"Покладіть компонент в об'єкт — і він запрацює: персонаж від першої та третьої особи, машина, здоров'я й шкода, монети й аптечки, телепорти, батути й перехід на наступний рівень.",
+g1:"Персонаж",g1d:"ходьба, біг, стрибок, перша й третя особа, платформер",g2:"Машина",g2d:"газ, кермо, гальмо, підвіска та зчеплення шин",g3:"Здоров'я і шкода",g3d:"лава, шипи, вибухи, смерть і відродження",g4:"Предмети",g4d:"монети, аптечки, ключі — рахунок росте сам",g5:"Портали й рівні",g5d:"телепорти, батути, фініш і зміна сцени",
+l_h:"Lua 5.4, коли захочеться більшого",l_p:"Скрипти перезавантажуються на льоту. Властивості об'єкта доступні за ім'ям, сигнали під'єднуються одним рядком, а змінні з export видно в інспекторі.",l_copy:"Копіювати",l_copied:"Скопійовано",c1:"-- монета: крутиться й дає очки",
+t_h:"Редактор розмовляє дев'ятьма мовами",t_p:"Мова змінюється на льоту, без перезапуску. Для ваших ігор — таблиця перекладів і функція tr().",
+d_h:"Завантажте й почніть сьогодні",d1:"Розпакуйте архів у будь-яку теку",d2:"Запустіть Quanta.exe",d3:"Виберіть шаблон — сцена з небом, сонцем і підлогою відкриється одразу",d_req:"Вимоги",q1:"Windows 10 або 11, 64 біт",q2:"Відеокарта з Vulkan 1.3 і свіжий драйвер",q3:"Для трасування променів — GeForce RTX або Radeon RX 6000 і новіші",d_btn:"Завантажити Quanta Engine",d_hint:"В архіві: Quanta.exe, вихідний код і README.",
+f1:"Сторонні компоненти: Dear ImGui, Lua, GLFW, Assimp, miniaudio, stb, cgltf. Шрифти Noto Sans і JetBrains Mono — SIL OFL."},
+de:{n1:"Funktionen",n2:"Physik",n3:"Ohne Code",n5:"Sprachen",n6:"Download",
+h_sub:"Eine Game-Engine auf Vulkan 1.3 mit einem Editor, in dem Spiele mit der Maus entstehen: Licht, Physik, Gelenke, Fahrzeuge und Spiellogik aus fertigen Teilen. Lua, wenn Sie mehr wollen.",
+h_cta1:"Für Windows herunterladen",h_cta2:"Physik ausprobieren",h_meta:"Windows 10 und 11 · 64 Bit · Grafikkarte mit Vulkan 1.3",
+s1:"fertige Teile",s2:"Objekttypen",s3:"Gelenktypen",s4:"Editorsprachen",s5:"Physiktests bestanden",
+e_h:"Ein Editor, in dem das Ergebnis sofort sichtbar ist",e_p:"Ziehen Sie ein Teil aus der Palette in den Viewport, und es landet auf der Oberfläche unter dem Cursor. Kamera, Licht, Himmel und Boden sind schon da; F5, und das Spiel läuft.",
+e_t1:"Natur: fast 11 Millionen Dreiecke in der Szene",e_t2:"Offene Welt: Gelände mit Pinseln formen",e_t3:"Vitrine: Glas, Metall, Leuchten",e_note:"Echte Screenshots des Quanta-Editors, unbearbeitet.",
+r_cap:"Offene Welt, Editor-Viewport",r_h:"Licht, das sich echt verhält",r_p:"Hardware-Raytracing auf RTX und Radeon, virtuelle Schatten, volumetrisches indirektes Licht, Wolken und Nebel. Felsen aus Millionen Dreiecken werden in Clustern gezeichnet und vereinfachen sich in der Ferne selbst.",
+r1:"Raytracing: Schatten, Reflexionen, indirektes Licht und AO",r2:"Virtuelle Schatten, scharf in Nähe und Ferne",r3:"Cluster-Geometrie für Millionen Dreiecke",r4:"Hunderttausende Partikel auf der GPU",r5:"Gras und Wälder, die sich im Wind wiegen",r6:"Temporales Upscaling und RCAS-Schärfe",
+p_h:"Physik, aus der jeder Mechanismus entsteht",p_p:"Starrkörper mit Reibung und Rollen, sieben Gelenktypen mit Grenzen, Motoren und Federn, Autos mit Federung, Wasser mit Auftrieb, Wind und Explosionen. Ziehen Sie die Brücke oder die Kugel mit der Maus.",
+p_b1:"Kisten fallen lassen",p_b2:"Explosion",p_b3:"Brücke kappen",p_b4:"Zurücksetzen",p_note:"Ein vereinfachtes 2D-Modell im Browser; die Engine rechnet volle 3D-Physik mit Teilschritten und Inseln.",
+j1:"Punktgelenk",j1d:"Ketten, Seile, Pendel",j2:"Scharnier",j2d:"Türen, Räder, Windmühlen",j3:"Schiene",j3d:"Kolben, Aufzüge, Federung",j4:"Kegelgelenk",j4d:"Schultern und Hüften einer Ragdoll",j5:"Schweißen",j5d:"zerstörbare Bauten",j6:"Feder",j6d:"Seile, Trampoline, Seilschaukeln",j7:"6 Freiheitsgrade",j7d:"jeder Mechanismus",
+g_h:"Ein Spiel ohne eine Zeile Code",g_p:"Legen Sie eine Komponente in ein Objekt, und sie funktioniert: Figur in Ego- und Third-Person-Sicht, Auto, Gesundheit und Schaden, Münzen und Medikits, Teleporter, Sprungfelder und der Wechsel ins nächste Level.",
+g1:"Figur",g1d:"gehen, rennen, springen, Ego- und Third-Person, Plattformer",g2:"Auto",g2d:"Gas, Lenkung, Bremse, Federung und Reifenhaftung",g3:"Gesundheit und Schaden",g3d:"Lava, Stacheln, Explosionen, Tod und Respawn",g4:"Gegenstände",g4d:"Münzen, Medikits, Schlüssel; der Punktestand zählt selbst",g5:"Portale und Level",g5d:"Teleporter, Sprungfelder, Ziel und Szenenwechsel",
+l_h:"Lua 5.4, wenn Sie mehr wollen",l_p:"Skripte laden im laufenden Betrieb neu. Objekteigenschaften sind per Name erreichbar, Signale werden in einer Zeile verbunden, und export-Variablen erscheinen im Inspektor.",l_copy:"Kopieren",l_copied:"Kopiert",c1:"-- Münze: dreht sich und gibt Punkte",
+t_h:"Der Editor spricht neun Sprachen",t_p:"Die Sprache wechselt sofort, ohne Neustart. Für Ihre Spiele: eine Übersetzungstabelle und die Funktion tr().",
+d_h:"Herunterladen und heute anfangen",d1:"Archiv in einen beliebigen Ordner entpacken",d2:"Quanta.exe starten",d3:"Vorlage wählen: eine Szene mit Himmel, Sonne und Boden öffnet sich sofort",d_req:"Systemanforderungen",q1:"Windows 10 oder 11, 64 Bit",q2:"Grafikkarte mit Vulkan 1.3 und aktuellem Treiber",q3:"Für Raytracing: GeForce RTX oder Radeon RX 6000 und neuer",d_btn:"Quanta Engine herunterladen",d_hint:"Im Archiv: Quanta.exe, Quellcode und README.",
+f1:"Komponenten von Drittanbietern: Dear ImGui, Lua, GLFW, Assimp, miniaudio, stb, cgltf. Schriften Noto Sans und JetBrains Mono, SIL OFL."},
+es:{n1:"Funciones",n2:"Física",n3:"Sin código",n5:"Idiomas",n6:"Descargar",
+h_sub:"Un motor de juegos sobre Vulkan 1.3 con un editor donde los juegos se arman con el ratón: luz, física, articulaciones, vehículos y lógica de juego a partir de piezas listas. Lua cuando quieras más.",
+h_cta1:"Descargar para Windows",h_cta2:"Probar la física",h_meta:"Windows 10 y 11 · 64 bits · GPU con Vulkan 1.3",
+s1:"piezas listas",s2:"tipos de objeto",s3:"tipos de articulación",s4:"idiomas del editor",s5:"pruebas de física superadas",
+e_h:"Un editor donde ves el resultado al instante",e_p:"Arrastra una pieza de la paleta a la vista y se coloca sobre la superficie bajo el cursor. Cámara, luz, cielo y suelo ya están ahí; pulsa F5 y el juego arranca.",
+e_t1:"Naturaleza: casi 11 millones de triángulos en la escena",e_t2:"Mundo abierto: terreno esculpido con pinceles",e_t3:"Escaparate: vidrio, metal, resplandor",e_note:"Capturas reales del editor de Quanta, sin retoques.",
+r_cap:"Mundo abierto, vista del editor",r_h:"Una luz que se comporta como la real",r_p:"Trazado de rayos por hardware en RTX y Radeon, sombras virtuales, luz indirecta volumétrica, nubes y niebla. Las rocas de millones de triángulos se dibujan por clústeres y se simplifican solas a distancia.",
+r1:"Rayos: sombras, reflejos, luz indirecta y AO",r2:"Sombras virtuales, nítidas de cerca y de lejos",r3:"Geometría por clústeres para millones de triángulos",r4:"Cientos de miles de partículas en la GPU",r5:"Hierba y bosques que se mecen con el viento",r6:"Escalado temporal y nitidez RCAS",
+p_h:"Física para construir cualquier mecanismo",p_p:"Cuerpos rígidos con fricción y rodadura, siete tipos de articulación con límites, motores y resortes, coches con suspensión, agua con flotabilidad, viento y explosiones. Arrastra el puente o la bola con el ratón.",
+p_b1:"Soltar cajas",p_b2:"Explosión",p_b3:"Cortar el puente",p_b4:"Reiniciar",p_note:"Un modelo 2D simplificado en el navegador; el motor ejecuta física 3D completa con subpasos e islas.",
+j1:"Pivote",j1d:"cadenas, cuerdas, péndulos",j2:"Bisagra",j2d:"puertas, ruedas, molinos",j3:"Deslizador",j3d:"pistones, ascensores, suspensión",j4:"Cono",j4d:"hombros y caderas de un ragdoll",j5:"Soldadura",j5d:"construcciones destructibles",j6:"Resorte",j6d:"cables, camas elásticas, columpios",j7:"6 grados de libertad",j7d:"cualquier mecanismo",
+g_h:"Un juego sin una sola línea de código",g_p:"Pon un componente en un objeto y funciona: personaje en primera y tercera persona, coche, salud y daño, monedas y botiquines, teletransportes, plataformas de salto y paso al siguiente nivel.",
+g1:"Personaje",g1d:"andar, correr, saltar, primera y tercera persona, plataformas",g2:"Coche",g2d:"acelerador, dirección, freno, suspensión y agarre",g3:"Salud y daño",g3d:"lava, pinchos, explosiones, muerte y reaparición",g4:"Objetos",g4d:"monedas, botiquines, llaves; la puntuación se cuenta sola",g5:"Portales y niveles",g5d:"teletransportes, trampolines, meta y cambio de escena",
+l_h:"Lua 5.4 cuando quieras más",l_p:"Los scripts se recargan en caliente. Las propiedades del objeto se leen por nombre, las señales se conectan en una línea y las variables de export aparecen en el inspector.",l_copy:"Copiar",l_copied:"Copiado",c1:"-- moneda: gira y da puntos",
+t_h:"El editor habla nueve idiomas",t_p:"El idioma cambia al instante, sin reiniciar. Para tus juegos: una tabla de traducciones y la función tr().",
+d_h:"Descarga y empieza hoy",d1:"Descomprime el archivo en cualquier carpeta",d2:"Ejecuta Quanta.exe",d3:"Elige una plantilla: se abre al instante una escena con cielo, sol y suelo",d_req:"Requisitos",q1:"Windows 10 u 11, 64 bits",q2:"GPU con Vulkan 1.3 y un controlador reciente",q3:"Para trazado de rayos: GeForce RTX o Radeon RX 6000 y posteriores",d_btn:"Descargar Quanta Engine",d_hint:"El archivo incluye Quanta.exe, el código fuente y un README.",
+f1:"Componentes de terceros: Dear ImGui, Lua, GLFW, Assimp, miniaudio, stb, cgltf. Fuentes Noto Sans y JetBrains Mono, SIL OFL."}
+};
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- суставы и компоненты ---------- */
+const ico = {
+ j1:'<circle cx="12" cy="10" r="5"/><circle cx="32" cy="34" r="5"/><path d="M15 14 29 30"/><circle cx="22" cy="22" r="3" fill="currentColor"/>',
+ j2:'<rect x="6" y="18" width="16" height="8" rx="2"/><rect x="22" y="10" width="16" height="8" rx="2" transform="rotate(-25 22 18)"/><circle cx="22" cy="22" r="3" fill="currentColor"/>',
+ j3:'<rect x="4" y="19" width="36" height="6" rx="3"/><rect x="16" y="13" width="12" height="18" rx="2"/>',
+ j4:'<path d="M22 22 8 6M22 22 36 6"/><path d="M8 6Q22 0 36 6" stroke-dasharray="3 3"/><circle cx="22" cy="22" r="4" fill="currentColor"/><path d="M22 26v14"/>',
+ j5:'<rect x="4" y="14" width="17" height="16" rx="2"/><rect x="23" y="14" width="17" height="16" rx="2"/><path d="M21 17v10M23 17v10" stroke-width="3"/>',
+ j6:'<path d="M22 2v6l-8 3 16 5-16 5 16 5-16 5 8 3v6"/><circle cx="22" cy="40" r="3" fill="currentColor"/>',
+ j7:'<path d="M22 4v36M4 22h36M9 35 35 9"/><circle cx="22" cy="22" r="4" fill="currentColor"/>',
+ g1:'<circle cx="22" cy="9" r="5"/><path d="M22 14v14M14 20h16M22 28l-7 12M22 28l7 12"/>',
+ g2:'<path d="M4 26h36v6H4zM9 26l5-9h16l6 9"/><circle cx="12" cy="34" r="4" fill="currentColor"/><circle cx="32" cy="34" r="4" fill="currentColor"/>',
+ g3:'<path d="M22 38S5 27 5 15a8 8 0 0 1 17-3 8 8 0 0 1 17 3c0 12-17 23-17 23Z"/><path d="M14 20h5l3-6 3 12 3-6h4"/>',
+ g4:'<circle cx="22" cy="22" r="15"/><circle cx="22" cy="22" r="10"/><path d="M22 16v12"/>',
+ g5:'<ellipse cx="14" cy="22" rx="7" ry="14"/><ellipse cx="32" cy="22" rx="7" ry="14"/><path d="M14 22h18M27 17l5 5-5 5"/>'
+};
+const svg = k => `<svg viewBox="0 0 44 44" fill="none" stroke="#3cc4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ico[k]}</svg>`;
+const RU = {j1:"Шарнир-точка",j1d:"цепи, верёвки, маятники",j2:"Петля",j2d:"двери, колёса, мельницы",j3:"Ползун",j3d:"поршни, лифты, подвеска",j4:"Конус",j4d:"плечи и бёдра рэгдолла",j5:"Сварка",j5d:"разрушаемые постройки",j6:"Пружина",j6d:"тросы, батуты, тарзанки",j7:"6 степеней свободы",j7d:"любой механизм",
+ g1:"Персонаж",g1d:"ходьба, бег, прыжок, вид от первого и третьего лица, платформер",g2:"Машина",g2d:"газ, руль, тормоз, подвеска и сцепление шин",g3:"Здоровье и урон",g3d:"лава, шипы, взрывы, смерть и возрождение",g4:"Предметы",g4d:"монеты, аптечки, ключи — счёт растёт сам",g5:"Порталы и уровни",g5d:"телепорты, батуты, финиш и смена сцены"};
+$('#joints').innerHTML = ['j1','j2','j3','j4','j5','j6','j7'].map(k => `<div>${svg(k)}<b data-i="${k}">${RU[k]}</b><span data-i="${k}d">${RU[k+'d']}</span></div>`).join('');
+$('#comps').innerHTML = ['g1','g2','g3','g4','g5'].map(k => `<div>${svg(k)}<b data-i="${k}">${RU[k]}</b><span data-i="${k}d">${RU[k+'d']}</span></div>`).join('');
+const cls = ['CharacterController3D','VehicleBody3D','VehicleWheel3D','HingeJoint3D','PinJoint3D','SliderJoint3D','ConeTwistJoint3D','FixedJoint3D','SpringJoint3D','Generic6DOFJoint3D','RigidBody3D','StaticBody3D','CharacterBody3D','AnimatableBody3D','Area3D','RayCast3D','Health','DamageZone','Pickup','Teleporter','JumpPad','SceneChanger','RadialImpulse3D','Spawner3D'];
+const cls2 = ['Terrain3D','Grass3D','Tree3D','Humanoid3D','GPUParticles3D','RectLight3D','WorldEnvironment','SpringArm3D','Follow3D','LookAt3D','Oscillator3D','Rotator3D','PathFollow3D','Scatter3D','Array3D','LightFlicker3D','ConstantForce3D','Label3D','Sprite3D','AudioStreamPlayer3D','ProgressBar','RadialProgress','NinePatchRect','ActionListener'];
+const chips = (a, hot) => { const h = a.map((c, i) => `<span${i % 4 === hot ? ' class="k"' : ''}>${c}</span>`).join(''); return h + h; };
+$('#rowA').innerHTML = chips(cls, 0); $('#rowB').innerHTML = chips(cls2, 2);
+
+/* ---------- языки ---------- */
+const base = {}; $$('[data-i]').forEach(e => base[e.dataset.i] = e.textContent);
+let lang = 'ru';
+function setLang(l) {
+  lang = T[l] ? l : 'ru';
+  document.documentElement.lang = lang;
+  $$('[data-i]').forEach(e => { const v = lang === 'ru' ? base[e.dataset.i] : T[lang][e.dataset.i]; if (v != null) e.textContent = v; });
+  $('#lang').value = lang;
+  try { localStorage.setItem('quanta-site-lang', lang); } catch (e) {}
+}
+let start = 'ru';
+try { start = localStorage.getItem('quanta-site-lang') || ''; } catch (e) {}
+if (!start) { const n = (navigator.language || 'ru').slice(0, 2).toLowerCase(); start = n === 'ru' || T[n] ? n : 'en'; }
+setLang(start);
+$('#lang').addEventListener('change', e => setLang(e.target.value));
+
+const hellos = ['Привет','Hello','Сәлем','Привіт','Hallo','Hola','Bonjour','Olá','Merhaba'];
+if (!reduce) { let hi = 0; const el = $('#hello');
+  setInterval(() => { if (document.hidden) return; el.classList.add('out');
+    setTimeout(() => { hi = (hi + 1) % hellos.length; el.textContent = hellos[hi]; el.classList.remove('out'); el.classList.add('in'); void el.offsetWidth; el.classList.remove('in'); }, 700); }, 2400); }
+
+/* ---------- переключатели снимков ---------- */
+function pick(group, img) {
+  $$(group + ' button').forEach(b => b.addEventListener('click', () => {
+    $$(group + ' button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    const im = $(img); im.style.opacity = .2; const n = new Image(); n.onload = () => { im.src = b.dataset.src; im.style.opacity = 1; }; n.src = b.dataset.src;
+  }));
+}
+pick('#shotTags', '#shotImg'); pick('#thumbs', '#galImg');
+
+/* ---------- копирование ---------- */
+$('#copy').addEventListener('click', async () => {
+  const b = $('#copy');
+  try { await navigator.clipboard.writeText($('#src').textContent); b.textContent = (lang === 'ru' ? 'Скопировано' : T[lang].l_copied); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('#src')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  setTimeout(() => b.textContent = lang === 'ru' ? base.l_copy : T[lang].l_copy, 1600);
+});
+
+/* ---------- прокрутка: шапка, наклон снимка, параллакс, счётчики ---------- */
+const hdr = $('#top'), shot = $('#shot'), par = $('#par');
+function onScroll() {
+  hdr.classList.toggle('on', scrollY > 40);
+  if (reduce) return;
+  const r = shot.getBoundingClientRect(), vh = innerHeight;
+  const k = Math.min(Math.max((vh - r.top) / (vh * .9), 0), 1);
+  shot.style.transform = `rotateX(${(1 - k) * 22}deg) scale(${.9 + k * .1})`;
+  const p = par.getBoundingClientRect(), q = (p.top + p.height / 2 - vh / 2) / vh;
+  par.style.transform = `scale(1.12) translateY(${q * -28}px)`;
+}
+addEventListener('scroll', onScroll, {passive: true}); onScroll();
+if (!reduce) {
+  const nums = $$('#stats b'); const t0 = performance.now();
+  nums.forEach(b => b.textContent = '0');
+  const tick = t => { const k = Math.min((t - t0 - 300) / 1600, 1), e = 1 - (1 - Math.max(k, 0)) ** 3;
+    nums.forEach(b => b.textContent = Math.round(b.dataset.n * e)); if (k < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+
+/* ---------- герой: WebGL-пейзаж ---------- */
+const cv = $('#sky'), gl = cv.getContext('webgl', {antialias: false, alpha: false, powerPreference: 'high-performance'});
+if (gl) {
+  const vs = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  const fs = `precision highp float;uniform vec2 R;uniform float T;
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),u.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),u.x),u.y);}
+float H(vec2 p){p*=.09;float a=0.,b=1.;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){float n=ns(p);a+=b*(1.-abs(n*2.-1.));p=m*p;b*=.47;}return a*a*3.2-2.6;}
+float Hl(vec2 p){p*=.09;float a=0.,b=1.;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<3;i++){float n=ns(p);a+=b*(1.-abs(n*2.-1.));p=m*p;b*=.47;}return a*a*3.2-2.6;}
+vec3 sky(vec3 d,vec3 L){float h=max(d.y,0.);vec3 c=mix(vec3(.12,.35,.55),vec3(.015,.05,.11),pow(h,.45));float s=max(dot(d,L),0.);c+=vec3(1.,.72,.45)*pow(s,350.)*6.+vec3(.9,.55,.35)*pow(s,8.)*.35+vec3(.3,.7,1.)*pow(s,2.)*.08;c+=vec3(.25,.55,.8)*exp(-h*14.)*.35;return c;}
+void main(){vec2 uv=(gl_FragCoord.xy*2.-R)/R.y;float t=T*1.6;
+vec3 ro=vec3(sin(T*.07)*6.,0.,t);ro.y=max(Hl(ro.xz),Hl(ro.xz+vec2(0,6.)))+3.2;
+vec3 ta=vec3(sin(T*.07+.6)*7.,ro.y-1.1,t+12.);vec3 f=normalize(ta-ro),r=normalize(cross(vec3(0,1,0),f)),u=cross(f,r);
+vec3 d=normalize(f*1.7+r*uv.x+u*uv.y);vec3 L=normalize(vec3(-.75,.24,.55));
+float z=.4,hit=0.;for(int i=0;i<110;i++){vec3 p=ro+d*z;float h=p.y-H(p.xz);if(h<.002*z){hit=1.;break;}z+=max(h*.45,.02);if(z>90.)break;}
+vec3 c=sky(d,L);
+if(hit>0.){vec3 p=ro+d*z;vec2 e=vec2(.05,0);vec3 n=normalize(vec3(H(p.xz-e.xy)-H(p.xz+e.xy),2.*e.x,H(p.xz-e.yx)-H(p.xz+e.yx)));
+float dif=max(dot(n,L),0.);float sh=1.;float st=.3;for(int i=0;i<24;i++){vec3 q=p+L*st;float h=q.y-H(q.xz);sh=min(sh,10.*h/st);st+=max(h,.25);if(sh<0.||st>20.)break;}sh=clamp(sh,0.,1.);
+vec3 alb=mix(vec3(.05,.065,.08),vec3(.11,.13,.14),smoothstep(.55,.95,n.y));alb=mix(alb,vec3(.06,.14,.1),smoothstep(.8,.97,n.y)*smoothstep(1.,-1.5,p.y));
+vec3 col=alb*(vec3(1.,.78,.55)*dif*sh*3.4+vec3(.18,.38,.6)*(.5+.5*n.y)*1.1+vec3(.35,.28,.22)*max(dot(n,-L),0.)*.15);
+float seam=8.+28.*(.5+.5*sin(T*.21));float w=smoothstep(seam-1.5,seam+1.5,z);
+vec2 g=abs(fract(p.xz*.5)-.5)/fwidth(p.xz*.5);float ln=1.-min(min(g.x,g.y),1.);
+vec3 wire=vec3(.01,.03,.05)+vec3(.24,.77,1.)*ln*.9;col=mix(col,wire,w);col+=vec3(.4,.85,1.)*exp(-abs(z-seam)*1.4)*.9;
+float fo=1.-exp(-z*z*.00038);c=mix(col,c*vec3(.9,.95,1.)+vec3(.04,.08,.12),fo);}
+c=c/(1.+c);c=pow(c,vec3(.85));c*=1.-.25*dot(uv*.5,uv*.5);gl_FragColor=vec4(c,1.);}`;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+  const ext = gl.getExtension('OES_standard_derivatives');
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, (ext ? '#extension GL_OES_standard_derivatives : enable\n' : '') + (ext ? fs : fs.replace('/fwidth(p.xz*.5)', '/vec2(.02)'))));
+  gl.linkProgram(pr);
+  if (gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+    gl.useProgram(pr);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const uR = gl.getUniformLocation(pr, 'R'), uT = gl.getUniformLocation(pr, 'T');
+    let scale = .55, vis = true, last = 0, slow = 0;
+    const size = () => { const w = cv.clientWidth, h = cv.clientHeight; cv.width = Math.max(2, Math.round(w * scale)); cv.height = Math.max(2, Math.round(h * scale)); gl.viewport(0, 0, cv.width, cv.height); };
+    const skyRO = new ResizeObserver(size); skyRO.observe(cv);
+    const skyIO = new IntersectionObserver(e => vis = e[0].isIntersecting); skyIO.observe(cv);
+    const t0 = performance.now() - 9000;
+    const frame = now => {
+      if (vis && !document.hidden) {
+        const dt = now - last; last = now;
+        if (dt > 40 && dt < 200 && ++slow > 20 && scale > .3) { scale -= .08; slow = 0; size(); }
+        gl.uniform2f(uR, cv.width, cv.height); gl.uniform1f(uT, (now - t0) / 1000); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      if (!reduce) requestAnimationFrame(frame);
+    };
+    size(); requestAnimationFrame(frame);
+  }
+}
+
+/* ---------- физическая демо-сцена (Верле) ---------- */
+const pc = $('#pc'), cx = pc.getContext('2d');
+const W = 1000, Hh = 520, G = 1400, FLOOR = Hh - 16, CL = 190, CR = 810, CY = 300;
+let P = [], S = [], bodies = [], drag = null, cut = false, running = !reduce, idle = 0;
+function pt(x, y, w, r, b) { const o = {x, y, ox: x, oy: y, w, r: r || 0, b: b == null ? -1 : b}; P.push(o); return o; }
+function st(a, b, kind, l) { const o = {a, b, l: l || Math.hypot(a.x - b.x, a.y - b.y), kind, on: true}; S.push(o); return o; }
+function crate(x, y, s, ang) {
+  const id = bodies.length, c = Math.cos(ang || 0), n = Math.sin(ang || 0), h = s / 2;
+  const q = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([u, v]) => pt(x + u * c - v * n, y + u * n + v * c, 1, 3, id));
+  for (let i = 0; i < 4; i++) st(q[i], q[(i + 1) % 4], 'edge');
+  st(q[0], q[2], 'diag'); st(q[1], q[3], 'diag');
+  bodies.push({type: 'crate', q, id}); return q;
+}
+function ball(x, y, r, w, hot) { const id = bodies.length; const p = pt(x, y, w, r, id); bodies.push({type: 'ball', p, hot, id}); return p; }
+let bridge = [], mid = null, rope = [];
+function reset() {
+  P = []; S = []; bodies = []; cut = false;
+  const n = 16; bridge = [];
+  for (let i = 0; i <= n; i++) bridge.push(pt(CL + (CR - CL) * i / n, CY, i === 0 || i === n ? 0 : 1.6, 0, -2));
+  for (let i = 0; i < n; i++) { const s = st(bridge[i], bridge[i + 1], 'plank', (CR - CL) / n * 1.012); if (i === n / 2) mid = s; }
+  crate(420, 230, 46, 0); crate(470, 230, 46, 0); crate(445, 180, 46, 0); crate(600, 240, 40, .2);
+  ball(330, 260, 15, 1); ball(680, 250, 12, 1);
+  const ax = 300, ay = 24; rope = [pt(ax, ay, 0, 0, -3)];
+  for (let i = 1; i <= 7; i++) rope.push(pt(ax - i * 26, ay + i * 4, 1, 0, -3));
+  for (let i = 0; i < 7; i++) st(rope[i], rope[i + 1], 'rope');
+  const wb = ball(ax - 8 * 26 - 10, ay + 36, 30, .12, true); rope.push(wb); st(rope[7], wb, 'rope', 30);
+}
+function segPush(p, a, b, rad) {
+  const ex = b.x - a.x, ey = b.y - a.y, L2 = ex * ex + ey * ey || 1;
+  let t = ((p.x - a.x) * ex + (p.y - a.y) * ey) / L2; t = Math.max(0, Math.min(1, t));
+  const qx = a.x + ex * t, qy = a.y + ey * t, dx = p.x - qx, dy = p.y - qy, d = Math.hypot(dx, dy);
+  if (d >= rad || d < 1e-6) return;
+  const nx = dx / d, ny = dy / d, pen = rad - d, wa = a.w * (1 - t), wb = b.w * t, k = pen / (p.w + wa * (1 - t) + wb * t || 1);
+  p.x += nx * k * p.w; p.y += ny * k * p.w; a.x -= nx * k * wa; a.y -= ny * k * wa; b.x -= nx * k * wb; b.y -= ny * k * wb;
+  const vx = p.x - p.ox, vy = p.y - p.oy, vt = vx * -ny + vy * nx; p.ox += -ny * vt * .12; p.oy += nx * vt * .12;
+}
+function ground(p) {
+  const r = Math.max(p.r, 2);
+  if (p.y > FLOOR - r) { p.y = FLOOR - r; p.ox += (p.x - p.ox) * .3; }
+  if (p.x < r) p.x = r; if (p.x > W - r) p.x = W - r;
+  for (const [x0, x1] of [[0, CL], [CR, W]]) if (p.x > x0 - r && p.x < x1 + r && p.y > CY - r) {
+    const up = p.y - (CY - r), side = x0 === 0 ? (x1 + r) - p.x : p.x - (x0 - r);
+    if (up < side) { p.y = CY - r; p.ox += (p.x - p.ox) * .3; } else p.x = x0 === 0 ? x1 + r : x0 - r;
+  }
+}
+function step(dt) {
+  for (const p of P) { if (!p.w) continue; const vx = (p.x - p.ox) * .999, vy = (p.y - p.oy) * .999; p.ox = p.x; p.oy = p.y; p.x += vx; p.y += vy + G * dt * dt; }
+  if (drag) { drag.p.x += (drag.x - drag.p.x) * .5; drag.p.y += (drag.y - drag.p.y) * .5; }
+  const edges = S.filter(s => s.kind === 'edge'), planks = S.filter(s => s.kind === 'plank' && s.on);
+  for (let it = 0; it < 8; it++) {
+    for (const s of S) { if (!s.on) continue; const a = s.a, b = s.b, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, w = a.w + b.w; if (!w) continue;
+      const k = (d - s.l) / d / w * (s.kind === 'rope' ? 1 : .95); a.x += dx * k * a.w; a.y += dy * k * a.w; b.x -= dx * k * b.w; b.y -= dy * k * b.w; }
+    for (const p of P) { if (p.b < 0 || !p.w) continue;
+      const rad = (p.r || 3) + 5;
+      for (const s of planks) segPush(p, s.a, s.b, rad);
+      for (const s of edges) if (s.a.b !== p.b) segPush(p, s.a, s.b, (p.r || 2) + 1);
+    }
+    const balls = bodies.filter(b => b.type === 'ball').map(b => b.p);
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) { const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = a.r + b.r;
+      if (d < m && d > 1e-6) { const k = (m - d) / d / (a.w + b.w); a.x -= dx * k * a.w; a.y -= dy * k * a.w; b.x += dx * k * b.w; b.y += dy * k * b.w; } }
+    for (const p of P) if (p.w) ground(p);
+  }
+}
+function boom(x, y) { for (const p of P) { if (!p.w) continue; const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) + 30, f = 2400 / d / (p.w < .5 ? 4 : 1); p.ox -= dx / d * f * .016; p.oy -= (dy / d * f - 9) * .016; } flash = 1; fx = x; fy = y; }
+let flash = 0, fx = 0, fy = 0;
+let sw = 1, sh = 1, dpr = 1;
+function fit() { dpr = Math.min(devicePixelRatio || 1, 2); const w = pc.clientWidth, h = pc.clientHeight; pc.width = w * dpr; pc.height = h * dpr; sw = pc.width / W; sh = pc.height / Hh; }
+const pcRO = new ResizeObserver(() => { fit(); draw(); }); pcRO.observe(pc);
+function draw() {
+  const c = cx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, pc.width, pc.height); c.setTransform(sw, 0, 0, sh, 0, 0);
+  c.strokeStyle = 'rgba(120,190,240,.06)'; c.lineWidth = 1; c.beginPath(); for (let x = 0; x <= W; x += 40) { c.moveTo(x, 0); c.lineTo(x, Hh); } for (let y = 0; y <= Hh; y += 40) { c.moveTo(0, y); c.lineTo(W, y); } c.stroke();
+  const cliff = (x0, x1) => { const g = c.createLinearGradient(0, CY, 0, Hh); g.addColorStop(0, '#16283a'); g.addColorStop(1, '#0a131d'); c.fillStyle = g; c.fillRect(x0, CY, x1 - x0, Hh - CY); c.strokeStyle = '#3cc4ff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, CY); c.lineTo(x1, CY); c.stroke(); };
+  cliff(0, CL); cliff(CR, W);
+  c.fillStyle = '#0a131d'; c.fillRect(0, FLOOR, W, Hh - FLOOR);
+  c.lineCap = 'round';
+  for (const s of S) if (s.on && s.kind === 'plank') { c.strokeStyle = '#2b4058'; c.lineWidth = 11; c.beginPath(); c.moveTo(s.a.x, s.a.y); c.lineTo(s.b.x, s.b.y); c.stroke(); c.strokeStyle = '#4f6f8e'; c.lineWidth = 2; c.beginPath(); c.moveTo(s.a.x, s.a.y - 4); c.lineTo(s.b.x, s.b.y - 4); c.stroke(); }
+  c.strokeStyle = 'rgba(155,230,255,.85)'; c.lineWidth = 2;
+  for (const s of S) if (s.on && s.kind === 'rope') { c.beginPath(); c.moveTo(s.a.x, s.a.y); c.lineTo(s.b.x, s.b.y); c.stroke(); }
+  for (const b of bodies) if (b.type === 'crate') { const q = b.q; c.beginPath(); c.moveTo(q[0].x, q[0].y); for (let i = 1; i < 4; i++) c.lineTo(q[i].x, q[i].y); c.closePath();
+    const g = c.createLinearGradient(q[0].x, q[0].y, q[2].x, q[2].y); g.addColorStop(0, '#dfe9f2'); g.addColorStop(1, '#8297ab'); c.fillStyle = g; c.fill(); c.strokeStyle = '#04060a'; c.lineWidth = 2; c.stroke();
+    c.strokeStyle = 'rgba(4,6,10,.35)'; c.beginPath(); c.moveTo(q[0].x, q[0].y); c.lineTo(q[2].x, q[2].y); c.moveTo(q[1].x, q[1].y); c.lineTo(q[3].x, q[3].y); c.stroke(); }
+  for (const b of bodies) if (b.type === 'ball') { const p = b.p; const g = c.createRadialGradient(p.x - p.r * .35, p.y - p.r * .4, p.r * .1, p.x, p.y, p.r);
+    if (b.hot) { g.addColorStop(0, '#ffb39f'); g.addColorStop(1, '#ff5b36'); } else { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#9fb4c8'); }
+    c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); }
+  c.fillStyle = '#3cc4ff'; for (const p of bridge) { c.beginPath(); c.arc(p.x, p.y, 3.2, 0, 7); c.fill(); }
+  for (const p of rope.slice(0, -1)) { c.beginPath(); c.arc(p.x, p.y, 2.6, 0, 7); c.fill(); }
+  if (flash > 0) { const g = c.createRadialGradient(fx, fy, 0, fx, fy, 260 * (1.2 - flash)); g.addColorStop(0, `rgba(255,170,120,${flash * .6})`); g.addColorStop(1, 'rgba(255,91,54,0)'); c.fillStyle = g; c.fillRect(0, 0, W, Hh); flash -= .04; }
+  if (drag) { c.strokeStyle = 'rgba(155,230,255,.6)'; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(drag.p.x, drag.p.y); c.lineTo(drag.x, drag.y); c.stroke(); c.setLineDash([]); }
+}
+reset(); for (let i = 0; i < 90; i++) step(1 / 120); fit(); draw();
+let pvis = false; const pcIO = new IntersectionObserver(e => pvis = e[0].isIntersecting); pcIO.observe(pc);
+function loop() { if (pvis && !document.hidden && (running || idle > 0)) { step(1 / 120); step(1 / 120); draw(); idle--; } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+const wake = () => idle = 240;
+const toW = e => { const r = pc.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * Hh]; };
+pc.addEventListener('pointerdown', e => { const [x, y] = toW(e); let best = null, bd = 60;
+  for (const p of P) if (p.w) { const d = Math.hypot(p.x - x, p.y - y) - p.r; if (d < bd) { bd = d; best = p; } }
+  if (best) { drag = {p: best, x, y}; pc.setPointerCapture(e.pointerId); pc.classList.add('drag'); wake(); } });
+pc.addEventListener('pointermove', e => { if (!drag) return; [drag.x, drag.y] = toW(e); wake(); });
+const up = () => { drag = null; pc.classList.remove('drag'); };
+pc.addEventListener('pointerup', up); pc.addEventListener('pointercancel', up);
+$('#bDrop').addEventListener('click', () => { for (let i = 0; i < 3; i++) crate(320 + Math.random() * 360, -40 - i * 60, 34 + Math.random() * 16, Math.random()); wake(); });
+$('#bBoom').addEventListener('click', () => { boom(500, CY + 30); wake(); });
+$('#bCut').addEventListener('click', () => { if (mid) mid.on = false; cut = true; wake(); });
+$('#bReset').addEventListener('click', () => { reset(); for (let i = 0; i < 60; i++) step(1 / 120); draw(); wake(); });
+}
+</script>
+</body>
+</html>

@@ -6,3 +6,4 @@ build-*/
 __pycache__/
 .DS_Store
 website/node_modules/
+website/downloads/
