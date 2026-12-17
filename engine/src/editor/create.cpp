@@ -1,5 +1,5 @@
 // Быстрое создание: фигуры, тела, свет, поведения, интерфейс, эффекты — «кирпичики», из которых собирается игра,
-// и стартовые сцены для пустой сцены. Готовых игровых предметов со скриптами здесь нет: всё — обычные узлы движка
+// механизмы на суставах, транспорт, игровые предметы и стартовые сцены. Скриптов здесь нет: всё — обычные узлы и компоненты движка
 #include "ed.h"
 #include <algorithm>
 #include <cstring>
@@ -264,11 +264,187 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
     for (int i = 0; i < 6; i++) { auto pl = rbody("Доска", box("Сетка", {5, .08f, .3f}, woodCol, .8f), shapeBox({5, .08f, .3f}), 4, .6f, .1f);
       pl->name = "Доска" + std::to_string(i + 1); pl->set("position", Var::Vec3({0, 1.04f, -.8f + i * .32f})); pl->editorExpanded = false; r->add(std::move(pl)); }
     return r; }
+  // ---- суставы (кладутся в выделенное тело: «Тело A» — родитель) ----
+  if (id == "j_pin") return makeNode("PinJoint3D", "Шарнир");
+  if (id == "j_hinge") return makeNode("HingeJoint3D", "Петля");
+  if (id == "j_slider") return makeNode("SliderJoint3D", "Ползун");
+  if (id == "j_cone") return makeNode("ConeTwistJoint3D", "Конус");
+  if (id == "j_fixed") return makeNode("FixedJoint3D", "Сварка");
+  if (id == "j_spring") { auto j = makeNode("SpringJoint3D", "Пружина"); j->set("anchor_b", Var::Vec3({0, 2, 0})); j->set("spring_hz", Var::Float(2)); return j; }
+  if (id == "j_6dof") return makeNode("Generic6DOFJoint3D", "Сустав 6 степеней");
+  // ---- механизмы на суставах ----
+  auto joint = [](const char* type, const char* name, vec3 pos, const std::string& nodeB = "", vec3 rot = {}) {
+    auto j = makeNode(type, name); j->set("position", Var::Vec3(pos)); j->set("rotation", Var::Vec3(rot)); j->set("node_b", Var::Str(nodeB)); return j; };
+  const vec4 metalCol{.55f, .57f, .6f, 1}, ropeCol{.55f, .45f, .3f, 1};
+  auto metal = [&](std::unique_ptr<Node> m) { m->set("metallic", Var::Float(1)); m->set("roughness", Var::Float(.3f)); return m; };
+  auto cyl = [&](const char* name, float r, float h, vec4 c) { auto m = mesh(name, 4, c, .5f); m->set("top_radius", Var::Float(r)); m->set("bottom_radius", Var::Float(r)); m->set("height", Var::Float(h)); return m; };
+  auto ball = [&](const char* name, float r, vec4 c) { auto m = mesh(name, 2, c, .3f); m->set("radius", Var::Float(r)); m->set("height", Var::Float(r * 2)); return m; };
+  if (id == "pendulum") {   // шар на жёстком стержне, петля к миру в точке подвеса
+    auto r = makeNode("Node3D", "Маятник");
+    auto post = sbody("Подвес", box("Сетка", {.3f, .3f, .3f}, metalCol, .4f), shapeBox({.3f, .3f, .3f}), .5f, 0); post->set("position", Var::Vec3({0, 4, 0})); r->add(std::move(post));
+    auto b = rbody("Груз", metal(ball("Сетка", .3f, metalCol)), shape(1, {1, 1, 1}, .3f), 10, .5f, .1f);
+    auto rod = cyl("Стержень", .03f, 2.7f, metalCol); rod->set("position", Var::Vec3({0, 1.35f, 0})); b->add(std::move(rod));
+    b->set("position", Var::Vec3({1.9f, 2.1f, 0})); b->set("rotation", Var::Vec3({0, 0, .785f})); b->set("angular_damp", Var::Float(0)); b->set("linear_damp", Var::Float(0));
+    b->add(joint("HingeJoint3D", "Петля", {0, 2.7f, 0})); r->add(std::move(b)); return r; }
+  if (id == "chain") {   // 12 звеньев-капсул на шарнирах, верхнее подвешено к миру
+    auto r = makeNode("Node3D", "Цепь");
+    for (int i = 0; i < 12; i++) { auto m = metal(mesh("Сетка", 3, metalCol)); m->set("radius", Var::Float(.06f)); m->set("height", Var::Float(.4f));
+      auto l = rbody("Звено", std::move(m), shape(2, {1, 1, 1}, .06f, .4f), 1, .5f, 0); l->name = "Звено" + std::to_string(i + 1);
+      l->set("position", Var::Vec3({0, 6 - .17f - i * .34f, 0}));
+      l->add(joint("PinJoint3D", "Шарнир", {0, .17f, 0}, i ? "../../Звено" + std::to_string(i) : "")); l->editorExpanded = false; r->add(std::move(l)); }
+    return r; }
+  if (id == "rope_bridge") {   // доски на петлях друг к другу, крайние — к опорам
+    auto r = makeNode("Node3D", "Верёвочный мост"); const int N = 12; const float W = .5f, span = N * W;
+    for (int s = -1; s <= 1; s += 2) { auto st = sbody("Опора", box("Сетка", {1, 2, 2.4f}, stoneCol, .9f), shapeBox({1, 2, 2.4f}), .8f, 0); st->set("position", Var::Vec3({s * (span * .5f + .5f), 1, 0})); st->editorExpanded = false; r->add(std::move(st)); }
+    for (int i = 0; i < N; i++) { auto p = rbody("Доска", box("Сетка", {W - .04f, .06f, 1.6f}, woodCol, .8f), shapeBox({W - .04f, .06f, 1.6f}), 3, .8f, 0); p->name = "Доска" + std::to_string(i + 1);
+      p->set("position", Var::Vec3({-span * .5f + W * (i + .5f), 1.97f, 0}));
+      p->add(joint("HingeJoint3D", "Петля", {-W * .5f, 0, 0}, i ? "../../Доска" + std::to_string(i) : ""));
+      if (i == N - 1) p->add(joint("HingeJoint3D", "Петля к опоре", {W * .5f, 0, 0}));
+      p->editorExpanded = false; r->add(std::move(p)); }
+    return r; }
+  if (id == "hinged_door") {   // дверь на вертикальной петле с доводчиком
+    auto r = makeNode("Node3D", "Дверь на петлях");
+    auto fr = sbody("Косяк", box("Сетка", {.15f, 2.3f, .15f}, woodCol, .8f), shapeBox({.15f, 2.3f, .15f}), .6f, 0); fr->set("position", Var::Vec3({-.6f, 1.15f, 0})); r->add(std::move(fr));
+    auto d = rbody("Дверь", box("Сетка", {1, 2.1f, .06f}, {.55f, .38f, .22f, 1}, .7f), shapeBox({1, 2.1f, .06f}), 20, .5f, 0); d->set("position", Var::Vec3({0, 1.07f, 0}));
+    auto j = joint("HingeJoint3D", "Петля", {-.5f, 0, 0}, "", {-PI / 2, 0, 0}); j->set("use_limit", Var::Bool(true)); j->set("lower_limit", Var::Float(-1.9f)); j->set("upper_limit", Var::Float(1.9f));
+    j->set("spring_enabled", Var::Bool(true)); j->set("spring_hz", Var::Float(.6f)); j->set("spring_damping", Var::Float(1)); d->add(std::move(j)); r->add(std::move(d)); return r; }
+  if (id == "seesaw") {
+    auto r = makeNode("Node3D", "Качели-балансир");
+    auto base = sbody("Опора", mesh("Сетка", 6, stoneCol, .85f), shapeBox({.6f, .6f, .6f}), .8f, 0); base->set("position", Var::Vec3({0, .3f, 0})); base->children[0]->set("size", Var::Vec3({.6f, .6f, .6f})); r->add(std::move(base));
+    auto p = rbody("Доска", box("Сетка", {5, .12f, .6f}, woodCol, .8f), shapeBox({5, .12f, .6f}), 15, .8f, 0); p->set("position", Var::Vec3({0, .66f, 0}));
+    auto j = joint("HingeJoint3D", "Ось", {0, -.06f, 0}); j->set("use_limit", Var::Bool(true)); j->set("lower_limit", Var::Float(-.4f)); j->set("upper_limit", Var::Float(.4f)); p->add(std::move(j)); r->add(std::move(p)); return r; }
+  if (id == "windmill") {   // лопасти на петле с мотором: толкают всё, что рядом
+    auto r = makeNode("Node3D", "Вертушка с мотором");
+    auto post = sbody("Столб", cyl("Сетка", .15f, 4, stoneCol), shape(3, {1, 1, 1}, .15f, 4), .6f, 0); post->set("position", Var::Vec3({0, 2, 0})); r->add(std::move(post));
+    auto bl = rbody("Лопасти", box("Сетка", {4, .3f, .1f}, {.9f, .3f, .25f, 1}, .5f), shapeBox({4, .3f, .1f}), 30, .5f, .2f);
+    { auto b2 = box("Лопасть 2", {.3f, 4, .1f}, {.9f, .3f, .25f, 1}, .5f); bl->add(std::move(b2)); auto s2 = shapeBox({.3f, 4, .1f}); bl->add(std::move(s2)); }
+    bl->set("position", Var::Vec3({0, 3.6f, .25f}));
+    auto j = joint("HingeJoint3D", "Мотор", {}); j->set("motor_enabled", Var::Bool(true)); j->set("motor_target_velocity", Var::Float(PI * .6f)); j->set("motor_max_force", Var::Float(5000)); bl->add(std::move(j)); r->add(std::move(bl)); return r; }
+  if (id == "spring_platform") {   // площадка на вертикальном ползуне с пружиной
+    auto r = makeNode("Node3D", "Площадка на пружине");
+    auto p = rbody("Площадка", box("Сетка", {2, .2f, 2}, {.3f, .7f, .45f, 1}, .5f), shapeBox({2, .2f, 2}), 30, .8f, 0); p->set("position", Var::Vec3({0, 1, 0}));
+    auto j = joint("SliderJoint3D", "Пружина", {}, "", {0, 0, PI / 2}); j->set("use_limit", Var::Bool(true)); j->set("lower_limit", Var::Float(-.8f)); j->set("upper_limit", Var::Float(.5f));
+    j->set("spring_enabled", Var::Bool(true)); j->set("spring_hz", Var::Float(1.5f)); j->set("spring_damping", Var::Float(.25f)); p->add(std::move(j)); r->add(std::move(p)); return r; }
+  if (id == "wrecking_ball") {   // тяжёлый шар на тросе: трос — «пружина» без частоты, только «Не длиннее»
+    auto r = makeNode("Node3D", "Шар-таран");
+    auto b = rbody("Шар", metal(ball("Сетка", .7f, {.2f, .2f, .22f, 1})), shape(1, {1, 1, 1}, .7f), 400, .4f, .05f); b->set("position", Var::Vec3({-4.5f, 7, 0}));
+    auto j = joint("SpringJoint3D", "Трос", {0, .7f, 0}); j->set("anchor_b", Var::Vec3({4.5f, 4.3f, 0})); j->set("max_length", Var::Float(6.2f)); b->add(std::move(j)); r->add(std::move(b));
+    auto hook = box("Крюк", {.3f, .3f, .3f}, metalCol, .4f); hook->set("position", Var::Vec3({0, 12, 0})); r->add(std::move(hook)); return r; }
+  if (id == "newton_cradle") {   // 5 шаров на стержнях, упругость 1: удар передаётся по цепочке
+    auto r = makeNode("Node3D", "Колыбель Ньютона"); const float R = .2f, L = 1.5f, top = 2.2f;
+    auto bar = box("Перекладина", {2.4f, .06f, .06f}, metalCol, .3f); bar->set("position", Var::Vec3({0, top, 0})); r->add(std::move(bar));
+    for (int i = 0; i < 5; i++) { auto b = rbody("Шар", metal(ball("Сетка", R, {.8f, .8f, .82f, 1})), shape(1, {1, 1, 1}, R), 1, 0, 1);
+      b->name = "Шар" + std::to_string(i + 1); b->set("linear_damp", Var::Float(0)); b->set("angular_damp", Var::Float(0)); b->set("can_sleep", Var::Bool(false));
+      float x = (i - 2) * R * 2.001f; vec3 pos{x, top - L, 0};
+      if (i == 0) { float a = .6f; pos = {x - std::sin(a) * L, top - std::cos(a) * L, 0}; b->set("rotation", Var::Vec3({0, 0, -a})); }
+      b->set("position", Var::Vec3(pos));
+      auto rod = cyl("Нить", .01f, L, {.85f, .85f, .85f, 1}); rod->set("position", Var::Vec3({0, L * .5f, 0})); b->add(std::move(rod));
+      b->add(joint("HingeJoint3D", "Подвес", {0, L, 0})); b->editorExpanded = false; r->add(std::move(b)); }
+    return r; }
+  if (id == "ragdoll") {   // тряпичная кукла: 10 капсул на конусных шарнирах (плечи, бёдра) и петлях (локти, колени)
+    auto r = makeNode("Node3D", "Тряпичная кукла"); const vec4 skin{.85f, .68f, .55f, 1}, cloth{.25f, .42f, .7f, 1};
+    auto part = [&](const char* name, vec3 pos, float rad, float len, vec4 c, float mass, bool horiz = false) {
+      auto m = mesh("Сетка", 3, c, .7f); m->set("radius", Var::Float(rad)); m->set("height", Var::Float(len));
+      auto b = rbody(name, std::move(m), shape(2, {1, 1, 1}, rad, len), mass, .7f, 0); b->set("position", Var::Vec3(pos)); if (horiz) b->set("rotation", Var::Vec3({0, 0, PI / 2})); b->editorExpanded = false; return b; };
+    const float Y = 2;
+    auto torso = part("Туловище", {0, Y, 0}, .2f, .75f, cloth, 20); Node* t = r->add(std::move(torso));
+    auto head = part("Голова", {0, Y + .62f, 0}, .14f, .3f, skin, 5); { auto j = joint("ConeTwistJoint3D", "Шея", {0, -.18f, 0}, "../../Туловище", {0, 0, -PI / 2}); j->set("swing_span", Var::Float(.6f)); j->set("twist_span", Var::Float(.8f)); head->add(std::move(j)); } r->add(std::move(head));
+    for (int s = -1; s <= 1; s += 2) { std::string side = s < 0 ? " Л" : " П";
+      auto ua = part(("Плечо" + side).c_str(), {s * .44f, Y + .27f, 0}, .07f, .38f, cloth, 2.5f, true);
+      { auto j = joint("ConeTwistJoint3D", "Плечевой сустав", {0, s * .2f, 0}, "../../Туловище", {0, 0, s < 0 ? PI / 2 : -PI / 2}); j->set("swing_span", Var::Float(1.4f)); ua->add(std::move(j)); } r->add(std::move(ua));
+      auto la = part(("Предплечье" + side).c_str(), {s * .84f, Y + .27f, 0}, .06f, .38f, skin, 1.8f, true);
+      { auto j = joint("HingeJoint3D", "Локоть", {0, s * .2f, 0}, "../../Плечо" + side); j->set("use_limit", Var::Bool(true)); j->set("lower_limit", Var::Float(s < 0 ? -2.4f : 0)); j->set("upper_limit", Var::Float(s < 0 ? 0 : 2.4f)); la->add(std::move(j)); } r->add(std::move(la));
+      auto th = part(("Бедро" + side).c_str(), {s * .12f, Y - .65f, 0}, .09f, .46f, {.2f, .22f, .28f, 1}, 7);
+      { auto j = joint("ConeTwistJoint3D", "Тазобедренный сустав", {0, .25f, 0}, "../../Туловище", {0, 0, -PI / 2}); j->set("swing_span", Var::Float(1)); j->set("twist_span", Var::Float(.4f)); th->add(std::move(j)); } r->add(std::move(th));
+      auto sh = part(("Голень" + side).c_str(), {s * .12f, Y - 1.15f, 0}, .08f, .46f, {.2f, .22f, .28f, 1}, 4);
+      { auto j = joint("HingeJoint3D", "Колено", {0, .25f, 0}, "../../Бедро" + side, {0, PI / 2, 0}); j->set("use_limit", Var::Bool(true)); j->set("lower_limit", Var::Float(0)); j->set("upper_limit", Var::Float(2.4f)); sh->add(std::move(j)); } r->add(std::move(sh)); }
+    (void)t; return r; }
+  // ---- транспорт ----
+  if (id == "car") {   // кузов-машина, 4 колеса (передние — рулевые), управление W/A/S/D, пробел — тормоз
+    auto car = makeNode("VehicleBody3D", "Машина"); car->set("mass", Var::Float(1200)); car->set("position", Var::Vec3({0, .9f, 0})); s_colorIdx++;
+    auto body = box("Кузов", {1.8f, .55f, 4.2f}, col, .35f); body->set("metallic", Var::Float(.6f)); car->add(std::move(body));
+    auto cab = box("Кабина", {1.6f, .5f, 2}, {.12f, .14f, .17f, 1}, .1f); cab->set("position", Var::Vec3({0, .5f, .2f})); car->add(std::move(cab));
+    auto sh = shapeBox({1.8f, .55f, 4.2f}); car->add(std::move(sh)); auto sh2 = shapeBox({1.6f, .5f, 2}); sh2->set("position", Var::Vec3({0, .5f, .2f})); car->add(std::move(sh2));
+    for (int i = 0; i < 4; i++) { bool front = i < 2; float sx = i % 2 ? .85f : -.85f;
+      auto w = makeNode("VehicleWheel3D", std::string(front ? "Колесо переднее" : "Колесо заднее") + (i % 2 ? " П" : " Л"));
+      w->set("position", Var::Vec3({sx, -.3f, front ? -1.35f : 1.35f})); w->set("wheel_radius", Var::Float(.38f)); w->set("use_as_steering", Var::Bool(front));
+      w->set("use_as_traction", Var::Bool(!front)); w->set("friction_slip", Var::Float(1.4f));
+      auto t = mesh("Шина", 4, {.08f, .08f, .09f, 1}, .9f); t->set("top_radius", Var::Float(.38f)); t->set("bottom_radius", Var::Float(.38f)); t->set("height", Var::Float(.26f)); t->set("rotation", Var::Vec3({0, 0, PI / 2}));
+      w->add(std::move(t)); w->editorExpanded = false; car->add(std::move(w)); }
+    car->add(makeNode("VehicleController", "Управление машиной"));
+    auto arm = makeNode("SpringArm3D", "Камера сзади"); arm->set("position", Var::Vec3({0, 1.2f, 0})); arm->set("rotation", Var::Vec3({-.25f, 0, 0})); arm->set("spring_length", Var::Float(7));
+    auto cam = makeNode("Camera3D", "Камера"); cam->set("current", Var::Bool(true)); arm->add(std::move(cam)); car->add(std::move(arm));
+    car->groups.push_back("игрок"); return car; }
+  // ---- игрок ----
+  if (id == "player_fp" || id == "player_tp" || id == "player_platformer") {
+    int mode = id == "player_fp" ? 0 : id == "player_tp" ? 1 : 3;
+    auto p = makeNode("CharacterBody3D", "Игрок"); p->set("position", Var::Vec3({0, 1, 0})); p->groups.push_back("игрок");
+    auto body = mesh("Тело", 3, {.3f, .55f, .95f, 1}, .5f); body->set("radius", Var::Float(.4f)); body->set("height", Var::Float(1.8f)); if (mode == 0) body->set("visible", Var::Bool(false));
+    p->add(std::move(body)); p->add(shape(2, {1, 1, 1}, .4f, 1.8f));
+    auto cc = makeNode("CharacterController3D", "Управление"); cc->set("mode", Var::Int(mode)); if (mode == 3) { cc->set("mouse_look", Var::Bool(false)); cc->set("capture_mouse", Var::Bool(false)); cc->set("max_jumps", Var::Int(2)); }
+    p->add(std::move(cc)); p->add(makeNode("Health", "Здоровье"));
+    if (mode == 0) { auto cam = makeNode("Camera3D", "Камера"); cam->set("position", Var::Vec3({0, .65f, 0})); cam->set("current", Var::Bool(true)); p->add(std::move(cam)); }
+    else if (mode == 1) { auto arm = makeNode("SpringArm3D", "Камера сзади"); arm->set("position", Var::Vec3({0, .6f, 0})); arm->set("rotation", Var::Vec3({-.3f, 0, 0})); arm->set("spring_length", Var::Float(4.5f));
+      auto cam = makeNode("Camera3D", "Камера"); cam->set("current", Var::Bool(true)); arm->add(std::move(cam)); p->add(std::move(arm)); }
+    else { auto cam = makeNode("Camera3D", "Камера сбоку"); cam->set("position", Var::Vec3({0, 1.5f, 12})); cam->set("current", Var::Bool(true)); p->add(std::move(cam)); }
+    return p; }
+  // ---- игровые зоны (Area3D + компонент) ----
+  auto zone = [&](const char* name, vec3 size) { auto a = makeNode("Area3D", name); a->add(shapeBox(size)); return a; };
+  if (id == "coin") { auto a = zone("Монета", {.8f, .8f, .8f}); a->set("position", Var::Vec3({0, 1, 0}));
+    auto m = mesh("Сетка", 4, {1, .78f, .2f, 1}, .25f); m->set("metallic", Var::Float(1)); m->set("top_radius", Var::Float(.35f)); m->set("bottom_radius", Var::Float(.35f)); m->set("height", Var::Float(.07f)); m->set("rotation", Var::Vec3({PI / 2, 0, 0}));
+    a->add(std::move(m)); auto rot = makeNode("Rotator3D", "Вращение"); a->add(std::move(rot)); a->add(makeNode("Pickup", "Подбираемое")); return a; }
+  if (id == "medkit") { auto a = zone("Аптечка", {.8f, .8f, .8f}); a->set("position", Var::Vec3({0, .3f, 0}));
+    a->add(box("Сетка", {.6f, .4f, .4f}, {.95f, .95f, .95f, 1}, .5f)); auto cr = box("Крест", {.3f, .1f, .42f}, {.9f, .15f, .15f, 1}, .5f); cr->set("position", Var::Vec3({0, .16f, 0})); a->add(std::move(cr));
+    auto pk = makeNode("Pickup", "Подбираемое"); pk->set("variable", Var::Str("")); pk->set("heal", Var::Float(25)); pk->set("after", Var::Int(1)); pk->set("respawn_time", Var::Float(20)); a->add(std::move(pk)); return a; }
+  if (id == "key_item") { auto a = zone("Ключ", {.8f, .8f, .8f}); a->set("position", Var::Vec3({0, 1, 0}));
+    auto t = mesh("Кольцо", 7, {1, .85f, .3f, 1}, .25f); t->set("metallic", Var::Float(1)); t->set("inner_radius", Var::Float(.12f)); t->set("outer_radius", Var::Float(.18f)); t->set("rotation", Var::Vec3({PI / 2, 0, 0})); t->set("position", Var::Vec3({0, .18f, 0})); a->add(std::move(t));
+    auto st = box("Стержень", {.05f, .35f, .05f}, {1, .85f, .3f, 1}, .25f); st->set("metallic", Var::Float(1)); st->set("position", Var::Vec3({0, -.1f, 0})); a->add(std::move(st));
+    a->add(makeNode("Rotator3D", "Вращение")); auto pk = makeNode("Pickup", "Подбираемое"); pk->set("variable", Var::Str("ключи")); a->add(std::move(pk)); return a; }
+  if (id == "lava") { auto a = zone("Лава", {6, 1, 6}); a->children[0]->set("position", Var::Vec3({0, .3f, 0}));
+    auto m = mesh("Сетка", 5, {1, .35f, .05f, 1}, .9f); m->set("plane_size", Var::Vec2(6, 6)); m->set("emission", Var::Color({1, .3f, .02f, 1})); m->set("emission_energy", Var::Float(3)); a->add(std::move(m));
+    auto dz = makeNode("DamageZone", "Урон"); dz->set("damage", Var::Float(25)); dz->set("knockback", Var::Vec3({0, 6, 0})); a->add(std::move(dz)); return a; }
+  if (id == "spikes") { auto a = zone("Шипы", {2, .6f, 2}); a->children[0]->set("position", Var::Vec3({0, .3f, 0}));
+    for (int i = 0; i < 16; i++) { auto c = mesh("Шип", 4, metalCol, .3f); c->set("top_radius", Var::Float(0)); c->set("bottom_radius", Var::Float(.12f)); c->set("height", Var::Float(.5f)); c->set("metallic", Var::Float(1));
+      c->set("position", Var::Vec3({-.75f + (i % 4) * .5f, .25f, -.75f + (i / 4) * .5f})); a->add(std::move(c)); }
+    auto dz = makeNode("DamageZone", "Урон"); dz->set("mode", Var::Int(0)); dz->set("damage", Var::Float(34)); dz->set("knockback", Var::Vec3({0, 8, 0})); a->add(std::move(dz)); return a; }
+  if (id == "water_pool") {   // вода, в которой тела плавают: зона с жидкостью + водная гладь на уровне поверхности
+    auto a = zone("Водоём", {10, 3, 10}); a->set("position", Var::Vec3({0, -1.5f, 0}));
+    a->set("fluid_enabled", Var::Bool(true)); a->set("fluid_surface", Var::Float(1.5f)); a->set("damp_override", Var::Bool(false));
+    auto w = buildRaw("water"); w->set("plane_size", Var::Vec2(10, 10)); w->set("position", Var::Vec3({0, 1.5f, 0})); a->add(std::move(w)); return a; }
+  if (id == "wind_zone") { auto a = zone("Ветер", {6, 6, 6}); a->set("position", Var::Vec3({0, 3, 0})); a->set("flow_enabled", Var::Bool(true)); a->set("flow_velocity", Var::Vec3({8, 0, 0})); a->set("flow_strength", Var::Float(1.5f));
+    auto fx2 = buildRaw("fx_dust"); fx2->set("emission_box", Var::Vec3({3, 3, 3})); fx2->set("gravity", Var::Vec3({8, 0, 0})); a->add(std::move(fx2)); return a; }
+  if (id == "antigravity") { auto a = zone("Антигравитация", {6, 8, 6}); a->set("position", Var::Vec3({0, 4, 0})); a->set("gravity_space_override", Var::Int(2)); a->set("gravity", Var::Float(1.5f)); a->set("gravity_direction", Var::Vec3({0, 1, 0}));
+    a->set("damp_override", Var::Bool(true)); a->set("linear_damp", Var::Float(.6f)); return a; }
+  if (id == "teleporter") { auto a = zone("Телепорт", {1.6f, 2.4f, .6f}); a->set("position", Var::Vec3({0, 1.2f, 0}));
+    auto ring = mesh("Рамка", 7, {.55f, .35f, 1, 1}, .2f); ring->set("inner_radius", Var::Float(1)); ring->set("outer_radius", Var::Float(1.15f)); ring->set("rotation", Var::Vec3({PI / 2, 0, 0}));
+    ring->set("emission", Var::Color({.5f, .3f, 1, 1})); ring->set("emission_energy", Var::Float(4)); a->add(std::move(ring));
+    auto tp = makeNode("Teleporter", "Телепорт"); tp->set("target", Var::Str("../Выход")); a->add(std::move(tp));
+    auto mk = makeNode("Marker3D", "Выход"); mk->set("position", Var::Vec3({0, 0, -8})); a->add(std::move(mk)); return a; }
+  if (id == "jump_pad") { auto a = zone("Прыжковая площадка", {1.6f, .6f, 1.6f}); a->children[0]->set("position", Var::Vec3({0, .3f, 0}));
+    auto d = mesh("Сетка", 4, {.2f, 1, .55f, 1}, .3f); d->set("top_radius", Var::Float(.8f)); d->set("bottom_radius", Var::Float(.85f)); d->set("height", Var::Float(.12f)); d->set("position", Var::Vec3({0, .06f, 0}));
+    d->set("emission", Var::Color({.2f, 1, .55f, 1})); d->set("emission_energy", Var::Float(2)); a->add(std::move(d)); a->add(makeNode("JumpPad", "Подброс")); return a; }
+  if (id == "finish") { auto a = zone("Финиш", {3, 3, 1}); a->set("position", Var::Vec3({0, 1.5f, 0}));
+    auto fl = box("Флаг", {1.2f, .8f, .02f}, {.95f, .95f, .95f, 1}, .6f); fl->set("position", Var::Vec3({.6f, 1, 0})); a->add(std::move(fl));
+    auto pole = cyl("Флагшток", .04f, 3, metalCol); a->add(std::move(pole)); a->add(makeNode("SceneChanger", "Следующая сцена")); return a; }
+  if (id == "explosion") { auto e = makeNode("RadialImpulse3D", "Взрыв"); e->set("damage", Var::Float(50)); auto fxn = buildRaw("fx_explosion"); e->add(std::move(fxn)); return e; }
+  // ---- компоненты (в выделенный объект) ----
+  if (id == "c_character") return makeNode("CharacterController3D", "Управление персонажем");
+  if (id == "c_vehicle") return makeNode("VehicleController", "Управление машиной");
+  if (id == "c_health") return makeNode("Health", "Здоровье");
+  if (id == "c_damage") return makeNode("DamageZone", "Зона урона");
+  if (id == "c_pickup") return makeNode("Pickup", "Подбираемое");
+  if (id == "c_teleport") return makeNode("Teleporter", "Телепорт");
+  if (id == "c_jumppad") return makeNode("JumpPad", "Подброс");
+  if (id == "c_scene") return makeNode("SceneChanger", "Переход на сцену");
+  if (id == "vehicle_body") { auto v = makeNode("VehicleBody3D", "Машина (пустая)"); v->set("mass", Var::Float(1200)); v->add(shapeBox({1.8f, .6f, 4})); return v; }
+  if (id == "vehicle_wheel") return makeNode("VehicleWheel3D", "Колесо");
   return nullptr;
 }
 
 // составные объекты (тело + сетка + форма) в «Иерархии» свёрнуты — дерево остаётся коротким
 static std::unique_ptr<Node> build(const std::string& id) { auto n = buildRaw(id); if (n && !n->children.empty() && n->type != "Path3D") n->editorExpanded = false; return n; }
+
+std::unique_ptr<Node> buildPart(const std::string& id) { return build(id); }
 
 const std::vector<QuickItem>& quickItems() {
   // описание — подсказка при наведении; tags — дополнительные слова для поиска (синонимы, английские имена классов)
@@ -340,6 +516,52 @@ const std::vector<QuickItem>& quickItems() {
     {"crate_pyramid", "Array3D", "Пирамида ящиков", "Конструкции", "10 ящиков пирамидой 4-3-2-1.", "пирамида ящики stack crates"},
     {"domino_row", "Array3D", "Ряд домино", "Конструкции", "12 костяшек в ряд: толкните первую.", "домино ряд цепочка domino"},
     {"plank_bridge", "Array3D", "Мост из досок", "Конструкции", "Две опоры и 6 свободных досок поверх.", "мост доски bridge"},
+    // механизмы на суставах
+    {"pendulum", "HingeJoint3D", "Маятник", "Механизмы", "Груз 10 кг на стержне 2,7 м, петля к миру: качается сам (период ≈ 3,3 с).", "маятник часы качание pendulum"},
+    {"chain", "PinJoint3D", "Цепь", "Механизмы", "12 звеньев на шарнирах, верхнее подвешено: раскачивается, обвивает, держит груз.", "цепь верёвка трос chain rope"},
+    {"rope_bridge", "HingeJoint3D", "Верёвочный мост", "Механизмы", "12 досок на петлях между двумя опорами: провисает и качается под весом.", "мост подвесной верёвочный bridge"},
+    {"hinged_door", "HingeJoint3D", "Дверь на петлях", "Механизмы", "Физическая дверь: открывается толчком, доводчик закрывает её обратно.", "дверь петля доводчик door hinge"},
+    {"seesaw", "HingeJoint3D", "Качели-балансир", "Механизмы", "Доска на оси с пределом ±23°: рычаг, весы, катапульта.", "качели рычаг весы катапульта seesaw lever"},
+    {"windmill", "HingeJoint3D", "Вертушка с мотором", "Механизмы", "Лопасти крутит мотор сустава: сбивают ящики, игроков, мячи.", "мотор вертушка мельница вентилятор windmill motor"},
+    {"spring_platform", "SliderJoint3D", "Площадка на пружине", "Механизмы", "Площадка на вертикальном ползуне с пружиной: проседает под грузом и качается.", "пружина амортизатор ползун spring slider"},
+    {"wrecking_ball", "SpringJoint3D", "Шар-таран", "Механизмы", "Шар 400 кг на тросе 6 м: отпустите — снесёт стену.", "таран шар трос разрушение wrecking ball"},
+    {"newton_cradle", "HingeJoint3D", "Колыбель Ньютона", "Механизмы", "5 упругих шаров на нитях: удар передаётся по цепочке.", "колыбель ньютона шары удар newton cradle"},
+    {"ragdoll", "ConeTwistJoint3D", "Тряпичная кукла", "Механизмы", "Человечек из 10 частей на суставах с пределами: падает, кувыркается, висит.", "рэгдолл кукла тело ragdoll"},
+    {"j_pin", "PinJoint3D", "Шарнир (точка)", "Механизмы", "Сустав в выделенное тело: держит его в точке (к миру или к телу B).", "сустав шарнир pin joint"},
+    {"j_hinge", "HingeJoint3D", "Петля (ось)", "Механизмы", "Вращение вокруг оси Z сустава: двери, колёса, рычаги. Пределы, мотор, пружина.", "петля ось шарнир hinge joint"},
+    {"j_slider", "SliderJoint3D", "Ползун", "Механизмы", "Движение вдоль оси X сустава: поршни, ящики стола, лифты.", "ползун поршень slider joint"},
+    {"j_cone", "ConeTwistJoint3D", "Конусный сустав", "Механизмы", "Шаровой шарнир с пределами конуса и кручения: плечи, бёдра, хвосты.", "конус плечо conetwist joint"},
+    {"j_fixed", "FixedJoint3D", "Сварка", "Механизмы", "Тела скреплены намертво, пока не превышен порог разрушения.", "сварка скрепить fixed weld joint"},
+    {"j_spring", "SpringJoint3D", "Пружина / трос", "Механизмы", "Держит расстояние: пружина, резинка, верёвка, тарзанка.", "пружина трос верёвка spring rope joint"},
+    {"j_6dof", "Generic6DOFJoint3D", "Сустав 6 степеней", "Механизмы", "Любой сустав: каждая из 6 осей — закреплена, свободна или в пределах, с пружиной и мотором.", "6dof универсальный generic joint"},
+    // транспорт и игрок
+    {"car", "VehicleBody3D", "Машина", "Игрок и транспорт", "Готовая машина: кузов 1200 кг, 4 колеса на подвеске, W/S/A/D, пробел — тормоз, камера сзади.", "машина авто автомобиль car vehicle"},
+    {"player_fp", "CharacterController3D", "Игрок от первого лица", "Игрок и транспорт", "Персонаж с камерой в голове: WASD, мышь, прыжок, бег на Shift, здоровье.", "игрок шутер fps первое лицо player"},
+    {"player_tp", "CharacterController3D", "Игрок от третьего лица", "Игрок и транспорт", "Персонаж с камерой за спиной: поворачивается по ходу, камера не проходит сквозь стены.", "игрок третье лицо tps player"},
+    {"player_platformer", "CharacterController3D", "Игрок-платформер", "Игрок и транспорт", "Вид сбоку, двойной прыжок, «запас после края» и буфер прыжка.", "платформер прыжки platformer"},
+    {"vehicle_body", "VehicleBody3D", "Кузов машины (пустой)", "Игрок и транспорт", "Кузов без колёс: добавьте свои колёса и модели.", "кузов vehicle body"},
+    {"vehicle_wheel", "VehicleWheel3D", "Колесо", "Игрок и транспорт", "Колесо для выделенного кузова: подвеска, сцепление, руль, тормоз.", "колесо wheel"},
+    {"c_character", "CharacterController3D", "Управление персонажем", "Игрок и транспорт", "Компонент в CharacterBody3D: ходьба, прыжок, мышь — без скрипта.", "управление контроллер controller"},
+    {"c_vehicle", "VehicleController", "Управление машиной", "Игрок и транспорт", "Компонент в VehicleBody3D: газ, руль, тормоз с клавиатуры и геймпада.", "управление машиной controller"},
+    // игровые зоны и компоненты
+    {"coin", "Pickup", "Монета", "Игровые предметы", "Крутящаяся монета: игрок подбирает — переменная {монеты} растёт на 1.", "монета очки подобрать coin pickup"},
+    {"medkit", "Pickup", "Аптечка", "Игровые предметы", "Лечит на 25, возвращается через 20 с.", "аптечка лечение здоровье medkit heal"},
+    {"key_item", "Pickup", "Ключ", "Игровые предметы", "Подбираемый ключ: переменная {ключи} — проверяйте в двери (скрипт или условие).", "ключ key"},
+    {"lava", "DamageZone", "Лава", "Игровые предметы", "Светящаяся лава 6×6 м: 25 урона в секунду и подброс.", "лава огонь урон lava"},
+    {"spikes", "DamageZone", "Шипы", "Игровые предметы", "Шипы: 34 урона при касании и отброс вверх.", "шипы ловушка spikes trap"},
+    {"water_pool", "Area3D", "Водоём (плавучесть)", "Игровые предметы", "Вода 10×10 м, глубина 3 м: лёгкое всплывает, тяжёлое тонет, лодки качаются.", "вода бассейн плавать плавучесть water buoyancy"},
+    {"wind_zone", "Area3D", "Ветер", "Игровые предметы", "Поток 8 м/с: сдувает тела и частицы. Направление и сила — в свойствах зоны.", "ветер поток течение wind flow"},
+    {"antigravity", "Area3D", "Антигравитация", "Игровые предметы", "Внутри зоны тела медленно всплывают вверх.", "невесомость антигравитация космос antigravity"},
+    {"teleporter", "Teleporter", "Телепорт", "Игровые предметы", "Светящийся портал и метка выхода: перенесите метку куда нужно.", "телепорт портал teleport portal"},
+    {"jump_pad", "JumpPad", "Прыжковая площадка", "Игровые предметы", "Подбрасывает на 14 м/с вверх: игроков, ящики, машины.", "батут прыжок ускоритель jump pad"},
+    {"finish", "SceneChanger", "Финиш (следующий уровень)", "Игровые предметы", "Флаг: игрок вошёл — открывается выбранная сцена.", "финиш уровень выход finish level"},
+    {"explosion", "RadialImpulse3D", "Взрыв (сила)", "Игровые предметы", "Ударная волна при появлении: разбрасывает тела, наносит урон, пламя.", "взрыв бомба граната explosion"},
+    {"c_health", "Health", "Здоровье", "Игровые предметы", "Компонент: очки жизни выделенного объекта, сигнал died.", "здоровье жизнь health hp"},
+    {"c_damage", "DamageZone", "Зона урона", "Игровые предметы", "Компонент в Area3D: урон вошедшим.", "урон damage"},
+    {"c_pickup", "Pickup", "Подбираемое", "Игровые предметы", "Компонент в Area3D: предмет подбирается.", "подобрать pickup"},
+    {"c_teleport", "Teleporter", "Телепорт (компонент)", "Игровые предметы", "Компонент в Area3D: переносит вошедших к цели.", "телепорт teleport"},
+    {"c_jumppad", "JumpPad", "Подброс (компонент)", "Игровые предметы", "Компонент в Area3D: даёт скорость вошедшим.", "подброс jump"},
+    {"c_scene", "SceneChanger", "Переход на сцену", "Игровые предметы", "Компонент в Area3D: открывает другую сцену.", "сцена уровень переход scene"},
     // свет и мир
     {"sun", "DirectionalLight3D", "Солнце", "Свет и мир", "Солнце: направленный свет с тенями на всю сцену.", "свет день directional sun light"},
     {"omni", "OmniLight3D", "Лампочка", "Свет и мир", "Точечный свет с тенями, радиус 6 м.", "свет лампа фонарь omni light"},
@@ -446,6 +668,11 @@ static bool attachesToSelection(const std::string& id, const Node* sel) {
   if (id == "force") return sel->is("RigidBody3D") || sel->is("CharacterBody3D");
   if (id == "flicker") return sel->is("Light3D") || sel->is("MeshInstance3D");
   if (id == "path_follow") return sel->type == "Path3D";
+  if (id.rfind("j_", 0) == 0) return sel->is("CollisionObject3D");
+  if (id == "vehicle_wheel" || id == "c_vehicle") return sel->is("VehicleBody3D");
+  if (id == "c_character") return sel->is("CharacterBody3D");
+  if (id == "c_health") return sel->spatial();
+  if (id == "c_damage" || id == "c_pickup" || id == "c_teleport" || id == "c_jumppad" || id == "c_scene") return sel->is("Area3D");
   static const char* k[] = {"rotator", "oscillator", "door", "follow", "chase", "look_at", "lifetime", "spring_arm", "notifier", "remote"};
   for (const char* x : k) if (id == x) return sel->spatial();
   return false;
@@ -455,6 +682,10 @@ static const char* behaviorHint(const std::string& id) {
   if (id == "force") return "Сила толкает родителя: перетащите её в твёрдое тело или персонажа";
   if (id == "flicker") return "Мерцает родитель: перетащите в свет (лампочку, прожектор)";
   if (id == "path_follow") return "Движение по пути работает внутри «Пути» (Path3D)";
+  if (id.rfind("j_", 0) == 0) return "Сустав держит родителя (тело A): положите его в физическое тело, в «Тело B» укажите второе тело (пусто — мир)";
+  if (id == "vehicle_wheel" || id == "c_vehicle") return "Колёса и управление работают внутри кузова машины (VehicleBody3D)";
+  if (id == "c_character") return "Управление работает внутри персонажа (CharacterBody3D)";
+  if (id == "c_damage" || id == "c_pickup" || id == "c_teleport" || id == "c_jumppad" || id == "c_scene") return "Компонент работает внутри зоны (Area3D)";
   static const char* k[] = {"rotator", "oscillator", "door", "follow", "chase", "look_at", "lifetime", "notifier"};
   for (const char* x : k) if (id == x) return "Поведение действует на родителя: положите внутрь объекта (или выделите объект и создайте снова)";
   return nullptr;
@@ -543,7 +774,7 @@ void starterScene(int kind) {
       auto rim = [&](vec3 pos, vec3 size) { auto b = mesh("Бортик", 1, {.7f, .68f, .64f, 1}, .5f); b->set("size", Var::Vec3(size)); b->set("position", Var::Vec3(pos)); pool->add(std::move(b)); };
       rim({0, .2f, 2.2f}, {5.f, .4f, .25f}); rim({0, .2f, 5.4f}, {5.f, .4f, .25f}); rim({-2.4f, .2f, 3.8f}, {.25f, .4f, 3.f}); rim({2.4f, .2f, 3.8f}, {.25f, .4f, 3.f});
       { auto b = mesh("Дно", 1, {.16f, .34f, .36f, 1}, .6f); b->set("size", Var::Vec3({4.6f, .02f, 3.f})); b->set("position", Var::Vec3({0, .01f, 3.8f})); pool->add(std::move(b)); }
-      auto w = build("water"); w->set("plane_size", Var::Vec2(4.6f, 3.f)); w->set("position", Var::Vec3({0, .32f, 3.8f})); pool->add(std::move(w));
+      auto w = buildRaw("water"); w->set("plane_size", Var::Vec2(4.6f, 3.f)); w->set("position", Var::Vec3({0, .32f, 3.8f})); pool->add(std::move(w));
       root->add(std::move(pool)); }
     for (int i = 0; i < 2; i++) { auto g = build("glass"); g->set("size", Var::Vec3({.04f, 3.2f, 2.f})); g->set("position", Var::Vec3({3.2f, 1.8f, 1.8f - i * 2.4f})); root->add(std::move(g)); }
     { auto g = mesh("Стеклянный шар", 2, {.9f, .97f, 1, .08f}, .02f); g->set("radius", Var::Float(.45f)); g->set("height", Var::Float(.9f)); g->set("transparency", Var::Int(2));

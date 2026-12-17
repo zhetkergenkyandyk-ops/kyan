@@ -22,6 +22,7 @@
 #include "editor/ui.h"
 #include "editor/editor.h"
 #include "editor/ed.h"
+#include "editor/ed.h"
 #include "game/runtime.h"
 #include "cli.h"
 #include <GLFW/glfw3.h>
@@ -443,6 +444,26 @@ static int runPhysTest() {
     for (Node* q : {a, c}) q->set("gravity_scale", Var::Float(0));
     phys::World w; w.sync(root.get()); int n = w.explode({0, 0, 0}, 6, 10, 0); vec3 va = a->v3("linear_velocity"), vc = c->v3("linear_velocity");
     check("взрыв: ближний ящик отлетел, дальний — нет", n == 1 && va.x > 1 && length(vc) < 1e-4f, "v = %.2f м/с, задето %.0f", va.x, n); }
+  { // 26. мотор петли: колесо разгоняется до заданной скорости и держит её; предел петли останавливает рычаг
+    auto root = makeNode("Node3D", "T"); Node* b = rigid(root.get(), 0, {0, 0, 0}, {2, .3f, .3f}); b->set("gravity_scale", Var::Float(0)); b->set("angular_damp", Var::Float(0));
+    Node* j = joint(b, "HingeJoint3D", {}); j->set("motor_enabled", Var::Bool(true)); j->set("motor_target_velocity", Var::Float(2)); j->set("motor_max_force", Var::Float(100));
+    phys::World w; run(w, root.get(), 2); float wz = b->v3("angular_velocity").z;
+    check("мотор петли: ω = 2 рад/с", std::fabs(wz - 2) < .02f, "ω = %.3f", wz);
+    auto root2 = makeNode("Node3D", "T"); Node* l = rigid(root2.get(), 0, {1, 0, 0}, {2, .2f, .2f}); Node* j2 = joint(l, "HingeJoint3D", {-1, 0, 0});
+    j2->set("use_limit", Var::Bool(true)); j2->set("lower_limit", Var::Float(-.5f)); j2->set("upper_limit", Var::Float(.8f));
+    phys::World w2; run(w2, root2.get(), 3); mat4 G = l->global(); float ang = std::atan2(G.col(0).y, G.col(0).x);
+    check("предел петли (−0,5…0,8): рычаг упал до −0,5 рад", std::fabs(ang + .5f) < .02f, "угол %.3f", ang); }
+  // 25. готовые детали палитры: 8 с симуляции на полу — ничего не «взрывается» и не улетает, суставы держатся
+  for (const char* id : {"pendulum", "chain", "rope_bridge", "hinged_door", "seesaw", "windmill", "spring_platform", "wrecking_ball", "newton_cradle", "ragdoll", "car", "water_pool"}) {
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), .6f, 0); Node* part = root->add(ed::buildPart(id));
+    if (std::string(id) == "water_pool") { Node* c = rigid(root.get(), 0, {0, 3, 0}, {1, 1, 1}); c->set("mass", Var::Float(300)); part->set("position", Var::Vec3({0, -1.5f, 0})); }
+    std::vector<Node*> bodies; root->walk([&](Node* q) { if (q->is("RigidBody3D")) bodies.push_back(q); });
+    phys::World w; float vmax = 0; bool nan = false;
+    run(w, root.get(), 8, [&](int) { for (Node* b : bodies) { vec3 v = b->v3("linear_velocity"); if (!(v.x == v.x) || !(v.y == v.y)) nan = true; vmax = std::max(vmax, length(v)); } });
+    int broken = 0; for (auto& kv : w.joints) if (!kv.second.valid) broken++;
+    float lowest = 1e9f; for (Node* b : bodies) lowest = std::min(lowest, b->global().pos().y);
+    char name[96]; snprintf(name, sizeof name, "деталь «%s»: устойчива", id);
+    check(name, !nan && vmax < 40 && lowest > -3 && broken == 0, "v макс %.1f м/с, низ %.2f м", vmax, lowest); }
   printf("  итог: %s (%d ошибок)\n", fails ? "ЕСТЬ ОШИБКИ" : "всё верно", fails);
   fflush(stdout); return fails ? 1 : 0;
 }

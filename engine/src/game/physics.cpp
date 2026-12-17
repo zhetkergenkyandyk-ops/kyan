@@ -826,6 +826,8 @@ void World::stepRigid(float dt) {
       J.dHz = j->f("spring_hz"); J.dZeta = std::max(j->f("spring_damping"), 0.f); J.dSpring = J.dHz > 0; J.dRigid = !J.dSpring && J.dMin <= 0 && J.dMax <= 0;
       J.Pd = rt.Pd; J.Pdl = rt.Pdl; J.Pdh = rt.Pdh; }
     // FixedJoint3D — всё закреплено (значения по умолчанию)
+    // сустав к миру: решатель считает движение мира относительно тела, а пользователь задаёт движение тела — меняем знак
+    if (!nb) for (int i = 0; i < 3; i++) for (JointAxis* A : {&J.lin[i], &J.ang[i]}) { float lo = A->lo; A->lo = -A->hi; A->hi = -lo; A->rest = -A->rest; A->motorV = -A->motorV; }
     int nl = 0; for (int i = 0; i < 3; i++) if (J.ang[i].mode != 1) { nl++; if (t != "HingeJoint3D" && t != "ConeTwistJoint3D" && t != "Generic6DOFJoint3D" && t != "SliderJoint3D") J.twist = i; }
     J.angAllLocked = nl == 0; J.angAllFree = true; J.linAllFree = true;
     for (int i = 0; i < 3; i++) { if (J.ang[i].mode != 0 || J.ang[i].spring || J.ang[i].motor) J.angAllFree = false; if (J.lin[i].mode != 0 || J.lin[i].spring || J.lin[i].motor) J.linAllFree = false; }

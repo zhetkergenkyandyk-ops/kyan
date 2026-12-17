@@ -167,6 +167,7 @@ bool fuzzyMatch(const std::string& hay, const std::string& q);   // все сл�
 const std::vector<QuickItem>& quickItems();
 void controlDefaults(Node* n);                             // размеры нового элемента интерфейса
 Node* ensureRoot3D();                                      // корень 3D-сцены (создаётся, если сцена пуста)
+std::unique_ptr<Node> buildPart(const std::string& id);   // готовая деталь палитры без вставки в сцену (для проверок)
 Node* quickCreate(const std::string& id, const vec3* at = nullptr, bool surface = true);   // at — точка в мире (иначе перед камерой)
 void starterScene(int kind);                               // 0 3D-мир, 1 открытый мир, 2 пустой 3D, 3 интерфейс, 4 витрина графики, 5 витрина природы
 bool quickCreateMenu(const vec3* at);                      // пункты меню «Создать» (внутри BeginMenu/BeginPopup)
