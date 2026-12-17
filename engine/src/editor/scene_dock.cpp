@@ -96,7 +96,7 @@ static void drawNodeRow(Node* n, int depth, bool remote) {
   // перетаскивание
   if (!remote && !n->fromInstance && n->parent && ImGui::BeginDragDropSource()) {
     if (!isSelected(n)) select(n); uint64_t id = n->id; ImGui::SetDragDropPayload("QNODE", &id, sizeof id);
-    ui::image(classIcon(n->type)); ImGui::SameLine(); auto ts = topSelection(); if (ts.size() > 1) ImGui::Text("%d объекта(ов)", (int)ts.size()); else ImGui::TextUnformatted(n->name.c_str());
+    ui::image(classIcon(n->type)); ImGui::SameLine(); auto ts = topSelection(); if (ts.size() > 1) ImGui::Text("%d объекта(ов)", (int)ts.size()); else { GImGuiTextHookOff++; ImGui::TextUnformatted(n->name.c_str()); GImGuiTextHookOff--; }
     ImGui::EndDragDropSource();
   }
   if (!remote && ImGui::BeginDragDropTarget()) {
@@ -135,8 +135,10 @@ static void drawNodeRow(Node* n, int depth, bool remote) {
     if (done || (ImGui::IsItemDeactivated() && !ImGui::IsKeyPressed(ImGuiKey_Escape))) applyRename(n);
     else if (ImGui::IsKeyPressed(ImGuiKey_Escape)) s_renameId = 0;
   } else {
+    GImGuiTextHookOff++;   // имена объектов — данные сцены (по ним get_node), их не переводим
     dl->AddText({x, cy - ImGui::GetFontSize() * .5f}, tc, n->name.c_str());
-    if (!n->instance.empty() && !remote) { float tw = ImGui::CalcTextSize(n->name.c_str()).x; ui::Icon ic = ui::icon("InstanceOptions"); float is = 14 * s; if (ic.ok) dl->AddImage(ic.tex, {x + tw + 5 * s, cy - is * .5f}, {x + tw + 5 * s + is, cy + is * .5f}, ic.uv0, ic.uv1); }
+    float nameW = ImGui::CalcTextSize(n->name.c_str()).x; GImGuiTextHookOff--;
+    if (!n->instance.empty() && !remote) { float tw = nameW; ui::Icon ic = ui::icon("InstanceOptions"); float is = 14 * s; if (ic.ok) dl->AddImage(ic.tex, {x + tw + 5 * s, cy - is * .5f}, {x + tw + 5 * s + is, cy + is * .5f}, ic.uv0, ic.uv1); }
   }
   // правые значки: скрипт, сигналы, группы, видимость
   float rx = rowMin.x + W - 4 * s; float bs = 16 * s;

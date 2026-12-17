@@ -1,6 +1,7 @@
 // Редактор: состояние, вкладки сцен, отмена/повтор, меню, панели, запуск игры, диалоги
 #include "../render/import.h"
 #include "ed.h"
+#include "i18n.h"
 #include "../scene/particles.h"
 #include "../platform/app.h"
 #include "../gfx/vk.h"
@@ -932,6 +933,8 @@ static void editorSettings() {
   if (!S.winEditorSettings) return;
   ImGui::SetNextWindowSize({480 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
   if (ImGui::Begin("Настройки редактора###edset", &S.winEditorSettings, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoResize)) {
+    i18n::languageCombo("Язык интерфейса", 200 * ui::scale());
+    ui::tooltip("Language · Тіл · Мова · Sprache · Idioma · Langue · Idioma · Dil");
     float sc = S.uiScale; ImGui::SetNextItemWidth(200 * ui::scale());
     if (ImGui::SliderFloat("Масштаб интерфейса", &sc, .75f, 2.5f, "%.2f")) S.uiScale = sc;
     if (ImGui::IsItemDeactivatedAfterEdit()) saveEditorPrefs();

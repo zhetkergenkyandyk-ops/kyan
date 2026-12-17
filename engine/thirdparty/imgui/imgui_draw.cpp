@@ -4106,10 +4106,16 @@ const char* ImFont::CalcWordWrapPositionA(float scale, const char* text, const c
     return s;
 }
 
+// Quanta: перевод интерфейса на лету (src/editor/i18n.cpp). Строка подменяется переводом при измерении и рисовании
+const char* (*GImGuiTextHook)(const char* text_begin, const char* text_end, const char** out_text_end) = NULL;
+int GImGuiTextHookOff = 0;
+
 ImVec2 ImFont::CalcTextSizeA(float size, float max_width, float wrap_width, const char* text_begin, const char* text_end, const char** remaining)
 {
     if (!text_end)
         text_end = text_begin + strlen(text_begin); // FIXME-OPT: Need to avoid this.
+    if (GImGuiTextHook && !GImGuiTextHookOff && !remaining)
+        text_begin = GImGuiTextHook(text_begin, text_end, &text_end);
 
     const float line_height = size;
     const float scale = size / FontSize;
@@ -4204,6 +4210,8 @@ void ImFont::RenderText(ImDrawList* draw_list, float size, const ImVec2& pos, Im
 {
     if (!text_end)
         text_end = text_begin + strlen(text_begin); // ImGui:: functions generally already provides a valid text_end, so this is merely to handle direct calls.
+    if (GImGuiTextHook && !GImGuiTextHookOff)
+        text_begin = GImGuiTextHook(text_begin, text_end, &text_end);
 
     // Align to be pixel perfect
     float x = IM_TRUNC(pos.x);

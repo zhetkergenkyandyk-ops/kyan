@@ -22,6 +22,7 @@
 #include "editor/ui.h"
 #include "editor/editor.h"
 #include "editor/ed.h"
+#include "editor/i18n.h"
 #include "editor/ed.h"
 #include "game/runtime.h"
 #include "cli.h"
@@ -497,7 +498,7 @@ int main(int argc, char** argv) {
   std::string exe = fs::exePath(); uint64_t off = fs::embeddedPackOffset(exe); std::string pck = fs::join(fs::parent(exe), fs::stem(exe) + ".pck");
   if (path.empty() && run.empty() && demo.empty() && !pmOnly && ((off && fs::mountPack(exe, off)) || (fs::exists(pck) && fs::mountPack(pck, 0)))) return runGame("pck://", shot, frames, hidden);
   if (!run.empty()) return runGame(fs::normalize(run), shot, frames, hidden);
-  if (!demo.empty()) { if (!fs::exists(fs::join(demo, "project.quanta"))) { std::string err; if (!pm::createProject(demo, "BasicProject", 1, &err)) { loge("%s", err.c_str()); return 4; } } path = demo; }
+  if (!demo.empty()) { i18n::init(); if (!fs::exists(fs::join(demo, "project.quanta"))) { std::string err; if (!pm::createProject(demo, "BasicProject", 1, &err)) { loge("%s", err.c_str()); return 4; } } path = demo; }
 
   // редактор
   if (!app::create(1600, 900, false, hidden, "Quanta Engine")) return 1;

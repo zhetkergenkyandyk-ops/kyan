@@ -1,6 +1,7 @@
 // Быстрое создание: фигуры, тела, свет, поведения, интерфейс, эффекты — «кирпичики», из которых собирается игра,
 // механизмы на суставах, транспорт, игровые предметы и стартовые сцены. Скриптов здесь нет: всё — обычные узлы и компоненты движка
 #include "ed.h"
+#include "i18n.h"
 #include <algorithm>
 #include <cstring>
 
@@ -693,6 +694,7 @@ static const char* behaviorHint(const std::string& id) {
 
 Node* quickCreate(const std::string& id, const vec3* at, bool surface) {
   auto n = build(id); if (!n) return nullptr;
+  i18n::localizeNames(n.get());   // «Куб» → «Cube» на английском интерфейсе (пути суставов меняются вместе с именами)
   Node* sel = selected();
   if (n->is("Control")) {   // интерфейс: в слой интерфейса, сразу в рабочую область 2D
     Node* p = uiParent(); Node* raw = p == n.get() ? p : p->add(std::move(n)); p->editorExpanded = true;
@@ -728,7 +730,12 @@ Node* quickCreate(const std::string& id, const vec3* at, bool surface) {
   return raw;
 }
 
+static void starterSceneRaw(int kind);
 void starterScene(int kind) {
+  starterSceneRaw(kind);
+  if (SceneTab* t = tab()) if (t->root) i18n::localizeNames(t->root.get());   // имена объектов — на языке интерфейса
+}
+static void starterSceneRaw(int kind) {
   SceneTab* t = tab(); if (!t) { newScene(); t = tab(); }
   if (t->root) { newScene(); t = tab(); }
   if (kind == 3) {   // интерфейс

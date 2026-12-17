@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "ui.h"
 #include "../core/util.h"
 #include "../gfx/res.h"
@@ -31,17 +32,25 @@ static void addFonts(float sz) {
   ImGuiIO& io = ImGui::GetIO(); io.Fonts->Clear();
   static const ImWchar lat[] = {0x0020, 0x024F, 0x2000, 0x22FF, 0x2190, 0x21FF, 0x25A0, 0x25FF, 0};
   static const ImWchar cyr[] = {0x0400, 0x052F, 0x2DE0, 0x2DFF, 0xA640, 0xA69F, 0};
-  auto add = [&](const unsigned char* a, size_t an, const unsigned char* b, size_t bn, float size) {
+  // расширения: казахский, украинский, сербский… (кириллица) и турецкий, польский, чешский, вьетнамский… (латиница)
+  static const ImWchar latX[] = {0x0100, 0x024F, 0x0259, 0x0259, 0x1E00, 0x1EFF, 0x2C60, 0x2C7F, 0xA720, 0xA7FF, 0};
+  static const ImWchar cyrX[] = {0x0400, 0x052F, 0x1C80, 0x1C8F, 0x2DE0, 0x2DFF, 0xA640, 0xA69F, 0};
+  struct Src { const unsigned char* d; size_t n; };
+  auto add = [&](Src a, Src b, Src ax, Src bx, float size) {
     ImFontConfig c; c.FontDataOwnedByAtlas = false; c.OversampleH = 2; c.OversampleV = 1; c.PixelSnapH = false;
-    ImFont* f = io.Fonts->AddFontFromMemoryTTF((void*)a, (int)an, size, &c, lat);
-    ImFontConfig m = c; m.MergeMode = true; io.Fonts->AddFontFromMemoryTTF((void*)b, (int)bn, size, &m, cyr);
+    ImFont* f = io.Fonts->AddFontFromMemoryTTF((void*)a.d, (int)a.n, size, &c, lat);
+    ImFontConfig m = c; m.MergeMode = true; io.Fonts->AddFontFromMemoryTTF((void*)b.d, (int)b.n, size, &m, cyr);
+    io.Fonts->AddFontFromMemoryTTF((void*)bx.d, (int)bx.n, size, &m, cyrX);   // недостающие буквы: әғқңөұүһ…
+    io.Fonts->AddFontFromMemoryTTF((void*)ax.d, (int)ax.n, size, &m, latX);   // ğşİ ąęł ő…
     return f;
   };
-  fontMain = add(kFontSansLat, sizeof kFontSansLat, kFontSansCyr, sizeof kFontSansCyr, sz);
-  fontBold = add(kFontBoldLat, sizeof kFontBoldLat, kFontBoldCyr, sizeof kFontBoldCyr, sz);
-  fontMono = add(kFontMonoLat, sizeof kFontMonoLat, kFontMonoCyr, sizeof kFontMonoCyr, sz);
-  fontTitle = add(kFontBoldLat, sizeof kFontBoldLat, kFontBoldCyr, sizeof kFontBoldCyr, sz * 1.45f);
-  fontHud = add(kFontBoldLat, sizeof kFontBoldLat, kFontBoldCyr, sizeof kFontBoldCyr, 48.f);   // надписи игры (масштабируются)
+#define QF(x) Src{x, sizeof x}
+  fontMain = add(QF(kFontSansLat), QF(kFontSansCyr), QF(kFontSansLatX), QF(kFontSansCyrX), sz);
+  fontBold = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), sz);
+  fontMono = add(QF(kFontMonoLat), QF(kFontMonoCyr), QF(kFontMonoLatX), QF(kFontMonoCyrX), sz);
+  fontTitle = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), sz * 1.45f);
+  fontHud = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), 48.f);   // надписи игры (масштабируются)
+#undef QF
   io.FontDefault = fontMain;
   // символы, которых нет в подмножестве Noto Sans: → ✓ ● — рисуем сами
   struct CG { ImWchar c; int id; float size; }; std::vector<CG> cg;
@@ -110,6 +119,7 @@ bool init(GLFWwindow* w, float sc, const std::string& iniPath) {
   io.BackendRendererName = "quanta_vulkan"; io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
   applyTheme(sc);
   addFonts(std::round(15.f * sc));
+  i18n::init();   // язык интерфейса (перевод подставляется при рисовании текста)
   // иконки
   int iw, ih, ic; uint8_t* px = stbi_load_from_memory(kIconAtlasPng, (int)sizeof kIconAtlasPng, &iw, &ih, &ic, 4);
   if (px) { s_iconTex = texFromRGBA(px, iw, ih, false, false, GL_CLAMP_TO_EDGE); stbi_image_free(px); }

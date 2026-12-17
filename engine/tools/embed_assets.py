@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Встраиваемые шрифты редактора Quanta (Noto Sans, JetBrains Mono — подмножество латиница+кириллица) → src/editor/gen_fonts.inc.
+"""Встраиваемые шрифты редактора Quanta (Noto Sans, JetBrains Mono — подмножества латиница, кириллица и их расширения: казахский, украинский, турецкий, польский…) → src/editor/gen_fonts.inc.
 Иконки рисует отдельный скрипт tools/make_icons.py.
 
 Запуск: python3 tools/embed_assets.py <папка_шрифтов_fontsource>
@@ -23,7 +23,10 @@ def main():
     total = 0
     for var, fam, sub, w in [('kFontSansLat', 'noto-sans', 'latin', 400), ('kFontSansCyr', 'noto-sans', 'cyrillic', 400),
                              ('kFontBoldLat', 'noto-sans', 'latin', 600), ('kFontBoldCyr', 'noto-sans', 'cyrillic', 600),
-                             ('kFontMonoLat', 'jetbrains-mono', 'latin', 400), ('kFontMonoCyr', 'jetbrains-mono', 'cyrillic', 400)]:
+                             ('kFontMonoLat', 'jetbrains-mono', 'latin', 400), ('kFontMonoCyr', 'jetbrains-mono', 'cyrillic', 400),
+                             ('kFontSansLatX', 'noto-sans', 'latin-ext', 400), ('kFontSansCyrX', 'noto-sans', 'cyrillic-ext', 400),
+                             ('kFontBoldLatX', 'noto-sans', 'latin-ext', 600), ('kFontBoldCyrX', 'noto-sans', 'cyrillic-ext', 600),
+                             ('kFontMonoLatX', 'jetbrains-mono', 'latin-ext', 400), ('kFontMonoCyrX', 'jetbrains-mono', 'cyrillic-ext', 400)]:
         p = os.path.join(fonts_dir, fam, 'package', 'files', '%s-%s-%d-normal.woff2' % (fam, sub, w))
         f = TTFont(p); f.flavor = None
         for t in ('GSUB', 'GPOS', 'GDEF', 'DSIG'):   # ImGui не использует OpenType-лигатуры

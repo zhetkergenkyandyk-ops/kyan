@@ -29,6 +29,9 @@
 // Library Version
 // (Integer encoded as XYYZZ for use in #if preprocessor conditionals, e.g. '#if IMGUI_VERSION_NUM >= 12345')
 #define IMGUI_VERSION       "1.91.7 WIP"
+// Quanta: подмена текста при измерении и рисовании (перевод интерфейса). GImGuiTextHookOff > 0 — временно выключено
+extern const char* (*GImGuiTextHook)(const char* text_begin, const char* text_end, const char** out_text_end);
+extern int GImGuiTextHookOff;
 #define IMGUI_VERSION_NUM   19163
 #define IMGUI_HAS_TABLE
 #define IMGUI_HAS_VIEWPORT          // Viewport WIP branch

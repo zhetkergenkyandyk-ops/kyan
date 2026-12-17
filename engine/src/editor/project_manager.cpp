@@ -1,4 +1,5 @@
 // Менеджер проектов (как в Godot): список проектов, создание (пустой / базовый 3D), импорт, запуск
+#include "i18n.h"
 #include "ed.h"
 #include "../platform/app.h"
 #include <pfd/portable_file_dialogs.h>
@@ -37,6 +38,7 @@ static bool basicLevel(const std::string& dir, std::string* err) {
   { auto l = makeNode("DirectionalLight3D", "Солнце"); l->set("rotation", Var::Vec3({-48 * PI / 180, -35 * PI / 180, 0})); l->set("light_energy", Var::Float(1.1)); r->add(std::move(l)); }
   r->add(box("StaticBody3D", "Пол", {0, -.5f, 0}, {40, 1, 40}, {.42f, .5f, .4f, 1}, .95f));
   { auto c = makeNode("Camera3D", "Камера"); c->set("position", Var::Vec3({0, 3.5f, 8})); c->set("rotation", Var::Vec3({-.38f, 0, 0})); c->set("current", Var::Bool(true)); r->add(std::move(c)); }
+  i18n::localizeNames(r.get());
   bool ok = fs::writeText(fs::join(dir, "main.tscn"), saveScene(r.get()));
   project::dir = keep;
   if (!ok && err) *err = "Не удалось записать main.tscn";
@@ -130,7 +132,7 @@ static void pageProjects(float s) {
   float detW = 330 * s;
   ImGui::BeginChild("plist", {ImGui::GetContentRegionAvail().x - detW - 12 * s, 0}, 0);
   // панель инструментов
-  if (iconBtn("Add", "Новый проект", {150 * s, 30 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = 0; s_cName = "Новая игра"; s_cErr.clear(); } ImGui::SameLine();
+  if (iconBtn("Add", "Новый проект", {150 * s, 30 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = 0; s_cName = i18n::tr("Новая игра"); s_cErr.clear(); } ImGui::SameLine();
   if (iconBtn("Load", "Импорт", {110 * s, 30 * s})) { auto r = pfd::open_file("Импорт проекта: выберите project.quanta", fs::home(), {"Проект Quanta", "project.quanta"}).result(); if (!r.empty()) { addRecent(fs::parent(fs::normalize(r[0]))); s_sel = 0; } } ImGui::SameLine();
   if (iconBtn("Search", "Сканировать", {130 * s, 30 * s})) { auto r = pfd::select_folder("Найти проекты в папке", fs::home()).result(); if (!r.empty()) scanFolder(fs::normalize(r), 0); } ImGui::SameLine();
   ImGui::SetNextItemWidth(std::max(120 * s, ImGui::GetContentRegionAvail().x - 330 * s)); ImGui::InputTextWithHint("##flt", "Фильтр по названию или пути…", &s_filter); ImGui::SameLine();
@@ -222,7 +224,7 @@ static void pageProjects(float s) {
     const char* m = s_list.empty() ? "Проектов пока нет. Создайте первый." : "Ничего не найдено по фильтру.";
     ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(m).x) * .5f); ImGui::TextDisabled("%s", m);
     if (s_list.empty()) { float bw = 300 * s; ImGui::SetCursorPosX((ImGui::GetWindowWidth() - bw) * .5f); ImGui::Spacing();
-      if (ImGui::Button("Создать проект", {bw, 36 * s})) { s_create = true; s_cTmpl = 1; s_cName = "Новая игра"; s_cErr.clear(); } }
+      if (ImGui::Button("Создать проект", {bw, 36 * s})) { s_create = true; s_cTmpl = 1; s_cName = i18n::tr("Новая игра"); s_cErr.clear(); } }
   }
   ImGui::EndChild(); ImGui::EndChild();
   // подробности
@@ -295,7 +297,7 @@ static void pageTemplates(float s) {
     for (int j = 0; j < 6 && t.items[j]; j++) { ImGui::TextColored(ui::v4(ui::col::accent), "✓"); ImGui::SameLine(); ImGui::TextDisabled("%s", t.items[j]); }
     ImGui::PopTextWrapPos(); ImGui::EndGroup();
     ImGui::SetCursorScreenPos({p.x + 20 * s, p.y + ch - 50 * s});
-    if (iconBtn("Add", "Создать по шаблону", {cw - 40 * s, 34 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = t.id; s_cName = "Новая игра"; s_cErr.clear(); }
+    if (iconBtn("Add", "Создать по шаблону", {cw - 40 * s, 34 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = t.id; s_cName = i18n::tr("Новая игра"); s_cErr.clear(); }
     ImGui::SetCursorScreenPos({p.x + cw, p.y}); ImGui::Dummy({0, ch}); ImGui::PopID();
   }
 }
@@ -404,7 +406,12 @@ void frame(float dt) {
   // правая часть шапки: значок рендера и счётчики
   { std::string g = "Vulkan 1.3  •  " + gpu::deviceName; ImVec2 ts = ImGui::CalcTextSize(g.c_str()); float x = P.x + W.x - ts.x - 40 * s, y = P.y + (headH - 26 * s) * .5f;
     dl->AddRectFilled({x - 12 * s, y}, {x + ts.x + 12 * s, y + 26 * s}, IM_COL32(20, 34, 56, 255), 13 * s); dl->AddRect({x - 12 * s, y}, {x + ts.x + 12 * s, y + 26 * s}, IM_COL32(54, 214, 245, 120), 13 * s);
-    dl->AddText({x, y + (26 * s - ts.y) * .5f}, IM_COL32(170, 220, 245, 255), g.c_str()); }
+    dl->AddText({x, y + (26 * s - ts.y) * .5f}, IM_COL32(170, 220, 245, 255), g.c_str());
+    // язык интерфейса — виден с первого экрана
+    float cw = 150 * s; ImGui::SetCursorScreenPos({x - 24 * s - cw, y + (26 * s - ImGui::GetFrameHeight()) * .5f});
+    { ui::Icon ic = ui::icon("Globe"); if (!ic.ok) ic = ui::icon("Info"); float is = 16 * s; ImVec2 cp = ImGui::GetCursorScreenPos();
+      if (ic.ok) dl->AddImage(ic.tex, {cp.x - is - 6 * s, cp.y + (ImGui::GetFrameHeight() - is) * .5f}, {cp.x - 6 * s, cp.y + (ImGui::GetFrameHeight() + is) * .5f}, ic.uv0, ic.uv1); }
+    i18n::languageCombo("##lang", cw); }
   // левая навигация
   dl->AddRectFilled({P.x, P.y + headH}, {P.x + navW, P.y + W.y - footH}, IM_COL32(12, 18, 28, 255));
   dl->AddLine({P.x + navW, P.y + headH}, {P.x + navW, P.y + W.y - footH}, IM_COL32(38, 54, 78, 255));
@@ -425,7 +432,7 @@ void frame(float dt) {
   ImGui::EndGroup();
   // быстрые действия внизу навигации
   ImGui::SetCursorPos({10 * s, W.y - footH - 96 * s});
-  if (iconBtn("Add", "Новый проект", {navW - 20 * s, 36 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = 0; s_cName = "Новая игра"; s_cErr.clear(); }
+  if (iconBtn("Add", "Новый проект", {navW - 20 * s, 36 * s}, true, IM_COL32(30, 110, 150, 255))) { s_create = true; s_cTmpl = 0; s_cName = i18n::tr("Новая игра"); s_cErr.clear(); }
   ImGui::SetCursorPosX(10 * s); if (iconBtn("Folder", "Папка проектов", {navW - 20 * s, 32 * s})) { fs::mkdirs(s_cParent); ed::openFolderExternally(s_cParent); }
   // содержимое
   ImGui::SetCursorPos({navW + 1, headH});
