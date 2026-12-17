@@ -2724,7 +2724,7 @@ zip: обрезан файл	zip: file truncated
 Удалённое дерево	Remote tree
 Удалённое дерево объектов во время игры	Remote object tree during play
 Удалённое дерево объектов во время игры, Lua-консоль, профайлер (скрипты/физика/рендер), режимы отображения буферов.	Remote object tree during play, Lua console, profiler (scripts/physics/render), buffer display modes.
-Ударная волна при появлении: разбрасывает тела, наносит урон, пламя.	A shockwave on spawn: scatters bodies, deals damage, flames.
+Ударная волна при появлении: разбрасывает тела и наносит урон.	A shockwave on spawn: scatters bodies and deals damage.
 Удобно вместе со спавнером: появилась копия — грянул взрыв	Handy together with a spawner: a copy appears — boom
 Уже существует:	Already exists:
 Узел	Node
@@ -3493,3 +3493,5 @@ zip: обрезан файл	zip: file truncated
 {0} скриптов	{0} scripts
 ПКМ — меню проекта	RMB — project menu
 Фильтр по названию или пути…	Filter by name or path…
+Компоненты	Components
+Транспорт	Vehicles

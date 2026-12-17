@@ -358,3 +358,6 @@ def main():
         sheet.save(os.environ['QUANTA_ICON_SHEET'])
 
 main()
+# логотип — настоящий, из res/branding/quanta_logo.jpg (заменяет нарисованный Logo в атласе)
+import subprocess, sys
+subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'embed_logo.py')], check=True)

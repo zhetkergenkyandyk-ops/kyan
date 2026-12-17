@@ -518,6 +518,8 @@ int main(int argc, char** argv) {
   if (!path.empty()) { if (!hidden) splash(uiImg, "Открываю проект…", .8f);
     if (ed::openProject(fs::normalize(path))) manager = false; else loge("Не найден проект: %s", path.c_str()); }
   if (!manager && starter >= 0) ed::starterScene(starter);
+  for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--save-main") {   // стартовая сцена → main.tscn проекта (снимки для сайта: --run)
+    if (Node* r = ed::root()) fs::writeText(fs::join(path, argv[i + 1]), saveScene(r)); return 0; }
   if (!manager && !openSc.empty()) ed::openScene(openSc);
   if (!manager && (ws >= 0 || play)) ed::testSetup(ws < 0 ? 1 : ws, play);
   if (!manager && !select.empty()) { if (Node* r = ed::root()) if (Node* n = select == "." ? r : r->find(select)) ed::select(n); }
