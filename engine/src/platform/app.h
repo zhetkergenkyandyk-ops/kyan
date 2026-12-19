@@ -44,6 +44,7 @@ extern bool vsync;
 void setCursorLocked(bool on);
 bool cursorLocked();
 void toggleFullscreen();
+void openURL(const char* url);   // ссылка в браузере по умолчанию
 bool isFullscreen();
 double time();
 }

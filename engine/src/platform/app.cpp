@@ -14,6 +14,7 @@
 #endif
 #include <windows.h>
 #include <mmsystem.h>
+#include <shellapi.h>
 #endif
 #if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
 #include <immintrin.h>
@@ -201,6 +202,16 @@ void setCursorLocked(bool on) {
 }
 bool cursorLocked() { return s_locked; }
 bool isFullscreen() { return s_fs; }
+// открыть адрес в браузере по умолчанию (без окна консоли на Windows)
+void openURL(const char* url) {
+#ifdef _WIN32
+  ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL);
+#elif defined(__APPLE__)
+  std::string c = std::string("open '") + url + "' &"; if (system(c.c_str())) {}
+#else
+  std::string c = std::string("xdg-open '") + url + "' >/dev/null 2>&1 &"; if (system(c.c_str())) {}
+#endif
+}
 void toggleFullscreen() {
   if (s_fs) { glfwSetWindowMonitor(win, nullptr, s_wx, s_wy, s_ww, s_wh, 0); s_fs = false; }
   else { glfwGetWindowPos(win, &s_wx, &s_wy); glfwGetWindowSize(win, &s_ww, &s_wh); GLFWmonitor* m = glfwGetPrimaryMonitor(); const GLFWvidmode* vm = glfwGetVideoMode(m); glfwSetWindowMonitor(win, m, 0, 0, vm->width, vm->height, vm->refreshRate); s_fs = true; }

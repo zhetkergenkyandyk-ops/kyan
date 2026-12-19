@@ -12,6 +12,9 @@
 namespace ed {
 // ---------------- общее ----------------
 void showToast(const std::string& t) { S.toast = t; S.toastT = S.time; }
+// донаты: страница проекта на DonationAlerts
+static const char* kDonateURL = "https://www.donationalerts.com/r/quanta_engine";
+void openDonate() { app::openURL(kDonateURL); showToast("Открываю страницу поддержки в браузере…"); }
 void openFolderExternally(const std::string& dir) {
 #ifdef _WIN32
   std::string cmd = "explorer \"" + dir + "\""; for (auto& ch : cmd) if (ch == '/') ch = '\\';
@@ -110,6 +113,7 @@ static std::vector<Cmd>& cmds() {
     {"Справка", "Справка по API Lua", "F1", "Help", [] { S.winDocs = true; }, nullptr},
     {"Справка", "Первые шаги", "", "Help", [] { S.winDocs = true; S.docsFocus = "Первые шаги"; }, nullptr},
     {"Справка", "О Quanta Engine", "", "Logo", [] { S.winAbout = true; }, nullptr},
+    {"Справка", "Поддержать проект (DonationAlerts)", "", "ExternalLink", [] { openDonate(); }, nullptr},
   };
   v.push_back({"Панель", "Показать/скрыть: События", "", "Signals", [] { toggleDock(S.pNode, "###node"); }, nullptr});
   v.push_back({"Панель", "Показать/скрыть: История", "", "History", [] { toggleDock(S.pHistory, "###hist"); }, nullptr});

@@ -3529,3 +3529,7 @@ zip: обрезан файл	zip: file truncated
 Шагов отражений (SSR)	Reflection steps (SSR)
 Сколько шагов луч отражения делает по экрану: больше — точнее отражения тонких предметов, дороже. По качеству: как в сцене, на ультра — вдвое больше	How many screen steps a reflection ray takes: more gives more accurate reflections of thin objects but costs more. By quality: as in the scene, doubled on Ultra
 Сбросить основы	Reset fundamentals
+Поддержать проект (DonationAlerts)	Support the project (DonationAlerts)
+Поддержать проект на DonationAlerts	Support the project on DonationAlerts
+Открываю страницу поддержки в браузере…	Opening the support page in your browser…
+Quanta бесплатный. Если движок вам нравится, поддержите его развитие донатом.	Quanta is free. If you like the engine, support its development with a donation.

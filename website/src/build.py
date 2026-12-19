@@ -4,11 +4,11 @@
 (NOZIP=1 — без встроенного архива; сам архив собирает engine/tools/package_win.py)"""
 import json, base64, os, re
 B=os.path.dirname(os.path.abspath(__file__)) + '/'; W=os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
-o=json.load(open(B+'i18n_base.json')); n=json.load(open(B+'i18n_cinema.json')); fx=json.load(open(B+'i18n_precision.json'))
+o=json.load(open(B+'i18n_base.json')); n=json.load(open(B+'i18n_cinema.json')); fx=json.load(open(B+'i18n_precision.json')); sp=json.load(open(B+'i18n_support.json'))
 rt={'en':'Ray tracing','kk':'Сәулелерді трассалау','uk':'Трасування променів','de':'Raytracing','es':'Trazado de rayos','fr':'Lancer de rayons','pt':'Traçado de raios','tr':'Işın izleme'}
 T={}
 for l in o:
-    d=dict(o[l]); d['ftr']=d.pop('f1'); d['f1']=rt[l]; d.update(n[l]); d.update(fx[l])
+    d=dict(o[l]); d['ftr']=d.pop('f1'); d['f1']=rt[l]; d.update(n[l]); d.update(fx[l]); d.update(sp[l])
     for k in ['g1','g1d','g2','g2d','g3','g3d','g4','g4d','g5','g5d','g_h','g_p','h_meta','h_new','r_c1','r_c2','r_c3','r_h','r_note','r_p','r_t1','r_t2','r_t3']: d.pop(k,None)
     # демо физики убрано — без фразы «потяните мост мышью»
     d['p_p']=d['p_p'].rsplit('. ',1)[0]+'.'

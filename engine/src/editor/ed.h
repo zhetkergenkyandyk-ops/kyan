@@ -144,7 +144,7 @@ void viewport3d(VkCommandBuffer c); void canvas2d(); void scriptWorkspace(); voi
 void outputPanel(); void debuggerPanel();
 void assetsPanel(); void profilerPanel(); void consolePanel(); void renderPanel(); void renderPopupBody(); const char* qualityName(int q); void searchPanel(); void todoPanel(); void statsPanel(); void checkerPanel(); int checkBeforePlay();
 void menuBarTools(); void activityBar(); void statusBar(); void commandPalette(); void showToast(const std::string& t);
-void openFolderExternally(const std::string& dir); void drawExtraPanels(); void panelsMenu(); void openPanel(const char* id); void testConsole(const std::string& code);
+void openFolderExternally(const std::string& dir); void openDonate(); void drawExtraPanels(); void panelsMenu(); void openPanel(const char* id); void testConsole(const std::string& code);
 std::string openPanelsList(); void setOpenPanels(const std::string& list);   // открытые панели — в editor_state.cfg проекта
 void requestInstance();                                                        // «Добавить экземпляр сцены…» (выбор в «Иерархии»)
 void toProjectManager();                                                       // в список проектов (спросит про несохранённое)

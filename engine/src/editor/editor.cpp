@@ -722,6 +722,7 @@ static void exportWindow() {
   if (!s_exportMsg.empty()) ImGui::TextWrapped("%s", s_exportMsg.c_str());
   ImGui::End();
 }
+static const char* kDonateHint = "donationalerts.com/r/quanta_engine";
 static void aboutWindow() {
   if (!S.winAbout) return;
   ImGui::SetNextWindowSize({520 * ui::scale(), 0}); ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
@@ -731,6 +732,13 @@ static void aboutWindow() {
     ImGui::Separator();
     ImGui::TextWrapped("Сторонние компоненты: Dear ImGui, ImGuiZMO / ImGuizmo, ImGuiColorTextEdit, Lua 5.4 (MIT), GLFW (zlib), stb, cgltf (MIT), "
                        "portable-file-dialogs (WTFPL), miniaudio, шрифты Noto Sans и JetBrains Mono (SIL OFL).");
+    ImGui::Separator();
+    ImGui::TextWrapped("Quanta бесплатный. Если движок вам нравится, поддержите его развитие донатом.");
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(.86f, .36f, .22f, 1.f)); ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(.95f, .45f, .3f, 1.f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(.75f, .3f, .18f, 1.f)); ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
+    if (ImGui::Button("Поддержать проект на DonationAlerts", {-1, 0})) openDonate();
+    ImGui::PopStyleColor(4);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", kDonateHint);
   }
   ImGui::End();
 }
@@ -825,6 +833,9 @@ static void mainMenu() {
       if (ImGui::MenuItem("Справка по API (Lua)", "F1")) S.winDocs = true;
       if (ImGui::MenuItem("Первые шаги")) { S.winDocs = true; S.docsFocus = "Первые шаги"; }
       ImGui::Separator(); if (ImGui::MenuItem("О Quanta Engine")) S.winAbout = true;
+      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.f, .66f, .52f, 1.f));
+      if (ImGui::MenuItem("Поддержать проект (DonationAlerts)")) openDonate();
+      ImGui::PopStyleColor();
       ImGui::EndMenu();
     }
     ImGui::PopStyleVar(); ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {4 * s, 4 * s});

@@ -1,6 +1,25 @@
 Quanta Engine  (Windows x64, Vulkan 1.3)
 ========================================
 
+КАК ЗАПУСТИТЬ (если Windows пишет «Эти файлы невозможно открыть»)
+-----------------------------------------------------------------
+Не запускайте Quanta.exe прямо из окна архиватора: Windows блокирует программы,
+скачанные из интернета, пока они лежат внутри архива.
+ 1. Правый клик по QuantaEngine_win.zip → «Свойства» → внизу галочка «Разблокировать» → «ОК».
+    (Если такой галочки нет — пропустите этот шаг.)
+ 2. Правый клик по архиву → «Извлечь всё…» → «Извлечь» (в WinRAR: «Извлечь в QuantaEngine_win\»).
+ 3. Откройте распакованную папку QuantaEngine и запустите Quanta.exe оттуда.
+ 4. Синее окно «Windows защитила ваш компьютер» → «Подробнее» → «Выполнить в любом случае».
+Если всё равно не открывается: в папке QuantaEngine Shift + правый клик по пустому месту →
+«Открыть окно PowerShell здесь» → введите  Get-ChildItem -Recurse | Unblock-File  → Enter.
+
+HOW TO RUN: do not start Quanta.exe from inside the archive. Right-click the zip → Properties →
+tick "Unblock" → OK, then "Extract All…", open the extracted QuantaEngine folder and run Quanta.exe.
+If SmartScreen appears: "More info" → "Run anyway".
+
+Поддержать проект / Support Quanta: https://www.donationalerts.com/r/quanta_engine
+(в редакторе: Справка → Поддержать проект)
+
 Quanta.exe — обычная скомпилированная программа (C++ → машинный код, mingw-w64).
 Она НЕ зашифрована и не упакована: весь исходный код лежит рядом в папке source\.
 Файл не подписан цифровой подписью, поэтому Windows SmartScreen может показать
