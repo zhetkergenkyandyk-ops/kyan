@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quanta Engine</title>
+<meta name="claude:search" content="Сайт игрового движка Quanta Engine в кинематографичном стиле для широкого экрана: полноэкранное видео из движка, горизонтальная лента роликов рендера, редактор, узлы как в Godot, живая демо-физика, Lua, девять языков и кнопка скачивания для Windows. Чёрный фон, крупная типографика, бирюзово-фиолетовый логотип-атом. Лендинг продукта.">
+<meta name="description" content="Quanta Engine — 3D-движок на Vulkan 1.3: трассировка лучей, физика с суставами, редактор из узлов, Lua 5.4 и девять языков. 22 МБ, без установки.">
+<meta name="theme-color" content="#030406">
+<link rel="icon" type="image/png" href="img/icon-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#030406;--ink:#f3f5f9;--mute:#8d96a6;--dim:#3a414d;--line:rgba(255,255,255,.09);--c1:#3ee0ff;--c2:#a07cff;
+--u:min(1vw,1.78vh);--fh:Montserrat,"Segoe UI",system-ui,sans-serif;--fb:Inter,"Segoe UI",system-ui,sans-serif;--pad:max(5.5vw,20px,env(safe-area-inset-left,0px))}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:max(15px,calc(var(--u)*.98))/1.6 var(--fb);overflow-x:clip;-webkit-font-smoothing:antialiased}
+img,video{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{font-family:var(--fh);margin:0;font-weight:800;letter-spacing:-.035em}
+p{margin:0}
+.k{font:600 max(12px,calc(var(--u)*.78))/1 var(--fh);color:var(--c1);letter-spacing:.02em;display:inline-flex;align-items:center;gap:12px}
+.k::before{content:"";width:28px;height:1px;background:currentColor}
+.h2{font-size:max(34px,calc(var(--u)*4.6));line-height:1;margin-top:22px}
+.p{color:var(--mute);max-width:44ch;margin-top:22px;font-size:max(15px,calc(var(--u)*1.08))}
+.pad{padding-inline:var(--pad)}
+.sec{padding-block:max(90px,calc(var(--u)*11))}
+.btn{display:inline-flex;align-items:center;gap:12px;height:max(48px,calc(var(--u)*3.3));padding:0 max(22px,calc(var(--u)*1.8));border-radius:999px;font:600 max(14px,calc(var(--u)*.92))/1 var(--fb);text-decoration:none;color:var(--ink);border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.04);cursor:pointer;transition:background .3s,border-color .3s,transform .3s;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.4)}
+.btn svg{width:1.15em;height:1.15em;flex:none}
+.w{background:#fff;color:#05070b;border-color:#fff}
+.w:hover{background:#e6f9ff;border-color:#e6f9ff;transform:translateY(-1px);box-shadow:0 0 0 6px rgba(62,224,255,.12),0 20px 60px -10px rgba(62,224,255,.45)}
+.w small{font:600 .82em/1 var(--fb);color:#56606f}
+:focus-visible{outline:2px solid var(--c1);outline-offset:3px}
+
+/* заставка */
+#intro{position:fixed;inset:0;z-index:100;background:#000;display:grid;place-items:center;transition:transform 1s cubic-bezier(.77,0,.18,1)}
+#intro.go{transform:translateY(-100%)}
+#intro div{display:flex;align-items:center;gap:22px;animation:in 1s cubic-bezier(.2,.8,.2,1) both}
+#intro img{width:76px;height:76px}
+#intro b{font:800 34px/1 var(--fh);letter-spacing:.14em}
+#intro i{display:block;font:500 12px/1 var(--fh);letter-spacing:.62em;color:var(--mute);font-style:normal;margin-top:10px}
+@keyframes in{from{opacity:0;transform:scale(.94)}}
+
+/* шапка */
+header{position:fixed;inset:0 0 auto;z-index:40;height:max(64px,calc(var(--u)*5.2));display:flex;align-items:center;gap:max(20px,calc(var(--u)*2.4));transition:background .4s,border-color .4s;border-bottom:1px solid transparent}
+header.on{background:rgba(3,4,6,.7);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-color:var(--line)}
+.logo{display:flex;align-items:center;gap:12px;text-decoration:none;margin-right:auto}
+.logo img{width:max(30px,calc(var(--u)*2.3));height:auto}
+.logo b{font:800 max(15px,calc(var(--u)*1.1))/1 var(--fh);letter-spacing:.14em}
+.logo i{font:500 max(9px,calc(var(--u)*.55))/1 var(--fh);letter-spacing:.5em;color:var(--mute);font-style:normal;margin-left:2px}
+nav{display:flex;gap:max(18px,calc(var(--u)*2.2))}
+nav a{text-decoration:none;color:rgba(243,245,249,.7);font-size:max(13px,calc(var(--u)*.85));transition:color .2s}
+nav a:hover{color:#fff}
+select{appearance:none;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aab3c2' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 10px center/14px no-repeat;color:var(--ink);border:1px solid rgba(255,255,255,.18);border-radius:999px;font:500 max(13px,calc(var(--u)*.85)) var(--fb);height:max(40px,calc(var(--u)*2.7));padding:0 32px 0 14px;cursor:pointer}
+select option{background:#0d1118}
+header .btn{height:max(40px,calc(var(--u)*2.7))}
+@media(max-width:980px){nav{display:none}}
+
+/* герой */
+.hero{position:relative;height:100vh;min-height:360px;overflow:hidden;isolation:isolate}
+.hero video,.hero .poster{max-width:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(3,4,6,.82),rgba(3,4,6,.3) 45%,rgba(3,4,6,0) 70%),linear-gradient(0deg,var(--bg),rgba(3,4,6,0) 38%),linear-gradient(180deg,rgba(3,4,6,.55),rgba(3,4,6,0) 20%)}
+.hero .t{position:absolute;left:var(--pad);bottom:max(70px,calc(var(--u)*9));max-width:min(62vw,1100px)}
+.hero h1{font-size:max(46px,calc(var(--u)*8.2));line-height:.9;letter-spacing:-.045em;margin-top:22px}
+.hero h1 span{display:block;overflow:hidden}
+.hero h1 span b{display:block;font-weight:800;animation:up 1.3s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d) + 1.2s)}
+@keyframes up{from{transform:translateY(105%)}}
+.fade{animation:fd 1.2s ease both;animation-delay:calc(var(--d) + 1.2s)}
+@keyframes fd{from{opacity:0;transform:translateY(14px)}}
+.hero .p{color:rgba(243,245,249,.78);max-width:40ch}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:max(26px,calc(var(--u)*2.4))}
+.cap{position:absolute;right:var(--pad);bottom:max(70px,calc(var(--u)*9));width:min(26vw,360px);font-size:max(12px,calc(var(--u)*.78));color:rgba(243,245,249,.6)}
+.cap s{display:block;height:1px;background:rgba(255,255,255,.18);margin-top:12px;text-decoration:none;overflow:hidden}
+.cap s i{display:block;height:100%;width:100%;background:#fff;transform-origin:left;transform:scaleX(0)}
+.scroll{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:12px;color:rgba(243,245,249,.5);display:flex;flex-direction:column;align-items:center;gap:10px}
+.scroll::after{content:"";width:1px;height:34px;background:linear-gradient(#fff,transparent);animation:sc 2.2s ease-in-out infinite;transform-origin:top}
+@keyframes sc{0%{transform:scaleY(0)}50%{transform:scaleY(1)}100%{transform:scaleY(1);opacity:0}}
+@media(max-height:520px){.cap,.scroll,.rhead{display:none}.hero .t{bottom:28px}.pan .t{bottom:40px}}
+/* манифест */
+#man{height:230vh}
+#man .st{position:sticky;top:0;height:100vh;display:flex;align-items:center}
+#man p{font:700 max(28px,calc(var(--u)*4.3))/1.12 var(--fh);letter-spacing:-.03em;max-width:24ch}
+#man p span{color:#2b3038;transition:color .5s}
+#man p span.on{color:var(--ink)}
+#man p span.g.on{background:linear-gradient(100deg,var(--c1),var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* лента */
+#reel{position:relative}
+#reel .st{position:relative}
+.track{display:block}
+.pan{position:relative;width:100%;height:100vh;min-height:360px;overflow:hidden;isolation:isolate}
+.pan video,.pan .poster{max-width:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transform:scale(1.08);transition:transform 2.4s cubic-bezier(.2,.8,.2,1)}
+.pan.on video,.pan.on .poster{transform:none}
+.pan::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(3,4,6,.85),rgba(3,4,6,.25) 42%,rgba(3,4,6,0) 65%),linear-gradient(0deg,rgba(3,4,6,.7),rgba(3,4,6,0) 35%),linear-gradient(180deg,var(--bg),rgba(3,4,6,0) 14%)}
+.pan .t{position:absolute;left:var(--pad);bottom:max(70px,calc(var(--u)*9));max-width:min(40vw,640px)}
+.pan h3{font-size:max(32px,calc(var(--u)*4.2));line-height:1;margin-top:20px}
+.pan .p{color:rgba(243,245,249,.75)}
+.tags{margin-top:22px;font-size:max(12px,calc(var(--u)*.8));color:rgba(243,245,249,.55)}
+.rhead{position:absolute;left:var(--pad);right:var(--pad);top:max(40px,calc(var(--u)*4));z-index:2;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.rhead b{font:600 max(12px,calc(var(--u)*.8))/1 var(--fh);color:rgba(243,245,249,.7)}
+
+/* технологии */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:max(50px,calc(var(--u)*5));border-top:1px solid var(--line)}
+.cell{position:relative;padding:max(28px,calc(var(--u)*2.6)) max(22px,calc(var(--u)*2.2)) max(34px,calc(var(--u)*3.2)) 0;border-bottom:1px solid var(--line)}
+.cell+.cell{padding-left:max(22px,calc(var(--u)*2.2))}
+.cell:nth-child(3n+1){padding-left:0}
+.cell:not(:nth-child(3n+1))::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:var(--line)}
+.cell svg{width:max(34px,calc(var(--u)*2.6));height:auto;color:var(--c1)}
+.cell b{display:block;font:700 max(17px,calc(var(--u)*1.35))/1.2 var(--fh);margin-top:max(20px,calc(var(--u)*2));letter-spacing:-.01em}
+.cell span{display:block;color:var(--mute);margin-top:10px;max-width:34ch}
+
+/* редактор */
+#ed .st{display:grid;gap:max(36px,calc(var(--u)*3.5))}
+#ed .hd{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 max(30px,calc(var(--u)*5));align-items:end}
+#ed .hd .k{grid-column:1/-1}#ed .hd .h2{grid-column:1}#ed .hd .p{grid-column:2;grid-row:2;margin:0}#ed .hd .note{grid-column:2}
+#ed .hd .h2{font-size:max(30px,calc(var(--u)*3.6))}
+#ed .frame{position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.14);box-shadow:0 80px 160px -40px rgba(62,140,255,.35)}
+#ed .frame img{width:100%;height:auto}
+
+/* узлы */
+.split2{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:max(40px,calc(var(--u)*6));align-items:end}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:max(40px,calc(var(--u)*7));align-items:center}
+.bars{margin-top:max(30px,calc(var(--u)*3));display:grid;gap:max(8px,calc(var(--u)*.6))}
+.bars div{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 2em;align-items:center;gap:16px;font-size:max(13px,calc(var(--u)*.85));color:var(--mute)}
+.bars s{display:block;height:2px;background:linear-gradient(90deg,var(--c1),var(--c2));width:var(--w);text-decoration:none}
+.bars em{font:700 1em/1 var(--fh);font-style:normal;color:var(--ink);text-align:right}
+.tree{border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));padding:max(12px,calc(var(--u)*1));box-shadow:0 60px 120px -50px rgba(160,124,255,.35)}
+.tree .hd{display:flex;justify-content:space-between;padding:8px 12px 14px;color:var(--mute);font-size:max(12px,calc(var(--u)*.78));border-bottom:1px solid var(--line);margin-bottom:8px}
+.tree .r{display:flex;align-items:center;gap:12px;padding:max(10px,calc(var(--u)*.8)) 12px max(10px,calc(var(--u)*.8)) calc(12px + var(--d,0) * max(24px,calc(var(--u)*2)));border-radius:10px;font-size:max(14px,calc(var(--u)*1));transition:background .4s}
+.tree .r.sel{background:rgba(62,224,255,.1);box-shadow:inset 2px 0 0 var(--c1)}
+.tree .r svg{width:1.15em;height:1.15em;flex:none;color:var(--c1)}
+.tree .r code{margin-left:auto;font:max(11px,calc(var(--u)*.72))/1 "JetBrains Mono",Consolas,monospace;color:var(--mute);white-space:nowrap}
+
+/* физика */
+.note{font-size:max(12px,calc(var(--u)*.75));color:var(--mute);margin-top:14px}
+.joints{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:max(30px,calc(var(--u)*3));border-top:1px solid var(--line)}
+.joints div{padding:max(18px,calc(var(--u)*1.6)) max(10px,calc(var(--u)*1)) 0 0}
+.joints svg{width:max(28px,calc(var(--u)*2.2));height:auto;color:var(--c1)}
+.joints b{display:block;font:700 max(14px,calc(var(--u)*.98))/1.25 var(--fh);margin-top:12px}
+.joints span{display:block;font-size:max(12px,calc(var(--u)*.78));color:var(--mute);margin-top:6px}
+
+/* lua */
+.code{border-radius:16px;overflow:hidden;background:#06090f;border:1px solid var(--line);box-shadow:0 60px 120px -50px rgba(62,224,255,.3)}
+.code .bar{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line);font:13px "JetBrains Mono",Consolas,monospace;color:var(--mute)}
+.code .bar i{width:10px;height:10px;border-radius:50%;background:#222a36}
+.code .bar span{margin-left:8px}
+.code .bar .btn{margin-left:auto;height:36px;padding:0 14px;font-size:13px}
+pre{margin:0;padding:max(20px,calc(var(--u)*2));font:max(13px,calc(var(--u)*.9))/1.75 "JetBrains Mono",Consolas,monospace;overflow-x:auto;color:#d9e2ee}
+.kw{color:#c49bff}.fn{color:#5fe0ff}.sq{color:#a5e8a0}.nu{color:#ffb86b}.cm{color:#5d6a7e}
+
+/* языки */
+.hello{font:800 max(64px,calc(var(--u)*13))/1.15 var(--fh);letter-spacing:-.05em;height:1.15em;overflow:hidden;margin-top:max(20px,calc(var(--u)*2))}
+.hello span{display:inline-block;transition:transform .7s cubic-bezier(.7,0,.3,1),opacity .7s}
+.hello span.out{transform:translateY(-100%);opacity:0}
+.hello span.in{transform:translateY(100%);opacity:0;transition:none}
+.names{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:max(18px,calc(var(--u)*1.6));color:var(--mute)}
+
+/* цифры */
+.nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid var(--line)}
+.nums div{padding:max(30px,calc(var(--u)*3)) 0 max(30px,calc(var(--u)*3)) max(16px,calc(var(--u)*1.8))}
+.nums div+div{border-left:1px solid var(--line)}
+.nums div:first-child{padding-left:0}
+.nums b{display:block;font:800 max(40px,calc(var(--u)*5.4))/1 var(--fh);letter-spacing:-.05em}
+.nums span{display:block;color:var(--mute);font-size:max(12px,calc(var(--u)*.82));margin-top:12px}
+
+/* скачать */
+#download{position:relative;min-height:100vh;display:grid;place-items:center;overflow:hidden;isolation:isolate;text-align:center;padding-block:max(100px,calc(var(--u)*9))}
+#download>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.42}
+#download::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,var(--bg),rgba(3,4,6,0) 30%,rgba(3,4,6,0) 70%,var(--bg)),radial-gradient(60% 70% at 50% 45%,rgba(3,4,6,.3),var(--bg) 90%)}
+.ring{position:relative;width:max(110px,calc(var(--u)*9));aspect-ratio:1;margin:0 auto max(26px,calc(var(--u)*2.4));display:grid;place-items:center}
+.ring::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,var(--c1),var(--c2),transparent 62%,var(--c1));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 1.5px),#000 calc(100% - 1px));mask:radial-gradient(farthest-side,transparent calc(100% - 1.5px),#000 calc(100% - 1px));animation:spin 7s linear infinite}
+.ring::after{content:"";position:absolute;inset:-60%;background:radial-gradient(closest-side,rgba(62,224,255,.22),transparent 70%);z-index:-1}
+@keyframes spin{to{transform:rotate(1turn)}}
+.ring img{width:62%;height:auto}
+#download h2{font-size:max(40px,calc(var(--u)*6));line-height:.95}
+.ver{color:var(--mute);margin-top:18px}
+#download .w{margin-top:max(28px,calc(var(--u)*2.8));height:max(56px,calc(var(--u)*4));padding:0 max(30px,calc(var(--u)*2.6));font-size:max(15px,calc(var(--u)*1.05))}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:max(30px,calc(var(--u)*4));text-align:left;margin:max(50px,calc(var(--u)*5)) auto 0;max-width:min(78vw,1100px);border-top:1px solid var(--line);padding-top:max(26px,calc(var(--u)*2.4))}
+.cols h3{font-size:max(15px,calc(var(--u)*1.05));letter-spacing:-.01em}
+.cols ol,.cols ul{margin:14px 0 0;padding-left:20px;color:var(--mute);display:grid;gap:8px}
+.cols li::marker{color:var(--c1)}
+#download .note{margin-top:30px}
+
+/* вопросы */
+.faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:max(40px,calc(var(--u)*6))}
+details{border-top:1px solid var(--line)}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;padding:max(20px,calc(var(--u)*1.7)) 0;font:600 max(16px,calc(var(--u)*1.2))/1.35 var(--fh)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-weight:500;font-size:1.5em;line-height:.8;color:var(--c1);transition:transform .3s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--mute);padding-bottom:max(20px,calc(var(--u)*1.7));max-width:62ch}
+
+footer{border-top:1px solid var(--line);padding-block:max(36px,calc(var(--u)*3.4));display:flex;flex-wrap:wrap;gap:16px 50px;align-items:center;justify-content:space-between;color:var(--mute);font-size:max(12px,calc(var(--u)*.78))}
+footer .logo{margin:0}
+footer p{max-width:70ch}
+
+/* зерно плёнки */
+body::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opacity:.07;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+
+/* полоса прогресса прокрутки */
+#bar{position:fixed;left:0;top:0;z-index:61;height:2px;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--c1),var(--c2));pointer-events:none}
+/* курсор */
+#cur,#dot{position:fixed;left:0;top:0;z-index:96;pointer-events:none;border-radius:50%;will-change:transform}
+#cur{width:38px;height:38px;margin:-19px 0 0 -19px;border:1px solid rgba(255,255,255,.6);transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1),margin .35s cubic-bezier(.2,.8,.2,1),background .35s,border-color .35s,opacity .3s}
+#cur.big{width:86px;height:86px;margin:-43px 0 0 -43px;background:rgba(255,255,255,.08);border-color:rgba(62,224,255,.8);backdrop-filter:blur(2px)}
+#cur.hide,#dot.hide{opacity:0}
+#dot{width:6px;height:6px;margin:-3px 0 0 -3px;background:#fff}
+@media(hover:none),(pointer:coarse){#cur,#dot{display:none}}
+/* появление при прокрутке */
+.rv{opacity:0;transform:translate3d(0,46px,0);transition:opacity 1.2s cubic-bezier(.2,.8,.2,1),transform 1.2s cubic-bezier(.2,.8,.2,1);transition-delay:var(--dl,0s)}
+.rv.in{opacity:1;transform:none}
+.sp .wd{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .02em .1em;margin:0 -.02em -.1em}
+.sp .wd>span{display:inline-block;transform:translate3d(0,108%,0) rotate(4deg);transform-origin:0 100%;transition:transform 1.15s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--i) * 55ms)}
+.sp.in .wd>span{transform:none}
+.clip{clip-path:inset(14% 8% 14% 8% round 28px);transition:clip-path 1.5s cubic-bezier(.7,0,.2,1)}
+.clip.in{clip-path:inset(0 0 0 0 round 14px)}
+.clip img{transform:scale(1.2);transition:transform 1.8s cubic-bezier(.2,.8,.2,1)}
+.clip.in img{transform:none}
+/* подсветка под мышью */
+.cell::after,.joints div::after,.pr-row::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s;background:radial-gradient(380px circle at var(--mx,50%) var(--my,50%),rgba(62,224,255,.1),transparent 65%)}
+.cell:hover::after,.joints div:hover::after,.pr-row:hover::after{opacity:1}
+.joints div{position:relative}
+.btn{will-change:transform}
+/* блик по заголовку героя */
+.hero h1 span b{background:linear-gradient(100deg,#fff 42%,#c9f6ff 50%,#fff 58%) 120% 0/260% 100% no-repeat,#fff;-webkit-background-clip:text;background-clip:text;color:transparent;animation:up 1.3s cubic-bezier(.2,.8,.2,1) both calc(var(--d) + 1.2s),sheen 7s ease-in-out calc(var(--d) + 3.4s) infinite}
+@keyframes sheen{0%,62%{background-position:120% 0,0 0}100%{background-position:-60% 0,0 0}}
+.hero .t,.hero video,.hero .poster{will-change:transform}
+/* кадры ленты: текст появляется со сдвигом */
+.pan .t>*{opacity:0;transform:translate3d(0,36px,0);transition:opacity .9s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1)}
+.pan .t>:nth-child(2){transition-delay:.08s}.pan .t>:nth-child(3){transition-delay:.16s}
+.pan.on .t>*{opacity:1;transform:none}
+/* точность */
+.pr{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:max(40px,calc(var(--u)*6));align-items:center}
+.panel{border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012));overflow:hidden;box-shadow:0 60px 120px -50px rgba(62,224,255,.28)}
+.panel .hd{display:flex;justify-content:space-between;gap:20px;padding:14px 20px;border-bottom:1px solid var(--line);color:var(--mute);font-size:max(12px,calc(var(--u)*.78))}
+.pr-row{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 7.5em;align-items:center;gap:18px;padding:max(13px,calc(var(--u)*1.05)) 20px;border-bottom:1px solid rgba(255,255,255,.05);font-size:max(13px,calc(var(--u)*.88))}
+.pr-row:last-child{border-bottom:0}
+.pr-row>span{color:rgba(243,245,249,.82)}
+.pr-row i{position:relative;height:4px;border-radius:4px;background:rgba(255,255,255,.08)}
+.pr-row i s{position:absolute;inset:0 auto 0 0;width:var(--v);border-radius:4px;background:linear-gradient(90deg,var(--c1),var(--c2));transform-origin:left;transform:scaleX(0);transition:transform 1.6s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--n) * 90ms);text-decoration:none}
+.pr-row i s::after{content:"";position:absolute;right:-6px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(62,224,255,.25)}
+.panel.in .pr-row i s{transform:none}
+.pr-row code{font:max(12px,calc(var(--u)*.82))/1 "JetBrains Mono",Consolas,monospace;color:var(--ink);text-align:right;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:6px;padding:7px 9px;white-space:nowrap}
+#ld{position:absolute;left:50%;bottom:16%;width:min(240px,40vw);height:1px;margin:0;transform:translateX(-50%);background:rgba(255,255,255,.12);overflow:hidden}
+#ld s{display:block;height:100%;background:linear-gradient(90deg,var(--c1),var(--c2));transform-origin:left;transform:scaleX(0);transition:transform .3s;text-decoration:none}
+@media(prefers-reduced-motion:reduce){.rv,.sp .wd>span,.pan .t>*{opacity:1!important;transform:none!important}.clip{clip-path:none!important}.clip img{transform:none!important}.panel .pr-row i s{transform:none!important}}
+/* только горизонтально */
+#rotate{display:none}
+@media(orientation:portrait) and (max-width:900px){
+  #rotate{display:grid;place-items:center;position:fixed;inset:0;z-index:200;background:#000;text-align:center;padding:30px}
+  #rotate img{width:84px;height:auto;margin:0 auto 34px}
+  #rotate svg{width:64px;height:64px;color:var(--c1);margin:0 auto 26px;animation:turn 2.6s cubic-bezier(.6,0,.3,1) infinite}
+  #rotate b{display:block;font:700 22px/1.25 var(--fh)}
+  #rotate span{display:block;color:var(--mute);margin-top:10px;font-size:15px}
+  body{overflow:hidden}
+}
+@keyframes turn{0%,20%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}#intro{display:none}}
+</style>
+</head>
+<body>
+<div id="intro" aria-hidden="true"><div><img src="img/logo.webp" alt=""><span><b>QUANTA</b><i>ENGINE</i></span></div><p id="ld"><s></s></p></div>
+<div id="bar"></div><div id="cur" class="hide"></div><div id="dot" class="hide"></div>
+<div id="rotate" role="alert"><div><img src="img/logo.webp" alt=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg><b data-i="rot">Поверните устройство горизонтально</b><span data-i="rot2">Сайт Quanta сделан для широкого экрана.</span></div></div>
+
+<header id="top" class="pad">
+  <a class="logo" href="#hero" aria-label="Quanta Engine"><img src="img/logo.webp" alt="" width="353" height="356"><b>QUANTA</b><i>ENGINE</i></a>
+  <nav>
+    <a href="#reel" data-i="n1">Рендер</a><a href="#ed" data-i="n2">Редактор</a><a href="#nodes" data-i="n3">Узлы</a><a href="#physics" data-i="n4">Физика</a><a href="#langs" data-i="n5">Языки</a>
+  </nav>
+  <select id="lang" aria-label="Language">
+    <option value="ru">Русский</option><option value="en">English</option><option value="kk">Қазақша</option><option value="uk">Українська</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="pt">Português</option><option value="tr">Türkçe</option>
+  </select>
+  <a class="btn w" href="#download" data-i="n6">Скачать</a>
+</header>
+
+<main>
+<section class="hero" id="hero">
+  <img class="poster" src="img/v1.webp" alt="">
+  <video id="hv" data-b="meadow" poster="img/v1.webp" autoplay muted loop playsinline preload="auto" aria-label="Луг на закате, кадры из Quanta Engine"></video>
+  <div class="t">
+    <span class="k fade" style="--d:0s" data-i="h_kick">Версия 1.1 — суставы, машины, девять языков</span>
+    <h1><span><b style="--d:.05s">Quanta</b></span><span><b style="--d:.17s">Engine</b></span></h1>
+    <p class="p fade" style="--d:.4s" data-i="h_sub">3D-движок на Vulkan 1.3: трассировка лучей, физика с суставами и редактор, в котором игру собирают из узлов.</p>
+    <div class="cta fade" style="--d:.55s">
+      <a class="btn w" href="#download"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.4 4.5v7H3zM11.3 4.4 21 3v8.5h-9.7zM3 12.4h7.4v7.1L3 18.5zM11.3 12.4H21V21l-9.7-1.4z"/></svg><span data-i="h_cta1">Скачать для Windows</span><small data-i="h_size">22 МБ</small></a>
+      <a class="btn" href="#reel"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-i="h_cta2">Смотреть кадры</span></a>
+    </div>
+  </div>
+  <div class="cap fade" style="--d:.8s"><span data-i="h_cap">Луг на закате · рендер Quanta в реальном времени</span><s><i id="hprog"></i></s></div>
+  <span class="scroll" data-i="sc">Листайте</span>
+</section>
+
+<section id="man" class="pad"><div class="st"><p id="manP" data-i="man">Свет, тени и физика — как в больших движках. Редактор, в котором игра собирается из узлов. И всё это весит 22 мегабайта.</p></div></section>
+
+<section id="reel">
+  <div class="st">
+    <div class="rhead"><span class="k" data-i="rl_k">Кадры из движка</span></div>
+    <div class="track" id="track">
+      <div class="pan"><img class="poster" src="img/v2.webp" alt="" loading="lazy"><video data-b="rocks" poster="img/v2.webp" muted loop playsinline preload="none" aria-label="Скалы крупным планом"></video>
+        <div class="t"><h3 data-i="rl1t">Скалы из миллионов треугольников</h3><p class="p" data-i="rl1d">Кластерная геометрия: вблизи видна каждая грань, вдали сетка упрощается сама. Трава и деревья качаются на ветру.</p><p class="tags" data-i="rl1g">Кластеры · Виртуальные тени · Ветер</p></div></div>
+      <div class="pan"><img class="poster" src="img/v3.webp" alt="" loading="lazy"><video data-b="showcase" poster="img/v3.webp" muted loop playsinline preload="none" aria-label="Колоннада, металлы и стекло"></video>
+        <div class="t"><h3 data-i="rl2t">Стекло, металл и вода</h3><p class="p" data-i="rl2d">Преломление, отражения, объёмные лучи солнца в дымке и непрямой свет, который отскакивает от стен.</p><p class="tags" data-i="rl2g">Отражения · Преломление · Объёмный свет</p></div></div>
+      <div class="pan"><img class="poster" src="img/v4.webp" alt="" loading="lazy"><video data-b="world" poster="img/v4.webp" muted loop playsinline preload="none" aria-label="Пролёт над горами"></video>
+        <div class="t"><h3 data-i="rl3t">Открытый мир до горизонта</h3><p class="p" data-i="rl3d">Ландшафт правится кистями; трава, леса, облака с тенями и туман тянутся до самого горизонта.</p><p class="tags" data-i="rl3g">Ландшафт · Облака · Туман</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec pad" id="tech">
+  <span class="k" data-i="n1">Рендер</span>
+  <h2 class="h2" data-i="ft_h">Технологии под капотом</h2>
+  <div class="grid" id="feats"></div>
+</section>
+
+<section id="ed" class="sec pad">
+  <div class="st">
+    <div class="hd"><span class="k" data-i="n2">Редактор</span><h2 class="h2" data-i="e_h">Редактор, в котором результат виден сразу</h2><p class="p" data-i="e_p">Перетащите узел из палитры во вьюпорт — он встанет на поверхность под курсором. Иерархия, инспектор, скрипты и игра — в одном окне. F5 — и игра запущена.</p><p class="note" data-i="e_note">Настоящий снимок редактора, без обработки.</p></div>
+    <div class="frame" id="frame"><img src="img/editor.webp" width="1600" height="900" alt="Редактор Quanta: сцена «Витрина», иерархия, инспектор и палитра узлов" loading="lazy"></div>
+  </div>
+</section>
+
+<section class="sec pad" id="nodes">
+  <div class="split">
+    <div>
+      <span class="k" data-i="n3">Узлы</span>
+      <h2 class="h2" data-i="o_h">Всё собирается из узлов — как в Godot</h2>
+      <p class="p" data-i="o_p">В палитре нет готовых ящиков, монет и машин — только типы узлов. Машина — это кузов, четыре колеса, форма столкновений и компонент управления. Из 96 кирпичиков собирается что угодно.</p>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="tree" id="tree"><div class="hd"><span data-i="o_cap">Иерархия: машина из узлов</span><span>main.tscn</span></div></div>
+  </div>
+</section>
+
+<section class="sec pad" id="physics">
+  <span class="k" data-i="n4">Физика</span>
+  <div class="split2"><h2 class="h2" data-i="p_h">Физика, из которой собирается любой механизм</h2><p class="p" data-i="p_p">Твёрдые тела с трением и качением, семь видов суставов с пределами, моторами и пружинами, машины на подвеске, вода с плавучестью, ветер и взрывы.</p></div>
+  <div class="joints" id="joints"></div>
+</section>
+
+<section class="sec pad" id="precise">
+  <div class="pr">
+    <div><span class="k" data-i="pr_k">Точность</span><h2 class="h2" data-i="pr_h">Каждая величина — точным числом</h2><p class="p" data-i="pr_p">Настройки проекта открывают фундаментальные параметры: частоту физики, подшаги решателя, жёсткость контактов, скорость времени, разрешение теней и ошибку геометрии. Ctrl+клик по полю — и вводите значение до четырёх знаков после запятой.</p></div>
+    <div class="panel" id="prp"><div class="hd"><span data-i="pr_cap">Настройки проекта · пример точной настройки</span><span>project.quanta</span></div></div>
+  </div>
+</section>
+
+<section class="sec pad" id="lua">
+  <div class="split">
+    <div><span class="k">Lua 5.4</span><h2 class="h2" data-i="l_h">Lua 5.4, когда захочется большего</h2><p class="p" data-i="l_p">Скрипты перезагружаются на лету. Свойства объекта доступны по имени, сигналы подключаются одной строкой, а переменные из export видны в инспекторе.</p></div>
+    <div class="code">
+      <div class="bar"><i></i><i></i><i></i><span>coin.lua</span><button class="btn" id="copy" data-i="l_copy">Копировать</button></div>
+      <pre id="src"><span class="cm" data-i="c1">-- монета: крутится и даёт очки</span>
+<span class="fn">export</span> { speed = <span class="nu">3.0</span>, points = <span class="nu">10</span> }
+
+<span class="kw">function</span> <span class="fn">_ready</span>()
+  <span class="fn">connect</span>(<span class="sq">"body_entered"</span>, <span class="kw">function</span>(body)
+    <span class="kw">if</span> body:<span class="fn">is_in_group</span>(<span class="sq">"player"</span>) <span class="kw">then</span>
+      <span class="fn">game_add</span>(<span class="sq">"score"</span>, points)
+      <span class="fn">queue_free</span>()
+    <span class="kw">end</span>
+  <span class="kw">end</span>)
+<span class="kw">end</span>
+
+<span class="kw">function</span> <span class="fn">_process</span>(dt)
+  <span class="fn">rotate_y</span>(speed * dt)
+<span class="kw">end</span></pre>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="langs">
+  <div class="pad">
+    <span class="k" data-i="n5">Языки</span>
+    <div class="split2"><h2 class="h2" data-i="t_h">Редактор говорит на девяти языках</h2><p class="p" data-i="t_p">Язык меняется на лету, без перезапуска. Для ваших игр — таблица переводов и функция tr().</p></div>
+    <div class="hello" aria-hidden="true"><span id="hello">Привет</span></div>
+    <div class="names"><span>Русский</span><span>English</span><span>Қазақша</span><span>Українська</span><span>Deutsch</span><span>Español</span><span>Français</span><span>Português</span><span>Türkçe</span></div>
+  </div>
+</section>
+
+<section class="sec pad">
+  <div class="nums" id="stats">
+    <div><b data-n="96">96</b><span data-i="s1">типов узлов в палитре</span></div>
+    <div><b data-n="7">7</b><span data-i="s2">видов суставов</span></div>
+    <div><b data-n="9">9</b><span data-i="s3">языков редактора</span></div>
+    <div><b data-n="47">47</b><span data-i="s4">физических тестов пройдено</span></div>
+    <div><b data-n="22">22</b><span data-i="s5">МБ — весь движок</span></div>
+  </div>
+</section>
+
+<section id="download" class="pad">
+  <img src="img/v4.webp" alt="" loading="lazy">
+  <div>
+    <div class="ring"><img src="img/logo.webp" alt="" width="353" height="356"></div>
+    <h2 data-i="d_h">Скачайте и начните сегодня</h2>
+    <p class="ver" data-i="d_ver">Quanta Engine 1.1 · Windows x64 · 22 МБ · без установки</p>
+    <a class="btn w" href="downloads/QuantaEngine_win.zip" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span data-i="d_btn">Скачать Quanta Engine</span></a>
+    <div class="cols">
+      <div><h3 data-i="d_steps">Три шага</h3><ol><li data-i="d1">Распакуйте архив в любую папку</li><li data-i="d2">Запустите Quanta.exe</li><li data-i="d3">Выберите шаблон — сцена с небом, солнцем и полом откроется сразу</li></ol></div>
+      <div><h3 data-i="d_req">Требования</h3><ul><li data-i="q1">Windows 10 или 11, 64 бит</li><li data-i="q2">Видеокарта с Vulkan 1.3 и свежий драйвер</li><li data-i="q3">Для трассировки лучей — GeForce RTX или Radeon RX 6000 и новее</li></ul></div>
+    </div>
+    <p class="note" data-i="d_hint">В архиве: Quanta.exe, исходный код и README.</p>
+  </div>
+</section>
+
+<section class="sec pad" id="faq">
+  <div class="faq">
+    <h2 class="h2" style="margin:0" data-i="fq_h">Частые вопросы</h2>
+    <div>
+      <details><summary data-i="fq1">Нужен ли установщик?</summary><p data-i="fa1">Нет. Распакуйте архив и запустите Quanta.exe — без DLL, служб и регистрации.</p></details>
+      <details><summary data-i="fq2">Windows пишет «Неизвестный издатель»</summary><p data-i="fa2">Файл не подписан цифровой подписью. Нажмите «Подробнее» → «Выполнить в любом случае». Исходный код лежит рядом, в папке source.</p></details>
+      <details><summary data-i="fq3">Какая видеокарта нужна?</summary><p data-i="fa3">Любая с Vulkan 1.3: NVIDIA GTX 900 и новее, AMD RX 400 и новее, Intel UHD 6xx и новее со свежим драйвером. Для трассировки лучей — RTX или RX 6000 и новее.</p></details>
+      <details><summary data-i="fq4">Где готовые ассеты?</summary><p data-i="fa4">Их нет — как в Godot и других движках. Палитра даёт типы узлов, из которых собирается всё остальное, а модели в glTF, FBX, OBJ и ещё десятках форматов импортируются из файлов.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="pad">
+  <a class="logo" href="#hero" aria-label="Quanta Engine"><img src="img/logo.webp" alt="" width="353" height="356"><b>QUANTA</b><i>ENGINE</i></a>
+  <p data-i="ftr">Сторонние компоненты: Dear ImGui, Lua, GLFW, Assimp, miniaudio, stb, cgltf. Шрифты Noto Sans и JetBrains Mono — SIL OFL.</p>
+</footer>
+
+<script>
+{
+const T = %%T%%;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+
+/* ---------- карточки, суставы, иерархия ---------- */
+const ico = {
+ f1:'<circle cx="22" cy="22" r="6"/><path d="M22 4v6M22 34v6M4 22h6M34 22h6M9.3 9.3l4.2 4.2M30.5 30.5l4.2 4.2M9.3 34.7l4.2-4.2M30.5 13.5l4.2-4.2"/>',
+ f2:'<path d="M15 8h14v14H15z"/><path d="M15 22 6 34h22l9-12" stroke-dasharray="3 3"/>',
+ f3:'<path d="M6 36 22 8l16 28zM14 22h16M22 36l-8-14M22 36l8-14"/>',
+ f4:'<path d="M12 27a7 7 0 0 1 1.5-13.8A10 10 0 0 1 32 16a6 6 0 0 1 0 11z"/><path d="M8 33h28M13 38h18"/>',
+ f5:'<circle cx="10" cy="31" r="2.5"/><circle cx="18" cy="18" r="3.5"/><circle cx="31" cy="11" r="2.5"/><circle cx="32" cy="28" r="3.5"/><circle cx="22" cy="36" r="2"/><circle cx="9" cy="12" r="1.5"/>',
+ f6:'<path d="M6 30v8h8M38 14V6h-8M6 38l12-12M38 6 26 18"/>',
+ j1:'<circle cx="12" cy="10" r="5"/><circle cx="32" cy="34" r="5"/><path d="M15 14 29 30"/><circle cx="22" cy="22" r="3" fill="currentColor"/>',
+ j2:'<rect x="6" y="18" width="16" height="8" rx="2"/><rect x="22" y="10" width="16" height="8" rx="2" transform="rotate(-25 22 18)"/><circle cx="22" cy="22" r="3" fill="currentColor"/>',
+ j3:'<rect x="4" y="19" width="36" height="6" rx="3"/><rect x="16" y="13" width="12" height="18" rx="2"/>',
+ j4:'<path d="M22 22 8 6M22 22 36 6"/><path d="M8 6Q22 0 36 6" stroke-dasharray="3 3"/><circle cx="22" cy="22" r="4" fill="currentColor"/><path d="M22 26v14"/>',
+ j5:'<rect x="4" y="14" width="17" height="16" rx="2"/><rect x="23" y="14" width="17" height="16" rx="2"/><path d="M21 17v10M23 17v10" stroke-width="3"/>',
+ j6:'<path d="M22 2v6l-8 3 16 5-16 5 16 5-16 5 8 3v6"/><circle cx="22" cy="40" r="3" fill="currentColor"/>',
+ j7:'<path d="M22 4v36M4 22h36M9 35 35 9"/><circle cx="22" cy="22" r="4" fill="currentColor"/>',
+ n0:'<path d="M3 14h12l2-5H7zM5 14v2M13 14v2"/>', n1:'<path d="M3 7l7-4 7 4v6l-7 4-7-4z"/>', n2:'<path d="M3 3h14v14H3z" stroke-dasharray="2 2"/>',
+ n3:'<circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="2" fill="currentColor"/>', n4:'<path d="M4 10h12M10 4v12"/><circle cx="10" cy="10" r="3"/>',
+ n5:'<path d="M3 15 15 5"/><circle cx="15" cy="5" r="2"/>', n6:'<rect x="2" y="6" width="12" height="9" rx="1"/><path d="m14 9 4-2v8l-4-2"/>'
+};
+const svg = (k, vb) => `<svg viewBox="0 0 ${vb || 44} ${vb || 44}" fill="none" stroke="currentColor" stroke-width="${vb ? 1.6 : 1.6}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ico[k]}</svg>`;
+const RU = {f1:"Трассировка лучей",f1d:"Тени, отражения, непрямой свет и AO на GeForce RTX и Radeon RX 6000+",f2:"Виртуальные тени",f2d:"Резкие и у ног персонажа, и за сотню метров",f3:"Кластерная геометрия",f3d:"Миллионы треугольников: вдали сетка упрощается сама",f4:"Объёмный туман и облака",f4d:"Лучи солнца в дымке и тени от облаков",f5:"Частицы на видеокарте",f5d:"Сотни тысяч: огонь, дым, дождь, снег, искры",f6:"Апскейл и резкость",f6d:"Временной апскейл и RCAS: больше кадров без мыла",
+ j1:"Шарнир-точка",j1d:"цепи, верёвки, маятники",j2:"Петля",j2d:"двери, колёса, мельницы",j3:"Ползун",j3d:"поршни, лифты, подвеска",j4:"Конус",j4d:"плечи и бёдра рэгдолла",j5:"Сварка",j5d:"разрушаемые постройки",j6:"Пружина",j6d:"тросы, батуты, тарзанки",j7:"6 степеней свободы",j7d:"любой механизм",
+ k1:"Фигуры",k2:"Физика",k3:"Суставы",k4:"Транспорт",k5:"Компоненты",k6:"Свет и мир",k7:"Движение и логика",k8:"Интерфейс",k9:"Эффекты",k10:"Прочее",
+ tn1:"Машина",tn2:"Кузов",tn3:"Форма столкновений",tn4:"Колесо ×4",tn5:"Управление",tn6:"Камера сзади",tn7:"Камера"};
+$('#feats').innerHTML = ['f1','f2','f3','f4','f5','f6'].map(k => `<div class="cell">${svg(k)}<b data-i="${k}">${RU[k]}</b><span data-i="${k}d">${RU[k + 'd']}</span></div>`).join('');
+$('#joints').innerHTML = ['j1','j2','j3','j4','j5','j6','j7'].map(k => `<div>${svg(k)}<b data-i="${k}">${RU[k]}</b><span data-i="${k}d">${RU[k + 'd']}</span></div>`).join('');
+const cats = [['k1',12],['k2',12],['k3',7],['k4',4],['k5',7],['k6',9],['k7',16],['k8',21],['k9',2],['k10',6]];
+$('#bars').innerHTML = cats.map(([k, n]) => `<div><span data-i="${k}">${RU[k]}</span><s style="--w:${n / 21 * 100}%"></s><em>${n}</em></div>`).join('');
+const tree = [['tn1','VehicleBody3D',0,'n0'],['tn2','MeshInstance3D',1,'n1'],['tn3','CollisionShape3D',1,'n2'],['tn4','VehicleWheel3D',1,'n3'],['tn5','VehicleController',1,'n4'],['tn6','SpringArm3D',1,'n5'],['tn7','Camera3D',2,'n6']];
+$('#tree').insertAdjacentHTML('beforeend', tree.map(([k, c, d, ic]) => `<div class="r" style="--d:${d}">${svg(ic, 20)}<span data-i="${k}">${RU[k]}</span><code>${c}</code></div>`).join(''));
+const cls = ['VehicleBody3D','HingeJoint3D','RigidBody3D','Terrain3D','CharacterBody3D','SliderJoint3D','GPUParticles3D','Area3D','ConeTwistJoint3D','WorldEnvironment','SpringJoint3D','Grass3D'];
+const cls2 = ['CharacterController3D','Tree3D','PinJoint3D','RectLight3D','StaticBody3D','Generic6DOFJoint3D','PathFollow3D','Humanoid3D','FixedJoint3D','RayCast3D','Spawner3D','Label3D'];
+const chips = (a, hot) => { const h = a.map((c, i) => `<span${i % 3 === hot ? ' class="k2"' : ''}>${c}</span>`).join(''); return h + h; };
+
+
+/* ---------- точность: строки настроек ---------- */
+const PR = [ // ключ, доля полосы, значение, знаков после запятой, единица
+  ['pr1', Math.log(240 / 10) / Math.log(100), 240, 0, 'hz'], ['pr2', 16 / 64, 16, 0, ''], ['pr3', Math.log(120 / .1) / Math.log(10000), 120, 3, 'hz'],
+  ['pr4', .18, .01, 4, 'm'], ['pr5', .25, .25, 4, 'x'], ['pr6', 8192 / 16384, 8192, 0, ''], ['pr7', .25 / 16 + .1, .25, 3, 'px'], ['pr8', .525, .5, 3, 'ev']];
+const RU0 = {pr1:'Шагов физики в секунду',pr2:'Подшагов на шаг',pr3:'Жёсткость контактов',pr4:'Запас поиска контактов',pr5:'Скорость времени',pr6:'Разрешение карты теней',pr7:'Ошибка кластерной геометрии',pr8:'Поправка экспозиции'};
+$('#prp').insertAdjacentHTML('beforeend', PR.map(([k, f], n) => `<div class="pr-row"><span data-i="${k}">${RU0[k]}</span><i><s style="--v:${(f * 100).toFixed(1)}%;--n:${n}"></s></i><code data-pr="${n}">0</code></div>`).join(''));
+const UNIT = {ru: {hz: ' Гц', m: ' м', px: ' пикс'}, kk: {hz: ' Гц', m: ' м', px: ' пикс'}, uk: {hz: ' Гц', m: ' м', px: ' пікс'}};
+function prText(n, k) { const [, , v, d, u] = PR[n], U = UNIT[lang] || {hz: ' Hz', m: ' m', px: ' px'}, x = v * k;
+  return (u === 'ev' ? (x >= 0 ? '+' : '') : '') + x.toFixed(d) + (u === 'x' ? '×' : u === 'ev' ? ' EV' : u ? U[u] : ''); }
+let prK = reduce ? 1 : 0;
+function prDraw() { $$('[data-pr]').forEach(c => c.textContent = prText(+c.dataset.pr, prK)); }
+
+/* ---------- языки ---------- */
+const base = {}; $$('[data-i]').forEach(e => { if (!(e.dataset.i in base)) base[e.dataset.i] = e.textContent; });
+let lang = 'ru';
+const tx = k => lang === 'ru' ? base[k] : (T[lang][k] ?? base[k]);
+function wrapMan() { const p = $('#manP'), words = tx('man').split(' ');
+  p.innerHTML = ''; words.forEach((w, i) => { const s = document.createElement('span'); s.textContent = w + (i < words.length - 1 ? ' ' : ''); if (/\d/.test(w)) s.className = 'g'; p.appendChild(s); }); }
+function setLang(l) {
+  lang = T[l] ? l : 'ru';
+  document.documentElement.lang = lang;
+  $$('[data-i]').forEach(e => { if (e.id === 'manP') return; const v = tx(e.dataset.i); if (v != null) e.textContent = v; });
+  wrapMan(); splitAll(); prDraw(); onScroll();
+  $('#lang').value = lang;
+  try { localStorage.setItem('quanta-site-lang', lang); } catch (e) {}
+}
+
+/* ---------- видео: встроены в страницу (base64) → blob: адрес ---------- */
+function blobURL(n) {
+  const c = blobURL.c || (blobURL.c = {}); if (c[n]) return c[n];
+  const el = document.getElementById('b-' + n); if (!el) return '';
+  const s = atob(el.textContent.trim()), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  el.textContent = ''; return c[n] = URL.createObjectURL(new Blob([a], {type: 'video/mp4'}));
+}
+
+/* ---------- заголовки: слова выезжают из-под маски ---------- */
+function splitAll() { $$('.sp').forEach(h => { const w = h.textContent.trim().split(/\s+/); h.textContent = '';
+  w.forEach((x, i) => { const o = document.createElement('span'), s = document.createElement('span'); o.className = 'wd'; s.textContent = x; s.style.setProperty('--i', i); o.appendChild(s); h.appendChild(o); if (i < w.length - 1) h.appendChild(document.createTextNode(' ')); }); }); }
+$$('.h2, #download h2').forEach(e => e.classList.add('sp'));
+$$('.sec .k, .sec .p, .cell, .joints > div, .tree, .bars, .code, .nums > div, #frame, .names, .cols, details, .note, .hello, .ring, .ver, #download .w').forEach(e => {
+  e.classList.add('rv'); const i = [...e.parentNode.children].indexOf(e); e.style.setProperty('--dl', `${Math.min(i, 6) * .07}s`); });
+
+/* ---------- прокрутка: всё движется только вверх вместе со страницей ---------- */
+const hdr = $('#top'), man = $('#man'), pans = $$('.pan');
+const panIO = new IntersectionObserver(es => es.forEach(e => { const p = e.target, v = p.querySelector('video');
+  if (e.isIntersecting) { if (!v.src) { v.src = blobURL(v.dataset.b); v.preload = 'auto'; } p.classList.add('on'); if (!reduce) { const pr = v.play(); if (pr) pr.catch(() => {}); } }
+  else v.pause(); }), {threshold: .35});
+pans.forEach(p => panIO.observe(p));
+const bar = $('#bar'), heroT = $('.hero .t'), heroV = [$('#hv'), $('.hero .poster')];
+function onScroll() {
+  const vh = innerHeight;
+  hdr.classList.toggle('on', scrollY > 40);
+  bar.style.transform = `scaleX(${clamp(scrollY / Math.max(document.documentElement.scrollHeight - vh, 1), 0, 1)})`;
+  // герой: текст плавно гаснет, видео чуть приближается — без сдвигов в стороны
+  { const p = clamp(scrollY / vh, 0, 1);
+    heroV.forEach(e => e.style.transform = `scale(${1 + p * .08})`);
+    heroT.style.opacity = clamp(1 - p * 1.6, 0, 1); }
+  // манифест: слова загораются по мере прокрутки
+  { const r = man.getBoundingClientRect(), p = clamp((vh * .55 - r.top) / (r.height - vh * .6), 0, 1), w = $$('#manP span'), n = Math.round(p * w.length);
+    w.forEach((s, i) => s.classList.toggle('on', reduce || i < n)); }
+}
+addEventListener('scroll', onScroll, {passive: true}); addEventListener('resize', onScroll);
+
+let start = '';
+try { start = localStorage.getItem('quanta-site-lang') || ''; } catch (e) {}
+if (!start) { const n = (navigator.language || 'ru').slice(0, 2).toLowerCase(); start = n === 'ru' || T[n] ? n : 'en'; }
+setLang(start);
+$('#lang').addEventListener('change', e => setLang(e.target.value));
+
+/* ---------- заставка ---------- */
+const intro = $('#intro'), ld = $('#ld s'); let introDone = false;
+function introGo() { if (introDone) return; introDone = true; ld.style.transform = 'scaleX(1)';
+  setTimeout(() => { intro.classList.add('go'); setTimeout(() => intro.remove(), 1100); }, reduce ? 0 : 350); }
+const t0 = performance.now();
+
+/* ---------- видео героя: полоска времени ---------- */
+const hv = $('#hv'), hp = $('#hprog');
+ld.style.transform = 'scaleX(.35)';
+setTimeout(() => { hv.src = blobURL('meadow'); ld.style.transform = 'scaleX(.7)';
+  const ready = () => setTimeout(introGo, Math.max(0, 1100 - (performance.now() - t0)));
+  if (hv.readyState >= 3) ready(); else { hv.addEventListener('canplay', ready, {once: true}); hv.addEventListener('error', ready, {once: true}); }
+  setTimeout(introGo, 3500); }, 30);
+let heroVis = true; const heroIO = new IntersectionObserver(e => { heroVis = e[0].isIntersecting; if (heroVis && !reduce) { const pr = hv.play(); if (pr) pr.catch(() => {}); } else hv.pause(); }); heroIO.observe(hv);
+if (reduce) hv.pause();
+const hpTick = () => { if (heroVis && hv.duration) hp.style.transform = `scaleX(${hv.currentTime / hv.duration})`; requestAnimationFrame(hpTick); };
+requestAnimationFrame(hpTick);
+
+/* ---------- приветствие на девяти языках ---------- */
+const hellos = ['Привет','Hello','Сәлем','Привіт','Hallo','Hola','Bonjour','Olá','Merhaba'];
+if (!reduce) { let hi = 0; const el = $('#hello');
+  setInterval(() => { if (document.hidden) return; el.classList.add('out');
+    setTimeout(() => { hi = (hi + 1) % hellos.length; el.textContent = hellos[hi]; el.classList.remove('out'); el.classList.add('in'); void el.offsetWidth; el.classList.remove('in'); }, 700); }, 2600); }
+
+/* ---------- копирование ---------- */
+$('#copy').addEventListener('click', async () => {
+  const b = $('#copy');
+  try { await navigator.clipboard.writeText($('#src').textContent); b.textContent = lang === 'ru' ? 'Скопировано' : T[lang].l_copied; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('#src')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  setTimeout(() => b.textContent = tx('l_copy'), 1600);
+});
+
+/* ---------- иерархия: выделение бежит по узлам ---------- */
+const rows = $$('#tree .r'); let ri = 0; rows[0].classList.add('sel');
+if (!reduce) setInterval(() => { if (document.hidden) return; rows[ri].classList.remove('sel'); ri = (ri + 1) % rows.length; rows[ri].classList.add('sel'); }, 1300);
+
+/* ---------- счётчики ---------- */
+if (!reduce) {
+  const nums = $$('#stats b');
+  const run = () => { const t0 = performance.now(); const tick = t => { const k = Math.min((t - t0) / 1800, 1), e = 1 - (1 - k) ** 4;
+    nums.forEach(b => b.textContent = Math.round(b.dataset.n * e)); if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
+  const statIO = new IntersectionObserver(es => { if (es[0].isIntersecting) { run(); statIO.disconnect(); } }, {threshold: .5}); statIO.observe($('#stats'));
+}
+
+/* ---------- появление при прокрутке ---------- */
+const revIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revIO.unobserve(e.target); } }), {threshold: .12, rootMargin: '0px 0px -6% 0px'});
+$$('.rv, .sp, .clip').forEach(e => revIO.observe(e));
+const prIO = new IntersectionObserver(es => { if (!es[0].isIntersecting) return; prIO.disconnect(); $('#prp').classList.add('in');
+  if (reduce) return; const s = performance.now(); const tick = t => { const k = Math.min((t - s) / 1800, 1); prK = 1 - (1 - k) ** 4; prDraw(); if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, {threshold: .35});
+prIO.observe($('#prp'));
+
+/* ---------- мышь: курсор, магнитные кнопки, подсветка ---------- */
+const fine = matchMedia('(pointer: fine)').matches;
+if (fine && !reduce) {
+  const cur = $('#cur'), dot = $('#dot'); let cx = innerWidth / 2, cy = innerHeight / 2, tx = cx, ty = cy;
+  addEventListener('pointermove', e => { tx = e.clientX; ty = e.clientY; dot.style.transform = `translate3d(${tx}px,${ty}px,0)`;
+    cur.classList.remove('hide'); dot.classList.remove('hide');
+    const h = e.target.closest && e.target.closest('a, button, select, summary'); cur.classList.toggle('big', !!h); }, {passive: true});
+  document.addEventListener('pointerleave', () => { cur.classList.add('hide'); dot.classList.add('hide'); });
+  const loop = () => { cx += (tx - cx) * .16; cy += (ty - cy) * .16; cur.style.transform = `translate3d(${cx}px,${cy}px,0)`; requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  $$('.btn').forEach(b => { b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect();
+      b.style.transform = `translate3d(${(e.clientX - r.left - r.width / 2) * .22}px,${(e.clientY - r.top - r.height / 2) * .3}px,0)`; });
+    b.addEventListener('pointerleave', () => { b.style.transition = 'transform .6s cubic-bezier(.2,.8,.2,1)'; b.style.transform = ''; setTimeout(() => b.style.transition = '', 600); }); });
+  $$('.cell, .joints > div, .pr-row').forEach(c => c.addEventListener('pointermove', e => { const r = c.getBoundingClientRect();
+    c.style.setProperty('--mx', `${e.clientX - r.left}px`); c.style.setProperty('--my', `${e.clientY - r.top}px`); }));
+  const ring = $('.ring'); addEventListener('pointermove', e => { const r = ring.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+    const dx = (e.clientX - r.left - r.width / 2) / innerWidth, dy = (e.clientY - r.top - r.height / 2) / innerHeight;
+    ring.style.transform = `perspective(600px) rotateY(${dx * 24}deg) rotateX(${-dy * 24}deg)`; }, {passive: true});
+} else { $('#cur').remove(); $('#dot').remove(); }
+
+/* ---------- плавная прокрутка колесом (инерция) ---------- */
+const jumpTo = el => el.getBoundingClientRect().top + scrollY;
+if (fine && !reduce) {
+  let target = scrollY, pos = scrollY, run = false;
+  const maxY = () => document.documentElement.scrollHeight - innerHeight;
+  const step = () => { pos += (target - pos) * .095; if (Math.abs(target - pos) < .4) { pos = target; run = false; } scrollTo(0, pos); if (run) requestAnimationFrame(step); };
+  const go = y => { target = clamp(y, 0, maxY()); if (!run) { run = true; pos = scrollY; requestAnimationFrame(step); } };
+  addEventListener('wheel', e => { if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (e.target.closest && e.target.closest('select, pre')) return;
+    e.preventDefault(); go((run ? target : scrollY) + e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1)); }, {passive: false});
+  addEventListener('scroll', () => { if (!run) target = pos = scrollY; }, {passive: true});
+  $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const el = document.getElementById(a.getAttribute('href').slice(1)); if (!el) return; e.preventDefault(); go(jumpTo(el)); }));
+} else $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const el = document.getElementById(a.getAttribute('href').slice(1)); if (!el) return;
+    e.preventDefault(); scrollTo({top: jumpTo(el), behavior: reduce ? 'auto' : 'smooth'}); }));
+
+}
+</script>
+</body>
+</html>
