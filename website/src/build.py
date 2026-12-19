@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Собирает сайт в один файл website/index.html: шаблон, переводы,
-картинки (data:) и ролики (base64 → blob: в браузере). Запуск: python3 website/src/build.py"""
+картинки (data:) и ролики (base64 → blob: в браузере). Запуск: python3 website/src/build.py
+(NOZIP=1 — без встроенного архива; сам архив собирает engine/tools/package_win.py)"""
 import json, base64, os, re
 B=os.path.dirname(os.path.abspath(__file__)) + '/'; W=os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
 o=json.load(open(B+'i18n_base.json')); n=json.load(open(B+'i18n_cinema.json')); fx=json.load(open(B+'i18n_precision.json'))
@@ -34,6 +35,10 @@ if True:
         return cache[f]
     t=re.sub(r'img/([a-z0-9-]+\.(?:webp|png))',rep,t)
     blobs=''.join('<script type="application/octet-stream" id="b-%s">%s</script>\n'%(v, base64.b64encode(open(W+'video/%s.mp4'%v,'rb').read()).decode()) for v in ['meadow','rocks','showcase','world'])
+    # архив движка (только Quanta.exe, README и лицензии) — кнопки «Скачать» отдают его прямо из страницы
+    z=W+'downloads/QuantaEngine_win.zip'
+    if os.environ.get('NOZIP')!='1' and os.path.exists(z):
+        blobs+='<script type="application/octet-stream" id="b-zip">%s</script>\n'%base64.b64encode(open(z,'rb').read()).decode()
     i=t.index('<script>\n{\nconst T'); t=t[:i]+blobs+t[i:]
     out=W+'index.html'
 open(out,'w').write(t)
