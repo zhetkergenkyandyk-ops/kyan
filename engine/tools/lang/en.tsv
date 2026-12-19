@@ -3495,3 +3495,37 @@ zip: обрезан файл	zip: file truncated
 Фильтр по названию или пути…	Filter by name or path…
 Компоненты	Components
 Транспорт	Vehicles
+Основы	Fundamentals
+Точные значения: Ctrl+клик или двойной клик по полю — ввести число с клавиатуры. {0} у настроек рендера — как в пресете качества	Exact values: Ctrl+click or double-click a field to type a number. {0} in render settings means the quality preset value
+Во сколько раз игровое время быстрее настоящего при запуске: {0} — обычно, {1} — замедление вчетверо, {2} — вдвое быстрее.	How many times faster game time runs than real time at start: {0} is normal, {1} is four times slower, {2} is twice as fast.
+Движение, анимации, таймеры и физика идут с этой скоростью. Из Lua — Engine.time_scale	Movement, animations, timers and physics run at this speed. From Lua: Engine.time_scale
+Наибольший шаг кадра	Max frame step
+Наибольший шаг кадра, с	Max frame step, s
+Если кадр шёл дольше (загрузка, перетаскивание окна), игра продвигается только на это время: {0} с — обычно.	If a frame took longer (loading, dragging the window), the game advances only by this much: {0} s is normal.
+Меньше — после рывка игра не перескакивает вперёд; физика всё равно считает ровными шагами	Smaller means the game does not jump ahead after a hitch; physics still uses even steps
+Тени солнца	Sun shadows
+Разрешение карты теней	Shadow map resolution
+По качеству	By quality
+Разрешение	Resolution
+Разрешение, пикселей	Resolution, pixels
+Каскадная карта теней солнца (а виртуальные тени уточняют её вблизи). По качеству — {0}, на ультра — {1}.	Cascaded sun shadow map (virtual shadows refine it up close). By quality: {0}, on Ultra: {1}.
+{0} и {1} — резче дальние тени, но много видеопамяти ({2} — {3} ГБ)	{0} and {1} give sharper distant shadows but use a lot of video memory ({2} needs {3} GB)
+Дальность теней, ×	Shadow distance, ×
+Множитель дальности теней у всех солнц: меньше — резче тени вблизи, больше — тени дальше от камеры	Multiplies the shadow distance of every sun: smaller gives sharper shadows up close, larger casts shadows farther from the camera
+Ошибка кластерной геометрии	Cluster geometry error
+Ошибка кластерной геометрии, пикс	Cluster geometry error, px
+пикс	px
+пикселей	pixels
+по качеству	by quality
+На сколько пикселей экрана упрощённая сетка (скалы, крупные модели) может отличаться от полной.	How many screen pixels a simplified mesh (rocks, large models) may differ from the full one.
+По качеству: {0} на высоком и ультра, {1} в режиме Кино, {2} на среднем, {3} на низком. {4} — почти без упрощения, дороже	By quality: {0} on High and Ultra, {1} in Cinema mode, {2} on Medium, {3} on Low. {4} is almost no simplification and costs more
+Дальность уровней LOD	LOD distance
+Дальность уровней LOD, ×	LOD distance, ×
+Для моделей с уровнями детализации: больше — полная сетка держится дальше от камеры, меньше — быстрее	For models with detail levels: larger keeps the full mesh farther from the camera, smaller is faster
+Свет и отражения	Light and reflections
+Поправка экспозиции	Exposure offset
+Поправка экспозиции, EV	Exposure offset, EV
+Ко всем сценам: {0} — вдвое ярче, −{1} — вдвое темнее. Экспозицию отдельной сцены задаёт WorldEnvironment → Тонмаппинг	For all scenes: {0} is twice as bright, −{1} is twice as dark. Per-scene exposure is set in WorldEnvironment → Tonemapping
+Шагов отражений (SSR)	Reflection steps (SSR)
+Сколько шагов луч отражения делает по экрану: больше — точнее отражения тонких предметов, дороже. По качеству: как в сцене, на ультра — вдвое больше	How many screen steps a reflection ray takes: more gives more accurate reflections of thin objects but costs more. By quality: as in the scene, doubled on Ultra
+Сбросить основы	Reset fundamentals

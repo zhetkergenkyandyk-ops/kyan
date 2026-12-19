@@ -475,13 +475,13 @@ static int runPhysTest() {
 
 int main(int argc, char** argv) {
   { int r = cli::run(argc, argv); if (r >= 0) return r; }   // консольные команды — без окна
-  std::string shot, path, run, demo, select, script, focus, cmd, openSc; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
+  std::string shot, path, run, demo, select, script, focus, cmd, openSc, settingsTab; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
   int bench = 0, benchN = 1500, benchK = 128, benchW = 1280, benchH = 720, starter = -1, benchPhys = 0, benchSteps = 360; bool benchStatic = false, benchLampSh = false, benchNight = false, benchFx = false; float benchScale = 1;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i]; auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
     if (a == "--shot") shot = next(); else if (a == "--frames") frames = atoi(next().c_str()); else if (a == "--path" || a == "-e") path = next();
     else if (a == "--run") run = next(); else if (a == "--demo") demo = next(); else if (a == "--ws") ws = atoi(next().c_str()); else if (a == "--play") play = true;
-    else if (a == "--select") select = next(); else if (a == "--open") openSc = next(); else if (a == "--script") script = next(); else if (a == "--manager") pmOnly = true; else if (a == "--focus") focus = next(); else if (a == "--console") cmd = next(); else if (a == "--scale") scale = (float)atof(next().c_str());
+    else if (a == "--select") select = next(); else if (a == "--open") openSc = next(); else if (a == "--settings") settingsTab = next(); else if (a == "--script") script = next(); else if (a == "--manager") pmOnly = true; else if (a == "--focus") focus = next(); else if (a == "--console") cmd = next(); else if (a == "--scale") scale = (float)atof(next().c_str());
     else if (a == "--quit-after") s_quitAfter = atoi(next().c_str());
     else if (a == "--bench") bench = atoi(next().c_str()); else if (a == "--bench-objects") benchN = atoi(next().c_str()); else if (a == "--bench-lights") benchK = atoi(next().c_str());
     else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
@@ -525,6 +525,7 @@ int main(int argc, char** argv) {
   for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--save-main") {   // стартовая сцена → main.tscn проекта (снимки для сайта: --run)
     if (Node* r = ed::root()) fs::writeText(fs::join(path, argv[i + 1]), saveScene(r)); return 0; }
   if (!manager && !openSc.empty()) ed::openScene(openSc);
+  if (!manager && !settingsTab.empty()) ed::openSettings(settingsTab);   // окно настроек проекта на вкладке (для снимков и документации)
   if (!manager && (ws >= 0 || play)) ed::testSetup(ws < 0 ? 1 : ws, play);
   if (!manager && !select.empty()) { if (Node* r = ed::root()) if (Node* n = select == "." ? r : r->find(select)) ed::select(n); }
   if (!manager && !script.empty()) ed::openScript(script, 0);

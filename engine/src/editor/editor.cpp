@@ -479,6 +479,9 @@ void historyDock() {
 
 // ---------------- окна: настройки проекта, экспорт, о программе ----------------
 static int s_capture = -1;   // индекс действия, для которого ждём клавишу
+static std::string s_wantTab;   // вкладка, которую выбрать при следующем показе окна
+void openSettings(const std::string& tab) { S.winSettings = true; s_wantTab = tab; }
+static ImGuiTabItemFlags tabSel(const char* id) { if (s_wantTab != id) return 0; s_wantTab.clear(); return ImGuiTabItemFlags_SetSelected; }
 static void settingsWindow() {
   if (!S.winSettings) return;
   ImGui::SetNextWindowSize({760 * ui::scale(), 520 * ui::scale()}, ImGuiCond_FirstUseEver);
@@ -486,7 +489,7 @@ static void settingsWindow() {
   if (!ImGui::Begin("Настройки проекта###projset", &S.winSettings, ImGuiWindowFlags_NoDocking)) { ImGui::End(); return; }
   bool ch = false; auto& c = S.cfg;
   if (ImGui::BeginTabBar("ps")) {
-    if (ImGui::BeginTabItem("Общие")) {
+    if (ImGui::BeginTabItem("Общие", nullptr, tabSel("general"))) {
       if (ImGui::BeginTable("g", 2, ImGuiTableFlags_SizingStretchProp)) {
         ImGui::TableSetupColumn("k", ImGuiTableColumnFlags_WidthFixed, 220 * ui::scale()); ImGui::TableSetupColumn("v");
         auto row = [](const char* k) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("%s", k); ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1); };
@@ -535,7 +538,45 @@ static void settingsWindow() {
       }
       ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem("Физика")) {
+    if (ImGui::BeginTabItem("Основы", nullptr, tabSel("fundamentals"))) {
+      const ImGuiSliderFlags P = ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp; auto& u = c.tune;
+      ImGui::TextDisabled("Точные значения: Ctrl+клик или двойной клик по полю — ввести число с клавиатуры. 0 у настроек рендера — как в пресете качества");
+      if (ImGui::BeginTable("fu", 2, ImGuiTableFlags_SizingStretchProp)) {
+        ImGui::TableSetupColumn("k", ImGuiTableColumnFlags_WidthFixed, 280 * ui::scale()); ImGui::TableSetupColumn("v");
+        auto row = [](const char* k) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("%s", k); ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1); };
+        auto sec = [](const char* t) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::Spacing(); ImGui::TextUnformatted(t); ImGui::TableNextColumn(); };
+        sec("Время");
+        row("Скорость времени"); ch |= ImGui::DragFloat("##ts", &c.timeScale, .001f, .0001f, 100, "%.4f×", P | ImGuiSliderFlags_Logarithmic);
+        ui::tooltip("Во сколько раз игровое время быстрее настоящего при запуске: 1 — обычно, 0,25 — замедление вчетверо, 2 — вдвое быстрее.\nДвижение, анимации, таймеры и физика идут с этой скоростью. Из Lua — Engine.time_scale");
+        row("Наибольший шаг кадра, с"); ch |= ImGui::DragFloat("##md", &c.maxFrameDelta, .0005f, .001f, 1, "%.4f", P);
+        ui::tooltip("Если кадр шёл дольше (загрузка, перетаскивание окна), игра продвигается только на это время: 0,1 с — обычно.\nМеньше — после рывка игра не перескакивает вперёд; физика всё равно считает ровными шагами");
+        { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::TableNextColumn(); const float sv[] = {.25f, .5f, 1, 2};
+          for (float x : sv) { char b[16]; snprintf(b, sizeof b, "%g×", x); if (ImGui::SmallButton(b)) { c.timeScale = x; ch = true; } ImGui::SameLine(); } ImGui::NewLine(); }
+        sec("Тени солнца");
+        row("Разрешение карты теней"); { const int rv[] = {0, 1024, 2048, 4096, 8192, 16384}; const char* rn[] = {"По качеству", "1024", "2048", "4096", "8192", "16384", "Своё значение"};
+          int cur = 6; for (int i = 0; i < 6; i++) if (u.shadowRes == rv[i]) cur = i;
+          if (ImGui::Combo("##shr", &cur, rn, 7)) { u.shadowRes = cur < 6 ? rv[cur] : 3072; ch = true; }
+          if (cur == 6) { row("Разрешение, пикселей"); if (ImGui::InputInt("##shv", &u.shadowRes, 64, 512)) { u.shadowRes = std::min(std::max(u.shadowRes, 512), 16384); ch = true; } } }
+        ui::tooltip("Каскадная карта теней солнца (а виртуальные тени уточняют её вблизи). По качеству — 2048, на ультра — 4096.\n8192 и 16384 — резче дальние тени, но много видеопамяти (16384 — 1 ГБ)");
+        row("Дальность теней, ×"); ch |= ImGui::DragFloat("##shd", &u.shadowDistScale, .005f, .05f, 20, "%.3f", P);
+        ui::tooltip("Множитель дальности теней у всех солнц: меньше — резче тени вблизи, больше — тени дальше от камеры");
+        sec("Геометрия");
+        row("Ошибка кластерной геометрии, пикс"); ch |= ImGui::DragFloat("##ge", &u.geomErrorPx, .01f, 0, 16, u.geomErrorPx > 0 ? "%.3f" : "по качеству", P);
+        ui::tooltip("На сколько пикселей экрана упрощённая сетка (скалы, крупные модели) может отличаться от полной.\nПо качеству: 1 на высоком и ультра, 0,5 в режиме Кино, 2 на среднем, 3 на низком. 0,25 — почти без упрощения, дороже");
+        row("Дальность уровней LOD, ×"); ch |= ImGui::DragFloat("##ld", &u.lodDistScale, .005f, .05f, 20, "%.3f", P);
+        ui::tooltip("Для моделей с уровнями детализации: больше — полная сетка держится дальше от камеры, меньше — быстрее");
+        sec("Свет и отражения");
+        row("Поправка экспозиции, EV"); ch |= ImGui::DragFloat("##ev", &u.exposureEV, .01f, -10, 10, "%+.3f", P);
+        ui::tooltip("Ко всем сценам: +1 — вдвое ярче, −1 — вдвое темнее. Экспозицию отдельной сцены задаёт WorldEnvironment → Тонмаппинг");
+        row("Шагов отражений (SSR)"); { int v = u.ssrSteps; if (ImGui::DragInt("##ssr", &v, 1, 0, 1024, v > 0 ? "%d" : "по качеству", ImGuiSliderFlags_AlwaysClamp)) { u.ssrSteps = v; ch = true; } }
+        ui::tooltip("Сколько шагов луч отражения делает по экрану: больше — точнее отражения тонких предметов, дороже. По качеству: как в сцене, на ультра — вдвое больше");
+        ImGui::EndTable();
+      }
+      ImGui::Spacing();
+      if (ImGui::Button("Сбросить основы")) { c.timeScale = 1; c.maxFrameDelta = .1f; u = rnd::Tuning(); ch = true; }
+      ImGui::EndTabItem();
+    }
+    if (ImGui::BeginTabItem("Физика", nullptr, tabSel("physics"))) {
       const ImGuiSliderFlags P = ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp; auto& q = c.phys;
       if (ImGui::BeginTable("ph", 2, ImGuiTableFlags_SizingStretchProp)) {
         ImGui::TableSetupColumn("k", ImGuiTableColumnFlags_WidthFixed, 260 * ui::scale()); ImGui::TableSetupColumn("v");
@@ -597,7 +638,7 @@ static void settingsWindow() {
       ui::tooltip("Для симуляций: в 8 раз больше вычислений, чем «Обычно»");
       ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem("Карта ввода")) {
+    if (ImGui::BeginTabItem("Карта ввода", nullptr, tabSel("input"))) {
       static std::string newAct;
       ImGui::SetNextItemWidth(260 * ui::scale()); ImGui::InputTextWithHint("##na", "Новое действие", &newAct); ImGui::SameLine();
       if (ImGui::Button("Добавить") && !newAct.empty()) { c.actions.push_back({newAct, {}}); newAct.clear(); ch = true; }
@@ -629,7 +670,7 @@ static void settingsWindow() {
       }
       ImGui::EndChild(); ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem("Автозагрузка")) {
+    if (ImGui::BeginTabItem("Автозагрузка", nullptr, tabSel("autoload"))) {
       ImGui::TextWrapped("Скрипты-синглтоны: создаются при запуске игры, живут между сценами и доступны в любом скрипте по имени (например, Game.score).");
       static std::string an, ap;
       ImGui::SetNextItemWidth(160 * ui::scale()); ImGui::InputTextWithHint("##an", "Имя", &an); ImGui::SameLine(); ImGui::SetNextItemWidth(260 * ui::scale()); ImGui::InputTextWithHint("##ap", "res://скрипт.lua", &ap);

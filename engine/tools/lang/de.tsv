@@ -897,3 +897,37 @@ _копия	_Kopie
 Фильтр по названию или пути…	Nach Name oder Pfad filtern…
 Компоненты	Komponenten
 Транспорт	Fahrzeuge
+Основы	Grundlagen
+Точные значения: Ctrl+клик или двойной клик по полю — ввести число с клавиатуры. {0} у настроек рендера — как в пресете качества	Exakte Werte: Strg+Klick oder Doppelklick auf ein Feld, um eine Zahl einzutippen. {0} bei Render-Einstellungen bedeutet den Wert der Qualitätsstufe
+Во сколько раз игровое время быстрее настоящего при запуске: {0} — обычно, {1} — замедление вчетверо, {2} — вдвое быстрее.	Wie viel schneller die Spielzeit beim Start als die echte Zeit läuft: {0} ist normal, {1} viermal langsamer, {2} doppelt so schnell.
+Движение, анимации, таймеры и физика идут с этой скоростью. Из Lua — Engine.time_scale	Bewegung, Animationen, Timer und Physik laufen mit dieser Geschwindigkeit. In Lua: Engine.time_scale
+Наибольший шаг кадра	Maximaler Bildschritt
+Наибольший шаг кадра, с	Maximaler Bildschritt, s
+Если кадр шёл дольше (загрузка, перетаскивание окна), игра продвигается только на это время: {0} с — обычно.	Dauerte ein Bild länger (Laden, Fenster ziehen), rückt das Spiel nur um diese Zeit vor: {0} s ist normal.
+Меньше — после рывка игра не перескакивает вперёд; физика всё равно считает ровными шагами	Kleiner: Nach einem Ruckler springt das Spiel nicht nach vorn; die Physik rechnet trotzdem in gleichmäßigen Schritten
+Тени солнца	Sonnenschatten
+Разрешение карты теней	Schattenkarten-Auflösung
+По качеству	Nach Qualität
+Разрешение	Auflösung
+Разрешение, пикселей	Auflösung, Pixel
+Каскадная карта теней солнца (а виртуальные тени уточняют её вблизи). По качеству — {0}, на ультра — {1}.	Kaskadierte Schattenkarte der Sonne (virtuelle Schatten verfeinern sie aus der Nähe). Nach Qualität: {0}, auf Ultra: {1}.
+{0} и {1} — резче дальние тени, но много видеопамяти ({2} — {3} ГБ)	{0} und {1} ergeben schärfere ferne Schatten, brauchen aber viel Videospeicher ({2} braucht {3} GB)
+Дальность теней, ×	Schattendistanz, ×
+Множитель дальности теней у всех солнц: меньше — резче тени вблизи, больше — тени дальше от камеры	Multipliziert die Schattendistanz aller Sonnen: kleiner gibt schärfere Schatten in der Nähe, größer wirft Schatten weiter von der Kamera
+Ошибка кластерной геометрии	Fehler der Cluster-Geometrie
+Ошибка кластерной геометрии, пикс	Fehler der Cluster-Geometrie, px
+пикс	px
+пикселей	Pixel
+по качеству	nach Qualität
+На сколько пикселей экрана упрощённая сетка (скалы, крупные модели) может отличаться от полной.	Um wie viele Bildschirmpixel ein vereinfachtes Netz (Felsen, große Modelle) vom vollen abweichen darf.
+По качеству: {0} на высоком и ультра, {1} в режиме Кино, {2} на среднем, {3} на низком. {4} — почти без упрощения, дороже	Nach Qualität: {0} auf Hoch und Ultra, {1} im Kinomodus, {2} auf Mittel, {3} auf Niedrig. {4} heißt fast keine Vereinfachung und kostet mehr
+Дальность уровней LOD	LOD-Distanz
+Дальность уровней LOD, ×	LOD-Distanz, ×
+Для моделей с уровнями детализации: больше — полная сетка держится дальше от камеры, меньше — быстрее	Für Modelle mit Detailstufen: größer hält das volle Netz weiter von der Kamera, kleiner ist schneller
+Свет и отражения	Licht und Spiegelungen
+Поправка экспозиции	Belichtungskorrektur
+Поправка экспозиции, EV	Belichtungskorrektur, EV
+Ко всем сценам: {0} — вдвое ярче, −{1} — вдвое темнее. Экспозицию отдельной сцены задаёт WorldEnvironment → Тонмаппинг	Für alle Szenen: {0} ist doppelt so hell, −{1} doppelt so dunkel. Die Belichtung einer Szene steht in WorldEnvironment → Tonemapping
+Шагов отражений (SSR)	Spiegelungsschritte (SSR)
+Сколько шагов луч отражения делает по экрану: больше — точнее отражения тонких предметов, дороже. По качеству: как в сцене, на ультра — вдвое больше	Wie viele Schritte ein Spiegelungsstrahl über den Bildschirm macht: mehr gibt genauere Spiegelungen dünner Objekte, kostet mehr. Nach Qualität: wie in der Szene, auf Ultra doppelt
+Сбросить основы	Grundlagen zurücksetzen

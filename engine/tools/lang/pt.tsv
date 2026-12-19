@@ -897,3 +897,37 @@ _копия	_cópia
 Фильтр по названию или пути…	Filtrar por nome ou caminho…
 Компоненты	Componentes
 Транспорт	Veículos
+Основы	Fundamentos
+Точные значения: Ctrl+клик или двойной клик по полю — ввести число с клавиатуры. {0} у настроек рендера — как в пресете качества	Valores exatos: Ctrl+clique ou duplo clique num campo para digitar um número. {0} nas configurações de renderização significa o valor da predefinição de qualidade
+Во сколько раз игровое время быстрее настоящего при запуске: {0} — обычно, {1} — замедление вчетверо, {2} — вдвое быстрее.	Quantas vezes o tempo do jogo corre mais rápido que o real ao iniciar: {0} é normal, {1} quatro vezes mais lento, {2} duas vezes mais rápido.
+Движение, анимации, таймеры и физика идут с этой скоростью. Из Lua — Engine.time_scale	Movimento, animações, temporizadores e física correm nesta velocidade. Em Lua: Engine.time_scale
+Наибольший шаг кадра	Passo máximo de quadro
+Наибольший шаг кадра, с	Passo máximo de quadro, s
+Если кадр шёл дольше (загрузка, перетаскивание окна), игра продвигается только на это время: {0} с — обычно.	Se um quadro demorou mais (carregamento, arrastar a janela), o jogo avança só este tempo: {0} s é o normal.
+Меньше — после рывка игра не перескакивает вперёд; физика всё равно считает ровными шагами	Menor: após um engasgo o jogo não salta à frente; a física continua a calcular em passos iguais
+Тени солнца	Sombras do sol
+Разрешение карты теней	Resolução do mapa de sombras
+По качеству	Pela qualidade
+Разрешение	Resolução
+Разрешение, пикселей	Resolução, pixels
+Каскадная карта теней солнца (а виртуальные тени уточняют её вблизи). По качеству — {0}, на ультра — {1}.	Mapa de sombras em cascata do sol (as sombras virtuais refinam-no de perto). Pela qualidade: {0}, em Ultra: {1}.
+{0} и {1} — резче дальние тени, но много видеопамяти ({2} — {3} ГБ)	{0} e {1} dão sombras distantes mais nítidas, mas usam muita memória de vídeo ({2} precisa de {3} GB)
+Дальность теней, ×	Distância das sombras, ×
+Множитель дальности теней у всех солнц: меньше — резче тени вблизи, больше — тени дальше от камеры	Multiplica a distância das sombras de todos os sóis: menor dá sombras mais nítidas de perto, maior projeta sombras mais longe da câmera
+Ошибка кластерной геометрии	Erro da geometria em clusters
+Ошибка кластерной геометрии, пикс	Erro da geometria em clusters, px
+пикс	px
+пикселей	pixels
+по качеству	pela qualidade
+На сколько пикселей экрана упрощённая сетка (скалы, крупные модели) может отличаться от полной.	Quantos pixels de ecrã uma malha simplificada (rochas, modelos grandes) pode diferir da completa.
+По качеству: {0} на высоком и ультра, {1} в режиме Кино, {2} на среднем, {3} на низком. {4} — почти без упрощения, дороже	Pela qualidade: {0} em Alta e Ultra, {1} no modo Cinema, {2} em Média, {3} em Baixa. {4} quase não simplifica e custa mais
+Дальность уровней LOD	Distância de LOD
+Дальность уровней LOD, ×	Distância de LOD, ×
+Для моделей с уровнями детализации: больше — полная сетка держится дальше от камеры, меньше — быстрее	Para modelos com níveis de detalhe: maior mantém a malha completa mais longe da câmera, menor é mais rápido
+Свет и отражения	Luz e reflexos
+Поправка экспозиции	Correção de exposição
+Поправка экспозиции, EV	Correção de exposição, EV
+Ко всем сценам: {0} — вдвое ярче, −{1} — вдвое темнее. Экспозицию отдельной сцены задаёт WorldEnvironment → Тонмаппинг	Para todas as cenas: {0} é duas vezes mais claro, −{1} duas vezes mais escuro. A exposição de cada cena fica em WorldEnvironment → Mapeamento de tons
+Шагов отражений (SSR)	Passos de reflexos (SSR)
+Сколько шагов луч отражения делает по экрану: больше — точнее отражения тонких предметов, дороже. По качеству: как в сцене, на ультра — вдвое больше	Quantos passos um raio de reflexo dá pelo ecrã: mais dá reflexos mais precisos de objetos finos e custa mais. Pela qualidade: como na cena, o dobro em Ultra
+Сбросить основы	Repor fundamentos

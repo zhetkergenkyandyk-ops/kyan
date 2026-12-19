@@ -752,7 +752,7 @@ void viewport3d(VkCommandBuffer c) {
   // масштаб: «Авто» (0) — не меньше 100%, а пока видеокарта успевает к 60 к/с, выше (суперсэмплинг) — до границы для этого размера вида (200% в 1080p)
   { static rnd::AutoScale as; if (S.viewScale > 0) as = rnd::AutoScale();
     rnd::setScale(S.view3d, S.viewScale > 0 ? S.viewScale : rnd::autoScale(as, 1.f, rnd::maxScale(S.view3d), std::max(60, (int)std::lround(app::refreshRate())))); }
-  rnd::setQuality(S.view3d, S.viewQuality); rnd::resize(S.view3d, (int)av.x, (int)av.y);
+  rnd::setQuality(S.view3d, S.viewQuality); rnd::setTuning(S.cfg.tune); rnd::resize(S.view3d, (int)av.x, (int)av.y);
   rnd::setPicking(S.view3d, true);
   { // рисунок → узел для этого кадра; обводка: выделенные (и всё внутри выделенных) и наведённый в прошлом кадре
     PickFrame& pf = s_pf[++s_pickTag & 3]; pf.tag = s_pickTag; pf.V = s_V; pf.P = s_P; pf.ids.resize(fr.draws.size());

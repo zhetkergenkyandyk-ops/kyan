@@ -83,7 +83,14 @@ bool loadSettings(const std::string& dir, Settings& s) {
       else if (k == "sleep/enabled") P.sleeping = x.truthy(); else if (k == "sleep/time") P.sleepTime = f(0, 60);
       else if (k == "sleep/linear_threshold") P.sleepLinear = f(0, 100); else if (k == "sleep/angular_threshold") P.sleepAngular = f(0, 100); }
     else if (sec == "rendering") { if (k == "clear_color") s.clearColor = x.v; else if (k == "render_scale") s.renderScale = std::min(std::max((float)x.num(), .25f), 2.f); else if (k == "quality") s.quality = std::min(std::max((int)x.num(), 0), 5);
+      else if (k == "shadows/sun_resolution") s.tune.shadowRes = std::min(std::max((int)x.num(), 0), 16384);
+      else if (k == "shadows/distance_scale") s.tune.shadowDistScale = std::min(std::max((float)x.num(), .05f), 20.f);
+      else if (k == "geometry/max_error_px") s.tune.geomErrorPx = std::min(std::max((float)x.num(), 0.f), 16.f);
+      else if (k == "geometry/lod_distance_scale") s.tune.lodDistScale = std::min(std::max((float)x.num(), .05f), 20.f);
+      else if (k == "exposure/bias_ev") s.tune.exposureEV = std::min(std::max((float)x.num(), -10.f), 10.f);
+      else if (k == "reflections/ssr_steps") s.tune.ssrSteps = std::min(std::max((int)x.num(), 0), 1024);
       else if (k == "dynamic_resolution") s.dynamicRes = x.truthy(); else if (k == "target_fps") s.targetFps = std::min(std::max((int)x.num(), 20), 360); else if (k == "min_render_scale") s.minScale = std::min(std::max((float)x.num(), .25f), 1.f); }
+    else if (sec == "time") { if (k == "time_scale") s.timeScale = std::min(std::max((float)x.num(), 1e-4f), 100.f); else if (k == "max_frame_delta") s.maxFrameDelta = std::min(std::max((float)x.num(), .001f), 1.f); }
     else if (sec == "input") s.actions.push_back({k, strList(v)});
     else if (sec == "autoload") s.autoload.push_back({k, x.s});
   }
@@ -97,6 +104,7 @@ bool saveSettings(const std::string& dir, const Settings& s) {
        "\nwindow/fullscreen = " + (s.fullscreen ? "true" : "false") +
        "\n; частота кадров: 0 — без ограничения, -1 — вертикальная синхронизация, -2 — синхронизация и на 3 ниже частоты монитора (G-Sync/FreeSync), N — не больше N кадров в секунду\nwindow/frame_limit = " + std::to_string(s.frameLimit) +
        (s.framePacing ? std::string() : "\nwindow/frame_pacing = false") + (s.frameStats ? "\ndebug/frame_stats = true" : std::string()) + "\ndebug/poly_counter = " + (s.polyCounter ? "true" : "false") +
+       "\n\n[time]\ntime_scale = " + Var::Float(s.timeScale).text() + "\nmax_frame_delta = " + Var::Float(s.maxFrameDelta).text() +
        "\n\n[physics]\ngravity = " + Var::Float(s.gravity).text() + "\ngravity_direction = " + Var::Vec3(s.gravityDir).text() + "\ninterpolation = " + (s.physInterp ? "true" : "false") +
        "\nticks_per_second = " + std::to_string(s.physicsTps) + "\nmax_steps_per_frame = " + std::to_string(s.maxPhysicsSteps) +
        "\nsolver/substeps = " + std::to_string(s.phys.substeps) + "\nsolver/iterations = " + std::to_string(s.phys.iterations) + "\nsolver/relax_iterations = " + std::to_string(s.phys.relaxIterations) +
@@ -108,6 +116,12 @@ bool saveSettings(const std::string& dir, const Settings& s) {
        "\nsleep/enabled = " + (s.phys.sleeping ? "true" : "false") + "\nsleep/time = " + Var::Float(s.phys.sleepTime).text() +
        "\nsleep/linear_threshold = " + Var::Float(s.phys.sleepLinear).text() + "\nsleep/angular_threshold = " + Var::Float(s.phys.sleepAngular).text() +
        "\n\n[rendering]\nclear_color = " + Var::Color(s.clearColor).text() + "\nrender_scale = " + Var::Float(s.renderScale).text() + "\nquality = " + std::to_string(s.quality) +
+       (s.tune.shadowRes ? "\nshadows/sun_resolution = " + std::to_string(s.tune.shadowRes) : std::string()) +
+       (s.tune.shadowDistScale != 1 ? "\nshadows/distance_scale = " + Var::Float(s.tune.shadowDistScale).text() : std::string()) +
+       (s.tune.geomErrorPx > 0 ? "\ngeometry/max_error_px = " + Var::Float(s.tune.geomErrorPx).text() : std::string()) +
+       (s.tune.lodDistScale != 1 ? "\ngeometry/lod_distance_scale = " + Var::Float(s.tune.lodDistScale).text() : std::string()) +
+       (s.tune.exposureEV != 0 ? "\nexposure/bias_ev = " + Var::Float(s.tune.exposureEV).text() : std::string()) +
+       (s.tune.ssrSteps ? "\nreflections/ssr_steps = " + std::to_string(s.tune.ssrSteps) : std::string()) +
        (s.dynamicRes ? "\ndynamic_resolution = true\ntarget_fps = " + std::to_string(s.targetFps) + "\nmin_render_scale = " + Var::Float(s.minScale).text() : std::string()) + "\n\n[input]\n";
   for (auto& a : s.actions) { o += a.first + " = ["; for (size_t i = 0; i < a.second.size(); i++) o += (i ? ", " : "") + Var::Str(a.second[i]).text(); o += "]\n"; }
   if (!s.autoload.empty()) { o += "\n[autoload]\n"; for (auto& a : s.autoload) o += a.first + " = " + Var::Str(a.second).text() + "\n"; }
@@ -478,6 +492,7 @@ bool Runtime::start(std::unique_ptr<Node> root, const std::string& path) {
   registerNode(scene.get());
   for (auto& a : autoloads) if (!a->ready) { a->ready = true; lapi::call(this, a.get(), "_ready"); }
   enterTree(scene.get());
+  if (!started) timeScale = std::min(std::max(cfg.timeScale, 1e-4f), 100.f);   // скорость времени из настроек проекта — при первом запуске (дальше её меняют скрипты)
   started = true; return true;
 }
 
@@ -486,7 +501,7 @@ void Runtime::update(const FrameIn& f) {
   auto updStart = std::chrono::steady_clock::now();
   double clockNow = app::time();
   float frameDt = f.dt >= 0 ? f.dt : clockPrev < 0 ? 0.f : (float)(clockNow - clockPrev); clockPrev = clockNow;
-  float dt = std::min(frameDt, .1f) * timeScale;
+  float dt = std::min(frameDt, std::min(std::max(cfg.maxFrameDelta, .001f), 1.f)) * timeScale;
   vpPos = f.pos; vpSize = f.size; focused = f.focused;
   memcpy(prevKey, key, sizeof key); events.clear();
   // ввод: только когда окно игры в фокусе
@@ -658,7 +673,7 @@ void cameraFromNode(const Node* cn, mat4 G, float aspect, rnd::Camera& cam) {
   float sz = cn->f("size"); cam.size = km == 1 ? sz / aspect : sz;   // ортогональная: размер по высоте или ширине
 }
 void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
-  rnd::setScale(v, dynamicScale(*this, v)); rnd::setQuality(v, cfg.quality);
+  rnd::setScale(v, dynamicScale(*this, v)); rnd::setQuality(v, cfg.quality); rnd::setTuning(cfg.tune);
   auto r0 = std::chrono::steady_clock::now();
   interpFrame(); frame.interp = interpL.empty() ? nullptr : &interpL;
   world::collect(scene.get(), frame, nullptr); frame.interp = nullptr;

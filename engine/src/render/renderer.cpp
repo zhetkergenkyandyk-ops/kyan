@@ -273,6 +273,14 @@ float autoScale(AutoScale& a, float lo, float hi, int targetFps) {
   if (std::fabs(ns - a.scale) > 1e-3f) { a.scale = ns; a.gpu = 0; a.tick = 0; } else a.tick = 5;
   return a.scale;
 }
+static Tuning s_tune;
+static float clampT(float x, float lo, float hi) { return std::isfinite(x) ? std::min(std::max(x, lo), hi) : lo; }
+void setTuning(const Tuning& t) {
+  s_tune = t; s_tune.shadowRes = t.shadowRes > 0 ? (int)std::min(std::max(t.shadowRes, 512), 16384) : 0;
+  s_tune.shadowDistScale = clampT(t.shadowDistScale, .05f, 20); s_tune.geomErrorPx = t.geomErrorPx > 0 ? clampT(t.geomErrorPx, .1f, 16) : 0;
+  s_tune.exposureEV = clampT(t.exposureEV, -10, 10); s_tune.ssrSteps = t.ssrSteps > 0 ? std::min(t.ssrSteps, 1024) : 0; s_tune.lodDistScale = clampT(t.lodDistScale, .05f, 20);
+}
+const Tuning& tuning() { return s_tune; }
 void setQuality(View* v, int q) { if (v) v->quality = std::min(std::max(q, 0), 5); }   // 4 — ультра с лучами (без лучей — как ультра), 5 — «кино»
 int viewQuality(View* v) { return v ? v->quality : 2; }
 // разрешение карты теней: «ультра» — 4096; старая карта удаляется не сразу (её могут читать уже записанные команды)
@@ -600,8 +608,12 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   if (q <= 1) { if (env.giMethod == 0) env.ssil = false; sunQ.pcss = false; env.ssrSteps = std::min(env.ssrSteps, 32); env.dof = false; }
   if (q == 0) { env.ssil = false; env.ssao = false; env.ssr = false; env.volumetric = false; env.clouds = false; env.motionBlur = 0; env.contactShadows = false; }
   if (q == 3) { env.ssrSteps = std::max(env.ssrSteps * 2, 96); s_lastUltra = s_renderCalls; }
+  // точные настройки проекта — поверх пресета
+  if (s_tune.ssrSteps > 0) env.ssrSteps = s_tune.ssrSteps;
+  if (s_tune.exposureEV != 0) env.exposure *= std::exp2(s_tune.exposureEV);
+  sunQ.maxDist *= s_tune.shadowDistScale;
   for (size_t i = 0; i < s_grave.size();) if (s_renderCalls > s_grave[i].second + 8) { gpu::destroy(s_grave[i].first); s_grave.erase(s_grave.begin() + i); } else i++;
-  if (q == 3) setShadowRes(4096); else if (s_renderCalls > s_lastUltra + 240) setShadowRes(2048);
+  if (s_tune.shadowRes > 0) setShadowRes(s_tune.shadowRes); else if (q == 3) setShadowRes(4096); else if (s_renderCalls > s_lastUltra + 240) setShadowRes(2048);
   if (s_casRes != shadowRes) { for (auto& sg : s_casSig) sg = 0; s_casRes = shadowRes; }
   int W = v->rw, H = v->rh; float aspect = (float)W / H;   // всё до TAA — во внутреннем разрешении
   gpu::bindFrameSlot(c, slot);
@@ -754,7 +766,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   gpu::Slice inst = gpu::scratch(std::max<size_t>(nd, 1) * sizeof(Inst), 256);
   static std::vector<int> lodOf; static std::vector<uint64_t> dHash; lodOf.assign(nd, 0); dHash.assign(nd, 0); s_cnt.resize(nd);
   float pxScale = cam.ortho ? H / std::max(cam.size, 1e-3f) : H * .5f / std::tan(cam.fov * PI / 360.f);
-  const float cluTau = cine ? .5f : q >= 2 ? 1.f : q == 1 ? 2.f : 3.f;   // кластерная геометрия: допустимая ошибка на экране (пикселей)
+  const float cluTau = s_tune.geomErrorPx > 0 ? s_tune.geomErrorPx : cine ? .5f : q >= 2 ? 1.f : q == 1 ? 2.f : 3.f;   // кластерная геометрия: допустимая ошибка на экране (пикселей)
   // по всем ядрам: каждый рисунок пишет только своё (экземпляр, LOD, число, подпись)
   jobs::each(nd, 256, [&](size_t i) {
     const Draw& d = draws[i]; const Material& m = d.mat;
@@ -771,7 +783,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       float dist = std::max(boxDist(d.box, cam.pos), cam.znear); lodOf[i] = lodTol(d, (cam.ortho ? 1.f : dist) / pxScale * cluTau);
     } else if (d.nLod && d.box.valid()) {
       vec3 ctr = (d.box.lo + d.box.hi) * .5f; float r = length(d.box.hi - d.box.lo) * .5f;
-      float px = cam.ortho ? r * pxScale : r / std::max(length(ctr - cam.pos) - r, 1e-3f) * pxScale;
+      float px = (cam.ortho ? r * pxScale : r / std::max(length(ctr - cam.pos) - r, 1e-3f) * pxScale) * s_tune.lodDistScale;
       lodOf[i] = std::min(px < 28 ? 2 : px < 90 ? 1 : 0, d.nLod);
     }
     // подпись объекта для кэша теней: матрица, сетка, альфа

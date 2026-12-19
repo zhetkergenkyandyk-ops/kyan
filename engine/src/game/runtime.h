@@ -30,6 +30,9 @@ struct Settings {
   bool physInterp = true;  // сглаживание физики: между шагами физики (60 в секунду) положения тел и персонажей интерполируются — плавно при любой частоте кадров
   int quality = 4;         // качество графики: 0 низкое, 1 среднее, 2 высокое, 3 ультра, 4 ультра с лучами, 5 кино
   float renderScale = 1;   // масштаб рендера 3D (0.5..2): меньше — быстрее (TAA восстанавливает полное разрешение), больше 1 — суперсэмплинг
+  float timeScale = 1;     // скорость игрового времени при запуске (0,0001…100); из Lua — Engine.time_scale
+  float maxFrameDelta = .1f; // наибольший шаг времени кадра, с (0,001…1): после долгого кадра игра не «прыгает» дальше этого
+  rnd::Tuning tune;          // точные настройки рендера поверх пресета качества
   bool dynamicRes = false; int targetFps = 60; float minScale = .5f;   // динамическое разрешение: масштаб снижается до minScale, пока видеокарта не успевает к целевому FPS, а с запасом растёт до renderScale
   std::vector<std::pair<std::string, std::vector<std::string>>> actions;   // действие → клавиши («W», «Space», «Mouse Left», «Pad A», «Pad LX-»)
   std::vector<std::pair<std::string, std::string>> autoload;              // имя → res://скрипт.lua (глобальные синглтоны)

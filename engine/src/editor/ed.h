@@ -104,6 +104,7 @@ void markAllDirty();
 // файлы сцен
 void newScene();
 bool openScene(const std::string& res);
+void openSettings(const std::string& tab);   // окно «Настройки проекта» на вкладке: general, fundamentals, physics, input, autoload
 bool saveTab(SceneTab* t, bool as);
 void saveAll();
 void closeTab(int i, bool force = false);

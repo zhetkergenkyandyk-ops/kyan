@@ -897,3 +897,37 @@ _копия	_copie
 Фильтр по названию или пути…	Filtrer par nom ou chemin…
 Компоненты	Composants
 Транспорт	Véhicules
+Основы	Fondamentaux
+Точные значения: Ctrl+клик или двойной клик по полю — ввести число с клавиатуры. {0} у настроек рендера — как в пресете качества	Valeurs exactes : Ctrl+clic ou double-clic sur un champ pour saisir un nombre. {0} dans les réglages de rendu signifie la valeur du préréglage de qualité
+Во сколько раз игровое время быстрее настоящего при запуске: {0} — обычно, {1} — замедление вчетверо, {2} — вдвое быстрее.	Combien de fois le temps du jeu va plus vite que le temps réel au lancement : {0} est normal, {1} quatre fois plus lent, {2} deux fois plus rapide.
+Движение, анимации, таймеры и физика идут с этой скоростью. Из Lua — Engine.time_scale	Mouvements, animations, minuteurs et physique suivent cette vitesse. Depuis Lua : Engine.time_scale
+Наибольший шаг кадра	Pas d'image maximal
+Наибольший шаг кадра, с	Pas d'image maximal, s
+Если кадр шёл дольше (загрузка, перетаскивание окна), игра продвигается только на это время: {0} с — обычно.	Si une image a pris plus de temps (chargement, déplacement de la fenêtre), le jeu n'avance que de cette durée : {0} s est normal.
+Меньше — после рывка игра не перескакивает вперёд; физика всё равно считает ровными шагами	Plus petit : après un à-coup le jeu ne saute pas en avant ; la physique calcule toujours par pas réguliers
+Тени солнца	Ombres du soleil
+Разрешение карты теней	Résolution de la carte d'ombres
+По качеству	Selon la qualité
+Разрешение	Résolution
+Разрешение, пикселей	Résolution, pixels
+Каскадная карта теней солнца (а виртуальные тени уточняют её вблизи). По качеству — {0}, на ультра — {1}.	Carte d'ombres du soleil en cascade (les ombres virtuelles l'affinent de près). Selon la qualité : {0}, en Ultra : {1}.
+{0} и {1} — резче дальние тени, но много видеопамяти ({2} — {3} ГБ)	{0} et {1} donnent des ombres lointaines plus nettes mais utilisent beaucoup de mémoire vidéo ({2} demande {3} Go)
+Дальность теней, ×	Distance des ombres, ×
+Множитель дальности теней у всех солнц: меньше — резче тени вблизи, больше — тени дальше от камеры	Multiplie la distance des ombres de tous les soleils : plus petit donne des ombres plus nettes de près, plus grand projette des ombres plus loin de la caméra
+Ошибка кластерной геометрии	Erreur de la géométrie en clusters
+Ошибка кластерной геометрии, пикс	Erreur de la géométrie en clusters, px
+пикс	px
+пикселей	pixels
+по качеству	selon la qualité
+На сколько пикселей экрана упрощённая сетка (скалы, крупные модели) может отличаться от полной.	De combien de pixels d'écran un maillage simplifié (rochers, grands modèles) peut différer du maillage complet.
+По качеству: {0} на высоком и ультра, {1} в режиме Кино, {2} на среднем, {3} на низком. {4} — почти без упрощения, дороже	Selon la qualité : {0} en Haute et Ultra, {1} en mode Cinéma, {2} en Moyenne, {3} en Basse. {4} ne simplifie presque pas et coûte plus
+Дальность уровней LOD	Distance des LOD
+Дальность уровней LOD, ×	Distance des LOD, ×
+Для моделей с уровнями детализации: больше — полная сетка держится дальше от камеры, меньше — быстрее	Pour les modèles à niveaux de détail : plus grand garde le maillage complet plus loin de la caméra, plus petit est plus rapide
+Свет и отражения	Lumière et reflets
+Поправка экспозиции	Correction d'exposition
+Поправка экспозиции, EV	Correction d'exposition, EV
+Ко всем сценам: {0} — вдвое ярче, −{1} — вдвое темнее. Экспозицию отдельной сцены задаёт WorldEnvironment → Тонмаппинг	Pour toutes les scènes : {0} est deux fois plus lumineux, −{1} deux fois plus sombre. L'exposition d'une scène se règle dans WorldEnvironment → Tonemapping
+Шагов отражений (SSR)	Pas des reflets (SSR)
+Сколько шагов луч отражения делает по экрану: больше — точнее отражения тонких предметов, дороже. По качеству: как в сцене, на ультра — вдвое больше	Nombre de pas d'un rayon de reflet sur l'écran : plus donne des reflets plus précis des objets fins et coûte plus. Selon la qualité : comme dans la scène, doublé en Ultra
+Сбросить основы	Réinitialiser les fondamentaux
