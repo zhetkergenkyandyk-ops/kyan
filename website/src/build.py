@@ -34,7 +34,7 @@ if True:
         if f not in cache: cache[f]=uri(p,'image/png' if f.endswith('.png') else 'image/webp')
         return cache[f]
     t=re.sub(r'img/([a-z0-9-]+\.(?:webp|png))',rep,t)
-    blobs=''.join('<script type="application/octet-stream" id="b-%s">%s</script>\n'%(v, base64.b64encode(open(W+'video/%s.mp4'%v,'rb').read()).decode()) for v in ['rocks','showcase','world'])
+    blobs=''   # ролики убраны: на сайте только рендеры (img/r_*.webp)
     # архив движка (только Quanta.exe, README и лицензии) — кнопки «Скачать» отдают его прямо из страницы
     z=W+'downloads/QuantaEngine_win.zip'
     if os.environ.get('NOZIP')!='1' and os.path.exists(z):

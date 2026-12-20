@@ -308,7 +308,6 @@ body::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opa
 <main>
 <section class="hero" id="hero">
   <img class="poster" src="img/r_temple.webp" alt="Колоннада с бассейном и металлическими шарами — рендер Quanta Engine">
-  <video id="hv" muted playsinline preload="none" hidden></video>
   <div class="t">
     <span class="k fade" style="--d:0s" data-i="h_kick">Версия 1.3 — игры для Android, лучи на любой видеокарте, вода и газ</span>
     <h1><span><b style="--d:.05s">Quanta</b></span><span><b style="--d:.17s">Engine</b></span></h1>
@@ -318,7 +317,7 @@ body::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opa
       <a class="btn" href="#reel"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-i="h_cta2">Смотреть кадры</span></a>
     </div>
   </div>
-  <div class="cap fade" style="--d:.8s"><span data-i="h_cap">Колоннада, вода и металлы · рендер Quanta в реальном времени</span><s hidden><i id="hprog"></i></s></div>
+  <div class="cap fade" style="--d:.8s"><span data-i="h_cap">Колоннада, вода и металлы · рендер Quanta в реальном времени</span></div>
   <span class="scroll" data-i="sc">Листайте</span>
 </section>
 
@@ -328,11 +327,9 @@ body::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opa
   <div class="st">
     <div class="rhead"><span class="k" data-i="rl_k">Кадры из движка</span></div>
     <div class="track" id="track">
-      <div class="pan"><img class="poster" src="img/v2.webp" alt="" loading="lazy"><video data-b="rocks" poster="img/v2.webp" muted loop playsinline preload="none" aria-label="Скалы крупным планом"></video>
+      <div class="pan"><img class="poster" src="img/r_rocks.webp" alt="Скалы в пустыне — рендер Quanta Engine" loading="lazy">
         <div class="t"><h3 data-i="rl1t">Скалы из миллионов треугольников</h3><p class="p" data-i="rl1d">Кластерная геометрия: вблизи видна каждая грань, вдали сетка упрощается сама. Трава и деревья качаются на ветру.</p><p class="tags" data-i="rl1g">Кластеры · Виртуальные тени · Ветер</p></div></div>
-      <div class="pan"><img class="poster" src="img/v3.webp" alt="" loading="lazy"><video data-b="showcase" poster="img/v3.webp" muted loop playsinline preload="none" aria-label="Колоннада, металлы и стекло"></video>
-        <div class="t"><h3 data-i="rl2t">Стекло, металл и вода</h3><p class="p" data-i="rl2d">Преломление, отражения, объёмные лучи солнца в дымке и непрямой свет, который отскакивает от стен.</p><p class="tags" data-i="rl2g">Отражения · Преломление · Объёмный свет</p></div></div>
-      <div class="pan"><img class="poster" src="img/v4.webp" alt="" loading="lazy"><video data-b="world" poster="img/v4.webp" muted loop playsinline preload="none" aria-label="Пролёт над горами"></video>
+      <div class="pan"><img class="poster" src="img/r_peaks.webp" alt="Горы и лес до горизонта — рендер Quanta Engine" loading="lazy">
         <div class="t"><h3 data-i="rl3t">Открытый мир до горизонта</h3><p class="p" data-i="rl3d">Ландшафт правится кистями; трава, леса, облака с тенями и туман тянутся до самого горизонта.</p><p class="tags" data-i="rl3g">Ландшафт · Облака · Туман</p></div></div>
     </div>
   </div>
@@ -420,7 +417,6 @@ body::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opa
 </section>
 
 <section id="download" class="pad">
-  <img src="img/v4.webp" alt="" loading="lazy">
   <div>
     <div class="ring"><img src="img/logo.webp" alt="" width="353" height="356"></div>
     <h2 data-i="d_h">Скачайте и начните сегодня</h2>
@@ -567,11 +563,9 @@ $$('.sec .k, .sec .p, .cell, .joints > div, .tree, .bars, .code, .nums > div, #f
 
 /* ---------- прокрутка: всё движется только вверх вместе со страницей ---------- */
 const hdr = $('#top'), man = $('#man'), pans = $$('.pan');
-const panIO = new IntersectionObserver(es => es.forEach(e => { const p = e.target, v = p.querySelector('video');
-  if (e.isIntersecting) { if (!v.src) { v.src = blobURL(v.dataset.b); v.preload = 'auto'; } p.classList.add('on'); if (!reduce) { const pr = v.play(); if (pr) pr.catch(() => {}); } }
-  else v.pause(); }), {threshold: .35});
+const panIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) e.target.classList.add('on'); }), {threshold: .35});
 pans.forEach(p => panIO.observe(p));
-const bar = $('#bar'), heroT = $('.hero .t'), heroV = [$('#hv'), $('.hero .poster')];
+const bar = $('#bar'), heroT = $('.hero .t'), heroV = [$('.hero .poster')];
 function onScroll() {
   const vh = innerHeight;
   hdr.classList.toggle('on', scrollY > 40);
@@ -598,17 +592,11 @@ function introGo() { if (introDone) return; introDone = true; ld.style.transform
   setTimeout(() => { intro.classList.add('go'); setTimeout(() => intro.remove(), 1100); }, reduce ? 0 : 350); }
 const t0 = performance.now();
 
-/* ---------- видео героя: полоска времени ---------- */
-const hv = $('#hv'), hp = $('#hprog');
-ld.style.transform = 'scaleX(.35)';
-setTimeout(() => { hv.src = blobURL('meadow'); ld.style.transform = 'scaleX(.7)';
+/* ---------- заставка уходит, когда загружен рендер первого экрана ---------- */
+{ const hp = $('.hero .poster'); ld.style.transform = 'scaleX(.6)';
   const ready = () => setTimeout(introGo, Math.max(0, 1100 - (performance.now() - t0)));
-  if (hv.readyState >= 3) ready(); else { hv.addEventListener('canplay', ready, {once: true}); hv.addEventListener('error', ready, {once: true}); }
-  setTimeout(introGo, 3500); }, 30);
-let heroVis = true; const heroIO = new IntersectionObserver(e => { heroVis = e[0].isIntersecting; if (heroVis && !reduce) { const pr = hv.play(); if (pr) pr.catch(() => {}); } else hv.pause(); }); heroIO.observe(hv);
-if (reduce) hv.pause();
-const hpTick = () => { if (heroVis && hv.duration) hp.style.transform = `scaleX(${hv.currentTime / hv.duration})`; requestAnimationFrame(hpTick); };
-requestAnimationFrame(hpTick);
+  if (hp.complete) ready(); else { hp.addEventListener('load', ready, {once: true}); hp.addEventListener('error', ready, {once: true}); }
+  setTimeout(introGo, 3500); }
 
 /* ---------- приветствие на девяти языках ---------- */
 const hellos = ['Привет','Hello','Сәлем','Привіт','Hallo','Hola','Bonjour','Olá','Merhaba'];
