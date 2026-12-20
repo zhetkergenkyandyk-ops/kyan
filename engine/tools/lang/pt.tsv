@@ -1058,3 +1058,45 @@ Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — о
 Газ или дым	Gás ou fumaça
 Дым и пар	Fumaça e vapor
 Свечение: огонь и плазма	Brilho: fogo e plasma
+APK для телефонов и планшетов Android (arm{0}): Android {1} и новее, видеокарта с Vulkan {2} (обычно Android {3}+).	APK para telemóveis e tablets Android (arm{0}): Android {1} ou mais recente, GPU com Vulkan {2} (normalmente Android {3}+).
+Android SDK не нужен: редактор сам собирает и подписывает APK.	Não é preciso o Android SDK: o editor compila e assina o APK sozinho.
+Приложение	Aplicação
+Файл APK	Ficheiro APK
+Имя пакета	Nome do pacote
+Уникальное имя приложения: com.студия.игра (латиница). Одинаковое имя и ключ — новая версия ставится поверх старой с сохранениями	Nome único da app: com.estudio.jogo (letras latinas). Mesmo nome e chave — a nova versão instala-se por cima da antiga e mantém os saves
+Нужно вида com.studio.game: латиница, цифры и точки	Tem de ser do tipo com.studio.game: letras latinas, dígitos e pontos
+Версия	Versão
+Номер сборки (растёт с каждым обновлением) и версия для людей	Número da build (aumenta a cada atualização) e versão legível
+Ориентация экрана	Orientação do ecrã
+Альбомная	Paisagem
+Книжная	Retrato
+Любая (поворот)	Qualquer (roda)
+Значок: icon.png в корне проекта (если нет — значок Quanta)	Ícone: icon.png na raiz do projeto (se não existir — o ícone do Quanta)
+Графика на устройстве	Gráficos no dispositivo
+Пресет графики для Android. Мобильные видеокарты слабее настольных: «{q}» — хороший выбор	Predefinição gráfica para Android. As GPU móveis são mais fracas que as de computador: «{q}» é uma boa escolha
+Доля разрешения экрана для {0}D: {1} — заметно быстрее при почти той же чёткости	Fração da resolução do ecrã para {0}D: {1} é bem mais rápido com quase a mesma nitidez
+Если кадр не успевает к {0} к/с, разрешение {1}D снижается само	Se um frame não chega a {0} fps, a resolução {1}D baixa sozinha
+Сенсорное управление	Controlo tátil
+Экранное управление	Controlos no ecrã
+Кнопки и джойстик поверх игры — игры для клавиатуры и мыши работают на сенсорном экране без переделки. С геймпадом скрывается	Botões e joystick sobre o jogo — jogos de teclado e rato funcionam no ecrã tátil sem alterações. Escondem-se com um comando
+Джойстик слева	Joystick à esquerda
+Левый палец: клавиши W A S D и левый стик геймпада	Dedo esquerdo: teclas W A S D e stick esquerdo do comando
+Обзор пальцем справа	Olhar com o dedo direito
+Правый палец двигает «{q}» (поворот камеры), короткое касание — щелчок левой кнопкой	O dedo direito move o «{q}» (rodar a câmara), um toque curto é um clique esquerdo
+Чувствительность обзора	Sensibilidade da vista
+Размер кнопок	Tamanho dos botões
+Кнопки	Botões
+Прыжок (Space)	Saltar (Space)
+Действие (E)	Ação (E)
+Огонь (левая кнопка мыши)	Disparar (botão esquerdo do rato)
+Бег (Shift)	Correr (Shift)
+Прицел (правая кнопка мыши)	Apontar (botão direito do rato)
+Перезарядка (R)	Recarregar (R)
+Прицел	Apontar
+Без экранного управления касание работает как левая кнопка мыши (для игр с меню и кнопками).	Sem controlos no ecrã, um toque funciona como o botão esquerdo do rato (para jogos com menus e botões).
+Нет движка для Android (android/arm{0}-v{1}a/libquanta.so рядом с редактором)	Sem motor para Android (android/arm{0}-v{1}a/libquanta.so junto ao editor)
+Нет движка для Android: рядом с Quanta.exe должна быть папка android/arm{0}-v{1}a с libquanta.so (она есть в архиве движка — распакуйте архив целиком).	Sem motor para Android: junto ao Quanta.exe tem de estar a pasta android/arm{0}-v{1}a com libquanta.so (está no arquivo do motor — extraia o arquivo inteiro).
+Собрать APK	Compilar APK
+Подпись: свой ключ (создаётся при первой сборке)	Assinatura: a sua própria chave (criada na primeira compilação)
+Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом	Ficheiro da chave — guarde-o: uma atualização só se instala por cima se for assinada com a mesma chave
+Подпись под значком на рабочем столе Android	Texto sob o ícone no ecrã inicial do Android

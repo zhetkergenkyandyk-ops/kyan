@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Архив для игроков: только сам движок, без исходников.
-  python3 tools/package_win.py <путь к Quanta.exe> <архив.zip>
-Внутри: QuantaEngine/Quanta.exe, README.txt (без раздела о сборке) и THIRD_PARTY_LICENSES.txt."""
+  python3 tools/package_win.py <путь к Quanta.exe> <архив.zip> [libquanta.so для Android]
+Внутри: QuantaEngine/Quanta.exe, README.txt (без раздела о сборке), THIRD_PARTY_LICENSES.txt
+и android/arm64-v8a/libquanta.so — движок для экспорта игр в APK."""
 import os, re, sys, zipfile, subprocess, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -26,5 +27,6 @@ def main():
         z.write(exe, 'QuantaEngine/Quanta.exe')
         z.writestr('QuantaEngine/README.txt', player_readme().encode('utf-8'))
         z.write(lic, 'QuantaEngine/THIRD_PARTY_LICENSES.txt')
+        if len(sys.argv) > 3: z.write(sys.argv[3], 'QuantaEngine/android/arm64-v8a/libquanta.so')
     print(out, os.path.getsize(out) // 1024, 'КБ')
 main()

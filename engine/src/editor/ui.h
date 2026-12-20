@@ -7,6 +7,9 @@
 struct GLFWwindow;
 namespace ui {
 bool init(GLFWwindow* w, float scale, const std::string& iniPath);
+#ifdef __ANDROID__
+void cpuText(uint32_t* px, int w, int h, int stride, const std::string& text, float size);   // экран ошибки без видеокарты
+#endif
 void shutdown();
 void newFrame();
 void render(VkCommandBuffer c, gpu::Image& target, ImVec4 clear);

@@ -32,6 +32,7 @@
 #include <cstring>
 #include <chrono>
 #include "editor/gen_logo.inc"
+const unsigned char* quantaAppIcon(size_t* n) { *n = sizeof kAppIcon256; return kAppIcon256; }   // значок для APK
 
 #ifdef _WIN32
 // ноутбуки с двумя видеокартами (NVIDIA Optimus, AMD PowerXpress): драйвер запускает программу на дискретной видеокарте,
@@ -573,6 +574,8 @@ int main(int argc, char** argv) {
           bool r = c[0] == 'r'; float x = 0, y = 0; sscanf(c.c_str() + (r ? 7 : 6), "%f,%f", &x, &y); ImGuiIO& io = ImGui::GetIO();
           io.AddMousePosEvent(x, y); io.AddMouseButtonEvent(r ? 1 : 0, true); io.AddMouseButtonEvent(r ? 1 : 0, false); } else
         if (c.rfind("select:", 0) == 0) { if (Node* r = ed::root()) if (Node* n = c == "select:." ? r : r->find(c.substr(7))) ed::select(n); }
+        else if (c == "export-android") ed::openExport(1);
+        else if (c.rfind("apk:", 0) == 0) printf("APK: %s\n", ed::exportApk(c.substr(4)).c_str());   // apk:путь.apk — собрать APK с настройками окна экспорта
         else if (c.rfind("part:", 0) == 0) {   // part:id или part:id@x,y,z — готовая деталь из палитры в эту точку
           std::string id = c.substr(5); vec3 at{0, 0, 0}; size_t a = id.find('@'); if (a != std::string::npos) { sscanf(id.c_str() + a + 1, "%f,%f,%f", &at.x, &at.y, &at.z); id = id.substr(0, a); }
           ed::quickCreate(id, &at, true); }

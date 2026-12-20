@@ -47,6 +47,9 @@ void toggleFullscreen();
 void openURL(const char* url);   // ссылка в браузере по умолчанию
 bool isFullscreen();
 double time();
+#ifdef __ANDROID__
+void* nativeWindow();       // ANativeWindow* текущего окна (или nullptr, пока приложение свёрнуто)
+#endif
 }
 
 // коды клавиш GLFW (часть)

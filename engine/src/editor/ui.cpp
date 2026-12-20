@@ -2,12 +2,19 @@
 #include "ui.h"
 #include "../core/util.h"
 #include "../gfx/res.h"
+#ifndef __ANDROID__
 #include <imgui_impl_glfw.h>
+#endif
 #include <stb_image.h>
 #include <cstring>
 #include <algorithm>
 #include <unordered_map>
+#ifndef __ANDROID__
 #include <GLFW/glfw3.h>
+#else
+#include "../platform/app.h"
+#include <imgui_internal.h>
+#endif
 
 #include "gen_icons.inc"
 #include "gen_fonts.inc"
@@ -124,13 +131,59 @@ bool init(GLFWwindow* w, float sc, const std::string& iniPath) {
   int iw, ih, ic; uint8_t* px = stbi_load_from_memory(kIconAtlasPng, (int)sizeof kIconAtlasPng, &iw, &ih, &ic, 4);
   if (px) { s_iconTex = texFromRGBA(px, iw, ih, false, false, GL_CLAMP_TO_EDGE); stbi_image_free(px); }
   for (auto& r : kIconRects) s_icons[r.name] = r;
+#ifndef __ANDROID__
   ImGui_ImplGlfw_InitForOther(w, true);
+#else
+  (void)w; io.BackendPlatformName = "quanta_android"; io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
+#endif
   gpu::PipeDesc d; d.vs = "imgui.vert"; d.fs = "imgui.frag"; d.colors = {VK_FORMAT_R8G8B8A8_UNORM}; d.blend = gpu::B_ALPHA; d.vl = gpu::VL_IMGUI;
   s_pipe = gpu::graphics(d);
   return s_pipe != VK_NULL_HANDLE;
 }
+#ifndef __ANDROID__
 void shutdown() { ImGui_ImplGlfw_Shutdown(); ImGui::DestroyContext(); }
 void newFrame() { ImGui_ImplGlfw_NewFrame(); ImGui::NewFrame(); }
+#else
+// Android без Vulkan 1.3: текст рисуется процессором прямо в буфер окна (RGBA8), шрифт — тот же, что в интерфейсе
+void cpuText(uint32_t* px, int w, int h, int stride, const std::string& text, float size) {
+  static ImFontAtlas* atlas = nullptr; static ImFont* f = nullptr; static float made = 0;
+  if (!atlas || made != size) {
+    delete atlas; atlas = new ImFontAtlas(); made = size;
+    static const ImWchar lat[] = {0x0020, 0x024F, 0x2000, 0x206F, 0}; static const ImWchar cyr[] = {0x0400, 0x052F, 0};
+    ImFontConfig c; c.FontDataOwnedByAtlas = false; c.OversampleH = c.OversampleV = 1; c.PixelSnapH = true; f = atlas->AddFontFromMemoryTTF((void*)kFontSansLat, (int)sizeof kFontSansLat, size, &c, lat);
+    ImFontConfig m = c; m.MergeMode = true; atlas->AddFontFromMemoryTTF((void*)kFontSansCyr, (int)sizeof kFontSansCyr, size, &m, cyr);
+    atlas->AddFontFromMemoryTTF((void*)kFontSansCyrX, (int)sizeof kFontSansCyrX, size, &m, cyr);
+  }
+  unsigned char* a; int aw, ah; atlas->GetTexDataAsAlpha8(&a, &aw, &ah);
+  for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) px[y * stride + x] = 0xFF1C1610u;   // тёмно-синий фон (ABGR)
+  float margin = size * 2, x = margin, y = margin, lineH = size * 1.35f;
+  const char* t = text.c_str(); const char* end = t + text.size();
+  auto wordWidth = [&](const char* p) { float ww = 0; while (p < end && *p != ' ' && *p != '\n') { unsigned c; p += ImTextCharFromUtf8(&c, p, end); ww += f->FindGlyph((ImWchar)c)->AdvanceX; } return ww; };
+  while (t < end) {
+    if (*t == '\n') { x = margin; y += lineH; t++; continue; }
+    if (*t == ' ' && x + wordWidth(t + 1) + f->FindGlyph(' ')->AdvanceX > w - margin) { x = margin; y += lineH; t++; continue; }
+    unsigned c; t += ImTextCharFromUtf8(&c, t, end); const ImFontGlyph* g = f->FindGlyph((ImWchar)c); if (!g) continue;
+    int gx0 = (int)(x + g->X0), gy0 = (int)(y + g->Y0), gw = (int)(g->X1 - g->X0), gh = (int)(g->Y1 - g->Y0);
+    for (int j = 0; j < gh; j++) for (int i = 0; i < gw; i++) {
+      int X = gx0 + i, Y = gy0 + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+      int ax = std::min(aw - 1, (int)((g->U0 + (g->U1 - g->U0) * (i + .5f) / gw) * aw)), ay = std::min(ah - 1, (int)((g->V0 + (g->V1 - g->V0) * (j + .5f) / gh) * ah));
+      unsigned al = a[ay * aw + ax]; if (!al) continue;
+      uint32_t& d = px[Y * stride + X]; unsigned r = d & 255, gg = (d >> 8) & 255, b = (d >> 16) & 255;
+      r += (235 - (int)r) * al / 255; gg += (238 - (int)gg) * al / 255; b += (245 - (int)b) * al / 255;
+      d = 0xFF000000u | (b << 16) | (gg << 8) | r;
+    }
+    x += g->AdvanceX;
+  }
+}
+// Android: размер экрана, время и касание (как левая кнопка мыши) — из app
+void shutdown() { ImGui::DestroyContext(); }
+void newFrame() {
+  ImGuiIO& io = ImGui::GetIO(); static double last = app::time(); double t = app::time();
+  io.DisplaySize = {(float)std::max(app::width, 1), (float)std::max(app::height, 1)}; io.DeltaTime = (float)std::max(t - last, 1e-4); last = t;
+  io.AddMousePosEvent((float)app::in.mx, (float)app::in.my); io.AddMouseButtonEvent(0, app::in.mb[0]);
+  ImGui::NewFrame();
+}
+#endif
 
 void render(VkCommandBuffer c, gpu::Image& target, ImVec4 clear) {
   ImGui::Render(); ImDrawData* dd = ImGui::GetDrawData();

@@ -3919,3 +3919,45 @@ pour(место, скорость, сколько = {0}, радиус = {1}) →
 Газ или дым	Gas or smoke
 Дым и пар	Smoke and steam
 Свечение: огонь и плазма	Glow: fire and plasma
+APK для телефонов и планшетов Android (arm{0}): Android {1} и новее, видеокарта с Vulkan {2} (обычно Android {3}+).	APK for Android phones and tablets (arm{0}): Android {1} or newer, a GPU with Vulkan {2} (usually Android {3}+).
+Android SDK не нужен: редактор сам собирает и подписывает APK.	No Android SDK needed: the editor builds and signs the APK itself.
+Приложение	Application
+Файл APK	APK file
+Имя пакета	Package name
+Уникальное имя приложения: com.студия.игра (латиница). Одинаковое имя и ключ — новая версия ставится поверх старой с сохранениями	Unique app name: com.studio.game (Latin letters). Same name and key — a new version installs over the old one and keeps saves
+Нужно вида com.studio.game: латиница, цифры и точки	Must look like com.studio.game: Latin letters, digits and dots
+Версия	Version
+Номер сборки (растёт с каждым обновлением) и версия для людей	Build number (grows with every update) and the human-readable version
+Ориентация экрана	Screen orientation
+Альбомная	Landscape
+Книжная	Portrait
+Любая (поворот)	Any (rotates)
+Значок: icon.png в корне проекта (если нет — значок Quanta)	Icon: icon.png in the project root (if missing — the Quanta icon)
+Графика на устройстве	Graphics on the device
+Пресет графики для Android. Мобильные видеокарты слабее настольных: «{q}» — хороший выбор	Graphics preset for Android. Mobile GPUs are weaker than desktop ones: «{q}» is a good choice
+Доля разрешения экрана для {0}D: {1} — заметно быстрее при почти той же чёткости	Share of the screen resolution for {0}D: {1} is noticeably faster with almost the same sharpness
+Если кадр не успевает к {0} к/с, разрешение {1}D снижается само	If a frame can't make {0} fps, the {1}D resolution drops by itself
+Сенсорное управление	Touch controls
+Экранное управление	On-screen controls
+Кнопки и джойстик поверх игры — игры для клавиатуры и мыши работают на сенсорном экране без переделки. С геймпадом скрывается	Buttons and a joystick over the game — keyboard-and-mouse games work on a touchscreen without changes. Hidden when a gamepad is used
+Джойстик слева	Joystick on the left
+Левый палец: клавиши W A S D и левый стик геймпада	Left finger: W A S D keys and the gamepad left stick
+Обзор пальцем справа	Look with the right finger
+Правый палец двигает «{q}» (поворот камеры), короткое касание — щелчок левой кнопкой	The right finger moves the «{q}» (camera turn), a short tap is a left click
+Чувствительность обзора	Look sensitivity
+Размер кнопок	Button size
+Кнопки	Buttons
+Прыжок (Space)	Jump (Space)
+Действие (E)	Action (E)
+Огонь (левая кнопка мыши)	Fire (left mouse button)
+Бег (Shift)	Sprint (Shift)
+Прицел (правая кнопка мыши)	Aim (right mouse button)
+Перезарядка (R)	Reload (R)
+Прицел	Aim
+Без экранного управления касание работает как левая кнопка мыши (для игр с меню и кнопками).	Without on-screen controls a touch works as the left mouse button (for games with menus and buttons).
+Нет движка для Android (android/arm{0}-v{1}a/libquanta.so рядом с редактором)	No Android engine (android/arm{0}-v{1}a/libquanta.so next to the editor)
+Нет движка для Android: рядом с Quanta.exe должна быть папка android/arm{0}-v{1}a с libquanta.so (она есть в архиве движка — распакуйте архив целиком).	No Android engine: next to Quanta.exe there must be an android/arm{0}-v{1}a folder with libquanta.so (it is in the engine archive — extract the whole archive).
+Собрать APK	Build APK
+Подпись: свой ключ (создаётся при первой сборке)	Signing: your own key (created on the first build)
+Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом	Key file — keep it: an update installs over the old version only if it is signed with the same key
+Подпись под значком на рабочем столе Android	Label under the icon on the Android home screen

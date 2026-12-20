@@ -6,7 +6,7 @@
 #include <functional>
 #include "math.h"
 
-#define QUANTA_VERSION "1.02"                            // версия движка (окно «О движке», журнал, менеджер проектов)
+#define QUANTA_VERSION "1.03"                            // версия движка (окно «О движке», журнал, менеджер проектов)
 
 enum class LogLevel { Info, Warning, Error, Script };
 void logf(const char* fmt, ...);                         // информация
@@ -41,7 +41,8 @@ std::string configDir();                               // %APPDATA%/Quanta ил�
 std::string exePath();
 std::string normalize(const std::string& p);           // разделители '/'
 // упакованный проект (экспортированная игра): пути «pck://…» читаются из памяти
-bool mountPack(const std::string& file, uint64_t offset);   // файл .pck или exe со встроенным паком
+bool mountPack(const std::string& file, uint64_t offset);
+bool mountPackMem(const void* data, size_t size);          // пак из памяти (Android: из APK)   // файл .pck или exe со встроенным паком
 bool packMounted();
 bool writePack(const std::string& out, const std::string& srcDir, const std::vector<std::string>& files, bool append, std::string* err);
 uint64_t embeddedPackOffset(const std::string& exe);     // 0 — нет встроенного пака

@@ -1,4 +1,6 @@
 // Редактор: состояние, вкладки сцен, отмена/повтор, меню, панели, запуск игры, диалоги
+#include "apk.h"
+const unsigned char* quantaAppIcon(size_t* n);   // main.cpp: значок движка 256×256 (для APK)
 #include "../render/import.h"
 #include "ed.h"
 #include "i18n.h"
@@ -690,9 +692,71 @@ static void settingsWindow() {
   ImGui::End();
 }
 static std::string s_exportPath; static bool s_embed = true; static std::string s_exportMsg;
+// ---- Android (APK) ----
+struct AndroidExport {
+  std::string path, label, package, versionName = "1.0"; int versionCode = 1, orientation = 0, quality = 1; float renderScale = .75f, sens = 1.f, touchScale = 1.f;
+  bool dynRes = true, stats = false, touch = true, joystick = true, look = true;
+  bool btn[6] = {true, true, true, false, false, false};
+  bool loaded = false; std::string dir;
+};
+static AndroidExport s_and; static int s_exportTab = 0, s_exportTabReq = -1;
+static const struct { int key; const char* label; const char* name; } kTouchBtns[6] = {
+  {32, "Прыжок", "Прыжок (Space)"}, {69, "E", "Действие (E)"}, {-1, "Огонь", "Огонь (левая кнопка мыши)"}, {340, "Бег", "Бег (Shift)"}, {-2, "Прицел", "Прицел (правая кнопка мыши)"}, {82, "R", "Перезарядка (R)"}};
+static std::string andCfgPath() { return fs::join(S.projDir, ".quanta/android_export.txt"); }
+static void andLoad() {
+  if (s_and.loaded && s_and.dir == S.projDir) return;
+  s_and = AndroidExport(); s_and.loaded = true; s_and.dir = S.projDir;
+  std::string name = S.cfg.name.empty() ? std::string("game") : S.cfg.name;
+  s_and.label = name; s_and.package = apk::defaultPackage(name); s_and.path = fs::join(fs::join(S.projDir, "export"), name + ".apk");
+  std::string t; if (!fs::readText(andCfgPath(), t)) return;
+  size_t p = 0;
+  while (p < t.size()) {
+    size_t e = t.find('\n', p); std::string l = t.substr(p, e == std::string::npos ? std::string::npos : e - p); p = e == std::string::npos ? t.size() : e + 1;
+    size_t q = l.find('='); if (q == std::string::npos) continue; std::string k = l.substr(0, q), v = l.substr(q + 1);
+    if (k == "path") s_and.path = v; else if (k == "label") s_and.label = v; else if (k == "package") s_and.package = v; else if (k == "version_name") s_and.versionName = v;
+    else if (k == "version_code") s_and.versionCode = std::max(1, atoi(v.c_str())); else if (k == "orientation") s_and.orientation = atoi(v.c_str());
+    else if (k == "quality") s_and.quality = atoi(v.c_str()); else if (k == "render_scale") s_and.renderScale = (float)atof(v.c_str());
+    else if (k == "sensitivity") s_and.sens = (float)atof(v.c_str()); else if (k == "touch_scale") s_and.touchScale = (float)atof(v.c_str());
+    else if (k == "dynamic_res") s_and.dynRes = v == "1"; else if (k == "stats") s_and.stats = v == "1"; else if (k == "touch") s_and.touch = v == "1";
+    else if (k == "joystick") s_and.joystick = v == "1"; else if (k == "look") s_and.look = v == "1";
+    else if (k.rfind("btn", 0) == 0) { int i = atoi(k.c_str() + 3); if (i >= 0 && i < 6) s_and.btn[i] = v == "1"; }
+  }
+}
+static void andSave() {
+  auto& a = s_and; std::string t;
+  t += "path=" + a.path + "\nlabel=" + a.label + "\npackage=" + a.package + "\nversion_name=" + a.versionName + "\nversion_code=" + std::to_string(a.versionCode);
+  t += "\norientation=" + std::to_string(a.orientation) + "\nquality=" + std::to_string(a.quality) + "\nrender_scale=" + std::to_string(a.renderScale);
+  t += "\nsensitivity=" + std::to_string(a.sens) + "\ntouch_scale=" + std::to_string(a.touchScale) + "\ndynamic_res=" + (a.dynRes ? "1" : "0") + "\nstats=" + (a.stats ? "1" : "0");
+  t += std::string("\ntouch=") + (a.touch ? "1" : "0") + "\njoystick=" + (a.joystick ? "1" : "0") + "\nlook=" + (a.look ? "1" : "0");
+  for (int i = 0; i < 6; i++) t += "\nbtn" + std::to_string(i) + "=" + (a.btn[i] ? "1" : "0");
+  fs::mkdirs(fs::join(S.projDir, ".quanta")); fs::writeText(andCfgPath(), t + "\n");
+}
+// собрать APK: пак проекта + libquanta.so + настройки; возвращает сообщение для окна
+std::string exportAndroid(const std::string& projDir, const game::Settings& cfg, const AndroidExport& a) {
+  std::vector<std::string> files;
+  for (auto& f : projectFiles()) { std::string rel = f.substr(6); if (rel.rfind(".quanta/", 0) == 0 || rel.rfind("export/", 0) == 0) continue; files.push_back(rel); }
+  if (cfg.mainScene.empty()) return "Не выбрана главная сцена.";
+  apk::Options o; o.out = a.path; o.package = a.package; o.label = a.label.empty() ? cfg.name : a.label; o.versionCode = a.versionCode; o.versionName = a.versionName;
+  o.orientation = a.orientation; o.libPath = apk::libPath();
+  if (o.libPath.empty()) return "Нет движка для Android: рядом с Quanta.exe должна быть папка android/arm64-v8a с libquanta.so (она есть в архиве движка — распакуйте архив целиком).";
+  std::string tmp = fs::join(projDir, ".quanta/android_game.pck"), err; std::remove(tmp.c_str());
+  if (!fs::writePack(tmp, projDir, files, false, &err)) return "Ошибка пака: " + err;
+  fs::readBytes(tmp, o.pack); std::remove(tmp.c_str());
+  std::string ic = fs::join(projDir, "icon.png");
+  if (!fs::exists(ic) || !fs::readBytes(ic, o.iconPng)) { size_t n = 0; const unsigned char* d = quantaAppIcon(&n); o.iconPng.assign(d, d + n); }
+  char buf[64]; std::string c = "touch=" + std::string(a.touch ? "1" : "0") + "\njoystick=" + (a.joystick ? "1" : "0") + "\nlook=" + (a.look ? "1" : "0");
+  snprintf(buf, sizeof buf, "\nsensitivity=%.2f\nscale=%.2f", a.sens, a.touchScale); c += buf;
+  for (int i = 0; i < 6; i++) if (a.btn[i]) c += "\nbutton=" + std::to_string(kTouchBtns[i].key) + ":" + i18n::tr(kTouchBtns[i].label);
+  snprintf(buf, sizeof buf, "\nquality=%d\nrender_scale=%.2f\ndynamic_res=%d\nstats=%d\n", a.quality, a.renderScale, a.dynRes ? 1 : 0, a.stats ? 1 : 0); c += buf;
+  o.cfg = c;
+  if (!apk::build(o, &err)) return "Ошибка: " + err;
+  return "Готово: " + a.path + " (" + std::to_string(files.size()) + " файлов проекта). Скопируйте APK на устройство и откройте его — Android попросит разрешить установку из этого источника.";
+}
+void openExport(int tab) { S.winExport = true; s_exportTabReq = tab; }
+std::string exportApk(const std::string& out) { andLoad(); AndroidExport a = s_and; if (!out.empty()) a.path = out; return exportAndroid(S.projDir, S.cfg, a); }
 static void exportWindow() {
   if (!S.winExport) return;
-  ImGui::SetNextWindowSize({640 * ui::scale(), 300 * ui::scale()}, ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowSize({680 * ui::scale(), 560 * ui::scale()}, ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, {.5f, .5f});
   if (!ImGui::Begin("Экспорт###export", &S.winExport, ImGuiWindowFlags_NoDocking)) { ImGui::End(); return; }
 #ifdef _WIN32
@@ -700,6 +764,13 @@ static void exportWindow() {
 #else
   const char* plat = "Linux (x86_64)"; const char* ext = "";
 #endif
+  if (ImGui::BeginTabBar("##exptabs")) {
+    if (ImGui::BeginTabItem(plat, nullptr, s_exportTabReq == 0 ? ImGuiTabItemFlags_SetSelected : 0)) { s_exportTab = 0; ImGui::EndTabItem(); }
+    if (ImGui::BeginTabItem("Android (APK)", nullptr, s_exportTabReq == 1 ? ImGuiTabItemFlags_SetSelected : 0)) { s_exportTab = 1; ImGui::EndTabItem(); }
+    s_exportTabReq = -1;
+    ImGui::EndTabBar();
+  }
+  if (s_exportTab == 0) {
   if (s_exportPath.empty()) s_exportPath = fs::join(fs::join(S.projDir, "export"), (S.cfg.name.empty() ? std::string("game") : S.cfg.name) + ext);
   ui::image("Tools"); ImGui::SameLine(); ImGui::Text("Платформа: %s", plat);
   ImGui::TextDisabled("Игра = исполняемый файл Quanta + данные проекта (сцены, скрипты, ваши модели и текстуры)."); ImGui::Spacing();
@@ -722,6 +793,51 @@ static void exportWindow() {
       s_exportMsg = ok ? "Готово: " + out + " (" + std::to_string(files.size()) + " файлов проекта)" : "Ошибка: " + err;
       logf("Экспорт: %s", s_exportMsg.c_str());
     }
+  }
+  } else {
+    andLoad(); auto& a = s_and; bool ch = false; float lw = 200 * ui::scale();
+    auto label = [&](const char* t, const char* tip = nullptr) { ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(t); if (tip && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip); ImGui::SameLine(lw); ImGui::SetNextItemWidth(-1); };
+    ImGui::TextDisabled("APK для телефонов и планшетов Android (arm64): Android 10 и новее, видеокарта с Vulkan 1.3 (обычно Android 13+).");
+    ImGui::TextDisabled("Android SDK не нужен: редактор сам собирает и подписывает APK."); ImGui::Spacing();
+    ImGui::SeparatorText("Приложение");
+    label("Файл APK"); ImGui::SetNextItemWidth(-110 * ui::scale()); ch |= ImGui::InputText("##apkp", &a.path); ImGui::SameLine();
+    if (ImGui::Button("Выбрать…##apk")) { auto r = pfd::save_file("APK", a.path, {"APK", "*.apk"}).result(); if (!r.empty()) { a.path = r; if (fs::ext(a.path) != ".apk") a.path += ".apk"; ch = true; } }
+    label("Название", "Подпись под значком на рабочем столе Android"); ch |= ImGui::InputText("##apkl", &a.label);
+    label("Имя пакета", "Уникальное имя приложения: com.студия.игра (латиница). Одинаковое имя и ключ — новая версия ставится поверх старой с сохранениями"); ch |= ImGui::InputText("##apkpk", &a.package);
+    if (!apk::validPackage(a.package)) { ImGui::SameLine(lw); ImGui::TextColored({1, .6f, .4f, 1}, "Нужно вида com.studio.game: латиница, цифры и точки"); ImGui::NewLine(); }
+    label("Версия", "Номер сборки (растёт с каждым обновлением) и версия для людей"); ImGui::SetNextItemWidth(110 * ui::scale());
+    if (ImGui::InputInt("##apkvc", &a.versionCode)) { a.versionCode = std::max(1, a.versionCode); ch = true; } ImGui::SameLine(); ImGui::SetNextItemWidth(-1); ch |= ImGui::InputText("##apkvn", &a.versionName);
+    label("Ориентация экрана"); { const char* on[] = {"Альбомная", "Книжная", "Любая (поворот)"}; ch |= ImGui::Combo("##apko", &a.orientation, on, 3); }
+    ImGui::TextDisabled("Значок: icon.png в корне проекта (если нет — значок Quanta)");
+    ImGui::SeparatorText("Графика на устройстве");
+    label("Качество", "Пресет графики для Android. Мобильные видеокарты слабее настольных: «Среднее» — хороший выбор"); { const char* qn[] = {"Низкое", "Среднее", "Высокое", "Ультра"}; ch |= ImGui::Combo("##apkq", &a.quality, qn, 4); }
+    label("Масштаб рендера", "Доля разрешения экрана для 3D: 0,75 — заметно быстрее при почти той же чёткости"); ch |= ImGui::SliderFloat("##apkrs", &a.renderScale, .4f, 1.f, "%.2f");
+    label("Динамическое разрешение", "Если кадр не успевает к 60 к/с, разрешение 3D снижается само"); ch |= ImGui::Checkbox("##apkdr", &a.dynRes);
+    label("Статистика кадра"); ch |= ImGui::Checkbox("##apkst", &a.stats);
+    ImGui::SeparatorText("Сенсорное управление");
+    label("Экранное управление", "Кнопки и джойстик поверх игры — игры для клавиатуры и мыши работают на сенсорном экране без переделки. С геймпадом скрывается"); ch |= ImGui::Checkbox("##apkt", &a.touch);
+    ImGui::BeginDisabled(!a.touch);
+    label("Джойстик слева", "Левый палец: клавиши W A S D и левый стик геймпада"); ch |= ImGui::Checkbox("##apkj", &a.joystick);
+    label("Обзор пальцем справа", "Правый палец двигает «мышь» (поворот камеры), короткое касание — щелчок левой кнопкой"); ch |= ImGui::Checkbox("##apklk", &a.look);
+    label("Чувствительность обзора"); ch |= ImGui::SliderFloat("##apks", &a.sens, .2f, 3.f, "%.1f");
+    label("Размер кнопок"); ch |= ImGui::SliderFloat("##apkbs", &a.touchScale, .6f, 1.6f, "%.1f");
+    label("Кнопки");
+    ImGui::BeginGroup(); for (int i = 0; i < 6; i++) { ch |= ImGui::Checkbox(kTouchBtns[i].name, &a.btn[i]); if (i % 2 == 0) ImGui::SameLine(lw * 1.25f); } ImGui::EndGroup();
+    ImGui::EndDisabled();
+    if (!a.touch) ImGui::TextDisabled("Без экранного управления касание работает как левая кнопка мыши (для игр с меню и кнопками).");
+    ImGui::Spacing();
+    if (!S.cfg.mainScene.empty()) ImGui::TextDisabled("Главная сцена: %s", S.cfg.mainScene.c_str()); else ImGui::TextColored({1, .7f, .4f, 1}, "Главная сцена не выбрана — укажите её в настройках проекта.");
+    bool haveLib = !apk::libPath().empty();
+    if (!haveLib) ImGui::TextColored({1, .6f, .4f, 1}, "Нет движка для Android (android/arm64-v8a/libquanta.so рядом с редактором)");
+    ImGui::BeginDisabled(!haveLib || !apk::validPackage(a.package));
+    if (ImGui::Button("Собрать APK", {220 * ui::scale(), 0})) {
+      saveAll(); andSave(); s_exportMsg = exportAndroid(S.projDir, S.cfg, a); logf("Экспорт Android: %s", s_exportMsg.c_str());
+      if (s_exportMsg.rfind("Готово", 0) == 0) { a.versionCode++; andSave(); }   // следующая сборка — следующий номер (для обновления поверх)
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine(); ImGui::TextDisabled("Подпись: свой ключ (создаётся при первой сборке)");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s\n%s", "Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом", apk::keyPath().c_str());
+    if (ch) andSave();
   }
   if (!s_exportMsg.empty()) ImGui::TextWrapped("%s", s_exportMsg.c_str());
   ImGui::End();

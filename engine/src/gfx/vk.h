@@ -61,6 +61,8 @@ extern VkSampler samplers[S_COUNT];
 extern VkPipelineLayout layout;    // общий для всех конвейеров
 
 bool init(GLFWwindow* w, bool vsync);
+bool surfaceRecreate();
+void surfaceRelease();    // Android: окно уходит — освободить поверхность   // Android: окно приложения создано заново
 void shutdown();
 void waitIdle();
 // ---- ресурсы ----

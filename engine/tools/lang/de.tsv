@@ -1058,3 +1058,45 @@ Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — о
 Газ или дым	Gas oder Rauch
 Дым и пар	Rauch und Dampf
 Свечение: огонь и плазма	Leuchten: Feuer und Plasma
+APK для телефонов и планшетов Android (arm{0}): Android {1} и новее, видеокарта с Vulkan {2} (обычно Android {3}+).	APK für Android-Smartphones und -Tablets (arm{0}): Android {1} oder neuer, Grafikkarte mit Vulkan {2} (meist Android {3}+).
+Android SDK не нужен: редактор сам собирает и подписывает APK.	Kein Android SDK nötig: Der Editor baut und signiert das APK selbst.
+Приложение	App
+Файл APK	APK-Datei
+Имя пакета	Paketname
+Уникальное имя приложения: com.студия.игра (латиница). Одинаковое имя и ключ — новая версия ставится поверх старой с сохранениями	Eindeutiger App-Name: com.studio.spiel (lateinische Buchstaben). Gleicher Name und Schlüssel — eine neue Version wird über die alte installiert, Spielstände bleiben
+Нужно вида com.studio.game: латиница, цифры и точки	Muss wie com.studio.game aussehen: lateinische Buchstaben, Ziffern und Punkte
+Версия	Version
+Номер сборки (растёт с каждым обновлением) и версия для людей	Build-Nummer (steigt mit jedem Update) und lesbare Version
+Ориентация экрана	Bildschirmausrichtung
+Альбомная	Querformat
+Книжная	Hochformat
+Любая (поворот)	Beliebig (dreht sich)
+Значок: icon.png в корне проекта (если нет — значок Quanta)	Symbol: icon.png im Projektstamm (falls nicht vorhanden — das Quanta-Symbol)
+Графика на устройстве	Grafik auf dem Gerät
+Пресет графики для Android. Мобильные видеокарты слабее настольных: «{q}» — хороший выбор	Grafik-Preset für Android. Mobile GPUs sind schwächer als Desktop-GPUs: «{q}» ist eine gute Wahl
+Доля разрешения экрана для {0}D: {1} — заметно быстрее при почти той же чёткости	Anteil der Bildschirmauflösung für {0}D: {1} ist deutlich schneller bei fast gleicher Schärfe
+Если кадр не успевает к {0} к/с, разрешение {1}D снижается само	Schafft ein Frame keine {0} FPS, sinkt die {1}D-Auflösung von selbst
+Сенсорное управление	Touch-Steuerung
+Экранное управление	Bildschirmsteuerung
+Кнопки и джойстик поверх игры — игры для клавиатуры и мыши работают на сенсорном экране без переделки. С геймпадом скрывается	Tasten und ein Joystick über dem Spiel — Spiele für Tastatur und Maus laufen ohne Änderungen auf dem Touchscreen. Mit Gamepad ausgeblendet
+Джойстик слева	Joystick links
+Левый палец: клавиши W A S D и левый стик геймпада	Linker Finger: Tasten W A S D und linker Gamepad-Stick
+Обзор пальцем справа	Umsehen mit dem rechten Finger
+Правый палец двигает «{q}» (поворот камеры), короткое касание — щелчок левой кнопкой	Der rechte Finger bewegt die «{q}» (Kameradrehung), kurzes Tippen ist ein Linksklick
+Чувствительность обзора	Blickempfindlichkeit
+Размер кнопок	Tastengröße
+Кнопки	Tasten
+Прыжок (Space)	Springen (Space)
+Действие (E)	Aktion (E)
+Огонь (левая кнопка мыши)	Feuer (linke Maustaste)
+Бег (Shift)	Sprinten (Shift)
+Прицел (правая кнопка мыши)	Zielen (rechte Maustaste)
+Перезарядка (R)	Nachladen (R)
+Прицел	Zielen
+Без экранного управления касание работает как левая кнопка мыши (для игр с меню и кнопками).	Ohne Bildschirmsteuerung wirkt eine Berührung wie die linke Maustaste (für Spiele mit Menüs und Schaltflächen).
+Нет движка для Android (android/arm{0}-v{1}a/libquanta.so рядом с редактором)	Keine Android-Engine (android/arm{0}-v{1}a/libquanta.so neben dem Editor)
+Нет движка для Android: рядом с Quanta.exe должна быть папка android/arm{0}-v{1}a с libquanta.so (она есть в архиве движка — распакуйте архив целиком).	Keine Android-Engine: Neben Quanta.exe muss der Ordner android/arm{0}-v{1}a mit libquanta.so liegen (er ist im Engine-Archiv — das ganze Archiv entpacken).
+Собрать APK	APK erstellen
+Подпись: свой ключ (создаётся при первой сборке)	Signatur: eigener Schlüssel (wird beim ersten Build erstellt)
+Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом	Schlüsseldatei — bewahren Sie sie auf: Ein Update wird nur dann über die alte Version installiert, wenn es mit demselben Schlüssel signiert ist
+Подпись под значком на рабочем столе Android	Beschriftung unter dem Symbol auf dem Android-Startbildschirm

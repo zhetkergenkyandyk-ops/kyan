@@ -147,9 +147,15 @@ struct Parser {
     if (c == '-' || (c >= '0' && c <= '9')) {
       const char* s = p; if (*p == '-') p++;
       while (p < e && ((*p >= '0' && *p <= '9') || *p == '.' || *p == 'e' || *p == 'E' || *p == '+' || *p == '-')) p++;
+#ifdef __ANDROID__
+      // libc++ из NDK не умеет from_chars для double; strtod в Android не зависит от локали
+      std::string num(s, p); char* end = nullptr; double d = strtod(num.c_str(), &end);
+      if (end != num.c_str() + num.size()) return fail("плохое число");
+#else
       double d = 0; auto r = std::from_chars(s, p, d);   // без локали
       if (r.ec == std::errc::result_out_of_range) d = (*s == '-') ? -HUGE_VAL : HUGE_VAL;
       else if (r.ec != std::errc() || r.ptr != p) return fail("плохое число");
+#endif
       v = Json::number(d); return true;
     }
     return fail("неожиданный символ");

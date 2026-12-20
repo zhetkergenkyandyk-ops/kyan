@@ -1058,3 +1058,45 @@ Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — о
 Газ или дым	Gaz veya duman
 Дым и пар	Duman ve buhar
 Свечение: огонь и плазма	Parıltı: ateş ve plazma
+APK для телефонов и планшетов Android (arm{0}): Android {1} и новее, видеокарта с Vulkan {2} (обычно Android {3}+).	Android telefon ve tabletler için APK (arm{0}): Android {1} veya üstü, Vulkan {2} destekli ekran kartı (genelde Android {3}+).
+Android SDK не нужен: редактор сам собирает и подписывает APK.	Android SDK gerekmez: editör APK'yı kendisi derler ve imzalar.
+Приложение	Uygulama
+Файл APK	APK dosyası
+Имя пакета	Paket adı
+Уникальное имя приложения: com.студия.игра (латиница). Одинаковое имя и ключ — новая версия ставится поверх старой с сохранениями	Benzersiz uygulama adı: com.studyo.oyun (Latin harfleri). Aynı ad ve anahtar — yeni sürüm eskisinin üzerine kayıtlar korunarak kurulur
+Нужно вида com.studio.game: латиница, цифры и точки	com.studio.game biçiminde olmalı: Latin harfleri, rakamlar ve noktalar
+Версия	Sürüm
+Номер сборки (растёт с каждым обновлением) и версия для людей	Derleme numarası (her güncellemede artar) ve okunabilir sürüm
+Ориентация экрана	Ekran yönü
+Альбомная	Yatay
+Книжная	Dikey
+Любая (поворот)	Herhangi (döner)
+Значок: icon.png в корне проекта (если нет — значок Quanta)	Simge: proje kökündeki icon.png (yoksa — Quanta simgesi)
+Графика на устройстве	Cihazdaki grafikler
+Пресет графики для Android. Мобильные видеокарты слабее настольных: «{q}» — хороший выбор	Android için grafik ön ayarı. Mobil ekran kartları masaüstündekilerden zayıftır: «{q}» iyi bir seçim
+Доля разрешения экрана для {0}D: {1} — заметно быстрее при почти той же чёткости	{0}D için ekran çözünürlüğü oranı: {1} neredeyse aynı netlikte belirgin şekilde daha hızlı
+Если кадр не успевает к {0} к/с, разрешение {1}D снижается само	Kare {0} fps'ye yetişemezse {1}D çözünürlüğü kendiliğinden düşer
+Сенсорное управление	Dokunmatik kontrol
+Экранное управление	Ekran kontrolleri
+Кнопки и джойстик поверх игры — игры для клавиатуры и мыши работают на сенсорном экране без переделки. С геймпадом скрывается	Oyunun üzerinde düğmeler ve joystick — klavye ve fare oyunları dokunmatik ekranda değişiklik olmadan çalışır. Gamepad ile gizlenir
+Джойстик слева	Solda joystick
+Левый палец: клавиши W A S D и левый стик геймпада	Sol parmak: W A S D tuşları ve gamepad sol çubuğu
+Обзор пальцем справа	Sağ parmakla bakış
+Правый палец двигает «{q}» (поворот камеры), короткое касание — щелчок левой кнопкой	Sağ parmak «{q}» hareket ettirir (kamera dönüşü), kısa dokunuş sol tıklamadır
+Чувствительность обзора	Bakış hassasiyeti
+Размер кнопок	Düğme boyutu
+Кнопки	Düğmeler
+Прыжок (Space)	Zıpla (Space)
+Действие (E)	Eylem (E)
+Огонь (левая кнопка мыши)	Ateş (sol fare düğmesi)
+Бег (Shift)	Koş (Shift)
+Прицел (правая кнопка мыши)	Nişan (sağ fare düğmesi)
+Перезарядка (R)	Şarjör değiştir (R)
+Прицел	Nişan
+Без экранного управления касание работает как левая кнопка мыши (для игр с меню и кнопками).	Ekran kontrolleri olmadan dokunuş sol fare düğmesi gibi çalışır (menülü ve düğmeli oyunlar için).
+Нет движка для Android (android/arm{0}-v{1}a/libquanta.so рядом с редактором)	Android motoru yok (editörün yanında android/arm{0}-v{1}a/libquanta.so)
+Нет движка для Android: рядом с Quanta.exe должна быть папка android/arm{0}-v{1}a с libquanta.so (она есть в архиве движка — распакуйте архив целиком).	Android motoru yok: Quanta.exe'nin yanında libquanta.so içeren android/arm{0}-v{1}a klasörü olmalı (motor arşivinde var — arşivin tamamını çıkarın).
+Собрать APK	APK derle
+Подпись: свой ключ (создаётся при первой сборке)	İmza: kendi anahtarınız (ilk derlemede oluşturulur)
+Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом	Anahtar dosyası — saklayın: güncelleme yalnızca aynı anahtarla imzalanmışsa eskisinin üzerine kurulur
+Подпись под значком на рабочем столе Android	Android ana ekranında simgenin altındaki yazı

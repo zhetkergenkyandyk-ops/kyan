@@ -1,6 +1,12 @@
 #include "vk.h"
 #include "../core/util.h"
+#ifdef __ANDROID__
+#include <android/native_window.h>
+#include <vulkan/vulkan_android.h>
+#include "../platform/app.h"
+#else
 #include <GLFW/glfw3.h>
+#endif
 #include <cstring>
 #include <algorithm>
 #include <map>
@@ -292,12 +298,33 @@ void uploadImageMips(Image& im, const std::vector<std::pair<const void*, size_t>
 }
 
 static void prepareSlot();
+// размер буфера кадра окна (Android — размер ANativeWindow)
+static void fbSize(int& w, int& h) {
+#ifdef __ANDROID__
+  ANativeWindow* nw = (ANativeWindow*)app::nativeWindow(); w = nw ? ANativeWindow_getWidth(nw) : 0; h = nw ? ANativeWindow_getHeight(nw) : 0;
+#else
+  glfwGetFramebufferSize(s_win, &w, &h);
+#endif
+}
+static bool createSurface() {
+#ifdef __ANDROID__
+  auto cr = (PFN_vkCreateAndroidSurfaceKHR)vkGetInstanceProcAddr(inst, "vkCreateAndroidSurfaceKHR"); if (!cr || !app::nativeWindow()) return false;
+  VkAndroidSurfaceCreateInfoKHR ci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR}; ci.window = (ANativeWindow*)app::nativeWindow();
+  return cr(inst, &ci, nullptr, &s_surf) == VK_SUCCESS;
+#else
+  return glfwCreateWindowSurface(inst, s_win, nullptr, &s_surf) == VK_SUCCESS;
+#endif
+}
 // ---------- swapchain ----------
 static void createSwapchain() {
   VkSurfaceCapabilitiesKHR caps; vkGetPhysicalDeviceSurfaceCapabilitiesKHR(phys, s_surf, &caps);
-  int fw, fh; glfwGetFramebufferSize(s_win, &fw, &fh);
+  int fw, fh; fbSize(fw, fh);
   VkExtent2D ext = caps.currentExtent.width != 0xFFFFFFFFu ? caps.currentExtent : VkExtent2D{(uint32_t)std::max(1, fw), (uint32_t)std::max(1, fh)};
   if (ext.width == 0 || ext.height == 0) ext = {(uint32_t)std::max(1, fw), (uint32_t)std::max(1, fh)};
+#ifdef __ANDROID__
+  // без поворота заранее: картинку поворачивает система, а размер — в текущей ориентации экрана
+  if (caps.currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR | VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR)) std::swap(ext.width, ext.height);
+#endif
   uint32_t n = 0; vkGetPhysicalDeviceSurfaceFormatsKHR(phys, s_surf, &n, nullptr); std::vector<VkSurfaceFormatKHR> fmts(n); vkGetPhysicalDeviceSurfaceFormatsKHR(phys, s_surf, &n, fmts.data());
   VkSurfaceFormatKHR f = fmts[0]; for (auto& x : fmts) if (x.format == VK_FORMAT_B8G8R8A8_UNORM || x.format == VK_FORMAT_R8G8B8A8_UNORM) { f = x; break; }
   uint32_t pm = 0; vkGetPhysicalDeviceSurfacePresentModesKHR(phys, s_surf, &pm, nullptr); std::vector<VkPresentModeKHR> modes(pm); vkGetPhysicalDeviceSurfacePresentModesKHR(phys, s_surf, &pm, modes.data());
@@ -308,7 +335,13 @@ static void createSwapchain() {
   if (s_modeLogged != (int)mode) { s_modeLogged = (int)mode; logf("Vulkan: показ кадров — %s", presentName()); }
   VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR}; ci.surface = s_surf; ci.minImageCount = std::max(caps.minImageCount, 3u); if (caps.maxImageCount) ci.minImageCount = std::min(ci.minImageCount, caps.maxImageCount);
   ci.imageFormat = f.format; ci.imageColorSpace = f.colorSpace; ci.imageExtent = ext; ci.imageArrayLayers = 1; ci.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-  ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE; ci.preTransform = caps.currentTransform; ci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR; ci.presentMode = mode; ci.clipped = VK_TRUE; ci.oldSwapchain = s_sc;
+  ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE; ci.preTransform = caps.currentTransform; ci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+#ifdef __ANDROID__
+  if (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) ci.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+  if (!(caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR))
+    for (auto a : {VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR, VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR, VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR}) if (caps.supportedCompositeAlpha & a) { ci.compositeAlpha = a; break; }
+#endif
+  ci.presentMode = mode; ci.clipped = VK_TRUE; ci.oldSwapchain = s_sc;
   VkSwapchainKHR sc; if (vkCreateSwapchainKHR(dev, &ci, nullptr, &sc) != VK_SUCCESS) { logf("Vulkan: swapchain не создан"); return; }
   if (s_sc) vkDestroySwapchainKHR(dev, s_sc, nullptr);
   s_sc = sc; s_scFmt = f.format; s_scExt = ext;
@@ -316,6 +349,20 @@ static void createSwapchain() {
   for (auto s : s_done) vkDestroySemaphore(dev, s, nullptr); s_done.resize(n);
   VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO}; for (auto& s : s_done) vkCreateSemaphore(dev, &si, nullptr, &s);
   s_scDirty = false;
+}
+// Android: окно пересоздаётся после сворачивания — новая поверхность и swapchain
+bool surfaceRecreate() {
+  if (!dev) return false;
+  vkDeviceWaitIdle(dev);
+  if (s_sc) { vkDestroySwapchainKHR(dev, s_sc, nullptr); s_sc = VK_NULL_HANDLE; }
+  if (s_surf) { vkDestroySurfaceKHR(inst, s_surf, nullptr); s_surf = VK_NULL_HANDLE; }
+  if (!createSurface()) { logf("Vulkan: поверхность окна не создана"); return false; }
+  VkBool32 ok = VK_FALSE; vkGetPhysicalDeviceSurfaceSupportKHR(phys, qfam, s_surf, &ok);
+  createSwapchain(); return s_sc != VK_NULL_HANDLE;
+}
+void surfaceRelease() {   // и после неудачного init: окно освобождается, чтобы в него можно было рисовать процессором
+  if (dev) { vkDeviceWaitIdle(dev); if (s_sc) { vkDestroySwapchainKHR(dev, s_sc, nullptr); s_sc = VK_NULL_HANDLE; } }
+  if (s_surf && inst && vkDestroySurfaceKHR) { vkDestroySurfaceKHR(inst, s_surf, nullptr); s_surf = VK_NULL_HANDLE; }
 }
 void setVsync(bool on) { if (on != s_vsync) { s_vsync = on; s_scDirty = true; } }
 bool vsyncOn() { return s_vsync; }
@@ -377,7 +424,11 @@ bool init(GLFWwindow* win, bool vsync) {
   if (!loadLoader()) { logf("Vulkan: загрузчик не найден — обновите драйвер видеокарты"); return false; }
   uint32_t ver = VK_API_VERSION_1_0; if (vkEnumerateInstanceVersion) vkEnumerateInstanceVersion(&ver);
   if (ver < VK_API_VERSION_1_3) { logf("Vulkan: нужна версия 1.3 (есть %u.%u)", VK_VERSION_MAJOR(ver), VK_VERSION_MINOR(ver)); return false; }
+#ifdef __ANDROID__
+  std::vector<const char*> exts{VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
+#else
   uint32_t ne = 0; const char** ge = glfwGetRequiredInstanceExtensions(&ne); std::vector<const char*> exts(ge, ge + ne);
+#endif
   std::vector<const char*> layers;
   if (getenv("QUANTA_VKVALID")) { uint32_t nl = 0; vkEnumerateInstanceLayerProperties(&nl, nullptr); std::vector<VkLayerProperties> L(nl); vkEnumerateInstanceLayerProperties(&nl, L.data());
     for (auto& l : L) if (!std::strcmp(l.layerName, "VK_LAYER_KHRONOS_validation")) layers.push_back("VK_LAYER_KHRONOS_validation");
@@ -397,7 +448,7 @@ bool init(GLFWwindow* win, bool vsync) {
       static int n = 0; if (n++ < 400) logf("VK: %s", d->pMessage); return VK_FALSE; };
     VkDebugUtilsMessengerEXT m; if (cr) cr(inst, &mi, nullptr, &m);
   }
-  if (glfwCreateWindowSurface(inst, win, nullptr, &s_surf) != VK_SUCCESS) { logf("Vulkan: поверхность окна не создана"); return false; }
+  if (!createSurface()) { logf("Vulkan: поверхность окна не создана"); return false; }
   // выбор устройства: дискретное с 1.3 и нужными расширениями
   uint32_t nd = 0; vkEnumeratePhysicalDevices(inst, &nd, nullptr); std::vector<VkPhysicalDevice> devs(nd); vkEnumeratePhysicalDevices(inst, &nd, devs.data());
   int best = -1; int bestScore = -1;
@@ -596,7 +647,7 @@ void endFrame(Image& fin) {
   Clk::time_point tw = Clk::now();
   VkResult r = vkQueuePresentKHR(queue, &pi); if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) s_scDirty = true;
   s_waitAcc += msSince(tw);
-  int fw, fh; glfwGetFramebufferSize(s_win, &fw, &fh); if ((uint32_t)fw != s_scExt.width || (uint32_t)fh != s_scExt.height) s_scDirty = true;
+  int fw, fh; fbSize(fw, fh); if ((uint32_t)fw != s_scExt.width || (uint32_t)fh != s_scExt.height) s_scDirty = true;
   reapDead(false);
   s_cur = (s_cur + 1) % FRAMES; prepareSlot();
   Clk::time_point t = Clk::now();

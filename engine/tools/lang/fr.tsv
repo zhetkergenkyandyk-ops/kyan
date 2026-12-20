@@ -1058,3 +1058,45 @@ Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — о
 Газ или дым	Gaz ou fumée
 Дым и пар	Fumée et vapeur
 Свечение: огонь и плазма	Lueur : feu et plasma
+APK для телефонов и планшетов Android (arm{0}): Android {1} и новее, видеокарта с Vulkan {2} (обычно Android {3}+).	APK pour téléphones et tablettes Android (arm{0}) : Android {1} ou plus récent, GPU avec Vulkan {2} (en général Android {3}+).
+Android SDK не нужен: редактор сам собирает и подписывает APK.	Pas besoin du SDK Android : l'éditeur construit et signe l'APK lui-même.
+Приложение	Application
+Файл APK	Fichier APK
+Имя пакета	Nom du paquet
+Уникальное имя приложения: com.студия.игра (латиница). Одинаковое имя и ключ — новая версия ставится поверх старой с сохранениями	Nom unique de l'appli : com.studio.jeu (lettres latines). Même nom et même clé — la nouvelle version s'installe par-dessus l'ancienne en gardant les sauvegardes
+Нужно вида com.studio.game: латиница, цифры и точки	Doit être de la forme com.studio.game : lettres latines, chiffres et points
+Версия	Version
+Номер сборки (растёт с каждым обновлением) и версия для людей	Numéro de build (augmente à chaque mise à jour) et version lisible
+Ориентация экрана	Orientation de l'écran
+Альбомная	Paysage
+Книжная	Portrait
+Любая (поворот)	Toutes (rotation)
+Значок: icon.png в корне проекта (если нет — значок Quanta)	Icône : icon.png à la racine du projet (sinon — l'icône Quanta)
+Графика на устройстве	Graphismes sur l'appareil
+Пресет графики для Android. Мобильные видеокарты слабее настольных: «{q}» — хороший выбор	Préréglage graphique pour Android. Les GPU mobiles sont moins puissants que ceux des PC : «{q}» est un bon choix
+Доля разрешения экрана для {0}D: {1} — заметно быстрее при почти той же чёткости	Part de la résolution d'écran pour la {0}D : {1} est nettement plus rapide avec presque la même netteté
+Если кадр не успевает к {0} к/с, разрешение {1}D снижается само	Si une image n'atteint pas {0} i/s, la résolution {1}D baisse d'elle-même
+Сенсорное управление	Commandes tactiles
+Экранное управление	Commandes à l'écran
+Кнопки и джойстик поверх игры — игры для клавиатуры и мыши работают на сенсорном экране без переделки. С геймпадом скрывается	Boutons et joystick par-dessus le jeu — les jeux clavier-souris fonctionnent sur écran tactile sans modification. Masqués avec une manette
+Джойстик слева	Joystick à gauche
+Левый палец: клавиши W A S D и левый стик геймпада	Doigt gauche : touches W A S D et stick gauche de la manette
+Обзор пальцем справа	Regarder avec le doigt droit
+Правый палец двигает «{q}» (поворот камеры), короткое касание — щелчок левой кнопкой	Le doigt droit déplace la «{q}» (rotation de la caméra), un appui court est un clic gauche
+Чувствительность обзора	Sensibilité de la vue
+Размер кнопок	Taille des boutons
+Кнопки	Boutons
+Прыжок (Space)	Sauter (Space)
+Действие (E)	Action (E)
+Огонь (левая кнопка мыши)	Tirer (bouton gauche de la souris)
+Бег (Shift)	Courir (Shift)
+Прицел (правая кнопка мыши)	Viser (bouton droit de la souris)
+Перезарядка (R)	Recharger (R)
+Прицел	Viser
+Без экранного управления касание работает как левая кнопка мыши (для игр с меню и кнопками).	Sans commandes à l'écran, un appui agit comme le bouton gauche de la souris (pour les jeux avec menus et boutons).
+Нет движка для Android (android/arm{0}-v{1}a/libquanta.so рядом с редактором)	Pas de moteur Android (android/arm{0}-v{1}a/libquanta.so à côté de l'éditeur)
+Нет движка для Android: рядом с Quanta.exe должна быть папка android/arm{0}-v{1}a с libquanta.so (она есть в архиве движка — распакуйте архив целиком).	Pas de moteur Android : à côté de Quanta.exe il doit y avoir le dossier android/arm{0}-v{1}a avec libquanta.so (il est dans l'archive du moteur — extrayez toute l'archive).
+Собрать APK	Construire l'APK
+Подпись: свой ключ (создаётся при первой сборке)	Signature : votre propre clé (créée à la première construction)
+Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом	Fichier de clé — conservez-le : une mise à jour ne s'installe par-dessus que si elle est signée avec la même clé
+Подпись под значком на рабочем столе Android	Texte sous l'icône sur l'écran d'accueil Android

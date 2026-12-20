@@ -1,3 +1,6 @@
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
 #include "util.h"
 #include <cstdarg>
 #include <cstring>
@@ -26,6 +29,9 @@ void logMsg(LogLevel lv, const std::string& s) {
   std::lock_guard<std::mutex> lk(g_logMx);
   const char* pre = lv == LogLevel::Error ? "ERROR: " : lv == LogLevel::Warning ? "WARNING: " : "";
   fprintf(stderr, "%s%s\n", pre, s.c_str());
+#ifdef __ANDROID__
+  __android_log_print(lv == LogLevel::Error ? ANDROID_LOG_ERROR : lv == LogLevel::Warning ? ANDROID_LOG_WARN : ANDROID_LOG_INFO, "Quanta", "%s", s.c_str());
+#endif
   if (!g_logFile) { std::string p = fs::join(fs::configDir(), "quanta_log.txt"); fs::mkdirs(fs::configDir()); g_logFile = fopen(p.c_str(), "w"); }
   if (g_logFile) { fprintf(g_logFile, "%s%s\n", pre, s.c_str()); fflush(g_logFile); }
   for (auto& f : g_sinks) f(lv, s);
@@ -120,6 +126,14 @@ uint64_t embeddedPackOffset(const std::string& exe) {
   fclose(f); return off;
 }
 bool mountPack(const std::string& file, uint64_t off) { FILE* f = openR(file); if (!f) return false; g_pack.clear(); bool ok = readPackAt(f, off); fclose(f); g_packOn = ok; return ok; }
+// пак в памяти (Android: assets/game.pck внутри APK)
+bool mountPackMem(const void* data, size_t size) {
+#ifdef _WIN32
+  (void)data; (void)size; return false;
+#else
+  FILE* f = fmemopen(const_cast<void*>(data), size, "rb"); if (!f) return false; g_pack.clear(); bool ok = readPackAt(f, 0); fclose(f); g_packOn = ok; return ok;
+#endif
+}
 bool packMounted() { return g_packOn; }
 bool writePack(const std::string& out, const std::string& srcDir, const std::vector<std::string>& files, bool append, std::string* err) {
   mkdirs(parent(out));
