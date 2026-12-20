@@ -16,29 +16,37 @@ layout(set = 1, binding = 17) uniform sampler3D tNoise; layout(set = 1, binding 
 #include "rt.glsl"
 // тень солнца лучом: направление — случайная точка диска солнца (угловой размер), один луч на пиксель — полутень копит TAA
 float rtSunShadow(vec3 P, vec3 Nb, float vd, vec2 px) {
-  vec3 L = uSunDir.xyz; vec2 xi = rtRand(px, 0.0);
+  vec3 L = uSunDir.xyz; int n = max(int(uQ0.z + 0.5), 1); float vis = 0.0;   // лучей тени на пиксель — из точных настроек
   vec3 T = normalize(abs(L.y) < 0.99 ? cross(L, vec3(0, 1, 0)) : cross(L, vec3(1, 0, 0))), B = cross(L, T);
-  float r = sqrt(xi.x) * uShadowP.w * 0.5, a = xi.y * 6.2831853;
-  vec3 d = normalize(L + (T * cos(a) + B * sin(a)) * r);
-  return rtVis(P + Nb * (0.01 + vd * 0.0015), d, 1e4, RT_SHADOW);
+  for (int i = 0; i < n; i++) {
+    vec2 xi = rtRand(px, float(i) * 17.0);
+    float r = sqrt(xi.x) * uShadowP.w * 0.5, a = xi.y * 6.2831853;
+    vec3 d = normalize(L + (T * cos(a) + B * sin(a)) * r);
+    vis += rtVis(P + Nb * (0.01 + vd * 0.0015), d, 1e4, RT_SHADOW);
+  }
+  return vis / float(n);
 }
 // тень лампы лучом к случайной точке источника: шар — диск его радиуса поперёк направления, площадной — точка прямоугольника.
 // Один луч на пиксель, полутень копит TAA. У самой лампы луч не проверяется — её плафон не заслоняет свет
 float rtLampShadow(Light Lt, vec3 P, vec3 N, float vd, vec2 px, float salt) {
-  vec2 xi = rtRand(px, 7.0 + salt); vec3 o = P + N * (0.01 + vd * 0.0015); vec3 Lp = Lt.posRange.xyz; float skip;
-  if (lampRect(Lt)) { Lp += Lt.axX.xyz * (xi.x * 2.0 - 1.0) + Lt.axY.xyz * (xi.y * 2.0 - 1.0); skip = 0.02; }
-  else {
-    vec3 w = normalize(Lp - o); vec3 t = normalize(abs(w.y) < 0.99 ? cross(w, vec3(0, 1, 0)) : cross(w, vec3(1, 0, 0))), b = cross(w, t);
-    float R = max(Lt.axX.w, 0.0), rr = sqrt(xi.x) * R, a = xi.y * 6.2831853; Lp += (t * cos(a) + b * sin(a)) * rr; skip = max(R, 0.06) + 0.02;
+  vec3 o = P + N * (0.01 + vd * 0.0015); int n = max(int(uQ0.z + 0.5), 1); float vis = 0.0;
+  for (int i = 0; i < n; i++) {
+    vec2 xi = rtRand(px, 7.0 + salt + float(i) * 17.0); vec3 Lp = Lt.posRange.xyz; float skip;
+    if (lampRect(Lt)) { Lp += Lt.axX.xyz * (xi.x * 2.0 - 1.0) + Lt.axY.xyz * (xi.y * 2.0 - 1.0); skip = 0.02; }
+    else {
+      vec3 w = normalize(Lp - o); vec3 t = normalize(abs(w.y) < 0.99 ? cross(w, vec3(0, 1, 0)) : cross(w, vec3(1, 0, 0))), b = cross(w, t);
+      float R = max(Lt.axX.w, 0.0), rr = sqrt(xi.x) * R, a = xi.y * 6.2831853; Lp += (t * cos(a) + b * sin(a)) * rr; skip = max(R, 0.06) + 0.02;
+    }
+    vec3 dl = Lp - o; float dist = length(dl);
+    vis += dist <= skip + 0.02 ? 1.0 : rtVis(o, dl / dist, dist - skip, RT_SHADOW);
   }
-  vec3 dl = Lp - o; float dist = length(dl);
-  return dist <= skip + 0.02 ? 1.0 : rtVis(o, dl / dist, dist - skip, RT_SHADOW);
+  return vis / float(n);
 }
 #endif
 // контактные тени: короткий луч к солнцу по буферу глубины — мелкие детали, которые карта теней не различает
 float contactShadow(vec3 P, vec3 N, vec3 L, float vd, vec2 px) {
   bool ortho = uJitter.w > 0.5;
-  float len = clamp(vd * 0.05, 0.08, 1.2); const int S = 10;
+  float len = clamp(vd * 0.05, 0.08, 1.2) * uQ1.w; int S = max(int(uQ1.z + 0.5), 1);
   float j = ign(px + float(int(uJitter.z) % 8) * 13.7);
   vec3 o = P + N * (0.004 + vd * 0.0015);
   vec4 c0 = uViewProj * vec4(o, 1.0), dc = uViewProj * vec4(L, 0.0);   // точка луча в отсечении линейна по t

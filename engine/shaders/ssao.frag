@@ -15,7 +15,7 @@ void main() {
   float R = uSSAO.x; bool ortho = uJitter.w > 0.5;
   float j = ign(gl_FragCoord.xy + float(int(uJitter.z) % 8) * 7.1); float ang = j * 6.2831;
   vec3 T = normalize(abs(N.y) < 0.9 ? cross(N, vec3(0, 1, 0)) : cross(N, vec3(1, 0, 0))); vec3 B = cross(N, T);
-  float occ = 0.0; const int S = 16;
+  float occ = 0.0; int S = max(int(uQ2.x + 0.5), 1);
   for (int i = 0; i < S; i++) {
     float fi = (float(i) + j) / float(S); float a = ang + float(i) * 2.399963; float r = sqrt(fi);
     vec3 h = T * (cos(a) * r) + B * (sin(a) * r) + N * sqrt(max(0.0, 1.0 - r * r));
@@ -29,7 +29,7 @@ void main() {
   oCol = vec4(uSSAO.w > 0.5 ? pow(saturate(1.0 - occ / float(S) * uSSAO.y), uSSAO.z) : 1.0, vd0, 0, 0);
 #ifdef GI
   // 12 направлений по косинусу, радиус больше, чем у AO; свет попавшей поверхности — из прошлого кадра
-  vec3 gi = vec3(0); float RG = max(uGI.z, 0.5); const int SG = 12;
+  vec3 gi = vec3(0); float RG = max(uGI.z, 0.5); int SG = max(int(uQ2.y + 0.5), 1);
   float jg = ign(gl_FragCoord.yx + float(int(uJitter.z) % 8) * 11.3); float ag = jg * 6.2831;
   for (int i = 0; i < SG; i++) {
     float fi = (float(i) + jg) / float(SG); float a = ag + float(i) * 2.399963; float r = sqrt(fi);

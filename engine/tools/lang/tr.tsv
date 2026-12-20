@@ -1108,3 +1108,98 @@ APK для телефонов и планшетов Android {0} и новее (a
 Кадр без видеокарты	Ekran kartı olmadan kare
 Длинная сторона кадра (в пикселях) на встроенном Vulkan; система растягивает его на весь экран. Меньше — быстрее	Yerleşik Vulkan'da karenin uzun kenarı (piksel); sistem onu tüm ekrana uzatır. Küçük olan daha hızlıdır
 встроенный Vulkan: вывод через процессор	yerleşik Vulkan: işlemci üzerinden çıktı
+AO и экранный непрямой свет	AO ve ekran dolaylı ışığı
+AO, непрямой свет и отражения: в половинном разрешении в {0} раза дешевле, в полном — резче мелкие детали. По пресету — полное только в «{q}»	AO, dolaylı ışık ve yansımalar: yarım çözünürlükte {0} kat daha ucuz, tam çözünürlükte küçük ayrıntılar daha net. Ön ayara göre — tam yalnızca «{q}» modunda
+LOD{0}, когда объект меньше, пикс	Nesne şundan küçükse LOD{0}, piksel
+LOD{0}, когда объект меньше	Nesne şundan küçükse LOD{0}
+когда объект меньше	nesne şundan küçükse
+LOD{0} дальше, м	LOD{0} şundan uzakta, m
+LOD{0} дальше	LOD{0} şundan uzakta
+{0} — везде на уровень проще (слабые устройства), −{1} — на уровень детальнее	{0} — her yerde bir seviye daha basit (zayıf cihazlar), −{1} — bir seviye daha ayrıntılı
+{0} — везде на уровень проще (слабые устройства)	{0} — her yerde bir seviye daha basit (zayıf cihazlar)
+−{0} — на уровень детальнее	−{0} — bir seviye daha ayrıntılı
+{0}–{1} — заметно меньше шума и мерцания в движении; стоимость растёт почти линейно	{0}–{1} — harekette belirgin şekilde daha az gürültü ve titreme; maliyet neredeyse doğrusal artar
+{0}–{1} — чистая полутень сразу, без шума в движении	{0}–{1} — anında temiz yarı gölge, harekette gürültü yok
+Баланс	Dengeli
+Быстро	Hızlı
+Эталон	Referans
+Больше шагов — точнее мелкие детали (по умолчанию {0}). Включаются в WorldEnvironment → Контактные тени	Daha çok adım — küçük ayrıntılar daha doğru (varsayılan {0}). WorldEnvironment → Temas gölgeleri ile açılır
+Больше — меньше шума, но свет дольше догоняет изменения (шлейф). {0} — без накопления: честный шум текущего кадра	Daha çok — daha az gürültü, ama ışık değişiklikleri daha geç yakalar (iz). {0} — biriktirme yok: mevcut karenin ham gürültüsü
+Всегда один уровень	Her zaman tek seviye
+Всегда один уровень — для проверки, как выглядит каждый LOD	Her zaman tek seviye — her LOD'un nasıl göründüğünü kontrol etmek için
+Всё лучами	Her şey ışınlarla
+Всё лучами — тени, AO, непрямой свет и отражения — на любом пресете качества	Her şey ışınlarla — gölgeler, AO, dolaylı ışık ve yansımalar — her kalite ön ayarında
+Выборок AO	AO örnekleri
+Выборок непрямого света (SSGI)	Dolaylı ışık örnekleri (SSGI)
+Выборок сглаживания тени	Gölge filtreleme örnekleri
+Выключены	Kapalı
+Где кончается каждый из {0} каскадов карты теней — доля дальности теней (по умолчанию {1} / {2} / {3}).	{0} gölge kaskadının her birinin bittiği yer — gölge mesafesinin oranı (varsayılan {1} / {2} / {3}).
+Границы каскадов, доли дальности	Kaskad sınırları, mesafe oranı
+Границы каскадов	Kaskad sınırları
+доли дальности	mesafe oranı
+Дальние каскады берут вдвое меньше — TAA добирает остальное	Uzak kaskadlar yarısı kadar alır — gerisini TAA tamamlar
+Дальность непрямого света, м	Dolaylı ışık mesafesi, m
+Дальность отражений, м	Yansıma mesafesi, m
+Дальность отражений	Yansıma mesafesi
+Дальше этого отражается небо (кубкарта). По умолчанию {0} м	Bunun ötesinde gökyüzü (küp harita) yansır. Varsayılan {0} m
+Длина контактных теней, ×	Temas gölgesi uzunluğu, ×
+Длина контактных теней	Temas gölgesi uzunluğu
+Для моделей с уровнями детализации (LOD{0} — полная сетка, LOD{1} — проще, LOD{2} — ещё проще).	Ayrıntı seviyeli modeller için (LOD{0} — tam ağ, LOD{1} — daha basit, LOD{2} — daha da basit).
+Для шероховатых отражений: больше лучей — ровнее размытое отражение. Зеркалам всегда хватает одного	Pürüzlü yansımalar için: daha çok ışın — daha düzgün bulanık yansıma. Aynalara her zaman bir tane yeter
+К солнцу и к каждой лампе. Мягкая полутень (размер солнца, радиус лампы) с {0} лучом копится по кадрам;	Güneşe ve her lambaya. Yumuşak yarı gölge (güneş boyutu, lamba yarıçapı) {0} ışınla kareler boyunca birikir;
+Как выбирать уровень	Seviye nasıl seçilir
+Как далеко ищет свет луч непрямого освещения. Дальше — правильнее большие помещения и долины, но дороже. {0} — как в WorldEnvironment ({1}–{2} м)	Dolaylı ışık ışınının ışığı ne kadar uzakta aradığı. Daha uzak — büyük odalar ve vadiler daha doğru, ama daha pahalı. {0} — WorldEnvironment'taki gibi ({1}–{2} m)
+Контактные тени — короткий луч к солнцу по глубине экрана: тени в щелях, под мелкими предметами, у травы.	Temas gölgeleri — ekran derinliğinde güneşe kısa bir ışın: aralıklarda, küçük nesnelerin altında, çimde gölgeler.
+Лучей непрямого света на пиксель	Piksel başına dolaylı ışık ışını
+Лучей отражений на пиксель	Piksel başına yansıma ışını
+Лучей тени на пиксель	Piksel başına gölge ışını
+Лучи (RT): точность	Işın izleme (RT): hassasiyet
+Лучи в кадре	Karedeki ışınlar
+Меньше первое число — резче тени вблизи; больше последнее — дальние тени точнее	İlk sayı küçükse — yakın gölgeler daha keskin; sonuncusu büyükse — uzak gölgeler daha doğru
+Меньше этого — LOD{0}. По умолчанию {1}. Должно быть меньше порога LOD{2}	Bunun altında — LOD{0}. Varsayılan {1}. LOD{2} eşiğinden küçük olmalı
+Множитель смещения (bias) у всех солнц: меньше — тень прилегает к предмету плотнее (предметы не парят над полом),	Tüm güneşlerin sapma (bias) çarpanı: daha az — gölge nesneye daha sıkı oturur (nesneler zeminde süzülmez),
+но на наклонных поверхностях могут появиться полосы (shadow acne). Больше — наоборот. {0} — как задано у солнца	ancak eğimli yüzeylerde çizgiler (shadow acne) çıkabilir. Daha çok — tersi. {0} — güneşte ayarlandığı gibi
+Накопление, кадров	Biriktirme, kare
+Накопление	Biriktirme
+кадров	kare
+Обычно длина луча — {0}% расстояния до камеры (от {1} см до {2} м). Больше — длиннее тени от мелких деталей, но больше ложных теней	Normalde ışın uzunluğu kamera mesafesinin %{0}'idir ({1} cm ile {2} m arası). Daha çok — küçük ayrıntılardan daha uzun gölgeler, ama daha çok sahte gölge
+Отражения лучами до шероховатости	Şu pürüzlülüğe kadar ışın yansımaları
+Перед лучом по сцене непрямой свет проверяет щели по буферу глубины (видно траву и частицы, которых нет в сцене лучей). {0} — по умолчанию	Sahne ışınından önce dolaylı ışık derinlik tamponunda aralıkları kontrol eder (ışın sahnesinde olmayan çim ve parçacıkları görür). {0} — varsayılan
+По пресету	Ön ayara göre
+По пресету и сцене	Ön ayara ve sahneye göre
+По пресету и сцене — «{q}» и «{q}» включают всё, иначе как в WorldEnvironment → Лучи.	Ön ayara ve sahneye göre — «{q}» ve «{q}» her şeyi açar, değilse WorldEnvironment → Işınlar'daki gibi.
+По размеру на экране (пиксели)	Ekran boyutuna göre (piksel)
+По размеру на экране — как в UE{0}: крупный далёкий объект остаётся детальным, мелкий упрощается раньше; не зависит от разрешения и угла обзора.	Ekran boyutuna göre — UE{0}'deki gibi: büyük uzak nesne ayrıntılı kalır, küçük olan daha erken sadeleşir; çözünürlük ve görüş açısından bağımsız.
+По расстоянию (метры)	Mesafeye göre (metre)
+По расстоянию — как в Godot и Unity: граница в метрах от камеры до центра объекта, одинаковая для всех.	Mesafeye göre — Godot ve Unity'deki gibi: kameradan nesne merkezine metre cinsinden, herkes için aynı sınır.
+Поверхности шероховатее берут отражение из кубкарты (дешевле). {0} — по умолчанию, {1} — лучами всё	Daha pürüzlü yüzeyler yansımayı küp haritadan alır (daha ucuz). {0} — varsayılan, {1} — her şey ışınla
+Полное	Tam
+Половинное	Yarım
+После этого расстояния — LOD{0}. По умолчанию {1} м. Должно быть больше границы LOD{2}	Bu mesafeden sonra — LOD{0}. Varsayılan {1} m. LOD{2} sınırından büyük olmalı
+При {0}p: ~{1} млн лучей за кадр (тени солнца; каждая лампа добавляет столько же)	{0}p'de: kare başına ~{1} milyon ışın (güneş gölgeleri; her lamba bir o kadar ekler)
+Пример: дальность {0} м и {1} — первый, самый резкий каскад покрывает {2} м от камеры.	Örnek: mesafe {0} m ve {1} — ilk ve en keskin kaskad kameradan {2} m'yi kapsar.
+Прореживание травы, дальность ×	Çim seyreltme, mesafe ×
+Прореживание травы	Çim seyreltme
+дальность ×	mesafe ×
+Радиус описанной сферы объекта на экране (в пикселях высоты кадра {0}p). Меньше этого — LOD{1}. По умолчанию {2}	Nesnenin sınırlayıcı küresinin ekrandaki yarıçapı ({0}p kare yüksekliğinde piksel). Bunun altında — LOD{1}. Varsayılan {2}
+Разрешение эффектов	Efekt çözünürlüğü
+Расстояние от камеры до центра объекта, после которого рисуется LOD{0}. По умолчанию {1} м	Kameradan nesne merkezine, sonrasında LOD{0} çizilen mesafe. Varsayılan {1} m
+Растягивает все границы сразу: больше — полная сетка держится дальше от камеры, меньше — быстрее	Tüm sınırları birden uzatır: daha çok — tam ağ kameradan daha uzakta kalır, daha az — daha hızlı
+Сдвиг уровня	Seviye kaydırma
+Сколько кадров усредняется (непрямой свет, AO, отражения). По умолчанию: непрямой свет — {0}, отражения — от {1} (гладкие) до {2} (шероховатые).	Kaç karenin ortalaması alınır (dolaylı ışık, AO, yansımalar). Varsayılan: dolaylı ışık — {0}, yansımalar — {1} (pürüzsüz) ile {2} (pürüzlü) arası.
+Сколько лучей непрямого света и AO пускается из каждого пикселя за кадр. {0} — по умолчанию (как Lumen: шум убирает накопление по кадрам).	Her pikselin kare başına attığı dolaylı ışık ve AO ışını sayısı. {0} — varsayılan (Lumen gibi: gürültüyü kareler arası biriktirme giderir).
+Сколько раз за пиксель читается карта теней (PCF): {0} — жёсткий пиксельный край, {1} — мягкий и ровный (по умолчанию).	Gölge haritasının piksel başına kaç kez okunduğu (PCF): {0} — sert pikselli kenar, {1} — yumuşak ve düzgün (varsayılan).
+Смещение теней, ×	Gölge sapması, ×
+Смещение теней	Gölge sapması
+Только тени	Yalnızca gölgeler
+Только тени — тени солнца и ламп лучами (точные, без карт теней), остальное экранное.	Yalnızca gölgeler — güneş ve lamba gölgeleri ışınla (kesin, gölge haritası yok), gerisi ekran uzayında.
+Трава и рассыпанные объекты (MultiMesh) редеют вдали. Больше — густо дальше от камеры; {0} — не прореживать совсем (дорого)	Çim ve dağınık nesneler (MultiMesh) uzakta seyrekleşir. Daha çok — kameradan uzakta da yoğun; {0} — hiç seyreltme (pahalı)
+не прореживать	seyreltme yok
+Уровень	Seviye
+Уровни детализации (LOD)	Ayrıntı seviyeleri (LOD)
+Шагов контактных теней	Temas gölgesi adımları
+Шагов луча по экрану	Ekran ışını adımları
+сразу по сцене	doğrudan sahnede
+Экранное затенение (SSAO, без лучей): точек на пиксель. {0} — по умолчанию, {1}–{2} — ровнее в углах	Ekran uzayı örtme (SSAO, ışınsız): piksel başına nokta. {0} — varsayılan, {1}–{2} — köşelerde daha düzgün
+Экранный непрямой свет (WorldEnvironment → Непрямой свет: экранный): направлений на пиксель. {0} — по умолчанию	Ekran dolaylı ışığı (WorldEnvironment → Dolaylı ışık: ekran): piksel başına yön. {0} — varsayılan
+по умолчанию	varsayılan

@@ -90,6 +90,33 @@ bool loadSettings(const std::string& dir, Settings& s) {
       else if (k == "exposure/bias_ev") s.tune.exposureEV = std::min(std::max((float)x.num(), -10.f), 10.f);
       else if (k == "reflections/ssr_steps") s.tune.ssrSteps = std::min(std::max((int)x.num(), 0), 1024);
       else if (k == "raytracing/software") s.tune.rtSoftware = std::min(std::max((int)x.num(), 0), 2);
+      else if (k == "raytracing/mode") s.tune.rtMode = std::min(std::max((int)x.num(), -1), 2);
+      else if (k == "raytracing/gi_rays_per_pixel") s.tune.rtGiRays = std::min(std::max((int)x.num(), 1), 16);
+      else if (k == "raytracing/reflection_rays_per_pixel") s.tune.rtReflRays = std::min(std::max((int)x.num(), 1), 16);
+      else if (k == "raytracing/shadow_rays_per_pixel") s.tune.rtShadowRays = std::min(std::max((int)x.num(), 1), 16);
+      else if (k == "raytracing/history_frames") s.tune.rtHistory = std::min(std::max((float)x.num(), 0.0f), 128.0f);
+      else if (k == "raytracing/screen_steps") s.tune.rtScreenSteps = std::min(std::max((int)x.num(), 0), 64);
+      else if (k == "raytracing/gi_distance") s.tune.rtGiDist = std::min(std::max((float)x.num(), 0.0f), 2000.0f);
+      else if (k == "raytracing/reflection_distance") s.tune.rtReflDist = std::min(std::max((float)x.num(), 1.0f), 20000.0f);
+      else if (k == "raytracing/reflection_max_roughness") s.tune.rtReflRoughMax = std::min(std::max((float)x.num(), 0.0f), 1.0f);
+      else if (k == "raytracing/effects_resolution") s.tune.fxRes = std::min(std::max((int)x.num(), 0), 2);
+      else if (k == "lod/mode") s.tune.lodMode = std::min(std::max((int)x.num(), 0), 2);
+      else if (k == "lod/lod1_pixels") s.tune.lod1Px = std::min(std::max((float)x.num(), 0.5f), 10000.0f);
+      else if (k == "lod/lod2_pixels") s.tune.lod2Px = std::min(std::max((float)x.num(), 0.25f), 10000.0f);
+      else if (k == "lod/lod1_distance") s.tune.lod1Dist = std::min(std::max((float)x.num(), 0.01f), 1000000.0f);
+      else if (k == "lod/lod2_distance") s.tune.lod2Dist = std::min(std::max((float)x.num(), 0.01f), 1000000.0f);
+      else if (k == "lod/fixed_level") s.tune.lodFixed = std::min(std::max((int)x.num(), 0), 2);
+      else if (k == "lod/bias") s.tune.lodBias = std::min(std::max((int)x.num(), -2), 2);
+      else if (k == "lod/thinning_distance_scale") s.tune.thinDistScale = std::min(std::max((float)x.num(), 0.0f), 20.0f);
+      else if (k == "shadows/cascade_split_1") s.tune.cascadeSplit[0] = std::min(std::max((float)x.num(), 0.005f), 0.99f);
+      else if (k == "shadows/cascade_split_2") s.tune.cascadeSplit[1] = std::min(std::max((float)x.num(), 0.005f), 0.99f);
+      else if (k == "shadows/cascade_split_3") s.tune.cascadeSplit[2] = std::min(std::max((float)x.num(), 0.005f), 0.99f);
+      else if (k == "shadows/bias_scale") s.tune.shadowBiasScale = std::min(std::max((float)x.num(), 0.0f), 10.0f);
+      else if (k == "shadows/filter_samples") s.tune.shadowTaps = std::min(std::max((int)x.num(), 1), 16);
+      else if (k == "shadows/contact_steps") s.tune.contactSteps = std::min(std::max((int)x.num(), 1), 64);
+      else if (k == "shadows/contact_length_scale") s.tune.contactLenScale = std::min(std::max((float)x.num(), 0.05f), 20.0f);
+      else if (k == "ambient_occlusion/samples") s.tune.ssaoSamples = std::min(std::max((int)x.num(), 1), 64);
+      else if (k == "indirect/screen_samples") s.tune.ssgiSamples = std::min(std::max((int)x.num(), 1), 64);
       else if (k == "dynamic_resolution") s.dynamicRes = x.truthy(); else if (k == "target_fps") s.targetFps = std::min(std::max((int)x.num(), 20), 360); else if (k == "min_render_scale") s.minScale = std::min(std::max((float)x.num(), .25f), 1.f); }
     else if (sec == "time") { if (k == "time_scale") s.timeScale = std::min(std::max((float)x.num(), 1e-4f), 100.f); else if (k == "max_frame_delta") s.maxFrameDelta = std::min(std::max((float)x.num(), .001f), 1.f); }
     else if (sec == "input") s.actions.push_back({k, strList(v)});
@@ -124,6 +151,33 @@ bool saveSettings(const std::string& dir, const Settings& s) {
        (s.tune.exposureEV != 0 ? "\nexposure/bias_ev = " + Var::Float(s.tune.exposureEV).text() : std::string()) +
        (s.tune.ssrSteps ? "\nreflections/ssr_steps = " + std::to_string(s.tune.ssrSteps) : std::string()) +
        (s.tune.rtSoftware ? "\nraytracing/software = " + std::to_string(s.tune.rtSoftware) : std::string()) +
+       (s.tune.rtMode != -1 ? "\nraytracing/mode = " + std::to_string(s.tune.rtMode) : std::string()) +
+       (s.tune.rtGiRays != 1 ? "\nraytracing/gi_rays_per_pixel = " + std::to_string(s.tune.rtGiRays) : std::string()) +
+       (s.tune.rtReflRays != 1 ? "\nraytracing/reflection_rays_per_pixel = " + std::to_string(s.tune.rtReflRays) : std::string()) +
+       (s.tune.rtShadowRays != 1 ? "\nraytracing/shadow_rays_per_pixel = " + std::to_string(s.tune.rtShadowRays) : std::string()) +
+       (s.tune.rtHistory != 0.0f ? "\nraytracing/history_frames = " + Var::Float(s.tune.rtHistory).text() : std::string()) +
+       (s.tune.rtScreenSteps != 8 ? "\nraytracing/screen_steps = " + std::to_string(s.tune.rtScreenSteps) : std::string()) +
+       (s.tune.rtGiDist != 0.0f ? "\nraytracing/gi_distance = " + Var::Float(s.tune.rtGiDist).text() : std::string()) +
+       (s.tune.rtReflDist != 1000.0f ? "\nraytracing/reflection_distance = " + Var::Float(s.tune.rtReflDist).text() : std::string()) +
+       (s.tune.rtReflRoughMax != 0.75f ? "\nraytracing/reflection_max_roughness = " + Var::Float(s.tune.rtReflRoughMax).text() : std::string()) +
+       (s.tune.fxRes != 0 ? "\nraytracing/effects_resolution = " + std::to_string(s.tune.fxRes) : std::string()) +
+       (s.tune.lodMode != 0 ? "\nlod/mode = " + std::to_string(s.tune.lodMode) : std::string()) +
+       (s.tune.lod1Px != 90.0f ? "\nlod/lod1_pixels = " + Var::Float(s.tune.lod1Px).text() : std::string()) +
+       (s.tune.lod2Px != 28.0f ? "\nlod/lod2_pixels = " + Var::Float(s.tune.lod2Px).text() : std::string()) +
+       (s.tune.lod1Dist != 30.0f ? "\nlod/lod1_distance = " + Var::Float(s.tune.lod1Dist).text() : std::string()) +
+       (s.tune.lod2Dist != 80.0f ? "\nlod/lod2_distance = " + Var::Float(s.tune.lod2Dist).text() : std::string()) +
+       (s.tune.lodFixed != 0 ? "\nlod/fixed_level = " + std::to_string(s.tune.lodFixed) : std::string()) +
+       (s.tune.lodBias != 0 ? "\nlod/bias = " + std::to_string(s.tune.lodBias) : std::string()) +
+       (s.tune.thinDistScale != 1.0f ? "\nlod/thinning_distance_scale = " + Var::Float(s.tune.thinDistScale).text() : std::string()) +
+       (s.tune.cascadeSplit[0] != 0.1f ? "\nshadows/cascade_split_1 = " + Var::Float(s.tune.cascadeSplit[0]).text() : std::string()) +
+       (s.tune.cascadeSplit[1] != 0.2f ? "\nshadows/cascade_split_2 = " + Var::Float(s.tune.cascadeSplit[1]).text() : std::string()) +
+       (s.tune.cascadeSplit[2] != 0.5f ? "\nshadows/cascade_split_3 = " + Var::Float(s.tune.cascadeSplit[2]).text() : std::string()) +
+       (s.tune.shadowBiasScale != 1.0f ? "\nshadows/bias_scale = " + Var::Float(s.tune.shadowBiasScale).text() : std::string()) +
+       (s.tune.shadowTaps != 16 ? "\nshadows/filter_samples = " + std::to_string(s.tune.shadowTaps) : std::string()) +
+       (s.tune.contactSteps != 10 ? "\nshadows/contact_steps = " + std::to_string(s.tune.contactSteps) : std::string()) +
+       (s.tune.contactLenScale != 1.0f ? "\nshadows/contact_length_scale = " + Var::Float(s.tune.contactLenScale).text() : std::string()) +
+       (s.tune.ssaoSamples != 16 ? "\nambient_occlusion/samples = " + std::to_string(s.tune.ssaoSamples) : std::string()) +
+       (s.tune.ssgiSamples != 12 ? "\nindirect/screen_samples = " + std::to_string(s.tune.ssgiSamples) : std::string()) +
        (s.dynamicRes ? "\ndynamic_resolution = true\ntarget_fps = " + std::to_string(s.targetFps) + "\nmin_render_scale = " + Var::Float(s.minScale).text() : std::string()) + "\n\n[input]\n";
   for (auto& a : s.actions) { o += a.first + " = ["; for (size_t i = 0; i < a.second.size(); i++) o += (i ? ", " : "") + Var::Str(a.second[i]).text(); o += "]\n"; }
   if (!s.autoload.empty()) { o += "\n[autoload]\n"; for (auto& a : s.autoload) o += a.first + " = " + Var::Str(a.second).text() + "\n"; }

@@ -3969,3 +3969,98 @@ APK для телефонов и планшетов Android {0} и новее (a
 Кадр без видеокарты	Frame without GPU
 Длинная сторона кадра (в пикселях) на встроенном Vulkan; система растягивает его на весь экран. Меньше — быстрее	Long side of the frame (pixels) on the bundled Vulkan; the system stretches it to the full screen. Smaller is faster
 встроенный Vulkan: вывод через процессор	bundled Vulkan: CPU output
+AO и экранный непрямой свет	AO and screen-space indirect light
+AO, непрямой свет и отражения: в половинном разрешении в {0} раза дешевле, в полном — резче мелкие детали. По пресету — полное только в «{q}»	AO, indirect light and reflections: half resolution is {0}× cheaper, full resolution keeps small details sharper. By preset — full only in «{q}»
+LOD{0}, когда объект меньше, пикс	LOD{0} when the object is smaller than, px
+LOD{0}, когда объект меньше	LOD{0} when the object is smaller than
+когда объект меньше	when the object is smaller than
+LOD{0} дальше, м	LOD{0} beyond, m
+LOD{0} дальше	LOD{0} beyond
+{0} — везде на уровень проще (слабые устройства), −{1} — на уровень детальнее	{0} — one level simpler everywhere (weak devices), −{1} — one level more detailed
+{0} — везде на уровень проще (слабые устройства)	{0} — one level simpler everywhere (weak devices)
+−{0} — на уровень детальнее	−{0} — one level more detailed
+{0}–{1} — заметно меньше шума и мерцания в движении; стоимость растёт почти линейно	{0}–{1} — noticeably less noise and flicker in motion; cost grows almost linearly
+{0}–{1} — чистая полутень сразу, без шума в движении	{0}–{1} — clean penumbra right away, no noise in motion
+Баланс	Balanced
+Быстро	Fast
+Эталон	Reference
+Больше шагов — точнее мелкие детали (по умолчанию {0}). Включаются в WorldEnvironment → Контактные тени	More steps — more accurate small details (default {0}). Enabled in WorldEnvironment → Contact shadows
+Больше — меньше шума, но свет дольше догоняет изменения (шлейф). {0} — без накопления: честный шум текущего кадра	More — less noise, but light catches up with changes more slowly (ghosting). {0} — no accumulation: the raw noise of the current frame
+Всегда один уровень	Always one level
+Всегда один уровень — для проверки, как выглядит каждый LOD	Always one level — to check how each LOD looks
+Всё лучами	Everything ray traced
+Всё лучами — тени, AO, непрямой свет и отражения — на любом пресете качества	Everything ray traced — shadows, AO, indirect light and reflections — on any quality preset
+Выборок AO	AO samples
+Выборок непрямого света (SSGI)	Indirect light samples (SSGI)
+Выборок сглаживания тени	Shadow filter samples
+Выключены	Off
+Где кончается каждый из {0} каскадов карты теней — доля дальности теней (по умолчанию {1} / {2} / {3}).	Where each of the {0} shadow map cascades ends — a fraction of the shadow distance (default {1} / {2} / {3}).
+Границы каскадов, доли дальности	Cascade splits, fraction of distance
+Границы каскадов	Cascade splits
+доли дальности	fraction of distance
+Дальние каскады берут вдвое меньше — TAA добирает остальное	Far cascades take half as many — TAA fills in the rest
+Дальность непрямого света, м	Indirect light distance, m
+Дальность отражений, м	Reflection distance, m
+Дальность отражений	Reflection distance
+Дальше этого отражается небо (кубкарта). По умолчанию {0} м	Beyond this, the sky (cubemap) is reflected. Default {0} m
+Длина контактных теней, ×	Contact shadow length, ×
+Длина контактных теней	Contact shadow length
+Для моделей с уровнями детализации (LOD{0} — полная сетка, LOD{1} — проще, LOD{2} — ещё проще).	For models with detail levels (LOD{0} — full mesh, LOD{1} — simpler, LOD{2} — simpler still).
+Для шероховатых отражений: больше лучей — ровнее размытое отражение. Зеркалам всегда хватает одного	For rough reflections: more rays — smoother blurred reflection. Mirrors always need just one
+К солнцу и к каждой лампе. Мягкая полутень (размер солнца, радиус лампы) с {0} лучом копится по кадрам;	Toward the sun and each lamp. Soft penumbra (sun size, lamp radius) with {0} ray accumulates over frames;
+Как выбирать уровень	How to choose the level
+Как далеко ищет свет луч непрямого освещения. Дальше — правильнее большие помещения и долины, но дороже. {0} — как в WorldEnvironment ({1}–{2} м)	How far an indirect light ray searches for light. Farther — more correct large rooms and valleys, but costlier. {0} — as in WorldEnvironment ({1}–{2} m)
+Контактные тени — короткий луч к солнцу по глубине экрана: тени в щелях, под мелкими предметами, у травы.	Contact shadows — a short ray toward the sun through the screen depth: shadows in gaps, under small objects, in grass.
+Лучей непрямого света на пиксель	Indirect light rays per pixel
+Лучей отражений на пиксель	Reflection rays per pixel
+Лучей тени на пиксель	Shadow rays per pixel
+Лучи (RT): точность	Ray tracing (RT): precision
+Лучи в кадре	Rays in frame
+Меньше первое число — резче тени вблизи; больше последнее — дальние тени точнее	Smaller first number — sharper shadows up close; larger last number — more accurate distant shadows
+Меньше этого — LOD{0}. По умолчанию {1}. Должно быть меньше порога LOD{2}	Below this — LOD{0}. Default {1}. Must be less than the LOD{2} threshold
+Множитель смещения (bias) у всех солнц: меньше — тень прилегает к предмету плотнее (предметы не парят над полом),	Bias multiplier for all suns: less — the shadow hugs the object tighter (objects don't float above the floor),
+но на наклонных поверхностях могут появиться полосы (shadow acne). Больше — наоборот. {0} — как задано у солнца	but stripes (shadow acne) may appear on sloped surfaces. More — the opposite. {0} — as set on the sun
+Накопление, кадров	Accumulation, frames
+Накопление	Accumulation
+кадров	frames
+Обычно длина луча — {0}% расстояния до камеры (от {1} см до {2} м). Больше — длиннее тени от мелких деталей, но больше ложных теней	Normally the ray length is {0}% of the camera distance (from {1} cm to {2} m). More — longer shadows from small details, but more false shadows
+Отражения лучами до шероховатости	Ray-traced reflections up to roughness
+Перед лучом по сцене непрямой свет проверяет щели по буферу глубины (видно траву и частицы, которых нет в сцене лучей). {0} — по умолчанию	Before the scene ray, indirect light checks gaps in the depth buffer (sees grass and particles that are not in the ray scene). {0} — default
+По пресету	By preset
+По пресету и сцене	By preset and scene
+По пресету и сцене — «{q}» и «{q}» включают всё, иначе как в WorldEnvironment → Лучи.	By preset and scene — «{q}» and «{q}» enable everything, otherwise as in WorldEnvironment → Rays.
+По размеру на экране (пиксели)	By screen size (pixels)
+По размеру на экране — как в UE{0}: крупный далёкий объект остаётся детальным, мелкий упрощается раньше; не зависит от разрешения и угла обзора.	By screen size — like UE{0}: a large distant object stays detailed, a small one simplifies sooner; independent of resolution and field of view.
+По расстоянию (метры)	By distance (meters)
+По расстоянию — как в Godot и Unity: граница в метрах от камеры до центра объекта, одинаковая для всех.	By distance — like Godot and Unity: a boundary in meters from the camera to the object's center, the same for all.
+Поверхности шероховатее берут отражение из кубкарты (дешевле). {0} — по умолчанию, {1} — лучами всё	Rougher surfaces take the reflection from the cubemap (cheaper). {0} — default, {1} — everything ray traced
+Полное	Full
+Половинное	Half
+После этого расстояния — LOD{0}. По умолчанию {1} м. Должно быть больше границы LOD{2}	Beyond this distance — LOD{0}. Default {1} m. Must be greater than the LOD{2} boundary
+При {0}p: ~{1} млн лучей за кадр (тени солнца; каждая лампа добавляет столько же)	At {0}p: ~{1} million rays per frame (sun shadows; each lamp adds as many)
+Пример: дальность {0} м и {1} — первый, самый резкий каскад покрывает {2} м от камеры.	Example: distance {0} m and {1} — the first, sharpest cascade covers {2} m from the camera.
+Прореживание травы, дальность ×	Grass thinning, distance ×
+Прореживание травы	Grass thinning
+дальность ×	distance ×
+Радиус описанной сферы объекта на экране (в пикселях высоты кадра {0}p). Меньше этого — LOD{1}. По умолчанию {2}	Radius of the object's bounding sphere on screen (in pixels of a {0}p frame height). Below this — LOD{1}. Default {2}
+Разрешение эффектов	Effects resolution
+Расстояние от камеры до центра объекта, после которого рисуется LOD{0}. По умолчанию {1} м	Distance from the camera to the object's center beyond which LOD{0} is drawn. Default {1} m
+Растягивает все границы сразу: больше — полная сетка держится дальше от камеры, меньше — быстрее	Stretches all boundaries at once: more — the full mesh stays farther from the camera, less — faster
+Сдвиг уровня	Level bias
+Сколько кадров усредняется (непрямой свет, AO, отражения). По умолчанию: непрямой свет — {0}, отражения — от {1} (гладкие) до {2} (шероховатые).	How many frames are averaged (indirect light, AO, reflections). Default: indirect light — {0}, reflections — from {1} (smooth) to {2} (rough).
+Сколько лучей непрямого света и AO пускается из каждого пикселя за кадр. {0} — по умолчанию (как Lumen: шум убирает накопление по кадрам).	How many indirect light and AO rays each pixel casts per frame. {0} — default (like Lumen: accumulation over frames removes noise).
+Сколько раз за пиксель читается карта теней (PCF): {0} — жёсткий пиксельный край, {1} — мягкий и ровный (по умолчанию).	How many times per pixel the shadow map is read (PCF): {0} — hard pixelated edge, {1} — soft and smooth (default).
+Смещение теней, ×	Shadow bias, ×
+Смещение теней	Shadow bias
+Только тени	Shadows only
+Только тени — тени солнца и ламп лучами (точные, без карт теней), остальное экранное.	Shadows only — sun and lamp shadows by rays (exact, no shadow maps), the rest screen-space.
+Трава и рассыпанные объекты (MultiMesh) редеют вдали. Больше — густо дальше от камеры; {0} — не прореживать совсем (дорого)	Grass and scattered objects (MultiMesh) thin out in the distance. More — dense farther from the camera; {0} — no thinning at all (costly)
+не прореживать	no thinning
+Уровень	Level
+Уровни детализации (LOD)	Levels of detail (LOD)
+Шагов контактных теней	Contact shadow steps
+Шагов луча по экрану	Screen ray steps
+сразу по сцене	straight to scene
+Экранное затенение (SSAO, без лучей): точек на пиксель. {0} — по умолчанию, {1}–{2} — ровнее в углах	Screen-space occlusion (SSAO, no rays): points per pixel. {0} — default, {1}–{2} — smoother in corners
+Экранный непрямой свет (WorldEnvironment → Непрямой свет: экранный): направлений на пиксель. {0} — по умолчанию	Screen-space indirect light (WorldEnvironment → Indirect light: screen): directions per pixel. {0} — default
+по умолчанию	default

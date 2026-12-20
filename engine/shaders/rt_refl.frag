@@ -1,4 +1,4 @@
-// Отражения лучами (половинное разрешение): направление — по видимым нормалям GGX (шероховатость), один луч на пиксель за кадр.
+// Отражения лучами (половинное разрешение): направление — по видимым нормалям GGX (шероховатость), по умолчанию один луч на пиксель за кадр (Настройки проекта → Основы).
 // Попадание — свет поверхности (свечение, солнце с лучом тени, лампы, непрямой свет этого кадра, если точка на экране), промах — небо.
 // Накопление: гладкие — почти без истории (отражение не тянется шлейфом), шероховатые — дольше (меньше шума).
 // Выход: rgb — отражённый свет (с энергией отражений), a — глубина (проверка истории и масштабирование до полного разрешения).
@@ -24,28 +24,33 @@ vec3 sampleVNDF(vec3 Ve, float a, vec2 u) {
 void main() {
   float dz = texture(gDepth, vUV).r; if (dz <= 0.0) { oCol = vec4(0, 0, 0, 1e6); return; }
   vec4 nn = texture(gNrm, vUV); float rough = nn.z, vd = linDepth(dz);
-  if (rough > 0.75) { oCol = vec4(0, 0, 0, vd); return; }   // шероховатым хватает кубкарты (и непрямого света)
+  if (rough > uQ1.y) { oCol = vec4(0, 0, 0, vd); return; }   // шероховатым хватает кубкарты (и непрямого света)
   vec3 P = worldFromDepth(vUV, dz); vec3 N = decodeN(nn.xy); vec3 V = uJitter.w > 0.5 ? -viewRay(vUV) : normalize(uCamPos.xyz - P);
   vec3 T = normalize(abs(N.y) < 0.99 ? cross(N, vec3(0, 1, 0)) : cross(N, vec3(1, 0, 0))), B = cross(N, T);
-  vec3 H = N;
-  if (rough > 0.04) { vec3 Ht = sampleVNDF(vec3(dot(V, T), dot(V, B), max(dot(V, N), 1e-3)), max(rough * rough, 0.002), rtRand(gl_FragCoord.xy, 11.0)); H = T * Ht.x + B * Ht.y + N * Ht.z; }
-  vec3 R = reflect(-V, H); if (dot(R, N) <= 0.0) R = reflect(-V, N);
-  RtHit h = rtTrace(P + N * (0.02 + vd * 0.002), R, pc.maxDist);
-  float mips = uAtmo.w; vec3 L;
-  if (!h.hit) L = textureLod(tEnv, R, sqrt(rough) * mips * 0.5).rgb;
-  else {
-    vec3 amb = skyL(h.N, mips); float ambK = 0.5;
-    vec4 hc = uViewProj * vec4(h.P, 1.0);   // точка попадания на экране этого кадра — её непрямой свет (уже посчитан)
-    if (hc.w > 0.0) { vec2 huv = hc.xy / hc.w * 0.5 + 0.5; float hd = uJitter.w > 0.5 ? viewDepth(h.P) : hc.w;
-      if (onScreen(huv) && abs(textureLod(tAOD, huv, 0.0).g - hd) < 0.04 * hd + 0.1) { amb = textureLod(tGI, huv, 0.0).rgb; ambK = 1.0; } }
-    L = rtShadeHit(h, amb, ambK);
+  int n = max(int(uQ0.y + 0.5), 1); float mips = uAtmo.w; vec3 L = vec3(0);
+  if (rough <= 0.04) n = 1;   // зеркало: все лучи одинаковые
+  for (int i = 0; i < n; i++) {
+    vec3 H = N;
+    if (rough > 0.04) { vec3 Ht = sampleVNDF(vec3(dot(V, T), dot(V, B), max(dot(V, N), 1e-3)), max(rough * rough, 0.002), rtRand(gl_FragCoord.xy, 11.0 + float(i) * 17.0)); H = T * Ht.x + B * Ht.y + N * Ht.z; }
+    vec3 R = reflect(-V, H); if (dot(R, N) <= 0.0) R = reflect(-V, N);
+    RtHit h = rtTrace(P + N * (0.02 + vd * 0.002), R, pc.maxDist);
+    vec3 Li;
+    if (!h.hit) Li = textureLod(tEnv, R, sqrt(rough) * mips * 0.5).rgb;
+    else {
+      vec3 amb = skyL(h.N, mips); float ambK = 0.5;
+      vec4 hc = uViewProj * vec4(h.P, 1.0);   // точка попадания на экране этого кадра — её непрямой свет (уже посчитан)
+      if (hc.w > 0.0) { vec2 huv = hc.xy / hc.w * 0.5 + 0.5; float hd = uJitter.w > 0.5 ? viewDepth(h.P) : hc.w;
+        if (onScreen(huv) && abs(textureLod(tAOD, huv, 0.0).g - hd) < 0.04 * hd + 0.1) { amb = textureLod(tGI, huv, 0.0).rgb; ambK = 1.0; } }
+      Li = rtShadeHit(h, amb, ambK);
+    }
+    L += min(Li * uMisc.y, vec3(64.0));
   }
-  L = min(L * uMisc.y, vec3(64.0));
+  L /= float(n);
   if (pc.reset == 0) {
     vec2 puv = vUV - texture(gVel, vUV).xy;
     if (onScreen(puv)) {
       vec4 ph = textureLod(tPrev, puv, 0.0); vec4 pcp = uPrevViewProj * vec4(P, 1.0); float pvd = uJitter.w > 0.5 ? vd : pcp.w;
-      if (abs(ph.a - pvd) < 0.05 * pvd + 0.05) L = mix(ph.rgb, L, mix(0.6, 0.12, saturate(rough / 0.4)));
+      if (abs(ph.a - pvd) < 0.05 * pvd + 0.05) L = mix(ph.rgb, L, uQ0.w > 0.0 ? max(uQ0.w, 0.6 * step(rough, 0.04)) : mix(0.6, 0.12, saturate(rough / 0.4)));
     }
   }
   oCol = vec4(L, vd);

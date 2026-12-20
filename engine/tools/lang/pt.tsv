@@ -1108,3 +1108,98 @@ APK для телефонов и планшетов Android {0} и новее (a
 Кадр без видеокарты	Quadro sem GPU
 Длинная сторона кадра (в пикселях) на встроенном Vulkan; система растягивает его на весь экран. Меньше — быстрее	Lado maior do quadro (pixels) no Vulkan embutido; o sistema o estica para a tela inteira. Menor é mais rápido
 встроенный Vulkan: вывод через процессор	Vulkan embutido: saída pela CPU
+AO и экранный непрямой свет	AO e luz indireta em tela
+AO, непрямой свет и отражения: в половинном разрешении в {0} раза дешевле, в полном — резче мелкие детали. По пресету — полное только в «{q}»	AO, luz indireta e reflexos: em meia resolução {0}× mais barato; em resolução total, detalhes finos mais nítidos. Pelo preset — total só em «{q}»
+LOD{0}, когда объект меньше, пикс	LOD{0} quando o objeto é menor que, px
+LOD{0}, когда объект меньше	LOD{0} quando o objeto é menor que
+когда объект меньше	quando o objeto é menor que
+LOD{0} дальше, м	LOD{0} além de, m
+LOD{0} дальше	LOD{0} além de
+{0} — везде на уровень проще (слабые устройства), −{1} — на уровень детальнее	{0} — um nível mais simples em tudo (aparelhos fracos), −{1} — um nível mais detalhado
+{0} — везде на уровень проще (слабые устройства)	{0} — um nível mais simples em tudo (aparelhos fracos)
+−{0} — на уровень детальнее	−{0} — um nível mais detalhado
+{0}–{1} — заметно меньше шума и мерцания в движении; стоимость растёт почти линейно	{0}–{1} — bem menos ruído e cintilação em movimento; o custo cresce quase linearmente
+{0}–{1} — чистая полутень сразу, без шума в движении	{0}–{1} — penumbra limpa de imediato, sem ruído em movimento
+Баланс	Equilibrado
+Быстро	Rápido
+Эталон	Referência
+Больше шагов — точнее мелкие детали (по умолчанию {0}). Включаются в WorldEnvironment → Контактные тени	Mais passos — detalhes finos mais precisos (padrão {0}). Ativadas em WorldEnvironment → Sombras de contato
+Больше — меньше шума, но свет дольше догоняет изменения (шлейф). {0} — без накопления: честный шум текущего кадра	Mais — menos ruído, mas a luz demora mais para acompanhar mudanças (rastro). {0} — sem acumulação: o ruído real do quadro atual
+Всегда один уровень	Sempre um nível
+Всегда один уровень — для проверки, как выглядит каждый LOD	Sempre um nível — para conferir como cada LOD fica
+Всё лучами	Tudo com raios
+Всё лучами — тени, AO, непрямой свет и отражения — на любом пресете качества	Tudo com raios — sombras, AO, luz indireta e reflexos — em qualquer preset de qualidade
+Выборок AO	Amostras de AO
+Выборок непрямого света (SSGI)	Amostras de luz indireta (SSGI)
+Выборок сглаживания тени	Amostras de filtragem de sombra
+Выключены	Desligados
+Где кончается каждый из {0} каскадов карты теней — доля дальности теней (по умолчанию {1} / {2} / {3}).	Onde termina cada uma das {0} cascatas de sombra — fração da distância de sombra (padrão {1} / {2} / {3}).
+Границы каскадов, доли дальности	Limites das cascatas, fração da distância
+Границы каскадов	Limites das cascatas
+доли дальности	fração da distância
+Дальние каскады берут вдвое меньше — TAA добирает остальное	Cascatas distantes usam metade — o TAA completa o resto
+Дальность непрямого света, м	Distância da luz indireta, m
+Дальность отражений, м	Distância dos reflexos, m
+Дальность отражений	Distância dos reflexos
+Дальше этого отражается небо (кубкарта). По умолчанию {0} м	Além disso reflete-se o céu (cubemap). Padrão {0} m
+Длина контактных теней, ×	Comprimento das sombras de contato, ×
+Длина контактных теней	Comprimento das sombras de contato
+Для моделей с уровнями детализации (LOD{0} — полная сетка, LOD{1} — проще, LOD{2} — ещё проще).	Para modelos com níveis de detalhe (LOD{0} — malha completa, LOD{1} — mais simples, LOD{2} — mais simples ainda).
+Для шероховатых отражений: больше лучей — ровнее размытое отражение. Зеркалам всегда хватает одного	Para reflexos ásperos: mais raios — reflexo desfocado mais suave. Espelhos sempre precisam de um só
+К солнцу и к каждой лампе. Мягкая полутень (размер солнца, радиус лампы) с {0} лучом копится по кадрам;	Para o sol e cada lâmpada. A penumbra suave (tamanho do sol, raio da lâmpada) com {0} raio se acumula entre quadros;
+Как выбирать уровень	Como escolher o nível
+Как далеко ищет свет луч непрямого освещения. Дальше — правильнее большие помещения и долины, но дороже. {0} — как в WorldEnvironment ({1}–{2} м)	Até onde um raio de luz indireta busca luz. Mais longe — salas grandes e vales mais corretos, porém mais caro. {0} — como no WorldEnvironment ({1}–{2} m)
+Контактные тени — короткий луч к солнцу по глубине экрана: тени в щелях, под мелкими предметами, у травы.	Sombras de contato — um raio curto até o sol pela profundidade da tela: sombras em frestas, sob objetos pequenos, na grama.
+Лучей непрямого света на пиксель	Raios de luz indireta por pixel
+Лучей отражений на пиксель	Raios de reflexo por pixel
+Лучей тени на пиксель	Raios de sombra por pixel
+Лучи (RT): точность	Ray tracing (RT): precisão
+Лучи в кадре	Raios no quadro
+Меньше первое число — резче тени вблизи; больше последнее — дальние тени точнее	Primeiro número menor — sombras próximas mais nítidas; último maior — sombras distantes mais precisas
+Меньше этого — LOD{0}. По умолчанию {1}. Должно быть меньше порога LOD{2}	Abaixo disso — LOD{0}. Padrão {1}. Deve ser menor que o limite do LOD{2}
+Множитель смещения (bias) у всех солнц: меньше — тень прилегает к предмету плотнее (предметы не парят над полом),	Multiplicador de viés (bias) de todos os sóis: menos — a sombra cola mais no objeto (objetos não flutuam sobre o chão),
+но на наклонных поверхностях могут появиться полосы (shadow acne). Больше — наоборот. {0} — как задано у солнца	mas podem surgir listras (shadow acne) em superfícies inclinadas. Mais — o contrário. {0} — como definido no sol
+Накопление, кадров	Acumulação, quadros
+Накопление	Acumulação
+кадров	quadros
+Обычно длина луча — {0}% расстояния до камеры (от {1} см до {2} м). Больше — длиннее тени от мелких деталей, но больше ложных теней	Normalmente o raio mede {0}% da distância à câmera (de {1} cm a {2} m). Mais — sombras mais longas de detalhes pequenos, porém mais sombras falsas
+Отражения лучами до шероховатости	Reflexos com raios até a rugosidade
+Перед лучом по сцене непрямой свет проверяет щели по буферу глубины (видно траву и частицы, которых нет в сцене лучей). {0} — по умолчанию	Antes do raio pela cena, a luz indireta verifica frestas no buffer de profundidade (vê grama e partículas que não estão na cena de raios). {0} — padrão
+По пресету	Pelo preset
+По пресету и сцене	Pelo preset e cena
+По пресету и сцене — «{q}» и «{q}» включают всё, иначе как в WorldEnvironment → Лучи.	Pelo preset e cena — «{q}» e «{q}» ativam tudo; senão, como em WorldEnvironment → Raios.
+По размеру на экране (пиксели)	Pelo tamanho na tela (pixels)
+По размеру на экране — как в UE{0}: крупный далёкий объект остаётся детальным, мелкий упрощается раньше; не зависит от разрешения и угла обзора.	Pelo tamanho na tela — como no UE{0}: objeto grande distante continua detalhado, pequeno simplifica antes; não depende da resolução nem do campo de visão.
+По расстоянию (метры)	Pela distância (metros)
+По расстоянию — как в Godot и Unity: граница в метрах от камеры до центра объекта, одинаковая для всех.	Pela distância — como Godot e Unity: um limite em metros da câmera ao centro do objeto, igual para todos.
+Поверхности шероховатее берут отражение из кубкарты (дешевле). {0} — по умолчанию, {1} — лучами всё	Superfícies mais ásperas usam o reflexo do cubemap (mais barato). {0} — padrão, {1} — tudo com raios
+Полное	Total
+Половинное	Meia
+После этого расстояния — LOD{0}. По умолчанию {1} м. Должно быть больше границы LOD{2}	Além desta distância — LOD{0}. Padrão {1} m. Deve ser maior que o limite do LOD{2}
+При {0}p: ~{1} млн лучей за кадр (тени солнца; каждая лампа добавляет столько же)	Em {0}p: ~{1} milhões de raios por quadro (sombras do sol; cada lâmpada soma o mesmo)
+Пример: дальность {0} м и {1} — первый, самый резкий каскад покрывает {2} м от камеры.	Exemplo: distância {0} m e {1} — a primeira cascata, a mais nítida, cobre {2} m a partir da câmera.
+Прореживание травы, дальность ×	Rarefação da grama, distância ×
+Прореживание травы	Rarefação da grama
+дальность ×	distância ×
+Радиус описанной сферы объекта на экране (в пикселях высоты кадра {0}p). Меньше этого — LOD{1}. По умолчанию {2}	Raio da esfera envolvente do objeto na tela (em pixels de uma altura de {0}p). Abaixo disso — LOD{1}. Padrão {2}
+Разрешение эффектов	Resolução dos efeitos
+Расстояние от камеры до центра объекта, после которого рисуется LOD{0}. По умолчанию {1} м	Distância da câmera ao centro do objeto a partir da qual o LOD{0} é desenhado. Padrão {1} m
+Растягивает все границы сразу: больше — полная сетка держится дальше от камеры, меньше — быстрее	Estica todos os limites de uma vez: mais — a malha completa fica mais longe da câmera, menos — mais rápido
+Сдвиг уровня	Viés de nível
+Сколько кадров усредняется (непрямой свет, AO, отражения). По умолчанию: непрямой свет — {0}, отражения — от {1} (гладкие) до {2} (шероховатые).	Quantos quadros são combinados (luz indireta, AO, reflexos). Padrão: luz indireta — {0}, reflexos — de {1} (lisos) a {2} (ásperos).
+Сколько лучей непрямого света и AO пускается из каждого пикселя за кадр. {0} — по умолчанию (как Lumen: шум убирает накопление по кадрам).	Quantos raios de luz indireta e AO cada pixel lança por quadro. {0} — padrão (como o Lumen: a acumulação entre quadros remove o ruído).
+Сколько раз за пиксель читается карта теней (PCF): {0} — жёсткий пиксельный край, {1} — мягкий и ровный (по умолчанию).	Quantas vezes por pixel o mapa de sombras é lido (PCF): {0} — borda dura pixelada, {1} — suave e uniforme (padrão).
+Смещение теней, ×	Viés das sombras, ×
+Смещение теней	Viés das sombras
+Только тени	Só sombras
+Только тени — тени солнца и ламп лучами (точные, без карт теней), остальное экранное.	Só sombras — sombras do sol e lâmpadas com raios (exatas, sem mapas de sombra), o resto em tela.
+Трава и рассыпанные объекты (MultiMesh) редеют вдали. Больше — густо дальше от камеры; {0} — не прореживать совсем (дорого)	Grama e objetos espalhados (MultiMesh) rareiam à distância. Mais — denso mais longe da câmera; {0} — sem rarefação (caro)
+не прореживать	sem rarefação
+Уровень	Nível
+Уровни детализации (LOD)	Níveis de detalhe (LOD)
+Шагов контактных теней	Passos das sombras de contato
+Шагов луча по экрану	Passos do raio na tela
+сразу по сцене	direto na cena
+Экранное затенение (SSAO, без лучей): точек на пиксель. {0} — по умолчанию, {1}–{2} — ровнее в углах	Oclusão em tela (SSAO, sem raios): pontos por pixel. {0} — padrão, {1}–{2} — mais suave nos cantos
+Экранный непрямой свет (WorldEnvironment → Непрямой свет: экранный): направлений на пиксель. {0} — по умолчанию	Luz indireta em tela (WorldEnvironment → Luz indireta: tela): direções por pixel. {0} — padrão
+по умолчанию	padrão

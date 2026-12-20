@@ -1,4 +1,4 @@
-// Непрямой свет и AO лучами (половинное разрешение), как Lumen в UE5: один косинусный луч на пиксель за кадр.
+// Непрямой свет и AO лучами (половинное разрешение), как Lumen в UE5: косинусные лучи, по умолчанию один на пиксель за кадр (Настройки проекта → Основы).
 // Попадание — свет поверхности: свечение, солнце с лучом тени, лампы и рассеянный свет в этой точке. Если точка была на экране
 // в прошлом кадре, её рассеянный свет берётся из истории непрямого света (так копятся многократные отскоки), иначе — небо вполсилы.
 // Промах — небо. AO — по длине луча до попадания. Накопление по кадрам: репроекция по скорости, проверка по глубине (своя — в AO.g).
@@ -17,8 +17,8 @@ bool onScreen(vec2 uv) { return all(greaterThanEqual(uv, vec2(0))) && all(lessTh
 // рассеянный свет окружения по направлению: небо (кубкарта), цвет или ничего — как в освещении
 vec3 skyL(vec3 d, float lod) { int m = int(uAmb.w + 0.5); return (m == 1 ? uAmb.rgb : m == 2 ? vec3(0) : textureLod(tEnv, d, lod).rgb) * uMisc.x; }
 // луч по экрану: шаги гуще у начала; попадание — луч ушёл за поверхность в буфере глубины, но не глубже «толщины»
-bool screenTrace(vec3 o, vec3 d, float maxT, float vd, out float tHit, out vec2 uvHit) {
-  const int S = 8; float j = ign(gl_FragCoord.xy + float(int(uJitter.z) % 8) * 7.31); bool ortho = uJitter.w > 0.5;
+bool screenTrace(vec3 o, vec3 d, float maxT, float vd, float salt, out float tHit, out vec2 uvHit) {
+  int S = int(uQ1.x + 0.5); float j = fract(ign(gl_FragCoord.xy + float(int(uJitter.z) % 8) * 7.31) + salt * 0.61803399); bool ortho = uJitter.w > 0.5;
   for (int i = 0; i < S; i++) {
     float u = (float(i) + j) / float(S); float t = maxT * u * u + 0.02;
     vec3 q = o + d * t; vec4 c = uViewProj * vec4(q, 1.0); if (c.w <= 1e-4) return false;
@@ -32,33 +32,38 @@ bool screenTrace(vec3 o, vec3 d, float maxT, float vd, out float tHit, out vec2 
 void main() {
   float dz = texture(gDepth, vUV).r; if (dz <= 0.0) { oAO = vec4(1, 1e6, 0, 0); oGI = vec4(0, 0, 0, 1); return; }
   vec3 P = worldFromDepth(vUV, dz); vec3 N = decodeN(texture(gNrm, vUV).xy); float vd = linDepth(dz);
-  vec3 d = rtCosine(N, rtRand(gl_FragCoord.xy, 3.0));
-  vec3 o = P + N * (0.02 + vd * 0.002); float tS; vec2 uvS;
-  bool sHit = screenTrace(o, d, clamp(0.3 + vd * 0.03, 0.3, 2.0), vd, tS, uvS);
-  RtHit h; if (sHit) { h.hit = false; h.t = tS; } else h = rtTrace(o, d, pc.maxDist);
-  float mips = uAtmo.w; vec3 L; float sky = 0.0, ao = 1.0;
-  if (sHit) {   // попадание по экрану: свет той точки в прошлом кадре (репроекция по её скорости)
-    vec2 pu = uvS - textureLod(gVel, uvS, 0.0).xy;
-    L = pc.reset == 0 && onScreen(pu) ? textureLod(tPrevCol, pu, 0.0).rgb : skyL(-d, mips) * 0.25;
-    ao = pow(saturate(tS / max(pc.aoR, 0.05)), 0.6);
-  } else if (!h.hit) { L = skyL(d, mips * 0.6); sky = 1.0; }
-  else {
-    vec3 amb = skyL(h.N, mips); float ambK = 0.5;
-    if (pc.reset == 0) {   // точка попадания в прошлом кадре на экране — её непрямой свет (многократные отскоки)
-      vec4 hc = uPrevViewProj * vec4(h.P, 1.0);
-      if (hc.w > 0.0) { vec2 huv = hc.xy / hc.w * 0.5 + 0.5; float hd = uJitter.w > 0.5 ? viewDepth(h.P) : hc.w;
-        if (onScreen(huv) && abs(textureLod(tPrevAO, huv, 0.0).g - hd) < 0.04 * hd + 0.1) { amb = textureLod(tPrevGI, huv, 0.0).rgb; ambK = 1.0; } }
+  int n = max(int(uQ0.x + 0.5), 1); vec3 L = vec3(0); float sky = 0.0, ao = 0.0, mips = uAtmo.w;
+  vec3 o = P + N * (0.02 + vd * 0.002);
+  for (int i = 0; i < n; i++) {   // лучей на пиксель — из точных настроек; каждый со своим случайным направлением
+    vec3 d = rtCosine(N, rtRand(gl_FragCoord.xy, 3.0 + float(i) * 17.0)); float tS; vec2 uvS;
+    bool sHit = screenTrace(o, d, clamp(0.3 + vd * 0.03, 0.3, 2.0), vd, float(i), tS, uvS);
+    RtHit h; if (sHit) { h.hit = false; h.t = tS; } else h = rtTrace(o, d, pc.maxDist);
+    vec3 Li; float aoi = 1.0;
+    if (sHit) {   // попадание по экрану: свет той точки в прошлом кадре (репроекция по её скорости)
+      vec2 pu = uvS - textureLod(gVel, uvS, 0.0).xy;
+      Li = pc.reset == 0 && onScreen(pu) ? textureLod(tPrevCol, pu, 0.0).rgb : skyL(-d, mips) * 0.25;
+      aoi = pow(saturate(tS / max(pc.aoR, 0.05)), 0.6);
+    } else if (!h.hit) { Li = skyL(d, mips * 0.6); sky += 1.0; }
+    else {
+      vec3 amb = skyL(h.N, mips); float ambK = 0.5;
+      if (pc.reset == 0) {   // точка попадания в прошлом кадре на экране — её непрямой свет (многократные отскоки)
+        vec4 hc = uPrevViewProj * vec4(h.P, 1.0);
+        if (hc.w > 0.0) { vec2 huv = hc.xy / hc.w * 0.5 + 0.5; float hd = uJitter.w > 0.5 ? viewDepth(h.P) : hc.w;
+          if (onScreen(huv) && abs(textureLod(tPrevAO, huv, 0.0).g - hd) < 0.04 * hd + 0.1) { amb = textureLod(tPrevGI, huv, 0.0).rgb; ambK = 1.0; } }
+      }
+      Li = rtShadeHit(h, amb, ambK);
+      aoi = pow(saturate(h.t / max(pc.aoR, 0.05)), 0.6);
     }
-    L = rtShadeHit(h, amb, ambK);
-    ao = pow(saturate(h.t / max(pc.aoR, 0.05)), 0.6);
+    L += min(Li, vec3(32.0)); ao += aoi;
   }
+  L /= float(n); sky /= float(n); ao /= float(n);
   L = min(L, vec3(32.0));   // редкие очень яркие попадания не растекаются пятнами по истории
   if (pc.reset == 0) {
     vec2 puv = vUV - texture(gVel, vUV).xy;
     if (onScreen(puv)) {
       vec4 pa = textureLod(tPrevAO, puv, 0.0), pg = textureLod(tPrevGI, puv, 0.0);
       vec4 pcp = uPrevViewProj * vec4(P, 1.0); float pvd = uJitter.w > 0.5 ? vd : pcp.w;
-      if (abs(pa.g - pvd) < 0.05 * pvd + 0.05) { const float k = 0.1; L = mix(pg.rgb, L, k); sky = mix(pg.a, sky, k); ao = mix(pa.r, ao, k); }
+      if (abs(pa.g - pvd) < 0.05 * pvd + 0.05) { float k = uQ0.w > 0.0 ? uQ0.w : 0.1; L = mix(pg.rgb, L, k); sky = mix(pg.a, sky, k); ao = mix(pa.r, ao, k); }
     }
   }
   oAO = vec4(ao, vd, 0, 0); oGI = vec4(L, sky);

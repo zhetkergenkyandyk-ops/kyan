@@ -27,6 +27,7 @@ struct FrameUBO {
   vec4 rt;                                     // аппаратные лучи: тени, отражения, непрямой свет и AO, дальность лучей GI
   vec4 ltc;                                    // bindless: таблицы LTC (площадной свет), первый слой глубины атласа ламп, мягкие тени ламп по размеру
   vec4 tune;                                   // x — сдвиг мипов текстур (апскейл)
+  vec4 q0, q1, q2;                             // точные настройки: лучей GI/отражений/теней на пиксель и накопление; шаги лучей по экрану, порог отражений, контактные тени; выборки AO, GI и тени
 };
 static_assert(sizeof(FrameUBO) <= gpu::UBO_SLOT, "UBO");
 // экземпляр: матрицы + материал (раньше материал шёл в push-константах, и каждый объект был отдельным вызовом)
@@ -293,6 +294,20 @@ void setTuning(const Tuning& t) {
   s_tune.shadowDistScale = clampT(t.shadowDistScale, .05f, 20); s_tune.geomErrorPx = t.geomErrorPx > 0 ? clampT(t.geomErrorPx, .1f, 16) : 0;
   s_tune.exposureEV = clampT(t.exposureEV, -10, 10); s_tune.ssrSteps = t.ssrSteps > 0 ? std::min(t.ssrSteps, 1024) : 0; s_tune.lodDistScale = clampT(t.lodDistScale, .05f, 20);
   s_tune.rtSoftware = std::min(std::max(t.rtSoftware, 0), 2); if (getenv("QUANTA_SWRT")) s_tune.rtSoftware = 1;   // проверка: всегда программные
+  auto ci = [](int x, int lo, int hi) { return std::min(std::max(x, lo), hi); };
+  Tuning& u = s_tune;
+  u.rtMode = ci(t.rtMode, -1, 2); u.rtGiRays = ci(t.rtGiRays, 1, 16); u.rtReflRays = ci(t.rtReflRays, 1, 16); u.rtShadowRays = ci(t.rtShadowRays, 1, 16);
+  u.rtHistory = t.rtHistory > 0 ? clampT(t.rtHistory, 1, 128) : 0; u.rtScreenSteps = ci(t.rtScreenSteps, 0, 64);
+  u.rtGiDist = t.rtGiDist > 0 ? clampT(t.rtGiDist, 1, 2000) : 0; u.rtReflDist = clampT(t.rtReflDist, 1, 20000); u.rtReflRoughMax = clampT(t.rtReflRoughMax, 0, 1);
+  u.fxRes = ci(t.fxRes, 0, 2);
+  u.lodMode = ci(t.lodMode, 0, 2); u.lod1Px = clampT(t.lod1Px, .5f, 10000); u.lod2Px = clampT(t.lod2Px, .25f, u.lod1Px);
+  u.lod1Dist = clampT(t.lod1Dist, .01f, 1e6f); u.lod2Dist = clampT(t.lod2Dist, u.lod1Dist, 1e6f); u.lodFixed = ci(t.lodFixed, 0, 2); u.lodBias = ci(t.lodBias, -2, 2);
+  u.thinDistScale = clampT(t.thinDistScale, 0, 20);
+  u.cascadeSplit[0] = clampT(t.cascadeSplit[0], .005f, .97f); u.cascadeSplit[1] = clampT(t.cascadeSplit[1], u.cascadeSplit[0] + .005f, .98f);
+  u.cascadeSplit[2] = clampT(t.cascadeSplit[2], u.cascadeSplit[1] + .005f, .99f);
+  u.shadowBiasScale = clampT(t.shadowBiasScale, 0, 10); u.shadowTaps = ci(t.shadowTaps, 1, 16);
+  u.contactSteps = ci(t.contactSteps, 1, 64); u.contactLenScale = clampT(t.contactLenScale, .05f, 20);
+  u.ssaoSamples = ci(t.ssaoSamples, 1, 64); u.ssgiSamples = ci(t.ssgiSamples, 1, 64);
 }
 const Tuning& tuning() { return s_tune; }
 void setQuality(View* v, int q) { if (v) v->quality = std::min(std::max(q, 0), 5); }   // 4 — ультра с лучами (без лучей — как ультра), 5 — «кино»
@@ -334,7 +349,7 @@ static vec3 lin(vec3 c) { auto f = [](float x) { return x <= .04045f ? x / 12.92
 // каскады теней: вписать срез пирамиды камеры в сферу, привязка к текселям (без мерцания)
 static void cascades(const Camera& cam, float aspect, const Sun& sun, mat4 out[4], float splits[4]) {
   float far = std::max(sun.maxDist, 1.f), n0 = cam.znear;
-  float sp[5] = {n0, far * .1f, far * .2f, far * .5f, far};
+  const float* cs = s_tune.cascadeSplit; float sp[5] = {n0, std::max(far * cs[0], n0 * 1.01f), far * cs[1], far * cs[2], far};   // границы — из точных настроек (0,1 / 0,2 / 0,5)
   vec3 L = sun.dir; vec3 up = std::fabs(L.y) > .98f ? vec3(1, 0, 0) : vec3(0, 1, 0);
   mat4 iv = inverse(cam.view); float th = std::tan(cam.fov * PI / 360.f);
   for (int c = 0; c < 4; c++) {
@@ -666,9 +681,12 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   // ---- пресет качества: отключает дорогие эффекты сцены (низкое, среднее) или поднимает точность (ультра) ----
   Env env = envIn; Sun sunQ = sunIn; int q = v->quality; s_renderCalls++;
   // аппаратные лучи: «ультра (RT)» — всё лучами, иначе — как задано в окружении; на низком и среднем — без лучей
-  int rtMode = q >= 4 ? 2 : std::min(std::max(env.rt, 0), 2); if (q <= 1 || !rtAvailable()) rtMode = 0;
+  int rtMode = q >= 4 ? 2 : std::min(std::max(env.rt, 0), 2); if (q <= 1) rtMode = 0;
+  if (s_tune.rtMode >= 0) rtMode = s_tune.rtMode;   // точная настройка: лучи заданы явно, поверх пресета и сцены
+  if (!rtAvailable()) rtMode = 0;
   // «кино» — «ультра (RT)», но AO, непрямой свет и отражения в полном разрешении и кластерная геометрия точнее (запас видеокарты — на картинку)
-  const bool cine = q >= 5; if (cine != v->fullFx) { v->fullFx = cine; allocInternal(v); }
+  const bool cine = q >= 5; const bool fullFx = s_tune.fxRes ? s_tune.fxRes == 2 : cine;
+  if (fullFx != v->fullFx) { v->fullFx = fullFx; allocInternal(v); }
   q = std::min(q, 3);   // дальше «ультра (RT)» и «кино» — как ультра
   if (q <= 1) { if (env.giMethod == 0) env.ssil = false; sunQ.pcss = false; env.ssrSteps = std::min(env.ssrSteps, 32); env.dof = false; }
   if (q == 0) { env.ssil = false; env.ssao = false; env.ssr = false; env.volumetric = false; env.clouds = false; env.motionBlur = 0; env.contactShadows = false; }
@@ -676,7 +694,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   // точные настройки проекта — поверх пресета
   if (s_tune.ssrSteps > 0) env.ssrSteps = s_tune.ssrSteps;
   if (s_tune.exposureEV != 0) env.exposure *= std::exp2(s_tune.exposureEV);
-  sunQ.maxDist *= s_tune.shadowDistScale;
+  sunQ.maxDist *= s_tune.shadowDistScale; sunQ.bias *= s_tune.shadowBiasScale;
+  if (s_tune.rtGiDist > 0) env.rtDist = s_tune.rtGiDist;
   for (size_t i = 0; i < s_grave.size();) if (s_renderCalls > s_grave[i].second + 8) { gpu::destroy(s_grave[i].first); s_grave.erase(s_grave.begin() + i); } else i++;
   if (s_tune.shadowRes > 0) setShadowRes(s_tune.shadowRes); else if (q == 3) setShadowRes(4096); else if (s_renderCalls > s_lastUltra + 240) setShadowRes(2048);
   if (s_casRes != shadowRes) { for (auto& sg : s_casSig) sg = 0; s_casRes = shadowRes; }
@@ -771,7 +790,11 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   const int VXR = 64, VXNL = 4, VXMIPS = 6, VXSH = q >= 3 ? 2048 : 1024;
   bool vxOn = env.ssil && env.giMethod == 1 && env.ssilIntensity > 0 && pVoxel && pVxInject && !rtFx;
   if (rtFx) { F.ssao.w = 1.f; F.ssr.x = 0.f; }   // AO — из лучей непрямого света (всегда), отражения — лучами вместо SSR
-  F.rt = {rtSh ? 1.f : 0.f, rtFx ? 1.f : 0.f, rtFx ? 1.f : 0.f, clampf(env.rtDist, 10.f, 500.f)};
+  F.rt = {rtSh ? 1.f : 0.f, rtFx ? 1.f : 0.f, rtFx ? 1.f : 0.f, s_tune.rtGiDist > 0 ? s_tune.rtGiDist : clampf(env.rtDist, 10.f, 500.f)};
+  { const Tuning& u = s_tune;   // точные настройки — в шейдеры (числа уже проверены в setTuning)
+    F.q0 = {(float)u.rtGiRays, (float)u.rtReflRays, (float)u.rtShadowRays, u.rtHistory > 0 ? 1.f / u.rtHistory : 0.f};
+    F.q1 = {(float)u.rtScreenSteps, u.rtReflRoughMax, (float)u.contactSteps, u.contactLenScale};
+    F.q2 = {(float)u.ssaoSamples, (float)u.ssgiSamples, (float)u.shadowTaps, 0}; }
   F.ltc = {(float)s_ltc[0], (float)s_ltc[1], (float)s_psRaw, s_psRawOK && q >= 2 ? 1.f : 0.f};   // мягкие тени ламп по размеру — с «Высокого»
   F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, 0, 0, 0};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
   float vxVs0 = 2.f * clampf(env.giDistance, 8.f, 400.f) / (float)(VXR << (VXNL - 1));
@@ -847,16 +870,22 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     if (d.bones && d.nBones > 0) I.flags[3] = (int)((boneOff.find(d.bones)->second.first + 1u) | ((uint32_t)d.nBones << 20));   // find, не []: из потоков только чтение
     std::memcpy(inst.ptr + i * sizeof(Inst), &I, sizeof(Inst));
     s_cnt[i] = d.count;
-    if (d.thinFar > 0 && d.thinUnit > 0 && d.box.valid()) {   // прореживание: дальше — реже (8 ступеней — меньше разных длин, лучше инстансинг)
-      float f = 1 - sstep(d.thinFar * .25f, d.thinFar, boxDist(d.box, cam.pos));
+    if (d.thinFar > 0 && d.thinUnit > 0 && d.box.valid() && s_tune.thinDistScale > 0) {   // прореживание: дальше — реже (8 ступеней — меньше разных длин, лучше инстансинг)
+      float tf = d.thinFar * s_tune.thinDistScale, f = 1 - sstep(tf * .25f, tf, boxDist(d.box, cam.pos));
       if (f < .999f) { f = std::ceil(f * 8.f) / 8.f; uint32_t units = d.count / d.thinUnit; s_cnt[i] = (uint32_t)std::floor(units * f + .5f) * d.thinUnit; }
     }
     if (d.clu && d.box.valid()) {   // кластерная: срез с ошибкой не больше cluTau пикселей в ближайшей точке (для теней и запасного пути)
       float dist = std::max(boxDist(d.box, cam.pos), cam.znear); lodOf[i] = lodTol(d, (cam.ortho ? 1.f : dist) / pxScale * cluTau);
     } else if (d.nLod && d.box.valid()) {
       vec3 ctr = (d.box.lo + d.box.hi) * .5f; float r = length(d.box.hi - d.box.lo) * .5f;
-      float px = (cam.ortho ? r * pxScale : r / std::max(length(ctr - cam.pos) - r, 1e-3f) * pxScale) * s_tune.lodDistScale;
-      lodOf[i] = std::min(px < 28 ? 2 : px < 90 ? 1 : 0, d.nLod);
+      const Tuning& u = s_tune; int lv;
+      if (u.lodMode == 2) lv = u.lodFixed;   // всегда один уровень
+      else if (u.lodMode == 1) {             // по расстоянию от камеры до центра объекта (м); множитель дальности растягивает границы
+        float dist = (cam.ortho ? cam.size : length(ctr - cam.pos)) / u.lodDistScale; lv = dist > u.lod2Dist ? 2 : dist > u.lod1Dist ? 1 : 0;
+      } else {                               // по размеру на экране: радиус описанной сферы в пикселях
+        float px = (cam.ortho ? r * pxScale : r / std::max(length(ctr - cam.pos) - r, 1e-3f) * pxScale) * u.lodDistScale; lv = px < u.lod2Px ? 2 : px < u.lod1Px ? 1 : 0;
+      }
+      lodOf[i] = std::min(std::min(std::max(lv + u.lodBias, 0), 2), d.nLod);
     }
     // подпись объекта для кэша теней: матрица, сетка, альфа
     uint64_t h = hashWords(&d.M, sizeof(mat4), 0x51ed27u); h = mix64(h, (uint64_t)(uintptr_t)d.buf ^ (d.iOff << 1) ^ ((uint64_t)d.count << 40));
@@ -1341,7 +1370,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   gpu::gpuMark(c, rtFx ? "лучи: размытие" : "ssao");
   // ---- отражения: лучами (половинное разрешение, накопление по кадрам; свет в точке попадания — и непрямой этого кадра) или SSR ----
   if (rtFx) {
-    struct { int reset; float maxDist, p0, p1; } rpc{rtReset ? 1 : 0, 1000.f, 0, 0};
+    struct { int reset; float maxDist, p0, p1; } rpc{rtReset ? 1 : 0, s_tune.rtReflDist, 0, 0};
     fsPass(c, v->rtRefl[rtC], cRtRefl, {T(0, v->rtRefl[rtP]), T(1, v->gi[0]), T(3, v->ao[0], gpu::S_NEAREST_CLAMP), T(2, v->vel, gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP),
                                          T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab, rtBot}, &rpc, sizeof(rpc));
     gpu::gpuMark(c, "лучи: отражения");

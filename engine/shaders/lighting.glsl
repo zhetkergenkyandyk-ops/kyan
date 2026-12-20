@@ -37,8 +37,9 @@ float shadowAt(vec3 P, vec3 N, float vd, vec2 px) {
       float zr = (sc.z - sum / cnt) / length(vec3(uShadow[0][0][2], uShadow[0][1][2], uShadow[0][2][2]));
       rad = clamp(zr * uShadowP.w / wsTex, texel * 1.2, texel * 14.0);
     }
-    for (int i = 0; i < 16; i++) acc += texture(tShadow, vec4(sc.xy + rot * POISSON[i] * rad, 0.0, sc.z));
-    sh = acc / 16.0;
+    int nt = clamp(int(uQ2.z + 0.5), 1, 16), st = 16 / nt;   // выборок сглаживания — из точных настроек
+    for (int i = 0; i < nt; i++) acc += texture(tShadow, vec4(sc.xy + rot * POISSON[i * st] * rad, 0.0, sc.z));
+    sh = acc / float(nt);
   } else {
     float lay = float(ci);
     if (uShadowP.y > 0.5) {
@@ -48,8 +49,9 @@ float shadowAt(vec3 P, vec3 N, float vd, vec2 px) {
       float zr = (sc.z - sum / cnt) / length(vec3(uShadow[ci][0][2], uShadow[ci][1][2], uShadow[ci][2][2]));
       rad = clamp(zr * uShadowP.w / wsTex, texel * 1.2, texel * 14.0);
     }
-    for (int i = 0; i < 8; i++) acc += texture(tShadow, vec4(sc.xy + rot * POISSON[i * 2] * rad, lay, sc.z));
-    sh = acc / 8.0;
+    int nt = max(clamp(int(uQ2.z + 0.5), 1, 16) / 2, 1), st = 16 / nt;   // дальним каскадам — вдвое меньше (TAA доберёт)
+    for (int i = 0; i < nt; i++) acc += texture(tShadow, vec4(sc.xy + rot * POISSON[i * st] * rad, lay, sc.z));
+    sh = acc / float(nt);
   }
   if (ci == 3) sh = mix(sh, 1.0, smoothstep(uSplits.w * 0.85, uSplits.w, vd));
   return sh;
