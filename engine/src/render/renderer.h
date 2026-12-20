@@ -133,11 +133,13 @@ struct Tuning {
   float exposureEV = 0;          // поправка экспозиции, ступеней EV (−10…10): +1 — вдвое ярче
   int ssrSteps = 0;              // шагов отражений в экранном пространстве (0 — по качеству; 1…1024)
   float lodDistScale = 1;        // множитель расстояния смены уровней детализации LOD (0,05…20): больше — детальнее вдали
+  int rtSoftware = 0;            // лучи: 0 — авто (аппаратные, а без RT-ядер — программные), 1 — всегда программные, 2 — только аппаратные
 };
 void setTuning(const Tuning& t);
 const Tuning& tuning();
 void setQuality(View* v, int q);        // пресет качества: 0 низкое, 1 среднее, 2 высокое (как задано в сцене), 3 ультра, 4 ультра с лучами (RT: всё), 5 кино (эффекты в полном разрешении)
-bool rtAvailable();                     // видеокарта умеет аппаратные лучи (и они не выключены QUANTA_NORT=1)
+bool rtAvailable();                     // лучи есть: аппаратные или программные (BVH в шейдерах — для видеокарт без RT-ядер)
+bool rtSoftwareActive();                // сейчас лучи программные
 void rtForget(VkBuffer b);              // буфер сетки удаляется: забыть её ускоряющие структуры
 int viewQuality(View* v);
 // рисует вид в его итоговую картинку; slot — номер блока кадра (каждому виду в кадре — свой)
@@ -147,7 +149,7 @@ mat4 projection(const Camera& cam, float aspect);   // без дрожания, 
 struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0, giVoxelized = 0, giInjected = 0, vsmPages = 0, vsmDrawn = 0, vsmReq = 0, vsmDynObjs = 0;
   int cluObjects = 0, cluCand = 0, cluCandTris = 0, cluDrawn = 0, cluTris = 0; bool cluGPU = false;   // кластерная геометрия: объектов, кластеров после выбора уровня, видимых после проверки глубины (с задержкой в 2 кадра)
   int emitters = 0, particles = 0;   // частицы на видеокарте: испускателей в кадре и живых частиц (с задержкой в несколько кадров)
-  int rtMode = 0, rtInstances = 0, rtBlas = 0;   // лучи: режим кадра (0 — без лучей), экземпляров в TLAS, сеток с BLAS
+  int rtMode = 0, rtInstances = 0, rtBlas = 0; bool rtSoftware = false;   // лучи: режим кадра (0 — без лучей), экземпляров в TLAS, сеток с BLAS; программные ли
   long long sceneTris = 0;                        // полигонов (треугольников) во всех объектах вида при полной детализации — до отсечения и LOD
   float vsmBias = 0; };   // draws — вызовы (после объединения), objects — объекты; tris — треугольников нарисовано в кадре (после отсечения и LOD, с частицами)
 Stats lastStats();                      // статистика последнего нарисованного вида (любого)

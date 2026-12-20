@@ -503,7 +503,7 @@ static const char* const kQualityTip[6] = {
   "Без экранного непрямого света, мягких и виртуальных теней",
   "Как настроено в «Окружении» сцены, с виртуальными тенями солнца",
   "Карта теней 4096, детальнее виртуальные тени, вдвое больше шагов отражений",
-  "Тени, отражения, непрямой свет и AO аппаратными лучами (RTX, RX 6000 и новее); без них — как «Ультра»",
+  "Тени, отражения, непрямой свет и AO лучами: аппаратными (RTX, RX 6000 и новее) или программными на остальных видеокартах — медленнее",
   "«Ультра (RT)», но AO, непрямой свет и отражения в полном разрешении (а не в половинном) и точнее геометрия — для сильных видеокарт, тяжелее раза в полтора-два"};
 const char* qualityName(int q) { return kQualityName[std::min(std::max(q, 0), 5)]; }
 void renderPanel() {
@@ -528,9 +528,10 @@ void renderPanel() {
     ImGui::PopStyleVar(); }
   ImGui::PushStyleColor(ImGuiCol_Text, ui::v4(ui::col::textDim)); ImGui::TextWrapped("%s.", kQualityTip[std::min(std::max(S.viewQuality, 0), 5)]); ImGui::PopStyleColor();
   { rnd::Stats st = rnd::lastStats(); const char* rn[] = {"выключены", "тени", "тени, отражения, непрямой свет и AO"};
-    if (!rnd::rtAvailable()) ImGui::TextDisabled("Аппаратные лучи: видеокарта их не поддерживает");
+    if (!rnd::rtAvailable()) ImGui::TextDisabled("Лучи выключены: в Настройках проекта → Основы выбрано «Только аппаратная», а RT-ядер нет");
     else if (!st.rtMode && S.viewQuality >= 4 && !st.objects) ImGui::Text("Лучи в кадре: ждут объектов — в сцене пока нечего трассировать");
-    else ImGui::Text("Лучи в кадре: %s", rn[std::min(std::max(st.rtMode, 0), 2)]);
+    else ImGui::Text(st.rtMode && st.rtSoftware ? "Лучи в кадре (программные): %s" : "Лучи в кадре: %s", rn[std::min(std::max(st.rtMode, 0), 2)]);
+    if (st.rtMode && st.rtSoftware) ui::tooltip("У видеокарты нет RT-ядер (или так выбрано в Настройках проекта → Основы): лучи считаются шейдерами по BVH.\nКартинка та же, но медленнее — на слабой видеокарте уменьшите масштаб рендера или выберите «Ультра» без лучей");
     if (rnd::rtAvailable() && !st.rtMode) ui::tooltip("Включите качество «Ультра (RT)» или «Кино», или «Трассировку лучей» в окружении сцены (или предпросмотра ниже)"); }
   { char al[64]; snprintf(al, sizeof al, "Авто — сейчас %d%%", (int)std::lround(rnd::viewScale(S.view3d) * 100));
     const char* rs[] = {S.viewScale <= 0 && S.view3d ? al : "Авто (запас — на чёткость)", "200% (суперсэмплинг)", "150%", "125%", "100% (родное)", "85%", "75%", "67% — «Качество»", "58% — «Баланс»", "50% — «Производительность»"};
@@ -593,7 +594,7 @@ void renderPanel() {
   // ---- видеокарта ----
   if (ImGui::CollapsingHeader("Видеокарта и конвейер")) {
     ImGui::TextWrapped("%s", gpu::deviceName.c_str());
-    ImGui::Text("Vulkan 1.3, bindless, отложенный рендер"); ImGui::Text("Трассировка лучей: %s", rnd::rtAvailable() ? "доступна" : "нет");
+    ImGui::Text("Vulkan 1.3, bindless, отложенный рендер"); ImGui::Text("Трассировка лучей: %s", !rnd::rtAvailable() ? "нет" : rnd::rtSoftwareActive() ? "программная (без RT-ядер)" : "аппаратная");
     { rnd::Stats st = rnd::lastStats(); if (st.rtMode) ImGui::Text("Экземпляров в TLAS: %d, сеток (BLAS): %d", st.rtInstances, st.rtBlas); }
     ImGui::Text("Проверка кластеров: %s", gpu::multiDraw ? "на видеокарте (косвенные команды)" : "нет (нет multiDrawIndirect) — рисуются все выбранные");
     { static bool cg = true; if (ImGui::Checkbox("Проверка кластеров видеокартой", &cg)) rnd::setClusterGPU(cg);

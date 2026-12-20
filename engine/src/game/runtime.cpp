@@ -89,6 +89,7 @@ bool loadSettings(const std::string& dir, Settings& s) {
       else if (k == "geometry/lod_distance_scale") s.tune.lodDistScale = std::min(std::max((float)x.num(), .05f), 20.f);
       else if (k == "exposure/bias_ev") s.tune.exposureEV = std::min(std::max((float)x.num(), -10.f), 10.f);
       else if (k == "reflections/ssr_steps") s.tune.ssrSteps = std::min(std::max((int)x.num(), 0), 1024);
+      else if (k == "raytracing/software") s.tune.rtSoftware = std::min(std::max((int)x.num(), 0), 2);
       else if (k == "dynamic_resolution") s.dynamicRes = x.truthy(); else if (k == "target_fps") s.targetFps = std::min(std::max((int)x.num(), 20), 360); else if (k == "min_render_scale") s.minScale = std::min(std::max((float)x.num(), .25f), 1.f); }
     else if (sec == "time") { if (k == "time_scale") s.timeScale = std::min(std::max((float)x.num(), 1e-4f), 100.f); else if (k == "max_frame_delta") s.maxFrameDelta = std::min(std::max((float)x.num(), .001f), 1.f); }
     else if (sec == "input") s.actions.push_back({k, strList(v)});
@@ -122,6 +123,7 @@ bool saveSettings(const std::string& dir, const Settings& s) {
        (s.tune.lodDistScale != 1 ? "\ngeometry/lod_distance_scale = " + Var::Float(s.tune.lodDistScale).text() : std::string()) +
        (s.tune.exposureEV != 0 ? "\nexposure/bias_ev = " + Var::Float(s.tune.exposureEV).text() : std::string()) +
        (s.tune.ssrSteps ? "\nreflections/ssr_steps = " + std::to_string(s.tune.ssrSteps) : std::string()) +
+       (s.tune.rtSoftware ? "\nraytracing/software = " + std::to_string(s.tune.rtSoftware) : std::string()) +
        (s.dynamicRes ? "\ndynamic_resolution = true\ntarget_fps = " + std::to_string(s.targetFps) + "\nmin_render_scale = " + Var::Float(s.minScale).text() : std::string()) + "\n\n[input]\n";
   for (auto& a : s.actions) { o += a.first + " = ["; for (size_t i = 0; i < a.second.size(); i++) o += (i ? ", " : "") + Var::Str(a.second[i]).text(); o += "]\n"; }
   if (!s.autoload.empty()) { o += "\n[autoload]\n"; for (auto& a : s.autoload) o += a.first + " = " + Var::Str(a.second).text() + "\n"; }

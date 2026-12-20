@@ -3,10 +3,15 @@
 // вершина — 11 чисел по 4 байта (положение, нормаль, UV, кости, веса, цвет).
 // Маска экземпляра: 1 — отбрасывает тень, 2 — виден в отражениях и непрямом свете.
 // Полупрозрачные по альфе (листва, решётки) — не непрозрачные экземпляры: у кандидатов проверяется альфа текстуры.
+// SWRT — программные лучи (видеокарты без RT-ядер, мобильные): та же сцена, но BVH в обычных буферах (rt_sw.glsl, render/swrt.cpp)
+#ifndef SWRT
 #extension GL_EXT_ray_query : require
+#endif
 #extension GL_EXT_buffer_reference : require
 #extension GL_EXT_buffer_reference_uvec2 : require
+#ifndef SWRT
 layout(set = 1, binding = 28) uniform accelerationStructureEXT uTLAS;
+#endif
 struct RtInst { uvec2 vtx; uvec2 idx; uint tex; uint nv; float alphaCut; uint ntri; vec4 albedo; vec4 uv; vec4 emission; };   // nv/ntri — вершин и треугольников, emission.w — текстура свечения
 layout(std430, set = 1, binding = 31) readonly buffer RtInsts { RtInst rtInst[]; };
 layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer RtF { float f[]; };
@@ -30,6 +35,9 @@ bool rtAlphaOK(int ci, int prim, vec2 bc) {
   if (I.tex != 0u) { uint i0, i1, i2; rtTri(I, prim, i0, i1, i2); a *= textureLod(TEX(I.tex), rtUV(I, i0, i1, i2, vec3(1.0 - bc.x - bc.y, bc.x, bc.y)), 0.0).a; }
   return a >= I.alphaCut;
 }
+#ifdef SWRT
+#include "rt_sw.glsl"
+#else
 // видимость по лучу: 1 — ничего не мешает (до tmax)
 float rtVis(vec3 o, vec3 d, float tmax, uint mask) {
   rayQueryEXT q;
@@ -66,6 +74,7 @@ RtHit rtTrace(vec3 o, vec3 d, float tmax) {
   h.hit = true; h.t = rayQueryGetIntersectionTEXT(q, true); h.P = o + d * h.t; h.N = N; h.alb = alb; h.em = em;
   return h;
 }
+#endif
 // свет, уходящий от точки попадания (диффузно): свечение, солнце с лучом тени, лампы (без теней), рассеянный свет неба
 // sky — свет неба по нормали (кубкарта), amb — его доля (в закрытых местах меньше: на этом держится многократный отскок)
 vec3 rtShadeHit(RtHit h, vec3 sky, float amb) {

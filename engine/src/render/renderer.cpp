@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include "swrt.h"
 #include "cluster.h"
 #include "../core/util.h"
 #include "cloudnoise.h"
@@ -69,6 +70,8 @@ struct View {
 static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ, pVoxel, pVxClear, pVxInject, pVxMip, pVxGI, pVsmMark, pCluCull;
 static VkPipeline pPartSim = VK_NULL_HANDLE, pPartBB = VK_NULL_HANDLE, pPartMesh = VK_NULL_HANDLE, pPartMeshPick = VK_NULL_HANDLE;   // частицы на видеокарте
 static VkPipeline pLightRT = VK_NULL_HANDLE, pRtGI = VK_NULL_HANDLE, pRtRefl = VK_NULL_HANDLE, pRtSkin = VK_NULL_HANDLE;   // аппаратные лучи (если устройство умеет)
+static VkPipeline pLightSW = VK_NULL_HANDLE, pRtGISW = VK_NULL_HANDLE, pRtReflSW = VK_NULL_HANDLE;   // программные лучи (BVH в шейдерах)
+static VkPipeline cLightRT = VK_NULL_HANDLE, cRtGI = VK_NULL_HANDLE, cRtRefl = VK_NULL_HANDLE;       // выбранные на этот кадр
 static VkPipeline pMeshPick = VK_NULL_HANDLE, pMeshDSPick = VK_NULL_HANDLE, pFwdPick = VK_NULL_HANDLE, pFwdDSPick = VK_NULL_HANDLE, pOutline = VK_NULL_HANDLE, pSelMask = VK_NULL_HANDLE; static bool s_pickPipes = false;   // только для вьюпорта редактора (создаются при первом выборе)
 static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano, vsmDummy;
 static gpu::Image ltcTex[2]; static uint32_t s_ltc[2] = {0, 0}, s_psRaw = 0; static bool s_psRawOK = false;   // площадной свет (LTC); слои атласа ламп в bindless (PCSS)
@@ -143,7 +146,18 @@ void init() {
   }
   s_inited = true;
 }
-bool rtAvailable() { init(); return gpu::rtSupported && pLightRT; }
+static Tuning s_tune = [] { Tuning t; if (getenv("QUANTA_SWRT")) t.rtSoftware = 1; return t; }();
+static bool hwRT() { return gpu::rtSupported && pLightRT && s_tune.rtSoftware != 1; }
+static bool swPipes() {   // программные — по первому требованию (на видеокартах с лучами обычно не нужны)
+  static bool tried = false; if (tried) return pLightSW != VK_NULL_HANDLE; tried = true;
+  pLightSW = fsPipe("light_swrt.frag", F_HDR); pRtReflSW = fsPipe("rt_refl_sw.frag", F_HDR);
+  { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_gi_sw.frag"; g.colors = {F_AO, F_HDR}; pRtGISW = gpu::graphics(g); }
+  if (!pLightSW || !pRtGISW || !pRtReflSW) { pLightSW = pRtGISW = pRtReflSW = VK_NULL_HANDLE; logf("Программные лучи: конвейеры не созданы"); return false; }
+  logf("Программные лучи: включены (BVH в шейдерах)"); return true;
+}
+static bool swRT() { return !hwRT() && s_tune.rtSoftware != 2 && swPipes(); }
+bool rtAvailable() { init(); return hwRT() || swRT(); }
+bool rtSoftwareActive() { init(); return !hwRT() && swRT(); }
 void shutdown() {}
 // конвейеры выбора мышью: те же, что G-буфер и прозрачные, плюс цель с номерами рисунков; обводка — поверх итоговой картинки
 static void pickPipes() {
@@ -273,12 +287,12 @@ float autoScale(AutoScale& a, float lo, float hi, int targetFps) {
   if (std::fabs(ns - a.scale) > 1e-3f) { a.scale = ns; a.gpu = 0; a.tick = 0; } else a.tick = 5;
   return a.scale;
 }
-static Tuning s_tune;
 static float clampT(float x, float lo, float hi) { return std::isfinite(x) ? std::min(std::max(x, lo), hi) : lo; }
 void setTuning(const Tuning& t) {
   s_tune = t; s_tune.shadowRes = t.shadowRes > 0 ? (int)std::min(std::max(t.shadowRes, 512), 16384) : 0;
   s_tune.shadowDistScale = clampT(t.shadowDistScale, .05f, 20); s_tune.geomErrorPx = t.geomErrorPx > 0 ? clampT(t.geomErrorPx, .1f, 16) : 0;
   s_tune.exposureEV = clampT(t.exposureEV, -10, 10); s_tune.ssrSteps = t.ssrSteps > 0 ? std::min(t.ssrSteps, 1024) : 0; s_tune.lodDistScale = clampT(t.lodDistScale, .05f, 20);
+  s_tune.rtSoftware = std::min(std::max(t.rtSoftware, 0), 2); if (getenv("QUANTA_SWRT")) s_tune.rtSoftware = 1;   // проверка: всегда программные
 }
 const Tuning& tuning() { return s_tune; }
 void setQuality(View* v, int q) { if (v) v->quality = std::min(std::max(q, 0), 5); }   // 4 — ультра с лучами (без лучей — как ультра), 5 — «кино»
@@ -513,12 +527,13 @@ static VkDeviceAddress bufAddr(VkBuffer b) {
   s_bufAddr[b] = a; return a;
 }
 void rtForget(VkBuffer b) {   // буфер сетки удаляется: его BLAS и адрес больше не годятся (номер буфера может достаться другой сетке)
-  if (!b) return; s_bufAddr.erase(b);
+  if (!b) return; s_bufAddr.erase(b); swrt::forget(b);
   for (auto it = s_blas.begin(); it != s_blas.end();) if (it->second.buf == b) { gpu::destroy(it->second.as); it = s_blas.erase(it); } else ++it;
   for (auto it = s_skin.begin(); it != s_skin.end();) if (it->second.buf == b) { gpu::destroy(it->second.as); gpu::destroy(it->second.pos); it = s_skin.erase(it); } else ++it;
 }
 static uint64_t blasKey(VkBuffer b, VkDeviceSize vo, VkDeviceSize io, uint32_t n) { return mix64(mix64(mix64((uint64_t)(uintptr_t)b, vo + 1), io + 7), n); }
 // TLAS вида и таблица экземпляров (привязка 31); false — лучам не из чего строить сцену (тогда кадр — без лучей)
+static bool rtBuildSW(VkCommandBuffer c, const std::vector<Draw>& draws, gpu::Desc& tabD, gpu::Desc& topD, gpu::Desc& botD);
 static bool rtBuild(VkCommandBuffer c, View* v, const std::vector<Draw>& draws, const std::vector<uint32_t>& boneAt, gpu::Desc& tabD) {
   uint64_t now = meshes::frameNo(); size_t nd = draws.size(); uint32_t budget = RT_BUDGET;
   struct Geo { uint32_t draw; gpu::AS* as; RtSkin* skin; VkDeviceAddress va, ia; uint32_t nv, cnt; };
@@ -592,6 +607,37 @@ static bool rtBuild(VkCommandBuffer c, View* v, const std::vector<Draw>& draws, 
   return true;
 }
 
+// программные лучи: те же экземпляры и таблица RtInst, но BVH на процессоре (сетки читаются с видеокарты один раз); скелетные — пока без лучей
+static bool rtBuildSW(VkCommandBuffer c, const std::vector<Draw>& draws, gpu::Desc& tabD, gpu::Desc& topD, gpu::Desc& botD) {
+  swrt::tick(meshes::frameNo()); uint32_t budget = RT_BUDGET;
+  static std::vector<swrt::Inst> ins; ins.clear(); static std::vector<RtInst> tab; tab.clear();
+  for (const Draw& d : draws) {
+    const Material& m = d.mat;
+    if (!d.count || !d.buf || d.thinUnit || (m.flags & 16) || d.iOff <= d.vOff || d.bones) continue;
+    VkDeviceSize iOff = d.iOff; uint32_t cnt = d.count;
+    if (d.clu && cnt / 3 > 200000) { for (int k = 0; k < d.nLod; k++) { iOff = d.lod[k].iOff; cnt = d.lod[k].count; if (cnt / 3 <= 200000) break; } }
+    if (cnt / 3 > 400000) continue;   // слишком тяжёлая для BVH на процессоре
+    if (cnt < 3) continue;
+    uint32_t nv = (uint32_t)((d.iOff - d.vOff) / sizeof(Vertex)); if (!nv) continue;
+    VkDeviceAddress base = bufAddr(d.buf); if (!base) continue;
+    uint32_t root = 0; AABB box;
+    if (!swrt::blas(c, blasKey(d.buf, d.vOff, iOff, cnt), d.buf, d.vOff, nv, sizeof(Vertex), iOff, cnt, budget, root, box)) continue;
+    swrt::Inst x; x.M = d.M; x.root = root; x.box = box; x.custom = (uint32_t)tab.size(); x.mask = (d.castShadow && !(m.flags & 2) ? 1u : 0u) | 2u; x.alpha = (m.flags & 1) != 0;
+    ins.push_back(x);
+    VkDeviceAddress va = base + d.vOff, ia = base + iOff;
+    RtInst t{}; t.vtx[0] = (uint32_t)va; t.vtx[1] = (uint32_t)(va >> 32); t.idx[0] = (uint32_t)ia; t.idx[1] = (uint32_t)(ia >> 32);
+    t.tex = m.tAlb; t.nv = nv; t.alphaCut = (m.flags & 1) ? m.alphaCut : -1.f; t.ntri = cnt / 3;
+    t.albedo = vec4(m.albedo.x * d.tint.x, m.albedo.y * d.tint.y, m.albedo.z * d.tint.z, m.albedo.w * d.tint.w); t.uv = m.uv; t.emission = vec4(m.emission, (float)m.tEm);
+    if (m.kind == 2) { t.tex = 0; t.alphaCut = -2.f; t.albedo = vec4(1, 1, 1, 1); t.emission = vec4(0, 0, 0, 0); }
+    tab.push_back(t);
+  }
+  if (ins.empty() || !swrt::top(ins, topD, botD)) return false;
+  gpu::Slice ts = gpu::scratch(tab.size() * sizeof(RtInst), 256); std::memcpy(ts.ptr, tab.data(), tab.size() * sizeof(RtInst));
+  tabD = gpu::Desc(); tabD.binding = 31; tabD.buf = ts.buf; tabD.off = ts.off; tabD.range = tab.size() * sizeof(RtInst);
+  s_stats.rtInstances = (int)ins.size(); s_stats.rtBlas = swrt::meshes();
+  return true;
+}
+
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
             const Sun& sunIn, const Env& envIn, float time, float dt, const Overlay& ov, const std::vector<Emitter>* emitters) {
   if (!v || v->w <= 0) return;
@@ -634,13 +680,20 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     for (auto& kv : boneOff) std::memcpy(bs.ptr + (size_t)kv.second.first * sizeof(mat4), kv.first, (size_t)kv.second.second * 2 * sizeof(mat4));
     s_boneD = gpu::Desc(); s_boneD.binding = 29; s_boneD.buf = bs.buf; s_boneD.off = bs.off; s_boneD.range = std::max<size_t>(nBonesAll, 1) * sizeof(mat4); }
   // ---- аппаратные лучи: сцена вида (BLAS по сеткам, TLAS из рисунков) — до выбора эффектов: не из чего строить — кадр без лучей ----
-  gpu::Desc rtTab; rtTab.binding = 31; gpu::Desc rtAS; rtAS.binding = 28;
-  if (rtMode) {
+  gpu::Desc rtTab; rtTab.binding = 31; gpu::Desc rtAS; rtAS.binding = 28; gpu::Desc rtBot;
+  const bool swMode = rtMode && !hwRT();   // без RT-ядер (или так выбрано в настройках) — программные лучи
+  cLightRT = swMode ? pLightSW : pLightRT; cRtGI = swMode ? pRtGISW : pRtGI; cRtRefl = swMode ? pRtReflSW : pRtRefl;
+  if (rtMode && swMode) {
+    if (!rtBuildSW(c, draws, rtTab, rtAS, rtBot)) rtMode = 0;   // rtAS — верхний уровень (привязка 25), rtBot — сетки (29)
+    gpu::gpuMark(c, "лучи: сцена (программные)");
+  } else if (rtMode) {
     static std::vector<uint32_t> boneAt; boneAt.assign(draws.size(), 0);
     for (size_t i = 0; i < draws.size(); i++) if (draws[i].bones && draws[i].nBones > 0) boneAt[i] = boneOff[draws[i].bones].first;
     if (!rtBuild(c, v, draws, boneAt, rtTab) || !v->tlas.as) rtMode = 0; else rtAS.as = v->tlas.as;
+    rtBot = rtTab;   // у аппаратных третьей привязки нет — та же таблица ещё раз
     gpu::gpuMark(c, "лучи: сцена");
   }
+  s_stats.rtSoftware = rtMode && swMode;
   const bool rtSh = rtMode >= 1, rtFx = rtMode >= 2;   // тени лучами; отражения, непрямой свет и AO лучами
   s_stats.rtMode = rtMode;
   Sun sun = sunQ; sun.dir = normalize(sun.dir);
@@ -1235,10 +1288,10 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       v->rtAO[i] = gpu::image(hw, hh, F_AO, U_RT); v->rtGI[i] = gpu::image(hw, hh, F_HDR, U_RT); v->rtRefl[i] = gpu::image(hw, hh, F_HDR, U_RT); }
     struct { int reset; float maxDist, aoR, pad; } gpc{rtReset ? 1 : 0, F.rt.w, std::max(env.ssaoRadius * 1.5f, .5f), 0};
     gpu::Desc gds[] = {T(0, v->rtAO[rtP], gpu::S_NEAREST_CLAMP), T(1, v->rtGI[rtP]), T(2, v->vel, gpu::S_NEAREST_CLAMP), T(3, prevTAA), T(5, v->nrm, gpu::S_NEAREST_CLAMP),
-                       T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab};
+                       T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab, rtBot};
     for (auto& d : gds) if (d.binding < 20 && d.im) gpu::transition(c, *d.im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     gpu::Att a0{&v->rtAO[rtC], -1, false}, a1{&v->rtGI[rtC], -1, false}; gpu::beginPass(c, {a0, a1}, nullptr, hw, hh);
-    gpu::bindPipe(c, pRtGI); gpu::bind(c, gds, sizeof(gds) / sizeof(gds[0])); gpu::push(c, &gpc, sizeof(gpc)); gpu::fullscreen(c); gpu::endPass(c);
+    gpu::bindPipe(c, cRtGI); gpu::bind(c, gds, sizeof(gds) / sizeof(gds[0])); gpu::push(c, &gpc, sizeof(gpc)); gpu::fullscreen(c); gpu::endPass(c);
     gpu::gpuMark(c, "лучи: GI");
     vec2 d1{1.f / hw, 0}, d2{0, 1.f / hh}, e1{2.5f / hw, 0}, e2{0, 2.5f / hh};
     fsPass(c, v->ao[1], pBlur, {T(0, v->rtAO[rtC], gpu::S_NEAREST_CLAMP)}, &d1, 8);
@@ -1270,8 +1323,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   // ---- отражения: лучами (половинное разрешение, накопление по кадрам; свет в точке попадания — и непрямой этого кадра) или SSR ----
   if (rtFx) {
     struct { int reset; float maxDist, p0, p1; } rpc{rtReset ? 1 : 0, 1000.f, 0, 0};
-    fsPass(c, v->rtRefl[rtC], pRtRefl, {T(0, v->rtRefl[rtP]), T(1, v->gi[0]), T(3, v->ao[0], gpu::S_NEAREST_CLAMP), T(2, v->vel, gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP),
-                                         T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab}, &rpc, sizeof(rpc));
+    fsPass(c, v->rtRefl[rtC], cRtRefl, {T(0, v->rtRefl[rtP]), T(1, v->gi[0]), T(3, v->ao[0], gpu::S_NEAREST_CLAMP), T(2, v->vel, gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP),
+                                         T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab, rtBot}, &rpc, sizeof(rpc));
     gpu::gpuMark(c, "лучи: отражения");
     v->rtSeen = v->frame; v->rtValid = true; v->rtCur ^= 1;   // эта пара — история следующего кадра
   } else {
@@ -1447,8 +1500,8 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       T(15, pointShadow, gpu::S_SHADOW), T(16, *volImg), T(17, cloudsOn ? cloudNoise : volDummy, gpu::S_LINEAR_REPEAT), T(18, cloudsOn ? cloudPano : lutM, gpu::S_LINEAR_REPEAT), T(19, giOn || vxOn || rtFx ? v->gi[0] : v->ssr), ld, cd, md,
       T(2, vsmOn ? v->vsmAtlas : vsmDummy, gpu::S_NEAREST_CLAMP), T(3, vsmOn ? v->vsmAtlas : vsmDummy, gpu::S_SHADOW), vsmT,
       T(0, F.vsmD.w > .5f ? v->vsmDyn : vsmDummy, gpu::S_SHADOW), T(1, F.vsmD.w > .5f ? v->vsmDyn : vsmDummy, gpu::S_NEAREST_CLAMP)};
-    if (rtSh) { ds.push_back(rtAS); ds.push_back(rtTab); }   // тени (и всё остальное) лучами — вариант освещения с TLAS
-    fsPassV(c, v->hdr, rtSh ? pLightRT : pLight, ds);
+    if (rtSh) { ds.push_back(rtAS); ds.push_back(rtTab); ds.push_back(rtBot); }   // тени (и всё остальное) лучами — вариант освещения с TLAS
+    fsPassV(c, v->hdr, rtSh ? cLightRT : pLight, ds);
     // ---- прозрачные: от дальних к ближним, поверх освещённой картинки; фон для преломления — копия HDR с глубиной ----
     if (!fwd.empty()) {
       if (!v->fwdCopy.img || (int)v->fwdCopy.w != W || (int)v->fwdCopy.h != H) { gpu::destroy(v->fwdCopy); v->fwdCopy = gpu::image(W, H, F_HDR, U_RT); }

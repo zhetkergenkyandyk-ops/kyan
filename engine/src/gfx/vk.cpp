@@ -84,7 +84,7 @@ static bool subAlloc(VkMemoryRequirements rq, VkMemoryPropertyFlags want, bool i
 
 Buffer buffer(VkDeviceSize size, VkBufferUsageFlags usage, bool host, bool dedicated) {
   Buffer B; B.size = size;
-  usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+  usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;   // TRANSFER_SRC: программные лучи копируют сетки на процессор
   VkBufferCreateInfo ci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO}; ci.size = std::max<VkDeviceSize>(size, 16); ci.usage = usage; ci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
   if (vkCreateBuffer(dev, &ci, nullptr, &B.buf) != VK_SUCCESS) { logf("Vulkan: буфер не создан"); return B; }
   VkMemoryRequirements rq; vkGetBufferMemoryRequirements(dev, B.buf, &rq);
