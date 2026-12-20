@@ -1,0 +1,2546 @@
+[quanta_scene format=1]
+
+[node name="Track" type="Node3D"]
+groups = ["track"]
+
+[node name="Env" type="WorldEnvironment" parent="."]
+background_mode = 2
+sky_type = 1
+turbidity = 1.6
+tonemap_mode = 4
+tonemap_exposure = 1.0
+auto_exposure = false
+ssr_enabled = true
+ssao_enabled = true
+ssao_radius = 1.2
+glow_enabled = true
+clouds_enabled = true
+clouds_coverage = 0.45
+fog_enabled = true
+fog_density = 0.00022
+fog_sun_scatter = 0.35
+ssil_enabled = true
+gi_method = 0
+vignette = 0.35
+motion_blur = 0.25
+wind_strength = 1.0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.6, 2.2, 0.0)
+light_energy = 1.45
+light_color = Color(1.0, 0.96, 0.9, 1.0)
+directional_shadow_max_distance = 400.0
+shadow_virtual = true
+
+[node name="Terrain" type="Terrain3D" parent="."]
+size = 4096.0
+resolution = 4
+data_file = "res://tracks/alpine/terrain.terrain"
+data_id = "trk_alpine"
+data_rev = 1
+slope_layer = 0
+lod_distance = 160.0
+normal_strength = 1.2
+layer1_texture = "res://tex/t_grass2.png"
+layer1_normal = "res://tex/t_grass2_n.jpg"
+layer1_tile = 14.0
+layer1_tint = Color(1.0, 1.0, 1.0, 1.0)
+layer2_texture = "res://tex/t_alprock.png"
+layer2_normal = "res://tex/t_alprock_n.jpg"
+layer2_tile = 22.0
+layer2_tint = Color(1.0, 1.0, 1.0, 1.0)
+layer3_texture = "res://tex/t_gravel.png"
+layer3_normal = "res://tex/t_gravel_n.jpg"
+layer3_tile = 4.0
+layer3_tint = Color(1.0, 1.0, 1.0, 1.0)
+layer4_texture = "res://tex/t_snow.png"
+layer4_normal = "res://tex/t_snow_n.jpg"
+layer4_tile = 8.0
+layer4_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="Backdrop" type="Terrain3D" parent="."]
+size = 16384.0
+resolution = 3
+data_file = "res://tracks/alpine/backdrop.terrain"
+data_id = "bd_alpine"
+data_rev = 1
+slope_layer = 0
+lod_distance = 400.0
+normal_strength = 1.2
+layer1_texture = "res://tex/t_grass2.png"
+layer1_normal = "res://tex/t_grass2_n.jpg"
+layer1_tile = 42.0
+layer1_tint = Color(1.0, 1.0, 1.0, 1.0)
+layer2_texture = "res://tex/t_alprock.png"
+layer2_normal = "res://tex/t_alprock_n.jpg"
+layer2_tile = 66.0
+layer2_tint = Color(1.0, 1.0, 1.0, 1.0)
+layer3_texture = "res://tex/t_gravel.png"
+layer3_normal = "res://tex/t_gravel_n.jpg"
+layer3_tile = 12.0
+layer3_tint = Color(1.0, 1.0, 1.0, 1.0)
+layer4_texture = "res://tex/t_snow.png"
+layer4_normal = "res://tex/t_snow_n.jpg"
+layer4_tile = 24.0
+layer4_tint = Color(1.0, 1.0, 1.0, 1.0)
+collision = false
+
+[node name="Road" type="StaticBody3D" parent="."]
+groups = ["road"]
+
+[node name="M" type="MeshInstance3D" parent="Road"]
+mesh = 9
+mesh_file = "res://tracks/alpine/road.glb"
+
+[node name="S" type="CollisionShape3D" parent="Road"]
+shape = 4
+
+[node name="Curbs" type="StaticBody3D" parent="."]
+
+[node name="M" type="MeshInstance3D" parent="Curbs"]
+mesh = 9
+mesh_file = "res://tracks/alpine/curbs.glb"
+
+[node name="S" type="CollisionShape3D" parent="Curbs"]
+shape = 4
+
+[node name="Walls" type="StaticBody3D" parent="."]
+groups = ["walls"]
+
+[node name="M" type="MeshInstance3D" parent="Walls"]
+mesh = 9
+mesh_file = "res://tracks/alpine/walls.glb"
+
+[node name="Col" type="MeshInstance3D" parent="Walls"]
+mesh = 9
+mesh_file = "res://tracks/alpine/walls_col.glb"
+visible = false
+
+[node name="S" type="CollisionShape3D" parent="Walls/Col"]
+shape = 4
+
+[node name="Start" type="MeshInstance3D" parent="."]
+mesh = 9
+mesh_file = "res://tracks/alpine/start.glb"
+
+[node name="Forest0" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 2346
+area_radius = 253.86066
+height = 17.0
+size_random = 0.35
+seed = 3642
+position = Vector3(-812.88705, 0.0, 235.20248)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+crown_size = 1.0
+
+[node name="Forest1" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 2649
+area_radius = 241.845492
+height = 17.0
+size_random = 0.35
+seed = 7675
+position = Vector3(-565.45555, 0.0, -511.50512)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+crown_size = 1.0
+
+[node name="Forest2" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 2025
+area_radius = 269.389867
+height = 17.0
+size_random = 0.35
+seed = 4508
+position = Vector3(-403.72841, 0.0, 35.14309)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+crown_size = 1.0
+
+[node name="Forest3" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 2252
+area_radius = 235.802956
+height = 17.0
+size_random = 0.35
+seed = 7153
+position = Vector3(-492.48397, 0.0, 605.88463)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+crown_size = 1.0
+
+[node name="Forest4" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 2137
+area_radius = 407.77026
+height = 17.0
+size_random = 0.35
+seed = 5712
+position = Vector3(-285.12566, 0.0, -1022.57492)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+crown_size = 1.0
+
+[node name="Forest5" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 2709
+area_radius = 235.570437
+height = 17.0
+size_random = 0.35
+seed = 7404
+position = Vector3(-954.66994, 0.0, -590.21695)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+crown_size = 1.0
+
+[node name="Forest6" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 2296
+area_radius = 393.454705
+height = 17.0
+size_random = 0.35
+seed = 5137
+position = Vector3(406.63227, 0.0, 139.42613)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+crown_size = 1.0
+
+[node name="Forest7" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 1935
+area_radius = 270.406652
+height = 17.0
+size_random = 0.35
+seed = 9174
+position = Vector3(319.9862, 0.0, -442.85003)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+crown_size = 1.0
+
+[node name="Forest8" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 2741
+area_radius = 310.501039
+height = 17.0
+size_random = 0.35
+seed = 4988
+position = Vector3(-942.42394, 0.0, -196.7709)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+crown_size = 1.0
+
+[node name="RT0" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 50
+area_radius = 22.063751
+height = 15.3
+size_random = 0.35
+seed = 2371
+position = Vector3(388.69305, 0.0, 815.70529)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT1" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 24
+area_radius = 32.00413
+height = 15.3
+size_random = 0.35
+seed = 8994
+position = Vector3(404.85784, 0.0, 804.86405)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT2" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 27
+area_radius = 29.260916
+height = 15.3
+size_random = 0.35
+seed = 294
+position = Vector3(27.48114, 0.0, -549.94602)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT3" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 23
+area_radius = 33.74095
+height = 15.3
+size_random = 0.35
+seed = 1487
+position = Vector3(280.11469, 0.0, -599.22657)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT4" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 28
+area_radius = 40.8716
+height = 15.3
+size_random = 0.35
+seed = 4211
+position = Vector3(107.69126, 0.0, 872.6867)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT5" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 53
+area_radius = 21.258738
+height = 15.3
+size_random = 0.35
+seed = 2266
+position = Vector3(-231.22801, 0.0, 349.02594)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT6" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 47
+area_radius = 39.812848
+height = 15.3
+size_random = 0.35
+seed = 4977
+position = Vector3(13.82532, 0.0, 797.75334)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT7" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 42
+area_radius = 28.694256
+height = 15.3
+size_random = 0.35
+seed = 9345
+position = Vector3(96.4353, 0.0, 807.04034)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT8" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 34
+area_radius = 36.796097
+height = 15.3
+size_random = 0.35
+seed = 4850
+position = Vector3(670.03486, 0.0, 157.90783)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT9" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 50
+area_radius = 22.52041
+height = 15.3
+size_random = 0.35
+seed = 7695
+position = Vector3(358.63094, 0.0, 756.28194)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT10" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 21
+area_radius = 37.24814
+height = 15.3
+size_random = 0.35
+seed = 4188
+position = Vector3(-580.25118, 0.0, -699.6751)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT11" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 51
+area_radius = 36.435951
+height = 15.3
+size_random = 0.35
+seed = 2617
+position = Vector3(-731.54621, 0.0, -281.46383)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT12" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 29
+area_radius = 31.946494
+height = 15.3
+size_random = 0.35
+seed = 3177
+position = Vector3(-679.43468, 0.0, -731.35481)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="RT13" type="Tree3D" parent="."]
+tree_type = 1
+season = 0
+count = 30
+area_radius = 35.797824
+height = 15.3
+size_random = 0.35
+seed = 8600
+position = Vector3(568.72722, 0.0, 409.32487)
+leaf_tint = Color(1.0, 1.0, 1.0, 1.0)
+
+[node name="G0_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 0
+position = Vector3(680.78854, 0.0, -21.46093)
+
+[node name="G0_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 1
+position = Vector3(599.41367, 0.0, 21.45913)
+
+[node name="G1_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 2
+position = Vector3(731.08821, 0.0, 77.27346)
+
+[node name="G1_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 3
+position = Vector3(647.23307, 0.0, 115.11939)
+
+[node name="G2_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 4
+position = Vector3(762.896, 0.0, 198.45869)
+
+[node name="G2_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 5
+position = Vector3(670.94319, 0.0, 201.40487)
+
+[node name="G3_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 6
+position = Vector3(721.27457, 0.0, 329.03376)
+
+[node name="G3_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 7
+position = Vector3(649.02247, 0.0, 272.08085)
+
+[node name="G4_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 8
+position = Vector3(619.5128, 0.0, 405.8896)
+
+[node name="G4_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 9
+position = Vector3(578.93372, 0.0, 323.32243)
+
+[node name="G5_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 10
+position = Vector3(535.04548, 0.0, 451.0055)
+
+[node name="G5_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 11
+position = Vector3(474.4581, 0.0, 381.77278)
+
+[node name="G6_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 12
+position = Vector3(505.18366, 0.0, 518.95496)
+
+[node name="G6_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 13
+position = Vector3(414.26603, 0.0, 504.88424)
+
+[node name="G7_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 14
+position = Vector3(491.44081, 0.0, 626.08311)
+
+[node name="G7_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 15
+position = Vector3(400.52779, 0.0, 611.9827)
+
+[node name="G8_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 16
+position = Vector3(461.05029, 0.0, 741.75247)
+
+[node name="G8_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 17
+position = Vector3(376.73183, 0.0, 704.95033)
+
+[node name="G9_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 18
+position = Vector3(381.29937, 0.0, 846.25637)
+
+[node name="G9_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 19
+position = Vector3(328.3056, 0.0, 771.05225)
+
+[node name="G10_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 20
+position = Vector3(255.22174, 0.0, 886.84821)
+
+[node name="G10_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 21
+position = Vector3(251.57282, 0.0, 794.9206)
+
+[node name="G11_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 22
+position = Vector3(142.71839, 0.0, 880.61959)
+
+[node name="G11_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 23
+position = Vector3(148.70334, 0.0, 788.81447)
+
+[node name="G12_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 24
+position = Vector3(44.29087, 0.0, 880.95434)
+
+[node name="G12_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 25
+position = Vector3(31.64614, 0.0, 789.82745)
+
+[node name="G13_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 26
+position = Vector3(-63.46472, 0.0, 899.72483)
+
+[node name="G13_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 27
+position = Vector3(-73.31322, 0.0, 808.25348)
+
+[node name="G14_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 28
+position = Vector3(-193.35218, 0.0, 884.66035)
+
+[node name="G14_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 29
+position = Vector3(-155.18972, 0.0, 800.94878)
+
+[node name="G15_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 30
+position = Vector3(-289.35249, 0.0, 788.73405)
+
+[node name="G15_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 31
+position = Vector3(-207.80429, 0.0, 746.14425)
+
+[node name="G16_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 32
+position = Vector3(-325.10192, 0.0, 671.25799)
+
+[node name="G16_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 33
+position = Vector3(-234.0883, 0.0, 657.82219)
+
+[node name="G17_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 34
+position = Vector3(-331.5095, 0.0, 555.17395)
+
+[node name="G17_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 35
+position = Vector3(-239.57114, 0.0, 558.54098)
+
+[node name="G18_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 36
+position = Vector3(-322.46528, 0.0, 443.00456)
+
+[node name="G18_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 37
+position = Vector3(-231.31209, 0.0, 455.45827)
+
+[node name="G19_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 38
+position = Vector3(-309.14875, 0.0, 338.46157)
+
+[node name="G19_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 39
+position = Vector3(-217.43739, 0.0, 345.74339)
+
+[node name="G20_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 40
+position = Vector3(-327.17787, 0.0, 322.61906)
+
+[node name="G20_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 41
+position = Vector3(-321.53372, 0.0, 230.79236)
+
+[node name="G21_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 42
+position = Vector3(-439.06275, 0.0, 315.91498)
+
+[node name="G21_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 43
+position = Vector3(-425.05741, 0.0, 224.98726)
+
+[node name="G22_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 44
+position = Vector3(-558.49051, 0.0, 268.94951)
+
+[node name="G22_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 45
+position = Vector3(-505.07974, 0.0, 194.04097)
+
+[node name="G23_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 46
+position = Vector3(-642.98314, 0.0, 178.45262)
+
+[node name="G23_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 47
+position = Vector3(-566.67892, 0.0, 127.05547)
+
+[node name="G24_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 48
+position = Vector3(-697.64093, 0.0, 73.14017)
+
+[node name="G24_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 49
+position = Vector3(-611.41328, 0.0, 41.06536)
+
+[node name="G25_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 50
+position = Vector3(-722.44447, 0.0, -45.56182)
+
+[node name="G25_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 51
+position = Vector3(-630.59274, 0.0, -50.78302)
+
+[node name="G26_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 52
+position = Vector3(-720.63722, 0.0, -156.76238)
+
+[node name="G26_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 53
+position = Vector3(-628.64607, 0.0, -155.48638)
+
+[node name="G27_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 54
+position = Vector3(-732.60719, 0.0, -251.70517)
+
+[node name="G27_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 55
+position = Vector3(-643.43194, 0.0, -274.32757)
+
+[node name="G28_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 56
+position = Vector3(-762.44692, 0.0, -352.7724)
+
+[node name="G28_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 57
+position = Vector3(-674.70457, 0.0, -380.43609)
+
+[node name="G29_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 58
+position = Vector3(-789.91735, 0.0, -463.07727)
+
+[node name="G29_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 59
+position = Vector3(-699.40993, 0.0, -479.58202)
+
+[node name="G30_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 60
+position = Vector3(-793.42437, 0.0, -585.27228)
+
+[node name="G30_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 61
+position = Vector3(-702.33889, 0.0, -572.33265)
+
+[node name="G31_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 62
+position = Vector3(-734.37999, 0.0, -706.9208)
+
+[node name="G31_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 63
+position = Vector3(-669.37057, 0.0, -641.82259)
+
+[node name="G32_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 64
+position = Vector3(-613.82828, 0.0, -764.66859)
+
+[node name="G32_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 65
+position = Vector3(-597.29234, 0.0, -674.16686)
+
+[node name="G33_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 66
+position = Vector3(-493.10151, 0.0, -765.04279)
+
+[node name="G33_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 67
+position = Vector3(-502.65876, 0.0, -673.54055)
+
+[node name="G34_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 68
+position = Vector3(-383.1629, 0.0, -745.82906)
+
+[node name="G34_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 69
+position = Vector3(-399.89732, 0.0, -655.36382)
+
+[node name="G35_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 70
+position = Vector3(-284.58946, 0.0, -733.1103)
+
+[node name="G35_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 71
+position = Vector3(-284.5618, 0.0, -641.1103)
+
+[node name="G36_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 72
+position = Vector3(-184.80403, 0.0, -746.08604)
+
+[node name="G36_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 73
+position = Vector3(-170.47971, 0.0, -655.20802)
+
+[node name="G37_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 74
+position = Vector3(-55.31428, 0.0, -738.35492)
+
+[node name="G37_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 75
+position = Vector3(-87.07233, 0.0, -652.01011)
+
+[node name="G38_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 76
+position = Vector3(49.71218, 0.0, -662.29079)
+
+[node name="G38_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 77
+position = Vector3(-19.39717, 0.0, -601.56274)
+
+[node name="G39_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 78
+position = Vector3(117.50153, 0.0, -573.03767)
+
+[node name="G39_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 79
+position = Vector3(43.23057, 0.0, -518.74379)
+
+[node name="G40_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 80
+position = Vector3(156.84126, 0.0, -547.62859)
+
+[node name="G40_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 81
+position = Vector3(183.30563, 0.0, -459.51708)
+
+[node name="G41_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 82
+position = Vector3(244.82441, 0.0, -592.41075)
+
+[node name="G41_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 83
+position = Vector3(288.08227, 0.0, -511.21495)
+
+[node name="G42_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 84
+position = Vector3(351.00324, 0.0, -639.97657)
+
+[node name="G42_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 85
+position = Vector3(378.44784, 0.0, -552.16544)
+
+[node name="G43_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 86
+position = Vector3(483.08154, 0.0, -647.63031)
+
+[node name="G43_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 87
+position = Vector3(458.735, 0.0, -558.91027)
+
+[node name="G44_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 88
+position = Vector3(587.45912, 0.0, -543.99148)
+
+[node name="G44_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 89
+position = Vector3(499.94898, 0.0, -515.60179)
+
+[node name="G45_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 90
+position = Vector3(597.73242, 0.0, -418.51726)
+
+[node name="G45_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 91
+position = Vector3(506.12141, 0.0, -426.96845)
+
+[node name="G46_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 92
+position = Vector3(584.41249, 0.0, -310.84215)
+
+[node name="G46_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 93
+position = Vector3(492.89945, 0.0, -320.29543)
+
+[node name="G47_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 94
+position = Vector3(588.02317, 0.0, -219.87945)
+
+[node name="G47_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 95
+position = Vector3(498.96579, 0.0, -196.79737)
+
+[node name="G48_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 96
+position = Vector3(626.06035, 0.0, -128.92948)
+
+[node name="G48_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 97
+position = Vector3(543.41512, 0.0, -88.50962)
+
+[node name="G49_0" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 98
+position = Vector3(674.28525, 0.0, -33.81713)
+
+[node name="G49_1" type="Grass3D" parent="."]
+size = Vector2(110.0, 110.0)
+density = 45.0
+lod_distance = 70.0
+blade_height = 0.35
+color_base = Color(0.22, 0.34, 0.12, 1.0)
+color_tip = Color(0.5, 0.62, 0.25, 1.0)
+dry_amount = 0.15
+flowers = 0.03
+seed = 99
+position = Vector3(592.8748, 0.0, 9.03538)
+
+[node name="Rock0" type="StaticBody3D" parent="."]
+position = Vector3(678.31084, 358.44747, 187.03827)
+rotation = Vector3(0.0, 2.41706, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock0"]
+mesh = 10
+size = Vector3(5.4521, 3.05914, 4.63039)
+rock_detail = 6
+rock_seed = 4953
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock0"]
+shape = 1
+radius = 1.376612
+
+[node name="Rock1" type="StaticBody3D" parent="."]
+position = Vector3(274.99369, 180.63743, -573.97315)
+rotation = Vector3(0.0, 0.94733, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock1"]
+mesh = 10
+size = Vector3(4.60395, 2.40986, 5.37695)
+rock_detail = 6
+rock_seed = 9085
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock1"]
+shape = 1
+radius = 1.084436
+
+[node name="Rock2" type="StaticBody3D" parent="."]
+position = Vector3(417.41509, 167.81026, -666.83479)
+rotation = Vector3(0.0, 5.19098, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock2"]
+mesh = 10
+size = Vector3(7.61572, 4.02113, 9.21135)
+rock_detail = 6
+rock_seed = 785
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock2"]
+shape = 1
+radius = 1.809507
+
+[node name="Rock3" type="StaticBody3D" parent="."]
+position = Vector3(-488.13365, 337.99451, 188.98813)
+rotation = Vector3(0.0, 4.59004, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock3"]
+mesh = 10
+size = Vector3(4.3473, 3.31365, 4.74217)
+rock_detail = 6
+rock_seed = 2496
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock3"]
+shape = 1
+radius = 1.491141
+
+[node name="Rock4" type="StaticBody3D" parent="."]
+position = Vector3(-255.87138, 213.41749, -752.53026)
+rotation = Vector3(0.0, 6.11801, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock4"]
+mesh = 10
+size = Vector3(8.15678, 6.40994, 8.40206)
+rock_detail = 6
+rock_seed = 5741
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock4"]
+shape = 1
+radius = 2.884473
+
+[node name="Rock5" type="StaticBody3D" parent="."]
+position = Vector3(582.68147, 333.15786, 25.68772)
+rotation = Vector3(0.0, 4.49364, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock5"]
+mesh = 10
+size = Vector3(6.96895, 3.74388, 8.64527)
+rock_detail = 6
+rock_seed = 2640
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock5"]
+shape = 1
+radius = 1.684744
+
+[node name="Rock6" type="StaticBody3D" parent="."]
+position = Vector3(669.66446, 377.53882, 372.09812)
+rotation = Vector3(0.0, 1.25267, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock6"]
+mesh = 10
+size = Vector3(7.2109, 4.01314, 9.0695)
+rock_detail = 6
+rock_seed = 4302
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock6"]
+shape = 1
+radius = 1.805911
+
+[node name="Rock7" type="StaticBody3D" parent="."]
+position = Vector3(48.35258, 191.31432, 801.64007)
+rotation = Vector3(0.0, 5.48335, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock7"]
+mesh = 10
+size = Vector3(3.75069, 3.36224, 3.94228)
+rock_detail = 6
+rock_seed = 1526
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock7"]
+shape = 1
+radius = 1.513006
+
+[node name="Rock8" type="StaticBody3D" parent="."]
+position = Vector3(-360.15094, 261.56209, 328.04103)
+rotation = Vector3(0.0, 0.3962, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock8"]
+mesh = 10
+size = Vector3(2.76318, 1.9469, 2.69036)
+rock_detail = 6
+rock_seed = 3379
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock8"]
+shape = 1
+radius = 0.876107
+
+[node name="Rock9" type="StaticBody3D" parent="."]
+position = Vector3(601.89715, 362.519, 326.45255)
+rotation = Vector3(0.0, 2.2662, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock9"]
+mesh = 10
+size = Vector3(6.42258, 4.75516, 5.84526)
+rock_detail = 6
+rock_seed = 7573
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock9"]
+shape = 1
+radius = 2.13982
+
+[node name="Rock10" type="StaticBody3D" parent="."]
+position = Vector3(650.43317, 364.03612, -131.8413)
+rotation = Vector3(0.0, 4.82124, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock10"]
+mesh = 10
+size = Vector3(3.59326, 2.74062, 3.53216)
+rock_detail = 6
+rock_seed = 9504
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock10"]
+shape = 1
+radius = 1.233277
+
+[node name="Rock11" type="StaticBody3D" parent="."]
+position = Vector3(-432.99538, 226.85745, -686.76404)
+rotation = Vector3(0.0, 0.97063, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock11"]
+mesh = 10
+size = Vector3(8.04535, 6.58231, 9.53453)
+rock_detail = 6
+rock_seed = 5362
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock11"]
+shape = 1
+radius = 2.962039
+
+[node name="Rock12" type="StaticBody3D" parent="."]
+position = Vector3(202.23645, 194.44705, -539.65197)
+rotation = Vector3(0.0, 0.2096, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock12"]
+mesh = 10
+size = Vector3(5.54271, 3.2514, 4.95215)
+rock_detail = 6
+rock_seed = 6079
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock12"]
+shape = 1
+radius = 1.463132
+
+[node name="Rock13" type="StaticBody3D" parent="."]
+position = Vector3(739.47758, 367.09575, 108.22149)
+rotation = Vector3(0.0, 0.72181, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock13"]
+mesh = 10
+size = Vector3(3.5502, 2.16095, 3.02422)
+rock_detail = 6
+rock_seed = 2240
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock13"]
+shape = 1
+radius = 0.972427
+
+[node name="Rock14" type="StaticBody3D" parent="."]
+position = Vector3(666.61067, 360.90084, 204.62082)
+rotation = Vector3(0.0, 3.23183, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock14"]
+mesh = 10
+size = Vector3(8.77248, 4.68492, 9.97324)
+rock_detail = 6
+rock_seed = 856
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock14"]
+shape = 1
+radius = 2.108215
+
+[node name="Rock15" type="StaticBody3D" parent="."]
+position = Vector3(-305.21768, 178.77421, 489.14031)
+rotation = Vector3(0.0, 2.44416, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock15"]
+mesh = 10
+size = Vector3(2.55815, 1.53567, 2.40286)
+rock_detail = 6
+rock_seed = 1637
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock15"]
+shape = 1
+radius = 0.691052
+
+[node name="Rock16" type="StaticBody3D" parent="."]
+position = Vector3(709.63878, 351.07219, 319.86181)
+rotation = Vector3(0.0, 3.55731, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock16"]
+mesh = 10
+size = Vector3(3.83822, 2.23337, 3.33473)
+rock_detail = 6
+rock_seed = 8528
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock16"]
+shape = 1
+radius = 1.005019
+
+[node name="Rock17" type="StaticBody3D" parent="."]
+position = Vector3(-400.47886, 278.91375, 255.24815)
+rotation = Vector3(0.0, 2.215, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock17"]
+mesh = 10
+size = Vector3(2.1794, 1.92794, 2.61716)
+rock_detail = 6
+rock_seed = 3108
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock17"]
+shape = 1
+radius = 0.867574
+
+[node name="Rock18" type="StaticBody3D" parent="."]
+position = Vector3(484.46601, 187.44053, -385.93979)
+rotation = Vector3(0.0, 1.22873, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock18"]
+mesh = 10
+size = Vector3(5.3613, 4.06529, 6.82046)
+rock_detail = 6
+rock_seed = 8514
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock18"]
+shape = 1
+radius = 1.829379
+
+[node name="Rock19" type="StaticBody3D" parent="."]
+position = Vector3(-541.94953, 385.9667, 153.05251)
+rotation = Vector3(0.0, 3.81867, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock19"]
+mesh = 10
+size = Vector3(8.94993, 6.99724, 8.11955)
+rock_detail = 6
+rock_seed = 7650
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock19"]
+shape = 1
+radius = 3.14876
+
+[node name="Rock20" type="StaticBody3D" parent="."]
+position = Vector3(645.98408, 367.61291, 371.66707)
+rotation = Vector3(0.0, 3.57231, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock20"]
+mesh = 10
+size = Vector3(3.59712, 2.25465, 3.99432)
+rock_detail = 6
+rock_seed = 7534
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock20"]
+shape = 1
+radius = 1.014593
+
+[node name="Rock21" type="StaticBody3D" parent="."]
+position = Vector3(607.47226, 152.37385, -511.22791)
+rotation = Vector3(0.0, 5.413, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock21"]
+mesh = 10
+size = Vector3(5.61033, 3.98424, 5.78547)
+rock_detail = 6
+rock_seed = 174
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock21"]
+shape = 1
+radius = 1.792906
+
+[node name="Rock22" type="StaticBody3D" parent="."]
+position = Vector3(604.33551, 157.04281, -559.48112)
+rotation = Vector3(0.0, 2.50826, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock22"]
+mesh = 10
+size = Vector3(7.45976, 5.01515, 6.20728)
+rock_detail = 6
+rock_seed = 8242
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock22"]
+shape = 1
+radius = 2.256819
+
+[node name="Rock23" type="StaticBody3D" parent="."]
+position = Vector3(-721.30906, 260.42785, -182.50259)
+rotation = Vector3(0.0, 0.97717, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock23"]
+mesh = 10
+size = Vector3(7.94723, 4.21466, 9.22929)
+rock_detail = 6
+rock_seed = 7742
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock23"]
+shape = 1
+radius = 1.896596
+
+[node name="Rock24" type="StaticBody3D" parent="."]
+position = Vector3(411.56571, 169.38542, -559.58733)
+rotation = Vector3(0.0, 2.16468, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock24"]
+mesh = 10
+size = Vector3(7.45755, 6.14001, 7.73278)
+rock_detail = 6
+rock_seed = 7089
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock24"]
+shape = 1
+radius = 2.763003
+
+[node name="Rock25" type="StaticBody3D" parent="."]
+position = Vector3(510.38168, 241.99955, -197.48531)
+rotation = Vector3(0.0, 3.42427, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock25"]
+mesh = 10
+size = Vector3(2.49325, 1.88389, 2.31996)
+rock_detail = 6
+rock_seed = 7664
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock25"]
+shape = 1
+radius = 0.84775
+
+[node name="Rock26" type="StaticBody3D" parent="."]
+position = Vector3(-228.27005, 206.74155, 705.78225)
+rotation = Vector3(0.0, 0.53821, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock26"]
+mesh = 10
+size = Vector3(4.38897, 2.50039, 5.53431)
+rock_detail = 6
+rock_seed = 2676
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock26"]
+shape = 1
+radius = 1.125175
+
+[node name="Rock27" type="StaticBody3D" parent="."]
+position = Vector3(709.31033, 391.18252, 17.96779)
+rotation = Vector3(0.0, 5.72618, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock27"]
+mesh = 10
+size = Vector3(7.53651, 6.38583, 9.47517)
+rock_detail = 6
+rock_seed = 1109
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock27"]
+shape = 1
+radius = 2.873623
+
+[node name="Rock28" type="StaticBody3D" parent="."]
+position = Vector3(-640.91085, 216.40584, -683.9775)
+rotation = Vector3(0.0, 2.50334, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock28"]
+mesh = 10
+size = Vector3(6.99068, 4.9864, 6.60585)
+rock_detail = 6
+rock_seed = 7890
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock28"]
+shape = 1
+radius = 2.243879
+
+[node name="Rock29" type="StaticBody3D" parent="."]
+position = Vector3(529.33161, 160.20634, -521.45439)
+rotation = Vector3(0.0, 6.20517, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock29"]
+mesh = 10
+size = Vector3(5.94326, 4.57952, 7.23917)
+rock_detail = 6
+rock_seed = 2814
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock29"]
+shape = 1
+radius = 2.060786
+
+[node name="Rock30" type="StaticBody3D" parent="."]
+position = Vector3(647.46389, 369.8522, 179.14477)
+rotation = Vector3(0.0, 2.27783, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock30"]
+mesh = 10
+size = Vector3(5.72338, 3.18487, 7.28791)
+rock_detail = 6
+rock_seed = 4073
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock30"]
+shape = 1
+radius = 1.43319
+
+[node name="Rock31" type="StaticBody3D" parent="."]
+position = Vector3(-713.68143, 272.92134, -131.3604)
+rotation = Vector3(0.0, 2.88616, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock31"]
+mesh = 10
+size = Vector3(6.73205, 4.52374, 6.90328)
+rock_detail = 6
+rock_seed = 2406
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock31"]
+shape = 1
+radius = 2.035682
+
+[node name="Rock32" type="StaticBody3D" parent="."]
+position = Vector3(-220.31269, 158.02962, 445.37006)
+rotation = Vector3(0.0, 4.80821, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock32"]
+mesh = 10
+size = Vector3(3.34781, 2.66602, 2.94231)
+rock_detail = 6
+rock_seed = 3843
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock32"]
+shape = 1
+radius = 1.199709
+
+[node name="Rock33" type="StaticBody3D" parent="."]
+position = Vector3(-599.97684, 352.00434, 224.11066)
+rotation = Vector3(0.0, 5.4907, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock33"]
+mesh = 10
+size = Vector3(4.96957, 3.14584, 5.4151)
+rock_detail = 6
+rock_seed = 9077
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock33"]
+shape = 1
+radius = 1.415629
+
+[node name="Rock34" type="StaticBody3D" parent="."]
+position = Vector3(-778.73286, 189.92267, -550.09077)
+rotation = Vector3(0.0, 4.81672, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock34"]
+mesh = 10
+size = Vector3(7.56234, 5.35902, 6.05793)
+rock_detail = 6
+rock_seed = 2107
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock34"]
+shape = 1
+radius = 2.411557
+
+[node name="Rock35" type="StaticBody3D" parent="."]
+position = Vector3(301.8841, 169.196, -519.67564)
+rotation = Vector3(0.0, 4.38313, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock35"]
+mesh = 10
+size = Vector3(2.22492, 1.67793, 2.49303)
+rock_detail = 6
+rock_seed = 1890
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock35"]
+shape = 1
+radius = 0.755068
+
+[node name="Rock36" type="StaticBody3D" parent="."]
+position = Vector3(-775.73546, 202.05417, -312.44687)
+rotation = Vector3(0.0, 4.30171, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock36"]
+mesh = 10
+size = Vector3(2.44128, 1.59173, 2.65855)
+rock_detail = 6
+rock_seed = 1574
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock36"]
+shape = 1
+radius = 0.71628
+
+[node name="Rock37" type="StaticBody3D" parent="."]
+position = Vector3(-300.07867, 189.96942, 368.25463)
+rotation = Vector3(0.0, 3.94349, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock37"]
+mesh = 10
+size = Vector3(4.77932, 2.99629, 4.27185)
+rock_detail = 6
+rock_seed = 6379
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock37"]
+shape = 1
+radius = 1.34833
+
+[node name="Rock38" type="StaticBody3D" parent="."]
+position = Vector3(590.0615, 259.52601, -222.16988)
+rotation = Vector3(0.0, 4.92992, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock38"]
+mesh = 10
+size = Vector3(4.94244, 3.48027, 4.44314)
+rock_detail = 6
+rock_seed = 4224
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock38"]
+shape = 1
+radius = 1.566123
+
+[node name="Rock39" type="StaticBody3D" parent="."]
+position = Vector3(-259.46388, 174.78822, 490.69711)
+rotation = Vector3(0.0, 5.84662, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock39"]
+mesh = 10
+size = Vector3(3.91467, 1.97408, 3.77727)
+rock_detail = 6
+rock_seed = 5153
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock39"]
+shape = 1
+radius = 0.888335
+
+[node name="Rock40" type="StaticBody3D" parent="."]
+position = Vector3(-278.19956, 211.02793, -662.97563)
+rotation = Vector3(0.0, 5.63421, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock40"]
+mesh = 10
+size = Vector3(5.01398, 3.32668, 4.81461)
+rock_detail = 6
+rock_seed = 8699
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock40"]
+shape = 1
+radius = 1.497004
+
+[node name="Rock41" type="StaticBody3D" parent="."]
+position = Vector3(-715.55858, 262.35675, -175.79753)
+rotation = Vector3(0.0, 0.73348, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock41"]
+mesh = 10
+size = Vector3(6.67738, 5.32968, 7.6399)
+rock_detail = 6
+rock_seed = 3594
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock41"]
+shape = 1
+radius = 2.398355
+
+[node name="Rock42" type="StaticBody3D" parent="."]
+position = Vector3(-487.73288, 287.58019, 305.26595)
+rotation = Vector3(0.0, 0.68098, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock42"]
+mesh = 10
+size = Vector3(8.28812, 4.80359, 7.91639)
+rock_detail = 6
+rock_seed = 747
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock42"]
+shape = 1
+radius = 2.161614
+
+[node name="Rock43" type="StaticBody3D" parent="."]
+position = Vector3(570.30237, 226.28705, -267.53498)
+rotation = Vector3(0.0, 0.95611, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock43"]
+mesh = 10
+size = Vector3(2.51551, 2.20959, 2.15505)
+rock_detail = 6
+rock_seed = 495
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock43"]
+shape = 1
+radius = 0.969773
+
+[node name="Rock44" type="StaticBody3D" parent="."]
+position = Vector3(-211.39909, 196.69087, -633.38653)
+rotation = Vector3(0.0, 1.46062, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock44"]
+mesh = 10
+size = Vector3(6.41992, 4.03713, 7.86305)
+rock_detail = 6
+rock_seed = 9392
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock44"]
+shape = 1
+radius = 1.81671
+
+[node name="Rock45" type="StaticBody3D" parent="."]
+position = Vector3(475.83773, 158.27503, -652.33156)
+rotation = Vector3(0.0, 0.96694, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock45"]
+mesh = 10
+size = Vector3(6.84064, 5.35495, 5.93258)
+rock_detail = 6
+rock_seed = 5445
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock45"]
+shape = 1
+radius = 2.409725
+
+[node name="Rock46" type="StaticBody3D" parent="."]
+position = Vector3(-556.57302, 358.21454, 164.96478)
+rotation = Vector3(0.0, 2.56732, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock46"]
+mesh = 10
+size = Vector3(5.80929, 4.3137, 5.53326)
+rock_detail = 6
+rock_seed = 4883
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock46"]
+shape = 1
+radius = 1.941167
+
+[node name="Rock47" type="StaticBody3D" parent="."]
+position = Vector3(112.4895, 198.83053, 855.19575)
+rotation = Vector3(0.0, 1.52354, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock47"]
+mesh = 10
+size = Vector3(3.75424, 3.22622, 3.34288)
+rock_detail = 6
+rock_seed = 4316
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock47"]
+shape = 1
+radius = 1.451797
+
+[node name="Rock48" type="StaticBody3D" parent="."]
+position = Vector3(323.03446, 179.7039, -627.64244)
+rotation = Vector3(0.0, 3.02816, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock48"]
+mesh = 10
+size = Vector3(2.39522, 1.44652, 2.2655)
+rock_detail = 6
+rock_seed = 2230
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock48"]
+shape = 1
+radius = 0.650932
+
+[node name="Rock49" type="StaticBody3D" parent="."]
+position = Vector3(-258.65122, 214.56487, -719.32091)
+rotation = Vector3(0.0, 2.47505, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock49"]
+mesh = 10
+size = Vector3(5.1876, 3.7102, 5.3677)
+rock_detail = 6
+rock_seed = 8786
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock49"]
+shape = 1
+radius = 1.669588
+
+[node name="Rock50" type="StaticBody3D" parent="."]
+position = Vector3(-285.25266, 188.40864, 359.79249)
+rotation = Vector3(0.0, 1.14887, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock50"]
+mesh = 10
+size = Vector3(3.04186, 1.77266, 2.59619)
+rock_detail = 6
+rock_seed = 9710
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock50"]
+shape = 1
+radius = 0.797695
+
+[node name="Rock51" type="StaticBody3D" parent="."]
+position = Vector3(-248.67046, 186.41824, 621.82289)
+rotation = Vector3(0.0, 2.09296, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock51"]
+mesh = 10
+size = Vector3(6.1282, 3.12907, 6.2606)
+rock_detail = 6
+rock_seed = 7029
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock51"]
+shape = 1
+radius = 1.408084
+
+[node name="Rock52" type="StaticBody3D" parent="."]
+position = Vector3(-485.87484, 243.69748, -750.06364)
+rotation = Vector3(0.0, 2.92509, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock52"]
+mesh = 10
+size = Vector3(5.42036, 4.06163, 5.44928)
+rock_detail = 6
+rock_seed = 9460
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock52"]
+shape = 1
+radius = 1.827731
+
+[node name="Rock53" type="StaticBody3D" parent="."]
+position = Vector3(643.92437, 369.78539, 175.41784)
+rotation = Vector3(0.0, 1.41387, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock53"]
+mesh = 10
+size = Vector3(3.7253, 2.68833, 4.66014)
+rock_detail = 6
+rock_seed = 1625
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock53"]
+shape = 1
+radius = 1.209747
+
+[node name="Rock54" type="StaticBody3D" parent="."]
+position = Vector3(-725.722, 195.39508, -678.96829)
+rotation = Vector3(0.0, 3.89401, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock54"]
+mesh = 10
+size = Vector3(6.73178, 3.73853, 6.6144)
+rock_detail = 6
+rock_seed = 4992
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock54"]
+shape = 1
+radius = 1.682339
+
+[node name="Rock55" type="StaticBody3D" parent="."]
+position = Vector3(-691.99653, 213.66004, -437.97421)
+rotation = Vector3(0.0, 4.22041, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock55"]
+mesh = 10
+size = Vector3(7.78543, 4.26666, 7.25457)
+rock_detail = 6
+rock_seed = 4383
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock55"]
+shape = 1
+radius = 1.919998
+
+[node name="Rock56" type="StaticBody3D" parent="."]
+position = Vector3(444.94988, 308.40214, 430.48342)
+rotation = Vector3(0.0, 0.83921, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock56"]
+mesh = 10
+size = Vector3(6.61576, 3.87375, 5.8794)
+rock_detail = 6
+rock_seed = 2631
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock56"]
+shape = 1
+radius = 1.743187
+
+[node name="Rock57" type="StaticBody3D" parent="."]
+position = Vector3(225.4327, 227.10732, 860.26715)
+rotation = Vector3(0.0, 0.49184, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock57"]
+mesh = 10
+size = Vector3(3.28778, 2.55987, 3.11946)
+rock_detail = 6
+rock_seed = 2437
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock57"]
+shape = 1
+radius = 1.151944
+
+[node name="Rock58" type="StaticBody3D" parent="."]
+position = Vector3(-702.89981, 197.99713, -597.96441)
+rotation = Vector3(0.0, 3.25114, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock58"]
+mesh = 10
+size = Vector3(3.80198, 1.98405, 4.93781)
+rock_detail = 6
+rock_seed = 9979
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock58"]
+shape = 1
+radius = 0.892822
+
+[node name="Rock59" type="StaticBody3D" parent="."]
+position = Vector3(-660.72511, 211.59184, -343.80343)
+rotation = Vector3(0.0, 4.05131, 0.0)
+
+[node name="M" type="MeshInstance3D" parent="Rock59"]
+mesh = 10
+size = Vector3(8.27438, 4.93032, 6.64492)
+rock_detail = 6
+rock_seed = 7776
+albedo_color = Color(0.5, 0.49, 0.47, 1.0)
+roughness = 0.9
+
+[node name="S" type="CollisionShape3D" parent="Rock59"]
+shape = 1
+radius = 2.218645

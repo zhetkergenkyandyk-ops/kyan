@@ -1,0 +1,65 @@
+; Quanta Racing — гоночная игра на Quanta Engine
+
+[application]
+config/name = "Quanta Racing"
+run/main_scene = "res://scenes/menu.tscn"
+
+[display]
+window/width = 1920
+window/height = 1080
+window/fullscreen = false
+window/frame_limit = -1
+debug/poly_counter = false
+
+[time]
+time_scale = 1.0
+max_frame_delta = 0.1
+
+[physics]
+gravity = 9.8
+gravity_direction = Vector3(0.0, -1.0, 0.0)
+interpolation = true
+ticks_per_second = 120
+max_steps_per_frame = 8
+solver/substeps = 4
+solver/iterations = 1
+solver/relax_iterations = 1
+solver/contact_hz = 30.0
+solver/contact_damping = 10.0
+solver/max_push_velocity = 3.0
+solver/restitution_threshold = 1.0
+solver/speculative_margin = 0.02
+solver/joint_hz = 60.0
+solver/joint_damping = 2.0
+solver/joint_warm_start = true
+solver/max_linear_velocity = 1000.0
+sleep/enabled = true
+sleep/time = 0.5
+sleep/linear_threshold = 0.06
+sleep/angular_threshold = 0.08
+
+[rendering]
+clear_color = Color(0.02, 0.02, 0.03, 1.0)
+render_scale = 1.0
+quality = 3
+
+[autoload]
+G = "res://scripts/global.lua"
+
+[input]
+ui_accept = ["Enter", "KpEnter", "Pad A"]
+ui_cancel = ["Escape", "Pad B"]
+ui_left = ["Left", "Pad Left"]
+ui_right = ["Right", "Pad Right"]
+ui_up = ["Up", "Pad Up"]
+ui_down = ["Down", "Pad Down"]
+accelerate = ["W", "Up", "Pad RT"]
+brake = ["S", "Down", "Pad LT"]
+steer_left = ["A", "Left", "Pad LX-"]
+steer_right = ["D", "Right", "Pad LX+"]
+handbrake = ["Space", "Pad A"]
+nitro = ["Shift", "Pad B"]
+camera = ["C", "Pad Y"]
+look_back = ["Q", "Pad RB"]
+reset = ["R", "Pad X"]
+pause = ["Escape", "Pad Start"]

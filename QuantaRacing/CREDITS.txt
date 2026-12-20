@@ -1,0 +1,31 @@
+QUANTA RACING — авторы ресурсов
+================================
+
+Движок: Quanta Engine. В движок добавлены сеть UDP (P2P), сохранения и настройки графики
+из скриптов; изменения лежат в source/engine.patch.
+
+МАШИНЫ
+  • «Strada GT»: модель «Ferrari 458 Italia» by vicent091036 (из примеров three.js),
+    лицензия CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+    Изменено: удалены логотипы и эмблемы, модель разделена на кузов, окраску и колёса,
+    переименована. Игра не связана с Ferrari S.p.A.; товарные знаки не используются.
+  • «Vortex Concept»: модель «Car Concept» из Khronos glTF Sample Assets,
+    лицензия CC BY 4.0. Изменено: разделение на детали, материалы стёкол и фар.
+  • Kiwi R1, Chispa GT2, Brasa 24, Trovão AWD, Basalto S5, Redemoinho X:
+    «Rally Cars Low Poly 3D Models» by Kayque Rotondo
+    (github.com/kayquer/rally-cars-low-poly-3d-models), лицензия CC0 1.0, HD-текстуры набора.
+
+ТЕКСТУРЫ
+  Асфальт, грунт, трава, скалы, песок, снег, бетон, контейнеры — Poly Haven
+  (polyhaven.com), лицензия CC0. Использованы: asphalt_04, asphalt_track, asphalt_snow,
+  sparse_grass, rocky_terrain_02, rock_face_03, aerial_rocks_02, cliff_side, sand_01,
+  coast_sand_01, rocky_trail, gravel_floor, forest_ground_04, snow_02, forest_floor,
+  dry_decay_leaves, withered_grass, brushed_concrete, concrete_wall_008, rough_concrete,
+  container_side, corrugated_iron_02. На их основе нарисованы разметка, лужи и поребрики.
+  Фасады зданий, рекламные щиты, толпа на трибунах — сгенерированы процедурно.
+
+ЗВУК И МУЗЫКА
+  Моторы, шины, удары, интерфейс и музыка синтезированы специально для игры.
+
+ТРАССЫ
+  Рельеф, дороги, леса, трава и постройки созданы генератором (source/generator).

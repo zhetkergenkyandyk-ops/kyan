@@ -1,0 +1,1527 @@
+[quanta_scene format=1]
+
+[node name="Track" type="Node3D"]
+groups = ["track"]
+
+[node name="Env" type="WorldEnvironment" parent="."]
+background_mode = 2
+sky_type = 0
+sky_top_color = Color(0.004, 0.006, 0.016, 1.0)
+sky_horizon_color = Color(0.035, 0.03, 0.06, 1.0)
+ground_horizon_color = Color(0.02, 0.02, 0.03, 1.0)
+ground_bottom_color = Color(0.01, 0.01, 0.012, 1.0)
+ambient_light_source = 2
+ambient_light_color = Color(0.12, 0.13, 0.2, 1.0)
+ambient_light_energy = 0.35
+tonemap_mode = 4
+tonemap_exposure = 1.25
+ssr_enabled = true
+ssao_enabled = true
+glow_enabled = true
+glow_intensity = 1.4
+fog_enabled = true
+fog_density = 0.0012
+fog_light_color = Color(0.08, 0.07, 0.12, 1.0)
+vignette = 0.45
+motion_blur = 0.25
+ssil_enabled = true
+gi_method = 0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.9, 0.7, 0.0)
+light_energy = 0.06
+light_color = Color(0.6, 0.7, 1.0, 1.0)
+directional_shadow_max_distance = 150.0
+shadow_virtual = true
+
+[node name="Terrain" type="Terrain3D" parent="."]
+size = 4096.0
+resolution = 4
+data_file = "res://tracks/neon/terrain.terrain"
+data_id = "trk_neon"
+data_rev = 1
+slope_layer = 0
+lod_distance = 160.0
+normal_strength = 1.2
+layer1_texture = "res://tex/t_concrete.png"
+layer1_normal = "res://tex/t_concrete_n.jpg"
+layer1_tile = 6.0
+layer1_tint = Color(0.6, 0.6, 0.62, 1.0)
+layer2_texture = "res://tex/t_rock.png"
+layer2_normal = "res://tex/t_rock_n.jpg"
+layer2_tile = 12.0
+layer2_tint = Color(0.6, 0.6, 0.6, 1.0)
+layer3_texture = "res://tex/t_concrete.png"
+layer3_normal = "res://tex/t_concrete_n.jpg"
+layer3_tile = 4.0
+layer3_tint = Color(0.55, 0.55, 0.55, 1.0)
+layer4_texture = "res://tex/t_gravel2.png"
+layer4_normal = "res://tex/t_gravel2_n.jpg"
+layer4_tile = 4.0
+layer4_tint = Color(0.5, 0.5, 0.5, 1.0)
+
+[node name="Backdrop" type="Terrain3D" parent="."]
+size = 16384.0
+resolution = 3
+data_file = "res://tracks/neon/backdrop.terrain"
+data_id = "bd_neon"
+data_rev = 1
+slope_layer = 0
+lod_distance = 400.0
+normal_strength = 1.2
+layer1_texture = "res://tex/t_concrete.png"
+layer1_normal = "res://tex/t_concrete_n.jpg"
+layer1_tile = 18.0
+layer1_tint = Color(0.6, 0.6, 0.62, 1.0)
+layer2_texture = "res://tex/t_rock.png"
+layer2_normal = "res://tex/t_rock_n.jpg"
+layer2_tile = 36.0
+layer2_tint = Color(0.6, 0.6, 0.6, 1.0)
+layer3_texture = "res://tex/t_concrete.png"
+layer3_normal = "res://tex/t_concrete_n.jpg"
+layer3_tile = 12.0
+layer3_tint = Color(0.55, 0.55, 0.55, 1.0)
+layer4_texture = "res://tex/t_gravel2.png"
+layer4_normal = "res://tex/t_gravel2_n.jpg"
+layer4_tile = 12.0
+layer4_tint = Color(0.5, 0.5, 0.5, 1.0)
+collision = false
+
+[node name="Road" type="StaticBody3D" parent="."]
+groups = ["road"]
+
+[node name="M" type="MeshInstance3D" parent="Road"]
+mesh = 9
+mesh_file = "res://tracks/neon/road.glb"
+
+[node name="S" type="CollisionShape3D" parent="Road"]
+shape = 4
+
+[node name="Curbs" type="StaticBody3D" parent="."]
+
+[node name="M" type="MeshInstance3D" parent="Curbs"]
+mesh = 9
+mesh_file = "res://tracks/neon/curbs.glb"
+
+[node name="S" type="CollisionShape3D" parent="Curbs"]
+shape = 4
+
+[node name="Walls" type="StaticBody3D" parent="."]
+groups = ["walls"]
+
+[node name="M" type="MeshInstance3D" parent="Walls"]
+mesh = 9
+mesh_file = "res://tracks/neon/walls.glb"
+
+[node name="Col" type="MeshInstance3D" parent="Walls"]
+mesh = 9
+mesh_file = "res://tracks/neon/walls_col.glb"
+visible = false
+
+[node name="S" type="CollisionShape3D" parent="Walls/Col"]
+shape = 4
+
+[node name="Start" type="MeshInstance3D" parent="."]
+mesh = 9
+mesh_file = "res://tracks/neon/start.glb"
+
+[node name="City" type="MeshInstance3D" parent="."]
+mesh = 9
+mesh_file = "res://tracks/neon/city.glb"
+
+[node name="L0" type="OmniLight3D" parent="."]
+position = Vector3(-337.14042, 10.0, -707.80031)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L1" type="OmniLight3D" parent="."]
+position = Vector3(-309.13678, 10.0, -692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L2" type="OmniLight3D" parent="."]
+position = Vector3(-281.1307, 10.0, -707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L3" type="OmniLight3D" parent="."]
+position = Vector3(-253.12463, 10.0, -692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L4" type="OmniLight3D" parent="."]
+position = Vector3(-225.11855, 10.0, -707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L5" type="OmniLight3D" parent="."]
+position = Vector3(-197.11247, 10.0, -692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L6" type="OmniLight3D" parent="."]
+position = Vector3(-169.1064, 10.0, -707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L7" type="OmniLight3D" parent="."]
+position = Vector3(-141.10032, 10.0, -692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L8" type="OmniLight3D" parent="."]
+position = Vector3(-113.09424, 10.0, -707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L9" type="OmniLight3D" parent="."]
+position = Vector3(-85.08817, 10.0, -692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L10" type="OmniLight3D" parent="."]
+position = Vector3(-57.08209, 10.0, -707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L11" type="OmniLight3D" parent="."]
+position = Vector3(-29.07601, 10.0, -692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L12" type="OmniLight3D" parent="."]
+position = Vector3(-1.06994, 10.0, -707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L13" type="OmniLight3D" parent="."]
+position = Vector3(26.93614, 10.0, -692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L14" type="OmniLight3D" parent="."]
+position = Vector3(54.94222, 10.0, -707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L15" type="OmniLight3D" parent="."]
+position = Vector3(82.94829, 10.0, -692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L16" type="OmniLight3D" parent="."]
+position = Vector3(110.95437, 10.0, -707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L17" type="OmniLight3D" parent="."]
+position = Vector3(138.96045, 10.0, -692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L18" type="OmniLight3D" parent="."]
+position = Vector3(166.96652, 10.0, -707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L19" type="OmniLight3D" parent="."]
+position = Vector3(194.9726, 10.0, -692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L20" type="OmniLight3D" parent="."]
+position = Vector3(222.97868, 10.0, -707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L21" type="OmniLight3D" parent="."]
+position = Vector3(251.00652, 10.0, -692.2221)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L22" type="OmniLight3D" parent="."]
+position = Vector3(278.95447, 10.0, -707.93519)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L23" type="OmniLight3D" parent="."]
+position = Vector3(307.01823, 10.0, -692.44854)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L24" type="OmniLight3D" parent="."]
+position = Vector3(335.04804, 10.0, -708.03337)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L25" type="OmniLight3D" parent="."]
+position = Vector3(362.31043, 10.0, -691.74928)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L26" type="OmniLight3D" parent="."]
+position = Vector3(392.23708, 10.0, -690.6183)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L27" type="OmniLight3D" parent="."]
+position = Vector3(391.75804, 10.0, -660.11427)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L28" type="OmniLight3D" parent="."]
+position = Vector3(408.06427, 10.0, -632.87466)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L29" type="OmniLight3D" parent="."]
+position = Vector3(392.37817, 10.0, -604.89635)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L30" type="OmniLight3D" parent="."]
+position = Vector3(407.81974, 10.0, -576.81533)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L31" type="OmniLight3D" parent="."]
+position = Vector3(392.2, 10.0, -548.83739)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L32" type="OmniLight3D" parent="."]
+position = Vector3(407.8, 10.0, -520.83131)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L33" type="OmniLight3D" parent="."]
+position = Vector3(392.2, 10.0, -492.82523)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L34" type="OmniLight3D" parent="."]
+position = Vector3(407.74183, 10.0, -464.7773)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L35" type="OmniLight3D" parent="."]
+position = Vector3(391.97533, 10.0, -436.85258)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L36" type="OmniLight3D" parent="."]
+position = Vector3(407.58517, 10.0, -408.88875)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L37" type="OmniLight3D" parent="."]
+position = Vector3(395.86161, 10.0, -377.74887)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L38" type="OmniLight3D" parent="."]
+position = Vector3(424.27127, 10.0, -365.61251)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L39" type="OmniLight3D" parent="."]
+position = Vector3(445.20043, 10.0, -342.30668)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L40" type="OmniLight3D" parent="."]
+position = Vector3(473.52284, 10.0, -357.53156)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L41" type="OmniLight3D" parent="."]
+position = Vector3(501.5856, 10.0, -342.06196)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L42" type="OmniLight3D" parent="."]
+position = Vector3(529.5309, 10.0, -357.79674)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L43" type="OmniLight3D" parent="."]
+position = Vector3(557.54808, 10.0, -342.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L44" type="OmniLight3D" parent="."]
+position = Vector3(585.55416, 10.0, -357.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L45" type="OmniLight3D" parent="."]
+position = Vector3(613.56038, 10.0, -342.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L46" type="OmniLight3D" parent="."]
+position = Vector3(641.51858, 10.0, -357.89487)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L47" type="OmniLight3D" parent="."]
+position = Vector3(669.59899, 10.0, -342.45232)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L48" type="OmniLight3D" parent="."]
+position = Vector3(697.74613, 10.0, -357.91561)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L49" type="OmniLight3D" parent="."]
+position = Vector3(720.8067, 10.0, -337.48085)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L50" type="OmniLight3D" parent="."]
+position = Vector3(750.94917, 10.0, -328.69428)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L51" type="OmniLight3D" parent="."]
+position = Vector3(742.28577, 10.0, -298.09817)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L52" type="OmniLight3D" parent="."]
+position = Vector3(758.06931, 10.0, -270.2459)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L53" type="OmniLight3D" parent="."]
+position = Vector3(742.38579, 10.0, -242.27851)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L54" type="OmniLight3D" parent="."]
+position = Vector3(757.85626, 10.0, -214.20573)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L55" type="OmniLight3D" parent="."]
+position = Vector3(742.2, 10.0, -186.23144)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L56" type="OmniLight3D" parent="."]
+position = Vector3(757.8, 10.0, -158.22536)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L57" type="OmniLight3D" parent="."]
+position = Vector3(742.2, 10.0, -130.21929)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L58" type="OmniLight3D" parent="."]
+position = Vector3(757.8, 10.0, -102.21321)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L59" type="OmniLight3D" parent="."]
+position = Vector3(742.2, 10.0, -74.20713)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L60" type="OmniLight3D" parent="."]
+position = Vector3(757.8, 10.0, -46.20106)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L61" type="OmniLight3D" parent="."]
+position = Vector3(742.2, 10.0, -18.19498)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L62" type="OmniLight3D" parent="."]
+position = Vector3(757.8, 10.0, 9.8111)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L63" type="OmniLight3D" parent="."]
+position = Vector3(742.2, 10.0, 37.81717)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L64" type="OmniLight3D" parent="."]
+position = Vector3(757.8, 10.0, 65.82325)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L65" type="OmniLight3D" parent="."]
+position = Vector3(742.2, 10.0, 93.82933)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L66" type="OmniLight3D" parent="."]
+position = Vector3(757.8, 10.0, 121.8354)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L67" type="OmniLight3D" parent="."]
+position = Vector3(742.2104, 10.0, 149.85747)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L68" type="OmniLight3D" parent="."]
+position = Vector3(757.91744, 10.0, 177.81013)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L69" type="OmniLight3D" parent="."]
+position = Vector3(742.44021, 10.0, 205.87881)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L70" type="OmniLight3D" parent="."]
+position = Vector3(758.0426, 10.0, 233.89843)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L71" type="OmniLight3D" parent="."]
+position = Vector3(741.80179, 10.0, 261.25768)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L72" type="OmniLight3D" parent="."]
+position = Vector3(741.55001, 10.0, 291.31343)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L73" type="OmniLight3D" parent="."]
+position = Vector3(711.51134, 10.0, 291.78607)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L74" type="OmniLight3D" parent="."]
+position = Vector3(684.18767, 10.0, 308.04068)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L75" type="OmniLight3D" parent="."]
+position = Vector3(656.1659, 10.0, 292.44185)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L76" type="OmniLight3D" parent="."]
+position = Vector3(628.09796, 10.0, 307.9205)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L77" type="OmniLight3D" parent="."]
+position = Vector3(600.14635, 10.0, 292.21209)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L78" type="OmniLight3D" parent="."]
+position = Vector3(572.12315, 10.0, 307.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L79" type="OmniLight3D" parent="."]
+position = Vector3(544.11707, 10.0, 292.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L80" type="OmniLight3D" parent="."]
+position = Vector3(516.11099, 10.0, 307.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L81" type="OmniLight3D" parent="."]
+position = Vector3(488.10492, 10.0, 292.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L82" type="OmniLight3D" parent="."]
+position = Vector3(460.0705, 10.0, 307.7587)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L83" type="OmniLight3D" parent="."]
+position = Vector3(432.12954, 10.0, 292.03302)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L84" type="OmniLight3D" parent="."]
+position = Vector3(404.07571, 10.0, 307.53467)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L85" type="OmniLight3D" parent="."]
+position = Vector3(375.97645, 10.0, 292.04606)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L86" type="OmniLight3D" parent="."]
+position = Vector3(352.56774, 10.0, 310.83107)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L87" type="OmniLight3D" parent="."]
+position = Vector3(321.33137, 10.0, 317.51411)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L88" type="OmniLight3D" parent="."]
+position = Vector3(327.80177, 10.0, 348.2166)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L89" type="OmniLight3D" parent="."]
+position = Vector3(311.93046, 10.0, 375.98816)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L90" type="OmniLight3D" parent="."]
+position = Vector3(327.62051, 10.0, 403.9543)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L91" type="OmniLight3D" parent="."]
+position = Vector3(312.15939, 10.0, 432.03037)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L92" type="OmniLight3D" parent="."]
+position = Vector3(327.8, 10.0, 460.00532)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L93" type="OmniLight3D" parent="."]
+position = Vector3(312.2, 10.0, 488.0114)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L94" type="OmniLight3D" parent="."]
+position = Vector3(327.8, 10.0, 516.01748)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L95" type="OmniLight3D" parent="."]
+position = Vector3(312.2, 10.0, 544.02356)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L96" type="OmniLight3D" parent="."]
+position = Vector3(327.85768, 10.0, 571.99457)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L97" type="OmniLight3D" parent="."]
+position = Vector3(312.39923, 10.0, 600.07232)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L98" type="OmniLight3D" parent="."]
+position = Vector3(328.0669, 10.0, 628.05301)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L99" type="OmniLight3D" parent="."]
+position = Vector3(312.06206, 10.0, 655.72686)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L100" type="OmniLight3D" parent="."]
+position = Vector3(315.96731, 10.0, 686.27904)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L101" type="OmniLight3D" parent="."]
+position = Vector3(283.78032, 10.0, 691.59046)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L102" type="OmniLight3D" parent="."]
+position = Vector3(260.03313, 10.0, 707.99288)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L103" type="OmniLight3D" parent="."]
+position = Vector3(231.96728, 10.0, 692.46271)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L104" type="OmniLight3D" parent="."]
+position = Vector3(203.91412, 10.0, 707.9675)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L105" type="OmniLight3D" parent="."]
+position = Vector3(175.97064, 10.0, 692.24814)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L106" type="OmniLight3D" parent="."]
+position = Vector3(147.93647, 10.0, 707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L107" type="OmniLight3D" parent="."]
+position = Vector3(119.9304, 10.0, 692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L108" type="OmniLight3D" parent="."]
+position = Vector3(91.92432, 10.0, 707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L109" type="OmniLight3D" parent="."]
+position = Vector3(63.91825, 10.0, 692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L110" type="OmniLight3D" parent="."]
+position = Vector3(35.91217, 10.0, 707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L111" type="OmniLight3D" parent="."]
+position = Vector3(7.90609, 10.0, 692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L112" type="OmniLight3D" parent="."]
+position = Vector3(-20.09998, 10.0, 707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L113" type="OmniLight3D" parent="."]
+position = Vector3(-48.10606, 10.0, 692.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L114" type="OmniLight3D" parent="."]
+position = Vector3(-76.11214, 10.0, 707.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L115" type="OmniLight3D" parent="."]
+position = Vector3(-104.14492, 10.0, 692.24163)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L116" type="OmniLight3D" parent="."]
+position = Vector3(-132.08946, 10.0, 707.95947)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L117" type="OmniLight3D" parent="."]
+position = Vector3(-160.14567, 10.0, 692.4593)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L118" type="OmniLight3D" parent="."]
+position = Vector3(-188.19807, 10.0, 708.00868)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L119" type="OmniLight3D" parent="."]
+position = Vector3(-213.69873, 10.0, 691.65681)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L120" type="OmniLight3D" parent="."]
+position = Vector3(-244.65261, 10.0, 687.92293)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L121" type="OmniLight3D" parent="."]
+position = Vector3(-241.98688, 10.0, 657.4785)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L122" type="OmniLight3D" parent="."]
+position = Vector3(-258.06362, 10.0, 629.86928)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L123" type="OmniLight3D" parent="."]
+position = Vector3(-242.40703, 10.0, 601.88124)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L124" type="OmniLight3D" parent="."]
+position = Vector3(-257.86473, 10.0, 573.80324)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L125" type="OmniLight3D" parent="."]
+position = Vector3(-242.2, 10.0, 545.83347)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L126" type="OmniLight3D" parent="."]
+position = Vector3(-257.8, 10.0, 517.8274)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L127" type="OmniLight3D" parent="."]
+position = Vector3(-242.2, 10.0, 489.82132)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L128" type="OmniLight3D" parent="."]
+position = Vector3(-257.8, 10.0, 461.81524)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L129" type="OmniLight3D" parent="."]
+position = Vector3(-242.2, 10.0, 433.80916)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L130" type="OmniLight3D" parent="."]
+position = Vector3(-257.8, 10.0, 405.80309)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L131" type="OmniLight3D" parent="."]
+position = Vector3(-242.2, 10.0, 377.79701)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L132" type="OmniLight3D" parent="."]
+position = Vector3(-257.79976, 10.0, 349.78895)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L133" type="OmniLight3D" parent="."]
+position = Vector3(-242.11415, 10.0, 321.82393)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L134" type="OmniLight3D" parent="."]
+position = Vector3(-257.57379, 10.0, 293.74714)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L135" type="OmniLight3D" parent="."]
+position = Vector3(-241.95159, 10.0, 265.73621)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L136" type="OmniLight3D" parent="."]
+position = Vector3(-258.26216, 10.0, 238.54267)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L137" type="OmniLight3D" parent="."]
+position = Vector3(-258.81477, 10.0, 208.31483)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L138" type="OmniLight3D" parent="."]
+position = Vector3(-289.04088, 10.0, 208.22208)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L139" type="OmniLight3D" parent="."]
+position = Vector3(-316.34201, 10.0, 191.94896)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L140" type="OmniLight3D" parent="."]
+position = Vector3(-344.34949, 10.0, 207.57633)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L141" type="OmniLight3D" parent="."]
+position = Vector3(-372.42654, 10.0, 192.11713)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L142" type="OmniLight3D" parent="."]
+position = Vector3(-400.39241, 10.0, 207.79986)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L143" type="OmniLight3D" parent="."]
+position = Vector3(-428.39995, 10.0, 192.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L144" type="OmniLight3D" parent="."]
+position = Vector3(-456.40602, 10.0, 207.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L145" type="OmniLight3D" parent="."]
+position = Vector3(-484.4121, 10.0, 192.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L146" type="OmniLight3D" parent="."]
+position = Vector3(-512.41818, 10.0, 207.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L147" type="OmniLight3D" parent="."]
+position = Vector3(-540.42425, 10.0, 192.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L148" type="OmniLight3D" parent="."]
+position = Vector3(-568.43033, 10.0, 207.8)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L149" type="OmniLight3D" parent="."]
+position = Vector3(-596.43648, 10.0, 192.2)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L150" type="OmniLight3D" parent="."]
+position = Vector3(-624.40574, 10.0, 207.86756)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L151" type="OmniLight3D" parent="."]
+position = Vector3(-652.48367, 10.0, 192.40978)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L152" type="OmniLight3D" parent="."]
+position = Vector3(-680.47457, 10.0, 208.06206)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L153" type="OmniLight3D" parent="."]
+position = Vector3(-708.05221, 10.0, 191.95795)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L154" type="OmniLight3D" parent="."]
+position = Vector3(-738.45477, 10.0, 194.19286)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L155" type="OmniLight3D" parent="."]
+position = Vector3(-741.64221, 10.0, 163.54698)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L156" type="OmniLight3D" parent="."]
+position = Vector3(-758.01369, 10.0, 137.58932)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L157" type="OmniLight3D" parent="."]
+position = Vector3(-742.45764, 10.0, 109.5413)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L158" type="OmniLight3D" parent="."]
+position = Vector3(-757.95546, 10.0, 81.48372)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L159" type="OmniLight3D" parent="."]
+position = Vector3(-742.23825, 10.0, 53.53878)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L160" type="OmniLight3D" parent="."]
+position = Vector3(-757.8, 10.0, 25.50669)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L161" type="OmniLight3D" parent="."]
+position = Vector3(-742.2, 10.0, -2.49939)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L162" type="OmniLight3D" parent="."]
+position = Vector3(-757.8, 10.0, -30.50547)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L163" type="OmniLight3D" parent="."]
+position = Vector3(-742.2, 10.0, -58.51154)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L164" type="OmniLight3D" parent="."]
+position = Vector3(-757.80163, 10.0, -86.51234)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L165" type="OmniLight3D" parent="."]
+position = Vector3(-742.28034, 10.0, -114.55621)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L166" type="OmniLight3D" parent="."]
+position = Vector3(-758.00269, 10.0, -142.49798)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L167" type="OmniLight3D" parent="."]
+position = Vector3(-742.46971, 10.0, -170.53387)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L168" type="OmniLight3D" parent="."]
+position = Vector3(-757.87307, 10.0, -198.69423)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L169" type="OmniLight3D" parent="."]
+position = Vector3(-737.18521, 10.0, -221.34221)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L170" type="OmniLight3D" parent="."]
+position = Vector3(-727.94894, 10.0, -251.348)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L171" type="OmniLight3D" parent="."]
+position = Vector3(-697.15163, 10.0, -242.33097)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L172" type="OmniLight3D" parent="."]
+position = Vector3(-669.28111, 10.0, -258.03868)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L173" type="OmniLight3D" parent="."]
+position = Vector3(-641.35954, 10.0, -242.2589)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L174" type="OmniLight3D" parent="."]
+position = Vector3(-613.26902, 10.0, -257.76636)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L175" type="OmniLight3D" parent="."]
+position = Vector3(-585.34754, 10.0, -241.98625)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L176" type="OmniLight3D" parent="."]
+position = Vector3(-557.39228, 10.0, -257.59319)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L177" type="OmniLight3D" parent="."]
+position = Vector3(-526.55461, 10.0, -246.47018)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L178" type="OmniLight3D" parent="."]
+position = Vector3(-514.86141, 10.0, -275.34332)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L179" type="OmniLight3D" parent="."]
+position = Vector3(-492.23786, 10.0, -296.63801)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L180" type="OmniLight3D" parent="."]
+position = Vector3(-507.53408, 10.0, -324.87297)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L181" type="OmniLight3D" parent="."]
+position = Vector3(-491.97957, 10.0, -352.89529)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L182" type="OmniLight3D" parent="."]
+position = Vector3(-507.69986, 10.0, -380.83827)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L183" type="OmniLight3D" parent="."]
+position = Vector3(-492.19333, 10.0, -408.89059)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L184" type="OmniLight3D" parent="."]
+position = Vector3(-507.8, 10.0, -436.88444)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L185" type="OmniLight3D" parent="."]
+position = Vector3(-492.2, 10.0, -464.89051)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L186" type="OmniLight3D" parent="."]
+position = Vector3(-507.8, 10.0, -492.89659)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L187" type="OmniLight3D" parent="."]
+position = Vector3(-492.2, 10.0, -520.90267)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L188" type="OmniLight3D" parent="."]
+position = Vector3(-507.82388, 10.0, -548.88694)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L189" type="OmniLight3D" parent="."]
+position = Vector3(-492.33491, 10.0, -576.9497)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L190" type="OmniLight3D" parent="."]
+position = Vector3(-508.04601, 10.0, -604.89835)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L191" type="OmniLight3D" parent="."]
+position = Vector3(-492.44211, 10.0, -632.88858)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L192" type="OmniLight3D" parent="."]
+position = Vector3(-507.45379, 10.0, -661.36619)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L193" type="OmniLight3D" parent="."]
+position = Vector3(-481.06, 10.0, -679.73378)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L194" type="OmniLight3D" parent="."]
+position = Vector3(-463.86924, 10.0, -707.27384)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L195" type="OmniLight3D" parent="."]
+position = Vector3(-435.11713, 10.0, -692.43268)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L196" type="OmniLight3D" parent="."]
+position = Vector3(-407.13598, 10.0, -708.04893)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L197" type="OmniLight3D" parent="."]
+position = Vector3(-379.18783, 10.0, -692.3361)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="L198" type="OmniLight3D" parent="."]
+position = Vector3(-351.12391, 10.0, -707.82249)
+light_energy = 9.0
+light_color = Color(1.0, 0.82, 0.55, 1.0)
+omni_range = 28.0
+light_size = 0.3
+
+[node name="Lamps" type="MeshInstance3D" parent="."]
+mesh = 9
+mesh_file = "res://tracks/neon/lights.glb"

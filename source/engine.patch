@@ -1,0 +1,234 @@
+diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/CMakeLists.txt src_engine/CMakeLists.txt
+--- eng/QuantaEngine_source/CMakeLists.txt	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/CMakeLists.txt	2026-12-20 20:38:10.122658117 +0000
+@@ -67,7 +67,7 @@
+   add_dependencies(quanta shaders)
+ endif()
+ if(WIN32)
+-  target_link_libraries(quanta PRIVATE ${TP}/glfw-3.4.bin.WIN64/lib-mingw-w64/libglfw3.a gdi32 winmm ole32 uuid shell32 comdlg32 imm32 bcrypt)
++  target_link_libraries(quanta PRIVATE ${TP}/glfw-3.4.bin.WIN64/lib-mingw-w64/libglfw3.a gdi32 winmm ole32 uuid shell32 comdlg32 imm32 bcrypt ws2_32 iphlpapi)
+   target_link_options(quanta PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
+   if(EXISTS ${CMAKE_SOURCE_DIR}/res/app.rc)
+     target_sources(quanta PRIVATE ${CMAKE_SOURCE_DIR}/res/app.rc)
+diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/src/game/lua_api.cpp src_engine/src/game/lua_api.cpp
+--- eng/QuantaEngine_source/src/game/lua_api.cpp	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/game/lua_api.cpp	2026-12-20 20:38:33.966610941 +0000
+@@ -16,6 +16,7 @@
+ #include <lauxlib.h>
+ #include <lualib.h>
+ }
++void netRegister(lua_State* L, int api);
+ 
+ using game::Runtime;
+ namespace lapi {
+@@ -970,6 +971,7 @@
+   lua_newtable(L); reg(L, "__index", en_index); reg(L, "__newindex", en_newindex); lua_setmetatable(L, -2); lua_setfield(L, api, "Engine");
+   lua_newtable(L); reg(L, "get_ticks_msec", tm_msec); reg(L, "get_ticks_usec", tm_usec); reg(L, "get_unix_time_from_system", tm_unix); lua_setfield(L, api, "Time");
+   lua_newtable(L); reg(L, "raycast", ph_raycast); reg(L, "explode", ph_explode); reg(L, "overlap_sphere", ph_overlap_sphere); reg(L, "overlap_box", ph_overlap_box); reg(L, "sphere_cast", ph_sphere_cast); lua_newtable(L); reg(L, "__index", ph_index); reg(L, "__newindex", ph_newindex); lua_setmetatable(L, -2); lua_setfield(L, api, "Physics");
++  ::netRegister(L, api);
+   lua_pushvalue(L, api); lua_rawsetp(L, LUA_REGISTRYINDEX, &K_API);
+   // Tween: create_tween() и шаг анимаций
+   if (luaL_loadbuffer(L, kTweenLua, strlen(kTweenLua), "=tween") == LUA_OK) { lua_pushvalue(L, api); if (lua_pcall(L, 1, 1, 0) == LUA_OK) lua_rawsetp(L, LUA_REGISTRYINDEX, &K_TWSTEP); else { loge("tween: %s", lua_tostring(L, -1)); lua_pop(L, 1); } }
+diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/src/game/net.cpp src_engine/src/game/net.cpp
+--- eng/QuantaEngine_source/src/game/net.cpp	1970-01-01 00:00:00.000000000 +0000
++++ src_engine/src/game/net.cpp	2026-12-20 20:38:20.700661970 +0000
+@@ -0,0 +1,186 @@
++// Quanta: сеть для игр (UDP, P2P) и сохранения игрока — привязки Lua.
++//   Net.open(порт) → true/false        открыть UDP-сокет (0 — любой свободный порт); широковещание разрешено
++//   Net.close()                        закрыть
++//   Net.port() → число                  порт сокета
++//   Net.send(ip, порт, данные) → bool   отправить датаграмму (данные — строка, до ~1200 байт для надёжности)
++//   Net.broadcast(порт, данные)         широковещание в локальной сети (255.255.255.255 и широковещательные адреса интерфейсов)
++//   Net.recv() → { {ip=, port=, data=}, … }   все пришедшие датаграммы (не блокирует)
++//   Net.local_ips() → { "192.168.1.5", … }    адреса этого компьютера (IPv4)
++//   Net.resolve(имя) → ip или nil       имя хоста → IPv4
++//   Save.write(имя, текст) → bool, Save.read(имя) → текст или nil, Save.dir() → папка сохранений
++//   Engine.quality / render_scale / fullscreen / vsync / dynamic_res / target_fps — настройки графики из игры
++#include "runtime.h"
++#include "../core/util.h"
++#include "../platform/app.h"
++extern "C" {
++#include <lua.h>
++#include <lauxlib.h>
++}
++#include <string>
++#include <vector>
++#include <cstring>
++#ifdef _WIN32
++#include <winsock2.h>
++#include <ws2tcpip.h>
++#include <iphlpapi.h>
++typedef SOCKET sock_t; static const sock_t BADSOCK = INVALID_SOCKET;
++#define CLOSESOCK closesocket
++#else
++#include <sys/socket.h>
++#include <netinet/in.h>
++#include <arpa/inet.h>
++#include <netdb.h>
++#include <unistd.h>
++#include <fcntl.h>
++#include <ifaddrs.h>
++#include <net/if.h>
++typedef int sock_t; static const sock_t BADSOCK = -1;
++#define CLOSESOCK close
++#endif
++
++namespace {
++sock_t g_sock = BADSOCK; int g_port = 0; bool g_wsa = false;
++void initNet() {
++#ifdef _WIN32
++  if (!g_wsa) { WSADATA w; if (WSAStartup(MAKEWORD(2, 2), &w) == 0) g_wsa = true; }
++#endif
++}
++void closeSock() { if (g_sock != BADSOCK) { CLOSESOCK(g_sock); g_sock = BADSOCK; g_port = 0; } }
++bool openSock(int port) {
++  initNet(); closeSock();
++  sock_t s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP); if (s == BADSOCK) return false;
++  int one = 1; setsockopt(s, SOL_SOCKET, SO_BROADCAST, (const char*)&one, sizeof one);
++  int buf = 1 << 20; setsockopt(s, SOL_SOCKET, SO_RCVBUF, (const char*)&buf, sizeof buf); setsockopt(s, SOL_SOCKET, SO_SNDBUF, (const char*)&buf, sizeof buf);
++#ifdef _WIN32
++  u_long nb = 1; ioctlsocket(s, FIONBIO, &nb);
++  // Windows: ICMP «порт недоступен» иначе ломает recvfrom (WSAECONNRESET) у UDP
++  { DWORD off = 0, ret = 0; WSAIoctl(s, _WSAIOW(IOC_VENDOR, 12), &off, sizeof off, nullptr, 0, &ret, nullptr, nullptr); }
++#else
++  fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
++#endif
++  sockaddr_in a{}; a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(INADDR_ANY); a.sin_port = htons((uint16_t)port);
++  if (bind(s, (sockaddr*)&a, sizeof a) != 0) { CLOSESOCK(s); return false; }
++  socklen_t al = sizeof a; getsockname(s, (sockaddr*)&a, &al); g_port = ntohs(a.sin_port); g_sock = s; return true;
++}
++bool sendTo(uint32_t ipNet, int port, const char* d, size_t n) {
++  if (g_sock == BADSOCK) return false;
++  sockaddr_in a{}; a.sin_family = AF_INET; a.sin_addr.s_addr = ipNet; a.sin_port = htons((uint16_t)port);
++  return sendto(g_sock, d, (int)n, 0, (sockaddr*)&a, sizeof a) == (int)n;
++}
++std::vector<uint32_t> broadcastAddrs() {
++  std::vector<uint32_t> v; v.push_back(htonl(INADDR_BROADCAST));
++#ifdef _WIN32
++  ULONG sz = 15000; std::vector<uint8_t> b(sz);
++  if (GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, nullptr, (IP_ADAPTER_ADDRESSES*)b.data(), &sz) == NO_ERROR)
++    for (auto* p = (IP_ADAPTER_ADDRESSES*)b.data(); p; p = p->Next) { if (p->OperStatus != IfOperStatusUp) continue;
++      for (auto* u = p->FirstUnicastAddress; u; u = u->Next) { auto* sa = (sockaddr_in*)u->Address.lpSockaddr; if (sa->sin_family != AF_INET) continue;
++        uint32_t ip = ntohl(sa->sin_addr.s_addr); int pl = u->OnLinkPrefixLength; if (pl <= 0 || pl >= 32) continue; uint32_t mask = pl ? 0xFFFFFFFFu << (32 - pl) : 0;
++        v.push_back(htonl(ip | ~mask)); } }
++#else
++  ifaddrs* ifs = nullptr; if (getifaddrs(&ifs) == 0) { for (ifaddrs* i = ifs; i; i = i->ifa_next) {
++      if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_BROADCAST) || !i->ifa_broadaddr) continue;
++      v.push_back(((sockaddr_in*)i->ifa_broadaddr)->sin_addr.s_addr); } freeifaddrs(ifs); }
++#endif
++  return v;
++}
++std::vector<std::string> localIps() {
++  std::vector<std::string> v;
++#ifdef _WIN32
++  initNet(); ULONG sz = 15000; std::vector<uint8_t> b(sz);
++  if (GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, nullptr, (IP_ADAPTER_ADDRESSES*)b.data(), &sz) == NO_ERROR)
++    for (auto* p = (IP_ADAPTER_ADDRESSES*)b.data(); p; p = p->Next) { if (p->OperStatus != IfOperStatusUp || p->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
++      for (auto* u = p->FirstUnicastAddress; u; u = u->Next) { auto* sa = (sockaddr_in*)u->Address.lpSockaddr; if (sa->sin_family != AF_INET) continue;
++        char s[32]; inet_ntop(AF_INET, &sa->sin_addr, s, sizeof s); v.push_back(s); } }
++#else
++  ifaddrs* ifs = nullptr; if (getifaddrs(&ifs) == 0) { for (ifaddrs* i = ifs; i; i = i->ifa_next) {
++      if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || (i->ifa_flags & IFF_LOOPBACK)) continue;
++      char s[32]; inet_ntop(AF_INET, &((sockaddr_in*)i->ifa_addr)->sin_addr, s, sizeof s); v.push_back(s); } freeifaddrs(ifs); }
++#endif
++  return v;
++}
++bool parseIp(const char* s, uint32_t& out) {
++  initNet(); in_addr a{}; if (inet_pton(AF_INET, s, &a) == 1) { out = a.s_addr; return true; }
++  addrinfo hints{}, *res = nullptr; hints.ai_family = AF_INET; hints.ai_socktype = SOCK_DGRAM;
++  if (getaddrinfo(s, nullptr, &hints, &res) == 0 && res) { out = ((sockaddr_in*)res->ai_addr)->sin_addr.s_addr; freeaddrinfo(res); return true; }
++  return false;
++}
++
++int n_open(lua_State* L) { lua_pushboolean(L, openSock((int)luaL_optinteger(L, 1, 0))); return 1; }
++int n_close(lua_State*) { closeSock(); return 0; }
++int n_port(lua_State* L) { lua_pushinteger(L, g_port); return 1; }
++int n_is_open(lua_State* L) { lua_pushboolean(L, g_sock != BADSOCK); return 1; }
++int n_send(lua_State* L) {
++  const char* ip = luaL_checkstring(L, 1); int port = (int)luaL_checkinteger(L, 2); size_t n = 0; const char* d = luaL_checklstring(L, 3, &n);
++  uint32_t a; if (!parseIp(ip, a)) { lua_pushboolean(L, 0); return 1; } lua_pushboolean(L, sendTo(a, port, d, n)); return 1;
++}
++int n_broadcast(lua_State* L) {
++  int port = (int)luaL_checkinteger(L, 1); size_t n = 0; const char* d = luaL_checklstring(L, 2, &n); int ok = 0;
++  for (uint32_t a : broadcastAddrs()) ok += sendTo(a, port, d, n) ? 1 : 0;
++  sendTo(htonl(INADDR_LOOPBACK), port, d, n);   // две копии игры на одном компьютере тоже видят друг друга
++  lua_pushinteger(L, ok); return 1;
++}
++int n_recv(lua_State* L) {
++  lua_newtable(L); if (g_sock == BADSOCK) return 1;
++  static char buf[65536]; int k = 0;
++  for (int i = 0; i < 2048; i++) {
++    sockaddr_in a{}; socklen_t al = sizeof a; int r = (int)recvfrom(g_sock, buf, sizeof buf, 0, (sockaddr*)&a, &al);
++    if (r < 0) {
++#ifdef _WIN32
++      int e = WSAGetLastError(); if (e == WSAECONNRESET || e == WSAEMSGSIZE) continue;
++#endif
++      break; }
++    char ip[32]; inet_ntop(AF_INET, &a.sin_addr, ip, sizeof ip);
++    lua_createtable(L, 0, 3); lua_pushstring(L, ip); lua_setfield(L, -2, "ip"); lua_pushinteger(L, ntohs(a.sin_port)); lua_setfield(L, -2, "port");
++    lua_pushlstring(L, buf, (size_t)r); lua_setfield(L, -2, "data"); lua_rawseti(L, -2, ++k);
++  }
++  return 1;
++}
++int n_local_ips(lua_State* L) { auto v = localIps(); lua_createtable(L, (int)v.size(), 0); for (size_t i = 0; i < v.size(); i++) { lua_pushstring(L, v[i].c_str()); lua_rawseti(L, -2, (lua_Integer)i + 1); } return 1; }
++int n_resolve(lua_State* L) { uint32_t a; if (!parseIp(luaL_checkstring(L, 1), a)) { lua_pushnil(L); return 1; } char s[32]; inet_ntop(AF_INET, &a, s, sizeof s); lua_pushstring(L, s); return 1; }
++
++std::string saveDir() { return fs::join(fs::configDir(), "saves"); }
++std::string safeName(const char* n) { std::string s; for (const char* p = n; *p; p++) { char c = *p; s += (isalnum((unsigned char)c) || c == '_' || c == '-' || c == '.') ? c : '_'; } if (s.empty() || s[0] == '.') s = "_" + s; return s; }
++int s_write(lua_State* L) { std::string d = saveDir(); fs::mkdirs(d); size_t n = 0; const char* t = luaL_checklstring(L, 2, &n);
++  lua_pushboolean(L, fs::writeBytes(fs::join(d, safeName(luaL_checkstring(L, 1))), t, n)); return 1; }
++int s_read(lua_State* L) { std::vector<uint8_t> b; if (!fs::readBytes(fs::join(saveDir(), safeName(luaL_checkstring(L, 1))), b)) { lua_pushnil(L); return 1; }
++  lua_pushlstring(L, (const char*)b.data(), b.size()); return 1; }
++int s_dir(lua_State* L) { lua_pushstring(L, saveDir().c_str()); return 1; }
++
++// Engine: настройки графики
++int g_index(lua_State* L) {
++  const char* k = luaL_checkstring(L, 2); game::Runtime* R = game::active;
++  if (!strcmp(k, "time_scale")) { lua_pushnumber(L, R ? R->timeScale : 1); return 1; }
++  if (R && !strcmp(k, "quality")) { lua_pushinteger(L, R->cfg.quality); return 1; }
++  if (R && !strcmp(k, "render_scale")) { lua_pushnumber(L, R->cfg.renderScale); return 1; }
++  if (R && !strcmp(k, "dynamic_res")) { lua_pushboolean(L, R->cfg.dynamicRes); return 1; }
++  if (R && !strcmp(k, "target_fps")) { lua_pushinteger(L, R->cfg.targetFps); return 1; }
++  if (!strcmp(k, "fullscreen")) { lua_pushboolean(L, app::isFullscreen()); return 1; }
++  if (!strcmp(k, "vsync")) { lua_pushboolean(L, app::vsync); return 1; }
++  if (!strcmp(k, "fps")) { lua_pushnumber(L, R ? R->fps : 0); return 1; }
++  lua_pushnil(L); return 1;
++}
++int g_newindex(lua_State* L) {
++  const char* k = luaL_checkstring(L, 2); game::Runtime* R = game::active;
++  if (!strcmp(k, "time_scale")) { if (R) R->timeScale = (float)luaL_checknumber(L, 3); return 0; }
++  if (R && !strcmp(k, "quality")) { R->cfg.quality = std::min(std::max((int)luaL_checkinteger(L, 3), 0), 5); return 0; }
++  if (R && !strcmp(k, "render_scale")) { R->cfg.renderScale = std::min(std::max((float)luaL_checknumber(L, 3), .25f), 2.f); return 0; }
++  if (R && !strcmp(k, "dynamic_res")) { R->cfg.dynamicRes = lua_toboolean(L, 3); return 0; }
++  if (R && !strcmp(k, "target_fps")) { R->cfg.targetFps = std::max((int)luaL_checkinteger(L, 3), 20); return 0; }
++  if (!strcmp(k, "fullscreen")) { bool on = lua_toboolean(L, 3); if (on != app::isFullscreen() && !app::hidden) app::toggleFullscreen(); return 0; }
++  if (!strcmp(k, "vsync")) { if (!app::hidden) app::setVsync(lua_toboolean(L, 3)); return 0; }
++  lua_rawset(L, 1); return 0;
++}
++}
++
++// вызывается из buildAPI (lua_api.cpp): api — индекс таблицы API на стеке
++void netRegister(lua_State* L, int api) {
++  static const luaL_Reg net[] = {{"open", n_open}, {"close", n_close}, {"port", n_port}, {"is_open", n_is_open}, {"send", n_send}, {"broadcast", n_broadcast},
++    {"recv", n_recv}, {"local_ips", n_local_ips}, {"resolve", n_resolve}, {nullptr, nullptr}};
++  lua_newtable(L); for (auto* f = net; f->name; f++) { lua_pushcfunction(L, f->func); lua_setfield(L, -2, f->name); } lua_setfield(L, api, "Net");
++  static const luaL_Reg sv[] = {{"write", s_write}, {"read", s_read}, {"dir", s_dir}, {nullptr, nullptr}};
++  lua_newtable(L); for (auto* f = sv; f->name; f++) { lua_pushcfunction(L, f->func); lua_setfield(L, -2, f->name); } lua_setfield(L, api, "Save");
++  // Engine: заменить метатаблицу — настройки графики
++  lua_getfield(L, api, "Engine"); if (lua_istable(L, -1)) { lua_newtable(L); lua_pushcfunction(L, g_index); lua_setfield(L, -2, "__index"); lua_pushcfunction(L, g_newindex); lua_setfield(L, -2, "__newindex"); lua_setmetatable(L, -2); }
++  lua_pop(L, 1);
++}
++void netShutdown() { closeSock(); }
+diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/src/main.cpp src_engine/src/main.cpp
+--- eng/QuantaEngine_source/src/main.cpp	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/main.cpp	2026-12-20 22:32:28.475125135 +0000
+@@ -503,6 +503,9 @@
+   std::string exe = fs::exePath(); uint64_t off = fs::embeddedPackOffset(exe); std::string pck = fs::join(fs::parent(exe), fs::stem(exe) + ".pck");
+   if (path.empty() && run.empty() && demo.empty() && !pmOnly && ((off && fs::mountPack(exe, off)) || (fs::exists(pck) && fs::mountPack(pck, 0)))) return runGame("pck://", shot, frames, hidden);
+   if (!run.empty()) return runGame(fs::normalize(run), shot, frames, hidden);
++  // игра папкой: рядом с exe лежит game/project.quanta — запускаем её сразу (без пака, файлы читаются с диска)
++  { std::string gdir = fs::join(fs::parent(exe), "game");
++    if (path.empty() && demo.empty() && !pmOnly && fs::exists(fs::join(gdir, "project.quanta"))) return runGame(fs::normalize(gdir), shot, frames, hidden); }
+   if (!demo.empty()) { i18n::init(); if (!fs::exists(fs::join(demo, "project.quanta"))) { std::string err; if (!pm::createProject(demo, "BasicProject", 1, &err)) { loge("%s", err.c_str()); return 4; } } path = demo; }
+ 
+   // редактор

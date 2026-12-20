@@ -1,0 +1,225 @@
+{
+ "src": "../dl/raw/ferrari.glb",
+ "length": 4.53,
+ "wheels": {
+  "fl": "^wheel_fl$",
+  "fr": "^wheel_fr$",
+  "rl": "^wheel_rl$",
+  "rr": "^wheel_rr$"
+ },
+ "paint": "^Body_Color$",
+ "mats": [
+  {
+   "match": "^Body_Color$",
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.6,
+   "rough": 0.25
+  },
+  {
+   "match": "Glass_Gray",
+   "color": [
+    0.05,
+    0.06,
+    0.07,
+    0.45
+   ],
+   "metal": 0.0,
+   "rough": 0.02,
+   "blend": true
+  },
+  {
+   "match": "Projector_Glass",
+   "color": [
+    0.8,
+    0.85,
+    0.9,
+    0.35
+   ],
+   "metal": 0.0,
+   "rough": 0.02,
+   "blend": true
+  },
+  {
+   "match": "Taillight_Glass",
+   "color": [
+    0.55,
+    0.0,
+    0.0,
+    0.85
+   ],
+   "metal": 0.0,
+   "rough": 0.08,
+   "blend": true,
+   "emissive": [
+    0.35,
+    0,
+    0
+   ]
+  },
+  {
+   "match": "Turn_Signal",
+   "color": [
+    1,
+    0.45,
+    0.05,
+    1
+   ],
+   "emissive": [
+    0.4,
+    0.15,
+    0
+   ]
+  },
+  {
+   "match": "metal_chrome",
+   "color": [
+    0.95,
+    0.95,
+    0.95,
+    1
+   ],
+   "metal": 1,
+   "rough": 0.06
+  },
+  {
+   "match": "metal_gray",
+   "color": [
+    0.62,
+    0.63,
+    0.65,
+    1
+   ],
+   "metal": 1,
+   "rough": 0.25
+  },
+  {
+   "match": "plastic_gray",
+   "color": [
+    0.06,
+    0.06,
+    0.065,
+    1
+   ],
+   "metal": 0,
+   "rough": 0.55
+  },
+  {
+   "match": "^Tires$",
+   "color": [
+    0.025,
+    0.025,
+    0.025,
+    1
+   ],
+   "metal": 0,
+   "rough": 0.88
+  },
+  {
+   "match": "Leather_red",
+   "color": [
+    0.3,
+    0.05,
+    0.04,
+    1
+   ],
+   "metal": 0,
+   "rough": 0.6
+  },
+  {
+   "match": "^Leather$",
+   "color": [
+    0.05,
+    0.05,
+    0.055,
+    1
+   ],
+   "metal": 0,
+   "rough": 0.6
+  },
+  {
+   "match": "Interior_dark",
+   "color": [
+    0.03,
+    0.03,
+    0.03,
+    1
+   ],
+   "metal": 0,
+   "rough": 0.7
+  },
+  {
+   "match": "Interior_light",
+   "color": [
+    0.18,
+    0.18,
+    0.18,
+    1
+   ],
+   "metal": 0,
+   "rough": 0.6
+  },
+  {
+   "match": "Carbon_Fiber",
+   "color": [
+    0.04,
+    0.04,
+    0.045,
+    1
+   ],
+   "metal": 0.3,
+   "rough": 0.25
+  },
+  {
+   "match": "Carpet",
+   "color": [
+    0.05,
+    0.05,
+    0.05,
+    1
+   ],
+   "metal": 0,
+   "rough": 0.95
+  },
+  {
+   "match": "Ferrari_Yellow",
+   "color": [
+    0.08,
+    0.08,
+    0.09,
+    1
+   ],
+   "metal": 0.8,
+   "rough": 0.3
+  },
+  {
+   "match": "DodgerBlue",
+   "color": [
+    0.08,
+    0.08,
+    0.09,
+    1
+   ]
+  }
+ ],
+ "dropNode": "^(yellow_trim|centre|blue|steering_centre)$",
+ "cuts": [
+  {
+   "match": "metal_chrome",
+   "lo": [
+    -0.3,
+    0.55,
+    1.9
+   ],
+   "hi": [
+    0.3,
+    1.15,
+    2.4
+   ]
+  }
+ ]
+}

@@ -1,0 +1,101 @@
+# Фототекстуры Poly Haven (CC0) → форматы игры: слои ландшафта, дорожное полотно с разметкой, бетон, контейнеры
+import os, sys, numpy as np
+from PIL import Image
+SRC = os.environ.get('PH_DIR', 'dl/ph2k/')   # папка с текстурами Poly Haven (2k jpg)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out/tex/')
+
+def load(n, m, size=None, mode='RGB'):
+    im = Image.open(SRC + '%s_%s_2k.jpg' % (n, m)).convert(mode)
+    if size and im.size[0] != size: im = im.resize((size, size), Image.LANCZOS)
+    return np.asarray(im).astype(np.float32) / 255
+
+def save(a, path, q=90):
+    a = np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8)
+    im = Image.fromarray(a); im.save(path, quality=q) if path.endswith('.jpg') else im.save(path, optimize=False, compress_level=6)
+
+TERRAIN = {'t_grass': 'sparse_grass', 't_grass2': 'rocky_terrain_02', 't_rock': 'rock_face_03', 't_alprock': 'aerial_rocks_02', 't_redrock': 'cliff_side',
+           't_sand': 'sand_01', 't_beach': 'coast_sand_01', 't_gravel': 'rocky_trail', 't_gravel2': 'gravel_floor', 't_dirt': 'forest_ground_04',
+           't_snow': 'snow_02', 't_grass_autumn': 'forest_floor', 't_forestfloor': 'dry_decay_leaves', 't_grass_dry': 'withered_grass', 't_concrete': 'brushed_concrete'}
+
+def terrain_layers(size=2048):
+    for name, src in TERRAIN.items():
+        d = load(src, 'diff', size); h = load(src, 'disp', size, 'L')
+        h = (h - h.min()) / max(1e-4, h.max() - h.min())
+        rgba = np.concatenate([d, h[..., None]], 2)
+        save(rgba, OUT + name + '.png'); save(load(src, 'nor_gl', size), OUT + name + '_n.jpg', 92)
+        print(name)
+
+def tile(a, nx, ny, cell):
+    im = Image.fromarray(np.clip(a * 255 + .5, 0, 255).astype(np.uint8)).resize((cell, cell), Image.LANCZOS)
+    t = np.asarray(im).astype(np.float32) / 255
+    return np.tile(t, (ny, nx, 1) if t.ndim == 3 else (ny, nx))
+
+def road(kind, src, W=13.0, L=12.0, N=4096, bright=1.0, wet=False, lines='line', tint=(1, 1, 1), desat=0.0):
+    """Полотно: u (0..1) поперёк ширины W, v вдоль L метров. Плитка фото ~3 м."""
+    nx = max(1, round(W / 3.0)); ny = max(1, round(L / 3.0)); cell = N // ny
+    A = tile(load(src, 'diff'), nx, ny, cell); Nm = tile(load(src, 'nor_gl'), nx, ny, cell); R = tile(load(src, 'arm'), nx, ny, cell)
+    A = A[:N, :]; Nm = Nm[:N, :]; R = R[:N, :]
+    # к квадратному N×N по ширине
+    def sq(x): return np.asarray(Image.fromarray(np.clip(x * 255 + .5, 0, 255).astype(np.uint8)).resize((N, N), Image.LANCZOS)).astype(np.float32) / 255
+    A, Nm, R = sq(A) * bright * np.array(tint), sq(Nm), sq(R)
+    if desat: g = A.mean(2, keepdims=True); A = A * (1 - desat) + g * desat
+    u = (np.arange(N) + .5) / N * W; v = (np.arange(N) + .5) / N * L
+    U, V = np.meshgrid(u, v)
+    rng = np.random.default_rng(7)
+    wear = np.asarray(Image.fromarray((rng.random((N // 8, N // 8)) * 255).astype(np.uint8)).resize((N, N), Image.BICUBIC)).astype(np.float32) / 255
+    paint = np.zeros((N, N), np.float32); yellow = np.zeros((N, N), np.float32)
+    def band(c, w): return np.clip(1 - np.abs(U - c) / (w / 2), 0, 1) ** 0.2 * (np.abs(U - c) < w / 2)
+    if lines in ('line', 'city', 'snow', 'desert'):
+        paint += band(0.35, 0.15) + band(W - 0.35, 0.15)
+        dash = ((V % 12.0) < 4.0).astype(np.float32)
+        if lines == 'city':
+            for k in (W / 3, 2 * W / 3): paint += band(k, 0.12) * dash
+        elif lines == 'desert':
+            yellow += band(W / 2 - 0.12, 0.1) + band(W / 2 + 0.12, 0.1)
+        else: paint += band(W / 2, 0.15) * dash
+    elif lines == 'circuit':
+        paint += band(0.3, 0.25) + band(W - 0.3, 0.25)
+    paint = np.clip(paint, 0, 1) * np.clip(0.55 + wear * 0.6, 0, 1); yellow = np.clip(yellow, 0, 1) * np.clip(0.55 + wear * 0.6, 0, 1)
+    if lines == 'snow': paint *= 0.45
+    pc = np.array([0.82, 0.82, 0.78]); yc = np.array([0.85, 0.62, 0.08])
+    A = A * (1 - paint[..., None]) + pc * paint[..., None]
+    A = A * (1 - yellow[..., None]) + yc * yellow[..., None]
+    m = np.maximum(paint, yellow)[..., None]
+    Nm = Nm * (1 - m * 0.7) + np.array([0.5, 0.5, 1.0]) * m * 0.7
+    R[..., 1] = R[..., 1] * (1 - m[..., 0]) + 0.55 * m[..., 0]
+    if wet:   # лужи и мокрый блеск
+        pud = np.asarray(Image.fromarray((rng.random((N // 256, N // 256)) * 255).astype(np.uint8)).resize((N, N), Image.BICUBIC)).astype(np.float32) / 255
+        pud = np.clip((pud - 0.68) * 4, 0, 1) * 0.8
+        R[..., 1] = np.clip(R[..., 1] * 0.6, 0.3, 1) * (1 - pud) + 0.08 * pud
+        Nm = Nm * 0.45 + np.array([0.5, 0.5, 1.0]) * 0.55
+        A = A * (1 - 0.2 * pud[..., None]); Nm = Nm * (1 - pud[..., None]) + np.array([0.5, 0.5, 1.0]) * pud[..., None]
+    R[..., 2] = 0
+    save(A, OUT + 'road_%s_albedo.jpg' % kind, 90); save(Nm, OUT + 'road_%s_normal.jpg' % kind, 90)
+    save(np.asarray(Image.fromarray(np.clip(R * 255, 0, 255).astype(np.uint8)).resize((2048, 2048))).astype(np.float32) / 255, OUT + 'road_%s_orm.jpg' % kind, 90)
+    print('road', kind)
+
+def material(name, src, size=2048, tint=(1, 1, 1), hue=None):
+    d = load(src, 'diff', size) * np.array(tint)
+    if hue is not None:   # сдвиг оттенка (контейнеры)
+        from colorsys import rgb_to_hsv
+        im = Image.fromarray(np.clip(d * 255, 0, 255).astype(np.uint8)).convert('HSV'); hsv = np.asarray(im).astype(np.int32)
+        hsv[..., 0] = (hsv[..., 0] + int(hue[0] * 255)) % 256; hsv[..., 1] = np.clip(hsv[..., 1] * hue[1], 0, 255); hsv[..., 2] = np.clip(hsv[..., 2] * hue[2], 0, 255)
+        d = np.asarray(Image.fromarray(hsv.astype(np.uint8), 'HSV').convert('RGB')).astype(np.float32) / 255
+    save(d, OUT + name + '_albedo.jpg'); save(load(src, 'nor_gl', size), OUT + name + '_normal.jpg')
+    a = load(src, 'arm', size); save(a, OUT + name + '_orm.jpg'); print(name)
+
+if __name__ == '__main__':
+    what = sys.argv[1:] or ['terrain', 'road', 'mat']
+    if 'terrain' in what: terrain_layers()
+    if 'road' in what:
+        road('line', 'asphalt_04', W=12, bright=0.62, desat=0.8)
+        road('circuit', 'asphalt_track', W=15, bright=2.0, lines='circuit', desat=0.85)
+        road('city', 'asphalt_04', W=14, bright=0.5, wet=True, lines='city', desat=0.7)
+        road('desert', 'asphalt_04', W=13, bright=0.75, lines='desert', tint=(1.0, 0.95, 0.88))
+        road('snow', 'asphalt_snow', W=12, bright=1.0, lines='snow')
+    if 'mat' in what:
+        material('barrier', 'concrete_wall_008'); material('concrete', 'rough_concrete', tint=(0.85, 0.85, 0.85))
+        material('shoulder', 'brushed_concrete')
+        hues = [(0, 1, 1), (0.67, 1.1, 0.9), (0.27, 1.1, 0.9), (0.75, 1.3, 1.1), (0.0, 0.05, 1.1), (0.57, 0.9, 0.6)]
+        for k, h in enumerate(hues): material('container%d' % k, 'container_side', 1024, hue=h)
+        material('corrugated', 'corrugated_iron_02', 1024)

@@ -1,0 +1,29 @@
+[quanta_scene format=1]
+
+[node name="Race" type="Node3D"]
+script = "res://scripts/race.lua"
+
+[node name="Cam" type="Camera3D" parent="."]
+script = "res://scripts/chase_cam.lua"
+current = true
+fov = 68.0
+near = 0.1
+far = 12000.0
+
+[node name="Beep" type="AudioStreamPlayer" parent="."]
+stream = "res://audio/beep.wav"
+volume_db = -4.0
+
+[node name="BeepGo" type="AudioStreamPlayer" parent="."]
+stream = "res://audio/beep_go.wav"
+volume_db = -2.0
+
+[node name="NitroSnd" type="AudioStreamPlayer" parent="."]
+stream = "res://audio/nitro.wav"
+volume_db = -6.0
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+stream = "res://audio/race_music.wav"
+loop = true
+autoplay = false
+volume_db = -14.0
