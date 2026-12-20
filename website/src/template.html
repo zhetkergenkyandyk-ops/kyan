@@ -167,6 +167,13 @@ pre{margin:0;padding:max(20px,calc(var(--u)*2));font:max(13px,calc(var(--u)*.9))
 .nums span{display:block;color:var(--mute);font-size:max(12px,calc(var(--u)*.82));margin-top:12px}
 
 /* скачать */
+#outro{position:relative;height:100vh;min-height:360px;overflow:hidden;isolation:isolate}
+#outro>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transform:scale(1.1);transition:transform 3s cubic-bezier(.2,.8,.2,1)}
+#outro.on>img{transform:none}
+#outro::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,var(--bg),rgba(3,4,6,0) 28%),linear-gradient(0deg,rgba(3,4,6,.75),rgba(3,4,6,0) 45%)}
+#outro .t{position:absolute;left:var(--pad);bottom:max(70px,calc(var(--u)*9))}
+#outro .h2{margin:14px 0 max(26px,calc(var(--u)*2.4))}
+#outro .cap{position:absolute;right:var(--pad);bottom:max(70px,calc(var(--u)*9));font-size:max(12px,calc(var(--u)*.78));color:rgba(243,245,249,.6)}
 #download{position:relative;min-height:100vh;display:grid;place-items:center;overflow:hidden;isolation:isolate;text-align:center;padding-block:max(100px,calc(var(--u)*9))}
 #download>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.42}
 #download::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,var(--bg),rgba(3,4,6,0) 30%,rgba(3,4,6,0) 70%,var(--bg)),radial-gradient(60% 70% at 50% 45%,rgba(3,4,6,.3),var(--bg) 90%)}
@@ -300,8 +307,8 @@ body::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opa
 
 <main>
 <section class="hero" id="hero">
-  <img class="poster" src="img/v1.webp" alt="">
-  <video id="hv" data-b="meadow" poster="img/v1.webp" autoplay muted loop playsinline preload="auto" aria-label="Луг на закате, кадры из Quanta Engine"></video>
+  <img class="poster" src="img/r_temple.webp" alt="Колоннада с бассейном и металлическими шарами — рендер Quanta Engine">
+  <video id="hv" muted playsinline preload="none" hidden></video>
   <div class="t">
     <span class="k fade" style="--d:0s" data-i="h_kick">Версия 1.3 — игры для Android, лучи на любой видеокарте, вода и газ</span>
     <h1><span><b style="--d:.05s">Quanta</b></span><span><b style="--d:.17s">Engine</b></span></h1>
@@ -311,7 +318,7 @@ body::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opa
       <a class="btn" href="#reel"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-i="h_cta2">Смотреть кадры</span></a>
     </div>
   </div>
-  <div class="cap fade" style="--d:.8s"><span data-i="h_cap">Луг на закате · рендер Quanta в реальном времени</span><s><i id="hprog"></i></s></div>
+  <div class="cap fade" style="--d:.8s"><span data-i="h_cap">Колоннада, вода и металлы · рендер Quanta в реальном времени</span><s hidden><i id="hprog"></i></s></div>
   <span class="scroll" data-i="sc">Листайте</span>
 </section>
 
@@ -456,6 +463,15 @@ body::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;opa
       <details><summary data-i="fq5">Можно ли сделать игру для Android?</summary><p data-i="fa5">Да. Проект → Экспорт игры → «Android (APK)»: редактор сам собирает и подписывает APK, Android SDK не нужен. Есть экранный джойстик и кнопки, так что игры для клавиатуры и мыши работают на планшете. Нужен Android 10+ на arm64. В APK встроен Vulkan 1.3: если у телефона его нет, игра всё равно запустится — кадр нарисует процессор (медленнее видеокарты).</p></details>
     </div>
   </div>
+</section>
+<section id="outro">
+  <img src="img/r_lake.webp" alt="Озеро на закате, горы и лес — рендер Quanta Engine" loading="lazy">
+  <div class="t">
+    <span class="k" data-i="out_k">Ваш мир — следующий</span>
+    <h2 class="h2" data-i="out_h">Соберите его сами</h2>
+    <a class="btn w getzip" href="downloads/QuantaEngine_win.zip" download="QuantaEngine_win.zip"><span data-i="h_cta1">Скачать для Windows</span><small data-i="h_size">31 МБ</small></a>
+  </div>
+  <div class="cap"><span data-i="out_cap">Озеро на закате · рендер Quanta в реальном времени</span></div>
 </section>
 </main>
 
@@ -632,6 +648,7 @@ if (!reduce) {
 /* ---------- появление при прокрутке ---------- */
 const revIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revIO.unobserve(e.target); } }), {threshold: .12, rootMargin: '0px 0px -6% 0px'});
 $$('.rv, .sp, .clip').forEach(e => revIO.observe(e));
+const outIO = new IntersectionObserver(es => { if (es[0].isIntersecting) { $('#outro').classList.add('on'); outIO.disconnect(); } }, {threshold: .2}); outIO.observe($('#outro'));
 const prIO = new IntersectionObserver(es => { if (!es[0].isIntersecting) return; prIO.disconnect(); $('#prp').classList.add('in');
   if (reduce) return; const s = performance.now(); const tick = t => { const k = Math.min((t - s) / 1800, 1); prK = 1 - (1 - k) ** 4; prDraw(); if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, {threshold: .35});
 prIO.observe($('#prp'));

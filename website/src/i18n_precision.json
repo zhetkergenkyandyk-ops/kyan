@@ -17,7 +17,11 @@
   "pr5": "First shadow cascade split",
   "pr6": "Shadow map resolution",
   "pr7": "Cluster geometry error",
-  "pr8": "Exposure offset"
+  "pr8": "Exposure offset",
+  "h_cap": "Columns, water and metals · real-time Quanta render",
+  "out_k": "Your world is next",
+  "out_h": "Build it yourself",
+  "out_cap": "Lake at sunset · real-time Quanta render"
  },
  "kk": {
   "h_size": "31 МБ",
@@ -37,7 +41,11 @@
   "pr5": "Бірінші көлеңке каскадының шекарасы",
   "pr6": "Көлеңке картасының ажыратымдылығы",
   "pr7": "Кластерлі геометрия қателігі",
-  "pr8": "Экспозиция түзетуі"
+  "pr8": "Экспозиция түзетуі",
+  "h_cap": "Колоннада, су және металдар · Quanta нақты уақыттағы рендері",
+  "out_k": "Келесі — сіздің әлеміңіз",
+  "out_h": "Оны өзіңіз құрастырыңыз",
+  "out_cap": "Күн батқандағы көл · Quanta нақты уақыттағы рендері"
  },
  "uk": {
   "h_size": "31 МБ",
@@ -57,7 +65,11 @@
   "pr5": "Межа першого каскаду тіней",
   "pr6": "Роздільність карти тіней",
   "pr7": "Похибка кластерної геометрії",
-  "pr8": "Поправка експозиції"
+  "pr8": "Поправка експозиції",
+  "h_cap": "Колонада, вода й метали · рендер Quanta в реальному часі",
+  "out_k": "Ваш світ — наступний",
+  "out_h": "Зберіть його самі",
+  "out_cap": "Озеро на заході сонця · рендер Quanta в реальному часі"
  },
  "de": {
   "h_size": "31 MB",
@@ -77,7 +89,11 @@
   "pr5": "Grenze der ersten Schattenkaskade",
   "pr6": "Schattenkarten-Auflösung",
   "pr7": "Fehler der Cluster-Geometrie",
-  "pr8": "Belichtungskorrektur"
+  "pr8": "Belichtungskorrektur",
+  "h_cap": "Säulen, Wasser und Metalle · Echtzeit-Render von Quanta",
+  "out_k": "Ihre Welt ist die nächste",
+  "out_h": "Bauen Sie sie selbst",
+  "out_cap": "See bei Sonnenuntergang · Echtzeit-Render von Quanta"
  },
  "es": {
   "h_size": "31 MB",
@@ -97,7 +113,11 @@
   "pr5": "Límite de la primera cascada de sombras",
   "pr6": "Resolución del mapa de sombras",
   "pr7": "Error de la geometría en clústeres",
-  "pr8": "Corrección de exposición"
+  "pr8": "Corrección de exposición",
+  "h_cap": "Columnata, agua y metales · render de Quanta en tiempo real",
+  "out_k": "Tu mundo es el siguiente",
+  "out_h": "Constrúyelo tú mismo",
+  "out_cap": "Lago al atardecer · render de Quanta en tiempo real"
  },
  "fr": {
   "h_size": "31 Mo",
@@ -117,7 +137,11 @@
   "pr5": "Limite de la première cascade d'ombres",
   "pr6": "Résolution de la carte d'ombres",
   "pr7": "Erreur de la géométrie en clusters",
-  "pr8": "Correction d'exposition"
+  "pr8": "Correction d'exposition",
+  "h_cap": "Colonnade, eau et métaux · rendu Quanta en temps réel",
+  "out_k": "Votre monde est le prochain",
+  "out_h": "Construisez-le vous-même",
+  "out_cap": "Lac au coucher du soleil · rendu Quanta en temps réel"
  },
  "pt": {
   "h_size": "31 MB",
@@ -137,7 +161,11 @@
   "pr5": "Limite da primeira cascata de sombra",
   "pr6": "Resolução do mapa de sombras",
   "pr7": "Erro da geometria em clusters",
-  "pr8": "Correção de exposição"
+  "pr8": "Correção de exposição",
+  "h_cap": "Colunata, água e metais · render do Quanta em tempo real",
+  "out_k": "Seu mundo é o próximo",
+  "out_h": "Construa-o você mesmo",
+  "out_cap": "Lago ao pôr do sol · render do Quanta em tempo real"
  },
  "tr": {
   "h_size": "31 MB",
@@ -157,6 +185,10 @@
   "pr5": "İlk gölge kaskadı sınırı",
   "pr6": "Gölge haritası çözünürlüğü",
   "pr7": "Küme geometrisi hatası",
-  "pr8": "Pozlama düzeltmesi"
+  "pr8": "Pozlama düzeltmesi",
+  "h_cap": "Sütunlar, su ve metaller · Quanta gerçek zamanlı render",
+  "out_k": "Sıradaki dünya sizin",
+  "out_h": "Onu kendiniz kurun",
+  "out_cap": "Gün batımında göl · Quanta gerçek zamanlı render"
  }
 }
