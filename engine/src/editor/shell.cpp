@@ -53,7 +53,7 @@ static std::vector<PanelDef>& panels() {
     {"Консоль", "###console", &S.pConsole, "Keyboard", "Консоль"}, {"Рендер", "###render", &S.pRender, "Environment", "Рендер"},
     {"Поиск", "###search", &S.pSearch, "Search", "Поиск"}, {"Задачи", "###todo", &S.pTodo, "ListSelect", "Задачи"},
     {"Статистика", "###stats", &S.pStats, "Grid", "Стат."}, {"Проверка сцены", "###check", &S.pCheck, "StatusWarning", "Проверка"},
-    {"Части", "###parts", &S.pParts, "PrimCube", "Части"}};
+    {"Части", "###parts", &S.pParts, "PrimCube", "Части"}, {"Анимация", "###anim", &S.pAnim, "AnimationPlayer", "Аним."}};
   return p;
 }
 static std::string s_focusPanel;
@@ -695,15 +695,20 @@ void statsPanel() {
 void drawExtraPanels() {
   if (S.frameHist.size() >= 240) S.frameHist.erase(S.frameHist.begin());
   S.frameHist.push_back(S.dt * 1000);
-  void (*fns[])() = {assetsPanel, profilerPanel, consolePanel, renderPanel, searchPanel, todoPanel, statsPanel, checkerPanel, partsPanel};
+  void (*fns[])() = {assetsPanel, profilerPanel, consolePanel, renderPanel, searchPanel, todoPanel, statsPanel, checkerPanel, partsPanel, animPanel};
   auto& P = panels();
+  { static uint64_t lastSel = 0; Node* sn = S.remote ? nullptr : selected(); uint64_t id = sn ? sn->id : 0;   // выбрали AnimationPlayer — открыть панель «Анимация»
+    if (id != lastSel) { lastSel = id; if (sn && sn->type == "AnimationPlayer") for (auto& p : P) if (!strcmp(p.id, "###anim")) focusPanel(p); } }
   for (size_t i = 0; i < P.size(); i++) {
     if (!*P[i].open) continue; std::string name = std::string(P[i].title) + P[i].id;
     // новая панель в старой раскладке (editor_layout.ini без неё) — во вкладки рядом с «Журналом», а не отдельным окном
     if (ImGuiWindow* j = ImGui::FindWindowByName("Журнал###out")) if (j->DockId && !ImGui::FindWindowSettingsByID(ImHashStr(name.c_str()))) ImGui::SetNextWindowDockID(j->DockId, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(name.c_str(), P[i].open)) fns[i](); ImGui::End();
   }
-  if (!s_focusPanel.empty()) { ImGui::SetWindowFocus(s_focusPanel.c_str()); s_focusPanel.clear(); }
+  if (!s_focusPanel.empty()) {   // окно могло ещё не появиться (открыли в этом кадре) — подождать пару кадров
+    static int tries = 0; if (ImGui::FindWindowByName(s_focusPanel.c_str()) || ++tries > 3) { ImGui::SetWindowFocus(s_focusPanel.c_str());
+      if (ImGuiWindow* w = ImGui::FindWindowByName(s_focusPanel.c_str())) if (w->DockNode && w->DockNode->TabBar) w->DockNode->TabBar->NextSelectedTabId = w->TabId;   // вкладка в доке
+      s_focusPanel.clear(); tries = 0; } }
 }
 // меню панелей: «Вид → Панели» и кнопка «Панели» слева. Без галочки — панели, которые всегда на месте (щелчок — показать),
 // с галочкой — те, что можно скрыть
@@ -712,6 +717,7 @@ static void panelItem(const char* id, const char* label, const char* key = nullp
 }
 void panelsMenu() {
   panelItem("###parts", "Части (из чего собрать игру)");
+  panelItem("###anim", "Анимация (ключевые кадры)");
   if (ImGui::MenuItem("Иерархия")) s_focusPanel = "###scene";
   if (ImGui::MenuItem("Свойства")) s_focusPanel = "###insp";
   if (ImGui::MenuItem("Проект (файлы)")) s_focusPanel = "###fs";
@@ -742,6 +748,11 @@ void setOpenPanels(const std::string& list) {
   S.pNode = has("###node"); S.pHistory = has("###hist"); S.pDebugger = has("###dbg");
   bool v8 = l.find(",v8,") != std::string::npos;
   for (auto& p : panels()) *p.open = has(p.id) || (!v8 && !strcmp(p.id, "###parts"));   // проекты 0.7 — «Части» открыты
+}
+// проверка без окна: выполнить команду палитры по имени (--cmds "Вырезать объекты;Вставить объекты")
+bool runCommand(const std::string& name) {
+  for (auto& c : cmds()) if (c.name == name) { if (c.on && !c.on()) { logf("команда недоступна: %s", name.c_str()); return false; } c.fn(); logf("команда: %s", name.c_str()); return true; }
+  logf("нет команды: %s", name.c_str()); return false;
 }
 void testConsole(const std::string& code) {
   std::string out; S.console.push_back({0, code}); bool ok = lapi::exec(S.game.get(), code, nullptr, out); S.console.push_back({ok ? 1 : 2, out}); openPanel("###console");

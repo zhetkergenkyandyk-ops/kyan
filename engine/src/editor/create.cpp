@@ -1,5 +1,6 @@
 // Быстрое создание: фигуры, тела, свет, поведения, интерфейс, эффекты — «кирпичики», из которых собирается игра,
 // механизмы на суставах, транспорт, игровые предметы и стартовые сцены. Скриптов здесь нет: всё — обычные узлы и компоненты движка
+#include "../scene/animation.h"
 #include "ed.h"
 #include "i18n.h"
 #include <algorithm>
@@ -28,7 +29,7 @@ static int s_colorIdx = 0;
 void controlDefaults(Node* n) {
   const std::string& t = n->type;
   auto sz = [&](float w, float h) { n->set("size", Var::Vec2(w, h)); };
-  if (t == "Label") sz(240, 40); else if (t == "Button") sz(160, 44); else if (t == "ProgressBar") sz(220, 26); else if (t == "ColorRect") sz(120, 120);
+  if (t == "Label" || t == "VarLabel") sz(240, 40); else if (t == "Button") sz(160, 44); else if (t == "ProgressBar") sz(220, 26); else if (t == "ColorRect") sz(120, 120);
   else if (t == "Panel") sz(320, 220); else if (t == "CheckBox") sz(220, 36); else if (t == "Slider") sz(240, 28); else if (t == "LineEdit") sz(280, 42);
   else if (t == "OptionButton") sz(220, 42); else if (t == "TextureButton") sz(64, 64); else if (t == "NinePatchRect") sz(300, 200); else if (t == "RadialProgress") sz(96, 96);
   else if (t == "Separator") sz(240, 12); else if (t == "TextureRect") sz(128, 128);
@@ -114,6 +115,7 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   // ---- интерфейс ----
   if (id == "ui_root") { auto c = makeNode("Control", "Интерфейс"); c->set("anchor", Var::Int(9)); return c; }
   if (id == "ui_label") return ctl("Label", "Надпись");
+  if (id == "ui_varlabel") { auto l = ctl("VarLabel", "Счёт"); l->set("text", Var::Str("Монеты: 0")); return l; }
   if (id == "ui_button") return ctl("Button", "Кнопка");
   if (id == "ui_panel") return ctl("Panel", "Панель");
   if (id == "ui_color") return ctl("ColorRect", "Цветная плашка");
@@ -278,6 +280,31 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   if (id == "c_teleport") return makeNode("Teleporter", "Телепорт");
   if (id == "c_jumppad") return makeNode("JumpPad", "Подброс");
   if (id == "c_scene") return makeNode("SceneChanger", "Переход на сцену");
+  // 1.2: анимация и новые кирпичики
+  if (id == "anim_player") return makeNode("AnimationPlayer", "Анимация");
+  if (id == "c_trigger") return makeNode("TriggerAction", "Действие при входе");
+  if (id == "c_checkpoint") return makeNode("Checkpoint", "Контрольная точка");
+  if (id == "c_respawn") return makeNode("Respawn", "Возрождение");
+  if (id == "c_shake") return makeNode("CameraShake", "Тряска камеры");
+  if (id == "trigger_zone") { auto a = zone("Зона-действие", {2, 2, 2}); a->set("position", Var::Vec3({0, 1, 0})); a->add(makeNode("TriggerAction", "Действие при входе")); return a; }
+  if (id == "checkpoint") {   // флажок: зона, столбик и полотнище
+    auto a = zone("Контрольная точка", {2, 3, 2}); a->set("position", Var::Vec3({0, 1.5f, 0}));
+    auto pole = mesh("Столбик", 4, {.85f, .87f, .9f, 1}, .4f); pole->set("top_radius", Var::Float(.04f)); pole->set("bottom_radius", Var::Float(.04f)); pole->set("height", Var::Float(2.4f)); pole->set("position", Var::Vec3({-.6f, -.3f, 0}));
+    auto flag = mesh("Флаг", 1, {.3f, .85f, .45f, 1}, .7f); flag->set("size", Var::Vec3({.6f, .4f, .03f})); flag->set("position", Var::Vec3({-.28f, .68f, 0}));
+    a->add(std::move(pole)); a->add(std::move(flag)); a->add(makeNode("Checkpoint", "Контрольная точка")); return a; }
+  if (id == "door") {   // дверь, которая открывается, когда подходит игрок: петля + створка, AnimationPlayer «открыть», зона с «Действием при входе»
+    auto d = makeNode("Node3D", "Дверь");
+    auto hinge = makeNode("Node3D", "Петля"); hinge->set("position", Var::Vec3({-.6f, 0, 0}));
+    auto leaf = makeNode("AnimatableBody3D", "Створка"); leaf->set("position", Var::Vec3({.6f, 1.1f, 0}));
+    auto lm = mesh("Сетка", 1, {.55f, .38f, .24f, 1}, .7f); lm->set("size", Var::Vec3({1.2f, 2.2f, .12f})); leaf->add(std::move(lm)); leaf->add(shapeBox({1.2f, 2.2f, .12f}));
+    hinge->add(std::move(leaf)); d->add(std::move(hinge));
+    auto ap = makeNode("AnimationPlayer", "Анимация");
+    anim::Anim an; an.name = "открыть"; an.length = .8f; anim::Track tr; tr.path = "Петля"; tr.prop = "rotation"; tr.interp = 2;
+    tr.keys.push_back({0, Var::Vec3({0, 0, 0})}); tr.keys.push_back({.8f, Var::Vec3({0, -PI / 2, 0})}); an.tracks.push_back(tr);
+    ap->set("animations", Var::Str(anim::serialize({an}))); d->add(std::move(ap));
+    auto a = zone("Зона двери", {3, 2.4f, 3.5f}); a->set("position", Var::Vec3({0, 1.2f, 0}));
+    auto ta = makeNode("TriggerAction", "Открыть дверь"); ta->set("animation", Var::Str("открыть")); ta->set("reverse_on_exit", Var::Bool(true));
+    a->add(std::move(ta)); d->add(std::move(a)); return d; }
   if (id == "vehicle_body") { auto v = makeNode("VehicleBody3D", "Машина (пустая)"); v->set("mass", Var::Float(1200)); v->add(shapeBox({1.8f, .6f, 4})); return v; }
   if (id == "vehicle_wheel") return makeNode("VehicleWheel3D", "Колесо");
   return nullptr;
@@ -339,6 +366,12 @@ const std::vector<QuickItem>& quickItems() {
     {"c_teleport", "Teleporter", "Телепорт (компонент)", "Компоненты", "Компонент в Area3D: переносит вошедших к цели.", "телепорт teleport"},
     {"c_jumppad", "JumpPad", "Подброс (компонент)", "Компоненты", "Компонент в Area3D: даёт скорость вошедшим.", "подброс jump"},
     {"c_scene", "SceneChanger", "Переход на сцену", "Компоненты", "Компонент в Area3D: открывает другую сцену.", "сцена уровень переход scene"},
+    {"door", "TriggerAction", "Дверь (открывается сама)", "Компоненты", "Дверь с анимацией и зоной: открывается, когда подходит игрок, и закрывается, когда он уходит. Готовый пример анимации.", "дверь ворота открыть door gate animation"},
+    {"trigger_zone", "TriggerAction", "Зона-действие", "Компоненты", "Зона с «Действием при входе»: анимация, показать или скрыть, запустить движение, удалить, звук.", "триггер действие зона trigger action"},
+    {"c_trigger", "TriggerAction", "Действие при входе", "Компоненты", "Компонент в Area3D: что-то происходит, когда входит игрок.", "действие триггер trigger action"},
+    {"checkpoint", "Checkpoint", "Контрольная точка", "Компоненты", "Флажок-зона: игрок возродится здесь (нужно «Возрождение» в игроке).", "чекпоинт сохранение флаг checkpoint"},
+    {"c_respawn", "Respawn", "Возрождение", "Компоненты", "Положите в игрока: при падении или смерти он вернётся на контрольную точку.", "респаун возрождение смерть падение respawn"},
+    {"c_shake", "CameraShake", "Тряска камеры", "Компоненты", "Положите в камеру: трясётся от взрывов и по shake() из скрипта.", "тряска камера удар shake"},
     // свет и мир
     {"sun", "DirectionalLight3D", "Солнце", "Свет и мир", "Солнце: направленный свет с тенями на всю сцену.", "свет день directional sun light"},
     {"omni", "OmniLight3D", "Лампочка", "Свет и мир", "Точечный свет с тенями, радиус 6 м.", "свет лампа фонарь omni light"},
@@ -358,6 +391,7 @@ const std::vector<QuickItem>& quickItems() {
     {"look_at", "LookAt3D", "Поворот к цели", "Движение и логика", "Выделенный объект всё время смотрит на цель: турель, камера наблюдения.", "смотреть турель повернуть lookat"},
     {"spring_arm", "SpringArm3D", "Камера от 3-го лица", "Движение и логика", "Штанга с камерой: положите в персонажа, камера держится сзади и не проходит сквозь стены.", "камера третье лицо штанга springarm"},
     {"remote", "RemoteTransform3D", "Копировать положение", "Движение и логика", "Цель всё время там же, где этот объект: оружие в руке, камера на объекте.", "привязать копировать remotetransform"},
+    {"anim_player", "AnimationPlayer", "Анимация (AnimationPlayer)", "Движение и логика", "Ключевые кадры для любых свойств: двери, платформы, свет, цвет. Правится на панели «Анимация» внизу.", "анимация ключи кадры animation player keyframe"},
     {"lifetime", "Lifetime", "Время жизни", "Движение и логика", "Удаляет выделенный объект через N секунд: пули, следы, эффекты.", "удалить исчезнуть время жизни lifetime"},
     {"spawner", "Spawner3D", "Спавнер", "Движение и логика", "Создаёт копии своего первого ребёнка или сцены каждые N секунд: враги, монеты, пули.", "спавн появление создавать spawner"},
     {"array", "Array3D", "Повтор (массив)", "Движение и логика", "Дети повторяются рядами: заборы, колонны, окна, ступени. Положите внутрь образец.", "массив ряд повтор забор array"},
@@ -369,6 +403,7 @@ const std::vector<QuickItem>& quickItems() {
     // интерфейс
     {"ui_root", "Control", "Слой интерфейса", "Интерфейс", "Пустой элемент во весь экран — корень меню или HUD.", "интерфейс hud меню control"},
     {"ui_label", "Label", "Надпись", "Интерфейс", "Текст поверх игры: счёт, подсказки, здоровье.", "текст надпись label"},
+    {"ui_varlabel", "VarLabel", "Надпись-счётчик", "Интерфейс", "Показывает переменную игры (монеты, очки, жизни) и обновляется сама.", "счёт монеты очки счётчик score coins"},
     {"ui_button", "Button", "Кнопка", "Интерфейс", "Кнопка с сигналом pressed.", "кнопка button"},
     {"ui_panel", "Panel", "Панель", "Интерфейс", "Подложка со скруглёнными углами: окна, меню.", "панель окно фон panel"},
     {"ui_color", "ColorRect", "Цветная плашка", "Интерфейс", "Прямоугольник цвета: фон, затемнение.", "фон цвет colorrect"},
@@ -438,7 +473,10 @@ static bool attachesToSelection(const std::string& id, const Node* sel) {
   if (id == "vehicle_wheel" || id == "c_vehicle") return sel->is("VehicleBody3D");
   if (id == "c_character") return sel->is("CharacterBody3D");
   if (id == "c_health") return sel->spatial();
-  if (id == "c_damage" || id == "c_pickup" || id == "c_teleport" || id == "c_jumppad" || id == "c_scene") return sel->is("Area3D");
+  if (id == "c_damage" || id == "c_pickup" || id == "c_teleport" || id == "c_jumppad" || id == "c_scene" || id == "c_trigger" || id == "c_checkpoint") return sel->is("Area3D");
+  if (id == "c_shake") return sel->is("Camera3D");
+  if (id == "c_respawn") return sel->spatial();
+  if (id == "anim_player") return sel->spatial();
   static const char* k[] = {"rotator", "oscillator", "follow", "look_at", "lifetime", "spring_arm", "notifier", "remote"};
   for (const char* x : k) if (id == x) return sel->spatial();
   return false;
@@ -451,7 +489,9 @@ static const char* behaviorHint(const std::string& id) {
   if (id.rfind("j_", 0) == 0) return "Сустав держит родителя (тело A): положите его в физическое тело, в «Тело B» укажите второе тело (пусто — мир)";
   if (id == "vehicle_wheel" || id == "c_vehicle") return "Колёса и управление работают внутри кузова машины (VehicleBody3D)";
   if (id == "c_character") return "Управление работает внутри персонажа (CharacterBody3D)";
-  if (id == "c_damage" || id == "c_pickup" || id == "c_teleport" || id == "c_jumppad" || id == "c_scene") return "Компонент работает внутри зоны (Area3D)";
+  if (id == "c_damage" || id == "c_pickup" || id == "c_teleport" || id == "c_jumppad" || id == "c_scene" || id == "c_trigger" || id == "c_checkpoint") return "Компонент работает внутри зоны (Area3D)";
+  if (id == "c_shake") return "Тряска работает внутри камеры (Camera3D): перетащите её в камеру";
+  if (id == "c_respawn") return "Возрождение возвращает родителя: перетащите его в игрока";
   static const char* k[] = {"rotator", "oscillator", "follow", "look_at", "lifetime", "notifier"};
   for (const char* x : k) if (id == x) return "Поведение действует на родителя: положите внутрь объекта (или выделите объект и создайте снова)";
   return nullptr;

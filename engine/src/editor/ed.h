@@ -72,7 +72,7 @@ struct State {
   float nudgeT = .1f;                      // шаг стрелок/PgUp/PgDn при выключенной привязке, м
   // оболочка: панели и инструменты
   // по умолчанию открыто только нужное каждый день; остальное — «Вид → Панели» или кнопка «Панели» слева
-  bool pAssets = false, pProfiler = false, pConsole = false, pRender = false, pSearch = false, pTodo = false, pStats = false, pCheck = false, pParts = true;
+  bool pAssets = false, pProfiler = false, pConsole = false, pRender = false, pSearch = false, pTodo = false, pStats = false, pCheck = false, pParts = true, pAnim = false;
   bool pNode = true, pHistory = false, pDebugger = false;  // «События», «История», «Отладчик» (открывается сам при ошибке в игре)
   bool winPalette = false, zen = false; int toastN = 0; std::string toast; double toastT = -10;
   std::vector<float> frameHist; std::vector<std::string> consoleHist; struct CLine { int kind; std::string text; }; std::vector<CLine> console;
@@ -142,9 +142,9 @@ std::string pickExternalFile(const std::string& title, const std::string& patter
 void sceneDock(); void inspectorDock(); void nodeDock(); void historyDock(); void fsDock();
 void viewport3d(VkCommandBuffer c); void canvas2d(); void scriptWorkspace(); void gameWorkspace(VkCommandBuffer c);
 void outputPanel(); void debuggerPanel();
-void assetsPanel(); void profilerPanel(); void consolePanel(); void renderPanel(); void renderPopupBody(); const char* qualityName(int q); void searchPanel(); void todoPanel(); void statsPanel(); void checkerPanel(); int checkBeforePlay();
+void assetsPanel(); void profilerPanel(); void consolePanel(); void renderPanel(); void renderPopupBody(); const char* qualityName(int q); void searchPanel(); void todoPanel(); void statsPanel(); void checkerPanel(); void animPanel(); int checkBeforePlay();
 void menuBarTools(); void activityBar(); void statusBar(); void commandPalette(); void showToast(const std::string& t);
-void openFolderExternally(const std::string& dir); void openDonate(); void drawExtraPanels(); void panelsMenu(); void openPanel(const char* id); void testConsole(const std::string& code);
+bool runCommand(const std::string& name); void openFolderExternally(const std::string& dir); void openDonate(); void drawExtraPanels(); void panelsMenu(); void openPanel(const char* id); void testConsole(const std::string& code);
 std::string openPanelsList(); void setOpenPanels(const std::string& list);   // открытые панели — в editor_state.cfg проекта
 void requestInstance();                                                        // «Добавить экземпляр сцены…» (выбор в «Иерархии»)
 void toProjectManager();                                                       // в список проектов (спросит про несохранённое)

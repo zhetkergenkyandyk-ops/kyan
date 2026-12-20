@@ -475,13 +475,13 @@ static int runPhysTest() {
 
 int main(int argc, char** argv) {
   { int r = cli::run(argc, argv); if (r >= 0) return r; }   // консольные команды — без окна
-  std::string shot, path, run, demo, select, script, focus, cmd, openSc, settingsTab; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
+  std::string shot, path, run, demo, select, script, focus, cmd, openSc, settingsTab, cmdList, typeText; int frames = 30, ws = -1; bool play = false, pmOnly = false; float scale = 0;
   int bench = 0, benchN = 1500, benchK = 128, benchW = 1280, benchH = 720, starter = -1, benchPhys = 0, benchSteps = 360; bool benchStatic = false, benchLampSh = false, benchNight = false, benchFx = false; float benchScale = 1;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i]; auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
     if (a == "--shot") shot = next(); else if (a == "--frames") frames = atoi(next().c_str()); else if (a == "--path" || a == "-e") path = next();
     else if (a == "--run") run = next(); else if (a == "--demo") demo = next(); else if (a == "--ws") ws = atoi(next().c_str()); else if (a == "--play") play = true;
-    else if (a == "--select") select = next(); else if (a == "--open") openSc = next(); else if (a == "--settings") settingsTab = next(); else if (a == "--script") script = next(); else if (a == "--manager") pmOnly = true; else if (a == "--focus") focus = next(); else if (a == "--console") cmd = next(); else if (a == "--scale") scale = (float)atof(next().c_str());
+    else if (a == "--select") select = next(); else if (a == "--open") openSc = next(); else if (a == "--settings") settingsTab = next(); else if (a == "--script") script = next(); else if (a == "--manager") pmOnly = true; else if (a == "--focus") focus = next(); else if (a == "--console") cmd = next(); else if (a == "--cmds") cmdList = next(); else if (a == "--type") typeText = next(); else if (a == "--scale") scale = (float)atof(next().c_str());
     else if (a == "--quit-after") s_quitAfter = atoi(next().c_str());
     else if (a == "--bench") bench = atoi(next().c_str()); else if (a == "--bench-objects") benchN = atoi(next().c_str()); else if (a == "--bench-lights") benchK = atoi(next().c_str());
     else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
@@ -528,7 +528,7 @@ int main(int argc, char** argv) {
   if (!manager && !settingsTab.empty()) ed::openSettings(settingsTab);   // окно настроек проекта на вкладке (для снимков и документации)
   if (!manager && (ws >= 0 || play)) ed::testSetup(ws < 0 ? 1 : ws, play);
   if (!manager && !select.empty()) { if (Node* r = ed::root()) if (Node* n = select == "." ? r : r->find(select)) ed::select(n); }
-  if (!manager && !script.empty()) ed::openScript(script, 0);
+  if (!manager && !script.empty()) { size_t at = script.rfind('@'); int ln = at != std::string::npos ? atoi(script.c_str() + at + 1) : 0; ed::openScript(at != std::string::npos ? script.substr(0, at) : script, ln); }
   bool pendingTest = !manager && (!focus.empty() || !cmd.empty());
   int f = 0; double last = app::time(); std::string title;
   if (!hidden) app::tuneForGames(false);   // Windows 11: без «экономии» EcoQoS, когда редактор не на переднем плане
@@ -557,6 +557,22 @@ int main(int argc, char** argv) {
         else if (ed::openProject(dir)) manager = false;
       }
     } else {
+      // проверка без окна: «напечатать» текст в редактор кода по символу в кадр (~ — Enter, ` — вниз, ^ — Ctrl+Space)
+      if (!manager && !typeText.empty() && !script.empty() && f == 28) { size_t at = script.rfind('@'); ed::openScript(at != std::string::npos ? script.substr(0, at) : script, at != std::string::npos ? atoi(script.c_str() + at + 1) : 0); }
+      if (!manager && !typeText.empty() && f >= 30) { ImGuiIO& io = ImGui::GetIO(); unsigned char c0 = (unsigned char)typeText[0]; size_t n = c0 < 0x80 ? 1 : c0 < 0xE0 ? 2 : c0 < 0xF0 ? 3 : 4;
+        std::string ch = typeText.substr(0, n); typeText.erase(0, n);
+        static ImGuiKey held = ImGuiKey_None; static bool ctrl = false;
+        if (held != ImGuiKey_None) { io.AddKeyEvent(held, false); if (ctrl) io.AddKeyEvent(ImGuiMod_Ctrl, false); held = ImGuiKey_None; ctrl = false; typeText.insert(0, ch); }
+        else if (ch == "^") { io.AddKeyEvent(ImGuiMod_Ctrl, true); io.AddKeyEvent(ImGuiKey_Space, true); held = ImGuiKey_Space; ctrl = true; }
+        else if (ch == "~") { io.AddKeyEvent(ImGuiKey_Enter, true); held = ImGuiKey_Enter; }
+        else if (ch == "`") { io.AddKeyEvent(ImGuiKey_DownArrow, true); held = ImGuiKey_DownArrow; }
+        else io.AddInputCharactersUTF8(ch.c_str()); }
+      if (!manager && !cmdList.empty() && f >= 20 && f % 4 == 0) {   // по одной команде каждые 4 кадра
+        size_t k = cmdList.find(';'); std::string c = cmdList.substr(0, k); cmdList = k == std::string::npos ? "" : cmdList.substr(k + 1);
+        if (c.rfind("click:", 0) == 0 || c.rfind("rclick:", 0) == 0) {   // click:x,y — щелчок мыши (левый/правый), отпускание через кадр
+          bool r = c[0] == 'r'; float x = 0, y = 0; sscanf(c.c_str() + (r ? 7 : 6), "%f,%f", &x, &y); ImGuiIO& io = ImGui::GetIO();
+          io.AddMousePosEvent(x, y); io.AddMouseButtonEvent(r ? 1 : 0, true); io.AddMouseButtonEvent(r ? 1 : 0, false); } else
+        if (c.rfind("select:", 0) == 0) { if (Node* r = ed::root()) if (Node* n = c == "select:." ? r : r->find(c.substr(7))) ed::select(n); } else ed::runCommand(c); }
       if (pendingTest && f == 25) { if (!focus.empty()) ed::openPanel(focus.c_str()); if (!cmd.empty()) ed::testConsole(cmd); pendingTest = false; }
       ed::frame(c, dt);
       if (ed::wantsManager()) { manager = true; }

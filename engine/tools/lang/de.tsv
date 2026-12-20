@@ -935,3 +935,62 @@ _копия	_Kopie
 Поддержать проект на DonationAlerts	Projekt auf DonationAlerts unterstützen
 Открываю страницу поддержки в браузере…	Unterstützungsseite wird im Browser geöffnet…
 Quanta бесплатный. Если движок вам нравится, поддержите его развитие донатом.	Quanta ist kostenlos. Wenn dir die Engine gefällt, unterstütze ihre Entwicklung mit einer Spende.
+Анимация (AnimationPlayer)	Animation (AnimationPlayer)
+Анимация (ключевые кадры)	Animation (Keyframes)
+Аним.	Anim.
++ Новая	+ Neu
++ Дорожка	+ Spur
++ Добавить AnimationPlayer	+ AnimationPlayer hinzufügen
+(нет анимаций)	(keine Animationen)
+Дорожки	Spuren
+Линейно	Linear
+Плавно	Weich
+Ступенькой	Stufig
+Ключ: положение	Key: Position
+Ключ: поворот	Key: Drehung
+Ключ: масштаб	Key: Skalierung
+Ключ: видимость	Key: Sichtbarkeit
+Ключ: размер	Key: Größe
+Ключ: яркость	Key: Helligkeit
+Ключ: текст	Key: Text
+Другое…	Andere…
+Взять текущее	Aktuellen Wert
+Удалить анимацию	Animation löschen
+Удалить дорожку	Spur löschen
+Удалить ключ	Key löschen
+Перейти к ключу	Zum Key springen
+Копия анимации	Animation duplizieren
+Имя анимации	Animationsname
+Действие при входе	Aktion beim Betreten
+Контрольная точка	Checkpoint
+Возрождение	Respawn
+Тряска камеры	Kamerawackeln
+Надпись-счётчик	Zähler-Label
+Дверь (открывается сама)	Tür (öffnet sich selbst)
+Зона-действие	Aktionszone
+Кирпичики кода	Code-Bausteine
+Что сделать	Was tun
+Только один раз	Nur einmal
+При выходе — обратно	Beim Verlassen zurück
+Кто включает (группа)	Wer auslöst (Gruppe)
+Упал ниже	Fiel unter
+После смерти	Nach dem Tod
+От взрывов	Durch Explosionen
+Сдвиг точки	Punktversatz
+Подпрыгивает при изменении	Hüpft bei Änderung
+Знаков после запятой	Nachkommastellen
+Корень путей	Pfadwurzel
+Анимации	Animationen
+Показать или скрыть	Ein- oder ausblenden
+Скрыть	Ausblenden
+Запустить движение	Bewegung starten
+Удалить цель	Ziel löschen
+Проиграть анимацию	Animation abspielen
+Проиграть анимацию,Показать,Скрыть,Показать или скрыть,Запустить движение,Удалить цель,Только сигнал	Animation abspielen,Einblenden,Ausblenden,Ein- oder ausblenden,Bewegung starten,Ziel löschen,Nur Signal
+Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — открыть снова	Enter oder Tab — einfügen, Esc — schließen, Ctrl+Space — erneut öffnen
+Стоп: в начало и вернуть объекты как были	Stopp: an den Anfang, Objekte zurücksetzen
+Проиграть (во вьюпорте)	Abspielen (im Viewport)
+Счёт	Punkte
+Монеты: {}	Münzen: {}
+Монеты: {0}	Münzen: {0}
+Функции движка	Engine-Funktionen

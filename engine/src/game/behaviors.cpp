@@ -14,7 +14,8 @@ using game::Runtime;
 bool isBehavior(const Node* n) {
   static const char* k[] = {"Rotator3D", "Oscillator3D", "PathFollow3D", "Follow3D", "LookAt3D", "SpringArm3D", "RemoteTransform3D", "Lifetime",
                             "Spawner3D", "LightFlicker3D", "VisibleOnScreenNotifier3D", "ActionListener", "ConstantForce3D",
-                            "CharacterController3D", "VehicleController", "Health", "DamageZone", "Pickup", "Teleporter", "JumpPad", "SceneChanger", "RadialImpulse3D"};
+                            "CharacterController3D", "VehicleController", "Health", "DamageZone", "Pickup", "Teleporter", "JumpPad", "SceneChanger", "RadialImpulse3D",
+                            "AnimationPlayer", "TriggerAction", "Checkpoint", "Respawn", "CameraShake", "VarLabel"};
   for (const char* t : k) if (n->type == t) return true;
   return false;
 }
@@ -50,7 +51,12 @@ void enter(Runtime& R, Node* n) {
   else if (n->type == "Lifetime") s.playing = n->b("active");
   else if (n->type == "RadialImpulse3D") s.playing = n->b("fire_on_start");
   else if (n->type == "CharacterController3D") { if (n->b("active") && n->b("capture_mouse") && n->b("mouse_look") && n->i("mode") <= 1) R.mouseMode = 2; }
-  else if (n->type == "Health") { if (n->parent && n->parent->spatial()) { mat4 G = n->parent->global(); s.basePos = G.pos(); s.baseRot = n->parent->v3("rotation"); } }
+  else if (n->type == "Health" || n->type == "Respawn") { if (n->parent && n->parent->spatial()) { mat4 G = n->parent->global(); s.basePos = G.pos(); s.baseRot = n->parent->v3("rotation"); } }
+  else if (n->type == "AnimationPlayer") {   // автозапуск: без сигнала (подключения ещё не готовы), но сразу в первом кадре анимации
+    std::string ap = n->s("autoplay"); s.anims = anim::parse(s.animSrc = n->s("animations"));
+    if (const anim::Anim* a = ap.empty() ? nullptr : anim::find(s.anims, ap)) { s.anim = ap; s.playing = true; s.t = 0; n->set("current_animation", Var::Str(ap)); anim::apply(n, *a, 0); }
+    else if (!ap.empty()) R.error("AnimationPlayer " + n->name + ": нет анимации «" + ap + "» для автозапуска");
+  }
 }
 void forget(Runtime& R, uint64_t id) {
   if (R.beh.st.erase(id)) R.beh.ids.erase(std::remove(R.beh.ids.begin(), R.beh.ids.end(), id), R.beh.ids.end());
@@ -71,6 +77,7 @@ static Node* target(Runtime& R, Node* n, St& s) {
 }
 
 static void zoneComponents(Runtime& R, Node* n, St& s, float h);
+static void act(Runtime& R, Node* n, int dir);
 static void characterController(Runtime& R, Node* n, St& s, float h);
 static void controllerLook(Runtime& R, Node* n, St& s);
 static void vehicleController(Runtime& R, Node* n, St& s, float h);
@@ -211,7 +218,8 @@ void physicsLate(Runtime& R, float h) {
     if (n->type == "Follow3D") follow(R, n, s, h);
     else if (n->type == "LookAt3D") lookAt(R, n, s, h);
     else if (n->type == "CharacterController3D") characterController(R, n, s, h);
-    else if (n->type == "DamageZone" || n->type == "Pickup" || n->type == "Teleporter" || n->type == "JumpPad" || n->type == "SceneChanger") zoneComponents(R, n, s, h);
+    else if (n->type == "DamageZone" || n->type == "Pickup" || n->type == "Teleporter" || n->type == "JumpPad" || n->type == "SceneChanger" ||
+             n->type == "TriggerAction" || n->type == "Checkpoint") zoneComponents(R, n, s, h);
     else if (n->type == "RadialImpulse3D" && s.playing) { s.playing = false; fireImpulse(R, n); } }
   // после движения: штанга и копирование (видят уже новое положение)
   for (uint64_t id : ids) { auto it = R.nodes.find(id); if (it == R.nodes.end()) continue; Node* n = it->second; if (n->freed || !n->inTree) continue;
@@ -287,6 +295,30 @@ void process(Runtime& R, float dt) {
     else if (t == "SceneChanger") { if (s.playing) { s.wait -= dt; if (s.wait <= 0) { s.playing = false; std::string sc = n->s("scene"); if (!sc.empty()) R.changeScene(sc); } } }
     else if (t == "VisibleOnScreenNotifier3D") {
       bool v = R.frames > 0 && onScreen(R, n); if (v != s.visible) { s.visible = v; R.emitSignal(n, v ? "screen_entered" : "screen_exited"); }
+    } else if (t == "AnimationPlayer") {
+      if (!s.playing) continue; if (s.animSrc != n->s("animations")) s.anims = anim::parse(s.animSrc = n->s("animations"));
+      const anim::Anim* a = anim::find(s.anims, s.anim); if (!a) { s.playing = false; continue; }
+      double len = std::max(a->length, 1e-4f); s.t += dt * n->f("speed_scale") * s.dir; bool fin = false;
+      if (a->loop) { s.t = std::fmod(s.t, len); if (s.t < 0) s.t += len; }
+      else if (s.t >= len) { s.t = len; fin = true; } else if (s.t <= 0) { s.t = 0; fin = true; }
+      anim::apply(n, *a, (float)s.t);
+      if (fin) { s.playing = false; s.done = true; std::string nm = s.anim; R.emitSignalVar(n, "animation_finished", Var::Str(nm)); }
+    } else if (t == "TriggerAction") {
+      if (s.pending && s.wait > 0) { s.wait -= dt; if (s.wait <= 0) { int d = s.pending; s.pending = 0; act(R, n, d); } }
+    } else if (t == "Respawn") {
+      Node* p = n->parent; if (!p || !p->spatial()) continue;
+      if (!s.playing && p->global().pos().y < n->f("fall_height")) { s.playing = true; s.wait = n->f("delay"); }
+      if (s.playing) { s.wait -= dt; if (s.wait <= 0) respawn(R, n); }
+    } else if (t == "CameraShake") { s.base = std::max(0.f, s.base - n->f("decay") * dt); s.phase += dt; }
+    else if (t == "VarLabel") {
+      auto vi = R.vars.find(n->s("variable")); std::string val;
+      if (vi == R.vars.end()) val = "0";
+      else if (vi->second.t == Var::STRING) val = vi->second.s;
+      else if (vi->second.t == Var::BOOL) val = vi->second.b ? "да" : "нет";
+      else { char b[64]; snprintf(b, sizeof b, "%.*f", clampi(n->i("decimals"), 0, 6), vi->second.num()); val = b; }
+      std::string f = n->s("format"), txt; size_t at = f.find("{}"); txt = at == std::string::npos ? f + val : f.substr(0, at) + val + f.substr(at + 2);
+      if (txt != n->s("text")) { if (s.init && n->b("pop")) s.base = 1; n->set("text", Var::Str(txt)); }
+      s.init = true; s.base = std::max(0.f, s.base - dt * 4);
     } else if (t == "ActionListener") {
       std::string a = n->s("action"); bool known = false; for (auto& ac : R.cfg.actions) if (ac.first == a) known = true;
       bool p, r; if (known) { p = R.actionJust(a, true); r = R.actionJust(a, false); }
@@ -319,7 +351,9 @@ bool damage(Runtime& R, Node* target, float amount, Node* source) {
   if (amount > 0) { s.cd = h->f("invulnerability"); R.emitSignalVar(h, "damaged", Var::Float(hp - nh)); } else R.emitSignalVar(h, "healed", Var::Float(nh - hp));
   if (nh <= 0 && !s.done) {
     s.done = true; R.emitSignal(h, "died"); Node* p = h->parent; int a = h->i("on_death");
-    if (p && p != R.scene.get()) {
+    Node* rs = nullptr; if (p) for (auto& c : p->children) if (!c->freed && c->type == "Respawn" && c->b("on_death")) rs = c.get();
+    if (rs) { St& r = R.beh.st[rs->id]; if (!r.playing) { r.playing = true; r.wait = rs->f("delay"); } }
+    else if (p && p != R.scene.get()) {
       if (a == 0) R.queueFree(p);
       else if (a == 1 && (p->spatial() || p->is("Control"))) p->set("visible", Var::Bool(false));
       else if (a == 2) { if (p->spatial()) { p->setGlobalPos(s.basePos); R.resetInterpolation(p); setVel(R, p, {}, false); }
@@ -335,6 +369,9 @@ int fireImpulse(Runtime& R, Node* n) {
     R.scene->walk([&](Node* q) { if (q->freed || q->type != "Health" || !q->parent || !q->parent->spatial()) return;
       float d = length(q->parent->global().pos() - c); if (d <= rad) hits.push_back({q, 1 - d / std::max(rad, 1e-4f)}); });
     for (auto& hq : hits) damage(R, hq.first, dmg * hq.second, n); }
+  for (uint64_t id : R.beh.ids) { auto it = R.nodes.find(id); if (it == R.nodes.end()) continue; Node* q = it->second;   // тряска камер рядом
+    if (q->freed || q->type != "CameraShake" || !q->b("on_explosions") || !q->parent || !q->parent->spatial()) continue;
+    float d = length(q->parent->global().pos() - c), k = clampf(1 - d / std::max(rad * 3, 1e-3f), 0, 1); if (k > 0) shake(R, q, .9f * k); }
   R.emitSignalVar(n, "fired", Var::Int(cnt)); return cnt;
 }
 void trigger(Runtime& R, Node* n) { St& s = R.beh.st[n->id]; if (s.playing) return; s.playing = true; s.wait = n->f("delay"); }
@@ -347,7 +384,7 @@ static bool zone(Runtime& R, Node* n, St& s, std::vector<Node*>& now, std::vecto
 }
 static mat4 basisOnly(const mat4& G) { mat4 B = G; for (int k = 0; k < 3; k++) { vec3 a = G.col(k); float l = length(a); if (l > 1e-8f) for (int i = 0; i < 3; i++) B.m[k * 4 + i] /= l; } B.m[12] = B.m[13] = B.m[14] = 0; return B; }
 static void zoneComponents(Runtime& R, Node* n, St& s, float h) {
-  const std::string& t = n->type; std::vector<Node*> now, entered; if (!zone(R, n, s, now, entered)) return;
+  const std::string& t = n->type; std::vector<Node*> now, entered; std::vector<uint64_t> before = s.inside; if (!zone(R, n, s, now, entered)) return;
   for (auto it = s.cool.begin(); it != s.cool.end();) { it->second -= h; if (it->second <= 0) it = s.cool.erase(it); else ++it; }
   if (t == "DamageZone") { if (!n->b("active")) return; int m = n->i("mode"); float dmg = n->f("damage"); vec3 kb = xformDir(basisOnly(n->parent->global()), n->v3("knockback"));
     auto hit = [&](Node* b, float amt) { if (damage(R, b, amt, n) && dot(kb, kb) > 0) setVel(R, b, kb, false); };
@@ -372,6 +409,20 @@ static void zoneComponents(Runtime& R, Node* n, St& s, float h) {
   else if (t == "JumpPad") { vec3 v = n->v3("velocity"); if (n->b("local")) v = xformDir(basisOnly(n->parent->global()), v);
     for (Node* b : entered) { setVel(R, b, v, n->b("add")); if (b->is("CharacterBody3D")) R.world.st(b).onFloor = false; R.emitSignal(n, "launched", b); } }
   else if (t == "SceneChanger") { if (!entered.empty()) trigger(R, n); }
+  else if (t == "Checkpoint") { if (entered.empty()) return; vec3 p = n->parent->global().pos() + n->v3("offset");
+    if (!R.beh.hasCheckpoint || length(R.beh.checkpoint - p) > 1e-3f) { R.beh.hasCheckpoint = true; R.beh.checkpoint = p; R.emitSignal(n, "reached", entered[0]); } }
+  else if (t == "TriggerAction") {
+    if (!entered.empty() && before.empty()) {   // зона была пуста — кто-то вошёл
+      if (n->b("once") && s.done) return;
+      Node* b = entered[0]; s.body = b->id; R.emitSignal(n, "triggered", b);
+      if (n->f("delay") > 0) { s.pending = 1; s.wait = n->f("delay"); } else act(R, n, 1);
+    } else if (now.empty() && !before.empty()) {   // все вышли
+      Node* b = nullptr; auto bi = R.nodes.find(before[0]); if (bi != R.nodes.end() && !bi->second->freed) b = bi->second;
+      if (s.pending == 1) { s.pending = 0; s.wait = 0; }   // не успело сработать
+      R.emitSignal(n, "exited", b);
+      int a = n->i("action"); if (n->b("reverse_on_exit") && (a == 0 || a == 4)) act(R, n, -1);
+    }
+  }
 }
 static Node* firstOf(Node* p, const char* type, int depth = 3) {
   for (auto& c : p->children) if (!c->freed && c->is(type)) return c.get();
@@ -440,6 +491,63 @@ static void vehicleController(Runtime& R, Node* n, St& s, float h) {
   if (engine != 0) R.world.st(p).sleep = 0;
 }
 // ---------------- надписи в 3D ----------------
+// ---------------- 1.2: анимации и новые кирпичики ----------------
+static St& animSt(Runtime& R, Node* n) { St& s = R.beh.st[n->id]; if (s.animSrc != n->s("animations") || (s.anims.empty() && !s.animSrc.empty())) s.anims = anim::parse(s.animSrc = n->s("animations")); return s; }
+bool animPlay(Runtime& R, Node* n, const std::string& name0, int dir) {
+  if (n->type != "AnimationPlayer") return false; St& s = animSt(R, n);
+  std::string name = name0.empty() ? (s.anim.empty() && !s.anims.empty() ? s.anims[0].name : s.anim) : name0;
+  const anim::Anim* a = anim::find(s.anims, name); if (!a) { R.error("AnimationPlayer " + n->name + ": нет анимации «" + name + "»"); return false; }
+  dir = dir < 0 ? -1 : 1; bool same = name == s.anim, fresh = !same || s.done || (!s.playing && s.t == 0 && dir > 0);
+  if (!same || s.done) s.t = dir > 0 ? 0 : a->length;
+  s.anim = name; s.dir = dir; s.playing = true; s.done = false; n->set("current_animation", Var::Str(name)); anim::apply(n, *a, (float)s.t);
+  if (fresh) R.emitSignalVar(n, "animation_started", Var::Str(name));
+  return true;
+}
+void animStop(Runtime& R, Node* n, bool reset) { St& s = R.beh.st[n->id]; s.playing = false; if (reset) { s.t = 0; s.done = false; } }
+void animSeek(Runtime& R, Node* n, float t) { St& s = animSt(R, n); s.t = std::max(t, 0.f); s.done = false; if (const anim::Anim* a = anim::find(s.anims, s.anim)) { s.t = std::min(s.t, (double)a->length); anim::apply(n, *a, (float)s.t); } }
+bool animPlaying(Runtime& R, Node* n) { auto it = R.beh.st.find(n->id); return it != R.beh.st.end() && it->second.playing; }
+float animPosition(Runtime& R, Node* n) { auto it = R.beh.st.find(n->id); return it == R.beh.st.end() ? 0.f : (float)it->second.t; }
+std::vector<std::string> animList(Runtime& R, Node* n) { std::vector<std::string> r; for (auto& a : animSt(R, n).anims) r.push_back(a.name); return r; }
+static Node* animPlayerOf(Node* t) {   // сам проигрыватель или первый внутри объекта
+  if (!t) return nullptr; if (t->type == "AnimationPlayer") return t;
+  for (auto& c : t->children) if (!c->freed && c->type == "AnimationPlayer") return c.get();
+  for (auto& c : t->children) if (!c->freed) for (auto& d : c->children) if (!d->freed && d->type == "AnimationPlayer") return d.get();
+  return nullptr;
+}
+static Node* motionOf(Node* t) {   // качание, путь или вращение: сам узел или внутри объекта
+  auto ok = [](Node* q) { return q->type == "Oscillator3D" || q->type == "PathFollow3D" || q->type == "Rotator3D" || q->type == "Lifetime" || q->type == "Spawner3D"; };
+  if (!t) return nullptr; if (ok(t)) return t; for (auto& c : t->children) if (!c->freed && ok(c.get())) return c.get(); return nullptr;
+}
+static void act(Runtime& R, Node* n, int dir) {
+  std::string tp = n->s("target"); Node* t = tp.empty() ? n->parent : findTarget(R, n, tp);
+  if (!t) { R.error("Действие при входе " + n->name + ": не найдена цель «" + tp + "»"); return; }
+  int a = n->i("action");
+  if (dir > 0) { St& s = R.beh.st[n->id]; s.done = true; if (!n->s("sound").empty()) audio::preview(n->s("sound")); }
+  if (a == 0) { Node* ap = animPlayerOf(t); if (!ap && tp.empty() && t->parent) ap = animPlayerOf(t->parent);
+    if (!ap) { R.error("Действие при входе " + n->name + ": у цели нет AnimationPlayer"); return; } animPlay(R, ap, n->s("animation"), dir); }
+  else if (a >= 1 && a <= 3) { if (!t->spatial() && !t->is("Control")) return; bool v = a == 1 ? true : a == 2 ? false : !t->b("visible"); t->set("visible", Var::Bool(v)); }
+  else if (a == 4) { Node* m = motionOf(t); if (m) play(R, m, dir); }
+  else if (a == 5) { if (t != R.scene.get()) R.queueFree(t); }
+}
+void fireAction(Runtime& R, Node* n) { if (n->type == "TriggerAction") act(R, n, 1); }
+void shake(Runtime& R, Node* n, float amount) { St& s = R.beh.st[n->id]; s.base = clampf(s.base + amount, 0, 1); }
+static float wobble(double t, float seed) { return (float)(std::sin(t * 1.0 + seed) * .5 + std::sin(t * 2.31 + seed * 3.7) * .3 + std::sin(t * 4.79 + seed * 7.1) * .2); }
+mat4 cameraShake(Runtime& R, const Node* cam) {
+  mat4 M; if (!cam) return M;
+  for (auto& c : cam->children) { if (c->freed || c->type != "CameraShake") continue; auto it = R.beh.st.find(c->id); if (it == R.beh.st.end() || it->second.base <= 0) continue;
+    float k = it->second.base * it->second.base, a = c->f("strength") * k; double ph = it->second.phase * c->f("frequency");
+    M = M * translate(vec3{wobble(ph, 1.3f), wobble(ph, 4.1f), 0} * a) * rotZ(wobble(ph, 7.7f) * a * .12f) * rotX(wobble(ph, 2.9f) * a * .05f) * rotY(wobble(ph, 5.3f) * a * .05f); }
+  return M;
+}
+float popScale(Runtime& R, const Node* l) { auto it = R.beh.st.find(l->id); if (it == R.beh.st.end()) return 1; float b = it->second.base; return 1 + .35f * b * b; }
+void respawn(Runtime& R, Node* n) {
+  St& s = R.beh.st[n->id]; s.playing = false; Node* p = n->parent; if (!p || !p->spatial()) return;
+  vec3 at = R.beh.hasCheckpoint ? R.beh.checkpoint : s.basePos;
+  p->setGlobalPos(at); R.resetInterpolation(p); setVel(R, p, {}, false);
+  if (Node* h = healthOf(p)) { h->set("health", Var::Float(h->f("max_health"))); R.beh.st[h->id].done = false; }
+  R.emitSignal(n, "respawned");
+}
+
 void drawLabels3D(ImDrawList* dl, Node* root, float uiScale, const std::function<bool(vec3, ImVec2&, float&, float&)>& toScreen, const std::function<bool(vec3)>& occluded) {
   if (!root) return; ImFont* f = game::hud::font ? game::hud::font : ImGui::GetFont();
   struct L { Node* n; ImVec2 p; float px, dist; }; std::vector<L> list;

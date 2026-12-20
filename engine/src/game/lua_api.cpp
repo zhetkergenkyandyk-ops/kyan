@@ -502,6 +502,21 @@ static int m_btoggle(lua_State* L) { NODE; beh::play(*needRT(L), n, 0); return 0
 static int m_bstop(lua_State* L) { NODE; beh::stop(*needRT(L), n); return 0; }
 static int m_bplaying(lua_State* L) { NODE; lua_pushboolean(L, beh::isPlaying(*needRT(L), n)); return 1; }
 static int m_bspawn(lua_State* L) { NODE; pushNode(L, beh::spawn(*needRT(L), n)); return 1; }
+// 1.2: AnimationPlayer и новые кирпичики
+static int m_anplay(lua_State* L) { NODE; lua_pushboolean(L, beh::animPlay(*needRT(L), n, luaL_optstring(L, 2, ""), 1)); return 1; }
+static int m_anback(lua_State* L) { NODE; lua_pushboolean(L, beh::animPlay(*needRT(L), n, luaL_optstring(L, 2, ""), -1)); return 1; }
+static int m_anstop(lua_State* L) { NODE; beh::animStop(*needRT(L), n, true); return 0; }
+static int m_anpause(lua_State* L) { NODE; beh::animStop(*needRT(L), n, false); return 0; }
+static int m_anseek(lua_State* L) { NODE; beh::animSeek(*needRT(L), n, (float)luaL_checknumber(L, 2)); return 0; }
+static int m_anplaying(lua_State* L) { NODE; lua_pushboolean(L, beh::animPlaying(*needRT(L), n)); return 1; }
+static int m_anpos(lua_State* L) { NODE; lua_pushnumber(L, beh::animPosition(*needRT(L), n)); return 1; }
+static int m_alist(lua_State* L) { NODE; auto v = beh::animList(*needRT(L), n); lua_newtable(L); for (size_t i = 0; i < v.size(); i++) { lua_pushstring(L, v[i].c_str()); lua_rawseti(L, -2, (lua_Integer)i + 1); } return 1; }
+static int m_ahas(lua_State* L) { NODE; auto v = beh::animList(*needRT(L), n); lua_pushboolean(L, std::find(v.begin(), v.end(), std::string(luaL_checkstring(L, 2))) != v.end()); return 1; }
+static int m_alen(lua_State* L) { NODE; auto v = anim::parse(n->s("animations")); const anim::Anim* a = anim::find(v, luaL_checkstring(L, 2)); lua_pushnumber(L, a ? a->length : 0); return 1; }
+static int m_shake(lua_State* L) { NODE; beh::shake(*needRT(L), n, (float)luaL_optnumber(L, 2, .5)); return 0; }
+static int m_respawn(lua_State* L) { NODE; beh::respawn(*needRT(L), n); return 0; }
+static int m_tafire(lua_State* L) { NODE; beh::fireAction(*needRT(L), n); return 0; }
+static int g_set_checkpoint(lua_State* L) { Runtime* R = needRT(L); Var v = toVar(L, 1); if (v.t != Var::VEC3) return luaL_error(L, "set_checkpoint(Vector3)"); R->beh.hasCheckpoint = true; R->beh.checkpoint = v.v.xyz(); return 0; }
 // 1.1: суставы, колёса, здоровье, взрывы, переходы
 static int m_joint_force(lua_State* L) { NODE; Runtime* R = needRT(L); auto it = R->world.joints.find(n->id); lua_pushnumber(L, it == R->world.joints.end() ? 0 : it->second.force); return 1; }
 static int m_joint_torque(lua_State* L) { NODE; Runtime* R = needRT(L); auto it = R->world.joints.find(n->id); lua_pushnumber(L, it == R->world.joints.end() ? 0 : it->second.torque); return 1; }
@@ -646,6 +661,19 @@ static std::vector<Method>& methods() {
     {"is_dead", "Node", m_is_dead, "is_dead()", "Здоровье кончилось."},
     {"fire", "RadialImpulse3D", m_fire, "fire()", "Взрывная волна сейчас (возвращает число задетых тел)."},
     {"trigger", "SceneChanger", m_trigger, "trigger()", "Перейти на сцену (с задержкой из свойств)."},
+    {"play", "AnimationPlayer", m_anplay, "play(имя)", "Проиграть анимацию с начала (или продолжить после pause)."},
+    {"play_backwards", "AnimationPlayer", m_anback, "play_backwards(имя)", "Проиграть анимацию задом наперёд (дверь закрывается)."},
+    {"stop", "AnimationPlayer", m_anstop, "stop()", "Остановить и вернуться в начало."},
+    {"pause", "AnimationPlayer", m_anpause, "pause()", "Пауза: play() продолжит с того же места."},
+    {"seek", "AnimationPlayer", m_anseek, "seek(секунды)", "Перейти к моменту анимации."},
+    {"is_playing", "AnimationPlayer", m_anplaying, "is_playing()", "Идёт ли анимация."},
+    {"get_current_animation_position", "AnimationPlayer", m_anpos, "get_current_animation_position()", "Текущее время анимации, с."},
+    {"get_animation_list", "AnimationPlayer", m_alist, "get_animation_list()", "Имена всех анимаций (таблица)."},
+    {"has_animation", "AnimationPlayer", m_ahas, "has_animation(имя)", "Есть ли анимация с таким именем."},
+    {"get_animation_length", "AnimationPlayer", m_alen, "get_animation_length(имя)", "Длина анимации, с."},
+    {"shake", "CameraShake", m_shake, "shake(сила)", "Тряхнуть камеру: 0.2 — слегка, 1 — сильно."},
+    {"respawn", "Respawn", m_respawn, "respawn()", "Вернуть объект на контрольную точку сейчас."},
+    {"fire", "TriggerAction", m_tafire, "fire()", "Выполнить действие, как будто кто-то вошёл."},
   };
   return m;
 }
@@ -832,6 +860,10 @@ function Tw:pause() self.paused = true end
 function Tw:play() self.paused = false end
 function Tw:is_running() return not self.dead and not self.paused end
 function api.create_tween() local t = setmetatable({steps = {}, i = 1, loops = 1, done = 0}, Tw); table.insert(list, t); return t end
+function api.tween(obj, prop, to, dur, e, cb)   -- коротко: tween(self, "position", Vector3(0, 2, 0), 0.5, "out", function() ... end)
+  if type(e) == "function" then cb, e = e, nil end
+  local t = api.create_tween(); t:tween_property(obj, prop, to, dur); if e then t:set_ease(e) end; if cb then t:tween_callback(cb) end; return t
+end
 local function valid(o) return o == nil or type(o) ~= "userdata" or api.is_instance_valid(o) end
 local function run(tw, st, dt)
   if not st.started then st.started = true; st.t = 0
@@ -896,7 +928,7 @@ static void buildAPI(lua_State* L) {
     {"clampf", g_clamp}, {"clampi", g_clamp}, {"deg_to_rad", g_deg_to_rad}, {"rad_to_deg", g_rad_to_deg}, {"sign", g_sign}, {"randf", g_randf}, {"randf_range", g_randf_range},
     {"randi", g_randi}, {"randi_range", g_randi_range}, {"move_toward", g_move_toward}, {"lerp_angle", g_lerp_angle}, {"wrapf", g_wrapf}, {"smoothstep", g_smoothstep},
     {"is_instance_valid", g_is_instance_valid}, {"export", g_export}, {"go", g_go}, {"load", g_load}, {"preload", g_load}, {"require", g_require},
-    {"game_get", g_game_get}, {"game_set", g_game_set}, {"game_add", g_game_add}, {"tr", g_tr}, {"set_locale", g_set_locale}, {"get_locale", g_get_locale},
+    {"game_get", g_game_get}, {"set_checkpoint", g_set_checkpoint}, {"game_set", g_game_set}, {"game_add", g_game_add}, {"tr", g_tr}, {"set_locale", g_set_locale}, {"get_locale", g_get_locale},
     {"get_locales", g_get_locales}, {"damage", g_damage}, {nullptr, nullptr}};
   for (auto* f = g; f->name; f++) reg(L, f->name, f->func);
   lua_pushnumber(L, PI); lua_setfield(L, api, "PI"); lua_pushnumber(L, TAU); lua_setfield(L, api, "TAU"); lua_pushnumber(L, HUGE_VAL); lua_setfield(L, api, "INF");
@@ -1097,6 +1129,11 @@ const std::vector<DocClass>& docs() {
     {"export", "export { speed = 5.0, color = Color(1, 0, 0) }", "Переменные скрипта, которые видны и редактируются в Инспекторе."},
     {"wait", "wait(секунды) | wait(объект, \"сигнал\")", "Подождать (внутри _ready, сигналов, _input и go()) — как await в GDScript."},
     {"go", "go(функция, ...)", "Запустить функцию как сопрограмму (внутри можно wait())."},
+    {"tween", "tween(объект, \"свойство\", значение, секунды, плавность, функция)", "Плавно изменить свойство (как Tween в Godot). Плавность: \"in\", \"out\", \"in_out\", \"sine\", \"back\", \"elastic\", \"bounce\"."},
+    {"create_tween", "create_tween()", "Цепочка анимаций: :tween_property(объект, \"свойство\", к, сек), :tween_interval(сек), :tween_callback(ф), :set_loops(n)."},
+    {"game_get / game_set / game_add", "game_add(\"монеты\", 1)", "Переменные игры (общие для всех сцен): прочитать, записать, прибавить. Их показывает «Надпись-счётчик»."},
+    {"set_checkpoint", "set_checkpoint(Vector3(0, 1, 0))", "Задать место возрождения для узла «Возрождение»."},
+    {"damage", "damage(объект, урон)", "Нанести урон объекту со «Здоровьем»."},
     {"Node.new / Класс.new", "MeshInstance3D.new()", "Создать объект из кода; добавить через add_child()."}};
   d.push_back(g);
   DocClass cb{"Функции скрипта", "Определите их в скрипте — движок вызовет сам.", {}};

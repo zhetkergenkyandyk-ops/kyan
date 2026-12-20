@@ -3,12 +3,18 @@
 #include <imgui_internal.h>
 #include <algorithm>
 #include <cstring>
+#include <functional>
 
 namespace ed {
 static uint64_t s_renameId = 0; static std::string s_renameBuf; static bool s_renameFocus = false;
 static std::string s_filter;
 static uint64_t s_scrollTo = 0;
 static bool s_openInst = false;
+// Действия, меняющие дерево (вырезать, удалить, дублировать, переместить, перетащить), нельзя выполнять,
+// пока дерево рисуется: строка обращается к объекту и списку детей после меню. Откладываем до конца кадра панели.
+static std::vector<std::function<void()>> s_later;
+static void later(std::function<void()> f) { s_later.push_back(std::move(f)); }
+static void runLater() { auto q = std::move(s_later); s_later.clear(); for (auto& f : q) f(); }
 void requestInstance() { s_openInst = true; }
 
 static bool canHide(const Node* n) { return n->is("Node3D") || n->is("Control"); }
@@ -53,30 +59,31 @@ static void dropFiles(const std::string& f, Node* target) {
 
 void openCreateDialog(int mode, Node* target);
 static void contextMenu(Node* n) {
-  SceneTab* t = tab(); bool inst = n->fromInstance; bool isRoot = t && n == t->root.get();
+  SceneTab* t = tab(); bool inst = n->fromInstance; bool isRoot = t && n == t->root.get(); uint64_t id = n->id;
+  auto self = [id]() { return findId(id); };   // объект мог исчезнуть к моменту выполнения
   if (ImGui::MenuItem("Добавить дочерний объект…", "Ctrl+A")) openCreateDialog(0, n);
   if (ImGui::MenuItem("Добавить экземпляр сцены…", "Ctrl+Shift+A")) s_openInst = true;
   ImGui::Separator();
-  if (ImGui::MenuItem("Вырезать", "Ctrl+X", false, !isRoot && !inst)) copySelection(true);
+  if (ImGui::MenuItem("Вырезать", "Ctrl+X", false, !isRoot && !inst)) later([] { copySelection(true); });
   if (ImGui::MenuItem("Копировать", "Ctrl+C")) copySelection(false);
-  if (ImGui::MenuItem("Вставить", "Ctrl+V", false, !S.clipboard.empty())) pasteNodes();
+  if (ImGui::MenuItem("Вставить", "Ctrl+V", false, !S.clipboard.empty())) later([] { pasteNodes(); });
   ImGui::Separator();
   if (ImGui::MenuItem("Переименовать", "F2", false, !inst)) beginRename(n);
   if (ImGui::MenuItem("Сменить тип…", nullptr, false, !inst && n->instance.empty())) openCreateDialog(2, n);
   if (n->script.empty()) { if (ImGui::MenuItem("Прикрепить скрипт…", nullptr, false, !inst)) attachScriptDialog(n); }
   else { if (ImGui::MenuItem("Открыть скрипт")) openScript(n->script); if (ImGui::MenuItem("Отсоединить скрипт", nullptr, false, !inst)) { n->script.clear(); n->scriptVars.clear(); changed("Скрипт отсоединён"); } }
   ImGui::Separator();
-  if (ImGui::MenuItem("Переместить вверх", "Ctrl+Up", false, !isRoot && !inst)) moveSel(-1);
-  if (ImGui::MenuItem("Переместить вниз", "Ctrl+Down", false, !isRoot && !inst)) moveSel(1);
-  if (ImGui::MenuItem("Дублировать", "Ctrl+D", false, !isRoot && !inst)) duplicateSelection();
-  if (ImGui::MenuItem("Сделать корнем сцены", nullptr, false, !isRoot && !inst)) makeRoot(n);
+  if (ImGui::MenuItem("Переместить вверх", "Ctrl+Up", false, !isRoot && !inst)) later([] { moveSel(-1); });
+  if (ImGui::MenuItem("Переместить вниз", "Ctrl+Down", false, !isRoot && !inst)) later([] { moveSel(1); });
+  if (ImGui::MenuItem("Дублировать", "Ctrl+D", false, !isRoot && !inst)) later([] { duplicateSelection(); });
+  if (ImGui::MenuItem("Сделать корнем сцены", nullptr, false, !isRoot && !inst)) later([self] { if (Node* q = self()) makeRoot(q); });
   if (ImGui::MenuItem("Сохранить ветку как сцену…", nullptr, false, !inst)) { Node* nn = n; resDialog(true, "Сохранить ветку как сцену", ".tscn", S.fsDir + n->name + ".tscn", [nn](const std::string& p) { if (findId(nn->id)) saveBranch(nn, p); }); }
   if (!n->instance.empty()) { ImGui::Separator();
-    if (ImGui::MenuItem("Открыть сцену экземпляра")) { std::string p = n->instance; openScene(p); }
+    if (ImGui::MenuItem("Открыть сцену экземпляра")) { std::string p = n->instance; later([p] { openScene(p); }); }
     if (ImGui::MenuItem("Сделать локальным (развернуть экземпляр)")) { n->walk([&](Node* q) { q->fromInstance = false; }); n->instance.clear(); changed("Экземпляр сделан локальным"); } }
   if (ImGui::MenuItem("Копировать путь объекта")) ImGui::SetClipboardText(n->path().c_str());
   ImGui::Separator();
-  if (ImGui::MenuItem("Удалить объект(ы)", "Del", false, !inst)) deleteSelection();
+  if (ImGui::MenuItem("Удалить объект(ы)", "Del", false, !inst)) later([] { deleteSelection(); });
 }
 
 static Node* s_dragOver = nullptr;
@@ -106,11 +113,13 @@ static void drawNodeRow(Node* n, int depth, bool remote) {
     if (zone == 0) dl->AddRect(rowMin, {rowMin.x + W, rowMin.y + rowH}, lc, 2, 0, 2);
     else { float y = zone < 0 ? rowMin.y : rowMin.y + rowH; dl->AddLine({rowMin.x + depth * 14 * s, y}, {rowMin.x + W, y}, lc, 2); }
     if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QNODE")) {
-      Node* np = zone == 0 ? n : n->parent; int at = zone == 0 ? -1 : n->index() + (zone > 0 ? 1 : 0);
-      auto ts = topSelection(); for (Node* q : ts) { reparentTo(q, np, at); if (at >= 0) at = q->index() + 1; }
-      changed("Объекты перемещены"); (void)p;
+      uint64_t tid = n->id; (void)p;
+      later([tid, zone] { Node* n = findId(tid); if (!n) return;
+        Node* np = zone == 0 || !n->parent ? n : n->parent; int at = zone == 0 || !n->parent ? -1 : n->index() + (zone > 0 ? 1 : 0);
+        auto ts = topSelection(); for (Node* q : ts) { reparentTo(q, np, at); if (at >= 0) at = q->index() + 1; }
+        changed("Объекты перемещены"); });
     }
-    if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QFILE")) { std::string f((const char*)p->Data, p->DataSize - 1); dropFiles(f, n); }
+    if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("QFILE")) { std::string f((const char*)p->Data, p->DataSize - 1); uint64_t tid = n->id; later([f, tid] { dropFiles(f, findId(tid)); }); }
     ImGui::EndDragDropTarget();
   }
   // содержимое строки
@@ -205,6 +214,7 @@ void sceneDock() {
   if (remote) { if (S.game->scene) drawNodeRow(S.game->scene.get(), 0, true); for (auto& a : S.game->autoloads) drawNodeRow(a.get(), 0, true); }
   else if (!t || !t->root) emptySceneButtons();
   else drawNodeRow(t->root.get(), 0, false);
+  runLater();
   // пустое место: снять выделение, приём файлов
   ImGui::Dummy({ImGui::GetContentRegionAvail().x, std::max(40.f, ImGui::GetContentRegionAvail().y)});
   if (ImGui::IsItemClicked(0) && !remote) deselect();

@@ -224,8 +224,8 @@ static void drawNode(ImDrawList* dl, Node* n, ImVec2 origin, ImVec2 size, float 
         for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) if (xs[i + 1] > xs[i] && ys[j + 1] > ys[j]) dl->AddImage((ImTextureID)(uint64_t)tx, {xs[i], ys[j]}, {xs[i + 1], ys[j + 1]}, {us[i], vs[j]}, {us[i + 1], vs[j + 1]}, cc); }
       else if (!interactive) dl->AddRect(r.a, r.b, col({1, 1, 1, .3f}, mod));
     }
-    else if (ty == "Label") {
-      float fs = n->f("font_size") * s; int al = n->i("horizontal_alignment"), va = n->i("vertical_alignment"); float ls = fs * n->f("line_spacing");
+    else if (ty == "Label" || ty == "VarLabel") {
+      float fs = n->f("font_size") * s * (active && ty == "VarLabel" ? beh::popScale(*active, n) : 1.f); int al = n->i("horizontal_alignment"), va = n->i("vertical_alignment"); float ls = fs * n->f("line_spacing");
       std::vector<std::string> ls0 = lines(active ? active->expand(n->s("text")) : n->s("text")), ln;
       if (n->b("autowrap") && r.b.x - r.a.x > fs) { float ww = r.b.x - r.a.x;   // перенос по словам по ширине надписи
         for (auto& l : ls0) { const char* b = l.c_str(); const char* e = b + l.size(); if (b == e) { ln.push_back(""); continue; }
@@ -682,6 +682,7 @@ void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
   if (frame.camera) {
     Node* cn = frame.camera; mat4 G = frame.cameraG;   // как нарисована: со сглаживанием физики (камера на персонаже не дёргается)
     for (int k = 0; k < 3; k++) { vec3 a = G.col(k); float l = length(a); if (l > 1e-6f) for (int i = 0; i < 3; i++) G.m[k * 4 + i] /= l; }
+    G = G * beh::cameraShake(*this, cn);   // тряска камеры (CameraShake внутри неё)
     cameraFromNode(cn, G, (float)w / std::max(h, 1), cam);
   } else { cam.pos = {0, 2, 6}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0}); }
   view = cam.view; proj = rnd::projection(cam, (float)w / std::max(h, 1));

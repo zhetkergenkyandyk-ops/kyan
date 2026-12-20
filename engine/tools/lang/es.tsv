@@ -935,3 +935,62 @@ _копия	_copia
 Поддержать проект на DonationAlerts	Apoyar el proyecto en DonationAlerts
 Открываю страницу поддержки в браузере…	Abriendo la página de apoyo en el navegador…
 Quanta бесплатный. Если движок вам нравится, поддержите его развитие донатом.	Quanta es gratis. Si te gusta el motor, apoya su desarrollo con una donación.
+Анимация (AnimationPlayer)	Animación (AnimationPlayer)
+Анимация (ключевые кадры)	Animación (fotogramas clave)
+Аним.	Anim.
++ Новая	+ Nueva
++ Дорожка	+ Pista
++ Добавить AnimationPlayer	+ Añadir AnimationPlayer
+(нет анимаций)	(sin animaciones)
+Дорожки	Pistas
+Линейно	Lineal
+Плавно	Suave
+Ступенькой	Escalonado
+Ключ: положение	Clave: posición
+Ключ: поворот	Clave: rotación
+Ключ: масштаб	Clave: escala
+Ключ: видимость	Clave: visibilidad
+Ключ: размер	Clave: tamaño
+Ключ: яркость	Clave: brillo
+Ключ: текст	Clave: texto
+Другое…	Otro…
+Взять текущее	Usar actual
+Удалить анимацию	Eliminar animación
+Удалить дорожку	Eliminar pista
+Удалить ключ	Eliminar clave
+Перейти к ключу	Ir a la clave
+Копия анимации	Duplicar animación
+Имя анимации	Nombre de la animación
+Действие при входе	Acción al entrar
+Контрольная точка	Punto de control
+Возрождение	Reaparición
+Тряска камеры	Temblor de cámara
+Надпись-счётчик	Etiqueta contador
+Дверь (открывается сама)	Puerta (se abre sola)
+Зона-действие	Zona de acción
+Кирпичики кода	Bloques de código
+Что сделать	Qué hacer
+Только один раз	Solo una vez
+При выходе — обратно	Al salir, revertir
+Кто включает (группа)	Quién activa (grupo)
+Упал ниже	Cayó por debajo de
+После смерти	Tras morir
+От взрывов	Por explosiones
+Сдвиг точки	Desplazamiento del punto
+Подпрыгивает при изменении	Rebota al cambiar
+Знаков после запятой	Decimales
+Корень путей	Raíz de rutas
+Анимации	Animaciones
+Показать или скрыть	Mostrar u ocultar
+Скрыть	Ocultar
+Запустить движение	Iniciar movimiento
+Удалить цель	Eliminar objetivo
+Проиграть анимацию	Reproducir animación
+Проиграть анимацию,Показать,Скрыть,Показать или скрыть,Запустить движение,Удалить цель,Только сигнал	Reproducir animación,Mostrar,Ocultar,Mostrar u ocultar,Iniciar movimiento,Eliminar objetivo,Solo señal
+Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — открыть снова	Enter o Tab — insertar, Esc — cerrar, Ctrl+Space — abrir de nuevo
+Стоп: в начало и вернуть объекты как были	Detener: al inicio y restaurar objetos
+Проиграть (во вьюпорте)	Reproducir (en la vista)
+Счёт	Puntos
+Монеты: {}	Monedas: {}
+Монеты: {0}	Monedas: {0}
+Функции движка	Funciones del motor

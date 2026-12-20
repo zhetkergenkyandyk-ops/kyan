@@ -935,3 +935,62 @@ _копия	_kopya
 Поддержать проект на DonationAlerts	Projeye DonationAlerts üzerinden destek ol
 Открываю страницу поддержки в браузере…	Destek sayfası tarayıcıda açılıyor…
 Quanta бесплатный. Если движок вам нравится, поддержите его развитие донатом.	Quanta ücretsiz. Motoru beğendiyseniz gelişimini bağışla destekleyin.
+Анимация (AnimationPlayer)	Animasyon (AnimationPlayer)
+Анимация (ключевые кадры)	Animasyon (anahtar kareler)
+Аним.	Anim.
++ Новая	+ Yeni
++ Дорожка	+ İz
++ Добавить AnimationPlayer	+ AnimationPlayer ekle
+(нет анимаций)	(animasyon yok)
+Дорожки	İzler
+Линейно	Doğrusal
+Плавно	Yumuşak
+Ступенькой	Basamaklı
+Ключ: положение	Anahtar: konum
+Ключ: поворот	Anahtar: dönüş
+Ключ: масштаб	Anahtar: ölçek
+Ключ: видимость	Anahtar: görünürlük
+Ключ: размер	Anahtar: boyut
+Ключ: яркость	Anahtar: parlaklık
+Ключ: текст	Anahtar: metin
+Другое…	Diğer…
+Взять текущее	Geçerli değeri al
+Удалить анимацию	Animasyonu sil
+Удалить дорожку	İzi sil
+Удалить ключ	Anahtarı sil
+Перейти к ключу	Anahtara git
+Копия анимации	Animasyonu çoğalt
+Имя анимации	Animasyon adı
+Действие при входе	Girişte eylem
+Контрольная точка	Kontrol noktası
+Возрождение	Yeniden doğma
+Тряска камеры	Kamera sarsıntısı
+Надпись-счётчик	Sayaç etiketi
+Дверь (открывается сама)	Kapı (kendiliğinden açılır)
+Зона-действие	Eylem bölgesi
+Кирпичики кода	Kod blokları
+Что сделать	Ne yapılsın
+Только один раз	Yalnızca bir kez
+При выходе — обратно	Çıkışta geri
+Кто включает (группа)	Kim tetikler (grup)
+Упал ниже	Altına düştü
+После смерти	Ölümden sonra
+От взрывов	Patlamalardan
+Сдвиг точки	Nokta kayması
+Подпрыгивает при изменении	Değişince zıplar
+Знаков после запятой	Ondalık basamak
+Корень путей	Yol kökü
+Анимации	Animasyonlar
+Показать или скрыть	Göster veya gizle
+Скрыть	Gizle
+Запустить движение	Hareketi başlat
+Удалить цель	Hedefi sil
+Проиграть анимацию	Animasyonu oynat
+Проиграть анимацию,Показать,Скрыть,Показать или скрыть,Запустить движение,Удалить цель,Только сигнал	Animasyonu oynat,Göster,Gizle,Göster veya gizle,Hareketi başlat,Hedefi sil,Yalnızca sinyal
+Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — открыть снова	Enter veya Tab — ekle, Esc — kapat, Ctrl+Space — yeniden aç
+Стоп: в начало и вернуть объекты как были	Durdur: başa dön ve nesneleri geri yükle
+Проиграть (во вьюпорте)	Oynat (görünümde)
+Счёт	Skor
+Монеты: {}	Paralar: {}
+Монеты: {0}	Paralar: {0}
+Функции движка	Motor işlevleri

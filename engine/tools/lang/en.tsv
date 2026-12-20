@@ -3533,3 +3533,265 @@ zip: обрезан файл	zip: file truncated
 Поддержать проект на DonationAlerts	Support the project on DonationAlerts
 Открываю страницу поддержки в браузере…	Opening the support page in your browser…
 Quanta бесплатный. Если движок вам нравится, поддержите его развитие донатом.	Quanta is free. If you like the engine, support its development with a donation.
+(нет анимаций)	(no animations)
+(щёлкните, чтобы сменить)	(click to change)
++ Добавить AnimationPlayer	+ Add AnimationPlayer
++ Дорожка	+ Track
++ Новая	+ New
+: не найдена цель «	: target not found «
+: нет анимации «	: no animation «
+: у цели нет AnimationPlayer	: the target has no AnimationPlayer
+Ctrl+Space — открыть снова	Ctrl+Space — open again
+Enter или Tab — вставить	Enter or Tab — insert
+Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — открыть снова	Enter or Tab — insert, Esc — close, Ctrl+Space — open again
+Esc — закрыть	Esc — close
+_input — нажатия	_input — key presses
+_physics_process — шаг физики	_physics_process — physics step
+_process — каждый кадр	_process — every frame
+_ready — при появлении	_ready — on start
+{0} / {1} с	{0} / {1} s
+{0} раз в секунду: движение тел, move_and_slide().	{0} times per second: moving bodies, move_and_slide().
+{0} с: {1}	{0} s: {1}
+{0} — вдвое быстрее	{0} — twice as fast
+{0} — обычно	{0} — normal
+{0} — обычно, {1} — вдвое быстрее, −{2} — задом наперёд	{0} — normal, {1} — twice as fast, −{2} — backwards
+{} заменяется значением	{} is replaced with the value
+» для автозапуска	» for autoplay
+» со всеми дорожками?	» with all its tracks?
+Аним.	Anim.
+Анимации	Animations
+Анимаций пока нет — нажмите «{q}», затем выделите объект и нажмите «{q}».	No animations yet — press «{q}», then select an object and press «{q}».
+Анимация (AnimationPlayer)	Animation (AnimationPlayer)
+Анимация (ключевые кадры)	Animation (keyframes)
+Анимация или движение идут назад, когда тело вышло (дверь закрывается сама)	The animation or motion plays backwards when the body leaves (the door closes by itself)
+Анимация меняет свойства объектов по ключевым кадрам: дверь открывается, платформа едет, свет мигает.	An animation changes object properties by keyframes: a door opens, a platform moves, a light blinks.
+Анимация свойства за {0} с (как Tween в Godot).	Animate a property over {0} s (like Tween in Godot).
+Анимация: автозапуск	Animation: autoplay
+Анимация: длина	Animation: length
+Анимация: имя	Animation: name
+Анимация: ключ	Animation: key
+Анимация: копия	Animation: copy
+Анимация: новая	Animation: new
+Анимация: повтор	Animation: loop
+Анимация: сдвиг ключа	Animation: move key
+Анимация: удалить	Animation: delete
+Анимация: удалить дорожку	Animation: delete track
+Анимировать любое свойство любого объекта	Animate any property of any object
+Вернуть объект на контрольную точку сейчас.	Return the object to the checkpoint now.
+Взрыв: толкает тела вокруг.	Explosion: pushes bodies around.
+Взять текущее	Use current
+Во время игры анимации правятся после остановки.	While the game runs, edit animations after stopping it.
+Возрождение	Respawn
+Возрождение возвращает родителя: перетащите его в игрока	Respawn returns its parent: drag it into the player
+Возрождение: положите внутрь игрока — если он упал ниже высоты или умер (Здоровье = {0}), он появляется на последней контрольной точке или на старте.	Respawn: put it inside the player — if they fall below the height or die (Health = {0}), they reappear at the last checkpoint or at the start.
+Вращать объект	Rotate object
+Время Unix в секундах.	Unix time in seconds.
+Все объекты группы	All objects in a group
+Встроенный модуль: поставьте точку, чтобы увидеть его функции.	Built-in module: type a dot to see its functions.
+Выберите узел «{q}» (AnimationPlayer) в дереве сцены.	Select an «{q}» node (AnimationPlayer) in the scene tree.
+Выделите объект в дереве или во вьюпорте — появятся кнопки «{q}» для него	Select an object in the tree or viewport — «{q}» buttons will appear for it
+Вызвать функцию через {0} секунды.	Call a function after {0} seconds.
+Вызвать функцию, когда что-то вошло в зону (Area{0}D).	Call a function when something enters a zone (Area{0}D).
+Вызывается один раз, когда объект и его дети появились в сцене.	Called once when the object and its children have appeared in the scene.
+Выполнить действие, как будто кто-то вошёл.	Perform the action as if someone entered.
+Где появится игрок относительно зоны (м)	Where the player appears relative to the zone (m)
+Группы — метки объектов: get_tree():get_nodes_in_group("враги")	Groups are object tags: get_tree():get_nodes_in_group("enemies")
+Дверь (открывается сама)	Door (opens by itself)
+Дверь с анимацией и зоной: открывается, когда подходит игрок, и закрывается, когда он уходит. Готовый пример анимации.	A door with an animation and a zone: opens when the player approaches and closes when they leave. A ready-made animation example.
+Двойной щелчок — ключ здесь с текущим значением	Double-click — key here with the current value
+Действие при входе	Action on enter
+Действие при входе: положите в Area{0}D — когда тело из группы входит, с целью что-то происходит: анимация, показать/скрыть, запустить движение, удалить, звук. Двери, ловушки, лифты, катсцены — без кода.	Action on enter: put it in an Area{0}D — when a body from the group enters, something happens to the target: animation, show/hide, start motion, delete, sound. Doors, traps, lifts, cutscenes — no code.
+Длина анимации, с.	Animation length, s.
+Длина анимации, секунды	Animation length, seconds
+Для AudioStreamPlayer или AudioStreamPlayer{0}D.	For AudioStreamPlayer or AudioStreamPlayer{0}D.
+Для CharacterBody{0}D внутри _physics_process.	For CharacterBody{0}D inside _physics_process.
+Для CharacterBody{0}D внутри _physics_process. Нужна переменная speed (export).	For CharacterBody{0}D inside _physics_process. Needs a speed variable (export).
+Для RigidBody{0}D: мгновенный толчок.	For RigidBody{0}D: an instant push.
+Дорожек нет. Выделите объект (дверь, платформу, свет), поставьте время и нажмите «{q}» внизу.	No tracks. Select an object (door, platform, light), set the time and press «{q}» below.
+Дорожки	Tracks
+Доступно всё API: Vector{0}, Input, Physics, Engine, Time, get_tree(); функции вывода — print(...).	The whole API is available: Vector{0}, Input, Physics, Engine, Time, get_tree(); output — print(...).
+Другое…	Other…
+Если внутри объекта есть «{q}», после died — вернуть и вылечить	If the object has «{q}» inside, after died — bring it back and heal it
+Есть ли анимация с таким именем.	Whether an animation with this name exists.
+Задать место возрождения для узла «{q}».	Set the respawn point for the «{q}» node.
+Записать в ключ значение, которое сейчас у объекта	Store the object's current value in the key
+Запустить анимацию узла AnimationPlayer.	Play an AnimationPlayer animation.
+Запустить движение	Start motion
+Звук и вывод	Sound and output
+Знаков после запятой	Decimal places
+Зона двери	Door zone
+Зона с «{q}»: анимация, показать или скрыть, запустить движение, удалить, звук.	A zone with «{q}»: animation, show or hide, start motion, delete, sound.
+Зона-действие	Action zone
+Идёт ли анимация.	Whether the animation is playing.
+Или «{q}» — любое свойство любого объекта.	Or «{q}» — any property of any object.
+Имена всех анимаций (таблица).	Names of all animations (table).
+Имя анимации	Animation name
+Имя анимации в AnimationPlayer цели	Animation name in the target's AnimationPlayer
+Имя анимации, которая начнётся сама при запуске игры (пусто — ничего)	Name of the animation that starts by itself when the game starts (empty — none)
+Кадров в секунду.	Frames per second.
+Каждый кадр; dt — время кадра в секундах.	Every frame; dt is the frame time in seconds.
+Как быстро тряска стихает (в секунду)	How quickly the shake fades (per second)
+Канал цвета.	Color channel.
+Кирпичики кода	Code bricks
+Клавиша или кнопка нажата.	A key or button is pressed.
+Ключ: видимость	Key: visibility
+Ключ: масштаб	Key: scale
+Ключ: поворот	Key: rotation
+Ключ: положение	Key: position
+Ключ: размер	Key: size
+Ключ: текст	Key: text
+Ключ: яркость	Key: energy
+Ключевые кадры для любых свойств: двери, платформы, свет, цвет. Правится на панели «{q}» внизу.	Keyframes for any property: doors, platforms, light, color. Edited in the «{q}» panel below.
+Когда анимация кончилась	When an animation finished
+Компонент в Area{0}D: что-то происходит, когда входит игрок.	Component in an Area{0}D: something happens when the player enters.
+Компонента вектора.	Vector component.
+Константа (пишется через Vector{0}.).	Constant (written as Vector{0}.).
+Константа цвета.	Color constant.
+Контрольная точка	Checkpoint
+Контрольная точка: положите в Area{0}D — когда игрок входит, здесь будет место возрождения (узел «{q}» вернёт его сюда).	Checkpoint: put it in an Area{0}D — when the player enters, this becomes the respawn point (the «{q}» node brings them back here).
+Копия анимации	Duplicate animation
+Корень путей	Path root
+Кто включает (группа)	Who triggers it (group)
+Кто сохраняется (группа)	Who is saved (group)
+Линейно	Linear
+Луч вниз	Ray down
+Луч: {position, normal, collider, distance} или nil.	Ray: {position, normal, collider, distance} or nil.
+Метод цвета.	Color method.
+Микросекунды с запуска.	Microseconds since start.
+Миллисекунды с запуска.	Milliseconds since start.
+Монеты: {0}	Coins: {0}
+Монеты: {}	Coins: {}
+Надпись-счётчик	Counter label
+Надпись-счётчик: показывает переменную игры (монеты, очки, жизни) и сама обновляется. Переменную меняют «{q}» и game_add() в Lua.	Counter label: shows a game variable (coins, score, lives) and updates itself. The variable is changed by «{q}» and game_add() in Lua.
+Нажатие кнопки	Button press
+Наибольший сдвиг (м) при силе {0}	Largest offset (m) at strength {0}
+Нанести урон объекту со «{q}».	Damage an object with «{q}».
+Написать в журнал	Write to the log
+Начинается сама при запуске игры	Starts by itself when the game starts
+Новая анимация этого проигрывателя	New animation for this player
+Новая функция скрипта.	A new script function.
+Номер кадра.	Frame number.
+Номер шага физики.	Physics step number.
+ОК	OK
+Объект не найден — его переименовали или удалили	Object not found — it was renamed or deleted
+Объект по пути: "Камера", "Игрок/Оружие", "../Враг", "/root/Главная/Счёт".	Object by path: "Camera", "Player/Weapon", "../Enemy", "/root/Main/Score".
+Объект → свойство (ключ ставится в текущее время)	Object → property (the key is set at the current time)
+Остановить и вернуться в начало.	Stop and return to the start.
+От взрывов	From explosions
+От какого объекта считаются пути дорожек: «{q}» — от родителя проигрывателя (как в Godot)	Which object track paths start from: «{q}» — the player's parent (as in Godot)
+Открыть дверь	Open door
+Падение персонажа; внутри _physics_process.	Character falling; inside _physics_process.
+Пауза внутри _ready, сигнала или go().	Pause inside _ready, a signal or go().
+Пауза: play() продолжит с того же места.	Pause: play() continues from the same place.
+Перебрать объекты группы.	Loop over objects in a group.
+Перебрать список (например, get_children()).	Loop over a list (for example, get_children()).
+Перейти к ключу	Go to key
+Перейти к моменту анимации.	Jump to a moment in the animation.
+Перейти на другой уровень.	Go to another level.
+Переменная внутри функции.	A variable inside a function.
+Переменные в инспекторе	Variables in the inspector
+Переменные игры (общие для всех сцен): прочитать, записать, прибавить. Их показывает «{q}».	Game variables (shared by all scenes): read, write, add. «{q}» shows them.
+Перетащите, чтобы перемотать (Ctrl — по {0} с)	Drag to scrub (Ctrl — by {0} s)
+Перетащите, чтобы сдвинуть; правая кнопка — удалить	Drag to move; right-click — delete
+Переход между ключами:	Transition between keys:
+Плавно	Smooth
+Плавно изменить свойство	Smoothly change a property
+Плавно изменить свойство (как Tween в Godot). Плавность: "in", "out", "in_out", "sine", "back", "elastic", "bounce".	Smoothly change a property (like Tween in Godot). Easing: "in", "out", "in_out", "sine", "back", "elastic", "bounce".
+Плавно к цели	Smoothly to a target
+Плавное движение к точке target.	Smooth movement to the target point.
+Повернуть объект к точке (Vector{0}).	Turn the object towards a point (Vector{0}).
+Поворот вокруг вертикальной оси; внутри _process.	Rotation around the vertical axis; inside _process.
+Подключить сигнал	Connect a signal
+Подключить сигнал: connect("pressed", on_pressed).	Connect a signal: connect("pressed", on_pressed).
+Подождать	Wait
+Подпрыгивает при изменении	Bounces on change
+Показать или скрыть	Show or hide
+Показывает переменную игры (монеты, очки, жизни) и обновляется сама.	Shows a game variable (coins, score, lives) and updates itself.
+Положите в игрока: при падении или смерти он вернётся на контрольную точку.	Put it in the player: after a fall or death they return to the checkpoint.
+Положите в камеру: трясётся от взрывов и по shake() из скрипта.	Put it in a camera: shakes from explosions and on shake() from a script.
+Послать сигнал от этого объекта.	Emit a signal from this object.
+После смерти	After death
+При выходе — обратно	Reverse on exit
+Проиграть (во вьюпорте)	Play (in the viewport)
+Проиграть анимацию	Play animation
+Проиграть анимацию задом наперёд (дверь закрывается).	Play the animation backwards (the door closes).
+Проиграть анимацию с начала (или продолжить после pause).	Play the animation from the start (or continue after pause).
+Проиграть анимацию,Показать,Скрыть,Показать или скрыть,Запустить движение,Удалить цель,Только сигнал	Play animation,Show,Hide,Show or hide,Start motion,Delete target,Signal only
+Проиграть звук	Play a sound
+Проигрыватель анимаций, как в Godot: дорожки ключевых кадров для любых свойств объектов (положение, поворот, цвет, видимость, яркость…). Анимации создаются на панели «{q}» внизу; из Lua — play("имя").	Animation player, as in Godot: keyframe tracks for any object properties (position, rotation, color, visibility, energy…). Animations are made in the «{q}» panel below; from Lua — play("name").
+Реакция на нажатие кнопки интерфейса.	Reaction to a UI button press.
+Реакция на сигнал Timer.timeout.	Reaction to the Timer.timeout signal.
+Сама трясётся, когда рядом срабатывает «{q}»	Shakes by itself when an «{q}» goes off nearby
+Свой сигнал	Custom signal
+Своя функция	Custom function
+Сдвиг точки	Point offset
+Сделать копию сцены и добавить в дерево.	Make a copy of a scene and add it to the tree.
+Сделать через время	Do after a delay
+Сигнал AnimationPlayer.animation_finished.	The AnimationPlayer.animation_finished signal.
+Скорость времени: {0} — обычно, {1} — замедление.	Time scale: {0} — normal, {1} — slow motion.
+Скрыть	Hide
+Сменить сцену	Change scene
+Смотреть на точку	Look at a point
+Событие относится к действию.	The event belongs to an action.
+События клавиатуры, мыши и геймпада.	Keyboard, mouse and gamepad events.
+Создать из сцены	Create from a scene
+Создать объект	Create an object
+Створка	Door leaf
+Столбик	Pole
+Стоп: в начало и вернуть объекты как были	Stop: back to the start and restore objects
+Ступенькой	Stepped
+Счёт	Score
+Таймер-узел	Timer node
+Текущее время анимации, с.	Current animation time, s.
+Тела внутри коробки.	Bodies inside a box.
+Тела внутри шара.	Bodies inside a sphere.
+Тип объекта ("MeshInstance{0}D"…).	Object type ("MeshInstance{0}D"…).
+Толкнуть тело	Push a body
+Толстый луч-шар.	A thick sphere ray.
+Только один раз	Only once
+Тряска камеры	Camera shake
+Тряска камеры: положите в Camera{0}D — камера трясётся от взрывов (Взрывная волна рядом) и по команде shake(сила) из скрипта.	Camera shake: put it in a Camera{0}D — the camera shakes from explosions (a Radial impulse nearby) and on shake(strength) from a script.
+Тряска работает внутри камеры (Camera{0}D): перетащите её в камеру	Shake works inside a camera (Camera{0}D): drag it into the camera
+Тряхнуть камеру: {0} — слегка, {1} — сильно.	Shake the camera: {0} — a little, {1} — hard.
+Удалить анимацию	Delete animation
+Удалить анимацию «	Delete animation «
+Удалить дорожку	Delete track
+Удалить ключ	Delete key
+Удалить объект	Delete an object
+Удалить цель	Delete target
+Удалить этот объект в конце кадра.	Delete this object at the end of the frame.
+Упал ниже	Fell below
+Условие с иначе.	Condition with else.
+Условие.	Condition.
+Флажок-зона: игрок возродится здесь (нужно «{q}» в игроке).	A flag zone: the player respawns here (needs «{q}» in the player).
+Функции движка	Engine functions
+Ходьба по WASD	WASD walking
+Цвет из HSV (всё {0}…{1}).	Color from HSV (all {0}…{1}).
+Цепочка анимаций: :tween_property(объект, "свойство", к, сек), :tween_interval(сек), :tween_callback(ф), :set_loops(n).	A chain of animations: :tween_property(object, "property", to, sec), :tween_interval(sec), :tween_callback(f), :set_loops(n).
+Цикл с условием.	Loop with a condition.
+Цикл со счётчиком.	Loop with a counter.
+Что под объектом: hit.position, hit.normal, hit.collider.	What is under the object: hit.position, hit.normal, hit.collider.
+Что сделать	What to do
+Щелчок — вставить в место курсора. В коде: начните печатать {0}	Click — insert at the cursor. In code: start typing {0}
+Щёлкните ключ (ромбик), чтобы изменить его время и значение. Двойной щелчок по дорожке — новый ключ.	Click a key (diamond) to change its time and value. Double-click a track — new key.
+Эти значения видны и меняются в «{q}» объекта.	These values are visible and editable in the object's «{q}».
+Это нажатие действия.	This is an action press.
+Это отпускание действия.	This is an action release.
+анимация	animation
+да	yes
+заготовка	template
+значение	value
+из файла	from file
+ключевое слово Lua	Lua keyword
+класс	class
+метод	method
+открыть	open
+плавность	easing
+секунды	seconds
+слово из этого файла	word from this file
+функция	function
+число	number
+поле события	event field
+команда недоступна: {0}	command unavailable: {0}
+команда: {0}	command: {0}
+нет команды: {0}	no such command: {0}

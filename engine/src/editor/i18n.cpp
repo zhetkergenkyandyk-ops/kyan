@@ -1,6 +1,7 @@
 // Перевод интерфейса на лету. Ключ — русская строка, нормализованная так же, как в tools/lang_extract.py:
 // числа → {0}, {1}…, «текст в кавычках» → «{q}», строки с \n переводятся построчно, пробелы по краям сохраняются.
 // Если строки целиком нет в словаре, она режется по « — », «: », « · »… и переводятся части.
+#include "../scene/animation.h"
 #include "i18n.h"
 #include "imgui.h"
 #include "../core/util.h"
@@ -142,6 +143,10 @@ void localizeNames(Node* root) {
   root->walk([&](Node* n) {
     n->name = trCore(n->name == "Сетка" ? std::string("Меш") : n->name);   // «Сетка» объекта — это меш, а не сетка вьюпорта
     for (const char* k : {"node_a", "node_b", "target"}) { Var v = n->get(k); if (v.t == Var::STRING && !v.s.empty() && hasCyr(v.s.data(), v.s.data() + v.s.size())) n->set(k, Var::Str(path(v.s))); }
+    if (n->type == "AnimationPlayer") {   // анимации заготовок (дверь): имена и пути дорожек — вместе с именами объектов
+      auto L = anim::parse(n->s("animations")); for (auto& an : L) { an.name = trCore(an.name); for (auto& t : an.tracks) t.path = path(t.path); }
+      if (!L.empty()) n->set("animations", Var::Str(anim::serialize(L))); if (!n->s("autoplay").empty()) n->set("autoplay", Var::Str(trCore(n->s("autoplay")))); }
+    if (n->type == "TriggerAction" && !n->s("animation").empty()) n->set("animation", Var::Str(trCore(n->s("animation"))));
     { Var v = n->get("text"); if (v.t == Var::STRING && !v.s.empty() && hasCyr(v.s.data(), v.s.data() + v.s.size())) n->set("text", Var::Str(trFull(v.s.data(), v.s.data() + v.s.size()))); }
   });
 }

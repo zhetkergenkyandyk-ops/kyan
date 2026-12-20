@@ -935,3 +935,62 @@ _копия	_cópia
 Поддержать проект на DonationAlerts	Apoiar o projeto no DonationAlerts
 Открываю страницу поддержки в браузере…	Abrindo a página de apoio no navegador…
 Quanta бесплатный. Если движок вам нравится, поддержите его развитие донатом.	Quanta é gratuito. Se você gosta do motor, apoie o desenvolvimento com uma doação.
+Анимация (AnimationPlayer)	Animação (AnimationPlayer)
+Анимация (ключевые кадры)	Animação (quadros-chave)
+Аним.	Anim.
++ Новая	+ Nova
++ Дорожка	+ Faixa
++ Добавить AnimationPlayer	+ Adicionar AnimationPlayer
+(нет анимаций)	(sem animações)
+Дорожки	Faixas
+Линейно	Linear
+Плавно	Suave
+Ступенькой	Em degraus
+Ключ: положение	Chave: posição
+Ключ: поворот	Chave: rotação
+Ключ: масштаб	Chave: escala
+Ключ: видимость	Chave: visibilidade
+Ключ: размер	Chave: tamanho
+Ключ: яркость	Chave: brilho
+Ключ: текст	Chave: texto
+Другое…	Outro…
+Взять текущее	Usar atual
+Удалить анимацию	Excluir animação
+Удалить дорожку	Excluir faixa
+Удалить ключ	Excluir chave
+Перейти к ключу	Ir para a chave
+Копия анимации	Duplicar animação
+Имя анимации	Nome da animação
+Действие при входе	Ação ao entrar
+Контрольная точка	Ponto de controle
+Возрождение	Renascimento
+Тряска камеры	Tremor de câmera
+Надпись-счётчик	Rótulo contador
+Дверь (открывается сама)	Porta (abre sozinha)
+Зона-действие	Zona de ação
+Кирпичики кода	Blocos de código
+Что сделать	O que fazer
+Только один раз	Apenas uma vez
+При выходе — обратно	Ao sair, voltar
+Кто включает (группа)	Quem ativa (grupo)
+Упал ниже	Caiu abaixo de
+После смерти	Após morrer
+От взрывов	Por explosões
+Сдвиг точки	Deslocamento do ponto
+Подпрыгивает при изменении	Pula ao mudar
+Знаков после запятой	Casas decimais
+Корень путей	Raiz dos caminhos
+Анимации	Animações
+Показать или скрыть	Mostrar ou ocultar
+Скрыть	Ocultar
+Запустить движение	Iniciar movimento
+Удалить цель	Excluir alvo
+Проиграть анимацию	Reproduzir animação
+Проиграть анимацию,Показать,Скрыть,Показать или скрыть,Запустить движение,Удалить цель,Только сигнал	Reproduzir animação,Mostrar,Ocultar,Mostrar ou ocultar,Iniciar movimento,Excluir alvo,Apenas sinal
+Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — открыть снова	Enter ou Tab — inserir, Esc — fechar, Ctrl+Space — abrir de novo
+Стоп: в начало и вернуть объекты как были	Parar: ao início e restaurar objetos
+Проиграть (во вьюпорте)	Reproduzir (na viewport)
+Счёт	Placar
+Монеты: {}	Moedas: {}
+Монеты: {0}	Moedas: {0}
+Функции движка	Funções do motor

@@ -775,6 +775,43 @@ void init() {
   { auto& c = def("SceneChanger", "Node", "SceneChanger", "Переход на сцену: положите в Area3D — когда тело из группы входит в зону, открывается другая сцена (следующий уровень, выход, меню). Из скрипта: trigger().", false);
     FILEP(c, "scene", "Сцена", "*.tscn"); P(c, "filter_group", "Только группа", PT::String, Var::Str("игрок"));
     { auto& p = F(c, "delay", "Задержка", 0, 0, 1e6f, .01f); p.hint = "с"; } }
+  // 1.2: анимация по ключам и новые кирпичики без кода
+  { auto& c = def("AnimationPlayer", "Node", "AnimationPlayer", "Проигрыватель анимаций, как в Godot: дорожки ключевых кадров для любых свойств объектов (положение, поворот, цвет, видимость, яркость…). Анимации создаются на панели «Анимация» внизу; из Lua — play(\"имя\").", false);
+    P(c, "autoplay", "Автозапуск", PT::String, Var::Str("")).tip = "Имя анимации, которая начнётся сама при запуске игры (пусто — ничего)";
+    F(c, "speed_scale", "Скорость", 1, -100, 100, .01f).tip = "1 — обычно, 2 — вдвое быстрее, −1 — задом наперёд";
+    P(c, "root_node", "Корень путей", PT::String, Var::Str("..")).tip = "От какого объекта считаются пути дорожек: «..» — от родителя проигрывателя (как в Godot)";
+    { auto& p = P(c, "animations", "Анимации", PT::Multiline, Var::Str("")); p.visible = [](const Node&) { return false; }; }   // правится на панели «Анимация»
+    { auto& p = P(c, "current_animation", "Текущая", PT::String, Var::Str("")); p.visible = [](const Node&) { return false; }; }
+    c.signals = {"animation_started(anim_name)", "animation_finished(anim_name)"}; }
+  { auto& c = def("TriggerAction", "Node", "TriggerAction", "Действие при входе: положите в Area3D — когда тело из группы входит, с целью что-то происходит: анимация, показать/скрыть, запустить движение, удалить, звук. Двери, ловушки, лифты, катсцены — без кода.", false);
+    P(c, "filter_group", "Кто включает (группа)", PT::String, Var::Str("игрок")).tip = "Пусто — любое тело";
+    P(c, "target", "Цель", PT::String, Var::Str("")).tip = kTargetTip;
+    E(c, "action", "Что сделать", "Проиграть анимацию,Показать,Скрыть,Показать или скрыть,Запустить движение,Удалить цель,Только сигнал", 0);
+    { auto& p = P(c, "animation", "Анимация", PT::String, Var::Str("")); p.tip = "Имя анимации в AnimationPlayer цели"; p.visible = [](const Node& n) { return n.i("action") == 0; }; }
+    { auto& p = B(c, "reverse_on_exit", "При выходе — обратно", false); p.tip = "Анимация или движение идут назад, когда тело вышло (дверь закрывается сама)"; p.visible = [](const Node& n) { return n.i("action") == 0 || n.i("action") == 4; }; }
+    B(c, "once", "Только один раз", false);
+    { auto& p = F(c, "delay", "Задержка", 0, 0, 1e6f, .01f); p.hint = "с"; }
+    FILEP(c, "sound", "Звук", "*.wav,*.mp3,*.flac");
+    c.signals = {"triggered(body)", "exited(body)"}; }
+  { auto& c = def("Checkpoint", "Node", "Checkpoint", "Контрольная точка: положите в Area3D — когда игрок входит, здесь будет место возрождения (узел «Возрождение» вернёт его сюда).", false);
+    P(c, "filter_group", "Кто сохраняется (группа)", PT::String, Var::Str("игрок"));
+    V3(c, "offset", "Сдвиг точки", {0, 1, 0}).tip = "Где появится игрок относительно зоны (м)";
+    c.signals = {"reached(body)"}; }
+  { auto& c = def("Respawn", "Node", "Respawn", "Возрождение: положите внутрь игрока — если он упал ниже высоты или умер (Здоровье = 0), он появляется на последней контрольной точке или на старте.", false);
+    F(c, "fall_height", "Упал ниже", -20, -1e6f, 1e6f, .1f).hint = "м";
+    B(c, "on_death", "После смерти", true).tip = "Если внутри объекта есть «Здоровье», после died — вернуть и вылечить";
+    { auto& p = F(c, "delay", "Задержка", .5f, 0, 1e6f, .01f); p.hint = "с"; }
+    c.signals = {"respawned"}; }
+  { auto& c = def("CameraShake", "Node", "CameraShake", "Тряска камеры: положите в Camera3D — камера трясётся от взрывов (Взрывная волна рядом) и по команде shake(сила) из скрипта.", false);
+    F(c, "strength", "Сила", .35f, 0, 100, .01f).tip = "Наибольший сдвиг (м) при силе 1";
+    F(c, "decay", "Затухание", 1.6f, .01f, 100, .01f).tip = "Как быстро тряска стихает (в секунду)";
+    F(c, "frequency", "Частота", 18, .1f, 200, .1f).hint = "Гц";
+    B(c, "on_explosions", "От взрывов", true).tip = "Сама трясётся, когда рядом срабатывает «Взрывная волна»"; }
+  { auto& c = def("VarLabel", "Label", "VarLabel", "Надпись-счётчик: показывает переменную игры (монеты, очки, жизни) и сама обновляется. Переменную меняют «Подбираемое» и game_add() в Lua.", false);
+    P(c, "variable", "Переменная игры", PT::String, Var::Str("монеты"));
+    P(c, "format", "Текст", PT::String, Var::Str("Монеты: {}")).tip = "{} заменяется значением";
+    I(c, "decimals", "Знаков после запятой", 0, 0, 6);
+    B(c, "pop", "Подпрыгивает при изменении", true); }
   // понятные названия для редактора (в скриптах по-прежнему имена классов: is_class("RigidBody3D"), new("Label")…)
   static const char* kTitles[][2] = {
     {"Node", "Объект"}, {"Node3D", "3D-объект"}, {"MeshInstance3D", "Модель"}, {"Camera3D", "Камера"}, {"Light3D", "Свет"},
@@ -795,7 +832,8 @@ void init() {
     {"Joint3D", "Сустав"}, {"PinJoint3D", "Шарнир-точка"}, {"HingeJoint3D", "Петля (ось)"}, {"SliderJoint3D", "Ползун"}, {"ConeTwistJoint3D", "Конусный шарнир"},
     {"FixedJoint3D", "Сварка"}, {"SpringJoint3D", "Пружина / верёвка"}, {"Generic6DOFJoint3D", "Сустав 6 степеней"}, {"VehicleBody3D", "Машина"}, {"VehicleWheel3D", "Колесо"},
     {"RadialImpulse3D", "Взрывная волна"}, {"CharacterController3D", "Управление персонажем"}, {"VehicleController", "Управление машиной"}, {"Health", "Здоровье"},
-    {"DamageZone", "Зона урона"}, {"Pickup", "Подбираемое"}, {"Teleporter", "Телепорт"}, {"JumpPad", "Батут-ускоритель"}, {"SceneChanger", "Переход на сцену"}};
+    {"DamageZone", "Зона урона"}, {"Pickup", "Подбираемое"}, {"Teleporter", "Телепорт"}, {"JumpPad", "Батут-ускоритель"}, {"SceneChanger", "Переход на сцену"},
+    {"AnimationPlayer", "Анимация"}, {"TriggerAction", "Действие при входе"}, {"Checkpoint", "Контрольная точка"}, {"Respawn", "Возрождение"}, {"CameraShake", "Тряска камеры"}, {"VarLabel", "Надпись-счётчик"}};
   for (auto& c : s_classes) { c->title = c->name; for (auto& t : kTitles) if (c->name == t[0]) c->title = t[1]; }
   for (auto& c : s_classes) ::buildFlat(c.get());
 }
