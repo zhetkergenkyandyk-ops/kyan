@@ -1,4 +1,5 @@
 #include "physics.h"
+#include "../scene/fluid.h"
 #include "../scene/world.h"
 #include "../core/util.h"
 #include "../core/bvh.h"
@@ -1261,6 +1262,37 @@ bool World::sphereCast(vec3 from, vec3 to, float r, Hit& h, const std::vector<ui
     prev = t; }
   return false;
 }
+
+// ---------------- частицы жидкости и газа ----------------
+// тела рядом с жидкостью собираются раз за шаг; скорости читаются один раз; импульсы частиц копятся и прикладываются в конце
+struct FluidSolids : fluid::Solids {
+  World& w; explicit FluidSolids(World& ww) : w(ww) {}
+  struct BV { vec3 v, av, o, J, L; int kind = 0; bool mov = false, hit = false; };
+  std::vector<int> cand; std::vector<BV> bv;
+  void begin(const AABB& q) override {
+    cand.clear(); w.candidates(q, -1, cand); bv.assign(cand.size(), BV());
+    for (size_t i = 0; i < cand.size(); i++) { const Body& b = w.bodies[cand[i]]; BV& x = bv[i]; x.kind = b.kind; if (!b.n) continue; x.o = b.n->global().pos();
+      if (b.kind == 2) { x.v = b.n->v3("linear_velocity"); x.av = b.n->v3("angular_velocity"); x.mov = !b.n->b("freeze"); }
+      else if (b.kind == 1) { x.v = b.n->v3("velocity"); x.mov = true; }
+      else { x.v = b.cv; x.av = b.cw; } }
+  }
+  bool push(vec3 p, float r, vec3& n, float& depth, int& body) override {
+    Shape s; s.type = 1; s.r = r; s.R = translate(p); shapeBox(s); float best = 0; bool any = false;
+    for (size_t i = 0; i < cand.size(); i++) { const Body& b = w.bodies[cand[i]]; if (!b.n || !TriMesh::ov(s.box, b.box)) continue;
+      for (auto& os : b.shapes) { vec3 nn; float dd; if (deepest(s, os, nn, dd) && dd > best) { best = dd; n = nn; body = (int)i; any = true; } } }
+    depth = best; return any;
+  }
+  vec3 velocity(int i, vec3 p) override { const BV& x = bv[i]; return x.v + cross(x.av, p - x.o); }
+  bool movable(int i) override { return bv[i].mov; }
+  void impulse(int i, vec3 J, vec3 at) override { BV& x = bv[i]; x.J = x.J + J; x.L = x.L + cross(at - x.o, J); x.hit = true; }
+  void end() override {
+    for (size_t i = 0; i < cand.size(); i++) { BV& x = bv[i]; if (!x.hit) continue; Node* n = w.bodies[cand[i]].n; if (!n) continue;
+      if (x.kind == 2) w.applyImpulse(n, x.J, {}, x.L);
+      else if (x.kind == 1) {   // персонаж: вода тормозит и держит на плаву, но не вдавливает в пол
+        float m = std::max(n->f("mass"), 1.f); vec3 dv = x.J / m; dv.y = std::max(dv.y, 0.f); n->set("velocity", Var::Vec3(n->v3("velocity") + dv * .5f)); } }
+  }
+};
+void World::stepFluids(Node* root, float dt) { FluidSolids fs(*this); fluid::step(root, dt, &fs); }
 
 // ---------------- каркас формы для редактора ----------------
 void shapeLines(const Node* s, std::vector<vec3>& L) {

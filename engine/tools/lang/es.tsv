@@ -994,3 +994,67 @@ Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — о
 Монеты: {}	Monedas: {}
 Монеты: {0}	Monedas: {0}
 Функции движка	Funciones del motor
+Жидкость / газ	Líquido / gas
+Жидкость и газ	Líquidos y gases
+Жидкость,Газ	Líquido,Gas
+Вещество	Sustancia
+Размер частицы	Tamaño de partícula
+Частиц не больше	Máx. partículas
+Поверхностное натяжение	Tensión superficial
+Трение о тела	Fricción con cuerpos
+Начальный объём	Volumen inicial
+Источник включён	Fuente activa
+Частиц в секунду	Partículas por segundo
+Радиус струи	Radio del chorro
+Скорость струи	Velocidad del chorro
+Место источника	Posición de la fuente
+Всплытие	Ascenso
+Остывание	Enfriamiento
+Расширение	Expansión
+Увлечение ветром	Arrastre del viento
+Границы	Límites
+Сосуд	Recipiente
+Размер сосуда	Tamaño del recipiente
+Сталкиваться с телами	Chocar con cuerpos
+Сила на тела	Fuerza sobre cuerpos
+Удалять ниже	Eliminar por debajo
+Вид жидкости	Aspecto del líquido
+Поверхность,Капли	Superficie,Gotas
+Рябь	Ondas
+Вид газа	Aspecto del gas
+Дым и пар,Свечение (огонь, плазма)	Humo y vapor,Brillo (fuego, plasma)
+Размер облачка в начале	Tamaño de la nube al inicio
+Сила свечения	Intensidad del brillo
+Костёр	Fogata
+Портал	Portal
+Пыль в воздухе	Polvo en el aire
+Светлячки	Luciérnagas
+Брызги	Salpicaduras
+Бассейн с водой	Piscina de agua
+Струя воды	Chorro de agua
+Фонтан	Fuente
+Мёд	Miel
+Дым (газ)	Humo (gas)
+Пар	Vapor
+Ядовитый газ	Gas tóxico
+Пламя (газ)	Llama (gas)
+Поток воздуха	Corriente de aire
+Авто	Auto
+Всегда программная	Siempre software
+Только аппаратная	Solo hardware
+Лучи в кадре (программные): {0}	Rayos en el fotograma (software): {0}
+программная (без RT-ядер)	software (sin núcleos RT)
+аппаратная	hardware
+Чаша	Cuenco
+Стенка {0}	Pared {0}
+Вспышка	Destello
+Дым взрыва	Humo de explosión
+Осколки	Escombros
+Искры магии	Chispas mágicas
+Поверхность	Superficie
+Капли	Gotas
+Жидкость,Газ или дым	Líquido,Gas o humo
+Поведение газа	Comportamiento del gas
+Газ или дым	Gas o humo
+Дым и пар	Humo y vapor
+Свечение: огонь и плазма	Brillo: fuego y plasma

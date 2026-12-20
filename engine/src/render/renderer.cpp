@@ -452,14 +452,14 @@ static void simParticles(VkCommandBuffer c, const std::vector<Emitter>& ems, std
   uint64_t fno = meshes::frameNo(); int fi = gpu::frame();
   static uint64_t lastGC = 0;
   if (fno > lastGC + 120) { lastGC = fno; for (auto it = s_gem.begin(); it != s_gem.end();) if (it->second.used + 600 < fno) { freeGEm(it->second); it = s_gem.erase(it); } else ++it; }
-  static std::vector<size_t> todo; todo.clear();
+  static std::vector<size_t> todo, ext; todo.clear(); ext.clear();
   for (const Emitter& e : ems) {
     uint32_t n = std::min(e.amount, PART_MAX); if (!n) continue;
     GEm& g = s_gem[e.key];
     if (g.amount != n || !g.parts.buf) {
       freeGEm(g); g = GEm();
       g.parts = gpu::buffer((VkDeviceSize)n * 32, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false, n > (1u << 17));
-      g.alive = gpu::buffer((VkDeviceSize)n * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, false, n > (1u << 20));
+      g.alive = gpu::buffer((VkDeviceSize)n * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false, n > (1u << 20));
       g.args = gpu::buffer(64, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, false);
       for (auto& b : g.rb) b = gpu::buffer(16, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true);
       if (!g.parts.buf || !g.alive.buf || !g.args.buf) { freeGEm(g); g = GEm(); logf("Частицы: нет памяти видеокарты на %u частиц", n); continue; }
@@ -468,7 +468,9 @@ static void simParticles(VkCommandBuffer c, const std::vector<Emitter>& ems, std
     if (g.rbOK[fi] && g.rb[fi].map) g.count = (int)*(const uint32_t*)g.rb[fi].map;   // записано FRAMES кадров назад — видеокарта уже закончила
     if (g.gen != e.gen) { g.gen = e.gen; g.fresh = true; }
     g.used = fno;
-    if (g.fresh || g.step != e.step) { g.step = e.step; g.simFrame = fno; g.dt = e.dt; todo.push_back(out.size()); }
+    if (e.ext) {   // посчитаны на процессоре: копия в ячейки, живые — первые extCount по порядку
+      if (g.fresh || g.step != e.step) { g.step = e.step; g.simFrame = fno; g.dt = e.dt; ext.push_back(out.size()); }
+    } else if (g.fresh || g.step != e.step) { g.step = e.step; g.simFrame = fno; g.dt = e.dt; todo.push_back(out.size()); }
     EmGPU P{}; P.M = e.M; P.PM = e.prevM;
     float L = std::max(e.lifetime, .01f);
     P.t = {e.t0, e.t1, g.simFrame == fno ? e.dt : 0.f, L};
@@ -487,6 +489,23 @@ static void simParticles(VkCommandBuffer c, const std::vector<Emitter>& ems, std
     gpu::Slice sl = gpu::scratch(sizeof(EmGPU), 256); std::memcpy(sl.ptr, &P, sizeof(P));
     gpu::Desc pd; pd.binding = 27; pd.buf = sl.buf; pd.off = sl.off; pd.range = sizeof(EmGPU);
     out.push_back({&e, &g, pd, true, 0});
+  }
+  if (!ext.empty()) {
+    gpu::memoryBarrier(c);
+    for (size_t k : ext) {
+      GEm& g = *out[k].g; const Emitter& e = *out[k].e; uint32_t n = std::min(e.extCount, g.amount);
+      if (g.fresh) { vkCmdFillBuffer(c, g.parts.buf, 0, VK_WHOLE_SIZE, 0); g.fresh = false; }
+      if (n) {
+        gpu::Slice ps = gpu::scratch((VkDeviceSize)n * 32, 16); std::memcpy(ps.ptr, e.ext, (size_t)n * 32);
+        gpu::Slice as = gpu::scratch((VkDeviceSize)n * 4, 16); uint32_t* ai = (uint32_t*)as.ptr; for (uint32_t i = 0; i < n; i++) ai[i] = i;
+        VkBufferCopy r1{ps.off, 0, (VkDeviceSize)n * 32}; vkCmdCopyBuffer(c, ps.buf, g.parts.buf, 1, &r1);
+        VkBufferCopy r2{as.off, 0, (VkDeviceSize)n * 4}; vkCmdCopyBuffer(c, as.buf, g.alive.buf, 1, &r2);
+      }
+      if (n < g.amount && g.count != (int)n) vkCmdFillBuffer(c, g.parts.buf, (VkDeviceSize)n * 32, (VkDeviceSize)(g.amount - n) * 32, 0);   // ушедшие частицы — пустые ячейки
+      uint32_t args[16] = {6, n, 0, 0, e.mesh.count, n, 0, 0, 0, 0, 0, 0, n, 0, 0, 0};
+      vkCmdUpdateBuffer(c, g.args.buf, 0, sizeof(args), args); g.count = (int)n;
+    }
+    gpu::memoryBarrier(c);
   }
   if (todo.empty() || !pPartSim) return;
   gpu::memoryBarrier(c);   // прошлые чтения (рисование прошлых кадров) — до перезаписи

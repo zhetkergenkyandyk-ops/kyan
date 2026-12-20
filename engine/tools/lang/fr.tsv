@@ -994,3 +994,67 @@ Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — о
 Монеты: {}	Pièces : {}
 Монеты: {0}	Pièces : {0}
 Функции движка	Fonctions du moteur
+Жидкость / газ	Liquide / gaz
+Жидкость и газ	Liquides et gaz
+Жидкость,Газ	Liquide,Gaz
+Вещество	Substance
+Размер частицы	Taille des particules
+Частиц не больше	Particules max.
+Поверхностное натяжение	Tension de surface
+Трение о тела	Friction avec les corps
+Начальный объём	Volume initial
+Источник включён	Source active
+Частиц в секунду	Particules par seconde
+Радиус струи	Rayon du jet
+Скорость струи	Vitesse du jet
+Место источника	Position de la source
+Всплытие	Montée
+Остывание	Refroidissement
+Расширение	Expansion
+Увлечение ветром	Entraînement par le vent
+Границы	Limites
+Сосуд	Récipient
+Размер сосуда	Taille du récipient
+Сталкиваться с телами	Collision avec les corps
+Сила на тела	Force sur les corps
+Удалять ниже	Supprimer en dessous
+Вид жидкости	Aspect du liquide
+Поверхность,Капли	Surface,Gouttes
+Рябь	Ondulations
+Вид газа	Aspect du gaz
+Дым и пар,Свечение (огонь, плазма)	Fumée et vapeur,Lueur (feu, plasma)
+Размер облачка в начале	Taille du nuage au début
+Сила свечения	Intensité de la lueur
+Костёр	Feu de camp
+Портал	Portail
+Пыль в воздухе	Poussière dans l’air
+Светлячки	Lucioles
+Брызги	Éclaboussures
+Бассейн с водой	Bassin d’eau
+Струя воды	Jet d’eau
+Фонтан	Fontaine
+Мёд	Miel
+Дым (газ)	Fumée (gaz)
+Пар	Vapeur
+Ядовитый газ	Gaz toxique
+Пламя (газ)	Flamme (gaz)
+Поток воздуха	Courant d’air
+Авто	Auto
+Всегда программная	Toujours logiciel
+Только аппаратная	Matériel uniquement
+Лучи в кадре (программные): {0}	Rayons dans l’image (logiciel) : {0}
+программная (без RT-ядер)	logiciel (sans cœurs RT)
+аппаратная	matériel
+Чаша	Vasque
+Стенка {0}	Paroi {0}
+Вспышка	Éclair
+Дым взрыва	Fumée d’explosion
+Осколки	Débris
+Искры магии	Étincelles magiques
+Поверхность	Surface
+Капли	Gouttes
+Жидкость,Газ или дым	Liquide,Gaz ou fumée
+Поведение газа	Comportement du gaz
+Газ или дым	Gaz ou fumée
+Дым и пар	Fumée et vapeur
+Свечение: огонь и плазма	Lueur : feu et plasma

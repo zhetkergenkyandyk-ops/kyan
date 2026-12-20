@@ -994,3 +994,67 @@ Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — о
 Монеты: {}	Paralar: {}
 Монеты: {0}	Paralar: {0}
 Функции движка	Motor işlevleri
+Жидкость / газ	Sıvı / gaz
+Жидкость и газ	Sıvılar ve gazlar
+Жидкость,Газ	Sıvı,Gaz
+Вещество	Madde
+Размер частицы	Parçacık boyutu
+Частиц не больше	En fazla parçacık
+Поверхностное натяжение	Yüzey gerilimi
+Трение о тела	Cisimlerle sürtünme
+Начальный объём	Başlangıç hacmi
+Источник включён	Kaynak açık
+Частиц в секунду	Saniyede parçacık
+Радиус струи	Jet yarıçapı
+Скорость струи	Jet hızı
+Место источника	Kaynak konumu
+Всплытие	Yükselme
+Остывание	Soğuma
+Расширение	Genleşme
+Увлечение ветром	Rüzgâr sürüklemesi
+Границы	Sınırlar
+Сосуд	Kap
+Размер сосуда	Kap boyutu
+Сталкиваться с телами	Cisimlerle çarpış
+Сила на тела	Cisimlere kuvvet
+Удалять ниже	Altında sil
+Вид жидкости	Sıvı görünümü
+Поверхность,Капли	Yüzey,Damlalar
+Рябь	Dalgacıklar
+Вид газа	Gaz görünümü
+Дым и пар,Свечение (огонь, плазма)	Duman ve buhar,Parıltı (ateş, plazma)
+Размер облачка в начале	Başta bulut boyutu
+Сила свечения	Parıltı gücü
+Костёр	Kamp ateşi
+Портал	Portal
+Пыль в воздухе	Havadaki toz
+Светлячки	Ateş böcekleri
+Брызги	Sıçrama
+Бассейн с водой	Su havuzu
+Струя воды	Su akıntısı
+Фонтан	Fıskiye
+Мёд	Bal
+Дым (газ)	Duman (gaz)
+Пар	Buhar
+Ядовитый газ	Zehirli gaz
+Пламя (газ)	Alev (gaz)
+Поток воздуха	Hava akımı
+Авто	Otomatik
+Всегда программная	Her zaman yazılım
+Только аппаратная	Yalnızca donanım
+Лучи в кадре (программные): {0}	Karedeki ışınlar (yazılım): {0}
+программная (без RT-ядер)	yazılım (RT çekirdeği yok)
+аппаратная	donanım
+Чаша	Havuz
+Стенка {0}	Duvar {0}
+Вспышка	Parlama
+Дым взрыва	Patlama dumanı
+Осколки	Enkaz
+Искры магии	Büyü kıvılcımları
+Поверхность	Yüzey
+Капли	Damlalar
+Жидкость,Газ или дым	Sıvı,Gaz veya duman
+Поведение газа	Gaz davranışı
+Газ или дым	Gaz veya duman
+Дым и пар	Duman ve buhar
+Свечение: огонь и плазма	Parıltı: ateş ve plazma

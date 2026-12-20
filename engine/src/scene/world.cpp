@@ -1,5 +1,6 @@
 #include "world.h"
 #include "particles.h"
+#include "fluid.h"
 #include "humanoid.h"
 #include "vegetation.h"
 #include "terrain.h"
@@ -259,7 +260,7 @@ static rnd::Material matOf(const Node* n);
 // Пересобирается, только когда меняются свойства (Node::ver) или матрица (Node::tver) — раньше всё читалось заново каждый кадр.
 struct RC {
   uint32_t ver = 0, tver = 0; uint64_t gen = 0;
-  enum Kind { OTHER, MESH, MODEL, PARTICLES, GPARTICLES, SUN, LAMP, ENV, CAMERA, HUMANOID, GRASS, TREE, TERRAIN, SPRITE, COPIES } kind = OTHER;
+  enum Kind { OTHER, MESH, MODEL, PARTICLES, GPARTICLES, FLUID, SUN, LAMP, ENV, CAMERA, HUMANOID, GRASS, TREE, TERRAIN, SPRITE, COPIES } kind = OTHER;
   int billboard = 0; bool expanded = false;
   // растительность: сетки (трава — 4 варианта плитки; деревья — вариант × уровень × [древесина, листва]) и места экземпляров в координатах узла
   std::vector<GpuMesh*> vm; std::vector<mat4> vInst; std::vector<uint16_t> vVar; rnd::Material mat2; float thinFar = 0, vegH = 0;
@@ -337,6 +338,7 @@ static RC& rcOf(Node* n) {
     else if (t == "Array3D" || t == "Scatter3D") { r.kind = RC::COPIES; r.expanded = n->b("expanded"); if (!r.expanded) copyLayout(n, nullptr, r.vBase); r.vInst = r.vBase; }
     else if (t == "CPUParticles3D") r.kind = RC::PARTICLES;
     else if (t == "GPUParticles3D") r.kind = RC::GPARTICLES;
+    else if (t == "Fluid3D") r.kind = RC::FLUID;
     else if (t == "DirectionalLight3D") { r.kind = RC::SUN; rnd::Sun& s = r.sun; s.on = true; s.color = lin3(n->c("light_color")); s.energy = n->f("light_energy");
       s.shadows = n->b("shadow_enabled"); s.angular = n->f("light_angular_distance"); s.maxDist = n->f("directional_shadow_max_distance"); s.bias = n->f("shadow_bias"); s.pcss = n->b("shadow_soft"); s.vsm = n->b("shadow_virtual"); }
     else if (t == "OmniLight3D" || t == "SpotLight3D" || t == "RectLight3D") { r.kind = RC::LAMP; rnd::Light& L = r.light; bool spot = t == "SpotLight3D", rect = t == "RectLight3D";
@@ -561,6 +563,7 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
     case RC::TERRAIN: { mat4 prev = n->hasPrev ? n->prevGlobal : G; s_terr.push_back({n, G, prev, &rc}); n->prevGlobal = G; n->hasPrev = true; break; }
     case RC::PARTICLES: particles::draws(n, G, F); break;
     case RC::GPARTICLES: particles::emitter(n, G, F); break;
+    case RC::FLUID: fluid::draws(n, G, F); break;
     case RC::SUN: if (!F.hasSun) { F.hasSun = true; F.sun = rc.sun; F.sun.dir = normalize(G.col(2)); } break;
     case RC::LAMP: { rnd::Light L = rc.light; L.pos = G.pos(); L.dir = normalize(-G.col(2)); L.axisX = normalize(G.col(0)); L.axisY = normalize(G.col(1)); F.lights.push_back(L); break; }
     case RC::ENV: if (!F.hasEnv) { F.hasEnv = true; F.env = rc.env; } break;

@@ -994,3 +994,67 @@ Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — о
 Монеты: {}	Moedas: {}
 Монеты: {0}	Moedas: {0}
 Функции движка	Funções do motor
+Жидкость / газ	Líquido / gás
+Жидкость и газ	Líquidos e gases
+Жидкость,Газ	Líquido,Gás
+Вещество	Substância
+Размер частицы	Tamanho da partícula
+Частиц не больше	Máx. partículas
+Поверхностное натяжение	Tensão superficial
+Трение о тела	Atrito com corpos
+Начальный объём	Volume inicial
+Источник включён	Fonte ligada
+Частиц в секунду	Partículas por segundo
+Радиус струи	Raio do jato
+Скорость струи	Velocidade do jato
+Место источника	Posição da fonte
+Всплытие	Subida
+Остывание	Resfriamento
+Расширение	Expansão
+Увлечение ветром	Arrasto do vento
+Границы	Limites
+Сосуд	Recipiente
+Размер сосуда	Tamanho do recipiente
+Сталкиваться с телами	Colidir com corpos
+Сила на тела	Força nos corpos
+Удалять ниже	Remover abaixo
+Вид жидкости	Aparência do líquido
+Поверхность,Капли	Superfície,Gotas
+Рябь	Ondulações
+Вид газа	Aparência do gás
+Дым и пар,Свечение (огонь, плазма)	Fumaça e vapor,Brilho (fogo, plasma)
+Размер облачка в начале	Tamanho da nuvem no início
+Сила свечения	Intensidade do brilho
+Костёр	Fogueira
+Портал	Portal
+Пыль в воздухе	Poeira no ar
+Светлячки	Vaga-lumes
+Брызги	Respingos
+Бассейн с водой	Piscina de água
+Струя воды	Jato de água
+Фонтан	Fonte
+Мёд	Mel
+Дым (газ)	Fumaça (gás)
+Пар	Vapor
+Ядовитый газ	Gás tóxico
+Пламя (газ)	Chama (gás)
+Поток воздуха	Fluxo de ar
+Авто	Auto
+Всегда программная	Sempre software
+Только аппаратная	Apenas hardware
+Лучи в кадре (программные): {0}	Raios no quadro (software): {0}
+программная (без RT-ядер)	software (sem núcleos RT)
+аппаратная	hardware
+Чаша	Bacia
+Стенка {0}	Parede {0}
+Вспышка	Clarão
+Дым взрыва	Fumaça da explosão
+Осколки	Destroços
+Искры магии	Faíscas mágicas
+Поверхность	Superfície
+Капли	Gotas
+Жидкость,Газ или дым	Líquido,Gás ou fumaça
+Поведение газа	Comportamento do gás
+Газ или дым	Gás ou fumaça
+Дым и пар	Fumaça e vapor
+Свечение: огонь и плазма	Brilho: fogo e plasma

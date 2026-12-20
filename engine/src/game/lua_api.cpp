@@ -4,6 +4,7 @@
 #include "audio.h"
 #include "behaviors.h"
 #include "../scene/particles.h"
+#include "../scene/fluid.h"
 #include "../core/util.h"
 #include "../platform/app.h"
 #include <cstring>
@@ -542,6 +543,11 @@ static int m_astop(lua_State* L) { NODE; audio::stop(n); return 0; }
 static int m_is_playing(lua_State* L) { NODE; lua_pushboolean(L, audio::playing(n)); return 1; }
 static int m_play_pos(lua_State* L) { NODE; lua_pushnumber(L, audio::position(n)); return 1; }
 static int m_prestart(lua_State* L) { NODE; particles::restart(n); n->set("emitting", Var::Bool(true)); return 0; }
+static int m_frestart(lua_State* L) { NODE; fluid::restart(n); return 0; }
+static int m_fcount(lua_State* L) { NODE; lua_pushinteger(L, fluid::count(n)); return 1; }
+static vec3 argV3(lua_State* L, int i, vec3 d) { LVec* q = toVec(L, i); return q ? vec3(q->v[0], q->v[1], q->v[2]) : d; }
+static int m_fpour(lua_State* L) { NODE; vec3 at = argV3(L, 2, n->global().pos()), vel = argV3(L, 3, vec3());
+  lua_pushinteger(L, fluid::pour(n, at, vel, (int)luaL_optinteger(L, 4, 50), (float)luaL_optnumber(L, 5, .2))); return 1; }
 static const Runtime::RayRes* rayOf(lua_State* L, Node* n) { Runtime* R = needRT(L); auto it = R->rays.find(n->id); return it == R->rays.end() ? nullptr : &it->second; }
 static int m_rc_colliding(lua_State* L) { NODE; auto r = rayOf(L, n); lua_pushboolean(L, r && r->hit); return 1; }
 static int m_rc_point(lua_State* L) { NODE; auto r = rayOf(L, n); pushVec(L, 3, vec4(r ? r->pos : vec3(0, 0, 0), 0), 0, nullptr); return 1; }
@@ -643,6 +649,9 @@ static std::vector<Method>& methods() {
     {"is_playing", "AudioStreamPlayer3D", m_is_playing, "is_playing()", "Играет ли звук."}, {"get_playback_position", "AudioStreamPlayer3D", m_play_pos, "get_playback_position()", "Позиция воспроизведения, с."},
     {"restart", "CPUParticles3D", m_prestart, "restart()", "Начать испускание заново (удобно для однократных взрывов)."},
     {"restart", "GPUParticles3D", m_prestart, "restart()", "Начать испускание заново (удобно для однократных взрывов)."},
+    {"restart", "Fluid3D", m_frestart, "restart()", "Начать заново: начальный объём жидкости, газ — с нуля."},
+    {"get_particle_count", "Fluid3D", m_fcount, "get_particle_count() → число", "Сколько частиц жидкости или газа сейчас."},
+    {"pour", "Fluid3D", m_fpour, "pour(место, скорость, сколько = 50, радиус = 0.2) → добавлено", "Добавить частицы: вылить ведро воды, выпустить облако газа. Пример: self:pour(Vector3(0, 3, 0), Vector3(2, 0, 0), 100)."},
     {"is_colliding", "RayCast3D", m_rc_colliding, "is_colliding()", "Упирается ли луч во что-то."},
     {"get_collision_point", "RayCast3D", m_rc_point, "get_collision_point()", "Точка попадания (Vector3)."},
     {"get_collision_normal", "RayCast3D", m_rc_normal, "get_collision_normal()", "Нормаль поверхности в точке попадания."},

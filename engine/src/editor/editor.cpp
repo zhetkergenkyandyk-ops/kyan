@@ -3,6 +3,7 @@
 #include "ed.h"
 #include "i18n.h"
 #include "../scene/particles.h"
+#include "../scene/fluid.h"
 #include "../platform/app.h"
 #include "../gfx/vk.h"
 #include <imgui_internal.h>
@@ -1098,7 +1099,7 @@ void frame(VkCommandBuffer c, float dt) {
   S.dt = dt; S.time += dt; flushLog();
   if (!s_drops.empty()) { auto d = s_drops; s_drops.clear(); importExternal(d, S.fsDir); }
   if (S.game && S.game->quit) stopGame();
-  if (!S.remote) if (Node* r = root()) particles::step(r, dt);   // частицы видны и в редакторе
+  if (!S.remote) if (Node* r = root()) { particles::step(r, dt); fluid::step(r, dt, nullptr); }   // частицы и газ видны и в редакторе
   shortcuts();
   mainMenu(); statusBar(); activityBar();
   ImGuiID dsid = ImGui::GetID("QuantaDockspace4");   // новое имя: перегруженная раскладка 0.7 из imgui.ini не подхватывается

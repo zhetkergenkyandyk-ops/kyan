@@ -553,7 +553,7 @@ void Runtime::update(const FrameIn& f) {
       beh::physicsLate(*this, h);
       auto t1 = std::chrono::steady_clock::now();
       inPhysics = false; memset(physJustP, 0, sizeof physJustP); memset(physJustR, 0, sizeof physJustR);
-      world.sync(scene.get()); world.step(h); world.notePlatforms(); physFrames++;
+      world.sync(scene.get()); world.step(h); world.notePlatforms(); world.stepFluids(scene.get(), h); physFrames++;
       scene->walk([&](Node* q) { if (q->type == "RayCast3D" && !q->freed) updateRay(q); });
       if (cfg.physInterp) interpAfter();
       auto t2 = std::chrono::steady_clock::now();

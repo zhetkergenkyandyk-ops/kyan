@@ -140,6 +140,8 @@ struct World {
   std::vector<Node*> overlapBox(const mat4& xf, vec3 half, uint32_t mask = 0xFFFFFFFFu) const;
   // луч-«толстый»: сфера радиуса r летит от from к to; первое касание
   bool sphereCast(vec3 from, vec3 to, float r, Hit& h, const std::vector<uint64_t>& exclude = {}, uint32_t mask = 0xFFFFFFFFu) const;
+  // жидкость и газ (Fluid3D): шаг частиц тем же шагом, что и физика; частицы обтекают тела и толкают их
+  void stepFluids(Node* root, float dt);
 };
 // формы для отрисовки в редакторе (каркас): точки отрезков в мировых координатах
 void shapeLines(const Node* shape, std::vector<vec3>& lines);

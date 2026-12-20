@@ -572,7 +572,11 @@ int main(int argc, char** argv) {
         if (c.rfind("click:", 0) == 0 || c.rfind("rclick:", 0) == 0) {   // click:x,y — щелчок мыши (левый/правый), отпускание через кадр
           bool r = c[0] == 'r'; float x = 0, y = 0; sscanf(c.c_str() + (r ? 7 : 6), "%f,%f", &x, &y); ImGuiIO& io = ImGui::GetIO();
           io.AddMousePosEvent(x, y); io.AddMouseButtonEvent(r ? 1 : 0, true); io.AddMouseButtonEvent(r ? 1 : 0, false); } else
-        if (c.rfind("select:", 0) == 0) { if (Node* r = ed::root()) if (Node* n = c == "select:." ? r : r->find(c.substr(7))) ed::select(n); } else ed::runCommand(c); }
+        if (c.rfind("select:", 0) == 0) { if (Node* r = ed::root()) if (Node* n = c == "select:." ? r : r->find(c.substr(7))) ed::select(n); }
+        else if (c.rfind("part:", 0) == 0) {   // part:id или part:id@x,y,z — готовая деталь из палитры в эту точку
+          std::string id = c.substr(5); vec3 at{0, 0, 0}; size_t a = id.find('@'); if (a != std::string::npos) { sscanf(id.c_str() + a + 1, "%f,%f,%f", &at.x, &at.y, &at.z); id = id.substr(0, a); }
+          ed::quickCreate(id, &at, true); }
+        else ed::runCommand(c); }
       if (pendingTest && f == 25) { if (!focus.empty()) ed::openPanel(focus.c_str()); if (!cmd.empty()) ed::testConsole(cmd); pendingTest = false; }
       ed::frame(c, dt);
       if (ed::wantsManager()) { manager = true; }

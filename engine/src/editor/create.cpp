@@ -138,6 +138,119 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   // ---- эффекты (настройки частиц) ----
   if (id == "particles") return makeNode("GPUParticles3D", "Частицы");
   if (id == "particles_cpu") return makeNode("CPUParticles3D", "Частицы (процессор)");
+  {   // готовые эффекты: настроенные частицы (свойства потом можно менять как угодно)
+    auto P = [](const char* name) { return makeNode("GPUParticles3D", name); };
+    auto set = [](Node* n, std::initializer_list<std::pair<const char*, Var>> kv) { for (auto& e : kv) n->set(e.first, e.second); };
+    auto V = [](float x, float y, float z) { return Var::Vec3({x, y, z}); }; auto Cc = [](float r, float g, float b, float a) { return Var::Color({r, g, b, a}); };
+    auto Fv = [](float x) { return Var::Float(x); }; auto Iv = [](int x) { return Var::Int(x); }; auto Bv = [](bool x) { return Var::Bool(x); };
+    auto lamp = [&](vec4 col, float energy, float range, bool flicker) { auto l = makeNode("OmniLight3D", "Свет"); l->set("light_color", Var::Color(col)); l->set("light_energy", Var::Float(energy));
+      l->set("omni_range", Var::Float(range)); l->set("position", Var::Vec3({0, .6f, 0})); if (flicker) l->add(makeNode("LightFlicker3D", "Мерцание")); return l; };
+    if (id == "fx_fire") { auto r = makeNode("Node3D", "Костёр"); auto f = P("Огонь");
+      set(f.get(), {{"amount", Iv(600)}, {"lifetime", Fv(1.1f)}, {"emission_shape", Iv(1)}, {"emission_radius", Fv(.3f)}, {"spread", Fv(.35f)}, {"initial_velocity_min", Fv(.8f)}, {"initial_velocity_max", Fv(1.8f)},
+        {"gravity", V(0, 2.2f, 0)}, {"turbulence", Fv(2.5f)}, {"turbulence_size", Fv(.6f)}, {"draw_mode", Iv(0)}, {"scale_start", Fv(.55f)}, {"scale_end", Fv(.08f)},
+        {"color_start", Cc(1, .62f, .22f, 1)}, {"color_end", Cc(.85f, .12f, .02f, 0)}, {"emission_energy", Fv(3.5f)}, {"softness", Fv(.25f)}});
+      auto sm = P("Дым"); set(sm.get(), {{"amount", Iv(220)}, {"lifetime", Fv(4.5f)}, {"emission_shape", Iv(1)}, {"emission_radius", Fv(.25f)}, {"spread", Fv(.3f)}, {"initial_velocity_min", Fv(.6f)}, {"initial_velocity_max", Fv(1.1f)},
+        {"gravity", V(0, .5f, 0)}, {"turbulence", Fv(1.2f)}, {"draw_mode", Iv(1)}, {"scale_start", Fv(.35f)}, {"scale_end", Fv(2.2f)}, {"color_start", Cc(.35f, .33f, .32f, .45f)}, {"color_end", Cc(.5f, .5f, .52f, 0)}, {"emission_energy", Fv(0)}});
+      sm->set("position", Var::Vec3({0, 1.1f, 0}));
+      r->add(std::move(f)); r->add(std::move(sm)); r->add(lamp({1, .55f, .25f, 1}, 3, 8, true)); return r; }
+    if (id == "fx_smoke") { auto f = P("Дым"); set(f.get(), {{"amount", Iv(350)}, {"lifetime", Fv(6)}, {"emission_shape", Iv(1)}, {"emission_radius", Fv(.3f)}, {"spread", Fv(.4f)}, {"initial_velocity_min", Fv(.5f)}, {"initial_velocity_max", Fv(1)},
+        {"gravity", V(0, .6f, 0)}, {"turbulence", Fv(1.2f)}, {"draw_mode", Iv(1)}, {"scale_start", Fv(.4f)}, {"scale_end", Fv(2.5f)}, {"color_start", Cc(.45f, .45f, .46f, .5f)}, {"color_end", Cc(.6f, .6f, .62f, 0)}, {"emission_energy", Fv(0)}}); return f; }
+    if (id == "fx_sparks") { auto f = P("Искры"); set(f.get(), {{"amount", Iv(300)}, {"lifetime", Fv(1.3f)}, {"spread", Fv(.6f)}, {"initial_velocity_min", Fv(3)}, {"initial_velocity_max", Fv(6.5f)},
+        {"gravity", V(0, -9.8f, 0)}, {"collide_floor", Bv(true)}, {"bounce", Fv(.4f)}, {"draw_mode", Iv(0)}, {"stretch", Fv(.035f)}, {"scale_start", Fv(.05f)}, {"scale_end", Fv(.01f)},
+        {"color_start", Cc(1, .85f, .45f, 1)}, {"color_end", Cc(1, .3f, .05f, 0)}, {"emission_energy", Fv(6)}}); return f; }
+    if (id == "fx_explosion") { auto r = makeNode("Node3D", "Взрыв");
+      auto f = P("Вспышка"); set(f.get(), {{"amount", Iv(400)}, {"lifetime", Fv(.9f)}, {"one_shot", Bv(true)}, {"explosiveness", Fv(1)}, {"emission_shape", Iv(1)}, {"emission_radius", Fv(.3f)}, {"spread", Fv(3.1416f)},
+        {"initial_velocity_min", Fv(4)}, {"initial_velocity_max", Fv(9)}, {"gravity", V(0, -3, 0)}, {"damping", Fv(2.5f)}, {"draw_mode", Iv(0)}, {"scale_start", Fv(.7f)}, {"scale_end", Fv(.1f)},
+        {"color_start", Cc(1, .8f, .35f, 1)}, {"color_end", Cc(.9f, .15f, .02f, 0)}, {"emission_energy", Fv(6)}});
+      auto sm = P("Дым взрыва"); set(sm.get(), {{"amount", Iv(160)}, {"lifetime", Fv(4)}, {"one_shot", Bv(true)}, {"explosiveness", Fv(1)}, {"emission_shape", Iv(1)}, {"emission_radius", Fv(.6f)}, {"spread", Fv(3.1416f)},
+        {"initial_velocity_min", Fv(1)}, {"initial_velocity_max", Fv(3)}, {"gravity", V(0, .8f, 0)}, {"damping", Fv(1.5f)}, {"turbulence", Fv(1)}, {"draw_mode", Iv(1)}, {"scale_start", Fv(.8f)}, {"scale_end", Fv(3)},
+        {"color_start", Cc(.25f, .23f, .22f, .7f)}, {"color_end", Cc(.45f, .45f, .45f, 0)}, {"emission_energy", Fv(0)}});
+      auto deb = P("Осколки"); set(deb.get(), {{"amount", Iv(60)}, {"lifetime", Fv(2.5f)}, {"one_shot", Bv(true)}, {"explosiveness", Fv(1)}, {"spread", Fv(1.4f)}, {"initial_velocity_min", Fv(5)}, {"initial_velocity_max", Fv(10)},
+        {"gravity", V(0, -9.8f, 0)}, {"collide_floor", Bv(true)}, {"bounce", Fv(.3f)}, {"friction", Fv(1)}, {"draw_mode", Iv(3)}, {"scale_start", Fv(.12f)}, {"scale_end", Fv(.1f)},
+        {"color_start", Cc(.25f, .22f, .2f, 1)}, {"color_end", Cc(.2f, .18f, .16f, 1)}, {"emission_energy", Fv(0)}});
+      r->add(std::move(f)); r->add(std::move(sm)); r->add(std::move(deb)); return r; }
+    if (id == "fx_rain") { auto f = P("Дождь"); f->set("position", Var::Vec3({0, 14, 0}));
+      set(f.get(), {{"amount", Iv(20000)}, {"lifetime", Fv(1.3f)}, {"randomness", Fv(.1f)}, {"emission_shape", Iv(2)}, {"emission_box", V(40, .2f, 40)}, {"direction", V(0, -1, 0)}, {"spread", Fv(.03f)},
+        {"initial_velocity_min", Fv(11)}, {"initial_velocity_max", Fv(13)}, {"gravity", V(0, -9.8f, 0)}, {"collide_floor", Bv(true)}, {"bounce", Fv(0)}, {"floor_height", Fv(0)},
+        {"draw_mode", Iv(1)}, {"stretch", Fv(.05f)}, {"scale_start", Fv(.025f)}, {"scale_end", Fv(.025f)}, {"size_randomness", Fv(.2f)}, {"color_start", Cc(.75f, .82f, .9f, .45f)}, {"color_end", Cc(.75f, .82f, .9f, .3f)}, {"emission_energy", Fv(0)}}); return f; }
+    if (id == "fx_snow") { auto f = P("Снег"); f->set("position", Var::Vec3({0, 12, 0}));
+      set(f.get(), {{"amount", Iv(15000)}, {"lifetime", Fv(11)}, {"emission_shape", Iv(2)}, {"emission_box", V(40, .2f, 40)}, {"direction", V(0, -1, 0)}, {"spread", Fv(.4f)},
+        {"initial_velocity_min", Fv(.4f)}, {"initial_velocity_max", Fv(1)}, {"gravity", V(0, -.9f, 0)}, {"turbulence", Fv(1.4f)}, {"turbulence_size", Fv(2)}, {"collide_floor", Bv(true)}, {"bounce", Fv(0)}, {"friction", Fv(10)},
+        {"draw_mode", Iv(1)}, {"scale_start", Fv(.06f)}, {"scale_end", Fv(.05f)}, {"size_randomness", Fv(.5f)}, {"color_start", Cc(1, 1, 1, .95f)}, {"color_end", Cc(1, 1, 1, .6f)}, {"emission_energy", Fv(.2f)}}); return f; }
+    if (id == "fx_magic") { auto r = makeNode("Node3D", "Магия"); auto f = P("Искры магии");
+      set(f.get(), {{"amount", Iv(900)}, {"lifetime", Fv(2.2f)}, {"emission_shape", Iv(3)}, {"emission_radius", Fv(.7f)}, {"spread", Fv(.5f)}, {"initial_velocity_min", Fv(.3f)}, {"initial_velocity_max", Fv(.9f)},
+        {"gravity", V(0, .7f, 0)}, {"turbulence", Fv(4)}, {"turbulence_size", Fv(.5f)}, {"draw_mode", Iv(0)}, {"scale_start", Fv(.09f)}, {"scale_end", Fv(0)}, {"spin", Fv(3)},
+        {"color_start", Cc(.4f, .65f, 1, 1)}, {"color_end", Cc(.85f, .3f, 1, 0)}, {"emission_energy", Fv(5)}});
+      r->add(std::move(f)); r->add(lamp({.55f, .5f, 1, 1}, 2, 6, false)); return r; }
+    if (id == "fx_dust") { auto f = P("Пыль в воздухе"); f->set("position", Var::Vec3({0, 1.5f, 0}));
+      set(f.get(), {{"amount", Iv(1500)}, {"lifetime", Fv(9)}, {"emission_shape", Iv(2)}, {"emission_box", V(8, 3, 8)}, {"spread", Fv(3.1416f)}, {"initial_velocity_min", Fv(.03f)}, {"initial_velocity_max", Fv(.12f)},
+        {"gravity", V(0, 0, 0)}, {"turbulence", Fv(.25f)}, {"turbulence_size", Fv(3)}, {"draw_mode", Iv(1)}, {"scale_start", Fv(.035f)}, {"scale_end", Fv(.035f)},
+        {"color_start", Cc(.95f, .9f, .8f, .35f)}, {"color_end", Cc(.95f, .9f, .8f, 0)}, {"emission_energy", Fv(.6f)}}); return f; }
+    if (id == "fx_fireflies") { auto f = P("Светлячки"); f->set("position", Var::Vec3({0, 1.2f, 0}));
+      set(f.get(), {{"amount", Iv(140)}, {"lifetime", Fv(7)}, {"emission_shape", Iv(2)}, {"emission_box", V(10, 2.5f, 10)}, {"spread", Fv(3.1416f)}, {"initial_velocity_min", Fv(.1f)}, {"initial_velocity_max", Fv(.35f)},
+        {"gravity", V(0, 0, 0)}, {"turbulence", Fv(1.1f)}, {"turbulence_size", Fv(1.5f)}, {"draw_mode", Iv(0)}, {"scale_start", Fv(.06f)}, {"scale_end", Fv(.04f)},
+        {"color_start", Cc(.75f, 1, .35f, 1)}, {"color_end", Cc(.5f, .9f, .2f, 0)}, {"emission_energy", Fv(8)}}); return f; }
+    if (id == "fx_splash") { auto f = P("Брызги"); set(f.get(), {{"amount", Iv(500)}, {"lifetime", Fv(1.2f)}, {"spread", Fv(.45f)}, {"initial_velocity_min", Fv(3)}, {"initial_velocity_max", Fv(5.5f)},
+        {"gravity", V(0, -9.8f, 0)}, {"collide_floor", Bv(true)}, {"bounce", Fv(.1f)}, {"draw_mode", Iv(2)}, {"scale_start", Fv(.06f)}, {"scale_end", Fv(.02f)},
+        {"color_start", Cc(.7f, .85f, 1, 1)}, {"color_end", Cc(.7f, .85f, 1, 1)}, {"emission_energy", Fv(0)}}); return f; }
+    if (id == "fx_portal") { auto r = makeNode("Node3D", "Портал"); r->set("position", Var::Vec3({0, 1.3f, 0}));
+      auto f = P("Кольцо"); f->set("rotation", Var::Vec3({PI / 2, 0, 0}));
+      set(f.get(), {{"amount", Iv(1600)}, {"lifetime", Fv(1.6f)}, {"emission_shape", Iv(3)}, {"emission_radius", Fv(1.1f)}, {"direction", V(0, 1, 0)}, {"spread", Fv(.2f)}, {"initial_velocity_min", Fv(.05f)}, {"initial_velocity_max", Fv(.25f)},
+        {"gravity", V(0, 0, 0)}, {"turbulence", Fv(1.5f)}, {"turbulence_size", Fv(.4f)}, {"draw_mode", Iv(0)}, {"scale_start", Fv(.12f)}, {"scale_end", Fv(0)},
+        {"color_start", Cc(.3f, .9f, 1, 1)}, {"color_end", Cc(.2f, .3f, 1, 0)}, {"emission_energy", Fv(5)}});
+      r->add(std::move(f)); r->add(lamp({.35f, .8f, 1, 1}, 3, 7, false)); return r; }
+    // жидкость и газ (Fluid3D)
+    auto fluidNode = [&](const char* name) { return makeNode("Fluid3D", name); };
+    auto basin = [&](const char* name, vec3 in, float wall, vec4 col, bool glass) {   // чаша: дно и четыре стенки (статичное тело)
+      auto b = makeNode("StaticBody3D", name);
+      auto part = [&](const char* nm, vec3 pos, vec3 sz) { bool g = glass && pos.y > 0;   // стеклянные — стенки; дно — плитка
+        auto m = mesh(nm, 1, g || !glass ? col : vec4{.55f, .72f, .8f, 1}, g ? .05f : .8f); m->set("position", Var::Vec3(pos)); m->set("size", Var::Vec3(sz));
+        if (g) { m->set("transparency", Var::Int(2)); m->set("refraction", Var::Float(.02f)); m->set("cast_shadow", Var::Bool(false)); }
+        auto sh = shapeBox(sz); sh->set("position", Var::Vec3(pos)); b->add(std::move(m)); b->add(std::move(sh)); };
+      float hx = in.x * .5f + wall * .5f, hz = in.z * .5f + wall * .5f;
+      part("Дно", {0, -wall * .5f, 0}, {in.x + wall * 2, wall, in.z + wall * 2});
+      part("Стенка 1", {-hx, in.y * .5f, 0}, {wall, in.y, in.z + wall * 2}); part("Стенка 2", {hx, in.y * .5f, 0}, {wall, in.y, in.z + wall * 2});
+      part("Стенка 3", {0, in.y * .5f, -hz}, {in.x, in.y, wall}); part("Стенка 4", {0, in.y * .5f, hz}, {in.x, in.y, wall});
+      return b; };
+    if (id == "fluid_pool") { auto r = makeNode("Node3D", "Бассейн с водой");
+      r->add(basin("Чаша", {3, 1.2f, 3}, .1f, {.8f, .88f, .92f, .18f}, true));
+      auto w = fluidNode("Вода"); w->set("position", Var::Vec3({0, .6f, 0}));
+      set(w.get(), {{"particle_size", Fv(.11f)}, {"max_particles", Iv(6000)}, {"fill_size", V(2.95f, .75f, 2.95f)}, {"fill_offset", V(0, -.22f, 0)},
+        {"container_enabled", Bv(true)}, {"container_size", V(3, 4, 3)}});
+      r->add(std::move(w)); return r; }
+    if (id == "fluid_tap") { auto w = fluidNode("Струя воды"); w->set("position", Var::Vec3({0, 2, 0}));
+      set(w.get(), {{"fill_enabled", Bv(false)}, {"source_enabled", Bv(true)}, {"source_rate", Fv(260)}, {"source_radius", Fv(.07f)}, {"source_velocity", V(1.6f, 0, 0)},
+        {"max_particles", Iv(5000)}, {"particle_size", Fv(.08f)}, {"kill_height", Fv(-20)}}); return w; }
+    if (id == "fluid_fountain") { auto r = makeNode("Node3D", "Фонтан");
+      r->add(basin("Чаша", {3, .6f, 3}, .25f, {.62f, .6f, .56f, 1}, false));
+      auto w = fluidNode("Вода"); w->set("position", Var::Vec3({0, .3f, 0}));
+      set(w.get(), {{"particle_size", Fv(.1f)}, {"max_particles", Iv(6000)}, {"fill_size", V(2.95f, .3f, 2.95f)}, {"fill_offset", V(0, -.14f, 0)}, {"container_enabled", Bv(true)}, {"container_size", V(3, 8, 3)},
+        {"source_enabled", Bv(true)}, {"source_rate", Fv(220)}, {"source_radius", Fv(.06f)}, {"source_velocity", V(0, 5.5f, 0)}, {"source_offset", V(0, .2f, 0)}});
+      r->add(std::move(w)); return r; }
+    if (id == "fluid_lava") { auto w = fluidNode("Лава"); w->set("position", Var::Vec3({0, 1.5f, 0}));
+      set(w.get(), {{"fill_enabled", Bv(false)}, {"source_enabled", Bv(true)}, {"source_rate", Fv(120)}, {"source_radius", Fv(.15f)}, {"source_velocity", V(.8f, 0, 0)},
+        {"particle_size", Fv(.12f)}, {"max_particles", Iv(3500)}, {"density", Fv(3100)}, {"viscosity", Fv(.85f)}, {"surface_tension", Fv(.6f)}, {"friction", Fv(.6f)}, {"color", Cc(.16f, .03f, .01f, 1)},
+        {"roughness", Fv(.65f)}, {"ripples", Bv(false)}, {"emission", Cc(1, .2f, .02f, 1)}, {"emission_energy", Fv(1.8f)}, {"kill_height", Fv(-20)}});
+      auto l = lamp({1, .4f, .12f, 1}, 2.5f, 7, true); l->set("position", Var::Vec3({0, -.8f, 0})); w->add(std::move(l)); return w; }
+    if (id == "fluid_honey") { auto w = fluidNode("Мёд"); w->set("position", Var::Vec3({0, 1.5f, 0}));
+      set(w.get(), {{"fill_enabled", Bv(false)}, {"source_enabled", Bv(true)}, {"source_rate", Fv(90)}, {"source_radius", Fv(.06f)}, {"source_velocity", V(0, -.5f, 0)},
+        {"particle_size", Fv(.07f)}, {"max_particles", Iv(3000)}, {"density", Fv(1400)}, {"viscosity", Fv(.6f)}, {"friction", Fv(.5f)}, {"color", Cc(.95f, .62f, .12f, .85f)},
+        {"roughness", Fv(.08f)}, {"refraction", Fv(.03f)}, {"ripples", Bv(false)}, {"kill_height", Fv(-20)}}); return w; }
+    auto gasNode = [&](const char* name) { auto g = fluidNode(name); set(g.get(), {{"medium", Iv(1)}, {"particle_size", Fv(.25f)}, {"max_particles", Iv(1500)}, {"density", Fv(1.2f)},
+      {"fill_enabled", Bv(false)}, {"source_enabled", Bv(true)}, {"source_rate", Fv(120)}, {"source_radius", Fv(.3f)}, {"source_velocity", V(0, 1.5f, 0)}, {"source_offset", V(0, .4f, 0)}, {"push_bodies", Fv(20)}}); return g; };
+    if (id == "gas_smoke") return gasNode("Дым (газ)");
+    if (id == "gas_steam") { auto g = gasNode("Пар"); set(g.get(), {{"source_rate", Fv(90)}, {"source_radius", Fv(.15f)}, {"source_velocity", V(0, 2.5f, 0)}, {"rise", Fv(5)}, {"cooling", Fv(.9f)},
+      {"lifetime", Fv(3)}, {"size_start", Fv(.25f)}, {"size_end", Fv(1.3f)}, {"color_start", Cc(.95f, .96f, .98f, .38f)}, {"color_end", Cc(1, 1, 1, 0)}, {"particle_size", Fv(.18f)}}); return g; }
+    if (id == "gas_toxic") { auto g = gasNode("Ядовитый газ"); set(g.get(), {{"source_rate", Fv(70)}, {"source_velocity", V(0, .3f, 0)}, {"source_offset", V(0, .5f, 0)}, {"rise", Fv(-1.5f)}, {"cooling", Fv(.2f)}, {"expansion", Fv(.9f)},
+      {"lifetime", Fv(14)}, {"turbulence", Fv(.8f)}, {"size_start", Fv(1.3f)}, {"size_end", Fv(3)}, {"color_start", Cc(.45f, .82f, .22f, .32f)}, {"color_end", Cc(.35f, .6f, .15f, 0)},
+      {"particle_size", Fv(.35f)}, {"container_enabled", Bv(false)}}); return g; }
+    if (id == "gas_flame") { auto g = gasNode("Пламя (газ)"); set(g.get(), {{"source_rate", Fv(260)}, {"source_radius", Fv(.28f)}, {"source_velocity", V(0, .8f, 0)}, {"source_offset", V(0, .25f, 0)}, {"rise", Fv(5)}, {"cooling", Fv(1.6f)},
+      {"lifetime", Fv(.75f)}, {"turbulence", Fv(3)}, {"turbulence_size", Fv(.4f)}, {"expansion", Fv(.9f)}, {"gas_look", Iv(1)}, {"size_start", Fv(.6f)}, {"size_end", Fv(.08f)},
+      {"color_start", Cc(1, .6f, .2f, 1)}, {"color_end", Cc(.85f, .12f, .02f, 0)}, {"emission_energy", Fv(3.5f)}, {"particle_size", Fv(.12f)}, {"max_particles", Iv(800)}});
+      g->add(lamp({1, .55f, .25f, 1}, 2.5f, 7, true)); return g; }
+    if (id == "gas_fan") { auto g = gasNode("Поток воздуха"); set(g.get(), {{"source_rate", Fv(160)}, {"source_radius", Fv(.5f)}, {"source_velocity", V(6, 0, 0)}, {"rise", Fv(0)}, {"wind_drag", Fv(0)},
+      {"lifetime", Fv(2.5f)}, {"turbulence", Fv(.6f)}, {"push_bodies", Fv(150)}, {"size_start", Fv(.3f)}, {"size_end", Fv(.9f)}, {"color_start", Cc(.9f, .95f, 1, .12f)}, {"color_end", Cc(1, 1, 1, 0)}}); return g; }
+  }
   // ---- звук и прочее ----
   if (id == "audio") return makeNode("AudioStreamPlayer3D", "Звук");
   if (id == "music") { auto a = makeNode("AudioStreamPlayer", "Музыка"); a->set("autoplay", Var::Bool(true)); a->set("loop", Var::Bool(true)); return a; }
@@ -426,6 +539,27 @@ const std::vector<QuickItem>& quickItems() {
     // эффекты
     {"particles", "GPUParticles3D", "Частицы", "Эффекты", "Частицы на видеокарте: сотни тысяч без нагрузки на процессор.", "эффект particles gpu частицы"},
     {"particles_cpu", "CPUParticles3D", "Частицы (процессор)", "Эффекты", "Частицы на процессоре: для небольших количеств.", "cpu particles процессор"},
+    {"fx_fire", "GPUParticles3D", "Костёр", "Эффекты", "Огонь, дым и мерцающий свет — сразу готовый костёр или факел.", "огонь костёр пламя факел fire flame campfire"},
+    {"fx_smoke", "GPUParticles3D", "Дым", "Эффекты", "Клубящийся дым: труба, пожар, дымовая шашка.", "дым труба пожар smoke"},
+    {"fx_sparks", "GPUParticles3D", "Искры", "Эффекты", "Искры с отскоком от пола: сварка, удар меча, короткое замыкание.", "искры сварка удар sparks"},
+    {"fx_explosion", "GPUParticles3D", "Взрыв", "Эффекты", "Вспышка, дым и осколки — один раз при запуске; повтор из Lua: restart() у частиц.", "взрыв бомба вспышка explosion blast"},
+    {"fx_rain", "GPUParticles3D", "Дождь", "Эффекты", "Ливень над площадью 40×40 м: капли вытянуты по скорости и гаснут на земле.", "дождь ливень погода rain weather"},
+    {"fx_snow", "GPUParticles3D", "Снег", "Эффекты", "Снегопад 40×40 м: хлопья кружатся и ложатся на землю.", "снег снегопад зима погода snow"},
+    {"fx_magic", "GPUParticles3D", "Магия", "Эффекты", "Светящиеся искры вихрем и цветной свет: заклинание, аура, бонус.", "магия заклинание аура волшебство magic spell"},
+    {"fx_portal", "GPUParticles3D", "Портал", "Эффекты", "Вращающееся кольцо света: телепорт, выход с уровня.", "портал телепорт кольцо portal teleport"},
+    {"fx_dust", "GPUParticles3D", "Пыль в воздухе", "Эффекты", "Пылинки в лучах света: старый дом, пещера, склад.", "пыль пылинки атмосфера dust"},
+    {"fx_fireflies", "GPUParticles3D", "Светлячки", "Эффекты", "Светлячки над поляной ночью.", "светлячки ночь лес fireflies"},
+    {"fx_splash", "GPUParticles3D", "Брызги", "Эффекты", "Капли воды разлетаются и падают: всплеск, удар о воду.", "брызги всплеск капли splash"},
+    {"fluid_pool", "Fluid3D", "Бассейн с водой", "Жидкость и газ", "Стеклянная чаша с водой из частиц: тела плавают, волны идут от брошенных предметов.", "вода бассейн жидкость плавать water pool fluid"},
+    {"fluid_tap", "Fluid3D", "Струя воды", "Жидкость и газ", "Вода льётся из крана и растекается лужей, обтекает препятствия.", "вода кран струя лужа water tap"},
+    {"fluid_fountain", "Fluid3D", "Фонтан", "Жидкость и газ", "Каменная чаша и струя, бьющая вверх.", "фонтан вода струя fountain"},
+    {"fluid_lava", "Fluid3D", "Лава", "Жидкость и газ", "Вязкая светящаяся лава медленно растекается и толкает предметы.", "лава вулкан магма жидкость lava"},
+    {"fluid_honey", "Fluid3D", "Мёд", "Жидкость и газ", "Тягучая полупрозрачная струйка мёда.", "мёд вязкая жидкость honey"},
+    {"gas_smoke", "Fluid3D", "Дым (газ)", "Жидкость и газ", "Дым-газ: поднимается, остывает, расходится, обтекает стены и уносится ветром.", "дым газ облако smoke gas"},
+    {"gas_steam", "Fluid3D", "Пар", "Жидкость и газ", "Лёгкий белый пар: чайник, гейзер, труба.", "пар гейзер чайник steam"},
+    {"gas_toxic", "Fluid3D", "Ядовитый газ", "Жидкость и газ", "Тяжёлый зелёный газ стелется по полу и заполняет низины.", "яд газ облако токсичный toxic poison"},
+    {"gas_flame", "Fluid3D", "Пламя (газ)", "Жидкость и газ", "Огонь-газ: языки пламени обтекают предметы над ним.", "огонь пламя газ горелка flame"},
+    {"gas_fan", "Fluid3D", "Поток воздуха", "Жидкость и газ", "Струя воздуха сдувает лёгкие физические тела: вентилятор, ветер в трубе.", "ветер вентилятор воздух поток fan wind"},
     // прочее
     {"camera", "Camera3D", "Камера из текущего вида", "Прочее", "Камера смотрит так же, как сейчас вьюпорт, и становится камерой игры.", "вид обзор camera"},
     {"empty", "Node3D", "Пустой объект", "Прочее", "Пустой Node3D — папка-группа для других объектов.", "группа папка контейнер node3d empty"},
