@@ -1,0 +1,4 @@
+build/
+build-*/
+engine/build_spv/
+*.exe
