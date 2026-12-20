@@ -1,7 +1,7 @@
 {
 "en": {
-"h_size": "15 MB",
-"d_ver": "Quanta Engine 1.3 · Windows x64 · 15 MB · no installation",
+"h_size": "31 MB",
+"d_ver": "Quanta Engine 1.3 · Windows x64 · 31 MB · no installation",
 "man": "Light, shadows and physics on par with the big engines. An editor where a game is built from nodes. And all of it fits in a 15-megabyte download.",
 "s5": "MB download",
 "d_hint": "The archive contains Quanta.exe, the Android engine for APK export, a README and the library licenses.",
@@ -20,8 +20,8 @@
 "pr8": "Exposure offset"
 },
 "kk": {
-"h_size": "15 МБ",
-"d_ver": "Quanta Engine 1.3 · Windows x64 · 15 МБ · орнатусыз",
+"h_size": "31 МБ",
+"d_ver": "Quanta Engine 1.3 · Windows x64 · 31 МБ · орнатусыз",
 "man": "Жарық, көлеңке және физика — үлкен қозғалтқыштардағыдай. Ойын түйіндерден құрастырылатын редактор. Мұның бәрі — 15 мегабайттық бір архив.",
 "s5": "МБ — жүктеу архиві",
 "d_hint": "Мұрағатта: Quanta.exe, APK экспорттауға арналған Android қозғалтқышы, README және кітапханалар лицензиялары.",
@@ -40,8 +40,8 @@
 "pr8": "Экспозиция түзетуі"
 },
 "uk": {
-"h_size": "15 МБ",
-"d_ver": "Quanta Engine 1.3 · Windows x64 · 15 МБ · без встановлення",
+"h_size": "31 МБ",
+"d_ver": "Quanta Engine 1.3 · Windows x64 · 31 МБ · без встановлення",
 "man": "Світло, тіні й фізика — як у великих рушіях. Редактор, у якому гра збирається з вузлів. І все це — архів на 15 мегабайт.",
 "s5": "МБ — архів для завантаження",
 "d_hint": "В архіві: Quanta.exe, рушій для Android (експорт APK), README і ліцензії бібліотек.",
@@ -60,8 +60,8 @@
 "pr8": "Поправка експозиції"
 },
 "de": {
-"h_size": "15 MB",
-"d_ver": "Quanta Engine 1.3 · Windows x64 · 15 MB · ohne Installation",
+"h_size": "31 MB",
+"d_ver": "Quanta Engine 1.3 · Windows x64 · 31 MB · ohne Installation",
 "man": "Licht, Schatten und Physik wie in den großen Engines. Ein Editor, in dem ein Spiel aus Knoten entsteht. Und das alles passt in einen Download von 15 Megabyte.",
 "s5": "MB Download",
 "d_hint": "Im Archiv: Quanta.exe, die Android-Engine für den APK-Export, README und die Lizenzen der Bibliotheken.",
@@ -80,8 +80,8 @@
 "pr8": "Belichtungskorrektur"
 },
 "es": {
-"h_size": "15 MB",
-"d_ver": "Quanta Engine 1.3 · Windows x64 · 15 MB · sin instalación",
+"h_size": "31 MB",
+"d_ver": "Quanta Engine 1.3 · Windows x64 · 31 MB · sin instalación",
 "man": "Luz, sombras y física a la altura de los grandes motores. Un editor donde el juego se construye con nodos. Y todo cabe en una descarga de 15 megabytes.",
 "s5": "MB de descarga",
 "d_hint": "El archivo incluye Quanta.exe, el motor de Android para exportar APK, un README y las licencias de las bibliotecas.",
@@ -100,8 +100,8 @@
 "pr8": "Corrección de exposición"
 },
 "fr": {
-"h_size": "15 Mo",
-"d_ver": "Quanta Engine 1.3 · Windows x64 · 15 Mo · sans installation",
+"h_size": "31 Mo",
+"d_ver": "Quanta Engine 1.3 · Windows x64 · 31 Mo · sans installation",
 "man": "Lumière, ombres et physique au niveau des grands moteurs. Un éditeur où le jeu se construit à partir de nœuds. Et le tout tient dans un téléchargement de 15 mégaoctets.",
 "s5": "Mo à télécharger",
 "d_hint": "L'archive contient Quanta.exe, le moteur Android pour l'export APK, un README et les licences des bibliothèques.",
@@ -120,8 +120,8 @@
 "pr8": "Correction d'exposition"
 },
 "pt": {
-"h_size": "15 MB",
-"d_ver": "Quanta Engine 1.3 · Windows x64 · 15 MB · sem instalação",
+"h_size": "31 MB",
+"d_ver": "Quanta Engine 1.3 · Windows x64 · 31 MB · sem instalação",
 "man": "Luz, sombras e física à altura dos grandes motores. Um editor em que o jogo é montado com nós. E tudo cabe num download de 15 megabytes.",
 "s5": "MB de download",
 "d_hint": "O arquivo contém Quanta.exe, o motor Android para exportar APK, um README e as licenças das bibliotecas.",
@@ -140,8 +140,8 @@
 "pr8": "Correção de exposição"
 },
 "tr": {
-"h_size": "15 MB",
-"d_ver": "Quanta Engine 1.3 · Windows x64 · 15 MB · kurulum yok",
+"h_size": "31 MB",
+"d_ver": "Quanta Engine 1.3 · Windows x64 · 31 MB · kurulum yok",
 "man": "Büyük motorlar düzeyinde ışık, gölge ve fizik. Oyunun düğümlerden kurulduğu bir editör. Ve hepsi 15 megabaytlık tek bir indirme.",
 "s5": "MB indirme",
 "d_hint": "Arşivde: Quanta.exe, APK dışa aktarımı için Android motoru, README ve kütüphane lisansları.",

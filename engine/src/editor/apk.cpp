@@ -303,7 +303,7 @@ static Bytes manifest(const Options& o) {
   XElem sdk{"uses-sdk"}; sdk.attrs = {aInt("minSdkVersion", 0x0101020c, 29), aInt("targetSdkVersion", 0x01010270, 34)};
   XElem app{"application"};
   app.attrs = {aRef("theme", 0x01010000, 0x01030007), aStr("label", 0x01010001, o.label), aRef("icon", 0x01010002, 0x7f010000), aBool("hasCode", 0x0101000c, false),
-               aBool("isGame", 0x010103f4, true), aBool("extractNativeLibs", 0x010104ea, false), aInt("appCategory", 0x01010545, 0)};
+               aBool("isGame", 0x010103f4, true), aBool("extractNativeLibs", 0x010104ea, !o.vulkanPath.empty()), aInt("appCategory", 0x01010545, 0)};
   XElem act{"activity"};
   int ori = o.orientation == 0 ? 6 : o.orientation == 1 ? 7 : 10;   // sensorLandscape, sensorPortrait, fullSensor
   act.attrs = {aStr("name", 0x01010003, "android.app.NativeActivity"), aBool("exported", 0x01010010, true), aInt("launchMode", 0x0101001d, 2), aInt("screenOrientation", 0x0101001e, (uint32_t)ori),
@@ -422,6 +422,10 @@ std::string libPath() {
   if (const char* e = getenv("QUANTA_ANDROID_LIB")) if (fs::exists(e)) return e;
   return "";
 }
+std::string bundledVulkanPath() {
+  std::string lib = libPath(); if (lib.empty()) return "";
+  std::string p = fs::join(fs::parent(lib), "libvulkan_lvp.so"); return fs::exists(p) ? p : "";
+}
 bool build(const Options& o, std::string* err) {
   auto fail = [&](const std::string& m) { if (err) *err = m; return false; };
   if (!validPackage(o.package)) return fail("имя пакета «" + o.package + "» не подходит: нужно вида com.studio.game (латиница, цифры, _ и точки)");
@@ -432,7 +436,12 @@ bool build(const Options& o, std::string* err) {
   z.add("AndroidManifest.xml", manifest(o), true);
   z.add("resources.arsc", resources(o.package), false, 4);
   if (!o.iconPng.empty()) z.add("res/drawable-nodpi-v4/icon.png", o.iconPng, false, 4);
-  z.add("lib/arm64-v8a/libquanta.so", so, false, 16384);   // без сжатия и по границе страницы 16 КБ: система грузит прямо из APK
+  if (o.vulkanPath.empty()) z.add("lib/arm64-v8a/libquanta.so", so, false, 16384);   // без сжатия и по границе страницы 16 КБ: система грузит прямо из APK
+  else {   // + программный Vulkan 1.3 (Mesa lavapipe, ~44 МБ): библиотеки сжаты (APK меньше на ~30 МБ), Android распакует их при установке
+    Bytes vk; if (!fs::readBytes(o.vulkanPath, vk) || vk.size() < 1024) return fail("не прочитан " + o.vulkanPath);
+    z.add("lib/arm64-v8a/libquanta.so", so, true);
+    z.add("lib/arm64-v8a/libvulkan_lvp.so", vk, true);
+  }
   z.add("assets/game.pck", o.pack, false, 4096);
   z.add("assets/android.cfg", Bytes(o.cfg.begin(), o.cfg.end()), true);
   Bytes apkData; if (!signV2(z, key, cert, apkData)) return fail("подпись не удалась");

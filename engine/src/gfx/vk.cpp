@@ -36,6 +36,12 @@ static double s_waitAcc = 0; static float s_waitLast = 0, s_frameLast = 0; stati
 static float s_hist[1024]; static int s_histN = 0, s_histHead = 0;   // время последних кадров (мс): 1% low, график
 static inline double msSince(Clk::time_point t) { return std::chrono::duration<double, std::milli>(Clk::now() - t).count(); }
 static VkSwapchainKHR s_sc = VK_NULL_HANDLE; static std::vector<VkImage> s_scImg; static VkFormat s_scFmt; static VkExtent2D s_scExt; static bool s_scDirty = false;
+// встроенный Vulkan (программный lavapipe внутри APK): драйвер напрямую, без загрузчика и без поверхности окна;
+// готовый кадр копируется в память и выводится процессором (на Android — в ANativeWindow)
+static bool s_cpu = false; static std::string s_driver; static Image s_cpuImg; static Buffer s_cpuBuf[FRAMES]; static uint32_t s_cpuW[FRAMES], s_cpuH[FRAMES]; static bool s_cpuPend[FRAMES];
+static CpuPresentFn s_cpuFn = nullptr;
+void setCpuPresent(CpuPresentFn fn) { s_cpuFn = fn; }
+bool cpuMode() { return s_cpu; }
 static VkDescriptorSetLayout s_set0L = VK_NULL_HANDLE, s_set1L = VK_NULL_HANDLE; static VkDescriptorPool s_pool = VK_NULL_HANDLE;
 static VkPhysicalDeviceMemoryProperties s_mem{};
 static bool s_int64 = false;
@@ -301,6 +307,7 @@ static void prepareSlot();
 // размер буфера кадра окна (Android — размер ANativeWindow)
 static void fbSize(int& w, int& h) {
 #ifdef __ANDROID__
+  if (s_cpu) { w = app::width; h = app::height; return; }   // размер кадра задаёт приложение (уменьшенный для программного рендера)
   ANativeWindow* nw = (ANativeWindow*)app::nativeWindow(); w = nw ? ANativeWindow_getWidth(nw) : 0; h = nw ? ANativeWindow_getHeight(nw) : 0;
 #else
   glfwGetFramebufferSize(s_win, &w, &h);
@@ -317,6 +324,11 @@ static bool createSurface() {
 }
 // ---------- swapchain ----------
 static void createSwapchain() {
+  if (s_cpu) {   // без swapchain: кадр нужного размера читается в память
+    int fw, fh; fbSize(fw, fh); s_scExt = {(uint32_t)std::max(1, fw), (uint32_t)std::max(1, fh)}; s_scFmt = VK_FORMAT_R8G8B8A8_UNORM; s_scDirty = false;
+    if (s_modeLogged != 1000) { s_modeLogged = 1000; logf("Vulkan: показ кадров — %s", presentName()); }
+    return;
+  }
   VkSurfaceCapabilitiesKHR caps; vkGetPhysicalDeviceSurfaceCapabilitiesKHR(phys, s_surf, &caps);
   int fw, fh; fbSize(fw, fh);
   VkExtent2D ext = caps.currentExtent.width != 0xFFFFFFFFu ? caps.currentExtent : VkExtent2D{(uint32_t)std::max(1, fw), (uint32_t)std::max(1, fh)};
@@ -353,6 +365,7 @@ static void createSwapchain() {
 // Android: окно пересоздаётся после сворачивания — новая поверхность и swapchain
 bool surfaceRecreate() {
   if (!dev) return false;
+  if (s_cpu) { s_scDirty = true; return true; }
   vkDeviceWaitIdle(dev);
   if (s_sc) { vkDestroySwapchainKHR(dev, s_sc, nullptr); s_sc = VK_NULL_HANDLE; }
   if (s_surf) { vkDestroySurfaceKHR(inst, s_surf, nullptr); s_surf = VK_NULL_HANDLE; }
@@ -367,6 +380,7 @@ void surfaceRelease() {   // и после неудачного init: окно �
 void setVsync(bool on) { if (on != s_vsync) { s_vsync = on; s_scDirty = true; } }
 bool vsyncOn() { return s_vsync; }
 const char* presentName() {
+  if (s_cpu) return "встроенный Vulkan: вывод через процессор";
   switch (s_mode) { case VK_PRESENT_MODE_MAILBOX_KHR: return "без ограничения (MAILBOX, без разрывов)"; case VK_PRESENT_MODE_IMMEDIATE_KHR: return "без ограничения (IMMEDIATE)";
     case VK_PRESENT_MODE_FIFO_RELAXED_KHR: return "вертикальная синхронизация (FIFO_RELAXED)"; default: return s_vsync ? "вертикальная синхронизация (FIFO)" : "вертикальная синхронизация (FIFO): других режимов нет"; }
 }
@@ -379,6 +393,23 @@ bool resized(int& w, int& h) { w = (int)s_scExt.width; h = (int)s_scExt.height; 
 // ---------- инициализация ----------
 static void* s_lib = nullptr;
 static bool loadLoader() {
+  if (!s_driver.empty()) {   // драйвер напрямую (интерфейс ICD), без загрузчика
+#ifdef _WIN32
+    s_lib = (void*)LoadLibraryA(s_driver.c_str()); if (!s_lib) { logf("Vulkan: драйвер %s не загружен", s_driver.c_str()); return false; }
+    auto sym = [](const char* n) { return (void*)GetProcAddress((HMODULE)s_lib, n); };
+#else
+    s_lib = dlopen(s_driver.c_str(), RTLD_NOW | RTLD_LOCAL); if (!s_lib) { const char* e = dlerror(); logf("Vulkan: драйвер %s не загружен: %s", s_driver.c_str(), e ? e : "?"); return false; }
+    auto sym = [](const char* n) { return dlsym(s_lib, n); };
+#endif
+    typedef VkResult(VKAPI_PTR * Neg)(uint32_t*);
+    if (auto neg = (Neg)sym("vk_icdNegotiateLoaderICDInterfaceVersion")) { uint32_t v = 5; neg(&v); }
+    vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)sym("vk_icdGetInstanceProcAddr");
+    if (!vkGetInstanceProcAddr) vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)sym("vkGetInstanceProcAddr");
+    if (!vkGetInstanceProcAddr) return false;
+#define VKF_LG2(n) n = (PFN_##n)vkGetInstanceProcAddr(nullptr, #n);
+    VKF_GLOBAL(VKF_LG2)
+    return vkCreateInstance != nullptr;
+  }
 #ifdef _WIN32
   s_lib = (void*)LoadLibraryA("vulkan-1.dll"); if (!s_lib) return false;
   vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)(void*)GetProcAddress((HMODULE)s_lib, "vkGetInstanceProcAddr");
@@ -419,8 +450,30 @@ void savePipelineCache() {
   if (!told) { told = true; logf("Vulkan: конвейеров %d, создание %.0f мс%s; кэш конвейеров сохранён (%zu КБ)", s_pipeN, s_pipeMs, s_pcLoaded ? " (из кэша на диске)" : "", n / 1024); }
 }
 static double nowMs() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+static bool initImpl();
+// неудачная попытка: всё созданное — убрать, чтобы попробовать другой драйвер
+static void initReset() {
+  if (dev && vkDestroyDevice) vkDestroyDevice(dev, nullptr);
+  if (s_surf && inst && vkDestroySurfaceKHR) vkDestroySurfaceKHR(inst, s_surf, nullptr);
+  if (inst && vkDestroyInstance) vkDestroyInstance(inst, nullptr);
+  dev = VK_NULL_HANDLE; s_surf = VK_NULL_HANDLE; inst = VK_NULL_HANDLE; phys = VK_NULL_HANDLE; queue = VK_NULL_HANDLE; s_sc = VK_NULL_HANDLE; s_scImg.clear(); s_done.clear();
+  rtSupported = false; vkGetInstanceProcAddr = nullptr; s_lib = nullptr;   // библиотеку не выгружаем: её потоки могли остаться
+}
 bool init(GLFWwindow* win, bool vsync) {
   s_win = win; s_vsync = vsync;
+  if (const char* d = getenv("QUANTA_VKDRIVER")) if (*d) { s_driver = d; s_cpu = true; }
+  if (initImpl()) return true;
+#ifdef __ANDROID__
+  // на устройстве нет Vulkan 1.3 — встроенный программный Vulkan 1.3 (lavapipe) из APK
+  if (!s_cpu && !getenv("QUANTA_NO_BUNDLED_VK")) {
+    logf("Vulkan: системного Vulkan 1.3 нет — включаю встроенный (программный, на процессоре)");
+    initReset(); s_driver = "libvulkan_lvp.so"; s_cpu = true;
+    if (initImpl()) return true;
+  }
+#endif
+  return false;
+}
+static bool initImpl() {
   if (!loadLoader()) { logf("Vulkan: загрузчик не найден — обновите драйвер видеокарты"); return false; }
   uint32_t ver = VK_API_VERSION_1_0; if (vkEnumerateInstanceVersion) vkEnumerateInstanceVersion(&ver);
   if (ver < VK_API_VERSION_1_3) { logf("Vulkan: нужна версия 1.3 (есть %u.%u)", VK_VERSION_MAJOR(ver), VK_VERSION_MINOR(ver)); return false; }
@@ -429,6 +482,7 @@ bool init(GLFWwindow* win, bool vsync) {
 #else
   uint32_t ne = 0; const char** ge = glfwGetRequiredInstanceExtensions(&ne); std::vector<const char*> exts(ge, ge + ne);
 #endif
+  if (s_cpu) exts.clear();   // без окна: поверхность не нужна
   std::vector<const char*> layers;
   if (getenv("QUANTA_VKVALID")) { uint32_t nl = 0; vkEnumerateInstanceLayerProperties(&nl, nullptr); std::vector<VkLayerProperties> L(nl); vkEnumerateInstanceLayerProperties(&nl, L.data());
     for (auto& l : L) if (!std::strcmp(l.layerName, "VK_LAYER_KHRONOS_validation")) layers.push_back("VK_LAYER_KHRONOS_validation");
@@ -448,14 +502,14 @@ bool init(GLFWwindow* win, bool vsync) {
       static int n = 0; if (n++ < 400) logf("VK: %s", d->pMessage); return VK_FALSE; };
     VkDebugUtilsMessengerEXT m; if (cr) cr(inst, &mi, nullptr, &m);
   }
-  if (!createSurface()) { logf("Vulkan: поверхность окна не создана"); return false; }
+  if (!s_cpu && !createSurface()) { logf("Vulkan: поверхность окна не создана"); return false; }
   // выбор устройства: дискретное с 1.3 и нужными расширениями
   uint32_t nd = 0; vkEnumeratePhysicalDevices(inst, &nd, nullptr); std::vector<VkPhysicalDevice> devs(nd); vkEnumeratePhysicalDevices(inst, &nd, devs.data());
   int best = -1; int bestScore = -1;
   for (uint32_t i = 0; i < nd; i++) {
     VkPhysicalDeviceProperties p; vkGetPhysicalDeviceProperties(devs[i], &p); if (p.apiVersion < VK_API_VERSION_1_3) continue;
     uint32_t n = 0; vkEnumerateDeviceExtensionProperties(devs[i], nullptr, &n, nullptr); std::vector<VkExtensionProperties> e(n); vkEnumerateDeviceExtensionProperties(devs[i], nullptr, &n, e.data());
-    if (!hasExt(e, VK_KHR_SWAPCHAIN_EXTENSION_NAME) || !hasExt(e, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME)) continue;
+    if ((!s_cpu && !hasExt(e, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) || !hasExt(e, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME)) continue;
     int sc = p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 3 : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 2 : 1;
     if (hasExt(e, VK_KHR_RAY_QUERY_EXTENSION_NAME)) sc += 1;
     logf("Vulkan: видеокарта %u — %s%s", i, p.deviceName, p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? " (дискретная)" : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? " (встроенная)" : "");
@@ -466,7 +520,7 @@ bool init(GLFWwindow* win, bool vsync) {
   phys = devs[best]; vkGetPhysicalDeviceProperties(phys, &props); deviceName = props.deviceName; vkGetPhysicalDeviceMemoryProperties(phys, &s_mem); logf("Vulkan: рисует %s", props.deviceName);
   uint32_t nq = 0; vkGetPhysicalDeviceQueueFamilyProperties(phys, &nq, nullptr); std::vector<VkQueueFamilyProperties> qf(nq); vkGetPhysicalDeviceQueueFamilyProperties(phys, &nq, qf.data());
   bool qok = false;
-  for (uint32_t i = 0; i < nq; i++) { VkBool32 pres = VK_FALSE; vkGetPhysicalDeviceSurfaceSupportKHR(phys, i, s_surf, &pres); if ((qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && (qf[i].queueFlags & VK_QUEUE_COMPUTE_BIT) && pres) { qfam = i; qok = true; break; } }
+  for (uint32_t i = 0; i < nq; i++) { VkBool32 pres = s_cpu ? VK_TRUE : VK_FALSE; if (!s_cpu) vkGetPhysicalDeviceSurfaceSupportKHR(phys, i, s_surf, &pres); if ((qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && (qf[i].queueFlags & VK_QUEUE_COMPUTE_BIT) && pres) { qfam = i; qok = true; break; } }
   if (!qok) { logf("Vulkan: у видеокарты нет очереди «графика + вычисления + вывод в окно»"); return false; }
   uint32_t n = 0; vkEnumerateDeviceExtensionProperties(phys, nullptr, &n, nullptr); std::vector<VkExtensionProperties> e(n); vkEnumerateDeviceExtensionProperties(phys, nullptr, &n, e.data());
   // возможности
@@ -498,6 +552,7 @@ bool init(GLFWwindow* win, bool vsync) {
   e2.features.multiDrawIndirect = f2.features.multiDrawIndirect; e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
   multiDraw = f2.features.multiDrawIndirect && f2.features.drawIndirectFirstInstance && !getenv("QUANTA_NOMDI");
   std::vector<const char*> dex{VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME};
+  if (s_cpu) dex.erase(dex.begin());
   if (rtSupported) { dex.push_back(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME); dex.push_back(VK_KHR_RAY_QUERY_EXTENSION_NAME); dex.push_back(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME); }
   float prio = 1; VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}; qi.queueFamilyIndex = qfam; qi.queueCount = 1; qi.pQueuePriorities = &prio;
   VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO}; dci.pNext = &e2; dci.queueCreateInfoCount = 1; dci.pQueueCreateInfos = &qi; dci.enabledExtensionCount = (uint32_t)dex.size(); dci.ppEnabledExtensionNames = dex.data();
@@ -593,11 +648,14 @@ void shutdown() { if (!dev) return; vkDeviceWaitIdle(dev); reapDead(true); }
 VkCommandBuffer beginFrame() {
   Frame& F = s_f[s_cur];
   if (s_scDirty) { vkDeviceWaitIdle(dev); createSwapchain(); }
+  if (s_cpu) s_img = 0;
+  else {
   Clk::time_point tw = Clk::now();
   VkResult r = vkAcquireNextImageKHR(dev, s_sc, UINT64_MAX, F.acq, VK_NULL_HANDLE, &s_img);
   s_waitAcc += msSince(tw);
   if (r == VK_ERROR_OUT_OF_DATE_KHR) { vkDeviceWaitIdle(dev); createSwapchain(); vkAcquireNextImageKHR(dev, s_sc, UINT64_MAX, F.acq, VK_NULL_HANDLE, &s_img); }
   else if (r == VK_SUBOPTIMAL_KHR) s_scDirty = true;
+  }
   VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
   vkBeginCommandBuffer(F.cmd, &bi); s_recording = true;
   memoryBarrier(F.cmd);   // загрузки этого кадра (командный буфер переноса идёт первым)
@@ -610,6 +668,11 @@ static void prepareSlot() {
   Clk::time_point tw = Clk::now();
   vkWaitForFences(dev, 1, &F.fence, VK_TRUE, UINT64_MAX);
   s_waitAcc += msSince(tw);
+  // встроенный Vulkan: кадр этого слота готов — вывести его (на кадр позже: процессор готовит следующий, пока потоки драйвера рисуют)
+  if (s_cpu && s_cpuPend[s_cur]) { s_cpuPend[s_cur] = false; if (s_cpuFn && s_cpuBuf[s_cur].map) s_cpuFn(s_cpuBuf[s_cur].map, (int)s_cpuW[s_cur], (int)s_cpuH[s_cur]);
+    else if (const char* dump = getenv("QUANTA_CPUDUMP")) if (FILE* f = std::fopen(dump, "wb")) {   // проверка: последний кадр — в PPM
+      uint32_t w = s_cpuW[s_cur], h = s_cpuH[s_cur]; std::fprintf(f, "P6 %u %u 255\n", w, h); const uint8_t* p = s_cpuBuf[s_cur].map;
+      for (size_t i = 0; i < (size_t)w * h; i++) std::fwrite(p + i * 4, 1, 3, f); std::fclose(f); } }
   for (auto& b : F.scratchOld) destroy(b); F.scratchOld.clear();   // кадр в этом слоте завершён — прежние буферы больше не нужны
   if (s_tsOk && s_nMarks[s_cur] > 1) {
     int n = s_nMarks[s_cur]; uint64_t ts[MAXMARKS];
@@ -622,9 +685,51 @@ static void prepareSlot() {
   }
   vkResetCommandBuffer(F.cmd, 0); vkResetCommandBuffer(F.xfer, 0); F.xferUsed = false; F.stageUsed = 0; F.scratchUsed = 0;
 }
+static void frameDone() {
+  int fw, fh; fbSize(fw, fh); if ((uint32_t)fw != s_scExt.width || (uint32_t)fh != s_scExt.height) s_scDirty = true;
+  reapDead(false);
+  s_cur = (s_cur + 1) % FRAMES; prepareSlot();
+  Clk::time_point t = Clk::now();
+  if (s_haveEnd) { s_frameLast = (float)std::chrono::duration<double, std::milli>(t - s_lastEnd).count(); s_waitLast = (float)std::min<double>(s_waitAcc, s_frameLast);
+    s_hist[s_histHead] = s_frameLast; s_histHead = (s_histHead + 1) & 1023; s_histN = std::min(s_histN + 1, 1024); }
+  s_waitAcc = 0; s_lastEnd = t; s_haveEnd = true;
+}
+// встроенный Vulkan: кадр → картинка RGBA8 размера окна → буфер в памяти (выводится, когда слот кадра освободится)
+static void endFrameCpu(Image& fin) {
+  Frame& F = s_f[s_cur]; VkCommandBuffer c = F.cmd; uint32_t w = s_scExt.width, h = s_scExt.height;
+  transition(c, fin, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+  Image* src = &fin;
+  if (fin.w != w || fin.h != h || fin.fmt != VK_FORMAT_R8G8B8A8_UNORM) {
+    if (s_cpuImg.w != w || s_cpuImg.h != h) { destroy(s_cpuImg); s_cpuImg = image(w, h, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT); }
+    barrierImg(c, s_cpuImg, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, 1);
+    VkImageBlit bl{}; bl.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}; bl.srcOffsets[1] = {(int)fin.w, (int)fin.h, 1};
+    bl.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}; bl.dstOffsets[1] = {(int)w, (int)h, 1};
+    vkCmdBlitImage(c, fin.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s_cpuImg.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bl, VK_FILTER_LINEAR);
+    barrierImg(c, s_cpuImg, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, 0, 1); src = &s_cpuImg;
+  }
+  Buffer& B = s_cpuBuf[s_cur]; VkDeviceSize need = (VkDeviceSize)w * h * 4;
+  if (B.size < need) { destroy(B); B = buffer(need, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, true); }
+  if (B.buf) {
+    VkBufferImageCopy r{}; r.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}; r.imageExtent = {w, h, 1};
+    vkCmdCopyImageToBuffer(c, src->img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, B.buf, 1, &r);
+    VkMemoryBarrier2 mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2}; mb.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT; mb.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT;
+    mb.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT; mb.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
+    VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO}; di.memoryBarrierCount = 1; di.pMemoryBarriers = &mb; vkCmdPipelineBarrier2(c, &di);
+    s_cpuW[s_cur] = w; s_cpuH[s_cur] = h; s_cpuPend[s_cur] = true;
+  }
+  gpuMark(c, "вывод");
+  vkEndCommandBuffer(c); s_recording = false;
+  VkCommandBufferSubmitInfo cbs[2]{}; int ncb = 0;
+  if (F.xferUsed) { vkEndCommandBuffer(F.xfer); cbs[ncb].sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO; cbs[ncb++].commandBuffer = F.xfer; }
+  cbs[ncb].sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO; cbs[ncb++].commandBuffer = c;
+  VkSubmitInfo2 si{VK_STRUCTURE_TYPE_SUBMIT_INFO_2}; si.commandBufferInfoCount = (uint32_t)ncb; si.pCommandBufferInfos = cbs;
+  vkResetFences(dev, 1, &F.fence); vkQueueSubmit2(queue, 1, &si, F.fence);
+  frameDone();
+}
 void endFrame(Image& fin) {
   Frame& F = s_f[s_cur]; VkCommandBuffer c = F.cmd;
   if (s_pcQuiet >= 0 && ++s_pcQuiet > 120) savePipelineCache();   // новые конвейеры — на диск, когда их создание затихло
+  if (s_cpu) { endFrameCpu(fin); return; }
   // финальная картинка → swapchain (блит с масштабом)
   Image sc; sc.img = s_scImg[s_img]; sc.fmt = s_scFmt; sc.w = s_scExt.width; sc.h = s_scExt.height;
   transition(c, fin, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
@@ -647,13 +752,7 @@ void endFrame(Image& fin) {
   Clk::time_point tw = Clk::now();
   VkResult r = vkQueuePresentKHR(queue, &pi); if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) s_scDirty = true;
   s_waitAcc += msSince(tw);
-  int fw, fh; fbSize(fw, fh); if ((uint32_t)fw != s_scExt.width || (uint32_t)fh != s_scExt.height) s_scDirty = true;
-  reapDead(false);
-  s_cur = (s_cur + 1) % FRAMES; prepareSlot();
-  Clk::time_point t = Clk::now();
-  if (s_haveEnd) { s_frameLast = (float)std::chrono::duration<double, std::milli>(t - s_lastEnd).count(); s_waitLast = (float)std::min<double>(s_waitAcc, s_frameLast);
-    s_hist[s_histHead] = s_frameLast; s_histHead = (s_histHead + 1) & 1023; s_histN = std::min(s_histN + 1, 1024); }
-  s_waitAcc = 0; s_lastEnd = t; s_haveEnd = true;
+  frameDone();
 }
 int frameHistory(float* out, int max) {
   int n = std::min(s_histN, max);

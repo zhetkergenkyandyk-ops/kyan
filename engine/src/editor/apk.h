@@ -14,12 +14,14 @@ struct Options {
   int versionCode = 1; std::string versionName = "1.0";
   int orientation = 0;             // 0 — альбомная, 1 — книжная, 2 — любая (поворот экрана)
   std::string libPath;             // libquanta.so (arm64-v8a)
+  std::string vulkanPath;          // libvulkan_lvp.so — встроенный программный Vulkan 1.3 для устройств без него (пусто — не класть)
   std::vector<uint8_t> pack;       // пак игры (QPCK) → assets/game.pck
   std::string cfg;                 // assets/android.cfg — качество и экранное управление
   std::vector<uint8_t> iconPng;    // значок (PNG, лучше 192×192 или 512×512)
 };
 bool build(const Options& o, std::string* err);
 std::string libPath();             // где лежит libquanta.so для этой установки редактора (пусто — нет)
+std::string bundledVulkanPath();   // libvulkan_lvp.so рядом с libquanta.so (пусто — нет)
 std::string keyPath();             // ключ подписи (создаётся при первом экспорте): одинаковый ключ — можно ставить обновления поверх
 bool validPackage(const std::string& p);
 std::string defaultPackage(const std::string& projectName);

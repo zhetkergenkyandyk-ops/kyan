@@ -62,6 +62,10 @@ extern VkPipelineLayout layout;    // общий для всех конвейе�
 
 bool init(GLFWwindow* w, bool vsync);
 bool surfaceRecreate();
+// встроенный Vulkan (драйвер из APK / QUANTA_VKDRIVER): нет окна Vulkan — готовый кадр RGBA8 отдаётся функции вывода
+using CpuPresentFn = void (*)(const uint8_t* rgba, int w, int h);
+void setCpuPresent(CpuPresentFn fn);
+bool cpuMode();
 void surfaceRelease();    // Android: окно уходит — освободить поверхность   // Android: окно приложения создано заново
 void shutdown();
 void waitIdle();

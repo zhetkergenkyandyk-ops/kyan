@@ -57,11 +57,16 @@ static int runGameAndroid(const std::string& cfgText) {
   if (!app::create(cfg.width, cfg.height, true, false, cfg.name.c_str())) return 1;
   if (!gpu::init(nullptr, true)) {
     gpu::surfaceRelease();
-    fatalScreen("Игре нужен Vulkan 1.3. На этом устройстве его нет или драйвер видеокарты старый (обычно Vulkan 1.3 есть на Android 13 и новее: Adreno 6xx/7xx, Mali-G7x и новее, Xclipse). Обновите систему или запустите игру на другом устройстве.\n\n"
-                "This game needs Vulkan 1.3. This device does not have it or its GPU driver is too old (Vulkan 1.3 usually comes with Android 13+: Adreno 6xx/7xx, Mali-G7x or newer, Xclipse). Update the system or use another device.\n\n«Назад» / Back — выход / exit.");
+    fatalScreen("Игре нужен Vulkan 1.3. Не запустился ни Vulkan видеокарты, ни встроенный программный Vulkan (в APK нет lib/arm64-v8a/libvulkan_lvp.so или устройство не arm64). Экспортируйте игру заново с «Встроенным Vulkan 1.3» или запустите её на другом устройстве.\n\n"
+                "This game needs Vulkan 1.3. Neither the GPU driver nor the bundled software Vulkan could start (the APK has no lib/arm64-v8a/libvulkan_lvp.so or the device is not arm64). Export the game again with \"Bundled Vulkan 1.3\" or use another device.\n\n«Назад» / Back — выход / exit.");
     return 2;
   }
   app::gpuReady(true);
+  if (gpu::cpuMode()) {   // встроенный программный Vulkan: рисует процессор — меньше пикселей и самое лёгкое качество
+    v = cfgVal(cfgText, "cpu_res"); app::cpuRender(v.empty() ? 960 : atoi(v.c_str()));
+    cfg.quality = 0; cfg.renderScale = std::min(cfg.renderScale, .75f); cfg.dynamicRes = true; cfg.targetFps = std::min(cfg.targetFps, 30);
+    logf("Android: встроенный Vulkan 1.3, кадр %dx%d", app::width, app::height);
+  }
   rnd::init(); classdb::init();
   float scale = std::max(1.f, std::min(app::width, app::height) / 720.f);
   if (!ui::init(nullptr, scale, "")) return 3;

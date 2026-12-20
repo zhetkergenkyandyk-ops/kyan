@@ -1100,3 +1100,11 @@ Android SDK не нужен: редактор сам собирает и под�
 Подпись: свой ключ (создаётся при первой сборке)	İmza: kendi anahtarınız (ilk derlemede oluşturulur)
 Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом	Anahtar dosyası — saklayın: güncelleme yalnızca aynı anahtarla imzalanmışsa eskisinin üzerine kurulur
 Подпись под значком на рабочем столе Android	Android ana ekranında simgenin altındaki yazı
+APK для телефонов и планшетов Android {0} и новее (arm{1}). Нет Vulkan {2} — игра пойдёт на встроенном.	Android {0} ve üzeri telefon ve tabletler için APK (arm{1}). Vulkan {2} yoksa oyun yerleşik olanla çalışır.
+Встроенный Vulkan {0}	Yerleşik Vulkan {0}
+В APK кладётся программный Vulkan {0} (Mesa lavapipe). Если у телефона нет Vulkan {1} или драйвер старый, игра запустится на нём: рисует процессор, медленнее видеокарты, качество — «{q}». С видеокартой Vulkan {2} используется она	APK, yazılımsal bir Vulkan {0} (Mesa lavapipe) içerir. Telefonda Vulkan {1} yoksa veya sürücü eskiyse oyun onunla çalışır: işlemci çizer, ekran kartından yavaştır, kalite «{q}». Vulkan {2} destekli ekran kartı varsa o kullanılır
+нет android/arm{0}-v{1}a/libvulkan_lvp.so рядом с редактором	editörün yanında android/arm{0}-v{1}a/libvulkan_lvp.so yok
++ ~{0} МБ к APK	APK'ya + ~{0} MB
+Кадр без видеокарты	Ekran kartı olmadan kare
+Длинная сторона кадра (в пикселях) на встроенном Vulkan; система растягивает его на весь экран. Меньше — быстрее	Yerleşik Vulkan'da karenin uzun kenarı (piksel); sistem onu tüm ekrana uzatır. Küçük olan daha hızlıdır
+встроенный Vulkan: вывод через процессор	yerleşik Vulkan: işlemci üzerinden çıktı

@@ -1100,3 +1100,11 @@ Android SDK не нужен: редактор сам собирает и под�
 Подпись: свой ключ (создаётся при первой сборке)	Assinatura: a sua própria chave (criada na primeira compilação)
 Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом	Ficheiro da chave — guarde-o: uma atualização só se instala por cima se for assinada com a mesma chave
 Подпись под значком на рабочем столе Android	Texto sob o ícone no ecrã inicial do Android
+APK для телефонов и планшетов Android {0} и новее (arm{1}). Нет Vulkan {2} — игра пойдёт на встроенном.	APK para telefones e tablets Android {0} ou mais recente (arm{1}). Sem Vulkan {2}, o jogo usa o embutido.
+Встроенный Vulkan {0}	Vulkan {0} embutido
+В APK кладётся программный Vulkan {0} (Mesa lavapipe). Если у телефона нет Vulkan {1} или драйвер старый, игра запустится на нём: рисует процессор, медленнее видеокарты, качество — «{q}». С видеокартой Vulkan {2} используется она	O APK leva um Vulkan {0} por software (Mesa lavapipe). Se o aparelho não tem Vulkan {1} ou o driver é antigo, o jogo roda nele: a CPU desenha, mais lento que uma GPU, qualidade «{q}». Com uma GPU Vulkan {2}, a GPU é usada
+нет android/arm{0}-v{1}a/libvulkan_lvp.so рядом с редактором	não há android/arm{0}-v{1}a/libvulkan_lvp.so junto ao editor
++ ~{0} МБ к APK	+ ~{0} MB no APK
+Кадр без видеокарты	Quadro sem GPU
+Длинная сторона кадра (в пикселях) на встроенном Vulkan; система растягивает его на весь экран. Меньше — быстрее	Lado maior do quadro (pixels) no Vulkan embutido; o sistema o estica para a tela inteira. Menor é mais rápido
+встроенный Vulkan: вывод через процессор	Vulkan embutido: saída pela CPU

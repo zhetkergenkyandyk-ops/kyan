@@ -15,13 +15,13 @@ for l in o:
     T[l]=d
 t=open(B+'template.html').read()
 # русские тексты, которые поменялись
-for a,b in [('<small data-i="h_size">22 МБ</small>','<small data-i="h_size">15 МБ</small>'),
+for a,b in [('<small data-i="h_size">22 МБ</small>','<small data-i="h_size">31 МБ</small>'),
             ('И всё это весит 22 мегабайта.','И всё это — архив на 15 мегабайт.'),
             ('<b data-n="22">22</b><span data-i="s5">МБ — весь движок</span>','<b data-n="15">15</b><span data-i="s5">МБ — архив для скачивания</span>'),
-            ('Windows x64 · 22 МБ · без установки','Windows x64 · 15 МБ · без установки'),
+            ('Windows x64 · 22 МБ · без установки','Windows x64 · 31 МБ · без установки'),
             ('В архиве: Quanta.exe, исходный код и README.','В архиве: Quanta.exe, движок для Android (экспорт APK), README и лицензии библиотек.'),
             (' Исходный код лежит рядом, в папке source.',''),
-            ('Lua 5.4 и девять языков. 22 МБ, без установки.','Lua 5.4 и девять языков. 15 МБ, без установки.')]:
+            ('Lua 5.4 и девять языков. 22 МБ, без установки.','Lua 5.4 и девять языков. 31 МБ, без установки.')]:
     assert t.count(a)==1,a; t=t.replace(a,b)
 t=t.replace('%%T%%',json.dumps(T,ensure_ascii=False,separators=(',',':')))
 if True:

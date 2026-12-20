@@ -1100,3 +1100,11 @@ Android SDK не нужен: редактор сам собирает и под�
 Подпись: свой ключ (создаётся при первой сборке)	Signature : votre propre clé (créée à la première construction)
 Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом	Fichier de clé — conservez-le : une mise à jour ne s'installe par-dessus que si elle est signée avec la même clé
 Подпись под значком на рабочем столе Android	Texte sous l'icône sur l'écran d'accueil Android
+APK для телефонов и планшетов Android {0} и новее (arm{1}). Нет Vulkan {2} — игра пойдёт на встроенном.	APK pour téléphones et tablettes Android {0} ou plus récent (arm{1}). Sans Vulkan {2}, le jeu utilise celui intégré.
+Встроенный Vulkan {0}	Vulkan {0} intégré
+В APK кладётся программный Vulkan {0} (Mesa lavapipe). Если у телефона нет Vulkan {1} или драйвер старый, игра запустится на нём: рисует процессор, медленнее видеокарты, качество — «{q}». С видеокартой Vulkan {2} используется она	L'APK contient un Vulkan {0} logiciel (Mesa lavapipe). Si l'appareil n'a pas Vulkan {1} ou un pilote ancien, le jeu tourne dessus : le processeur dessine, plus lent qu'un GPU, qualité «{q}». Avec un GPU Vulkan {2}, c'est le GPU qui est utilisé
+нет android/arm{0}-v{1}a/libvulkan_lvp.so рядом с редактором	pas de android/arm{0}-v{1}a/libvulkan_lvp.so à côté de l'éditeur
++ ~{0} МБ к APK	+ ~{0} Mo dans l'APK
+Кадр без видеокарты	Image sans GPU
+Длинная сторона кадра (в пикселях) на встроенном Vulkan; система растягивает его на весь экран. Меньше — быстрее	Grand côté de l'image (pixels) avec le Vulkan intégré ; le système l'étire sur tout l'écran. Plus petit = plus rapide
+встроенный Vulkan: вывод через процессор	Vulkan intégré : affichage par le processeur

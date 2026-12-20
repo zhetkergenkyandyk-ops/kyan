@@ -28,6 +28,8 @@ bool vsync = true;
 static android_app* s_app = nullptr;
 static bool s_resumed = true, s_focused = true, s_close = false, s_locked = false, s_gpuReady = false;
 static double s_lastInput = 0;
+// встроенный (программный) Vulkan: кадр меньше экрана — его растягивает система; координаты касаний делятся на s_div
+static float s_div = 1; static int s_cpuMax = 0, s_physW = 0, s_physH = 0, s_geomW = 0, s_geomH = 0; static ANativeWindow* s_geomWin = nullptr;
 
 double time() { using namespace std::chrono; static const auto t0 = steady_clock::now(); return duration<double>(steady_clock::now() - t0).count(); }
 static void touchT() { s_lastInput = time(); }
@@ -180,7 +182,7 @@ static int32_t onInput(android_app*, AInputEvent* e) {
     return 1;
   }
   if ((src & AINPUT_SOURCE_MOUSE) == AINPUT_SOURCE_MOUSE) {   // мышь (DeX, Chromebook)
-    int act = AMotionEvent_getAction(e) & AMOTION_EVENT_ACTION_MASK; float x = AMotionEvent_getX(e, 0), y = AMotionEvent_getY(e, 0);
+    int act = AMotionEvent_getAction(e) & AMOTION_EVENT_ACTION_MASK; float x = AMotionEvent_getX(e, 0) / s_div, y = AMotionEvent_getY(e, 0) / s_div;
     if (act == AMOTION_EVENT_ACTION_SCROLL) { in.wheel += AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_VSCROLL, 0); return 1; }
     T.dx += x - in.mx; T.dy += y - in.my; in.mx = x; in.my = y;
     int bs = AMotionEvent_getButtonState(e); setKey(-1, (bs & AMOTION_EVENT_BUTTON_PRIMARY) != 0); setKey(-2, (bs & AMOTION_EVENT_BUTTON_SECONDARY) != 0); setKey(-3, (bs & AMOTION_EVENT_BUTTON_TERTIARY) != 0);
@@ -189,20 +191,45 @@ static int32_t onInput(android_app*, AInputEvent* e) {
   int act = AMotionEvent_getAction(e), a = act & AMOTION_EVENT_ACTION_MASK, idx = (act & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
   switch (a) {
     case AMOTION_EVENT_ACTION_DOWN: case AMOTION_EVENT_ACTION_POINTER_DOWN:
-      pointerDown(AMotionEvent_getPointerId(e, idx), AMotionEvent_getX(e, idx), AMotionEvent_getY(e, idx)); break;
+      pointerDown(AMotionEvent_getPointerId(e, idx), AMotionEvent_getX(e, idx) / s_div, AMotionEvent_getY(e, idx) / s_div); break;
     case AMOTION_EVENT_ACTION_UP: case AMOTION_EVENT_ACTION_POINTER_UP: pointerUp(AMotionEvent_getPointerId(e, idx)); break;
     case AMOTION_EVENT_ACTION_CANCEL: for (size_t i = 0; i < AMotionEvent_getPointerCount(e); i++) pointerUp(AMotionEvent_getPointerId(e, i)); break;
-    case AMOTION_EVENT_ACTION_MOVE: for (size_t i = 0; i < AMotionEvent_getPointerCount(e); i++) pointerMove(AMotionEvent_getPointerId(e, i), AMotionEvent_getX(e, i), AMotionEvent_getY(e, i)); break;
+    case AMOTION_EVENT_ACTION_MOVE: for (size_t i = 0; i < AMotionEvent_getPointerCount(e); i++) pointerMove(AMotionEvent_getPointerId(e, i), AMotionEvent_getX(e, i) / s_div, AMotionEvent_getY(e, i) / s_div); break;
   }
   return 1;
 }
 static void updateSize() {
-  if (s_app && s_app->window) { int w = ANativeWindow_getWidth(s_app->window), h = ANativeWindow_getHeight(s_app->window); if (w > 0 && h > 0 && (w != width || h != height)) { width = w; height = h; layout(); } }
+  if (!s_app || !s_app->window) return;
+  int w = ANativeWindow_getWidth(s_app->window), h = ANativeWindow_getHeight(s_app->window);
+  if (s_cpuMax > 0) {
+    // после setBuffersGeometry окно сообщает размер буфера, а не экрана: экран — из contentRect или прежний
+    if (s_app->window == s_geomWin && w == s_geomW && h == s_geomH && s_physW > 0) {
+      w = s_physW; h = s_physH;
+      const ARect& r = s_app->contentRect; int cw = r.right - r.left, ch = r.bottom - r.top;
+      if (cw > 0 && ch > 0 && (cw > ch) != (w > h)) { w = cw; h = ch; }   // экран повернули
+    }
+    s_physW = w; s_physH = h;
+    s_div = std::max(1.f, (float)std::max(w, h) / (float)s_cpuMax);
+    w = std::max(1, (int)std::lround(w / s_div)); h = std::max(1, (int)std::lround(h / s_div));
+  }
+  if (w > 0 && h > 0 && (w != width || h != height)) { width = w; height = h; layout(); }
 }
+// вывод кадра встроенного Vulkan: RGBA → буфер окна (система растягивает его на весь экран)
+static void cpuPresent(const uint8_t* px, int w, int h) {
+  ANativeWindow* nw = s_app ? s_app->window : nullptr; if (!nw || w <= 0 || h <= 0) return;
+  if (nw != s_geomWin || w != s_geomW || h != s_geomH) { ANativeWindow_setBuffersGeometry(nw, w, h, WINDOW_FORMAT_RGBX_8888); s_geomWin = nw; s_geomW = w; s_geomH = h; }
+  ANativeWindow_Buffer b; if (ANativeWindow_lock(nw, &b, nullptr) != 0) return;
+  if (b.format == WINDOW_FORMAT_RGBX_8888 || b.format == WINDOW_FORMAT_RGBA_8888) {
+    int cw = std::min(w, b.width), ch = std::min(h, b.height);
+    for (int y = 0; y < ch; y++) std::memcpy((uint8_t*)b.bits + (size_t)y * b.stride * 4, px + (size_t)y * w * 4, (size_t)cw * 4);
+  }
+  ANativeWindow_unlockAndPost(nw);
+}
+void cpuRender(int maxSide) { s_cpuMax = std::max(160, maxSide); gpu::setCpuPresent(cpuPresent); updateSize(); }
 static void onCmd(android_app* a, int32_t cmd) {
   touchT();
   switch (cmd) {
-    case APP_CMD_INIT_WINDOW: updateSize(); if (s_gpuReady) gpu::surfaceRecreate(); break;
+    case APP_CMD_INIT_WINDOW: s_geomWin = nullptr; updateSize(); if (s_gpuReady) gpu::surfaceRecreate(); break;
     case APP_CMD_TERM_WINDOW: if (s_gpuReady) gpu::surfaceRelease(); break;
     case APP_CMD_WINDOW_RESIZED: case APP_CMD_CONFIG_CHANGED: case APP_CMD_CONTENT_RECT_CHANGED: updateSize(); break;
     case APP_CMD_GAINED_FOCUS: s_focused = true; break;
