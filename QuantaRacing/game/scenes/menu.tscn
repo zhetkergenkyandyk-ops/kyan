@@ -4,11 +4,15 @@
 script = "res://scripts/menu.lua"
 
 [node name="Env" type="WorldEnvironment" parent="."]
-background_mode = 1
-background_color = Color(0.012, 0.014, 0.02, 1.0)
+background_mode = 2
+sky_type = 0
+sky_top_color = Color(0.012, 0.011, 0.012, 1.0)
+sky_horizon_color = Color(0.42, 0.28, 0.16, 1.0)
+ground_horizon_color = Color(0.09, 0.065, 0.05, 1.0)
+ground_bottom_color = Color(0.01, 0.009, 0.008, 1.0)
 ambient_light_source = 2
-ambient_light_color = Color(0.25, 0.28, 0.35, 1.0)
-ambient_light_energy = 0.25
+ambient_light_color = Color(0.36, 0.3, 0.24, 1.0)
+ambient_light_energy = 0.3
 tonemap_mode = 4
 tonemap_exposure = 1.1
 ssr_enabled = true
@@ -42,8 +46,8 @@ mesh = 7
 inner_radius = 3.62
 outer_radius = 3.72
 position = Vector3(0.0, 0.07, 0.0)
-albedo_color = Color(0.1, 0.5, 1.0, 1.0)
-emission = Color(0.1, 0.55, 1.0, 1.0)
+albedo_color = Color(1.0, 0.5, 0.12, 1.0)
+emission = Color(1.0, 0.5, 0.12, 1.0)
 emission_energy = 6.0
 
 [node name="Turntable" type="Node3D" parent="."]
@@ -55,6 +59,7 @@ rotation = Vector3(-1.5708, 0.0, 0.0)
 area_width = 6.0
 area_height = 3.0
 light_energy = 14.0
+light_color = Color(1.0, 0.92, 0.8, 1.0)
 area_range = 20.0
 shadow_enabled = true
 
@@ -73,8 +78,17 @@ rotation = Vector3(0.0, -1.5708, 0.0)
 area_width = 5.0
 area_height = 1.2
 light_energy = 6.0
-light_color = Color(0.7, 0.85, 1.0, 1.0)
+light_color = Color(1.0, 0.86, 0.7, 1.0)
 area_range = 16.0
+
+[node name="SidePanel0" type="MeshInstance3D" parent="."]
+mesh = 1
+size = Vector3(0.05, 1.2, 5.0)
+position = Vector3(-7.05, 2.2, 0.0)
+albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+emission = Color(1.0, 0.86, 0.7, 1.0)
+emission_energy = 5.0
+cast_shadow = false
 
 [node name="Side1" type="RectLight3D" parent="."]
 position = Vector3(7.0, 2.2, 0.0)
@@ -82,15 +96,24 @@ rotation = Vector3(0.0, 1.5708, 0.0)
 area_width = 5.0
 area_height = 1.2
 light_energy = 6.0
-light_color = Color(1.0, 0.75, 0.5, 1.0)
+light_color = Color(1.0, 0.62, 0.32, 1.0)
 area_range = 16.0
+
+[node name="SidePanel1" type="MeshInstance3D" parent="."]
+mesh = 1
+size = Vector3(0.05, 1.2, 5.0)
+position = Vector3(7.05, 2.2, 0.0)
+albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+emission = Color(1.0, 0.62, 0.32, 1.0)
+emission_energy = 5.0
+cast_shadow = false
 
 [node name="Strip0" type="MeshInstance3D" parent="."]
 mesh = 1
 size = Vector3(0.08, 5.0, 0.08)
 position = Vector3(-9.0, 2.5, -14.0)
 albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-emission = Color(0.15, 0.5, 1.0, 1.0)
+emission = Color(1.0, 0.55, 0.18, 1.0)
 emission_energy = 8.0
 
 [node name="Strip1" type="MeshInstance3D" parent="."]
@@ -98,7 +121,7 @@ mesh = 1
 size = Vector3(0.08, 5.0, 0.08)
 position = Vector3(-6.0, 2.5, -14.0)
 albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-emission = Color(0.15, 0.5, 1.0, 1.0)
+emission = Color(1.0, 0.55, 0.18, 1.0)
 emission_energy = 8.0
 
 [node name="Strip2" type="MeshInstance3D" parent="."]
@@ -106,7 +129,7 @@ mesh = 1
 size = Vector3(0.08, 5.0, 0.08)
 position = Vector3(-3.0, 2.5, -14.0)
 albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-emission = Color(0.15, 0.5, 1.0, 1.0)
+emission = Color(1.0, 0.55, 0.18, 1.0)
 emission_energy = 8.0
 
 [node name="Strip3" type="MeshInstance3D" parent="."]
@@ -114,7 +137,7 @@ mesh = 1
 size = Vector3(0.08, 5.0, 0.08)
 position = Vector3(0.0, 2.5, -14.0)
 albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-emission = Color(0.15, 0.5, 1.0, 1.0)
+emission = Color(1.0, 0.55, 0.18, 1.0)
 emission_energy = 8.0
 
 [node name="Strip4" type="MeshInstance3D" parent="."]
@@ -122,7 +145,7 @@ mesh = 1
 size = Vector3(0.08, 5.0, 0.08)
 position = Vector3(3.0, 2.5, -14.0)
 albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-emission = Color(0.15, 0.5, 1.0, 1.0)
+emission = Color(1.0, 0.55, 0.18, 1.0)
 emission_energy = 8.0
 
 [node name="Strip5" type="MeshInstance3D" parent="."]
@@ -130,7 +153,7 @@ mesh = 1
 size = Vector3(0.08, 5.0, 0.08)
 position = Vector3(6.0, 2.5, -14.0)
 albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-emission = Color(0.15, 0.5, 1.0, 1.0)
+emission = Color(1.0, 0.55, 0.18, 1.0)
 emission_energy = 8.0
 
 [node name="Strip6" type="MeshInstance3D" parent="."]
@@ -138,7 +161,7 @@ mesh = 1
 size = Vector3(0.08, 5.0, 0.08)
 position = Vector3(9.0, 2.5, -14.0)
 albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-emission = Color(0.15, 0.5, 1.0, 1.0)
+emission = Color(1.0, 0.55, 0.18, 1.0)
 emission_energy = 8.0
 
 [node name="Wall" type="MeshInstance3D" parent="."]

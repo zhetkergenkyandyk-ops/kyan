@@ -1,0 +1,72 @@
+{
+ "src": "../../dl2/dec/mclaren-mp4-5.glb",
+ "length": 4.5,
+ "fix": [
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1
+ ],
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplit": "^Object_(10|27)$",
+ "paint": "^body_mat$",
+ "mats": [
+  {
+   "match": "^body_mat$",
+   "notex": true,
+   "nomr": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^glass_details_mat$",
+   "texfile": "tex/mcl_glass.png",
+   "noemis": true,
+   "nomr": true,
+   "metal": 0.0,
+   "rough": 0.05
+  },
+  {
+   "match": "^wheels_mat$",
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "match": "^interior_mat$",
+   "color": [
+    0.6,
+    0.6,
+    0.6,
+    1
+   ]
+  }
+ ],
+ "wheelMinX": 0.62
+}

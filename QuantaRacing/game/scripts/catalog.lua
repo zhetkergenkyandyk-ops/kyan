@@ -1,14 +1,12 @@
 -- Каталог машин и трасс (создан build_game.py)
 local C = {}
 C.cars = {
-  {id = "kiwi", name = "Kiwi R1", cls = "D", price = 0, hp = 135, mass = 930, drive = "FWD", grip = 1.55, down = 0.6, vmax = 192, paint = false, desc = "Лёгкий хэтчбек для старта. Прощает ошибки.", color = {1, 1, 1}},
-  {id = "chispa", name = "Chispa GT2", cls = "D", price = 18000, hp = 185, mass = 980, drive = "FWD", grip = 1.65, down = 0.7, vmax = 210, paint = false, desc = "Резвое переднеприводное купе.", color = {1, 1, 1}},
-  {id = "brasa", name = "Brasa 24", cls = "C", price = 42000, hp = 255, mass = 1050, drive = "RWD", grip = 1.7, down = 0.8, vmax = 232, paint = false, desc = "Заднеприводное купе: любит заносы.", color = {1, 1, 1}},
-  {id = "trovao", name = "Trovão AWD", cls = "C", price = 68000, hp = 320, mass = 1300, drive = "AWD", grip = 1.8, down = 0.9, vmax = 245, paint = false, desc = "Полноприводный седан: цепкий на любой трассе.", color = {1, 1, 1}},
-  {id = "basalto", name = "Basalto S5", cls = "B", price = 98000, hp = 390, mass = 1130, drive = "AWD", grip = 1.9, down = 1.1, vmax = 262, paint = false, desc = "Раллийный монстр с турбо.", color = {1, 1, 1}},
-  {id = "redemoinho", name = "Redemoinho X", cls = "B", price = 145000, hp = 470, mass = 1080, drive = "AWD", grip = 2.0, down = 1.3, vmax = 275, paint = false, desc = "Группа «Б» без ограничений.", color = {1, 1, 1}},
-  {id = "vortex", name = "Vortex Concept", cls = "A", price = 240000, hp = 580, mass = 1350, drive = "RWD", grip = 2.15, down = 1.8, vmax = 305, paint = true, desc = "Концепт-кар: футуристичный и злой.", color = {0.67, 0.0, 0.0}},
-  {id = "strada", name = "Strada GT", cls = "S", price = 380000, hp = 640, mass = 1430, drive = "RWD", grip = 2.3, down = 2.2, vmax = 325, paint = true, desc = "Суперкар V8 с открытым верхом. Вершина гаража.", color = {0.75, 0.02, 0.02}},
+  {id = "komar", name = "Комар 965", cls = "D", price = 0, hp = 95, mass = 780, drive = "RWD", grip = 1.5, down = 0.4, vmax = 168, paint = false, desc = "Ржавая легенда двора: мотор сзади, характер — спереди. Начни с него.", color = {1, 1, 1}},
+  {id = "aero", name = "Aero 037", cls = "C", price = 35000, hp = 300, mass = 1120, drive = "RWD", grip = 1.8, down = 0.9, vmax = 248, paint = true, desc = "Низкий клиновидный концепт из 80-х. Острый руль и злой заднеприводный характер.", color = {0.05, 0.16, 0.55}},
+  {id = "vortex", name = "Vortex Concept", cls = "B", price = 95000, hp = 430, mass = 1320, drive = "AWD", grip = 1.95, down = 1.3, vmax = 272, paint = true, desc = "Футуристичный полноприводный концепт: цепкий и быстрый.", color = {0.67, 0.0, 0.0}},
+  {id = "kaze", name = "Kaze GT300", cls = "A", price = 175000, hp = 530, mass = 1240, drive = "RWD", grip = 2.2, down = 2.1, vmax = 292, paint = true, desc = "Кузовной гоночный GT с огромным антикрылом и турбо-шестёркой.", color = {0.92, 0.92, 0.92}},
+  {id = "strada", name = "Strada GT", cls = "A", price = 260000, hp = 620, mass = 1420, drive = "RWD", grip = 2.25, down = 1.9, vmax = 318, paint = true, desc = "Суперкар V8 с открытым верхом.", color = {0.75, 0.02, 0.02}},
+  {id = "formula", name = "Formula 89", cls = "S", price = 420000, hp = 700, mass = 640, drive = "RWD", grip = 2.7, down = 3.2, vmax = 330, paint = true, desc = "Болид с открытыми колёсами: прижимная сила и бешеная тяга. Вершина гаража.", color = {0.85, 0.05, 0.03}},
 }
 C.tracks = {
   {id = "gp", name = "Гран-при «Квант»", length = 4761, desc = "Кольцевая трасса с трибунами и поребриками.", tod = "День", diff = 2, night = false, map_lo = {-670.342, -452.9579}, map_scale = 0.3521, map_off = {20.0, 96.7395}, map_size = 512},

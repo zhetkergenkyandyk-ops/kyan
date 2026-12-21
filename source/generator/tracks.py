@@ -7,7 +7,7 @@ from track import polar_loop, sample_h
 from qscene import N, C, save, model
 import layouts, props
 
-GAME = os.environ.get('GAME', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'QuantaRacing', 'game'))
+GAME = os.environ.get('GAME', '/tmp/claude-0/s/276993531840/scratchpad/game')
 
 def env_day(**kw):
     p = dict(background_mode=2, sky_type=1, turbidity=2.0, tonemap_mode=4, tonemap_exposure=1.0, auto_exposure=False,

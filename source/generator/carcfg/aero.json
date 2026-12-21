@@ -1,0 +1,19 @@
+{"src":"../../dl2/3D-Models/Cars/free_concept_car_037_-_public_domain_cc0.glb","length":4.7,
+ "wheels":{"fl":"^$x","fr":"^$x","rl":"^$x","rr":"^$x"}, "wheelSplitMat":"^(rims\\.001|rubber___tires\\.001|tireProtector|metal_1\\.001)$",
+ "paint":"^body_color_supra\\.001$",
+ "mats":[
+  {"match":"^body_color_supra\\.001$","color":[1,1,1,1],"metal":0.5,"rough":0.14},
+  {"match":"^Material\\.002$","color":[0.02,0.02,0.025,1],"metal":0.3,"rough":0.2},
+  {"match":"^chrome$","color":[0.9,0.9,0.92,1],"metal":1,"rough":0.08},
+  {"match":"^plasticBlur$","color":[0.03,0.03,0.03,1],"metal":0,"rough":0.45},
+  {"match":"^headlightCovers$","color":[0.6,0.65,0.7,0.22],"metal":0,"rough":0.02,"blend":true},
+  {"match":"^plasticMatte$","color":[0.025,0.025,0.025,1],"metal":0,"rough":0.65},
+  {"match":"^blockers$","color":[0.01,0.01,0.01,1],"metal":0,"rough":0.5},
+  {"match":"^Material\\.003$","color":[0.5,0.0,0.0,1],"metal":0,"rough":0.15,"emissive":[0.6,0.02,0.02]},
+  {"match":"^Material\\.001$","color":[0.8,0.02,0.02,1],"metal":0,"rough":0.2,"emissive":[0.5,0.02,0.02]},
+  {"match":"^rims\\.001$","color":[0.55,0.56,0.58,1],"metal":1,"rough":0.22},
+  {"match":"^rubber___tires\\.001$","color":[0.025,0.025,0.025,1],"metal":0,"rough":0.88},
+  {"match":"^tireProtector$","color":[0.03,0.03,0.03,1],"metal":0,"rough":0.8},
+  {"match":"^brakeCalipers$","color":[0.75,0.05,0.02,1],"metal":0.2,"rough":0.35},
+  {"match":"^metal_1\\.001$","color":[0.6,0.6,0.62,1],"metal":1,"rough":0.3}
+ ]}

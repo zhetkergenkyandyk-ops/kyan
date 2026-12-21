@@ -196,7 +196,47 @@ def song(name, bpm, prog, bars, style):
     f = int(SR * 0.03); mix[:f] *= np.linspace(0, 1, f)[:, None]; mix[-f:] *= np.linspace(1, 0, f)[:, None]
     save(name, mix)
 
+def loopify(x, xf=0.5):
+    """бесшовная петля: перекрёстное затухание конца в начало"""
+    f = int(SR * xf); y = x[:-f].copy(); r = np.linspace(0, 1, f)
+    if y.ndim == 2: r = r[:, None]
+    y[:f] = y[:f] * r + x[-f:] * (1 - r); return y
+
+def rain():
+    n = SR * 8
+    w = rng.standard_normal((n, 2))
+    base = bp(w, 400, 9000) * 0.6 + lpf(w, 600) * 0.5          # шум ливня
+    # капли: короткие щелчки разной высоты
+    drops = np.zeros((n, 2))
+    for _ in range(9000):
+        i = rng.integers(0, n - 800); f = rng.uniform(1800, 6000); L = rng.integers(120, 600); t = np.arange(L) / SR
+        d = np.sin(2 * np.pi * f * t * (1 + 2.5 * t)) * np.exp(-t * rng.uniform(80, 220)) * rng.uniform(0.05, 0.35)
+        ch = rng.integers(0, 2); drops[i:i + L, ch] += d; drops[i:i + L, 1 - ch] += d * 0.4
+    save('rain.wav', loopify(base + hp(drops, 1200)))
+
+def thunder(name, seed, dur=7.0):
+    r = np.random.default_rng(seed); n = int(SR * dur); t = np.arange(n) / SR
+    w = r.standard_normal(n)
+    crack = hp(w, 900) * np.exp(-t * 9) * (t < 0.6) * 0.9                    # треск разряда
+    env = np.zeros(n)
+    for k in range(7):                                                      # раскаты
+        t0 = r.uniform(0.1, dur * 0.55); a = r.uniform(0.4, 1.0); L = r.uniform(0.8, 2.5)
+        env += a * np.exp(-((t - t0) / L) ** 2 * 3) * (t > t0 - L)
+    rumble = lpf(w, 140, 3) * 4 * env + lpf(w, 420) * env * 0.8
+    x = rumble + crack
+    x *= np.minimum(1, (dur - t) / 1.5)
+    x = np.stack([x, np.roll(x, 300)], 1)
+    save(name, x)
+
+def wind():
+    n = SR * 10; w = rng.standard_normal((n, 2)); t = np.arange(n) / SR
+    g = 0.6 + 0.4 * np.sin(2 * np.pi * t / 10 * 3) * np.sin(2 * np.pi * t / 10 * 2 + 1)
+    x = bp(w, 150, 900) * g[:, None] + bp(w, 900, 2500) * (g[:, None] ** 3) * 0.3
+    save('wind.wav', loopify(x))
+
 if __name__ == '__main__':
+    if 'weather' in sys.argv:
+        rain(); thunder('thunder1.wav', 5); thunder('thunder2.wav', 9, 8.0); wind(); sys.exit()
     engine('engine_i4.wav', 4, 1500, 'i4')
     engine('engine_i4t.wav', 4, 1400, 'i4t')
     engine('engine_v6.wav', 6, 1300, 'v6')
@@ -206,3 +246,4 @@ if __name__ == '__main__':
     # A минор: Am F C G — меню; гонка — E минор, быстрее
     song('menu_music.wav', 96, [57, 53, 48, 55], 16, 'menu')
     song('race_music.wav', 128, [52, 48, 55, 50], 16, 'race')
+    rain(); thunder('thunder1.wav', 5); thunder('thunder2.wav', 9, 8.0); wind()

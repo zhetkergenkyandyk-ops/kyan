@@ -5,26 +5,22 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from qscene import N, C, save, model
 
 GEN = os.path.dirname(os.path.abspath(__file__))
-GAME = os.environ.get('GAME', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'QuantaRacing', 'game'))
+GAME = os.environ.get('GAME', '/tmp/claude-0/s/276993531840/scratchpad/game')
 
 # Машины: id, имя, класс, цена, мощность (л.с.), масса, привод, сцепление шин, прижим, макс. скорость (км/ч), окраска, описание
 CARS = [
-    dict(id='kiwi', src='rally_hatchback_xodo', name='Kiwi R1', cls='D', price=0, hp=135, mass=930, drive='FWD', grip=1.55, down=0.6, vmax=192, paint=False,
-         desc='Лёгкий хэтчбек для старта. Прощает ошибки.', sound='i4'),
-    dict(id='chispa', src='rally_coupe_chispa', name='Chispa GT2', cls='D', price=18000, hp=185, mass=980, drive='FWD', grip=1.65, down=0.7, vmax=210, paint=False,
-         desc='Резвое переднеприводное купе.', sound='i4'),
-    dict(id='brasa', src='rally_coupe_brasa', name='Brasa 24', cls='C', price=42000, hp=255, mass=1050, drive='RWD', grip=1.7, down=0.8, vmax=232, paint=False,
-         desc='Заднеприводное купе: любит заносы.', sound='v6'),
-    dict(id='trovao', src='rally_sedan_trovao', name='Trovão AWD', cls='C', price=68000, hp=320, mass=1300, drive='AWD', grip=1.8, down=0.9, vmax=245, paint=False,
-         desc='Полноприводный седан: цепкий на любой трассе.', sound='i4t'),
-    dict(id='basalto', src='rally_coupe_basalto', name='Basalto S5', cls='B', price=98000, hp=390, mass=1130, drive='AWD', grip=1.9, down=1.1, vmax=262, paint=False,
-         desc='Раллийный монстр с турбо.', sound='i4t'),
-    dict(id='redemoinho', src='rally_coupe_redemoinho', name='Redemoinho X', cls='B', price=145000, hp=470, mass=1080, drive='AWD', grip=2.0, down=1.3, vmax=275, paint=False,
-         desc='Группа «Б» без ограничений.', sound='v6'),
-    dict(id='vortex', src='concept', name='Vortex Concept', cls='A', price=240000, hp=580, mass=1350, drive='RWD', grip=2.15, down=1.8, vmax=305, paint=True,
-         desc='Концепт-кар: футуристичный и злой.', sound='v8', color=(0.67, 0.0, 0.0)),
-    dict(id='strada', src='gt', name='Strada GT', cls='S', price=380000, hp=640, mass=1430, drive='RWD', grip=2.3, down=2.2, vmax=325, paint=True,
-         desc='Суперкар V8 с открытым верхом. Вершина гаража.', sound='v8', color=(0.75, 0.02, 0.02)),
+    dict(id='komar', src='komar', name='Комар 965', cls='D', price=0, hp=95, mass=780, drive='RWD', grip=1.5, down=0.4, vmax=168, paint=False,
+         desc='Ржавая легенда двора: мотор сзади, характер — спереди. Начни с него.', sound='i4'),
+    dict(id='aero', src='aero', name='Aero 037', cls='C', price=35000, hp=300, mass=1120, drive='RWD', grip=1.8, down=0.9, vmax=248, paint=True,
+         desc='Низкий клиновидный концепт из 80-х. Острый руль и злой заднеприводный характер.', sound='v6', color=(0.05, 0.16, 0.55)),
+    dict(id='vortex', src='concept', name='Vortex Concept', cls='B', price=95000, hp=430, mass=1320, drive='AWD', grip=1.95, down=1.3, vmax=272, paint=True,
+         desc='Футуристичный полноприводный концепт: цепкий и быстрый.', sound='v8', color=(0.67, 0.0, 0.0)),
+    dict(id='kaze', src='kaze', name='Kaze GT300', cls='A', price=175000, hp=530, mass=1240, drive='RWD', grip=2.2, down=2.1, vmax=292, paint=True,
+         desc='Кузовной гоночный GT с огромным антикрылом и турбо-шестёркой.', sound='i4t', color=(0.92, 0.92, 0.92)),
+    dict(id='strada', src='gt', name='Strada GT', cls='A', price=260000, hp=620, mass=1420, drive='RWD', grip=2.25, down=1.9, vmax=318, paint=True,
+         desc='Суперкар V8 с открытым верхом.', sound='v8', color=(0.75, 0.02, 0.02)),
+    dict(id='formula', src='formula', name='Formula 89', cls='S', price=420000, hp=700, mass=640, drive='RWD', grip=2.7, down=3.2, vmax=330, paint=True,
+         desc='Болид с открытыми колёсами: прижимная сила и бешеная тяга. Вершина гаража.', sound='v8', color=(0.85, 0.05, 0.03)),
 ]
 
 def car_scene(c):
@@ -42,7 +38,7 @@ def car_scene(c):
     car('Shape', 'CollisionShape3D', shape=0, size=(track + 0.15, top - bottom, L * 0.94), position=(0.0, (top + bottom) / 2, 0.0))
     car.add(model('Body', res + 'body.glb'))
     if os.path.exists(os.path.join(dst, 'paint.glb')):
-        pp = dict(albedo_color=C(*c['color']), metallic=0.75, roughness=0.2) if c['paint'] else {}
+        pp = dict(albedo_color=C(*c['color']), metallic=0.55, roughness=0.12) if c['paint'] else {}
         car.add(model('Paint', res + 'paint.glb', **pp))
     for k, w in W.items():
         trac = c['drive'] == 'AWD' or (c['drive'] == 'FWD' and k[0] == 'f') or (c['drive'] == 'RWD' and k[0] == 'r')
@@ -106,22 +102,25 @@ def tracks_info():
 def showroom():
     """Шоурум для меню: тёмная студия, глянцевый пол, мягкий свет, поворотный стол"""
     root = N('Menu', 'Node3D', script='res://scripts/menu.lua')
-    root('Env', 'WorldEnvironment', background_mode=1, background_color=C(0.012, 0.014, 0.02), ambient_light_source=2, ambient_light_color=C(0.25, 0.28, 0.35),
-         ambient_light_energy=0.25, tonemap_mode=4, tonemap_exposure=1.1, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=1.0, vignette=0.6,
+    root('Env', 'WorldEnvironment', background_mode=2, sky_type=0, sky_top_color=C(0.012, 0.011, 0.012), sky_horizon_color=C(0.42, 0.28, 0.16),
+         ground_horizon_color=C(0.09, 0.065, 0.05), ground_bottom_color=C(0.01, 0.009, 0.008), ambient_light_source=2, ambient_light_color=C(0.36, 0.3, 0.24),
+         ambient_light_energy=0.3, tonemap_mode=4, tonemap_exposure=1.1, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=1.0, vignette=0.6,
          ssil_enabled=True, gi_method=0, fog_enabled=False)
     root('Floor', 'MeshInstance3D', mesh=5, plane_size=(80.0, 80.0), albedo_color=C(0.05, 0.05, 0.055), roughness=0.24, metallic=0.0)
     root('Disc', 'MeshInstance3D', mesh=4, top_radius=3.6, bottom_radius=3.7, height=0.08, position=(0.0, 0.04, 0.0), albedo_color=C(0.12, 0.12, 0.13), metallic=0.6, roughness=0.25)
-    root('Ring', 'MeshInstance3D', mesh=7, inner_radius=3.62, outer_radius=3.72, position=(0.0, 0.07, 0.0), albedo_color=C(0.1, 0.5, 1.0), emission=C(0.1, 0.55, 1.0), emission_energy=6.0)
+    root('Ring', 'MeshInstance3D', mesh=7, inner_radius=3.62, outer_radius=3.72, position=(0.0, 0.07, 0.0), albedo_color=C(1.0, 0.5, 0.12), emission=C(1.0, 0.5, 0.12), emission_energy=6.0)
     root('Turntable', 'Node3D', position=(0.0, 0.08, 0.0))
     # студийный свет: панели сверху и по бокам
-    root('Key', 'RectLight3D', position=(0.0, 6.0, 0.0), rotation=(-1.5708, 0.0, 0.0), area_width=6.0, area_height=3.0, light_energy=14.0, area_range=20.0, shadow_enabled=True)
+    root('Key', 'RectLight3D', position=(0.0, 6.0, 0.0), rotation=(-1.5708, 0.0, 0.0), area_width=6.0, area_height=3.0, light_energy=14.0, light_color=C(1.0, 0.92, 0.8), area_range=20.0, shadow_enabled=True)
     root('KeyPanel', 'MeshInstance3D', mesh=1, size=(6.0, 0.05, 3.0), position=(0.0, 6.05, 0.0), albedo_color=C(1, 1, 1), emission=C(1, 1, 1), emission_energy=4.0, cast_shadow=False)
     for s in (-1, 1):
         root('Side%d' % (s > 0), 'RectLight3D', position=(s * 7.0, 2.2, 0.0), rotation=(0.0, s * 1.5708, 0.0), area_width=5.0, area_height=1.2, light_energy=6.0,
-             light_color=C(0.7, 0.85, 1.0) if s < 0 else C(1.0, 0.75, 0.5), area_range=16.0)
+             light_color=C(1.0, 0.86, 0.7) if s < 0 else C(1.0, 0.62, 0.32), area_range=16.0)
+        root('SidePanel%d' % (s > 0), 'MeshInstance3D', mesh=1, size=(0.05, 1.2, 5.0), position=(s * 7.05, 2.2, 0.0), albedo_color=C(1, 1, 1),
+             emission=C(1.0, 0.86, 0.7) if s < 0 else C(1.0, 0.62, 0.32), emission_energy=5.0, cast_shadow=False)
     for k in range(7):   # светящиеся полосы на дальней стене
         x = (k - 3) * 3.0
-        root('Strip%d' % k, 'MeshInstance3D', mesh=1, size=(0.08, 5.0, 0.08), position=(x, 2.5, -14.0), albedo_color=C(1, 1, 1), emission=C(0.15, 0.5, 1.0), emission_energy=8.0)
+        root('Strip%d' % k, 'MeshInstance3D', mesh=1, size=(0.08, 5.0, 0.08), position=(x, 2.5, -14.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.55, 0.18), emission_energy=8.0)
     root('Wall', 'MeshInstance3D', mesh=1, size=(40.0, 12.0, 0.4), position=(0.0, 6.0, -14.4), albedo_color=C(0.03, 0.03, 0.035), roughness=0.5)
     root('Cam', 'Camera3D', current=True, position=(5.2, 1.6, 6.2), fov=40.0, far=200.0)
     root('Music', 'AudioStreamPlayer', stream='res://audio/menu_music.wav', loop=True, autoplay=True, volume_db=-8.0)

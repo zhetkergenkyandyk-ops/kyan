@@ -2,6 +2,7 @@
 local S = require("res://scripts/state.lua")
 local NET = require("res://scripts/net.lua")
 local U = require("res://scripts/ui.lua")
+local WX = require("res://scripts/weather.lua")
 local CAT = S.cat
 
 local ui, screen
@@ -122,9 +123,10 @@ function race_screen()
       U.button(info, "–", 270, y, 56, 52, function() click(); set(math.max(lo, get() - 1)); val.text = fmt(get()); S.save() end)
       U.button(info, "+", 464, y, 56, 52, function() click(); set(math.min(hi, get() + 1)); val.text = fmt(get()); S.save() end)
     end
-    stepper(290, "Круги", function() return st.laps end, function(v) st.laps = v end, 1, 10, tostring)
-    stepper(352, "Соперники", function() return st.bots end, function(v) st.bots = v end, 0, 7, tostring)
-    stepper(414, "Сложность", function() return st.difficulty end, function(v) st.difficulty = v end, 1, 3, function(v) return DIFF[v] end)
+    stepper(270, "Круги", function() return st.laps end, function(v) st.laps = v end, 1, 10, tostring)
+    stepper(326, "Соперники", function() return st.bots end, function(v) st.bots = v end, 0, 7, tostring)
+    stepper(382, "Сложность", function() return st.difficulty end, function(v) st.difficulty = v end, 1, 3, function(v) return DIFF[v] end)
+    stepper(438, "Погода", function() return WX.index(st.weather or "clear") end, function(v) st.weather = WX.ids[v] end, 1, #WX.ids, function(v) return WX.names[WX.ids[v]] end)
   end
   for i, t in ipairs(CAT.tracks) do
     local col = (i - 1) % 4; local row = math.floor((i - 1) / 4)
@@ -146,7 +148,7 @@ function race_screen()
   U.button(ui, "СТАРТ  ›", -40, -50, 560, 90, function()
     click()
     local t = CAT.tracks[sel_track]
-    S.race = {mode = "single", track = t.id, laps = st.laps, bots = st.bots, difficulty = st.difficulty}
+    S.race = {mode = "single", track = t.id, laps = st.laps, bots = st.bots, difficulty = st.difficulty, weather = st.weather or "clear"}
     S.save()
     get_tree():change_scene_to_file("res://scenes/race.tscn")
   end, {anchor = 8, font_size = 38, color_normal = Color(0.85, 0.28, 0.06, 0.95), color_hover = Color(1.0, 0.42, 0.12, 1), border_color = Color(1, 0.6, 0.3, 0.6)})
@@ -160,6 +162,7 @@ function garage_screen(shop)
     browse = 1
     for i, c in ipairs(CAT.cars) do if not S.data.owned[c.id] then browse = i; break end end
   else browse = CAT.car_by_id[S.data.car].index end
+  if FORCE_BROWSE then browse = FORCE_BROWSE end
   local function draw()
     header(shop and "АВТОСАЛОН" or "ГАРАЖ")
     local c = CAT.cars[browse]
@@ -259,6 +262,10 @@ local function lobby_view()
     local cur = 0; for i, t in ipairs(CAT.tracks) do if t.id == NET.lobby.track then cur = i - 1 end end
     local ob = U.add(r, "OptionButton", {items = table.concat(names, "\n"), selected = cur, position = Vector2(360, 150), size = Vector2(430, 56), font_size = 22})
     ob:connect("item_selected", function(i) NET.set_lobby(CAT.tracks[i + 1].id, NET.lobby.laps) end)
+    local wn = {}; for _, w in ipairs(WX.ids) do wn[#wn + 1] = WX.names[w] end
+    U.label(r, "Погода", 360, 428, 24, {w = 150, outline = false})
+    local wo = U.add(r, "OptionButton", {items = table.concat(wn, "\n"), selected = WX.index(NET.lobby.weather or "clear") - 1, position = Vector2(520, 416), size = Vector2(270, 56), font_size = 22})
+    wo:connect("item_selected", function(i) NET.lobby.weather = WX.ids[i + 1]; S.data.settings.weather = NET.lobby.weather; S.save(); NET.push_lobby() end)
     U.label(r, "Круги", 360, 236, 24, {w = 150, outline = false})
     net_ui.lapv = U.label(r, "", 580, 236, 26, {w = 96, horizontal_alignment = 1, outline = false})
     U.button(r, "–", 520, 226, 56, 52, function() click(); NET.set_lobby(NET.lobby.track, math.max(1, NET.lobby.laps - 1)) end)
@@ -289,7 +296,7 @@ local function refresh_lobby()
   end
   if NET.lobby then
     local t = CAT.track_by_id[NET.lobby.track]
-    if t then net_ui.track.text = t.name; net_ui.map.texture = "res://tracks/" .. t.id .. "/map.png"; net_ui.laps.text = string.format("%.1f км  ·  кругов: %d", t.length / 1000, NET.lobby.laps)
+    if t then net_ui.track.text = t.name; net_ui.map.texture = "res://tracks/" .. t.id .. "/map.png"; net_ui.laps.text = string.format("%.1f км  ·  кругов: %d  ·  %s", t.length / 1000, NET.lobby.laps, WX.names[NET.lobby.weather or "clear"] or "")
       if net_ui.lapv then net_ui.lapv.text = tostring(NET.lobby.laps) end end
   else net_ui.track.text = "Подключение…" end
   local log = ""; for i = 1, math.min(4, #NET.log) do log = log .. NET.log[i] .. "\n" end
@@ -408,7 +415,7 @@ function _ready()
   NET.listener = {start = function(m) get_tree():change_scene_to_file("res://scenes/race.tscn") end}
   if NET.active and NET.lobby then lobby_view() else main_screen() end
   local t = Save.read("menu_test")   -- для проверки экранов при сборке
-  if t then t = t:gsub("%s", ""); if t == "race" then race_screen() elseif t == "garage" then garage_screen(true) elseif t == "net" then net_screen() elseif t == "settings" then settings_screen() elseif t == "lobby" then NET.host_game(); lobby_view()
+  if t then t = t:gsub("%s", ""); local cn = t:match("^car(%d+)$"); if cn then FORCE_BROWSE = tonumber(cn); garage_screen(true) elseif t == "race" then race_screen() elseif t == "garage" then garage_screen(true) elseif t == "net" then net_screen() elseif t == "settings" then settings_screen() elseif t == "lobby" then NET.host_game(); lobby_view()
     elseif t == "netauto" then NET.host_game(); if Net.port() ~= NET.PORT then NET.join("127.0.0.1", NET.PORT) else auto_start = true end; lobby_view() end end
 end
 

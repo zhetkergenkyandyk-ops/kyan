@@ -1,7 +1,7 @@
 # Фототекстуры Poly Haven (CC0) → форматы игры: слои ландшафта, дорожное полотно с разметкой, бетон, контейнеры
 import os, sys, numpy as np
 from PIL import Image
-SRC = os.environ.get('PH_DIR', 'dl/ph2k/')   # папка с текстурами Poly Haven (2k jpg)
+SRC = '/tmp/claude-0/s/276993531840/scratchpad/dl/ph2k/'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out/tex/')
 
 def load(n, m, size=None, mode='RGB'):

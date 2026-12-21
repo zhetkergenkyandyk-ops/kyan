@@ -3,7 +3,7 @@
 [node name="Car" type="VehicleBody3D"]
 script = "res://scripts/car.lua"
 groups = ["car"]
-mass = 1350.0
+mass = 1320.0
 center_of_mass = Vector3(0.0, -0.22, 0.05)
 angular_damp = 0.6
 linear_damp = 0.0
@@ -25,18 +25,18 @@ mesh_file = "res://cars/vortex/body.glb"
 mesh = 9
 mesh_file = "res://cars/vortex/paint.glb"
 albedo_color = Color(0.67, 0.0, 0.0, 1.0)
-metallic = 0.75
-roughness = 0.2
+metallic = 0.55
+roughness = 0.12
 
 [node name="W_fl" type="VehicleWheel3D" parent="."]
 position = Vector3(-0.99648, 0.39216, -1.27373)
 wheel_radius = 0.394693
 use_as_steering = true
-use_as_traction = false
+use_as_traction = true
 suspension_rest_length = 0.16
 suspension_hz = 2.4
 suspension_damping = 0.45
-friction_slip = 2.15
+friction_slip = 1.95
 lateral_grip = 1.0
 rolling_resistance = 0.015
 
@@ -48,11 +48,11 @@ mesh_file = "res://cars/vortex/wheel_fl.glb"
 position = Vector3(0.99718, 0.39216, -1.27198)
 wheel_radius = 0.394693
 use_as_steering = true
-use_as_traction = false
+use_as_traction = true
 suspension_rest_length = 0.16
 suspension_hz = 2.4
 suspension_damping = 0.45
-friction_slip = 2.15
+friction_slip = 1.95
 lateral_grip = 1.0
 rolling_resistance = 0.015
 
@@ -68,7 +68,7 @@ use_as_traction = true
 suspension_rest_length = 0.16
 suspension_hz = 2.4
 suspension_damping = 0.45
-friction_slip = 2.15
+friction_slip = 1.95
 lateral_grip = 1.0
 rolling_resistance = 0.015
 
@@ -84,7 +84,7 @@ use_as_traction = true
 suspension_rest_length = 0.16
 suspension_hz = 2.4
 suspension_damping = 0.45
-friction_slip = 2.15
+friction_slip = 1.95
 lateral_grip = 1.0
 rolling_resistance = 0.015
 

@@ -26,7 +26,7 @@ function NET.host_game()
   local p = open_port(S.data.settings.port or NET.PORT); if not p then return false, "Не удалось открыть порт" end
   NET.active = true; NET.host = true; NET.me = math.random(1, 2000000000); NET.peers = {}
   local d = my_desc(); d.ip = "127.0.0.1"; d.port = p; d.last = now(); d.me = true; NET.peers[NET.me] = d
-  NET.lobby = {track = S.data.settings.track or "gp", laps = S.data.settings.laps or 3, host_id = NET.me, started = false}
+  NET.lobby = {track = S.data.settings.track or "gp", laps = S.data.settings.laps or 3, weather = S.data.settings.weather or "clear", host_id = NET.me, started = false}
   addlog("Игра создана на порту " .. p)
   return true
 end
@@ -94,7 +94,8 @@ function NET.start_race()
   if not NET.host then return end
   NET.lobby.started = true
   local order = {}; for _, p in ipairs(NET.peer_list()) do order[#order + 1] = p.id end
-  local msg = {t = "start", track = NET.lobby.track, laps = NET.lobby.laps, order = order, peers = lobby_msg().peers}
+  local WX = require("res://scripts/weather.lua")
+  local msg = {t = "start", track = NET.lobby.track, laps = NET.lobby.laps, weather = WX.resolve(NET.lobby.weather or "clear", NET.lobby.track), order = order, peers = lobby_msg().peers}
   NET.broadcast_peers(msg); NET.handle(msg, "127.0.0.1", 0)
 end
 
@@ -164,7 +165,7 @@ function NET.handle(m, ip, port)
       for _, p in ipairs(m.peers) do if not NET.peers[p.id] and p.id ~= NET.me then p.last = now(); NET.peers[p.id] = p end end
     end
     NET.racing = true
-    S.race = {mode = "net", track = m.track, laps = m.laps, bots = 0, difficulty = 2, order = m.order}
+    S.race = {mode = "net", track = m.track, laps = m.laps, weather = m.weather or "clear", bots = 0, difficulty = 2, order = m.order}
     if NET.listener and NET.listener.start then NET.listener.start(m) end
   elseif t == "fin" then
     if NET.listener and NET.listener.fin then NET.listener.fin(m) end

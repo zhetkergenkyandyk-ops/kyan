@@ -5,6 +5,8 @@ local U = require("res://scripts/ui.lua")
 local CAT = S.cat
 
 local R = S.race
+local WX = require("res://scripts/weather.lua")
+local WEATHER = "clear"
 local T                -- данные трассы (data.lua)
 local TI               -- описание трассы из каталога
 local NP, STEP
@@ -53,10 +55,13 @@ local function spawn_car(id, slot, stats, color)
   car.position = Vector3(g[1], g[2] + 0.3, g[3])
   car.rotation = Vector3(0, g[4], 0)
   add_child(car)
-  car.setup(id, stats)
+  local s2 = {}; for k, v in pairs(stats) do s2[k] = v end
+  s2.grip = (s2.grip or 1) * (WX.grip[WEATHER] or 1)
+  car.setup(id, s2)
   local info = CAT.car_by_id[id]
   if info.paint and color then local p = car:get_node_or_null("Paint"); if p then p.albedo_color = Color(color[1], color[2], color[3], 1) end end
-  if TI.night then car.set_lights(true) end
+  if TI.night or WEATHER == "rain" or WEATHER == "storm" or WEATHER == "fog" then car.set_lights(true) end
+  WX.add_spray(car, 4.4)
   return car
 end
 
@@ -122,7 +127,7 @@ local function build_hud()
   hud.hint = U.label(root, "W/S — газ/тормоз · A/D — руль · Пробел — ручник · Shift — нитро · C — камера · Q — назад · R — на трассу · Esc — пауза",
                      0, -18, 18, {anchor = 7, w = 1600, h = 30, horizontal_alignment = 1, font_color = Color(1, 1, 1, 0.55)})
   hud.title = U.label(root, TI.name, 0, 60, 54, {anchor = 1, w = 1200, h = 70, horizontal_alignment = 1, outline = true})
-  hud.sub = U.label(root, TI.desc .. "  ·  " .. string.format("%.1f км", TI.length / 1000) .. "  ·  кругов: " .. R.laps, 0, 130, 24,
+  hud.sub = U.label(root, TI.desc .. "  ·  " .. string.format("%.1f км", TI.length / 1000) .. "  ·  кругов: " .. R.laps .. "  ·  " .. WX.names[WEATHER], 0, 130, 24,
                     {anchor = 1, w = 1400, h = 40, horizontal_alignment = 1, font_color = U.DIM, outline = true})
   hud.netlog = U.label(root, "", -40, 380, 18, {anchor = 2, w = 420, h = 160, horizontal_alignment = 2, font_color = U.DIM})
 end
@@ -143,6 +148,7 @@ end
 local pause_ui = nil
 local function set_pause(on)
   paused = on
+  WX.set_paused(on)
   if R.mode ~= "net" then Engine.time_scale = on and 0 or 1 end
   if pause_ui then pause_ui:queue_free(); pause_ui = nil end
   if on then
@@ -276,6 +282,8 @@ function _ready()
   local track = load("res://tracks/" .. R.track .. "/track.tscn"):instantiate()
   add_child(track)
   cam = get_node("Cam")
+  WEATHER = WX.resolve(R.weather or "clear", R.track)
+  WX.setup(self, track, WEATHER, TI.night, (S.data.settings.volume or 0) - 4)
   local diff = ({0.84, 0.93, 1.0})[R.difficulty or 2]
   if R.mode == "net" then
     local slot = 1
@@ -305,7 +313,7 @@ function _ready()
     local pool = {}; for i = 1, #NAMES do pool[i] = NAMES[i] end
     for i = #pool, 2, -1 do local j = math.random(1, i); pool[i], pool[j] = pool[j], pool[i] end
     for b = 1, nb do
-      local ci = math.max(1, math.min(#CAT.cars, mine + math.random(-1, 1)))
+      local ci = math.max(1, math.min(#CAT.cars, mine + math.random(-1, 2)))
       local cid = CAT.cars[ci].id
       local st = S.stats(cid)
       local u = S.upgrades(S.data.car); st.hp = st.hp * (1 + 0.06 * (u.engine or 0)); st.grip = st.grip * (1 + 0.04 * (u.tires or 0))
@@ -316,7 +324,7 @@ function _ready()
     end
     me = new_racer("player", S.data.car, S.data.name, player_slot, S.stats(S.data.car), S.color(S.data.car))
   end
-  for _, r in ipairs(racers) do r.car.grip_k = r.car.grip_k or CAT.car_by_id[r.car_id].grip end
+  for _, r in ipairs(racers) do r.car.grip_k = (r.car.grip_k or CAT.car_by_id[r.car_id].grip) * (WX.grip[WEATHER] or 1) end
   cam.target = me.car
   cam.mode = S.data.settings.camera or 1
   build_hud()
@@ -331,6 +339,7 @@ function _process(dt)
   if Input.is_action_just_pressed("camera") then cam.mode = cam.mode % 4 + 1; S.data.settings.camera = cam.mode end
   cam.look_back = Input.is_action_pressed("look_back")
   if paused and R.mode ~= "net" then return end
+  if me and me.car and is_instance_valid(me.car) then WX.update(dt, cam.global_position, me.car.linear_velocity) end
   -- фаза представления трассы
   if phase == "intro" then
     intro_t = intro_t + dt

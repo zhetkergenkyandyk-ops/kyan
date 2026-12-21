@@ -1,4 +1,4 @@
-diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/CMakeLists.txt src_engine/CMakeLists.txt
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/CMakeLists.txt src_engine/CMakeLists.txt
 --- eng/QuantaEngine_source/CMakeLists.txt	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/CMakeLists.txt	2026-12-20 20:38:10.122658117 +0000
 @@ -67,7 +67,7 @@
@@ -10,7 +10,43 @@ diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/CMakeLists.txt src_
    target_link_options(quanta PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
    if(EXISTS ${CMAKE_SOURCE_DIR}/res/app.rc)
      target_sources(quanta PRIVATE ${CMAKE_SOURCE_DIR}/res/app.rc)
-diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/src/game/lua_api.cpp src_engine/src/game/lua_api.cpp
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/mesh.frag src_engine/shaders/mesh.frag
+--- eng/QuantaEngine_source/shaders/mesh.frag	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/shaders/mesh.frag	2026-12-21 07:35:57.347625957 +0000
+@@ -76,6 +76,8 @@
+   tn.xy *= inst[vI].albedo.w; return normalize(cotangent(N, vWP, vLP.xz) * normalize(tn + vec3(0, 0, 1e-4)));
+ }
+ float tRough(vec4 w) { return dot(w, inst[vI].rmac); }
++float wnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
++  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }
+ void main() {
+   gFlags = inst[vI].flags.x; gUV = inst[vI].uvXform; uvec4 tx = inst[vI].tex; vec4 rmac = inst[vI].rmac;
+   bool terr = inst[vI].flags.z == 2;
+@@ -181,6 +183,23 @@
+   vec4 orm = terr ? vec4(1, 1, 0, 1) : samp(tx.z);   // glTF: R — AO, G — шероховатость, B — металл
+   float rough = clamp(terr ? tRough(tw) : orm.g * rmac.x, 0.03, 1.0), metal = terr ? 0.0 : saturate(orm.b * rmac.y);
+   float ao = terr ? 1.0 : mix(1.0, orm.r, rmac.w);
++  // погода: мокрые поверхности (темнее и глаже) и лужи с рябью на горизонтальных
++  if (uTune.y > 0.001 && (gFlags & (2 | 64 | 256)) == 0) {
++    float up = smoothstep(0.5, 0.92, N.y), w = uTune.y * mix(0.45, 1.0, up), por = 1.0 - metal;
++    vec2 q = vWP.xz;
++    float pn = wnoise(q * 0.11) * 0.65 + wnoise(q * 0.43) * 0.35;
++    float pd = uTune.z * up * smoothstep(0.52, 0.68, pn);
++    a.rgb *= mix(1.0, mix(0.94, 0.7, por), w);
++    rough = mix(rough, 0.1, w * 0.85); rough = mix(rough, 0.025, pd);
++    if (pd > 0.01) {
++      float t = uCamPos.w; vec2 g = floor(q * 1.6); vec2 f = fract(q * 1.6) - 0.5; float h = hash12(g);
++      float ph = fract(t * 0.9 + h); float d = length(f + (vec2(hash12(g + 7.1), hash12(g + 3.3)) - 0.5) * 0.5);
++      float ring = sin((d - ph * 0.55) * 60.0) * smoothstep(0.55, 0.0, abs(d - ph * 0.55) * 6.0) * (1.0 - ph);
++      vec2 rn = (f / max(d, 1e-3)) * ring * 0.12;
++      N = normalize(mix(N, normalize(vec3(rn.x, 1.0, rn.y)), pd));
++      a.rgb *= mix(1.0, 0.85, pd);
++    }
++  }
+   // геометрическое сглаживание бликов (меньше мерцания на мелких деталях)
+   vec3 dn = fwidth(N); rough = max(rough, min(sqrt(dot(dn, dn)) * 0.35, 0.6));
+   bool dbgC = int(uMisc.w + 0.5) == 7;   // отладка «Кластеры»: у каждого кластера свой цвет, обычные сетки — серые
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/lua_api.cpp src_engine/src/game/lua_api.cpp
 --- eng/QuantaEngine_source/src/game/lua_api.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/game/lua_api.cpp	2026-12-20 20:38:33.966610941 +0000
 @@ -16,6 +16,7 @@
@@ -29,7 +65,7 @@ diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/src/game/lua_api.cp
    lua_pushvalue(L, api); lua_rawsetp(L, LUA_REGISTRYINDEX, &K_API);
    // Tween: create_tween() и шаг анимаций
    if (luaL_loadbuffer(L, kTweenLua, strlen(kTweenLua), "=tween") == LUA_OK) { lua_pushvalue(L, api); if (lua_pcall(L, 1, 1, 0) == LUA_OK) lua_rawsetp(L, LUA_REGISTRYINDEX, &K_TWSTEP); else { loge("tween: %s", lua_tostring(L, -1)); lua_pop(L, 1); } }
-diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/src/game/net.cpp src_engine/src/game/net.cpp
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/net.cpp src_engine/src/game/net.cpp
 --- eng/QuantaEngine_source/src/game/net.cpp	1970-01-01 00:00:00.000000000 +0000
 +++ src_engine/src/game/net.cpp	2026-12-20 20:38:20.700661970 +0000
 @@ -0,0 +1,186 @@
@@ -219,7 +255,7 @@ diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/src/game/net.cpp sr
 +  lua_pop(L, 1);
 +}
 +void netShutdown() { closeSock(); }
-diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/src/main.cpp src_engine/src/main.cpp
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/main.cpp src_engine/src/main.cpp
 --- eng/QuantaEngine_source/src/main.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/main.cpp	2026-12-20 22:32:28.475125135 +0000
 @@ -503,6 +503,9 @@
@@ -232,3 +268,50 @@ diff -ruN -x build_spv -x thirdparty eng/QuantaEngine_source/src/main.cpp src_en
    if (!demo.empty()) { i18n::init(); if (!fs::exists(fs::join(demo, "project.quanta"))) { std::string err; if (!pm::createProject(demo, "BasicProject", 1, &err)) { loge("%s", err.c_str()); return 4; } } path = demo; }
  
    // редактор
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/renderer.cpp src_engine/src/render/renderer.cpp
+--- eng/QuantaEngine_source/src/render/renderer.cpp	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/render/renderer.cpp	2026-12-21 06:54:47.661236415 +0000
+@@ -796,7 +796,7 @@
+     F.q1 = {(float)u.rtScreenSteps, u.rtReflRoughMax, (float)u.contactSteps, u.contactLenScale};
+     F.q2 = {(float)u.ssaoSamples, (float)u.ssgiSamples, (float)u.shadowTaps, 0}; }
+   F.ltc = {(float)s_ltc[0], (float)s_ltc[1], (float)s_psRaw, s_psRawOK && q >= 2 ? 1.f : 0.f};   // мягкие тени ламп по размеру — с «Высокого»
+-  F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, 0, 0, 0};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
++  F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, std::max(env.wetness, 0.f), std::max(env.puddles, 0.f), 0};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
+   float vxVs0 = 2.f * clampf(env.giDistance, 8.f, 400.f) / (float)(VXR << (VXNL - 1));
+   vec3 vxWant[VXNL];
+   if (vxOn) {
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/renderer.h src_engine/src/render/renderer.h
+--- eng/QuantaEngine_source/src/render/renderer.h	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/render/renderer.h	2026-12-21 06:54:47.660346839 +0000
+@@ -60,6 +60,7 @@
+   bool autoExposure = false;
+   bool adjust = false; float bright = 1, contrast = 1, satur = 1;
+   float sharpen = .25f, vignette = 0;
++  float wetness = 0, puddles = 0;   // погода: мокрые поверхности и лужи
+   float windDir = 30, windStrength = 1, windSpeed = 1;                                                        // ветер: трава и деревья (направление — градусы)
+   int rt = 0; float rtDist = 80;                                                                                                 // аппаратные лучи: 0 выкл, 1 тени, 2 всё (тени, отражения, непрямой свет и AO)
+ };
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/node.cpp src_engine/src/scene/node.cpp
+--- eng/QuantaEngine_source/src/scene/node.cpp	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/scene/node.cpp	2026-12-21 06:54:47.656319542 +0000
+@@ -247,6 +247,8 @@
+     F(c, "dof_focus_distance", "Фокус", 10, .1f, 1000, .05f, "Эффекты камеры").visible = dof;
+     F(c, "dof_blur_amount", "Сила размытия", .5f, 0, 1, .01f, "Эффекты камеры").visible = dof;
+     { auto& p = F(c, "wind_direction", "Направление", 30, -360, 360, .5f, "Ветер"); p.hint = "°"; p.tip = "Куда дует ветер: трава, листва и деревья качаются по нему"; }
++    F(c, "wetness", "Мокрость", 0, 0, 1, .01f, "Погода").tip = "Дождь: поверхности темнеют и блестят, вверх смотрящие — сильнее";
++    F(c, "puddles", "Лужи", 0, 0, 1, .01f, "Погода").tip = "Зеркальные лужи с рябью на горизонтальных поверхностях";
+     F(c, "wind_strength", "Сила", 1, 0, 4, .01f, "Ветер"); F(c, "wind_speed", "Порывы", 1, 0, 5, .01f, "Ветер").tip = "Как быстро бегут волны порывов";
+     B(c, "ssil_enabled", "Включён", false, "Непрямой свет").tip = "Свет отражается от освещённых поверхностей на соседние: цветные отсветы, мягкий подсвет теней, тёмные закрытые помещения";
+     auto gi = [](const Node& n) { return n.b("ssil_enabled"); };
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/world.cpp src_engine/src/scene/world.cpp
+--- eng/QuantaEngine_source/src/scene/world.cpp	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/scene/world.cpp	2026-12-21 06:54:47.660651702 +0000
+@@ -392,7 +392,7 @@
+   e.volLength = w->f("volumetric_fog_length"); e.volIntensity = w->f("volumetric_fog_intensity");
+   e.contactShadows = w->b("contact_shadows"); e.chromatic = w->f("chromatic_aberration"); e.grain = w->f("film_grain"); e.sharpen = w->f("sharpen");
+   e.motionBlur = w->f("motion_blur"); e.dof = w->b("dof_enabled"); e.dofFocus = w->f("dof_focus_distance"); e.dofAperture = w->f("dof_blur_amount");
+-  e.ssil = w->b("ssil_enabled"); e.ssilIntensity = w->f("ssil_intensity"); e.giMethod = w->i("gi_method"); e.giDistance = w->f("gi_distance"); e.rt = w->i("ray_tracing"); e.rtDist = w->f("rt_distance"); e.windDir = w->f("wind_direction"); e.windStrength = w->f("wind_strength"); e.windSpeed = w->f("wind_speed");
++  e.ssil = w->b("ssil_enabled"); e.ssilIntensity = w->f("ssil_intensity"); e.giMethod = w->i("gi_method"); e.giDistance = w->f("gi_distance"); e.rt = w->i("ray_tracing"); e.rtDist = w->f("rt_distance"); e.windDir = w->f("wind_direction"); e.windStrength = w->f("wind_strength"); e.windSpeed = w->f("wind_speed"); e.wetness = w->f("wetness"); e.puddles = w->f("puddles");
+   e.clouds = w->b("clouds_enabled"); e.cloudCover = w->f("clouds_coverage"); e.cloudDensity = w->f("clouds_density"); e.cloudHeight = w->f("clouds_height");
+   e.cloudThick = w->f("clouds_thickness"); e.cloudWind = w->f("clouds_wind_speed"); e.cloudWindDir = w->f("clouds_wind_direction"); e.cloudShadows = w->b("clouds_shadows");
+   return e;

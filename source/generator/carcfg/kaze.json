@@ -1,0 +1,116 @@
+{
+ "src": "../../dl2/dec/toyota-supra-gt300.glb",
+ "length": 4.55,
+ "fix": [
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1
+ ],
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplit": "^Object_(11|14)$",
+ "paint": "^01_-_Default$",
+ "mats": [
+  {
+   "match": "^01_-_Default$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^04_-_Default$",
+   "texfile": "tex/supra_04.png",
+   "metal": 0.0,
+   "rough": 0.5
+  },
+  {
+   "match": "^05_-_Default$",
+   "texfile": "tex/supra_05.png",
+   "metal": 0.3,
+   "rough": 0.35
+  },
+  {
+   "match": "^(06_-_Default|windows_int)$",
+   "color": [
+    0.03,
+    0.035,
+    0.04,
+    0.42
+   ],
+   "metal": 0,
+   "rough": 0.03,
+   "blend": true
+  },
+  {
+   "match": "^19_-_Default$",
+   "metal": 0.0,
+   "rough": 0.85
+  },
+  {
+   "match": "^rims_chromes$",
+   "metal": 1.0,
+   "rough": 0.18
+  },
+  {
+   "match": "^03_-_Default$",
+   "metal": 0.3,
+   "rough": 0.4
+  },
+  {
+   "match": "^10_-_Default$",
+   "metal": 0.1,
+   "rough": 0.6
+  }
+ ],
+ "cuts": [
+  {
+   "match": "^(03|04|05|08|09|10|11|20)_-_Default$",
+   "lo": [
+    -0.16,
+    0.55,
+    1.85
+   ],
+   "hi": [
+    0.16,
+    1.15,
+    2.45
+   ]
+  },
+  {
+   "match": "^(03|04|05|08|09|10|11|20)_-_Default$",
+   "lo": [
+    -0.16,
+    0.3,
+    -2.45
+   ],
+   "hi": [
+    0.16,
+    0.95,
+    -1.85
+   ]
+  }
+ ]
+}

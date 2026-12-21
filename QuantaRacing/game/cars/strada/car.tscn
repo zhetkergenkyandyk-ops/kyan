@@ -3,7 +3,7 @@
 [node name="Car" type="VehicleBody3D"]
 script = "res://scripts/car.lua"
 groups = ["car"]
-mass = 1430.0
+mass = 1420.0
 center_of_mass = Vector3(0.0, -0.22, 0.05)
 angular_damp = 0.6
 linear_damp = 0.0
@@ -25,8 +25,8 @@ mesh_file = "res://cars/strada/body.glb"
 mesh = 9
 mesh_file = "res://cars/strada/paint.glb"
 albedo_color = Color(0.75, 0.02, 0.02, 1.0)
-metallic = 0.75
-roughness = 0.2
+metallic = 0.55
+roughness = 0.12
 
 [node name="W_rr" type="VehicleWheel3D" parent="."]
 position = Vector3(0.82373, 0.35774, 1.49513)
@@ -36,7 +36,7 @@ use_as_traction = true
 suspension_rest_length = 0.16
 suspension_hz = 2.4
 suspension_damping = 0.45
-friction_slip = 2.3
+friction_slip = 2.25
 lateral_grip = 1.0
 rolling_resistance = 0.015
 
@@ -52,7 +52,7 @@ use_as_traction = true
 suspension_rest_length = 0.16
 suspension_hz = 2.4
 suspension_damping = 0.45
-friction_slip = 2.3
+friction_slip = 2.25
 lateral_grip = 1.0
 rolling_resistance = 0.015
 
@@ -68,7 +68,7 @@ use_as_traction = false
 suspension_rest_length = 0.16
 suspension_hz = 2.4
 suspension_damping = 0.45
-friction_slip = 2.3
+friction_slip = 2.25
 lateral_grip = 1.0
 rolling_resistance = 0.015
 
@@ -84,7 +84,7 @@ use_as_traction = false
 suspension_rest_length = 0.16
 suspension_hz = 2.4
 suspension_damping = 0.45
-friction_slip = 2.3
+friction_slip = 2.25
 lateral_grip = 1.0
 rolling_resistance = 0.015
 
