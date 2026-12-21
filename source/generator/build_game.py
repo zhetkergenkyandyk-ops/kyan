@@ -12,15 +12,15 @@ CARS = [
     dict(id='komar', src='komar', name='Комар 965', cls='D', price=0, hp=95, mass=780, drive='RWD', grip=1.5, down=0.4, vmax=168, paint=False,
          desc='Ржавая легенда двора: мотор сзади, характер — спереди. Начни с него.', sound='i4'),
     dict(id='aero', src='aero', name='Aero 037', cls='C', price=35000, hp=300, mass=1120, drive='RWD', grip=1.8, down=0.9, vmax=248, paint=True,
-         desc='Низкий клиновидный концепт из 80-х. Острый руль и злой заднеприводный характер.', sound='v6', color=(0.05, 0.16, 0.55)),
+         desc='Низкий клиновидный концепт из 80-х. Острый руль и злой заднеприводный характер.', sound='v6', color=(0.03, 0.08, 0.3)),
     dict(id='vortex', src='concept', name='Vortex Concept', cls='B', price=95000, hp=430, mass=1320, drive='AWD', grip=1.95, down=1.3, vmax=272, paint=True,
-         desc='Футуристичный полноприводный концепт: цепкий и быстрый.', sound='v8', color=(0.67, 0.0, 0.0)),
+         desc='Футуристичный полноприводный концепт: цепкий и быстрый.', sound='v8', color=(0.2, 0.035, 0.06)),
     dict(id='kaze', src='kaze', name='Kaze GT300', cls='A', price=175000, hp=530, mass=1240, drive='RWD', grip=2.2, down=2.1, vmax=292, paint=True,
-         desc='Кузовной гоночный GT с огромным антикрылом и турбо-шестёркой.', sound='i4t', color=(0.92, 0.92, 0.92)),
+         desc='Кузовной гоночный GT с огромным антикрылом и турбо-шестёркой.', sound='i4t', color=(0.78, 0.78, 0.76)),
     dict(id='strada', src='gt', name='Strada GT', cls='A', price=260000, hp=620, mass=1420, drive='RWD', grip=2.25, down=1.9, vmax=318, paint=True,
-         desc='Суперкар V8 с открытым верхом.', sound='v8', color=(0.75, 0.02, 0.02)),
+         desc='Суперкар V8 с открытым верхом.', sound='v8', color=(0.42, 0.03, 0.03)),
     dict(id='formula', src='formula', name='Formula 89', cls='S', price=420000, hp=700, mass=640, drive='RWD', grip=2.7, down=3.2, vmax=330, paint=True,
-         desc='Болид с открытыми колёсами: прижимная сила и бешеная тяга. Вершина гаража.', sound='v8', color=(0.85, 0.05, 0.03)),
+         desc='Болид с открытыми колёсами: прижимная сила и бешеная тяга. Вершина гаража.', sound='v8', color=(0.5, 0.04, 0.03)),
 ]
 
 def car_scene(c):
@@ -38,7 +38,7 @@ def car_scene(c):
     car('Shape', 'CollisionShape3D', shape=0, size=(track + 0.15, top - bottom, L * 0.94), position=(0.0, (top + bottom) / 2, 0.0))
     car.add(model('Body', res + 'body.glb'))
     if os.path.exists(os.path.join(dst, 'paint.glb')):
-        pp = dict(albedo_color=C(*c['color']), metallic=0.45, roughness=0.36, clearcoat=1.0) if c['paint'] else {}
+        pp = dict(albedo_color=C(*c['color']), metallic=0.4, roughness=0.3, clearcoat=1.0) if c['paint'] else {}
         car.add(model('Paint', res + 'paint.glb', **pp))
     for k, w in W.items():
         trac = c['drive'] == 'AWD' or (c['drive'] == 'FWD' and k[0] == 'f') or (c['drive'] == 'RWD' and k[0] == 'r')
@@ -77,6 +77,11 @@ def catalog(tracks):
     out.append('}'); out.append('C.tracks = {')
     for t in tracks: out.append('  ' + lua_val(t) + ',')
     out.append('}')
+    out.append('-- заводские автомобильные краски (альбедо sRGB): насыщенные, но не «игрушечные» — под лаком их делают глубокими отражения')
+    out.append('C.paints = {{0.42, 0.03, 0.03}, {0.62, 0.2, 0.03}, {0.7, 0.52, 0.05}, {0.04, 0.16, 0.07}, {0.03, 0.08, 0.3}, {0.12, 0.28, 0.45},')
+    out.append('            {0.2, 0.035, 0.06}, {0.012, 0.012, 0.014}, {0.1, 0.105, 0.11}, {0.5, 0.51, 0.52}, {0.78, 0.78, 0.76}, {0.3, 0.2, 0.1}}')
+    out.append('-- соперники: как на дороге — больше чёрных, серых, белых и серебристых')
+    out.append('C.bot_paints = {8, 8, 9, 9, 10, 10, 11, 11, 1, 1, 5, 5, 6, 4, 7, 2, 3, 12}')
     out.append('C.car_by_id = {}; for i, c in ipairs(C.cars) do C.car_by_id[c.id] = c; c.index = i end')
     out.append('C.track_by_id = {}; for i, t in ipairs(C.tracks) do C.track_by_id[t.id] = t; t.index = i end')
     out.append('return C')

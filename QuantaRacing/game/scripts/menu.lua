@@ -16,8 +16,7 @@ local net_ui = {}
 local refresh_t = 0
 local Q_NAMES = {"Низкое", "Среднее", "Высокое", "Ультра", "Ультра + RT", "Кино (RT max)"}
 local DIFF = {"Лёгкая", "Средняя", "Сложная"}
-local PALETTE = {{0.75, 0.04, 0.03}, {0.95, 0.35, 0.02}, {0.98, 0.75, 0.05}, {0.1, 0.5, 0.12}, {0.02, 0.25, 0.75}, {0.05, 0.6, 0.9},
-                 {0.35, 0.08, 0.55}, {0.02, 0.02, 0.025}, {0.45, 0.47, 0.5}, {0.92, 0.92, 0.9}, {0.55, 0.4, 0.22}, {0.9, 0.2, 0.55}}
+local PALETTE = CAT.paints
 
 local function click() local c = get_node("Click"); c:play() end
 local function cash() get_node("Cash"):play() end

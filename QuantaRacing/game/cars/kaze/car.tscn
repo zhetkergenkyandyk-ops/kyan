@@ -24,9 +24,9 @@ mesh_file = "res://cars/kaze/body.glb"
 [node name="Paint" type="MeshInstance3D" parent="."]
 mesh = 9
 mesh_file = "res://cars/kaze/paint.glb"
-albedo_color = Color(0.92, 0.92, 0.92, 1.0)
-metallic = 0.45
-roughness = 0.36
+albedo_color = Color(0.78, 0.78, 0.76, 1.0)
+metallic = 0.4
+roughness = 0.3
 clearcoat = 1.0
 
 [node name="W_fl" type="VehicleWheel3D" parent="."]

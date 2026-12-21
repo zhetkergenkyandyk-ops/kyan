@@ -44,9 +44,9 @@ function L.apply(track, id, night)
   -- воздушная перспектива: тёплая дымка вдали
   env.fog_enabled = true; env.fog_density = (env.fog_density or 0.0003) * p.fog; env.fog_sun_scatter = 0.65
   env.fog_light_color = Color(0.78 * p.col[1], 0.74 * p.col[2] + 0.1, 0.66 * p.col[3] + 0.2, 1)
-  -- плёночный тонмаппинг AgX «сочный», лёгкая коррекция
-  env.tonemap_mode = 5; env.tonemap_exposure = 1.0; env.tonemap_white = 8
-  env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.06; env.adjustment_brightness = 1.0
+  -- плёночный тонмаппинг AgX (обычный, не «сочный»): естественные цвета без кислотности, контраст — коррекцией
+  env.tonemap_mode = 4; env.tonemap_exposure = 1.0; env.tonemap_white = 8
+  env.adjustment_enabled = true; env.adjustment_saturation = 1.02; env.adjustment_contrast = 1.2; env.adjustment_brightness = 1.0
   env.vignette = 0.4; env.chromatic_aberration = 0.12
 end
 

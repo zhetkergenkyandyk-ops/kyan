@@ -12,7 +12,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/CMak
      target_sources(quanta PRIVATE ${CMAKE_SOURCE_DIR}/res/app.rc)
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/light.frag src_engine/shaders/light.frag
 --- eng/QuantaEngine_source/shaders/light.frag	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/shaders/light.frag	2026-12-21 12:29:49.418793948 +0000
++++ src_engine/shaders/light.frag	2026-12-21 14:42:39.179155954 +0000
 @@ -96,6 +96,8 @@
    vec4 A = texture(gAlb, vUV), Nn = texture(gNrm, vUV), E = texture(gEm, vUV);
    if (E.a > 0.5) { oCol = vec4(E.rgb, 1.0); return; }   // без освещения
@@ -22,7 +22,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    if (dbg == 1) { oCol = vec4(alb, 1); return; }
    if (dbg == 2) { oCol = vec4(N * 0.5 + 0.5, 1); return; }
    if (dbg == 7) { oCol = vec4(alb * (0.25 + 0.75 * max(dot(N, V), 0.0)), 1); return; }   // кластеры: цвет и форма
-@@ -131,7 +133,7 @@
+@@ -131,10 +133,10 @@
      }
      if (uFx.x > 0.5 && sh > 0.02 && nl > 0.0) sh *= contactShadow(P, N, uSunDir.xyz, vd, px);
      if (uCloud1.z > 0.5 && sh > 0.0) sh *= cloudShadow(P);   // тени облаков бегут по земле
@@ -30,7 +30,11 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
 +    col += shadeEx(N, V, uSunDir.xyz, diffC, f0, a, rough, uSunCol.rgb, ms, matAO) * sh; sunSh = sh;
      if (foliage) {   // просвет: мягкий свет с обратной стороны и яркий ореол против солнца
        float back = saturate(-nl) * 0.35 + pow(saturate(dot(-V, uSunDir.xyz)), 4.0) * 0.9;
-       col += diffC * diffC * 2.2 * uSunCol.rgb * (sh * back / PI);
+-      col += diffC * diffC * 2.2 * uSunCol.rgb * (sh * back / PI);
++      col += diffC * vec3(1.5, 1.7, 1.1) * uSunCol.rgb * (sh * back / PI);   // пропускание листа ~ его отражению, чуть желтее
+     }
+   }
+   // огни своего кластера
 @@ -145,8 +147,9 @@
      Light Lt = lights[clu[off + k]]; vec3 dl = Lt.posRange.xyz - P; float d2 = dot(dl, dl); float r = Lt.posRange.w; if (d2 > r * r) continue;
      float d = sqrt(d2); vec3 l = dl / max(d, 1e-4);
@@ -457,8 +461,22 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      const std::string& ft = n->s(lp(k, "texture")); const std::string& fn = n->s(lp(k, "normal"));
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/world.cpp src_engine/src/scene/world.cpp
 --- eng/QuantaEngine_source/src/scene/world.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/world.cpp	2026-12-21 12:17:58.845511665 +0000
-@@ -367,6 +367,7 @@
++++ src_engine/src/scene/world.cpp	2026-12-21 14:42:32.867069930 +0000
+@@ -218,9 +218,10 @@
+   veg::TreeParams p; p.type = std::min(std::max(n->i("tree_type"), 0), 2); p.seed = n->i("seed") * 4 + variant + 1;
+   p.height = std::max(n->f("height"), .5f); p.trunk = std::max(n->f("trunk_radius"), .01f); p.crown = n->f("crown_size"); p.leafDensity = n->f("leaf_density"); p.leafSize = n->f("leaf_size");
+   bool autumn = n->i("season") == 1 && p.type != veg::CONIFER;
+-  if (p.type == veg::CONIFER) { p.bark = {.3f, .19f, .13f}; p.leaf = {.035f, .1f, .045f}; p.leaf2 = {.06f, .15f, .06f}; }
+-  else if (p.type == veg::BIRCH) { p.bark = {.92f, .9f, .86f}; p.leaf = autumn ? vec3(.62f, .42f, .03f) : vec3(.2f, .4f, .06f); p.leaf2 = autumn ? vec3(.8f, .62f, .1f) : vec3(.34f, .5f, .09f); }
+-  else { p.bark = {.3f, .25f, .2f}; p.leaf = autumn ? vec3(.5f, .12f, .02f) : vec3(.12f, .27f, .04f); p.leaf2 = autumn ? vec3(.75f, .42f, .03f) : vec3(.24f, .36f, .06f); }
++  // линейные альбедо листвы по замерам (лист ~ sRGB 55..90 по зелёному): тёмные и приглушённые, без «кислотной» зелени
++  if (p.type == veg::CONIFER) { p.bark = {.22f, .15f, .1f}; p.leaf = {.022f, .048f, .026f}; p.leaf2 = {.038f, .07f, .036f}; }
++  else if (p.type == veg::BIRCH) { p.bark = {.8f, .78f, .74f}; p.leaf = autumn ? vec3(.4f, .26f, .025f) : vec3(.075f, .12f, .03f); p.leaf2 = autumn ? vec3(.55f, .4f, .06f) : vec3(.12f, .17f, .045f); }
++  else { p.bark = {.2f, .16f, .12f}; p.leaf = autumn ? vec3(.33f, .085f, .02f) : vec3(.05f, .085f, .022f); p.leaf2 = autumn ? vec3(.5f, .26f, .03f) : vec3(.09f, .125f, .035f); }
+   vec3 lt = lin3c(n->c("leaf_tint")), bt = lin3c(n->c("bark_tint")); p.leaf = p.leaf * lt; p.leaf2 = p.leaf2 * lt; p.bark = p.bark * bt;
+   return p;
+ }
+@@ -367,6 +368,7 @@
    m.flags = (tr == 1 ? 1 : 0) | (tr == 2 ? 16 : 0) | (n->i("shading_mode") == 0 ? 2 : 0) | (n->b("uv1_triplanar") ? 4 : 0) | (n->b("vertex_color_use_as_albedo") ? 8 : 0);
    m.alphaCut = n->f("alpha_scissor_threshold"); m.doubleSided = n->i("cull_mode") == 1;
    if (tr == 2) { m.refract = n->f("refraction"); m.kind = n->b("water") ? 1 : 0; }
@@ -466,7 +484,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    return m;
  }
  rnd::Env envFrom(const Node* w) {
-@@ -392,7 +393,7 @@
+@@ -392,7 +394,7 @@
    e.volLength = w->f("volumetric_fog_length"); e.volIntensity = w->f("volumetric_fog_intensity");
    e.contactShadows = w->b("contact_shadows"); e.chromatic = w->f("chromatic_aberration"); e.grain = w->f("film_grain"); e.sharpen = w->f("sharpen");
    e.motionBlur = w->f("motion_blur"); e.dof = w->b("dof_enabled"); e.dofFocus = w->f("dof_focus_distance"); e.dofAperture = w->f("dof_blur_amount");
@@ -475,7 +493,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    e.clouds = w->b("clouds_enabled"); e.cloudCover = w->f("clouds_coverage"); e.cloudDensity = w->f("clouds_density"); e.cloudHeight = w->f("clouds_height");
    e.cloudThick = w->f("clouds_thickness"); e.cloudWind = w->f("clouds_wind_speed"); e.cloudWindDir = w->f("clouds_wind_direction"); e.cloudShadows = w->b("clouds_shadows");
    return e;
-@@ -482,7 +483,7 @@
+@@ -482,7 +484,7 @@
                if (rc.own || P.mat < 0 || P.mat >= (int)md->mats.size()) d.mat = rc.mat;
                else { const Material& mm = md->mats[P.mat]; rnd::Material r; r.albedo = mm.baseColor; r.tAlb = mm.albedo; r.tNrm = mm.normal; r.tORM = mm.mr;
                  r.rough = mm.rough; r.metal = mm.metal; r.normalScale = mm.normalScale; r.aoK = 0; r.emission = mm.emissiveF; r.tEm = mm.emissive;

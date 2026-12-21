@@ -24,9 +24,9 @@ mesh_file = "res://cars/aero/body.glb"
 [node name="Paint" type="MeshInstance3D" parent="."]
 mesh = 9
 mesh_file = "res://cars/aero/paint.glb"
-albedo_color = Color(0.05, 0.16, 0.55, 1.0)
-metallic = 0.45
-roughness = 0.36
+albedo_color = Color(0.03, 0.08, 0.3, 1.0)
+metallic = 0.4
+roughness = 0.3
 clearcoat = 1.0
 
 [node name="W_rr" type="VehicleWheel3D" parent="."]

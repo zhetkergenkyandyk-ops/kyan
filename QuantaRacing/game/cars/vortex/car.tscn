@@ -24,9 +24,9 @@ mesh_file = "res://cars/vortex/body.glb"
 [node name="Paint" type="MeshInstance3D" parent="."]
 mesh = 9
 mesh_file = "res://cars/vortex/paint.glb"
-albedo_color = Color(0.67, 0.0, 0.0, 1.0)
-metallic = 0.45
-roughness = 0.36
+albedo_color = Color(0.2, 0.035, 0.06, 1.0)
+metallic = 0.4
+roughness = 0.3
 clearcoat = 1.0
 
 [node name="W_fl" type="VehicleWheel3D" parent="."]

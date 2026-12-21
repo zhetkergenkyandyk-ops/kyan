@@ -22,7 +22,7 @@ THEMES = {
      road_tex='road_line', road_tile=12, walls='guardrail', runoff=5.0, layer4='snow_high', snow_q=0.88, carve=60,
      layers=[('t_grass2', 14, (1, 1, 1)), ('t_alprock', 22, (1, 1, 1)), ('t_gravel', 4, (1, 1, 1)), ('t_snow', 8, (1, 1, 1))],
      env=env_day(turbidity=1.6, clouds_coverage=0.45), sun=((-0.6, 2.2, 0), 1.45, (1.0, 0.96, 0.9)),
-     trees=dict(type=1, count=2600, height=17, forests=9, rad=(220, 420)), grass=dict(col=((.22, .34, .12), (.5, .62, .25)), dry=.15, flowers=.03),
+     trees=dict(type=1, count=2600, height=17, forests=9, rad=(220, 420)), grass=dict(col=((.1, .13, .06), (.3, .34, .15)), dry=.3, flowers=.03),
      rocks=60, rock_col=(0.5, 0.49, 0.47), grip=1.0, music='alpine'),
 }
 
@@ -42,7 +42,7 @@ THEMES.update({
      road_tex='road_desert', road_tile=12, walls='guardrail', runoff=6.0, layer4='patches', carve=80,
      layers=[('t_sand', 8, (1, .9, .8)), ('t_redrock', 26, (1, 1, 1)), ('t_gravel2', 4, (1, .9, .8)), ('t_dirt', 7, (1, .8, .65))],
      env=env_day(turbidity=4.5, clouds_coverage=0.15, fog_density=0.00028, fog_light_color=C(0.85, 0.6, 0.45), fog_sun_scatter=0.6),
-     sun=((-0.14, 1.1, 0), 1.6, (1.0, 0.72, 0.48)), grass=dict(col=((.45, .38, .22), (.7, .6, .35)), dry=.9, flowers=0, density=7, h=.5),
+     sun=((-0.14, 1.1, 0), 1.6, (1.0, 0.72, 0.48)), grass=dict(col=((.36, .3, .18), (.6, .52, .32)), dry=.9, flowers=0, density=7, h=.5),
      rocks=140, rock_col=(0.62, 0.33, 0.2), grip=0.97),
  'neon': dict(id='neon', name='Неоновый город', seed=37, relief='flat', relief_height=3, size=4096.0,
      ctrl=layouts.CITY, width=14, smooth=1, profile_smooth=60, flat_road=0.8, bank=0, road_tex='road_city', road_tile=14, walls='concrete', runoff=3.0, carve=30,
@@ -54,16 +54,16 @@ THEMES.update({
  'gp': dict(id='gp', name='Гран-при «Квант»', seed=41, relief='hills', relief_height=36, size=4096.0,
      ctrl=layouts.GP, width=15, smooth=2, profile_smooth=120, max_grade=0.04, bank=10, road_tex='road_circuit', road_tile=12,
      walls='concrete', runoff=14.0, carve=90, curb_tex='curb', curb_curv=1 / 160, 
-     layers=[('t_grass', 6, (0.78, 1.0, 0.58)), ('t_rock', 12, (1, 1, 1)), ('t_grass2', 10, (1, 1, 1)), ('t_gravel2', 4, (1, 1, 1))], layer4='patches',
+     layers=[('t_grass', 6, (0.82, 0.88, 0.7)), ('t_rock', 12, (1, 1, 1)), ('t_grass2', 10, (1, 1, 1)), ('t_gravel2', 4, (1, 1, 1))], layer4='patches',
      env=env_day(turbidity=1.3, clouds_coverage=0.3), sun=((-0.85, -0.6, 0), 1.5, (1.0, 0.97, 0.92)),
-     trees=dict(type=0, count=1400, height=13, forests=10, rad=(150, 300), roadside=8), grass=dict(col=((.2, .36, .1), (.45, .66, .22)), dry=.05, flowers=.0, density=60, h=.18),
+     trees=dict(type=0, count=1400, height=13, forests=10, rad=(150, 300), roadside=8), grass=dict(col=((.09, .13, .05), (.27, .33, .13)), dry=.18, flowers=.0, density=60, h=.18),
      rocks=0, grip=1.03, extra=[lambda T, R, root, rng, o, r: props.grandstands(T, R, root, rng, o, r, 5)]),
  'coast': dict(id='coast', name='Лазурное побережье', seed=53, relief='island', relief_height=150, size=4096.0,
      ctrl=polar_loop(640, [(2,.12),(3,.16),(5,.08),(7,.06)], 31, 72), width=12, smooth=3, profile_smooth=100, max_grade=0.07, bank=18, road_min_h=4.0, sea_floor=-30,
      road_tex='road_line', road_tile=12, walls='guardrail', runoff=4.5, layer4='beach', beach_h=1.2, carve=60,
      layers=[('t_grass2', 12, (1, 1, 1)), ('t_rock', 14, (1, 1, 1)), ('t_gravel', 4, (1, 1, 1)), ('t_beach', 8, (1, 1, 1))],
      env=env_day(turbidity=2.2, clouds_coverage=0.25, fog_density=0.00018), sun=((-0.28, -2.4, 0), 1.5, (1.0, 0.88, 0.72)),
-     trees=dict(type=0, count=1200, height=11, forests=10, rad=(150, 320), tint=(0.9, 1.0, 0.8)), grass=dict(col=((.25, .36, .12), (.6, .68, .3)), dry=.25, flowers=.04),
+     trees=dict(type=0, count=1200, height=11, forests=10, rad=(150, 320), tint=(0.95, 1.0, 0.9)), grass=dict(col=((.12, .14, .06), (.36, .38, .18)), dry=.35, flowers=.04),
      rocks=50, rock_col=(0.6, 0.57, 0.52), grip=1.0, extra=[_water(0.0)]),
  'autumn': dict(id='autumn', name='Осенний лес', seed=67, relief='hills', relief_height=110, size=4096.0,
      ctrl=polar_loop(620, [(2,.2),(3,.12),(4,.1),(6,.08),(9,.05)], 41, 80), width=11, smooth=3, profile_smooth=80, max_grade=0.08, bank=22,
@@ -71,7 +71,7 @@ THEMES.update({
      layers=[('t_grass_autumn', 5, (1, 1, 1)), ('t_rock', 12, (1, 1, 1)), ('t_dirt', 5, (1, 1, 1)), ('t_forestfloor', 5, (1, 1, 1))],
      env=env_day(turbidity=3.0, clouds_coverage=0.6, fog_density=0.0007, fog_light_color=C(0.75, 0.68, 0.6), fog_sun_scatter=0.5, volumetric_fog_enabled=True, volumetric_fog_density=0.008),
      sun=((-0.35, 0.4, 0), 1.3, (1.0, 0.83, 0.62)),
-     trees=dict(type=0, season=1, count=2400, height=15, forests=12, rad=(180, 360), roadside=20), grass=dict(col=((.36, .28, .1), (.72, .52, .2)), dry=.55, flowers=0),
+     trees=dict(type=0, season=1, count=2400, height=15, forests=12, rad=(180, 360), roadside=20), grass=dict(col=((.24, .18, .07), (.52, .38, .16)), dry=.55, flowers=0),
      rocks=40, rock_col=(0.45, 0.43, 0.4), grip=0.98),
  'frozen': dict(id='frozen', name='Ледяная долина', seed=79, relief='valley', relief_height=170, size=4096.0, lake=430,
      ctrl=polar_loop(600, [(2,.15),(3,.15),(5,.1),(8,.05)], 51, 72), width=12, smooth=3, profile_smooth=90, max_grade=0.07, bank=16,
@@ -152,7 +152,7 @@ def scene(T, R, outdir, res):
                 p = line.xz[i] + line.r2[i] * side * (T['width'] / 2 + T.get('runoff', 6) + rng.uniform(7, 26))
                 root('Bush%d' % k, 'Tree3D', tree_type=0, season=tr.get('season', 0), count=int(rng.integers(6, 18)), area_radius=float(rng.uniform(5, 12)),
                      height=float(rng.uniform(1.6, 3.2)), trunk_radius=0.05, crown_size=2.2, leaf_density=1.6, leaf_size=0.8, size_random=0.5,
-                     seed=int(rng.integers(1, 9999)), position=(float(p[0]), 0.0, float(p[1])), leaf_tint=C(*tr.get('bush_tint', tr.get('tint', (0.85, 0.95, 0.8)))))
+                     seed=int(rng.integers(1, 9999)), position=(float(p[0]), 0.0, float(p[1])), leaf_tint=C(*tr.get('bush_tint', tr.get('tint', (0.95, 1.0, 0.95)))))
     gr = T.get('grass')
     if gr:
         step = int(110 / line.ds)

@@ -319,7 +319,7 @@ function _ready()
       local cid = CAT.cars[ci].id
       local st = S.stats(cid)
       local u = S.upgrades(S.data.car); st.hp = st.hp * (1 + 0.06 * (u.engine or 0)); st.grip = st.grip * (1 + 0.04 * (u.tires or 0))
-      local col = {math.random(), math.random(), math.random()}
+      local col = CAT.paints[CAT.bot_paints[math.random(1, #CAT.bot_paints)]]
       local r = new_racer("ai", cid, pool[b], b, st, col)
       r.skill = diff * (0.95 + math.random() * 0.06)
       r.car.grip_k = st.grip
