@@ -191,6 +191,6 @@ def port(T, R, root, rng, outdir, res):
         if not occ.free(ij) or not clear_of_road(line, np.array([c2 + t * w / 2 + r * dd / 2, c2 - t * w / 2 - r * dd / 2, c2 + t * w / 2 - r * dd / 2, c2 - t * w / 2 + r * dd / 2]), hw + 10): continue
         occ.mark(ij); y = float(sample_h(h, size, c2[0], c2[1])) - 0.5
         wallbox(mesh, whm, roof, (c2[0], y + ht / 2, c2[1]), (w, ht, dd), rot_y(t), uv=(21, 42))
-    print('контейнеров', cnt)
+    print('контейнеров', cnt); T['_occ'] = occ   # занятость — для наполнения (бочки и ящики не влезут в постройки)
     glb.write(os.path.join(outdir, 'port.glb'), [('port', mesh, None)])
     root.add(model('Port', res + 'port.glb'))

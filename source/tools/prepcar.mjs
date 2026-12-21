@@ -78,7 +78,7 @@ for (const mt of root.listMaterials()) { const o = (cfg.mats || []).find(r => ne
   if (o.blend) mt.setAlphaMode('BLEND'); if (o.opaque) mt.setAlphaMode('OPAQUE'); if (o.emissive) { mt.setEmissiveFactor(o.emissive); }
   if (o.notex) { mt.setBaseColorTexture(null); }
   if (o.nomr) mt.setMetallicRoughnessTexture(null); if (o.noemis) { mt.setEmissiveTexture(null); mt.setEmissiveFactor([0,0,0]); } if (o.nonormal) mt.setNormalTexture(null);
-  if (o.texfile && mt.getBaseColorTexture()) { mt.getBaseColorTexture().setImage(fs.readFileSync(o.texfile)).setMimeType(o.texfile.endsWith('.png') ? 'image/png' : 'image/jpeg'); } if (o.double) mt.setDoubleSided(true); }
+  if (o.texfile && mt.getBaseColorTexture()) { mt.getBaseColorTexture().setImage(fs.readFileSync(o.texfile)).setMimeType(o.texfile.endsWith('.png') ? 'image/png' : 'image/jpeg'); } if (o.nrmfile && mt.getNormalTexture()) mt.getNormalTexture().setImage(fs.readFileSync(o.nrmfile)).setMimeType('image/png'); if (o.double) mt.setDoubleSided(true); }
 for (const ext of root.listExtensionsUsed()) if (/draco|variants|iridescence|clearcoat|transmission|sheen|specular|retro|lights_punctual/i.test(ext.extensionName)) ext.dispose();
 const meta = { length: bb.hi[2] - bb.lo[2], width: bb.hi[0] - bb.lo[0], height: bb.hi[1], wheels: {} };
 // write each group
@@ -99,8 +99,8 @@ for (const g of Object.keys(outMeshes)) {
   const sc = d2.createScene('s'); const nd = d2.createNode(g).setMesh(keep); sc.addChild(nd); r2.setDefaultScene(sc);
   await d2.transform(prune(), dedup());
   for (const ext of r2.listExtensionsUsed()) if (/draco|variants|iridescence|clearcoat|transmission|sheen|specular|retro/i.test(ext.extensionName)) ext.dispose();
-  // shrink textures
-  await d2.transform(textureCompress({ encoder: (await import('sharp')).default, resize: [cfg.tex || 1024, cfg.tex || 1024] }));
+  // текстуры — как в исходнике, без уменьшения и пересжатия (только если в конфиге явно задан tex)
+  if (cfg.tex) await d2.transform(textureCompress({ encoder: (await import('sharp')).default, resize: [cfg.tex, cfg.tex] }));
   await io.write(`${out}/${g}.glb`, d2);
 }
 fs.writeFileSync(`${out}/meta.json`, JSON.stringify(meta, null, 1));

@@ -132,6 +132,105 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    vec3 P = worldFromDepth(vUV, dz); vec3 N = decodeN(nn.xy); vec3 V = normalize(P - uCamPos.xyz);
    if (uJitter.w > 0.5) V = viewRay(vUV);
    vec3 R = reflect(V, N);
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/core/util.cpp src_engine/src/core/util.cpp
+--- eng/QuantaEngine_source/src/core/util.cpp	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/core/util.cpp	2026-12-21 15:25:52.036316869 +0000
+@@ -47,14 +47,29 @@
+ 
+ // ---------------- файлы ----------------
+ namespace fs {
+-static std::map<std::string, std::vector<uint8_t>> g_pack; static bool g_packOn = false;
++// пак: в памяти только оглавление (смещение и размер), файлы читаются по запросу — пак на гигабайты не занимает ОЗУ
++struct PackEnt { uint64_t off = 0, size = 0; const uint8_t* mem = nullptr; };
++static std::map<std::string, PackEnt> g_pack; static bool g_packOn = false; static std::string g_packFile;
++static FILE* openR(const std::string& p);
++static bool seek64(FILE* f, uint64_t off) {
++#ifdef _WIN32
++  return _fseeki64(f, (__int64)off, SEEK_SET) == 0;
++#else
++  return fseeko(f, (off_t)off, SEEK_SET) == 0;
++#endif
++}
++static bool packRead(const PackEnt& e, std::vector<uint8_t>& out) {
++  out.resize((size_t)e.size); if (!e.size) return true;
++  if (e.mem) { memcpy(out.data(), e.mem + e.off, (size_t)e.size); return true; }
++  FILE* f = openR(g_packFile); if (!f) return false; bool ok = seek64(f, e.off) && fread(out.data(), 1, (size_t)e.size, f) == e.size; fclose(f); return ok;
++}
+ static bool isPck(const std::string& p) { return p.rfind("pck://", 0) == 0; }
+ static std::string pckKey(const std::string& p) { std::string k = normalize(p.substr(6)); while (!k.empty() && k[0] == '/') k.erase(0, 1); while (!k.empty() && k.back() == '/') k.pop_back(); return k; }
+ static sfs::path P(const std::string& s) { return sfs::u8path(s); }
+ static std::string S(const sfs::path& p) { auto u = p.u8string(); return normalize(std::string(u.begin(), u.end())); }
+ 
+ bool readBytes(const std::string& path, std::vector<uint8_t>& out) {
+-  if (isPck(path)) { auto it = g_pack.find(pckKey(path)); if (it == g_pack.end()) return false; out = it->second; return true; }
++  if (isPck(path)) { auto it = g_pack.find(pckKey(path)); if (it == g_pack.end()) return false; return packRead(it->second, out); }
+ #ifdef _WIN32
+   FILE* f = _wfopen(P(path).wstring().c_str(), L"rb");
+ #else
+@@ -93,7 +108,7 @@
+   std::vector<Entry> v; std::error_code ec;
+   if (isPck(dir)) { std::string k = pckKey(dir), pre = k.empty() ? "" : k + "/"; std::map<std::string, bool> seen;
+     for (auto& kv : g_pack) { if (kv.first.rfind(pre, 0) != 0) continue; std::string rest = kv.first.substr(pre.size()); size_t sl = rest.find('/');
+-      if (sl == std::string::npos) v.push_back({rest, false, kv.second.size()}); else if (!seen[rest.substr(0, sl)]) { seen[rest.substr(0, sl)] = true; v.push_back({rest.substr(0, sl), true, 0}); } }
++      if (sl == std::string::npos) v.push_back({rest, false, kv.second.size}); else if (!seen[rest.substr(0, sl)]) { seen[rest.substr(0, sl)] = true; v.push_back({rest.substr(0, sl), true, 0}); } }
+     return v; }
+   for (auto& e : sfs::directory_iterator(P(dir), ec)) {
+     std::string n = S(e.path().filename()); if (n.empty() || n[0] == '.') continue;
+@@ -105,12 +120,12 @@
+   return v;
+ }
+ // ---- пак: «QPCK», u32 число, [u32 длина имени, имя, u64 размер, байты]…; встроенный — в конце exe: u64 смещение + «QPCKEND!» ----
+-static bool readPackAt(FILE* f, uint64_t off) {
+-  if (fseek(f, (long)off, SEEK_SET) != 0) return false; char mg[4]; uint32_t n = 0;
++static bool readPackAt(FILE* f, uint64_t off, const uint8_t* mem = nullptr) {
++  if (!seek64(f, off)) return false; char mg[4]; uint32_t n = 0; uint64_t pos = off + 8;
+   if (fread(mg, 1, 4, f) != 4 || memcmp(mg, "QPCK", 4) != 0 || fread(&n, 4, 1, f) != 1) return false;
+   for (uint32_t i = 0; i < n; i++) { uint32_t ln = 0; uint64_t sz = 0; if (fread(&ln, 4, 1, f) != 1 || ln > 4096) return false; std::string nm(ln, 0);
+-    if (fread(&nm[0], 1, ln, f) != ln || fread(&sz, 8, 1, f) != 1) return false; std::vector<uint8_t> b(sz); if (sz && fread(b.data(), 1, sz, f) != sz) return false;
+-    g_pack[nm] = std::move(b); }
++    if (fread(&nm[0], 1, ln, f) != ln || fread(&sz, 8, 1, f) != 1) return false; pos += 4 + ln + 8;
++    PackEnt e; e.off = pos; e.size = sz; e.mem = mem; g_pack[nm] = e; pos += sz; if (!seek64(f, pos)) return false; }
+   return true;
+ }
+ static FILE* openR(const std::string& p) {
+@@ -122,16 +137,21 @@
+ }
+ uint64_t embeddedPackOffset(const std::string& exe) {
+   FILE* f = openR(exe); if (!f) return 0; uint64_t off = 0; char mg[8];
+-  if (fseek(f, -16, SEEK_END) == 0 && fread(&off, 8, 1, f) == 1 && fread(mg, 1, 8, f) == 8 && memcmp(mg, "QPCKEND!", 8) == 0) {} else off = 0;
++  #ifdef _WIN32
++  bool sk = _fseeki64(f, -16, SEEK_END) == 0;
++#else
++  bool sk = fseeko(f, -16, SEEK_END) == 0;
++#endif
++  if (sk && fread(&off, 8, 1, f) == 1 && fread(mg, 1, 8, f) == 8 && memcmp(mg, "QPCKEND!", 8) == 0) {} else off = 0;
+   fclose(f); return off;
+ }
+-bool mountPack(const std::string& file, uint64_t off) { FILE* f = openR(file); if (!f) return false; g_pack.clear(); bool ok = readPackAt(f, off); fclose(f); g_packOn = ok; return ok; }
++bool mountPack(const std::string& file, uint64_t off) { FILE* f = openR(file); if (!f) return false; g_pack.clear(); g_packFile = file; bool ok = readPackAt(f, off); fclose(f); g_packOn = ok; return ok; }
+ // пак в памяти (Android: assets/game.pck внутри APK)
+ bool mountPackMem(const void* data, size_t size) {
+ #ifdef _WIN32
+   (void)data; (void)size; return false;
+ #else
+-  FILE* f = fmemopen(const_cast<void*>(data), size, "rb"); if (!f) return false; g_pack.clear(); bool ok = readPackAt(f, 0); fclose(f); g_packOn = ok; return ok;
++  FILE* f = fmemopen(const_cast<void*>(data), size, "rb"); if (!f) return false; g_pack.clear(); bool ok = readPackAt(f, 0, (const uint8_t*)data); fclose(f); g_packOn = ok; return ok;
+ #endif
+ }
+ bool packMounted() { return g_packOn; }
+@@ -143,7 +163,11 @@
+   FILE* f = fopen(out.c_str(), append ? "ab" : "wb");
+ #endif
+   if (!f) { if (err) *err = "не открыт для записи: " + out; return false; }
+-  fseek(f, 0, SEEK_END); uint64_t start = (uint64_t)ftell(f);
++  #ifdef _WIN32
++  _fseeki64(f, 0, SEEK_END); uint64_t start = (uint64_t)_ftelli64(f);
++#else
++  fseeko(f, 0, SEEK_END); uint64_t start = (uint64_t)ftello(f);
++#endif
+   fwrite("QPCK", 1, 4, f); uint32_t n = (uint32_t)files.size(); fwrite(&n, 4, 1, f);
+   for (auto& rel : files) { std::vector<uint8_t> b; if (!readBytes(join(srcDir, rel), b)) { if (err) *err = "не прочитан " + rel; fclose(f); return false; }
+     uint32_t ln = (uint32_t)rel.size(); uint64_t sz = b.size(); fwrite(&ln, 4, 1, f); fwrite(rel.data(), 1, ln, f); fwrite(&sz, 8, 1, f); if (sz) fwrite(b.data(), 1, sz, f); }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/lua_api.cpp src_engine/src/game/lua_api.cpp
 --- eng/QuantaEngine_source/src/game/lua_api.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/game/lua_api.cpp	2026-12-20 20:38:33.966610941 +0000
@@ -153,8 +252,8 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    if (luaL_loadbuffer(L, kTweenLua, strlen(kTweenLua), "=tween") == LUA_OK) { lua_pushvalue(L, api); if (lua_pcall(L, 1, 1, 0) == LUA_OK) lua_rawsetp(L, LUA_REGISTRYINDEX, &K_TWSTEP); else { loge("tween: %s", lua_tostring(L, -1)); lua_pop(L, 1); } }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/net.cpp src_engine/src/game/net.cpp
 --- eng/QuantaEngine_source/src/game/net.cpp	1970-01-01 00:00:00.000000000 +0000
-+++ src_engine/src/game/net.cpp	2026-12-20 20:38:20.700661970 +0000
-@@ -0,0 +1,186 @@
++++ src_engine/src/game/net.cpp	2026-12-21 15:46:44.909323357 +0000
+@@ -0,0 +1,189 @@
 +// Quanta: сеть для игр (UDP, P2P) и сохранения игрока — привязки Lua.
 +//   Net.open(порт) → true/false        открыть UDP-сокет (0 — любой свободный порт); широковещание разрешено
 +//   Net.close()                        закрыть
@@ -169,6 +268,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +#include "runtime.h"
 +#include "../core/util.h"
 +#include "../platform/app.h"
++#include "../gfx/res.h"
 +extern "C" {
 +#include <lua.h>
 +#include <lauxlib.h>
@@ -314,6 +414,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +  if (!strcmp(k, "fullscreen")) { lua_pushboolean(L, app::isFullscreen()); return 1; }
 +  if (!strcmp(k, "vsync")) { lua_pushboolean(L, app::vsync); return 1; }
 +  if (!strcmp(k, "fps")) { lua_pushnumber(L, R ? R->fps : 0); return 1; }
++  if (!strcmp(k, "texture_limit")) { lua_pushinteger(L, texLimit()); return 1; }
 +  lua_pushnil(L); return 1;
 +}
 +int g_newindex(lua_State* L) {
@@ -324,6 +425,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +  if (R && !strcmp(k, "dynamic_res")) { R->cfg.dynamicRes = lua_toboolean(L, 3); return 0; }
 +  if (R && !strcmp(k, "target_fps")) { R->cfg.targetFps = std::max((int)luaL_checkinteger(L, 3), 20); return 0; }
 +  if (!strcmp(k, "fullscreen")) { bool on = lua_toboolean(L, 3); if (on != app::isFullscreen() && !app::hidden) app::toggleFullscreen(); return 0; }
++  if (!strcmp(k, "texture_limit")) { g_texLimit = std::max(0, (int)luaL_checkinteger(L, 3)); return 0; }
 +  if (!strcmp(k, "vsync")) { if (!app::hidden) app::setVsync(lua_toboolean(L, 3)); return 0; }
 +  lua_rawset(L, 1); return 0;
 +}
@@ -341,6 +443,45 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +  lua_pop(L, 1);
 +}
 +void netShutdown() { closeSock(); }
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/gfx/res.cpp src_engine/src/gfx/res.cpp
+--- eng/QuantaEngine_source/src/gfx/res.cpp	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/gfx/res.cpp	2026-12-21 15:46:41.373015088 +0000
+@@ -7,8 +7,24 @@
+ 
+ static std::map<GLuint, std::unique_ptr<gpu::Image>> s_tex;
+ 
++// предел размера текстур (настройка «Качество текстур»): 0 — без предела. Читается из сохранения tex_quality при первой загрузке,
++// меняется из Lua (Engine.texture_limit). Большие картинки уменьшаются вдвое усреднением 2×2, пока не влезут.
++int g_texLimit = -1;
++int texLimit() {
++  if (g_texLimit < 0) { g_texLimit = 0; std::vector<uint8_t> b;
++    if (fs::readBytes(fs::join(fs::join(fs::configDir(), "saves"), "tex_quality"), b) && !b.empty()) g_texLimit = std::max(0, atoi(std::string(b.begin(), b.end()).c_str())); }
++  return g_texLimit;
++}
+ GLuint texFromRGBA(const uint8_t* rgba, int w, int h, bool srgb, bool mips, GLenum wrap) {
+   if (!gpu::dev || w <= 0 || h <= 0) return 0;
++  std::vector<uint8_t> small;
++  if (mips && texLimit() >= 256) while (std::max(w, h) > g_texLimit && w >= 2 && h >= 2) {
++    int nw = w / 2, nh = h / 2; std::vector<uint8_t> o((size_t)nw * nh * 4);
++    for (int y = 0; y < nh; y++) for (int x = 0; x < nw; x++) for (int c = 0; c < 4; c++) {
++      const uint8_t* p = rgba + ((size_t)(2 * y) * w + 2 * x) * 4 + c; size_t st = (size_t)w * 4;
++      o[((size_t)y * nw + x) * 4 + c] = (uint8_t)((p[0] + p[4] + p[st] + p[st + 4] + 2) / 4); }
++    small.swap(o); rgba = small.data(); w = nw; h = nh;
++  }
+   uint32_t ml = mips ? 1 + (uint32_t)std::floor(std::log2((float)std::max(w, h))) : 1;
+   auto im = std::make_unique<gpu::Image>(gpu::image((uint32_t)w, (uint32_t)h, srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM,
+                                                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, ml));
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/gfx/res.h src_engine/src/gfx/res.h
+--- eng/QuantaEngine_source/src/gfx/res.h	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/gfx/res.h	2026-12-21 15:46:41.373163400 +0000
+@@ -10,6 +10,7 @@
+ #define GL_REPEAT 0x2901
+ #define GL_CLAMP_TO_EDGE 0x812F
+ 
++extern int g_texLimit; int texLimit();
+ GLuint texFromRGBA(const uint8_t* rgba, int w, int h, bool srgb, bool mips = true, GLenum wrap = GL_REPEAT);
+ GLuint texFromFile(const std::string& path, bool srgb, int* ow = nullptr, int* oh = nullptr);
+ GLuint texFromMips(const std::vector<std::vector<uint8_t>>& levels, int w, int h, bool srgb, GLenum wrap = GL_REPEAT);   // мипы готовы заранее (RGBA8, от большего к меньшему)
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/main.cpp src_engine/src/main.cpp
 --- eng/QuantaEngine_source/src/main.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/main.cpp	2026-12-20 22:32:28.475125135 +0000
@@ -449,20 +590,78 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      auto gi = [](const Node& n) { return n.b("ssil_enabled"); };
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/terrain.cpp src_engine/src/scene/terrain.cpp
 --- eng/QuantaEngine_source/src/scene/terrain.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/terrain.cpp	2026-12-21 12:23:51.309175464 +0000
-@@ -474,7 +474,7 @@
++++ src_engine/src/scene/terrain.cpp	2026-12-21 15:59:13.127441035 +0000
+@@ -1,6 +1,7 @@
+ // Quanta: ландшафт (Terrain3D) — см. terrain.h.
+ // Высоты и веса слоёв живут на процессоре (Data, общие у узлов с одним data_id), сетки кусков — на видеокарте (Gpu).
+ // Кусок строится заново, только когда его правили (chunkVer) или сменилась нужная детализация; за кадр — не больше бюджета вершин.
++#include "../render/vzm.h"
+ #include "terrain.h"
+ #include "world.h"
+ #include "../core/util.h"
+@@ -456,10 +457,10 @@
+   std::string a = project::abs(res); int64_t mt = fs::mtime(a); auto it = cache->find(res);
+   if (it != cache->end() && it->second.first == mt) return it->second.second;
+   vec3 avg{.5f, .5f, .5f}; std::vector<uint8_t> b;
+-  if (fs::readBytes(a, b)) { int w, h, c; uint8_t* px = stbi_load_from_memory(b.data(), (int)b.size(), &w, &h, &c, 4);
++  if (fs::readBytes(a, b)) { int w = 0, h = 0; uint8_t* px = vzm::decodeImage(b.data(), b.size(), &w, &h);
+     if (px) { double s[3] = {0, 0, 0}; size_t cnt = 0; int st = std::max(1, std::min(w, h) / 128);
+       for (int y = 0; y < h; y += st) for (int x = 0; x < w; x += st) { const uint8_t* p = px + ((size_t)y * w + x) * 4; for (int q = 0; q < 3; q++) s[q] += srgb2lin(p[q] / 255.f); cnt++; }
+-      if (cnt) avg = {(float)(s[0] / cnt), (float)(s[1] / cnt), (float)(s[2] / cnt)}; stbi_image_free(px); } }
++      if (cnt) avg = {(float)(s[0] / cnt), (float)(s[1] / cnt), (float)(s[2] / cnt)}; free(px); } }
+   (*cache)[res] = {mt, avg}; return avg;
+ }
+ static const char* kLayerName[NLAYER] = {"Трава", "Скалы", "Песок", "Снег"};
+@@ -474,8 +475,10 @@
  }
  vec3 layerColor(const Node* n, int k) { vec3 c = layerLinear(n, k); auto s = [](float x) { return lin2srgb8(x) / 255.f; }; return {s(c.x), s(c.y), s(c.z)}; }
  rnd::Material material(const Node* n) {
 -  Layers& L = layers(); rnd::Material m; m.kind = 2; m.flags = 8;
 +  Layers& L = layers(); rnd::Material m; m.kind = 2; m.flags = 8; m.macro = true;
    uint32_t alb[NLAYER], nrm[NLAYER]; float tile[NLAYER], rough[NLAYER]; vec4 tint[NLAYER];
++  { std::vector<std::pair<std::string, bool>> req; for (int k = 0; k < NLAYER; k++) { req.push_back({n->s(lp(k, "texture")), true}); req.push_back({n->s(lp(k, "normal")), false}); }
++    world::prefetchTextures(req); }
    for (int k = 0; k < NLAYER; k++) {
      const std::string& ft = n->s(lp(k, "texture")); const std::string& fn = n->s(lp(k, "normal"));
+     alb[k] = ft.empty() ? L.alb[k] : world::texture(ft, true); if (!alb[k]) alb[k] = L.alb[k];
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/world.cpp src_engine/src/scene/world.cpp
 --- eng/QuantaEngine_source/src/scene/world.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/world.cpp	2026-12-21 14:42:32.867069930 +0000
-@@ -218,9 +218,10 @@
++++ src_engine/src/scene/world.cpp	2026-12-21 15:59:13.126835948 +0000
+@@ -1,3 +1,4 @@
++#include "../render/vzm.h"
+ #include "world.h"
+ #include "particles.h"
+ #include "fluid.h"
+@@ -62,11 +63,26 @@
+   auto it = s_tex.find(key); if (it != s_tex.end()) return it->second.idx;
+   std::string a = project::abs(res); TexEntry e; e.srgb = srgb; e.mt = fs::mtime(a); watchFile(key, a, e.mt, false);
+   std::vector<uint8_t> b;
+-  if (fs::readBytes(a, b)) { int w, h, c; uint8_t* px = stbi_load_from_memory(b.data(), (int)b.size(), &w, &h, &c, 4);
+-    if (px) { e.idx = texFromRGBA(px, w, h, srgb); e.w = w; e.h = h; stbi_image_free(px); } else logw("не удалось прочитать картинку %s", res.c_str()); }
++  if (fs::readBytes(a, b)) { int w = 0, h = 0; uint8_t* px = vzm::decodeImage(b.data(), b.size(), &w, &h);   // PNG/JPEG/WebP (в т.ч. без потерь)/DDS
++    if (px) { e.idx = texFromRGBA(px, w, h, srgb); e.w = w; e.h = h; free(px); } else logw("не удалось прочитать картинку %s", res.c_str()); }
+   else logw("нет файла %s", res.c_str());
+   s_tex[key] = e; return e.idx;
+ }
++// несколько текстур сразу: чтение и распаковка (PNG/WebP без потерь 4K — до секунды каждая) по всем ядрам, загрузка в GPU — по очереди
++void prefetchTextures(const std::vector<std::pair<std::string, bool>>& req) {
++  struct J { std::string key, abs; bool srgb; uint8_t* px = nullptr; int w = 0, h = 0; int64_t mt = 0; bool have = false; };
++  std::vector<J> js;
++  for (auto& r : req) { if (r.first.empty()) continue; std::string key = r.first + (r.second ? "#s" : "#l");
++    if (s_tex.count(key)) continue; bool dup = false; for (auto& j : js) dup |= j.key == key; if (dup) continue;
++    J j; j.key = key; j.abs = project::abs(r.first); j.srgb = r.second; js.push_back(j); }
++  if (js.empty()) return;
++  jobs::each(js.size(), 1, [&](size_t i) { J& j = js[i]; std::vector<uint8_t> b; j.mt = fs::mtime(j.abs);
++    if (fs::readBytes(j.abs, b)) { j.have = true; j.px = vzm::decodeImage(b.data(), b.size(), &j.w, &j.h); } });
++  for (auto& j : js) { TexEntry e; e.srgb = j.srgb; e.mt = j.mt; watchFile(j.key, j.abs, j.mt, false);
++    if (j.px) { e.idx = texFromRGBA(j.px, j.w, j.h, j.srgb); e.w = j.w; e.h = j.h; free(j.px); }
++    else logw(j.have ? "не удалось прочитать картинку %s" : "нет файла %s", j.abs.c_str());
++    s_tex[j.key] = e; }
++}
+ void textureSize(const std::string& res, int& w, int& h) { w = h = 0; for (const char* k : {"#l", "#s"}) { auto it = s_tex.find(res + k); if (it != s_tex.end() && it->second.w) { w = it->second.w; h = it->second.h; return; } } }
+ static std::shared_ptr<Model> modelOf(const std::string& res) {
+   auto it = s_models.find(res); if (it != s_models.end()) return it->second.first;
+@@ -218,9 +234,10 @@
    veg::TreeParams p; p.type = std::min(std::max(n->i("tree_type"), 0), 2); p.seed = n->i("seed") * 4 + variant + 1;
    p.height = std::max(n->f("height"), .5f); p.trunk = std::max(n->f("trunk_radius"), .01f); p.crown = n->f("crown_size"); p.leafDensity = n->f("leaf_density"); p.leafSize = n->f("leaf_size");
    bool autumn = n->i("season") == 1 && p.type != veg::CONIFER;
@@ -476,7 +675,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    vec3 lt = lin3c(n->c("leaf_tint")), bt = lin3c(n->c("bark_tint")); p.leaf = p.leaf * lt; p.leaf2 = p.leaf2 * lt; p.bark = p.bark * bt;
    return p;
  }
-@@ -367,6 +368,7 @@
+@@ -367,6 +384,7 @@
    m.flags = (tr == 1 ? 1 : 0) | (tr == 2 ? 16 : 0) | (n->i("shading_mode") == 0 ? 2 : 0) | (n->b("uv1_triplanar") ? 4 : 0) | (n->b("vertex_color_use_as_albedo") ? 8 : 0);
    m.alphaCut = n->f("alpha_scissor_threshold"); m.doubleSided = n->i("cull_mode") == 1;
    if (tr == 2) { m.refract = n->f("refraction"); m.kind = n->b("water") ? 1 : 0; }
@@ -484,7 +683,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    return m;
  }
  rnd::Env envFrom(const Node* w) {
-@@ -392,7 +394,7 @@
+@@ -392,7 +410,7 @@
    e.volLength = w->f("volumetric_fog_length"); e.volIntensity = w->f("volumetric_fog_intensity");
    e.contactShadows = w->b("contact_shadows"); e.chromatic = w->f("chromatic_aberration"); e.grain = w->f("film_grain"); e.sharpen = w->f("sharpen");
    e.motionBlur = w->f("motion_blur"); e.dof = w->b("dof_enabled"); e.dofFocus = w->f("dof_focus_distance"); e.dofAperture = w->f("dof_blur_amount");
@@ -493,7 +692,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    e.clouds = w->b("clouds_enabled"); e.cloudCover = w->f("clouds_coverage"); e.cloudDensity = w->f("clouds_density"); e.cloudHeight = w->f("clouds_height");
    e.cloudThick = w->f("clouds_thickness"); e.cloudWind = w->f("clouds_wind_speed"); e.cloudWindDir = w->f("clouds_wind_direction"); e.cloudShadows = w->b("clouds_shadows");
    return e;
-@@ -482,7 +484,7 @@
+@@ -482,7 +500,7 @@
                if (rc.own || P.mat < 0 || P.mat >= (int)md->mats.size()) d.mat = rc.mat;
                else { const Material& mm = md->mats[P.mat]; rnd::Material r; r.albedo = mm.baseColor; r.tAlb = mm.albedo; r.tNrm = mm.normal; r.tORM = mm.mr;
                  r.rough = mm.rough; r.metal = mm.metal; r.normalScale = mm.normalScale; r.aoK = 0; r.emission = mm.emissiveF; r.tEm = mm.emissive;
@@ -502,3 +701,14 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
                d.castShadow = rc.castShadow; d.box = sk >= 0 && sbox.valid() ? sbox : xformBox(P.box, d.M); if (sk < 0) cluDraw(d, P.clu.get());
                F.draws.push_back(d); F.drawNodes.push_back(n); }
            }
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/world.h src_engine/src/scene/world.h
+--- eng/QuantaEngine_source/src/scene/world.h	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/scene/world.h	2026-12-21 15:59:13.127144507 +0000
+@@ -26,6 +26,7 @@
+ void collect(Node* root, Frame& out, const Preview* preview);
+ rnd::Env envFrom(const Node* we);
+ uint32_t texture(const std::string& res, bool srgb);
++void prefetchTextures(const std::vector<std::pair<std::string, bool>>& req);   // загрузить сразу несколько (параллельная распаковка)
+ void textureSize(const std::string& res, int& w, int& h);   // размер загруженной текстуры (0 — не загружена)   // кэш, перезагрузка при изменении файла
+ GpuMesh* meshOf(const Node* n);                         // процедурная сетка (или nullptr)
+ AABB localBox(const Node* n);                           // границы сетки/формы в своих координатах

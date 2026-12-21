@@ -1,3 +1,5 @@
+import os
+import shutil
 # Минимальный писатель GLB (glTF 2.0 binary): сетки с несколькими примитивами, PBR-материалы, встроенные текстуры.
 import json, struct, io
 import numpy as np
@@ -29,6 +31,8 @@ def calc_normals(P, I):
     for k in range(3): np.add.at(N, I[:, k], fn)
     l = np.linalg.norm(N, axis=1, keepdims=True); l[l == 0] = 1; return (N / l).astype(np.float32)
 
+SHARED_DIR = None   # папка общих текстур (задаёт сборщик трасс); None — встраивать в glb
+
 def write(path, meshes, use_colors=False):
     """meshes: list of (name, Mesh, translation or None). Каждая — свой узел."""
     gl = {'asset': {'version': '2.0', 'generator': 'racegen'}, 'scene': 0, 'scenes': [{'nodes': []}], 'nodes': [], 'meshes': [], 'materials': [],
@@ -47,6 +51,13 @@ def write(path, meshes, use_colors=False):
     texcache = {}
     def tex(data):
         if data is None: return None
+        if isinstance(data, str) and SHARED_DIR:   # общая текстура: файл рядом с игрой, в glb — только ссылка (один файл на все трассы)
+            if data in texcache: return texcache[data]
+            os.makedirs(SHARED_DIR, exist_ok=True); dst = os.path.join(SHARED_DIR, os.path.basename(data))
+            if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(data) or os.path.getsize(dst) != os.path.getsize(data): shutil.copyfile(data, dst)
+            uri = os.path.relpath(dst, os.path.dirname(os.path.abspath(path))).replace(os.sep, '/')
+            gl['images'].append({'uri': uri}); gl['textures'].append({'sampler': 0, 'source': len(gl['images']) - 1})
+            texcache[data] = len(gl['textures']) - 1; return texcache[data]
         if isinstance(data, str): data = open(data, 'rb').read()
         k = hash(data)
         if k in texcache: return texcache[k]

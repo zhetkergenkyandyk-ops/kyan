@@ -1,0 +1,91 @@
+{
+ "src": "../../dl2/decp/jeep-wrangler-rubicon.glb",
+ "length": 4.78,
+ "fix": [
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1
+ ],
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplit": "^wheel_lf\\.child",
+ "paint": "^vehicle_generic_smallspecmap_PRIMARY\\.004$",
+ "drop": "^(t_logo_d|t_logo_a_d)$",
+ "mats": [
+  {
+   "match": "^vehicle_generic_smallspecmap_PRIMARY\\.004$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^(t_cabin_d|script_rt_dials_race)$",
+   "texfile": "tex/jeep_cabin.png"
+  },
+  {
+   "match": "^wheel_01_diff",
+   "metal": 0.0,
+   "rough": 0.88,
+   "nrmfile": "tex/jeep_wheel_n.png"
+  },
+  {
+   "match": "^t_tyre_d$",
+   "texfile": "tex/jeep_tyre.png"
+  },
+  {
+   "match": "^black\\.038$",
+   "nrmfile": "tex/jeep_wheel_n.png"
+  }
+ ],
+ "cuts": [
+  {
+   "match": "^black\\.038$",
+   "lo": [
+    0.72,
+    0.7,
+    -1.1
+   ],
+   "hi": [
+    0.81,
+    0.96,
+    -0.78
+   ]
+  },
+  {
+   "match": "^black\\.038$",
+   "lo": [
+    -0.81,
+    0.7,
+    -1.1
+   ],
+   "hi": [
+    -0.72,
+    0.96,
+    -0.78
+   ]
+  }
+ ]
+}

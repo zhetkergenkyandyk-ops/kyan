@@ -1,13 +1,16 @@
 # Фототекстуры Poly Haven (CC0) → форматы игры: слои ландшафта, дорожное полотно с разметкой, бетон, контейнеры
 import os, sys, numpy as np
 from PIL import Image
-SRC = '/tmp/claude-0/s/276993531840/scratchpad/dl/ph2k/'
+SRC = '/tmp/claude-0/s/276993531840/scratchpad/dl/ph4k/'   # оригиналы Poly Haven 4K (CC0)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out/tex/')
 
 def load(n, m, size=None, mode='RGB'):
-    im = Image.open(SRC + '%s_%s_2k.jpg' % (n, m)).convert(mode)
+    im = Image.open(SRC + '%s_%s_4k.jpg' % (n, m)).convert(mode)
     if size and im.size[0] != size: im = im.resize((size, size), Image.LANCZOS)
     return np.asarray(im).astype(np.float32) / 255
+
+def pick(base):   # готовая карта: PNG (новые, без потерь) или JPEG (старые сгенерированные)
+    return base + '.png' if os.path.exists(base + '.png') else base + '.jpg'
 
 def save(a, path, q=90):
     a = np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8)
@@ -17,12 +20,12 @@ TERRAIN = {'t_grass': 'sparse_grass', 't_grass2': 'rocky_terrain_02', 't_rock': 
            't_sand': 'sand_01', 't_beach': 'coast_sand_01', 't_gravel': 'rocky_trail', 't_gravel2': 'gravel_floor', 't_dirt': 'forest_ground_04',
            't_snow': 'snow_02', 't_grass_autumn': 'forest_floor', 't_forestfloor': 'dry_decay_leaves', 't_grass_dry': 'withered_grass', 't_concrete': 'brushed_concrete'}
 
-def terrain_layers(size=2048):
+def terrain_layers(size=4096):
     for name, src in TERRAIN.items():
         d = load(src, 'diff', size); h = load(src, 'disp', size, 'L')
         h = (h - h.min()) / max(1e-4, h.max() - h.min())
         rgba = np.concatenate([d, h[..., None]], 2)
-        save(rgba, OUT + name + '.png'); save(load(src, 'nor_gl', size), OUT + name + '_n.jpg', 92)
+        save(rgba, OUT + name + '.png'); save(load(src, 'nor_gl', size), OUT + name + '_n.png')   # без потерь
         print(name)
 
 def tile(a, nx, ny, cell):
@@ -120,17 +123,17 @@ def road(kind, src, W=13.0, L=12.0, N=4096, bright=1.0, wet=False, lines='line',
         Nm = Nm * 0.45 + np.array([0.5, 0.5, 1.0]) * 0.55
         A = A * (1 - 0.2 * pud[..., None]); Nm = Nm * (1 - pud[..., None]) + np.array([0.5, 0.5, 1.0]) * pud[..., None]
     R[..., 2] = 0
-    save(A, OUT + 'road_%s_albedo.jpg' % kind, 90); save(Nm, OUT + 'road_%s_normal.jpg' % kind, 90)
-    save(np.asarray(Image.fromarray(np.clip(R * 255, 0, 255).astype(np.uint8)).resize((2048, 2048))).astype(np.float32) / 255, OUT + 'road_%s_orm.jpg' % kind, 90)
+    save(A, OUT + 'road_%s_albedo.png' % kind); save(Nm, OUT + 'road_%s_normal.png' % kind)   # без потерь
+    save(R, OUT + 'road_%s_orm.png' % kind)
     print('road', kind)
 
 def enrich(name, k_hp=0.25, k_low=0.14, shift=0.0, rust=False, metal=None, rlo=0.08, rhi=0.98):
     """Живая шероховатость: от светлоты альбедо (грязь, потёртости) и крупных пятен — вместо ровного «пластика"""
     from scipy.ndimage import gaussian_filter
-    src = OUT + name + '_orm_src.jpg'; dst = OUT + name + '_orm.jpg'
-    if not os.path.exists(src): Image.open(dst).save(src, quality=95)
+    src = OUT + name + '_orm_src.png'; dst = OUT + name + '_orm.png'
+    if not os.path.exists(src): Image.open(OUT + name + '_orm_src.jpg' if os.path.exists(OUT + name + '_orm_src.jpg') else pick(OUT + name + '_orm')).save(src)   # исходная (ещё не «оживлённая») карта
     o = np.asarray(Image.open(src).convert('RGB')).astype(np.float32) / 255
-    a = np.asarray(Image.open(OUT + name + '_albedo.jpg').convert('RGB').resize(o.shape[1::-1])).astype(np.float32) / 255
+    a = np.asarray(Image.open(pick(OUT + name + '_albedo')).convert('RGB').resize(o.shape[1::-1])).astype(np.float32) / 255
     L = a.mean(2); hp = L - gaussian_filter(L, 12); hp /= max(1e-4, hp.std())
     n = o.shape[0]; rng = np.random.default_rng(abs(hash(name)) % 9999)
     low = gaussian_filter(rng.random((n // 16, n // 16)).astype(np.float32), 2, mode='wrap'); low = (low - low.min()) / max(1e-6, low.max() - low.min())
@@ -143,7 +146,7 @@ def enrich(name, k_hp=0.25, k_low=0.14, shift=0.0, rust=False, metal=None, rlo=0
     elif metal is not None: o[..., 2] = metal
     o[..., 1] = np.clip(r, rlo, rhi)
     o[..., 0] = np.clip(o[..., 0] * (1 - np.clip(-hp, 0, 3) * 0.05), 0.4, 1)
-    save(o, dst, 92); print('enrich', name, 'rough %.2f±%.2f' % (o[..., 1].mean(), o[..., 1].std()))
+    save(o, dst); print('enrich', name, 'rough %.2f±%.2f' % (o[..., 1].mean(), o[..., 1].std()))
 
 def material(name, src, size=2048, tint=(1, 1, 1), hue=None):
     d = load(src, 'diff', size) * np.array(tint)
@@ -152,8 +155,9 @@ def material(name, src, size=2048, tint=(1, 1, 1), hue=None):
         im = Image.fromarray(np.clip(d * 255, 0, 255).astype(np.uint8)).convert('HSV'); hsv = np.asarray(im).astype(np.int32)
         hsv[..., 0] = (hsv[..., 0] + int(hue[0] * 255)) % 256; hsv[..., 1] = np.clip(hsv[..., 1] * hue[1], 0, 255); hsv[..., 2] = np.clip(hsv[..., 2] * hue[2], 0, 255)
         d = np.asarray(Image.fromarray(hsv.astype(np.uint8), 'HSV').convert('RGB')).astype(np.float32) / 255
-    save(d, OUT + name + '_albedo.jpg'); save(load(src, 'nor_gl', size), OUT + name + '_normal.jpg')
-    a = load(src, 'arm', size); save(a, OUT + name + '_orm.jpg'); print(name)
+    save(d, OUT + name + '_albedo.png'); save(load(src, 'nor_gl', size), OUT + name + '_normal.png')
+    a = load(src, 'arm', size); save(a, OUT + name + '_orm.png'); print(name)
+    if os.path.exists(OUT + name + '_orm_src.png'): os.remove(OUT + name + '_orm_src.png')
 
 if __name__ == '__main__':
     what = sys.argv[1:] or ['terrain', 'road', 'mat', 'enrich']
@@ -168,8 +172,8 @@ if __name__ == '__main__':
         material('barrier', 'concrete_wall_008'); material('concrete', 'rough_concrete', tint=(0.85, 0.85, 0.85))
         material('shoulder', 'brushed_concrete')
         hues = [(0, 1, 1), (0.67, 1.1, 0.9), (0.27, 1.1, 0.9), (0.75, 1.3, 1.1), (0.0, 0.05, 1.1), (0.57, 0.9, 0.6)]
-        for k, h in enumerate(hues): material('container%d' % k, 'container_side', 1024, hue=h)
-        material('corrugated', 'corrugated_iron_02', 1024)
+        for k, h in enumerate(hues): material('container%d' % k, 'container_side', 2048, hue=h)
+        material('corrugated', 'corrugated_iron_02', 2048)
     if 'enrich' in what:
         enrich('barrier', shift=-0.04); enrich('concrete', shift=-0.02); enrich('wall_dark', shift=-0.06)
         enrich('shoulder'); enrich('curb', shift=-0.12); enrich('curb_blue', shift=-0.12)

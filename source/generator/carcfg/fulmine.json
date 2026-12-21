@@ -1,0 +1,138 @@
+{
+ "src": "../../dl2/decp/ferrari-laferrari-aperta.glb",
+ "length": 4.7,
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplitMat": "^(wheel_b|dz00|brake_disk)$",
+ "paint": "^vehicle_generic_smallspecmap_PRIMARY\\.040$",
+ "drop": "^(ext_badges|rim_logo)$",
+ "mats": [
+  {
+   "match": "^vehicle_generic_smallspecmap_PRIMARY\\.040$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^wheel_b$",
+   "color": [
+    0.025,
+    0.025,
+    0.025,
+    1
+   ],
+   "metal": 0.0,
+   "rough": 0.88
+  },
+  {
+   "match": "^dz00$",
+   "color": [
+    0.14,
+    0.14,
+    0.15,
+    1
+   ],
+   "metal": 1.0,
+   "rough": 0.28
+  },
+  {
+   "match": "^brake_disk$",
+   "color": [
+    0.4,
+    0.4,
+    0.41,
+    1
+   ],
+   "metal": 1.0,
+   "rough": 0.42
+  },
+  {
+   "match": "^ext_claw$",
+   "color": [
+    0.55,
+    0.04,
+    0.03,
+    1
+   ],
+   "metal": 0.0,
+   "rough": 0.35
+  },
+  {
+   "match": "^dz33$",
+   "color": [
+    0.05,
+    0.05,
+    0.05,
+    1
+   ],
+   "metal": 0.6,
+   "rough": 0.35
+  },
+  {
+   "match": "^dz00\\.00[12]$",
+   "color": [
+    0.02,
+    0.02,
+    0.022,
+    1
+   ],
+   "metal": 0.0,
+   "rough": 0.55
+  },
+  {
+   "match": "^(dzcc|dzdd)$",
+   "rough": 0.02,
+   "blend": true
+  },
+  {
+   "match": "^ext_details_a$",
+   "texfile": "tex/fer_details_a.png",
+   "nrmfile": "tex/fer_details_a_n.png"
+  },
+  {
+   "match": "^ext_details_aaa$",
+   "texfile": "tex/fer_details_aaa.png"
+  },
+  {
+   "match": "^int_badges2$",
+   "texfile": "tex/fer_int_badges2.png"
+  },
+  {
+   "match": "^int_decals$",
+   "texfile": "tex/fer_int_decals.png"
+  },
+  {
+   "match": "^int_decals\\.002$",
+   "texfile": "tex/fer_int_decals.002.png"
+  },
+  {
+   "match": "^int_decals1\\.001$",
+   "texfile": "tex/fer_int_decals1.001.png"
+  }
+ ],
+ "cuts": [
+  {
+   "match": "^ext_details_a$",
+   "lo": [
+    -0.13,
+    0.58,
+    2.0
+   ],
+   "hi": [
+    0.13,
+    0.84,
+    2.6
+   ]
+  }
+ ]
+}

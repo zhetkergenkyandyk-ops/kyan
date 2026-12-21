@@ -5,9 +5,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import track, glb, tex
 from track import polar_loop, sample_h
 from qscene import N, C, save, model
-import layouts, props
+import layouts, props, dress
 
 GAME = os.environ.get('GAME', '/tmp/claude-0/s/276993531840/scratchpad/game')
+glb.SHARED_DIR = os.path.join(GAME, 'tex', 'm')   # дорога, отбойники, бетон — общие файлы без потерь
 
 def env_day(**kw):
     p = dict(background_mode=2, sky_type=1, turbidity=2.0, tonemap_mode=4, tonemap_exposure=1.0, auto_exposure=False,
@@ -92,8 +93,12 @@ THEMES.update({
 
 def tex_setup():
     d = os.path.join(GAME, 'tex'); os.makedirs(d, exist_ok=True)
+    for f in os.listdir(d):   # старые слои (JPEG/PNG) — убрать: в игре только WebP без потерь
+        if f.startswith('t_') and not f.endswith('.webp'): os.remove(os.path.join(d, f))
+    used = {l[0] for T in THEMES.values() for l in T['layers']}
     for f in os.listdir(os.path.join(os.path.dirname(__file__), 'out/tex')):
-        if f.startswith('t_'):
+        nm = f[:-5]; base = nm[:-2] if nm.endswith('_n') else nm; dst = os.path.join(d, f)
+        if f.startswith('t_') and f.endswith('.webp') and base in used and (not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(os.path.join(os.path.dirname(__file__), 'out/tex', f))):
             shutil.copy(os.path.join(os.path.dirname(__file__), 'out/tex', f), d)
 
 def scene(T, R, outdir, res):
@@ -105,7 +110,7 @@ def scene(T, R, outdir, res):
     root('Sun', 'DirectionalLight3D', rotation=rot, light_energy=en, light_color=C(*col), directional_shadow_max_distance=T.get('shadow_dist', 400.0), shadow_virtual=True)
     tp = dict(size=size, resolution=4, data_file=res + 'terrain.terrain', data_id='trk_' + T['id'], data_rev=1, slope_layer=0, lod_distance=160.0, normal_strength=1.6)
     for k, (tname, tile, tint) in enumerate(T['layers']):
-        tp['layer%d_texture' % (k + 1)] = 'res://tex/%s.png' % tname; tp['layer%d_normal' % (k + 1)] = 'res://tex/%s_n.jpg' % tname
+        tp['layer%d_texture' % (k + 1)] = 'res://tex/%s.webp' % tname; tp['layer%d_normal' % (k + 1)] = 'res://tex/%s_n.webp' % tname   # 4K без потерь
         tp['layer%d_tile' % (k + 1)] = float(tile); tp['layer%d_tint' % (k + 1)] = C(*tint)
     root('Terrain', 'Terrain3D', **tp)
     bp = dict(tp); bp.update(size=size * 4, resolution=3, data_file=res + 'backdrop.terrain', data_id='bd_' + T['id'], collision=False, lod_distance=400.0)
@@ -173,6 +178,7 @@ def scene(T, R, outdir, res):
         rk('M', 'MeshInstance3D', mesh=10, size=tuple(float(x) for x in s), rock_detail=6, rock_seed=int(rng.integers(1, 9999)), albedo_color=C(*T.get('rock_col', (0.5, 0.48, 0.45))), roughness=0.9)
         rk('S', 'CollisionShape3D', shape=1, radius=float(s.min() * 0.45))
     for fn in T.get('extra', []): fn(T, R, root, rng, outdir, res)
+    dress.dress(T, R, root, rng, GAME)   # сканированные модели Poly Haven (ЛОКАЦИИ.md)
     save(root, os.path.join(outdir, 'track.tscn'))
     return root
 

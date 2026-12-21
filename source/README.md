@@ -7,12 +7,23 @@
   - `make_audio.py` — синтез звуков моторов, шин, интерфейса и музыки;
   - `build_game.py` — сцены машин, каталог, меню-шоурум, сцена гонки, `project.quanta`;
   - `carcfg/` — настройки разделки моделей машин (колёса, окраска, удаление эмблем, PBR-материалы);
+  - `dress.py` — расстановка 3D-сканов Poly Haven по трассам (валуны, скалы, кусты, блоки, шины, судно в порту)
+    с проверкой рельефа и занятых мест; `phm_info.jsonl` — размеры моделей;
+  - `view_track.py` — свободная камера для просмотра трасс при отладке;
   - `livery.py` — очистка текстур от спонсорских надписей (квантование цветов + модальный фильтр).
 - `tools/prepcar.mjs` — разделка glTF-моделей машин (Node, gltf-transform): кузов, краска, 4 колеса
   (в т.ч. разрезание слитых колёс по четвертям), вырезание эмблем, замена материалов.
+- `tools/*.py` — `mkpack.py` (склейка exe и ресурсов в один файл), `ph4k.py`/`phmodel.py` (загрузка
+  текстур 4K и моделей Poly Haven), `towebp.py` (перевод PNG в WebP без потерь с попиксельной проверкой),
+  `cleantex.py` (удаление надписей с текстур); `tools/*.mjs` — разбор и правка glb.
 - `engine.patch` — изменения в Quanta Engine: модуль `Net`/`Save`/`Engine` для Lua (`src/game/net.cpp`),
   запуск игры из папки `game` рядом с exe (`src/main.cpp`), ws2_32/iphlpapi для Windows;
   погода в WorldEnvironment — `wetness` (мокрые поверхности) и `puddles` (лужи с рябью от капель):
-  `shaders/mesh.frag`, `src/scene/node.cpp`, `src/scene/world.cpp`, `src/render/renderer.*`.
+  `shaders/mesh.frag`, `src/scene/node.cpp`, `src/scene/world.cpp`, `src/render/renderer.*`;
+  ресурсы, встроенные в exe (пак с 64-битными смещениями, ленивое чтение — `src/core/util.cpp`);
+  WebP и внешние текстуры glb, параллельная загрузка текстур террейна (`world.cpp`, `terrain.cpp`, `model.cpp`);
+  ограничение размера текстур `Engine.texture_limit` (`gfx/res.cpp`).
+
+Один exe: `python3 tools/mkpack.py build/Quanta.exe game QuantaRacing.exe`.
 
 Сборка exe (MinGW): `cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw.cmake -DCMAKE_BUILD_TYPE=Release && ninja -C build quanta`.

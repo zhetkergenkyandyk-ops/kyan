@@ -1,0 +1,44 @@
+{
+ "src": "../../dl2/decp/jaguar-xj13.glb",
+ "length": 4.48,
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplitMat": "^(Mesh1Mtl|Mesh2Mtl)$",
+ "paint": "^PaletteMaterial006$",
+ "drop": "^(Mesh50Mtl|Mesh67Mtl|Mesh38Mtl|Mesh43Mtl)$",
+ "mats": [
+  {
+   "match": "^PaletteMaterial006$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^Mesh1Mtl$",
+   "texfile": "tex/jag_tyre.png",
+   "metal": 0.0,
+   "rough": 0.88,
+   "noemis": true
+  },
+  {
+   "match": "^Mesh2Mtl$",
+   "metal": 1.0,
+   "rough": 0.12,
+   "noemis": true
+  },
+  {
+   "match": "^Mesh29Mtl$",
+   "texfile": "tex/jag_dash.png"
+  }
+ ]
+}

@@ -18,7 +18,19 @@ QUANTA RACING — авторы ресурсов
   • «Strada GT»: «Ferrari 458 Italia» by vicent091036, CC BY 4.0. Удалены эмблемы.
   • «Formula 89»: «McLaren MP4/5» by vecarz (Sketchfab), CC BY 4.0.
     Изменено: снята спонсорская ливрея, удалены логотипы.
+  • «Трофи 4x4»: «Jeep Wrangler Adventure Rubicon» by vecarz (sketchfab.com/heynic), CC BY-NC-SA.
+    Изменено: удалены надписи на шинах, дисках и в салоне, модель разделена на кузов и колёса.
+  • «Corsa 13»: «Jaguar XJ13 1959» by vecarz (sketchfab.com/heynic), CC BY-NC-SA.
+    Изменено: удалены надписи и эмблемы, табличка на панели закрашена.
+  • «Vento GT3»: «Lamborghini Huracan GT3» by VTX (sketchfab.com/VTX_car), CC BY-NC-SA.
+    Изменено: снята ливрея, удалены логотипы на ремнях, сетке и в салоне.
+  • «Fulmine Ibrida»: «Ferrari LaFerrari Aperta 2017» by VTX (sketchfab.com/VTX_car), CC BY-NC-SA.
+    Изменено: вырезаны эмблемы и надписи (геометрия и карты нормалей).
+  Модели взяты из набора gkjohnson/3d-demo-data (GitHub), где они собраны с указанием авторов.
   Лицензия CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+  Лицензия CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+  Из-за условий NC (некоммерческое использование) игра распространяется только бесплатно;
+  изменённые модели распространяются на тех же условиях (SA).
 
 ТЕКСТУРЫ
   Асфальт, грунт, трава, скалы, песок, снег, бетон, контейнеры — Poly Haven
@@ -26,7 +38,16 @@ QUANTA RACING — авторы ресурсов
   sparse_grass, rocky_terrain_02, rock_face_03, aerial_rocks_02, cliff_side, sand_01,
   coast_sand_01, rocky_trail, gravel_floor, forest_ground_04, snow_02, forest_floor,
   dry_decay_leaves, withered_grass, brushed_concrete, concrete_wall_008, rough_concrete,
-  container_side, corrugated_iron_02. На их основе нарисованы разметка, лужи и поребрики.
+  container_side, corrugated_iron_02. Взяты оригиналы 4K (цвет, нормали, шероховатость/AO),
+  без пережатия. На их основе нарисованы разметка, лужи и поребрики.
+
+3D-МОДЕЛИ ОКРУЖЕНИЯ
+  Poly Haven (polyhaven.com), лицензия CC0: rock_moss_set_01, rock_moss_set_02, boulder_01,
+  rock_07, rock_09, mountainside, namaqualand_boulder_02/03/05, namaqualand_cliff_01/02,
+  namaqualand_rocks_01, coast_rocks_01, quiver_tree_01/02, dead_quiver_trunk,
+  dry_branches_medium_01, tree_stump_01, dead_tree_trunk_02, shrub_01/02/04, fern_02,
+  concrete_road_barrier, old_tyre, utility_box_01, Barrel_01, Barrel_02, barrel_03,
+  industrial_pastic_container, propane_tank, dutch_ship_large_01.
   Фасады зданий, рекламные щиты, толпа на трибунах — сгенерированы процедурно.
 
 ЗВУК И МУЗЫКА

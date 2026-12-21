@@ -1,0 +1,122 @@
+{
+ "src": "../../dl2/decp/lamborghini-huracan-gt3.glb",
+ "length": 4.55,
+ "fix": [
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1
+ ],
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplitMat": "^(MI_Tyre_Flex_Dry_L|EXT_RIM|EXT_Disc)$",
+ "paint": "^EXT_Carpaint_Inst$",
+ "drop": "^(EXT_Banner|EXT_Details|INT_CARBON_BAGE|WorldGridMaterial)$",
+ "mats": [
+  {
+   "match": "^EXT_Carpaint_Inst$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^MI_Tyre_Flex_Dry_L$",
+   "texfile": "tex/lam_tyre.png",
+   "metal": 0.0,
+   "rough": 0.86
+  },
+  {
+   "match": "^INT_DECALS$",
+   "texfile": "tex/lam_int_decals.png"
+  },
+  {
+   "match": "^EXT_Mechanics$",
+   "texfile": "tex/lam_mech.png"
+  },
+  {
+   "match": "^EXT_CALIPER$",
+   "texfile": "tex/lam_caliper.png"
+  },
+  {
+   "match": "^BELT_OMP$",
+   "notex": true,
+   "color": [
+    0.04,
+    0.04,
+    0.045,
+    1
+   ],
+   "metal": 0.0,
+   "rough": 0.9,
+   "nrmfile": "tex/lam_belt_n.png"
+  },
+  {
+   "match": "^(BELT_OMP|SPARCO_FOAM)$",
+   "notex": true,
+   "color": [
+    0.04,
+    0.04,
+    0.045,
+    1
+   ],
+   "metal": 0.0,
+   "rough": 0.9
+  },
+  {
+   "match": "^(INT_Racelogic|LED_RACELOGIC|DISPLAY_SAS|INT_PLATE_AZUL)$",
+   "notex": true,
+   "color": [
+    0.02,
+    0.02,
+    0.02,
+    1
+   ],
+   "metal": 0.0,
+   "rough": 0.5
+  },
+  {
+   "match": "^EXT_RIM$",
+   "metal": 0.9,
+   "rough": 0.3
+  },
+  {
+   "match": "^EXT_Disc$",
+   "metal": 1.0,
+   "rough": 0.45
+  },
+  {
+   "match": "^EXT_Windows$",
+   "rough": 0.02
+  },
+  {
+   "match": "^INT_SAS$",
+   "texfile": "tex/lam_sas.png"
+  },
+  {
+   "match": "^INT_NET$",
+   "texfile": "tex/lam_net.png"
+  }
+ ]
+}

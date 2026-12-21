@@ -134,8 +134,9 @@ def segments(keep, closed=True):
 
 # ---------------------------------------------------------------- материалы
 def tmat(name, base, color=(1, 1, 1, 1), metal=0.0, rough=1.0, emissive=None, emit=False, blend=False, double=False, nscale=1.0, out='out/tex/'):
-    albedo = out + base + '_albedo.jpg'
-    nrm = out + base + '_normal.jpg'; ormf = out + base + '_orm.jpg'; em = out + base + '_emit.jpg'
+    pk = lambda b: next((b + e for e in ('.webp', '.png') if os.path.exists(b + e)), b + '.jpg')   # без потерь (WebP/PNG), если есть
+    albedo = pk(out + base + '_albedo')
+    nrm = pk(out + base + '_normal'); ormf = pk(out + base + '_orm'); em = pk(out + base + '_emit')
     return Mat(name, color=color, metal=metal, rough=rough, albedo=albedo if os.path.exists(albedo) else None,
                normal=nrm if os.path.exists(nrm) else None, orm=ormf if os.path.exists(ormf) else None,
                emissive=emissive, emissive_tex=em if emit and os.path.exists(em) else None, blend=blend, double=double, normal_scale=nscale)
