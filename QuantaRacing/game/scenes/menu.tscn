@@ -6,10 +6,11 @@ script = "res://scripts/menu.lua"
 [node name="Env" type="WorldEnvironment" parent="."]
 background_mode = 2
 sky_type = 0
-sky_top_color = Color(0.012, 0.011, 0.012, 1.0)
-sky_horizon_color = Color(0.42, 0.28, 0.16, 1.0)
-ground_horizon_color = Color(0.09, 0.065, 0.05, 1.0)
+sky_top_color = Color(0.03, 0.028, 0.026, 1.0)
+sky_horizon_color = Color(1.0, 0.86, 0.68, 1.0)
+ground_horizon_color = Color(0.06, 0.045, 0.035, 1.0)
 ground_bottom_color = Color(0.01, 0.009, 0.008, 1.0)
+sky_curve = 0.06
 ambient_light_source = 2
 ambient_light_color = Color(0.36, 0.3, 0.24, 1.0)
 ambient_light_energy = 0.3
@@ -165,6 +166,14 @@ position = Vector3(9.0, 2.5, -14.0)
 albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 emission = Color(1.0, 0.55, 0.18, 1.0)
 emission_energy = 8.0
+
+[node name="Ceiling" type="MeshInstance3D" parent="."]
+mesh = 1
+size = Vector3(80.0, 0.2, 80.0)
+position = Vector3(0.0, 9.5, 0.0)
+albedo_color = Color(0.02, 0.02, 0.022, 1.0)
+roughness = 0.9
+cast_shadow = false
 
 [node name="Wall" type="MeshInstance3D" parent="."]
 mesh = 1

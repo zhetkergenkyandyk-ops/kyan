@@ -25,8 +25,9 @@ mesh_file = "res://cars/kaze/body.glb"
 mesh = 9
 mesh_file = "res://cars/kaze/paint.glb"
 albedo_color = Color(0.92, 0.92, 0.92, 1.0)
-metallic = 0.55
-roughness = 0.12
+metallic = 0.45
+roughness = 0.36
+clearcoat = 1.0
 
 [node name="W_fl" type="VehicleWheel3D" parent="."]
 position = Vector3(-0.83737, 0.35952, -1.28646)

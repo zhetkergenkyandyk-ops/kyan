@@ -55,6 +55,56 @@ def road(kind, src, W=13.0, L=12.0, N=4096, bright=1.0, wet=False, lines='line',
         else: paint += band(W / 2, 0.15) * dash
     elif lines == 'circuit':
         paint += band(0.3, 0.25) + band(W - 0.3, 0.25)
+    # --- настоящая неоднородность асфальта (до разметки): шероховатость от рельефа щебня, накатанные колеи,
+    #     заливка трещин битумом, заплатки; без неё асфальт выглядит ровным серым пластиком
+    from scipy.ndimage import gaussian_filter
+    Hh = sq(tile(load(src, 'disp', mode='L')[..., None].repeat(3, 2), nx, ny, cell)[:N, :])[..., 0]
+    hp = Hh - gaussian_filter(Hh, 6); hp /= max(1e-4, hp.std())                     # выступы щебня (+) и впадины связки (−)
+    def wrapnoise(cells_u, cells_v, seed, sm):   # шум, бесшовный вдоль полотна (по v)
+        r = np.random.default_rng(seed).random((cells_v, cells_u)).astype(np.float32)
+        r = gaussian_filter(r, sm, mode='wrap'); r = (r - r.min()) / max(1e-6, r.max() - r.min())
+        return np.asarray(Image.fromarray((r * 255).astype(np.uint8)).resize((N, N), Image.BICUBIC)).astype(np.float32) / 255
+    low = wrapnoise(64, 64, 11, 3.0); mid = wrapnoise(256, 256, 12, 2.0)
+    rough = 0.80 - np.clip(hp, -2.5, 2.5) * 0.06 + (low - 0.5) * 0.12 + (mid - 0.5) * 0.06
+    alb_k = 1.0 + np.clip(hp, -2.5, 2.5) * 0.06 + (low - 0.5) * 0.12
+    flat = np.zeros((N, N), np.float32)
+    # колеи: накатанные шинами полосы — темнее (резина) и глаже
+    lanes = {'line': [W / 4, 3 * W / 4], 'snow': [W / 4, 3 * W / 4], 'desert': [W / 4, 3 * W / 4], 'city': [W / 6, W / 2, 5 * W / 6], 'circuit': [W * 0.35, W * 0.65]}[lines]
+    trk = np.zeros((N, N), np.float32)
+    for lc in lanes:
+        for o in (-0.82, 0.82):
+            trk += np.exp(-((U - lc - o) / (0.42 if lines != 'circuit' else 0.9)) ** 2)
+    trk = np.clip(trk, 0, 1) * (0.55 + 0.45 * mid)
+    tk = {'circuit': 0.9, 'city': 0.7}.get(lines, 0.7)
+    alb_k *= 1 - 0.24 * tk * trk; rough -= 0.16 * tk * trk; flat += 0.3 * trk
+    # заливка трещин битумом: чёрные глянцевые извилистые полосы (бесшовно по v)
+    seal = np.zeros((N, N), np.float32); rr = np.random.default_rng(31 + len(kind))
+    ppm = N / L   # пикселей на метр вдоль
+    for _ in range(int(W * L / 9)):
+        x, y = rr.uniform(0.3, W - 0.3), rr.uniform(0, L); ang = rr.uniform(0, np.pi); n = int(rr.integers(40, 160))
+        for _k in range(n):
+            ang += rr.normal(0, 0.18); x += np.cos(ang) * 0.025; y += np.sin(ang) * 0.025
+            if x < 0.2 or x > W - 0.2: break
+            px, py = int(x / W * N), int((y % L) * ppm) % N; rad = int(rr.integers(2, 4))
+            seal[max(0, py - rad):py + rad, max(0, px - rad):px + rad] = 1.0
+            if py - rad < 0: seal[N + py - rad:, max(0, px - rad):px + rad] = 1.0
+    seal = gaussian_filter(seal, 1.2, mode='wrap'); seal = np.clip(seal * 1.6, 0, 1)
+    alb_k = alb_k * (1 - 0.6 * seal); rough = rough * (1 - seal) + 0.42 * seal; flat += 0.8 * seal
+    # заплатки: прямоугольники свежего (темнее, глаже) асфальта
+    for _ in range({'circuit': 0, 'city': 4}.get(lines, 2)):
+        x0, y0 = rr.uniform(0.5, W - 3), rr.uniform(0, L); w_, h_ = rr.uniform(1.0, 2.6), rr.uniform(1.2, 4.0)
+        m_ = ((U > x0) & (U < x0 + w_) & (((V - y0) % L) < h_)).astype(np.float32); m_ = gaussian_filter(m_, 5)
+        alb_k *= 1 - 0.11 * m_; rough -= 0.06 * m_
+    if lines == 'city':   # капли масла по центрам полос
+        oil = np.zeros((N, N), np.float32)
+        for _ in range(60):
+            lc = lanes[int(rr.integers(len(lanes)))] + rr.normal(0, 0.25); y = rr.uniform(0, L)
+            oil += np.exp(-(((U - lc) / rr.uniform(0.08, 0.3)) ** 2 + (((V - y + L / 2) % L - L / 2) / rr.uniform(0.1, 0.5)) ** 2))
+        oil = np.clip(oil, 0, 1); alb_k *= 1 - 0.35 * oil; rough = rough * (1 - oil) + 0.3 * oil
+    A = A * alb_k[..., None]
+    Nm = Nm * (1 - flat[..., None].clip(0, 1)) + np.array([0.5, 0.5, 1.0]) * flat[..., None].clip(0, 1)
+    R[..., 1] = np.clip(rough, 0.25, 0.98)
+    R[..., 0] = np.clip(R[..., 0] * (1 - np.clip(-hp, 0, 3) * 0.06), 0.55, 1)       # впадины темнее (затенение)
     paint = np.clip(paint, 0, 1) * np.clip(0.55 + wear * 0.6, 0, 1); yellow = np.clip(yellow, 0, 1) * np.clip(0.55 + wear * 0.6, 0, 1)
     if lines == 'snow': paint *= 0.45
     pc = np.array([0.82, 0.82, 0.78]); yc = np.array([0.85, 0.62, 0.08])
@@ -74,6 +124,27 @@ def road(kind, src, W=13.0, L=12.0, N=4096, bright=1.0, wet=False, lines='line',
     save(np.asarray(Image.fromarray(np.clip(R * 255, 0, 255).astype(np.uint8)).resize((2048, 2048))).astype(np.float32) / 255, OUT + 'road_%s_orm.jpg' % kind, 90)
     print('road', kind)
 
+def enrich(name, k_hp=0.25, k_low=0.14, shift=0.0, rust=False, metal=None, rlo=0.08, rhi=0.98):
+    """Живая шероховатость: от светлоты альбедо (грязь, потёртости) и крупных пятен — вместо ровного «пластика"""
+    from scipy.ndimage import gaussian_filter
+    src = OUT + name + '_orm_src.jpg'; dst = OUT + name + '_orm.jpg'
+    if not os.path.exists(src): Image.open(dst).save(src, quality=95)
+    o = np.asarray(Image.open(src).convert('RGB')).astype(np.float32) / 255
+    a = np.asarray(Image.open(OUT + name + '_albedo.jpg').convert('RGB').resize(o.shape[1::-1])).astype(np.float32) / 255
+    L = a.mean(2); hp = L - gaussian_filter(L, 12); hp /= max(1e-4, hp.std())
+    n = o.shape[0]; rng = np.random.default_rng(abs(hash(name)) % 9999)
+    low = gaussian_filter(rng.random((n // 16, n // 16)).astype(np.float32), 2, mode='wrap'); low = (low - low.min()) / max(1e-6, low.max() - low.min())
+    low = np.asarray(Image.fromarray((low * 255).astype(np.uint8)).resize((n, n), Image.BICUBIC)).astype(np.float32) / 255
+    r = o[..., 1] + shift - np.clip(hp, -3, 3) * k_hp * 0.25 + (low - 0.5) * k_low * 2
+    if rust:   # рыжие (ржавые) места — шершавые и не металл
+        rs = np.clip((a[..., 0] - a[..., 2]) * 4 - 0.4, 0, 1) * np.clip(1 - np.abs(a[..., 0] - 0.45) * 2, 0, 1)
+        r = r * (1 - rs) + 0.92 * rs
+        if metal is not None: o[..., 2] = metal * (1 - rs)
+    elif metal is not None: o[..., 2] = metal
+    o[..., 1] = np.clip(r, rlo, rhi)
+    o[..., 0] = np.clip(o[..., 0] * (1 - np.clip(-hp, 0, 3) * 0.05), 0.4, 1)
+    save(o, dst, 92); print('enrich', name, 'rough %.2f±%.2f' % (o[..., 1].mean(), o[..., 1].std()))
+
 def material(name, src, size=2048, tint=(1, 1, 1), hue=None):
     d = load(src, 'diff', size) * np.array(tint)
     if hue is not None:   # сдвиг оттенка (контейнеры)
@@ -85,7 +156,7 @@ def material(name, src, size=2048, tint=(1, 1, 1), hue=None):
     a = load(src, 'arm', size); save(a, OUT + name + '_orm.jpg'); print(name)
 
 if __name__ == '__main__':
-    what = sys.argv[1:] or ['terrain', 'road', 'mat']
+    what = sys.argv[1:] or ['terrain', 'road', 'mat', 'enrich']
     if 'terrain' in what: terrain_layers()
     if 'road' in what:
         road('line', 'asphalt_04', W=12, bright=0.62, desat=0.8)
@@ -99,3 +170,9 @@ if __name__ == '__main__':
         hues = [(0, 1, 1), (0.67, 1.1, 0.9), (0.27, 1.1, 0.9), (0.75, 1.3, 1.1), (0.0, 0.05, 1.1), (0.57, 0.9, 0.6)]
         for k, h in enumerate(hues): material('container%d' % k, 'container_side', 1024, hue=h)
         material('corrugated', 'corrugated_iron_02', 1024)
+    if 'enrich' in what:
+        enrich('barrier', shift=-0.04); enrich('concrete', shift=-0.02); enrich('wall_dark', shift=-0.06)
+        enrich('shoulder'); enrich('curb', shift=-0.12); enrich('curb_blue', shift=-0.12)
+        enrich('galv', k_hp=0.4, k_low=0.18, shift=-0.05, rlo=0.18, rhi=0.75)
+        enrich('corrugated', k_low=0.16, shift=-0.05, metal=0.85, rust=True)
+        for k in range(6): enrich('container%d' % k, k_hp=0.35, k_low=0.18, shift=-0.12, rust=True)

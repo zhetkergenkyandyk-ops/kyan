@@ -233,8 +233,8 @@ def build(T, outdir, resdir):
     def edge(off):   # точка на расстоянии off вправо (с креном)
         return C3 + R3 * off[:, None] + up3 * (bank * off)[:, None] if np.ndim(off) else C3 + R3 * off + up3 * (bank * off)[:, None]
     s_along = np.arange(line.n) * line.ds
-    road_mat = tmat('road', T['road_tex'], rough=1, metal=0)
-    shoulder_mat = tmat('shoulder', T.get('shoulder_tex', 'shoulder'), color=T.get('shoulder_color', (0.55, 0.55, 0.55, 1)))
+    road_mat = tmat('road_macro', T['road_tex'], rough=1, metal=0, nscale=1.5)
+    shoulder_mat = tmat('shoulder_macro', T.get('shoulder_tex', 'shoulder'), color=T.get('shoulder_color', (0.55, 0.55, 0.55, 1)), nscale=1.4)
     curb_mat = tmat('curb', T.get('curb_tex', 'curb'))
     road_meshes = []; col_meshes = []
     CH = 100
@@ -276,7 +276,7 @@ def build(T, outdir, resdir):
     # --- ограждения
     walls = Mesh(); wcol = Mesh(); posts = Mesh()
     wall_kind = T.get('walls', 'concrete'); off = hw + T.get('runoff', 6.0)
-    wall_mat = tmat('wall', 'barrier' if wall_kind == 'concrete' else 'galv', metal=0 if wall_kind == 'concrete' else 1, rough=1)
+    wall_mat = tmat('wall_macro' if wall_kind == 'concrete' else 'wall', 'barrier' if wall_kind == 'concrete' else 'galv', metal=0 if wall_kind == 'concrete' else 1, rough=1, nscale=1.4)
     ad_mats = [tmat('ad%d' % i, 'ad%d' % i, rough=0.5) for i in range(6)]
     ads = Mesh()
     for side in (-1, 1):

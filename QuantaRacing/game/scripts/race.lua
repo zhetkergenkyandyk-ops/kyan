@@ -285,7 +285,7 @@ function _ready()
   cam = get_node("Cam")
   WEATHER = WX.resolve(R.weather or "clear", R.track)
   LT.apply(track, R.track, TI.night)
-  WX.setup(self, track, WEATHER, TI.night, (S.data.settings.volume or 0) - 4)
+  WX.setup(self, track, WEATHER, TI.night and TI.tod == "Ночь", (S.data.settings.volume or 0) - 4)
   local diff = ({0.84, 0.93, 1.0})[R.difficulty or 2]
   if R.mode == "net" then
     local slot = 1

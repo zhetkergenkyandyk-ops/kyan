@@ -48,15 +48,19 @@ function W.setup(root, track, kind, night, sfx_db)
     env.clouds_enabled = true; env.clouds_coverage = storm and 1.0 or 0.92; env.clouds_density = storm and 1.4 or 1.0
     if not night then
       sun.light_energy = st.sun_e * (storm and 0.3 or 0.45); sun.light_color = Color(0.9, 0.9, 0.95, 1)
+      -- за тучами закатное солнце не видно: поднимаем его, иначе небо, облака и дымка красятся в рыжий
+      local r = sun.rotation; if r.x > -0.75 then sun.rotation = Vector3(-0.75, r.y, r.z) end
       env.background_mode = 2; env.sky_type = 0
       local k = storm and 0.7 or 1.0
       env.sky_top_color = Color(0.34 * k, 0.37 * k, 0.42 * k, 1); env.sky_horizon_color = Color(0.62 * k, 0.64 * k, 0.67 * k, 1)
       env.ground_horizon_color = Color(0.3 * k, 0.3 * k, 0.31 * k, 1); env.ground_bottom_color = Color(0.1, 0.1, 0.1, 1)
       env.fog_light_color = Color(0.55 * k, 0.58 * k, 0.63 * k, 1)
       env.ambient_light_source = 2; env.ambient_light_color = Color(0.46 * k, 0.49 * k, 0.55 * k, 1)
-      env.ambient_light_energy = storm and 1.8 or 1.5
-      env.tonemap_exposure = (env.tonemap_exposure or 1) * 1.2
-      env.adjustment_saturation = 0.85
+      -- под тучами свет только рассеянный: сильнее окружение и мягкий AgX, иначе тёмный мокрый асфальт уходит в чёрное
+      env.ambient_light_energy = storm and 3.0 or 2.7
+      env.tonemap_mode = 4; env.tonemap_exposure = (env.tonemap_exposure or 1) * 1.25
+      env.ssao_intensity = 1.3
+      env.adjustment_saturation = 0.85; env.adjustment_contrast = 1.0
     end
     env.fog_enabled = true; env.fog_density = math.max(fogd * 5, storm and 0.0028 or 0.0018); env.fog_sun_scatter = 0.1
     env.wetness = storm and 1.0 or 0.85; env.puddles = storm and 0.85 or 0.6

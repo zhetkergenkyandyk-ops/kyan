@@ -10,9 +10,59 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/CMak
    target_link_options(quanta PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
    if(EXISTS ${CMAKE_SOURCE_DIR}/res/app.rc)
      target_sources(quanta PRIVATE ${CMAKE_SOURCE_DIR}/res/app.rc)
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/light.frag src_engine/shaders/light.frag
+--- eng/QuantaEngine_source/shaders/light.frag	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/shaders/light.frag	2026-12-21 12:29:49.418793948 +0000
+@@ -96,6 +96,8 @@
+   vec4 A = texture(gAlb, vUV), Nn = texture(gNrm, vUV), E = texture(gEm, vUV);
+   if (E.a > 0.5) { oCol = vec4(E.rgb, 1.0); return; }   // без освещения
+   vec3 alb = A.rgb; float matAO = A.a; vec3 N = decodeN(Nn.xy); float rough = Nn.z, metal = Nn.w;
++  float cc = (E.a > 0.015 && E.a < 0.1) ? saturate((E.a - 0.02) / 0.07) : 0.0;   // лак поверх краски
++  float sunSh = 0.0;
+   if (dbg == 1) { oCol = vec4(alb, 1); return; }
+   if (dbg == 2) { oCol = vec4(N * 0.5 + 0.5, 1); return; }
+   if (dbg == 7) { oCol = vec4(alb * (0.25 + 0.75 * max(dot(N, V), 0.0)), 1); return; }   // кластеры: цвет и форма
+@@ -131,7 +133,7 @@
+     }
+     if (uFx.x > 0.5 && sh > 0.02 && nl > 0.0) sh *= contactShadow(P, N, uSunDir.xyz, vd, px);
+     if (uCloud1.z > 0.5 && sh > 0.0) sh *= cloudShadow(P);   // тени облаков бегут по земле
+-    col += shadeEx(N, V, uSunDir.xyz, diffC, f0, a, rough, uSunCol.rgb, ms, matAO) * sh;
++    col += shadeEx(N, V, uSunDir.xyz, diffC, f0, a, rough, uSunCol.rgb, ms, matAO) * sh; sunSh = sh;
+     if (foliage) {   // просвет: мягкий свет с обратной стороны и яркий ореол против солнца
+       float back = saturate(-nl) * 0.35 + pow(saturate(dot(-V, uSunDir.xyz)), 4.0) * 0.9;
+       col += diffC * diffC * 2.2 * uSunCol.rgb * (sh * back / PI);
+@@ -145,8 +147,9 @@
+     Light Lt = lights[clu[off + k]]; vec3 dl = Lt.posRange.xyz - P; float d2 = dot(dl, dl); float r = Lt.posRange.w; if (d2 > r * r) continue;
+     float d = sqrt(d2); vec3 l = dl / max(d, 1e-4);
+     vec3 c;   // вклад без тени: сначала свет (дёшево), тень — только если он есть
+-    if (lampRect(Lt)) c = rectLight(Lt, P, N, V, diffC, f0, rough, matAO);
+-    else { float att = lampFalloff(Lt, d2) * lampCone(Lt, l); if (att <= 0.0) continue; c = shadeSphere(N, V, dl, Lt.axX.w, diffC, f0, a, rough, Lt.color.rgb * att, ms, matAO); }
++    if (lampRect(Lt)) { c = rectLight(Lt, P, N, V, diffC, f0, rough, matAO); if (cc > 0.0) c += rectLight(Lt, P, N, V, vec3(0), vec3(0.04), 0.06, matAO) * cc; }   // + блик лака
++    else { float att = lampFalloff(Lt, d2) * lampCone(Lt, l); if (att <= 0.0) continue; c = shadeSphere(N, V, dl, Lt.axX.w, diffC, f0, a, rough, Lt.color.rgb * att, ms, matAO);
++      if (cc > 0.0) c += shadeSphere(N, V, dl, Lt.axX.w, vec3(0), vec3(0.04), 0.0036, 0.06, Lt.color.rgb * att, vec3(1), matAO) * cc; }
+     if (max(c.r, max(c.g, c.b)) <= 0.0) continue;
+ #ifdef RT
+     if (uRT.x > 0.5) { if (Lt.params.w > -0.75) c *= rtLampShadow(Lt, P, N, vd, px, float(k)); }   // все лампы с тенью, без атласа
+@@ -181,8 +184,15 @@
+ #ifdef RT
+   if (uRT.y > 0.5) { vec4 s = upHalf(tSSR, vUV, vd); envS = mix(envS, s.rgb * mix(1.0, specOcc, 0.35), smoothstep(0.75, 0.45, rough)); } else   // отражения лучами (a — глубина)
+ #endif
+-  if (uSSR.x > 0.5) { vec4 s = upHalf(tSSR, vUV, vd); envS = mix(envS, s.rgb * mix(1.0, specOcc, 0.35), s.a * smoothstep(0.75, 0.35, rough)); }
++  if (uSSR.x > 0.5 && cc <= 0.0) { vec4 s = upHalf(tSSR, vUV, vd); envS = mix(envS, s.rgb * mix(1.0, specOcc, 0.35), s.a * smoothstep(0.75, 0.35, rough)); }
+   col += envS * fss * ms;   // многократное рассеяние (энергия не теряется на металлах)
++  if (cc > 0.0) {   // лак: тонкий прозрачный слой (F0 = 0,04, почти зеркальный) — всё, что под ним, чуть гаснет на величину его отражения
++    const float ccR = 0.045; vec2 abc = envBRDF(nv, ccR); float Fc = (0.04 * abc.x + abc.y) * cc;
++    vec3 coat = textureLod(tEnv, R, sqrt(ccR) * mips).rgb * uMisc.y * specOcc;
++    if (uSSR.x > 0.5) { vec4 s = upHalf(tSSR, vUV, vd); coat = mix(coat, s.rgb * mix(1.0, specOcc, 0.35), s.a); }
++    col = col * (1.0 - Fc) + coat * Fc;
++    if (uSunCol.w > 0.5 && sunSh > 0.0) col += shadeEx(N, V, uSunDir.xyz, vec3(0), vec3(0.04), ccR * ccR, ccR, uSunCol.rgb, vec3(1), matAO) * sunSh * cc;
++  }
+   col += E.rgb;
+   if (dbg == 4) { oCol = vec4(vec3(ao * matAO), 1); return; }
+   if (dbg == 5) { oCol = vec4(vx ? vg.rgb : irr * uMisc.x, 1); return; }   // непрямой свет
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/mesh.frag src_engine/shaders/mesh.frag
 --- eng/QuantaEngine_source/shaders/mesh.frag	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/shaders/mesh.frag	2026-12-21 07:35:57.347625957 +0000
++++ src_engine/shaders/mesh.frag	2026-12-21 12:18:15.704832384 +0000
 @@ -76,6 +76,8 @@
    tn.xy *= inst[vI].albedo.w; return normalize(cotangent(N, vWP, vLP.xz) * normalize(tn + vec3(0, 0, 1e-4)));
  }
@@ -22,10 +72,17 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
  void main() {
    gFlags = inst[vI].flags.x; gUV = inst[vI].uvXform; uvec4 tx = inst[vI].tex; vec4 rmac = inst[vI].rmac;
    bool terr = inst[vI].flags.z == 2;
-@@ -181,6 +183,23 @@
+@@ -181,6 +183,30 @@
    vec4 orm = terr ? vec4(1, 1, 0, 1) : samp(tx.z);   // glTF: R — AO, G — шероховатость, B — металл
    float rough = clamp(terr ? tRough(tw) : orm.g * rmac.x, 0.03, 1.0), metal = terr ? 0.0 : saturate(orm.b * rmac.y);
    float ao = terr ? 1.0 : mix(1.0, orm.r, rmac.w);
++  // крупная неоднородность по миру (асфальт, бетон): пятна темнее/светлее и глаже/шершавее — плитка текстуры не повторяется
++  if ((gFlags & 1024) != 0) {
++    vec2 q = vWP.xz;
++    float m1 = wnoise(q * 0.045) * 0.6 + wnoise(q * 0.17 + 5.3) * 0.4, m2 = wnoise(q * 0.9 + 13.7);
++    a.rgb *= mix(0.82, 1.14, m1) * mix(0.94, 1.05, m2);
++    rough = clamp(rough + (m1 - 0.5) * 0.18 + (m2 - 0.5) * 0.08, 0.05, 1.0);
++  }
 +  // погода: мокрые поверхности (темнее и глаже) и лужи с рябью на горизонтальных
 +  if (uTune.y > 0.001 && (gFlags & (2 | 64 | 256)) == 0) {
 +    float up = smoothstep(0.5, 0.92, N.y), w = uTune.y * mix(0.45, 1.0, up), por = 1.0 - metal;
@@ -46,6 +103,31 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    // геометрическое сглаживание бликов (меньше мерцания на мелких деталях)
    vec3 dn = fwidth(N); rough = max(rough, min(sqrt(dot(dn, dn)) * 0.35, 0.6));
    bool dbgC = int(uMisc.w + 0.5) == 7;   // отладка «Кластеры»: у каждого кластера свой цвет, обычные сетки — серые
+@@ -192,6 +218,8 @@
+   if ((gFlags & 256) != 0) em *= vCol.rgb;   // частицы: свечение — своего цвета у каждой
+   float fl = (gFlags & 2) != 0 ? 1.0 : (gFlags & 64) != 0 ? 0.25 : 0.0;   // 1 — без освещения, ¼ — листва (свет просвечивает)
+   if (fl > 0.5) em = a.rgb;   // без освещения: цвет как есть
++  float cc = float((gFlags >> 16) & 255) / 255.0;   // лак: в альфе свечения полосой 0,02…0,09 (листва — 0,25, без света — 1)
++  if (fl == 0.0 && cc > 0.0) fl = 0.02 + 0.07 * cc;
+   o3 = dbgC ? vec4(0.0) : vec4(em, fl);
+ #ifdef PICK
+   oPick = uvec2(vI + 1u, floatBitsToUint(gl_FragCoord.z));
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/ssr.frag src_engine/shaders/ssr.frag
+--- eng/QuantaEngine_source/shaders/ssr.frag	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/shaders/ssr.frag	2026-12-21 12:18:15.705213509 +0000
+@@ -3,9 +3,11 @@
+ #include "common.glsl"
+ layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
+ layout(set = 1, binding = 0) uniform sampler2D tPrev; layout(set = 1, binding = 5) uniform sampler2D gNrm; layout(set = 1, binding = 7) uniform sampler2D gDepth;
++layout(set = 1, binding = 6) uniform sampler2D gEm;
+ void main() {
+   float dz = texture(gDepth, vUV).r; if (dz <= 0.0) { oCol = vec4(0); return; }
+-  vec4 nn = texture(gNrm, vUV); float rough = nn.z; if (rough > 0.75) { oCol = vec4(0); return; }
++  vec4 nn = texture(gNrm, vUV); float rough = nn.z; float ea = texture(gEm, vUV).a; if (ea > 0.015 && ea < 0.1) rough = 0.04;   // лак — зеркальный
++  if (rough > 0.75) { oCol = vec4(0); return; }
+   vec3 P = worldFromDepth(vUV, dz); vec3 N = decodeN(nn.xy); vec3 V = normalize(P - uCamPos.xyz);
+   if (uJitter.w > 0.5) V = viewRay(vUV);
+   vec3 R = reflect(V, N);
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/lua_api.cpp src_engine/src/game/lua_api.cpp
 --- eng/QuantaEngine_source/src/game/lua_api.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/game/lua_api.cpp	2026-12-20 20:38:33.966610941 +0000
@@ -268,9 +350,32 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    if (!demo.empty()) { i18n::init(); if (!fs::exists(fs::join(demo, "project.quanta"))) { std::string err; if (!pm::createProject(demo, "BasicProject", 1, &err)) { loge("%s", err.c_str()); return 4; } } path = demo; }
  
    // редактор
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/model.cpp src_engine/src/render/model.cpp
+--- eng/QuantaEngine_source/src/render/model.cpp	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/render/model.cpp	2026-12-21 12:17:58.845084741 +0000
+@@ -172,6 +172,8 @@
+     // BLEND: настоящее смешивание — только если прозрачен сам цвет (стекло); листва с альфой в текстуре остаётся отсечением (с тенями)
+     mt.blend = m.alpha_mode == cgltf_alpha_mode_blend && m.pbr_metallic_roughness.base_color_factor[3] < .99f; mt.mask = m.alpha_mode != cgltf_alpha_mode_opaque && !mt.blend; mt.alphaCut = m.alpha_mode == cgltf_alpha_mode_mask ? m.alpha_cutoff : .45f; mt.doubleSided = m.double_sided;
+     std::string ln = mt.name; for (auto& ch : ln) ch = (char)tolower(ch);
++    if (m.has_clearcoat) mt.clearcoat = m.clearcoat.clearcoat_factor;
++    mt.macro = ln.find("macro") != std::string::npos;
+     if (ln.find("leaf") != std::string::npos || ln.find("foliage") != std::string::npos || ln.find("twig") != std::string::npos) mt.kind = 2;
+     else if (ln.find("drygrass") != std::string::npos) mt.kind = 2;
+     else if (ln == "water" || ln.rfind("water.", 0) == 0) mt.kind = 5;   // вода: бегущая рябь в шейдере
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/model.h src_engine/src/render/model.h
+--- eng/QuantaEngine_source/src/render/model.h	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/render/model.h	2026-12-21 12:17:58.844955511 +0000
+@@ -13,6 +13,7 @@
+   vec4 baseColor{1, 1, 1, 1}; vec3 emissiveF{0, 0, 0};
+   float rough = .7f, metal = 0, normalScale = 1, alphaCut = .5f;
+   bool mask = false, blend = false, doubleSided = false;
++  float clearcoat = 0; bool macro = false;   // лак (KHR_materials_clearcoat); крупная неоднородность (имя содержит «macro»)
+   int kind = 0;   // 0 обычный, 2 листва (просвечивает), 3 кожа, 4 ткань
+   std::string name;
+ };
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/renderer.cpp src_engine/src/render/renderer.cpp
 --- eng/QuantaEngine_source/src/render/renderer.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/render/renderer.cpp	2026-12-21 06:54:47.661236415 +0000
++++ src_engine/src/render/renderer.cpp	2026-12-21 12:17:58.844523287 +0000
 @@ -796,7 +796,7 @@
      F.q1 = {(float)u.rtScreenSteps, u.rtReflRoughMax, (float)u.contactSteps, u.contactLenScale};
      F.q2 = {(float)u.ssaoSamples, (float)u.ssgiSamples, (float)u.shadowTaps, 0}; }
@@ -280,10 +385,37 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    float vxVs0 = 2.f * clampf(env.giDistance, 8.f, 400.f) / (float)(VXR << (VXNL - 1));
    vec3 vxWant[VXNL];
    if (vxOn) {
+@@ -866,7 +866,7 @@
+   jobs::each(nd, 256, [&](size_t i) {
+     const Draw& d = draws[i]; const Material& m = d.mat;
+     Inst I; I.M = d.M; I.P = d.prevM; I.tint = d.tint; I.tex[0] = m.tAlb; I.tex[1] = m.tNrm; I.tex[2] = m.tORM; I.tex[3] = m.tEm;
+-    I.albedo = m.albedo; I.emission = vec4(m.emission, (m.tNrm || m.kind == 2) ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags | (m.doubleSided ? 128 : 0); I.flags[1] = (m.flags & 32) ? (int)(clampf(m.wind, 0.f, 100.f) * 1000.f) : (int)(clampf(m.refract, 0.f, 1.f) * 1000.f); I.flags[2] = m.kind; I.flags[3] = 0;
++    I.albedo = m.albedo; I.emission = vec4(m.emission, (m.tNrm || m.kind == 2) ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags | (m.doubleSided ? 128 : 0) | (m.macro ? 1024 : 0) | ((int)(clampf(m.clearcoat, 0.f, 1.f) * 255.f + .5f) << 16); I.flags[1] = (m.flags & 32) ? (int)(clampf(m.wind, 0.f, 100.f) * 1000.f) : (int)(clampf(m.refract, 0.f, 1.f) * 1000.f); I.flags[2] = m.kind; I.flags[3] = 0;
+     if (d.bones && d.nBones > 0) I.flags[3] = (int)((boneOff.find(d.bones)->second.first + 1u) | ((uint32_t)d.nBones << 20));   // find, не []: из потоков только чтение
+     std::memcpy(inst.ptr + i * sizeof(Inst), &I, sizeof(Inst));
+     s_cnt[i] = d.count;
+@@ -1376,7 +1376,7 @@
+     gpu::gpuMark(c, "лучи: отражения");
+     v->rtSeen = v->frame; v->rtValid = true; v->rtCur ^= 1;   // эта пара — история следующего кадра
+   } else {
+-    if (env.ssr && !v->reset) fsPass(c, v->ssr, pSSR, {T(0, prevTAA), T(5, v->nrm, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP)});
++    if (env.ssr && !v->reset) fsPass(c, v->ssr, pSSR, {T(0, prevTAA), T(5, v->nrm, gpu::S_NEAREST_CLAMP), T(6, v->em, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP)});
+     else gpu::clearColor(c, v->ssr, {0, 0, 0, 0});
+     gpu::gpuMark(c, "ssr");
+   }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/renderer.h src_engine/src/render/renderer.h
 --- eng/QuantaEngine_source/src/render/renderer.h	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/render/renderer.h	2026-12-21 06:54:47.660346839 +0000
-@@ -60,6 +60,7 @@
++++ src_engine/src/render/renderer.h	2026-12-21 12:17:58.842830394 +0000
+@@ -17,6 +17,8 @@
+   int kind = 0;                                      // 1 — вода (бегущая рябь)
+   float wind = 0;                                    // флаг 32: качание на ветру — размах (м) при весе вершины 1 (вес — альфа цвета вершины)
+   bool doubleSided = false;
++  float clearcoat = 0;                               // лак поверх материала (краска машин): второй, зеркальный слой бликов
++  bool macro = false;                                // крупная неоднородность по миру (асфальт, бетон): разбивает повтор плитки
+ };
+ struct MeshRef { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize vOff = 0, iOff = 0; uint32_t count = 0; };
+ struct Draw {
+@@ -60,6 +62,7 @@
    bool autoExposure = false;
    bool adjust = false; float bright = 1, contrast = 1, satur = 1;
    float sharpen = .25f, vignette = 0;
@@ -293,8 +425,16 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  };
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/node.cpp src_engine/src/scene/node.cpp
 --- eng/QuantaEngine_source/src/scene/node.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/node.cpp	2026-12-21 06:54:47.656319542 +0000
-@@ -247,6 +247,8 @@
++++ src_engine/src/scene/node.cpp	2026-12-21 12:17:58.846212702 +0000
+@@ -123,6 +123,7 @@
+     FILEP(c, "albedo_texture", "Текстура альбедо", IMG, "Материал");
+     F(c, "metallic", "Металличность", 0, 0, 1, .01f, "Материал");
+     F(c, "roughness", "Шероховатость", 1, 0, 1, .01f, "Материал");
++    F(c, "clearcoat", "Лак", 0, 0, 1, .01f, "Материал").tip = "Прозрачный глянцевый слой поверх материала, как лак на кузове машины: чёткие отражения неба и бликов над более матовой краской";
+     FILEP(c, "orm_texture", "Текстура ORM", IMG, "Материал").tip = "R — затенение (AO), G — шероховатость, B — металличность (как в glTF)";
+     FILEP(c, "normal_texture", "Карта нормалей", IMG, "Материал");
+     F(c, "normal_scale", "Сила нормалей", 1, -16, 16, .01f, "Материал");
+@@ -247,6 +248,8 @@
      F(c, "dof_focus_distance", "Фокус", 10, .1f, 1000, .05f, "Эффекты камеры").visible = dof;
      F(c, "dof_blur_amount", "Сила размытия", .5f, 0, 1, .01f, "Эффекты камеры").visible = dof;
      { auto& p = F(c, "wind_direction", "Направление", 30, -360, 360, .5f, "Ветер"); p.hint = "°"; p.tip = "Куда дует ветер: трава, листва и деревья качаются по нему"; }
@@ -303,10 +443,30 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      F(c, "wind_strength", "Сила", 1, 0, 4, .01f, "Ветер"); F(c, "wind_speed", "Порывы", 1, 0, 5, .01f, "Ветер").tip = "Как быстро бегут волны порывов";
      B(c, "ssil_enabled", "Включён", false, "Непрямой свет").tip = "Свет отражается от освещённых поверхностей на соседние: цветные отсветы, мягкий подсвет теней, тёмные закрытые помещения";
      auto gi = [](const Node& n) { return n.b("ssil_enabled"); };
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/terrain.cpp src_engine/src/scene/terrain.cpp
+--- eng/QuantaEngine_source/src/scene/terrain.cpp	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/scene/terrain.cpp	2026-12-21 12:23:51.309175464 +0000
+@@ -474,7 +474,7 @@
+ }
+ vec3 layerColor(const Node* n, int k) { vec3 c = layerLinear(n, k); auto s = [](float x) { return lin2srgb8(x) / 255.f; }; return {s(c.x), s(c.y), s(c.z)}; }
+ rnd::Material material(const Node* n) {
+-  Layers& L = layers(); rnd::Material m; m.kind = 2; m.flags = 8;
++  Layers& L = layers(); rnd::Material m; m.kind = 2; m.flags = 8; m.macro = true;
+   uint32_t alb[NLAYER], nrm[NLAYER]; float tile[NLAYER], rough[NLAYER]; vec4 tint[NLAYER];
+   for (int k = 0; k < NLAYER; k++) {
+     const std::string& ft = n->s(lp(k, "texture")); const std::string& fn = n->s(lp(k, "normal"));
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/world.cpp src_engine/src/scene/world.cpp
 --- eng/QuantaEngine_source/src/scene/world.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/world.cpp	2026-12-21 06:54:47.660651702 +0000
-@@ -392,7 +392,7 @@
++++ src_engine/src/scene/world.cpp	2026-12-21 12:17:58.845511665 +0000
+@@ -367,6 +367,7 @@
+   m.flags = (tr == 1 ? 1 : 0) | (tr == 2 ? 16 : 0) | (n->i("shading_mode") == 0 ? 2 : 0) | (n->b("uv1_triplanar") ? 4 : 0) | (n->b("vertex_color_use_as_albedo") ? 8 : 0);
+   m.alphaCut = n->f("alpha_scissor_threshold"); m.doubleSided = n->i("cull_mode") == 1;
+   if (tr == 2) { m.refract = n->f("refraction"); m.kind = n->b("water") ? 1 : 0; }
++  m.clearcoat = n->f("clearcoat");
+   return m;
+ }
+ rnd::Env envFrom(const Node* w) {
+@@ -392,7 +393,7 @@
    e.volLength = w->f("volumetric_fog_length"); e.volIntensity = w->f("volumetric_fog_intensity");
    e.contactShadows = w->b("contact_shadows"); e.chromatic = w->f("chromatic_aberration"); e.grain = w->f("film_grain"); e.sharpen = w->f("sharpen");
    e.motionBlur = w->f("motion_blur"); e.dof = w->b("dof_enabled"); e.dofFocus = w->f("dof_focus_distance"); e.dofAperture = w->f("dof_blur_amount");
@@ -315,3 +475,12 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    e.clouds = w->b("clouds_enabled"); e.cloudCover = w->f("clouds_coverage"); e.cloudDensity = w->f("clouds_density"); e.cloudHeight = w->f("clouds_height");
    e.cloudThick = w->f("clouds_thickness"); e.cloudWind = w->f("clouds_wind_speed"); e.cloudWindDir = w->f("clouds_wind_direction"); e.cloudShadows = w->b("clouds_shadows");
    return e;
+@@ -482,7 +483,7 @@
+               if (rc.own || P.mat < 0 || P.mat >= (int)md->mats.size()) d.mat = rc.mat;
+               else { const Material& mm = md->mats[P.mat]; rnd::Material r; r.albedo = mm.baseColor; r.tAlb = mm.albedo; r.tNrm = mm.normal; r.tORM = mm.mr;
+                 r.rough = mm.rough; r.metal = mm.metal; r.normalScale = mm.normalScale; r.aoK = 0; r.emission = mm.emissiveF; r.tEm = mm.emissive;
+-                r.flags = mm.blend ? 16 : mm.mask ? 1 : 0; r.kind = mm.kind == 5 ? 1 : 0; r.refract = mm.kind == 5 ? .5f : 0.f; if (mm.kind == 5) r.flags = 16; r.alphaCut = mm.alphaCut; r.doubleSided = mm.doubleSided; d.mat = r; }
++                r.flags = mm.blend ? 16 : mm.mask ? 1 : 0; r.kind = mm.kind == 5 ? 1 : 0; r.refract = mm.kind == 5 ? .5f : 0.f; if (mm.kind == 5) r.flags = 16; r.alphaCut = mm.alphaCut; r.doubleSided = mm.doubleSided; r.clearcoat = mm.clearcoat; r.macro = mm.macro; d.mat = r; }
+               d.castShadow = rc.castShadow; d.box = sk >= 0 && sbox.valid() ? sbox : xformBox(P.box, d.M); if (sk < 0) cluDraw(d, P.clu.get());
+               F.draws.push_back(d); F.drawNodes.push_back(n); }
+           }

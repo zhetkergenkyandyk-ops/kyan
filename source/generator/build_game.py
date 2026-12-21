@@ -38,7 +38,7 @@ def car_scene(c):
     car('Shape', 'CollisionShape3D', shape=0, size=(track + 0.15, top - bottom, L * 0.94), position=(0.0, (top + bottom) / 2, 0.0))
     car.add(model('Body', res + 'body.glb'))
     if os.path.exists(os.path.join(dst, 'paint.glb')):
-        pp = dict(albedo_color=C(*c['color']), metallic=0.55, roughness=0.12) if c['paint'] else {}
+        pp = dict(albedo_color=C(*c['color']), metallic=0.45, roughness=0.36, clearcoat=1.0) if c['paint'] else {}
         car.add(model('Paint', res + 'paint.glb', **pp))
     for k, w in W.items():
         trac = c['drive'] == 'AWD' or (c['drive'] == 'FWD' and k[0] == 'f') or (c['drive'] == 'RWD' and k[0] == 'r')
@@ -102,8 +102,8 @@ def tracks_info():
 def showroom():
     """Шоурум для меню: тёмная студия, глянцевый пол, мягкий свет, поворотный стол"""
     root = N('Menu', 'Node3D', script='res://scripts/menu.lua')
-    root('Env', 'WorldEnvironment', background_mode=2, sky_type=0, sky_top_color=C(0.012, 0.011, 0.012), sky_horizon_color=C(0.42, 0.28, 0.16),
-         ground_horizon_color=C(0.09, 0.065, 0.05), ground_bottom_color=C(0.01, 0.009, 0.008), ambient_light_source=2, ambient_light_color=C(0.36, 0.3, 0.24),
+    root('Env', 'WorldEnvironment', background_mode=2, sky_type=0, sky_top_color=C(0.03, 0.028, 0.026), sky_horizon_color=C(1.0, 0.86, 0.68),
+         ground_horizon_color=C(0.06, 0.045, 0.035), ground_bottom_color=C(0.01, 0.009, 0.008), sky_curve=0.06, ambient_light_source=2, ambient_light_color=C(0.36, 0.3, 0.24),
          ambient_light_energy=0.3, tonemap_mode=4, tonemap_exposure=1.1, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=1.0, vignette=0.6,
          ssil_enabled=True, gi_method=0, fog_enabled=False,
          contact_shadows=True, sharpen=0.35)
@@ -122,6 +122,8 @@ def showroom():
     for k in range(7):   # светящиеся полосы на дальней стене
         x = (k - 3) * 3.0
         root('Strip%d' % k, 'MeshInstance3D', mesh=1, size=(0.08, 5.0, 0.08), position=(x, 2.5, -14.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.55, 0.18), emission_energy=8.0)
+    # потолок: небо окружения — это «софтбоксы» для отражений в лаке, а видно его не должно быть
+    root('Ceiling', 'MeshInstance3D', mesh=1, size=(80.0, 0.2, 80.0), position=(0.0, 9.5, 0.0), albedo_color=C(0.02, 0.02, 0.022), roughness=0.9, cast_shadow=False)
     root('Wall', 'MeshInstance3D', mesh=1, size=(40.0, 12.0, 0.4), position=(0.0, 6.0, -14.4), albedo_color=C(0.03, 0.03, 0.035), roughness=0.5)
     root('Cam', 'Camera3D', current=True, position=(5.2, 1.6, 6.2), fov=40.0, far=200.0)
     root('Music', 'AudioStreamPlayer', stream='res://audio/menu_music.wav', loop=True, autoplay=True, volume_db=-8.0)
