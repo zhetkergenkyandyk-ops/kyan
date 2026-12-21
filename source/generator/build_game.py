@@ -105,7 +105,8 @@ def showroom():
     root('Env', 'WorldEnvironment', background_mode=2, sky_type=0, sky_top_color=C(0.012, 0.011, 0.012), sky_horizon_color=C(0.42, 0.28, 0.16),
          ground_horizon_color=C(0.09, 0.065, 0.05), ground_bottom_color=C(0.01, 0.009, 0.008), ambient_light_source=2, ambient_light_color=C(0.36, 0.3, 0.24),
          ambient_light_energy=0.3, tonemap_mode=4, tonemap_exposure=1.1, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=1.0, vignette=0.6,
-         ssil_enabled=True, gi_method=0, fog_enabled=False)
+         ssil_enabled=True, gi_method=0, fog_enabled=False,
+         contact_shadows=True, sharpen=0.35)
     root('Floor', 'MeshInstance3D', mesh=5, plane_size=(80.0, 80.0), albedo_color=C(0.05, 0.05, 0.055), roughness=0.24, metallic=0.0)
     root('Disc', 'MeshInstance3D', mesh=4, top_radius=3.6, bottom_radius=3.7, height=0.08, position=(0.0, 0.04, 0.0), albedo_color=C(0.12, 0.12, 0.13), metallic=0.6, roughness=0.25)
     root('Ring', 'MeshInstance3D', mesh=7, inner_radius=3.62, outer_radius=3.72, position=(0.0, 0.07, 0.0), albedo_color=C(1.0, 0.5, 0.12), emission=C(1.0, 0.5, 0.12), emission_energy=6.0)

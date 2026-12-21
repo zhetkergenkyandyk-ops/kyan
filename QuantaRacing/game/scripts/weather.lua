@@ -36,18 +36,7 @@ function W.setup(root, track, kind, night, sfx_db)
   st.env, st.sun = env, sun
   if not env or not sun then return end
   sfx_db = sfx_db or -6
-  -- тёплый свет: солнце ниже и золотистее, лёгкая цветокоррекция
-  local col = sun.light_color
   st.sun_e = sun.light_energy
-  if not night then
-    sun.light_color = mulc(col, 1.0, 0.84, 0.62)
-    local r = sun.rotation
-    if r.x < -0.5 then sun.rotation = Vector3(-0.5, r.y, r.z) end
-    env.fog_light_color = mulc(env.fog_light_color, 1.1, 0.93, 0.74)
-    env.adjustment_enabled = true; env.adjustment_saturation = 1.14; env.adjustment_contrast = 1.1; env.adjustment_brightness = 0.97
-    sun.light_energy = st.sun_e * 1.12
-    env.tonemap_exposure = (env.tonemap_exposure or 1) * 0.95
-  end
   local fogd = env.fog_density
   env.wetness = 0; env.puddles = 0
   if kind == "cloudy" then
@@ -88,7 +77,7 @@ function W.setup(root, track, kind, night, sfx_db)
     end
   elseif kind == "fog" then
     env.fog_enabled = true; env.fog_density = math.max(fogd * 8, 0.0042); env.fog_sun_scatter = 0.6
-    env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.035
+    env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.03; env.volumetric_fog_length = 64; env.volumetric_fog_intensity = 1.3
     if not night then sun.light_energy = st.sun_e * 0.55; env.fog_light_color = Color(0.72, 0.68, 0.62, 1) end
     env.wetness = 0.25; env.puddles = 0.0
     env.adjustment_saturation = 0.9

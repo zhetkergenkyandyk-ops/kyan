@@ -42,7 +42,7 @@ data_id = "trk_neon"
 data_rev = 1
 slope_layer = 0
 lod_distance = 160.0
-normal_strength = 1.2
+normal_strength = 1.6
 layer1_texture = "res://tex/t_concrete.png"
 layer1_normal = "res://tex/t_concrete_n.jpg"
 layer1_tile = 6.0
@@ -68,7 +68,7 @@ data_id = "bd_neon"
 data_rev = 1
 slope_layer = 0
 lod_distance = 400.0
-normal_strength = 1.2
+normal_strength = 1.6
 layer1_texture = "res://tex/t_concrete.png"
 layer1_normal = "res://tex/t_concrete_n.jpg"
 layer1_tile = 18.0
@@ -124,6 +124,28 @@ shape = 4
 [node name="Start" type="MeshInstance3D" parent="."]
 mesh = 9
 mesh_file = "res://tracks/neon/start.glb"
+
+[node name="StartSpot0" type="SpotLight3D" parent="."]
+position = Vector3(-337.14155, 8.4, -704.20031)
+rotation = Vector3(-1.2, 1.57048, 0.0)
+light_energy = 40.0
+light_color = Color(1.0, 0.93, 0.82, 1.0)
+spot_range = 45.0
+spot_angle = 38.0
+spot_angle_attenuation = 0.8
+light_size = 0.2
+shadow_enabled = true
+
+[node name="StartSpot1" type="SpotLight3D" parent="."]
+position = Vector3(-337.14417, 8.4, -695.80031)
+rotation = Vector3(-1.2, 1.57048, 0.0)
+light_energy = 40.0
+light_color = Color(1.0, 0.93, 0.82, 1.0)
+spot_range = 45.0
+spot_angle = 38.0
+spot_angle_attenuation = 0.8
+light_size = 0.2
+shadow_enabled = true
 
 [node name="City" type="MeshInstance3D" parent="."]
 mesh = 9

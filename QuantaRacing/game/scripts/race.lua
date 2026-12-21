@@ -5,6 +5,7 @@ local U = require("res://scripts/ui.lua")
 local CAT = S.cat
 
 local R = S.race
+local LT = require("res://scripts/lighting.lua")
 local WX = require("res://scripts/weather.lua")
 local WEATHER = "clear"
 local T                -- данные трассы (data.lua)
@@ -283,6 +284,7 @@ function _ready()
   add_child(track)
   cam = get_node("Cam")
   WEATHER = WX.resolve(R.weather or "clear", R.track)
+  LT.apply(track, R.track, TI.night)
   WX.setup(self, track, WEATHER, TI.night, (S.data.settings.volume or 0) - 4)
   local diff = ({0.84, 0.93, 1.0})[R.difficulty or 2]
   if R.mode == "net" then

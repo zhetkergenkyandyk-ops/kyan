@@ -103,7 +103,7 @@ def scene(T, R, outdir, res):
     root('Env', 'WorldEnvironment', **T['env'])
     rot, en, col = T['sun']
     root('Sun', 'DirectionalLight3D', rotation=rot, light_energy=en, light_color=C(*col), directional_shadow_max_distance=T.get('shadow_dist', 400.0), shadow_virtual=True)
-    tp = dict(size=size, resolution=4, data_file=res + 'terrain.terrain', data_id='trk_' + T['id'], data_rev=1, slope_layer=0, lod_distance=160.0, normal_strength=1.2)
+    tp = dict(size=size, resolution=4, data_file=res + 'terrain.terrain', data_id='trk_' + T['id'], data_rev=1, slope_layer=0, lod_distance=160.0, normal_strength=1.6)
     for k, (tname, tile, tint) in enumerate(T['layers']):
         tp['layer%d_texture' % (k + 1)] = 'res://tex/%s.png' % tname; tp['layer%d_normal' % (k + 1)] = 'res://tex/%s_n.jpg' % tname
         tp['layer%d_tile' % (k + 1)] = float(tile); tp['layer%d_tint' % (k + 1)] = C(*tint)
@@ -120,6 +120,13 @@ def scene(T, R, outdir, res):
     wl.add(model('M', res + 'walls.glb'))
     wc = wl.add(model('Col', res + 'walls_col.glb', visible=False)); wc('S', 'CollisionShape3D', shape=4)
     root.add(model('Start', res + 'start.glb'))
+    # прожекторы стартовой арки: светят на стартовую решётку (ночью — видимые конусы в дымке)
+    c0 = R['C3'][0]; r0 = R['R3'][0]; t0 = line.t2[0]
+    for k, sd in enumerate((-0.3, 0.3)):
+        p = c0 + r0 * sd * T['width']
+        ang = math.atan2(t0[0], t0[1])   # конус наклонён назад, на машины на старте
+        root('StartSpot%d' % k, 'SpotLight3D', position=(float(p[0]), float(p[1]) + 7.6, float(p[2])), rotation=(-1.2, float(ang), 0.0),
+             light_energy=40.0, light_color=C(1.0, 0.93, 0.82), spot_range=45.0, spot_angle=38.0, spot_angle_attenuation=0.8, light_size=0.2, shadow_enabled=True)
     # растительность
     tr = T.get('trees')
     if tr:
@@ -132,20 +139,28 @@ def scene(T, R, outdir, res):
                  height=float(tr['height']), size_random=0.35, seed=int(rng.integers(1, 9999)), position=(float(p[0]), 0.0, float(p[1])),
                  leaf_tint=C(*tr.get('tint', (1, 1, 1))), crown_size=tr.get('crown', 1.0))
         # отдельные деревья у дороги
-        for k in range(tr.get('roadside', 14)):
+        for k in range(int(tr.get('roadside', 14) * 2.5)):
             i = int(rng.integers(line.n)); side = rng.choice([-1, 1])
             p = line.xz[i] + line.r2[i] * side * (T['width'] / 2 + rng.uniform(16, 40))
             root('RT%d' % k, 'Tree3D', tree_type=tr['type'], season=tr.get('season', 0), count=int(rng.integers(20, 60)), area_radius=float(rng.uniform(20, 45)),
                  height=float(tr['height']) * 0.9, size_random=0.35, seed=int(rng.integers(1, 9999)), position=(float(p[0]), 0.0, float(p[1])),
                  leaf_tint=C(*tr.get('tint', (1, 1, 1))))
+        # кусты вдоль обочин — заполняют пустоту между дорогой и лесом
+        if tr.get('bushes', 1):
+            for k in range(int(tr.get('bush_n', 40))):
+                i = int(rng.integers(line.n)); side = rng.choice([-1, 1])
+                p = line.xz[i] + line.r2[i] * side * (T['width'] / 2 + T.get('runoff', 6) + rng.uniform(7, 26))
+                root('Bush%d' % k, 'Tree3D', tree_type=0, season=tr.get('season', 0), count=int(rng.integers(6, 18)), area_radius=float(rng.uniform(5, 12)),
+                     height=float(rng.uniform(1.6, 3.2)), trunk_radius=0.05, crown_size=2.2, leaf_density=1.6, leaf_size=0.8, size_random=0.5,
+                     seed=int(rng.integers(1, 9999)), position=(float(p[0]), 0.0, float(p[1])), leaf_tint=C(*tr.get('bush_tint', tr.get('tint', (0.85, 0.95, 0.8)))))
     gr = T.get('grass')
     if gr:
         step = int(110 / line.ds)
         for k, i in enumerate(range(0, line.n, step)):
             for side in (-1, 1):
                 p = line.xz[i] + line.r2[i] * side * (T['width'] / 2 + 40)
-                root('G%d_%d' % (k, side > 0), 'Grass3D', size=(110.0, 110.0), density=float(gr.get('density', 45)), lod_distance=float(gr.get('lod', 70)),
-                     blade_height=float(gr.get('h', .35)), color_base=C(*gr['col'][0]), color_tip=C(*gr['col'][1]), dry_amount=float(gr.get('dry', .15)),
+                root('G%d_%d' % (k, side > 0), 'Grass3D', size=(110.0, 110.0), density=float(gr.get('density', 60)), lod_distance=float(gr.get('lod', 110)),
+                     blade_height=float(gr.get('h', .45)), color_base=C(*gr['col'][0]), color_tip=C(*gr['col'][1]), dry_amount=float(gr.get('dry', .15)),
                      flowers=float(gr.get('flowers', 0.02)), seed=k * 2 + (side > 0), position=(float(p[0]), 0.0, float(p[1])))
     # камни вдоль трассы
     for k in range(T.get('rocks', 0)):

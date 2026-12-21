@@ -41,7 +41,7 @@ data_id = "trk_port"
 data_rev = 1
 slope_layer = 0
 lod_distance = 160.0
-normal_strength = 1.2
+normal_strength = 1.6
 layer1_texture = "res://tex/t_concrete.png"
 layer1_normal = "res://tex/t_concrete_n.jpg"
 layer1_tile = 6.0
@@ -67,7 +67,7 @@ data_id = "bd_port"
 data_rev = 1
 slope_layer = 0
 lod_distance = 400.0
-normal_strength = 1.2
+normal_strength = 1.6
 layer1_texture = "res://tex/t_concrete.png"
 layer1_normal = "res://tex/t_concrete_n.jpg"
 layer1_tile = 18.0
@@ -123,6 +123,28 @@ shape = 4
 [node name="Start" type="MeshInstance3D" parent="."]
 mesh = 9
 mesh_file = "res://tracks/port/start.glb"
+
+[node name="StartSpot0" type="SpotLight3D" parent="."]
+position = Vector3(-390.44309, 10.6, -454.20032)
+rotation = Vector3(-1.2, 1.57047, 0.0)
+light_energy = 40.0
+light_color = Color(1.0, 0.93, 0.82, 1.0)
+spot_range = 45.0
+spot_angle = 38.0
+spot_angle_attenuation = 0.8
+light_size = 0.2
+shadow_enabled = true
+
+[node name="StartSpot1" type="SpotLight3D" parent="."]
+position = Vector3(-390.4458, 10.6, -445.80032)
+rotation = Vector3(-1.2, 1.57047, 0.0)
+light_energy = 40.0
+light_color = Color(1.0, 0.93, 0.82, 1.0)
+spot_range = 45.0
+spot_angle = 38.0
+spot_angle_attenuation = 0.8
+light_size = 0.2
+shadow_enabled = true
 
 [node name="Water" type="MeshInstance3D" parent="."]
 mesh = 5

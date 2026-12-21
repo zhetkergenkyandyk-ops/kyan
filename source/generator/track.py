@@ -312,18 +312,51 @@ def build(T, outdir, resdir):
     i0 = 0; c = C3[i0]; r = R3[i0]; t3 = np.array([line.t2[i0, 0], 0, line.t2[i0, 1]])
     P = np.array([c - r * hw + t3 * -1.0 + [0, 0.02, 0], c + r * hw + t3 * -1.0 + [0, 0.02, 0], c + r * hw + t3 * 1.0 + [0, 0.02, 0], c - r * hw + t3 * 1.0 + [0, 0.02, 0]])
     start.add(sm_checker, P, [(0, 1, 0)] * 4, [(0, 0), (W / 2, 0), (W / 2, 0.5), (0, 0.5)], [0, 1, 2, 0, 2, 3])
-    gantry = tmat('gantry', 'wall_dark', rough=0.6, metal=0.3)
-    banner = tmat('banner', 'ad0', rough=0.5, emissive=(0.6, 0.8, 1.0))
+    truss = tmat('truss', 'wall_dark', color=(0.78, 0.8, 0.83, 1), rough=0.32, metal=0.9)
+    housing = tmat('led_housing', 'wall_dark', color=(0.12, 0.12, 0.13, 1), rough=0.45, metal=0.6)
+    banner = Mat('banner', albedo='out/tex/ad0_albedo.jpg', rough=0.35, emissive=(1.8, 1.8, 1.8), emissive_tex='out/tex/ad0_albedo.jpg')
+    lamp = Mat('gantry_lamp', color=(1, 0.95, 0.85, 1), rough=0.3, emissive=(9.0, 7.6, 5.4))
+    up = np.array([0.0, 1.0, 0.0]); fw = np.cross(r, up); fw /= np.linalg.norm(fw)
+
+    def tube(m, p0, p1, th=0.1):
+        d = np.asarray(p1, float) - np.asarray(p0, float); L = np.linalg.norm(d)
+        if L < 1e-4: return
+        y = d / L; x = np.cross(y, fw if abs(np.dot(y, fw)) < 0.9 else r); x /= np.linalg.norm(x); z = np.cross(x, y)
+        glb.box(start, m, (np.asarray(p0) + np.asarray(p1)) / 2, (th, L, th), rot=np.stack([x, y, z], 1))
+
+    def truss_seg(p0, p1, a1, a2, h=0.5, step=1.0):
+        """решётчатая ферма от p0 до p1, сечение квадратное h×h в осях a1, a2"""
+        cs = [a1 * sa * h + a2 * sb * h for sa, sb in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for cc in cs: tube(truss, p0 + cc, p1 + cc, 0.13)
+        n = max(2, int(np.linalg.norm(p1 - p0) / step))
+        for k in range(n + 1):
+            q = p0 + (p1 - p0) * k / n
+            for j in range(4): tube(truss, q + cs[j], q + cs[(j + 1) % 4], 0.06)
+            if k < n:
+                q2 = p0 + (p1 - p0) * (k + 1) / n
+                for j in range(4):
+                    if (k + j) % 2: tube(truss, q + cs[j], q2 + cs[(j + 1) % 4], 0.05)
+                    else: tube(truss, q + cs[(j + 1) % 4], q2 + cs[j], 0.05)
+
+    top = 8.4
     for sd in (-1, 1):
-        glb.box(start, gantry, c + r * (hw + 1.5) * sd + [0, 4.0, 0], (0.8, 8.0, 0.8), rot=np.stack([r, [0, 1, 0], np.cross(r, [0, 1, 0])], 1))
-    rot = np.stack([r, [0, 1, 0], np.cross(r, [0, 1, 0])], 1)
-    glb.box(start, gantry, c + [0, 7.6, 0], (W + 3.8, 0.8, 0.9), rot=rot)
-    # баннер: две стороны
+        base = c + r * (hw + 2.0) * sd
+        truss_seg(base + up * 0.0, base + up * (top + 0.5), r, fw, 0.45)
+        glb.box(start, housing, base + up * 0.15, (1.6, 0.3, 1.6), rot=np.stack([r, up, fw], 1))
+    truss_seg(c - r * (hw + 2.45) + up * top, c + r * (hw + 2.45) + up * top, up, fw, 0.45)
+    # светодиодное табло под фермой, светится с двух сторон
+    BW = hw * 2 + 1.0; rotm = np.stack([r, up, fw], 1)
+    glb.box(start, housing, c + up * 6.85, (BW + 0.3, 1.5, 0.35), rot=rotm)
     for sd in (-1, 1):
-        Pq = np.array([c - r * (hw + 1) + [0, 6.4, 0] + t3 * 0.46 * sd, c + r * (hw + 1) + [0, 6.4, 0] + t3 * 0.46 * sd,
-                       c + r * (hw + 1) + [0, 7.2, 0] + t3 * 0.46 * sd, c - r * (hw + 1) + [0, 7.2, 0] + t3 * 0.46 * sd])
-        if sd > 0: Pq = Pq[[1, 0, 3, 2]]
+        o = fw * 0.18 * sd
+        Pq = np.array([c - r * BW / 2 + up * 6.2 + o, c + r * BW / 2 + up * 6.2 + o, c + r * BW / 2 + up * 7.5 + o, c - r * BW / 2 + up * 7.5 + o])
+        if sd < 0: Pq = Pq[[1, 0, 3, 2]]
         start.add(banner, Pq, glb.calc_normals(Pq, [0, 1, 2, 0, 2, 3]), [(0, 1), (1, 1), (1, 0), (0, 0)], [0, 1, 2, 0, 2, 3])
+    # ряд прожекторов под фермой
+    for k in range(-3, 4):
+        p = c + r * (k / 3.0) * (hw - 0.5) + up * (top - 0.62)
+        glb.box(start, housing, p + up * 0.05, (0.55, 0.22, 0.4), rot=rotm)
+        glb.box(start, lamp, p - up * 0.07, (0.46, 0.04, 0.32), rot=rotm)
     glb.write(os.path.join(outdir, 'start.glb'), [('start', start, None)])
     # места старта (позиции машин): ряды по 2, через 8 м назад
     grid = []

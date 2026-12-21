@@ -23,6 +23,8 @@ vignette = 0.6
 ssil_enabled = true
 gi_method = 0
 fog_enabled = false
+contact_shadows = true
+sharpen = 0.35
 
 [node name="Floor" type="MeshInstance3D" parent="."]
 mesh = 5
