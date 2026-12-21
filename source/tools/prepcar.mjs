@@ -11,6 +11,8 @@ const out = process.argv[3]; fs.mkdirSync(out, { recursive: true });
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'draco3d.decoder': await draco3d.createDecoderModule() });
 const wheelKeys = ['fl', 'fr', 'rl', 'rr'];
 const fix = mat4.create(); if (cfg.fix) mat4.set(fix, ...cfg.fix);   // column-major 16
+// stretch [sx, sy, sz] — правка пропорций исходника (ширина по x: круг колеса в плоскости y-z не искажается)
+if (cfg.stretch) mat4.multiply(fix, mat4.fromScaling(mat4.create(), cfg.stretch), fix);
 function classify(node, mat) {
   let n = node; while (n) { for (const k of wheelKeys) if (new RegExp(cfg.wheels[k], 'i').test(n.getName())) return 'wheel_' + k; n = n.getParentNode(); }
   if (cfg.drop && mat && new RegExp(cfg.drop, 'i').test(mat.getName())) return 'drop';

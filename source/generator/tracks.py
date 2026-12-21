@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import track, glb, tex
 from track import polar_loop, sample_h
 from qscene import N, C, save, model
-import layouts, props, dress
+import layouts, props, dress, ground_col, road_edge
 
 GAME = os.environ.get('GAME', '/tmp/claude-0/s/276993531840/scratchpad/game')
 glb.SHARED_DIR = os.path.join(GAME, 'tex', 'm')   # дорога, отбойники, бетон — общие файлы без потерь
@@ -13,7 +13,7 @@ glb.SHARED_DIR = os.path.join(GAME, 'tex', 'm')   # дорога, отбойни
 def env_day(**kw):
     p = dict(background_mode=2, sky_type=1, turbidity=2.0, tonemap_mode=4, tonemap_exposure=1.0, auto_exposure=False,
              ssr_enabled=True, ssao_enabled=True, ssao_radius=1.2, glow_enabled=True, clouds_enabled=True, clouds_coverage=0.35,
-             fog_enabled=True, fog_density=0.00022, fog_sun_scatter=0.35, ssil_enabled=True, gi_method=0, vignette=0.35, motion_blur=0.25,
+             fog_enabled=True, fog_density=0.00022, fog_sun_scatter=0.35, ssil_enabled=True, gi_method=0, vignette=0.2, motion_blur=0.0, chromatic_aberration=0.0,
              wind_strength=1.0)
     p.update(kw); return p
 
@@ -31,7 +31,7 @@ def env_night(**kw):
     p = dict(background_mode=2, sky_type=0, sky_top_color=C(0.004, 0.006, 0.016), sky_horizon_color=C(0.035, 0.03, 0.06), ground_horizon_color=C(0.02, 0.02, 0.03),
              ground_bottom_color=C(0.01, 0.01, 0.012), ambient_light_source=2, ambient_light_color=C(0.12, 0.13, 0.2), ambient_light_energy=0.35,
              tonemap_mode=4, tonemap_exposure=1.25, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=1.4, fog_enabled=True,
-             fog_density=0.0012, fog_light_color=C(0.08, 0.07, 0.12), vignette=0.45, motion_blur=0.25, ssil_enabled=True, gi_method=0)
+             fog_density=0.0012, fog_light_color=C(0.08, 0.07, 0.12), vignette=0.25, motion_blur=0.0, chromatic_aberration=0.0, ssil_enabled=True, gi_method=0)
     p.update(kw); return p
 
 def _water(level=0.0, **kw): return lambda T, R, root, rng, o, r: props.water(T, R, root, rng, o, r, level=level, **kw)
@@ -116,14 +116,19 @@ def scene(T, R, outdir, res):
     bp = dict(tp); bp.update(size=size * 4, resolution=3, data_file=res + 'backdrop.terrain', data_id='bd_' + T['id'], collision=False, lod_distance=400.0)
     for k in range(4): bp['layer%d_tile' % (k + 1)] = tp['layer%d_tile' % (k + 1)] * 3
     root('Backdrop', 'Terrain3D', **bp)
+    root.add(model('RoadVis', res + 'road.glb'))   # картинка (с «юбкой» вниз); столкновения — road_col.glb без вертикальных граней
     road = root('Road', 'StaticBody3D', groups=['road'])
-    road.add(model('M', res + 'road.glb'))
+    road.add(model('Col', res + 'road_col.glb', visible=False, cast_shadow=False))
     road('S', 'CollisionShape3D', shape=4)
     if os.path.exists(os.path.join(outdir, 'curbs.glb')):
         cb = root('Curbs', 'StaticBody3D'); cb.add(model('M', res + 'curbs.glb')); cb('S', 'CollisionShape3D', shape=4)
+    # земля: невидимая сетка столкновений по рельефу вокруг дороги (Terrain3D физике не виден) — ground_col.py
+    gr = root('Ground', 'StaticBody3D', groups=['ground'])
+    gr.add(model('Col', res + 'ground_col.glb', visible=False, cast_shadow=False)); gr('S', 'CollisionShape3D', shape=4)
     wl = root('Walls', 'StaticBody3D', groups=['walls'])
     wl.add(model('M', res + 'walls.glb'))
-    wc = wl.add(model('Col', res + 'walls_col.glb', visible=False)); wc('S', 'CollisionShape3D', shape=4)
+    wc = root('WallsCol', 'StaticBody3D', groups=['walls'])   # форма — прямой ребёнок тела, иначе физика её не видит
+    wc.add(model('Col', res + 'walls_col.glb', visible=False)); wc('S', 'CollisionShape3D', shape=4)
     root.add(model('Start', res + 'start.glb'))
     # прожекторы стартовой арки: светят на стартовую решётку (ночью — видимые конусы в дымке)
     c0 = R['C3'][0]; r0 = R['R3'][0]; t0 = line.t2[0]
@@ -187,6 +192,8 @@ def build_one(tid, test_car=None):
     cwd = os.getcwd(); os.chdir(os.path.dirname(os.path.abspath(__file__)))
     try:
         R = track.build(T, outdir, res)
+        road_edge.run(outdir)    # пандус от обочины в рельефе, road_col.glb
+        ground_col.build(outdir)
         scene(T, R, outdir, res)
     finally: os.chdir(cwd)
     info = dict(id=tid, name=T['name'], length=round(R['line'].L), grid=R['grid'])

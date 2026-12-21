@@ -51,7 +51,8 @@ def car_scene(c):
     for k, w in W.items():
         trac = c['drive'] == 'AWD' or (c['drive'] == 'FWD' and k[0] == 'f') or (c['drive'] == 'RWD' and k[0] == 'r')
         wn = car('W_' + k, 'VehicleWheel3D', position=tuple(w['pos']), wheel_radius=float(r), use_as_steering=k[0] == 'f', use_as_traction=trac,
-                 suspension_rest_length=0.16, suspension_hz=2.4, suspension_damping=0.45, friction_slip=float(c['grip']), lateral_grip=1.0, rolling_resistance=0.015)
+                 suspension_rest_length=0.16, suspension_hz=2.4, suspension_damping=0.45, friction_slip=float(c['grip']) * (1.06 if k[0] == 'r' else 0.97), lateral_grip=1.0, rolling_resistance=0.015,
+                 tire_peak_slip=float(c.get('peak', 8.0)), roll_influence=0.18)
         wn.add(model('M', res + 'wheel_%s.glb' % k))
     car('Engine', 'AudioStreamPlayer3D', stream='res://audio/engine_%s.wav' % c['sound'], loop=True, autoplay=True, unit_size=5.0, max_distance=150.0, volume_db=-4.0)
     car('Skid', 'AudioStreamPlayer3D', stream='res://audio/skid.wav', loop=True, autoplay=True, unit_size=4.0, max_distance=80.0, volume_db=-80.0)
@@ -59,9 +60,6 @@ def car_scene(c):
     for s in (-1, 1):
         car('Head%d' % (s > 0), 'SpotLight3D', position=(s * track * 0.33, 0.62, -L / 2 + 0.25), rotation=(-0.06, 0.0, 0.0), light_energy=0.0,
             light_color=C(1.0, 0.95, 0.85), spot_range=70.0, spot_angle=28.0, spot_angle_attenuation=0.6, light_size=0.05, shadow_enabled=False)
-    car('Nitro', 'GPUParticles3D', position=(0.0, 0.38, L / 2 + 0.05), emitting=False, amount=400, lifetime=0.18, direction=(0.0, 0.0, 1.0), spread=0.12,
-        initial_velocity_min=10.0, initial_velocity_max=16.0, gravity=(0.0, 0.0, 0.0), draw_mode=0, scale_start=0.22, scale_end=0.04,
-        color_start=C(0.5, 0.75, 1.0, 1.0), color_end=C(0.2, 0.2, 1.0, 0.0), emission_energy=6.0)
     car('Smoke', 'GPUParticles3D', position=(0.0, 0.25, W['rl']['pos'][2]), emitting=False, amount=600, lifetime=2.2, emission_shape=2, emission_box=(track, 0.2, 0.4),
         direction=(0.0, 1.0, 0.3), spread=0.6, initial_velocity_min=0.8, initial_velocity_max=2.0, gravity=(0.0, 0.6, 0.0), damping=1.2, turbulence=1.5,
         turbulence_size=2.0, draw_mode=1, scale_start=0.6, scale_end=2.8, color_start=C(0.85, 0.85, 0.85, 0.5), color_end=C(0.8, 0.8, 0.8, 0.0), emission_energy=0.0)
@@ -117,27 +115,30 @@ def showroom():
     root = N('Menu', 'Node3D', script='res://scripts/menu.lua')
     root('Env', 'WorldEnvironment', background_mode=2, sky_type=0, sky_top_color=C(0.03, 0.028, 0.026), sky_horizon_color=C(1.0, 0.86, 0.68),
          ground_horizon_color=C(0.06, 0.045, 0.035), ground_bottom_color=C(0.01, 0.009, 0.008), sky_curve=0.06, ambient_light_source=2, ambient_light_color=C(0.36, 0.3, 0.24),
-         ambient_light_energy=0.3, tonemap_mode=4, tonemap_exposure=1.1, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=1.0, vignette=0.6,
+         ambient_light_energy=0.3, tonemap_mode=4, tonemap_exposure=1.1, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=0.6, vignette=0.3, chromatic_aberration=0.0,
          ssil_enabled=True, gi_method=0, fog_enabled=False,
-         contact_shadows=True, sharpen=0.35)
-    root('Floor', 'MeshInstance3D', mesh=5, plane_size=(80.0, 80.0), albedo_color=C(0.05, 0.05, 0.055), roughness=0.24, metallic=0.0)
+         contact_shadows=True, sharpen=0.5)
+    root('Floor', 'MeshInstance3D', mesh=5, plane_size=(80.0, 80.0), albedo_color=C(0.045, 0.045, 0.05), roughness=0.36, metallic=0.0)
     root('Disc', 'MeshInstance3D', mesh=4, top_radius=3.6, bottom_radius=3.7, height=0.08, position=(0.0, 0.04, 0.0), albedo_color=C(0.12, 0.12, 0.13), metallic=0.6, roughness=0.25)
-    root('Ring', 'MeshInstance3D', mesh=7, inner_radius=3.62, outer_radius=3.72, position=(0.0, 0.07, 0.0), albedo_color=C(1.0, 0.5, 0.12), emission=C(1.0, 0.5, 0.12), emission_energy=6.0)
+    root('Ring', 'MeshInstance3D', mesh=7, inner_radius=3.62, outer_radius=3.72, position=(0.0, 0.07, 0.0), albedo_color=C(1.0, 0.5, 0.12), emission=C(1.0, 0.62, 0.1), emission_energy=2.4)
     root('Turntable', 'Node3D', position=(0.0, 0.08, 0.0))
     # студийный свет: панели сверху и по бокам
     root('Key', 'RectLight3D', position=(0.0, 6.0, 0.0), rotation=(-1.5708, 0.0, 0.0), area_width=6.0, area_height=3.0, light_energy=14.0, light_color=C(1.0, 0.92, 0.8), area_range=20.0, shadow_enabled=True)
-    root('KeyPanel', 'MeshInstance3D', mesh=1, size=(6.0, 0.05, 3.0), position=(0.0, 6.05, 0.0), albedo_color=C(1, 1, 1), emission=C(1, 1, 1), emission_energy=4.0, cast_shadow=False)
+    root('KeyPanel', 'MeshInstance3D', mesh=1, size=(6.0, 0.05, 3.0), position=(0.0, 6.05, 0.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.95, 0.88), emission_energy=1.4, cast_shadow=False)
     for s in (-1, 1):
         root('Side%d' % (s > 0), 'RectLight3D', position=(s * 7.0, 2.2, 0.0), rotation=(0.0, s * 1.5708, 0.0), area_width=5.0, area_height=1.2, light_energy=6.0,
-             light_color=C(1.0, 0.86, 0.7) if s < 0 else C(1.0, 0.62, 0.32), area_range=16.0)
+             light_color=C(0.75, 0.85, 1.0) if s < 0 else C(1.0, 0.62, 0.32), area_range=16.0)
         root('SidePanel%d' % (s > 0), 'MeshInstance3D', mesh=1, size=(0.05, 1.2, 5.0), position=(s * 7.05, 2.2, 0.0), albedo_color=C(1, 1, 1),
-             emission=C(1.0, 0.86, 0.7) if s < 0 else C(1.0, 0.62, 0.32), emission_energy=5.0, cast_shadow=False)
+             emission=C(0.55, 0.72, 1.0) if s < 0 else C(1.0, 0.62, 0.32), emission_energy=0.45, cast_shadow=False)
     for k in range(7):   # светящиеся полосы на дальней стене
         x = (k - 3) * 3.0
-        root('Strip%d' % k, 'MeshInstance3D', mesh=1, size=(0.08, 5.0, 0.08), position=(x, 2.5, -14.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.55, 0.18), emission_energy=8.0)
+        root('Strip%d' % k, 'MeshInstance3D', mesh=1, size=(0.08, 5.0, 0.08), position=(x, 2.5, -14.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.62, 0.1), emission_energy=3.0)
     # потолок: небо окружения — это «софтбоксы» для отражений в лаке, а видно его не должно быть
     root('Ceiling', 'MeshInstance3D', mesh=1, size=(80.0, 0.2, 80.0), position=(0.0, 9.5, 0.0), albedo_color=C(0.02, 0.02, 0.022), roughness=0.9, cast_shadow=False)
     root('Wall', 'MeshInstance3D', mesh=1, size=(40.0, 12.0, 0.4), position=(0.0, 6.0, -14.4), albedo_color=C(0.03, 0.03, 0.035), roughness=0.5)
+    # боковые и задняя стены: без них сбоку видно светлый горизонт неба — он слепил за интерфейсом
+    for nm, pos, sz in (('WallL', (-22.0, 6.0, 0.0), (0.4, 12.0, 60.0)), ('WallR', (22.0, 6.0, 0.0), (0.4, 12.0, 60.0)), ('WallB', (0.0, 6.0, 24.0), (60.0, 12.0, 0.4))):
+        root(nm, 'MeshInstance3D', mesh=1, size=sz, position=pos, albedo_color=C(0.035, 0.035, 0.04), roughness=0.6)
     root('Cam', 'Camera3D', current=True, position=(5.2, 1.6, 6.2), fov=40.0, far=200.0)
     root('Music', 'AudioStreamPlayer', stream='res://audio/menu_music.wav', loop=True, autoplay=True, volume_db=-8.0)
     root('Click', 'AudioStreamPlayer', stream='res://audio/click.wav', volume_db=-6.0)
@@ -149,7 +150,6 @@ def race_scene():
     root('Cam', 'Camera3D', current=True, fov=68.0, near=0.1, far=12000.0, script='res://scripts/chase_cam.lua')
     root('Beep', 'AudioStreamPlayer', stream='res://audio/beep.wav', volume_db=-4.0)
     root('BeepGo', 'AudioStreamPlayer', stream='res://audio/beep_go.wav', volume_db=-2.0)
-    root('NitroSnd', 'AudioStreamPlayer', stream='res://audio/nitro.wav', volume_db=-6.0)
     root('Music', 'AudioStreamPlayer', stream='res://audio/race_music.wav', loop=True, autoplay=False, volume_db=-14.0)
     save(root, os.path.join(GAME, 'scenes', 'race.tscn'))
 
@@ -213,7 +213,6 @@ brake = ["S", "Down", "Pad LT"]
 steer_left = ["A", "Left", "Pad LX-"]
 steer_right = ["D", "Right", "Pad LX+"]
 handbrake = ["Space", "Pad A"]
-nitro = ["Shift", "Pad B"]
 camera = ["C", "Pad Y"]
 look_back = ["Q", "Pad RB"]
 reset = ["R", "Pad X"]

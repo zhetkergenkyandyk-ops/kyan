@@ -1,4 +1,4 @@
-{"src":"../dl/raw/carconcept.glb","length":4.45,"fix":[-1,0,0,0, 0,1,0,0, 0,0,-1,0, 0,0,0,1],
+{"stretch":[0.80,1,1],"src":"../dl/raw/carconcept.glb","length":4.45,"fix":[-1,0,0,0, 0,1,0,0, 0,0,-1,0, 0,0,0,1],
  "wheels":{"fl":"^WheelFrontL$","fr":"^WheelFrontR$","rl":"^WheelRearL$","rr":"^WheelRearR$"},
  "paint":"^Paint 1 Carmine$",
  "drop":"(Pearl|Graphite)$",

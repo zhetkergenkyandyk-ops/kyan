@@ -238,6 +238,6 @@ def crowd(out, w=1024, h=256, seed=13):
     for ry in range(rows):
         x = 0
         while x < w:
-            sw = r.integers(8, 14); c = r.random(3) * 0.8 + 0.1; y0 = int(ry * rh + r.integers(0, 4)); y1 = int((ry + 1) * rh - 2)
+            sw = r.integers(8, 14); c = r.random(3) * 0.8 + 0.1; g = c.mean(); c = g + (c - g) * 0.45; y0 = int(ry * rh + r.integers(0, 4)); y1 = int((ry + 1) * rh - 2)
             a[y0 + 6:y1, x:x + sw - 2] = c; a[y0:y0 + 7, x + 2:x + sw - 4] = col((0.85, 0.65, 0.5)) * (0.5 + 0.5 * r.random()); x += sw
     save_rgb(out + '_albedo.jpg', a)

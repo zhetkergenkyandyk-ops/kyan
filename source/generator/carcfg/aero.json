@@ -1,4 +1,4 @@
-{"src":"../../dl2/3D-Models/Cars/free_concept_car_037_-_public_domain_cc0.glb","length":4.7,
+{"stretch":[1.10,1,1],"src":"../../dl2/3D-Models/Cars/free_concept_car_037_-_public_domain_cc0.glb","length":4.7,
  "wheels":{"fl":"^$x","fr":"^$x","rl":"^$x","rr":"^$x"}, "wheelSplitMat":"^(rims\\.001|rubber___tires\\.001|tireProtector|metal_1\\.001)$",
  "paint":"^body_color_supra\\.001$",
  "mats":[

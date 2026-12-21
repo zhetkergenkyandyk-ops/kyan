@@ -1,0 +1,216 @@
+-- Машина: двигатель (кривая момента), автомат КПП, руль с помощью при заносе, прижимная сила, сопротивление воздуха,
+-- торможение двигателем, ручник, звук мотора и шин, дым при заносе. Шины — модель по углу увода (движок, tire_peak_slip).
+-- Управляют ей извне: race.lua задаёт throttle / brakev / steer_in / hand.
+local S = require("res://scripts/state.lua")
+
+driver = "none"          -- player / ai / remote / none
+throttle = 0; brakev = 0; steer_in = 0; hand = false
+gear = 1; rpm = 900; kmh = 0; skid = 0; airborne = false; in_reverse = false; slip_angle = 0
+car_id = ""
+prestart = false
+
+local GEARS = {3.25, 2.2, 1.65, 1.3, 1.06, 0.88}
+local FINAL, REDLINE, IDLE = 3.7, 7600, 950
+local st = nil
+local W = {}
+local radius = 0.33
+local Tpeak, drag = 300, 0.4
+local shift_t = 0
+local reverse = false
+local steer_cur = 0
+local last_v = nil
+local hit_cd = 0
+local ready_ok = false
+local remote = nil
+
+local function torque_curve(x)   -- x = rpm / REDLINE
+  if x < 0.2 then return 0.55 + x end
+  if x < 0.62 then return 0.75 + (x - 0.2) / 0.42 * 0.25 end
+  if x < 0.9 then return 1.0 - (x - 0.62) * 0.25 end
+  return math.max(0.93 - (x - 0.9) * 4, 0.2)
+end
+
+function setup(id, stats)
+  car_id = id
+  st = stats or S.stats(id)
+  mass = st.mass
+  for _, k in ipairs({"fl", "fr", "rl", "rr"}) do W[k] = get_node("W_" .. k); W[k].friction_slip = st.grip end
+  radius = W.rl.wheel_radius
+  local vmax = st.vmax / 3.6
+  FINAL = (REDLINE / 60 * 2 * math.pi * radius) / (vmax * GEARS[6])
+  local P = st.hp * 745.7
+  Tpeak = P / (0.82 * REDLINE * 2 * math.pi / 60)
+  drag = 0.8 * P / (vmax ^ 3)
+  ready_ok = true
+end
+
+function set_lights(on)
+  local e = on and 9.0 or 0.0
+  get_node("Head0").light_energy = e; get_node("Head1").light_energy = e
+end
+
+function set_remote(on)
+  remote = on and {} or nil
+  freeze = on and true or false
+  driver = on and "remote" or driver
+end
+
+-- удалённая машина: целевое состояние из сети
+function net_target(p, r, v, s, r_pm, gearv)
+  if not remote then return end
+  remote.p = p; remote.r = r; remote.v = v; remote.age = 0; remote.steer = s; rpm = r_pm; gear = gearv
+end
+
+function respawn(pos, yaw)
+  global_position = pos
+  rotation = Vector3(0, yaw, 0)
+  linear_velocity = Vector3(0, 0, 0); angular_velocity = Vector3(0, 0, 0)
+  steer_cur = 0; steering = 0
+  reset_physics_interpolation()
+end
+
+local function update_audio(dt)
+  local eng = get_node("Engine")
+  local x = rpm / REDLINE
+  eng.pitch_scale = 0.55 + x * 1.45
+  eng.volume_db = -10 + 8 * math.max(throttle, 0.25) + S.data.settings.volume
+  local sk = get_node("Skid")
+  local sv = (skid > 0.35 and kmh > 15) and math.min((skid - 0.35) * 2.5, 1) or 0
+  sk.volume_db = sv > 0.02 and (-28 + 24 * sv + S.data.settings.volume) or -80
+  get_node("Smoke").emitting = sv > 0.35 and not airborne
+end
+
+function _process(dt)
+  if remote and remote.p then
+    remote.age = remote.age + dt
+    local a = math.min(remote.age, 0.35)
+    local target = remote.p + remote.v * a
+    local k = 1 - math.exp(-dt * 14)
+    local cur = global_position
+    if cur:distance_to(target) > 12 then global_position = target else global_position = cur:lerp(target, k) end
+    local gr = global_rotation
+    global_rotation = Vector3(lerp_angle(gr.x, remote.r.x, k), lerp_angle(gr.y, remote.r.y, k), lerp_angle(gr.z, remote.r.z, k))
+    linear_velocity = remote.v
+    kmh = remote.v:length() * 3.6
+    -- колёса крутятся и поворачиваются для вида
+    local spin = kmh / 3.6 / radius * dt
+    for k2, w in pairs(W) do
+      local m = w:get_node("M"); local rr = m.rotation
+      m.rotation = Vector3(rr.x - spin, (k2 == "fl" or k2 == "fr") and (remote.steer or 0) or 0, 0)
+    end
+    throttle = 0.6
+    update_audio(dt)
+    return
+  end
+  if ready_ok then update_audio(dt) end
+end
+
+function _physics_process(dt)
+  if not ready_ok or remote then return end
+  local v = linear_velocity
+  -- страховка от «катапульты» (удары о машины и поребрики на скорости): вверх не быстрее 7 м/с
+  if v.y > 7 then v = Vector3(v.x, 7, v.z); linear_velocity = v end
+  local speed = get_speed()
+  local av = math.abs(speed)
+  kmh = av * 3.6
+  local B = global_basis
+  -- сцепление с землёй
+  local contacts = 0; skid = 0
+  for _, w in pairs(W) do if w:is_in_contact() then contacts = contacts + 1 end; skid = math.max(skid, w:get_skidinfo()) end
+  airborne = contacts == 0
+  -- обороты и передача
+  local wheel_rpm = av / (2 * math.pi * radius) * 60
+  local ratio = GEARS[gear] * FINAL
+  local target_rpm = math.max(IDLE, wheel_rpm * ratio)
+  if contacts < 2 or prestart or (throttle > 0.1 and skid > 0.6) then target_rpm = math.max(target_rpm, IDLE + throttle * (REDLINE - IDLE) * 0.85) end
+  rpm = rpm + (math.min(target_rpm, REDLINE * 1.02) - rpm) * math.min(dt * 14, 1)
+  if shift_t > 0 then shift_t = shift_t - dt
+  elseif not reverse then
+    if rpm > REDLINE * 0.93 and gear < #GEARS and contacts > 0 then gear = gear + 1; shift_t = 0.16
+    elseif gear > 1 and wheel_rpm * GEARS[gear - 1] * FINAL < REDLINE * 0.62 then gear = gear - 1; shift_t = 0.1 end
+  end
+  -- задний ход: тормоз на месте
+  if brakev > 0.3 and throttle < 0.1 and speed < 1.0 then reverse = true end
+  if throttle > 0.1 then reverse = false end
+  in_reverse = reverse
+  -- сила на колёсах
+  local F = 0
+  if reverse then
+    F = -st.mass * 3.2 * brakev; gear = 1
+  elseif throttle > 0 and shift_t <= 0 then
+    local T = Tpeak * torque_curve(rpm / REDLINE)
+    if rpm >= REDLINE then T = 0 end
+    F = T * ratio * 0.88 / radius * throttle
+    local cap = st.grip * st.mass * 9.8 * (st.drive == "AWD" and 1.1 or 0.7)   -- антипробуксовка: тяга не больше сцепления ведущих колёс
+    F = math.min(F, cap)
+  elseif speed > 2 and contacts > 0 then
+    -- торможение двигателем: на высокой передаче слабее
+    F = -st.mass * (0.9 + 1.6 * (rpm / REDLINE)) * (GEARS[gear] / GEARS[1]) - st.mass * 0.35
+  end
+  if prestart then F = 0; reverse = false end
+  engine_force = F
+  -- тормоз (с ABS — не срывает колёса в юз) и ручник
+  local br = (reverse and 0 or brakev) * st.mass * 9.0
+  if speed < -0.5 and throttle > 0.1 then br = math.max(br, st.mass * 8) end
+  for _, k in ipairs({"rl", "rr"}) do W[k].lateral_grip = hand and 0.45 or 1.0 end
+  if hand then br = math.max(br, st.mass * 4.5); W.fl.use_as_brake = false; W.fr.use_as_brake = false
+  else W.fl.use_as_brake = true; W.fr.use_as_brake = true end
+  brake = br
+  -- угол заноса: между носом машины и направлением движения
+  local fwd = -B.z
+  local side = B.x
+  local vl = v:dot(fwd); local vs = v:dot(side)
+  slip_angle = (av > 4) and math.atan(vs, math.max(math.abs(vl), 0.1)) or 0
+  -- руль: чем быстрее, тем меньше угол; при заносе — подсказка контрруля (половина угла заноса)
+  local maxs = 0.6 / (1 + av / 26)
+  local target = -steer_in * maxs
+  if not airborne and av > 6 and math.abs(slip_angle) > 0.05 and (driver == "player" or driver == "ai") then
+    target = target - slip_angle * (driver == "ai" and 0.7 or 0.5) * (1 - math.abs(steer_in) * 0.5)
+  end
+  target = math.max(-0.62, math.min(0.62, target))
+  local rate = (math.abs(target) < math.abs(steer_cur) and 5.5 or 3.6)
+  steer_cur = steer_cur + math.max(-rate * dt, math.min(rate * dt, target - steer_cur))
+  steering = steer_cur
+  -- аэродинамика: прижим и сопротивление
+  local v2 = v:length_squared()
+  if v2 > 1 then
+    apply_central_force(B.y * (-st.down * 0.85 * v2))
+    apply_central_force(v:normalized() * (-drag * v2))
+  end
+  -- в воздухе: выравнивание
+  if airborne then
+    local up = B.y
+    local corr = up:cross(Vector3(0, 1, 0))
+    apply_torque(corr * (st.mass * 6))
+  else
+    -- лёгкая стабилизация рыскания на скорости (шины уже держат машину сами), почти нет при ручнике — для дрифта
+    local w = angular_velocity
+    local k = (hand and 0.05 or 0.22) * math.min(av / 20, 1)
+    apply_torque(Vector3(0, -w.y * st.mass * k, 0))
+    -- на земле: держать кузов ровно, когда он сильно накренился (касание соседа бортом опрокидывало лёгкие машины)
+    local up = B.y
+    if up.y < 0.94 then apply_torque(up:cross(Vector3(0, 1, 0)) * (st.mass * 18)) end
+  end
+  -- крен и тангаж не быстрее 2.2 рад/с: от удара машину качнёт, но не закрутит кувырком
+  do
+    local w = angular_velocity; local up = B.y
+    local wu = up * w:dot(up); local wr = w - wu; local l = wr:length()
+    if l > 2.2 then angular_velocity = wu + wr * (2.2 / l) end
+  end
+  -- удары
+  hit_cd = math.max(0, hit_cd - dt)
+  if last_v then
+    local dv = (v - last_v):length()
+    if dv > 4.5 and hit_cd <= 0 then
+      local h = get_node("Hit"); h.volume_db = math.min(-14 + dv * 1.4, 4) + S.data.settings.volume; h.pitch_scale = 0.8 + math.random() * 0.4; h:play(); hit_cd = 0.3
+    end
+  end
+  last_v = v
+end
+
+-- отладка (проверка физики при сборке): что под колёсами
+function dbg_wheels()
+  local t = {}
+  for k, w in pairs(W) do local b = w:get_contact_body(); t[#t + 1] = k .. "=" .. (b and b.name or "-") end
+  table.sort(t); return table.concat(t, ",")
+end

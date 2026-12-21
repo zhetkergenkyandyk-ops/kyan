@@ -50,6 +50,10 @@ QUANTA RACING — авторы ресурсов
   industrial_pastic_container, propane_tank, dutch_ship_large_01.
   Фасады зданий, рекламные щиты, толпа на трибунах — сгенерированы процедурно.
 
+ШРИФТЫ
+  Russo One (Jovanny Lemonad), SIL Open Font License 1.1 — заголовки и цифры интерфейса.
+  Noto Sans (Google), SIL Open Font License 1.1 — основной текст.
+
 ЗВУК И МУЗЫКА
   Моторы, шины, удары, дождь, гром, ветер, интерфейс и музыка синтезированы специально для игры.
 

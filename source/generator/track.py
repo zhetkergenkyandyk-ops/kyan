@@ -294,7 +294,8 @@ def build(T, outdir, resdir):
                 for i in range(0, len(seg), 2):
                     glb.box(posts, wall_mat, path[i] + rr[i] * 0.08 + [0, 0.42, 0], (0.12, 0.84, 0.12))
             # стена столкновений (невидимая)
-            extrude(wcol, wall_mat, path, uu, rr, [(0, -0.5), (0, 1.3)], v_scale=1, flip=side > 0)
+            # замкнутый брус 0,6 × 3,1 м наружу от трассы: тонкая низкая лента подбрасывала машину через стену
+            extrude(wcol, wall_mat, path, uu, rr, [(0, -0.5), (0, 2.6), (0.6, 2.6), (0.6, -0.5), (0, -0.5)], v_scale=1, flip=side > 0)
             # рекламные щиты над ограждением местами
             if T.get('ads', True):
                 for i in range(int(rng.integers(5, 40)), len(seg) - 6, int(rng.integers(55, 90))):

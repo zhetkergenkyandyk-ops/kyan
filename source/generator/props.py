@@ -122,7 +122,7 @@ def grandstands(T, R, root, rng, outdir, res, n_stands=4):
         P = np.array([(a - t * L / 2), (a + t * L / 2), (b + t * L / 2), (b - t * L / 2)])
         P3 = np.array([[p[0], y + (1.5 if q < 2 else 10.3), p[1]] for q, p in enumerate(P)])
         if side > 0: P3 = P3[[1, 0, 3, 2]]
-        mesh.add(crowd, P3, glb.calc_normals(P3, [0, 1, 2, 0, 2, 3]), [(0, 1), (L / 12, 1), (L / 12, 0), (0, 0)], [0, 1, 2, 0, 2, 3])
+        mesh.add(crowd, P3, glb.calc_normals(P3, [0, 1, 2, 0, 2, 3]), [(0, 2), (L / 50, 2), (L / 50, 0), (0, 0)], [0, 1, 2, 0, 2, 3])   # зрители ~0,5 м шириной, ряды по 1 м (мельче — муар)
         # крыша и опоры
         rp = line.xz[i0] + r * side * (off + 12)
         glb.box(mesh, roofm, (rp[0], y + 15, rp[1]), (L + 4, 0.5, 20), rot=rot)
