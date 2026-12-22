@@ -89,6 +89,17 @@ class Dresser:
                 self.put(mid, p, scale, yaw + (math.pi if sd < 0 and not face else 0.0), sink=0.0); n += 1
         return n
 
+    def along_m(self, mids, every, off, side=(-1, 1), scale=(1.0, 1.0)):
+        """Аллея: разные модели (пальмы) каждые every м по обе стороны, случайный поворот и размер"""
+        line, rng = self.line, self.rng; step = max(1, int(every / line.ds)); n = 0
+        for i in range(0, line.n, step):
+            for sd in side:
+                mid = mids[int(rng.integers(len(mids)))]
+                p = line.xz[i] + line.r2[i] * sd * (self.edge + off)
+                if not self.free_spot(p, 0.0, off * 0.6, use_occ=False): continue
+                self.put(mid, p, float(rng.uniform(*scale)), float(rng.uniform(0, 6.28)), sink=0.02); n += 1
+        return n
+
     def tyre_walls(self, n_corners=8, length=26.0, stack=4):
         """Стенки из старых покрышек снаружи самых крутых поворотов (перед отбойником)"""
         line = self.line; c = np.abs(line.curv); order = np.argsort(-c); used = []; walls = 0
@@ -157,6 +168,7 @@ class Dresser:
         return done
 
 ROCKS = ['rock_moss_set_01', 'rock_moss_set_02']
+PALMS = ['palm_0', 'palm_1', 'palm_2', 'palm_3']
 NAMA = ['namaqualand_boulder_02', 'namaqualand_boulder_03', 'namaqualand_boulder_05']
 
 def dress(T, R, root, rng, gamedir):
@@ -219,5 +231,30 @@ def dress(T, R, root, rng, gamedir):
         c['moss'] = D.scatter(ROCKS, 110, (1, 40), (1.2, 2.4)) + D.scatter(['boulder_01'], 120, (0.5, 45), (1.5, 3.8))
         c['shrubs'] = D.scatter(['shrub_01', 'shrub_02', 'shrub_04'], 420, (0.5, 40), (1.2, 2.4), sink=0.02)
         c['wood'] = D.scatter(['tree_stump_01'], 60, (2, 40), (1.2, 2.0))
+    elif tid == 'jungle':
+        c['palms_road'] = D.along_m(PALMS, 26, 3.0, scale=(0.85, 1.3))
+        c['palms'] = D.scatter(PALMS, 520, (2, 70), (0.9, 1.35), sink=0.02, col_within=0)
+        c['plants'] = D.scatter(['pachira_a', 'pachira_d'], 600, (0.5, 30), (2.0, 3.4), sink=0.0, col_within=0)
+        c['leafy'] = D.scatter(['calathea_orbifolia_01', 'anthurium_botany_01'], 1300, (0.2, 22), (2.0, 3.4), sink=0.0, col_within=0)
+        c['fern'] = D.scatter(['fern_02'], 1600, (0.2, 35), (2.4, 4.2), sink=0.0, col_within=0)
+        c['roots'] = D.scatter(['root_cluster_01'], 120, (1, 30), (1.5, 2.6), sink=0.05)
+        c['rocks'] = D.scatter(['rock_face_01'], 50, (2, 60), (1.5, 3.0), sink=0.1) + D.scatter(ROCKS, 90, (1, 40), (1.2, 2.4))
+        c['wood'] = D.scatter(['dead_tree_trunk_02'], 60, (2, 40), (1.2, 2.0))
+    elif tid == 'sf':
+        c['hydrant'] = D.along('hydrant', 70, 0.6, skip=0.3, scale=1.1)
+        c['bins'] = D.along('trash_can', 55, 0.9, skip=0.4)
+        c['planters'] = D.along('planter_box_01', 45, 0.8, skip=0.5, scale=1.8)
+        c['benches'] = D.along('modular_street_seating', 90, 1.4, skip=0.5, face=True)
+        c['boxes'] = D.along('utility_box_01', 80, 1.2, skip=0.5, face=True)
+        c['jersey'] = D.along('concrete_road_barrier_02', 30, 0.2, skip=0.6)
+        c['crates'] = D.clusters(['wooden_crate_01', 'cardboard_box_01', 'plastic_crate_01'], 30, (2, 6), dist=(1, 6), spread=1.2, scale=(1.4, 1.8))
+    elif tid == 'miami':
+        c['palms'] = D.along_m(PALMS, 22, 1.2, scale=(0.9, 1.25))
+        c['palms2'] = D.scatter(PALMS, 260, (8, 120), (0.9, 1.4), sink=0.02, col_within=0)
+        c['bins'] = D.along('trash_can', 60, 0.9, skip=0.5)
+        c['benches'] = D.along('modular_street_seating', 70, 1.4, skip=0.5, face=True)
+        c['planters'] = D.along('potted_plant_02', 40, 0.8, skip=0.5, scale=2.2)
+        c['lamps'] = D.along('street_lamp_01', 50, 0.5, skip=0.2, face=True, scale=1.3)
+        c['rocks'] = D.shore('coast_rocks_01', 8)
     print('  наполнение', tid, c, 'объектов', D.k)
     return c

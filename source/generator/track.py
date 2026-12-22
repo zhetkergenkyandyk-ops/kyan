@@ -69,6 +69,13 @@ def heightfield(n, size, theme, seed, fs=1):
     elif T == 'valley':
         yy, xx = (np.mgrid[0:n, 0:n] / (n - 1) - 0.5) * size / 2048.0; rad = np.sqrt(xx ** 2 + yy ** 2)
         h = (np.clip(rad - 0.3, 0, 1) ** 1.5) * H * 2.2 + tex.ridged(n, 4, 8, seed) * H * 0.5 * np.clip(rad * 1.6, 0, 1) + tex.fbm(n, 8, 6, seed + 2) * H * 0.08
+    elif T == 'bayhills':   # суша-прямоугольник с холмами (город), вокруг море; far_shore — дальний берег на севере (за заливом)
+        yy, xx = (np.mgrid[0:n, 0:n] / (n - 1) - 0.5) * size; lx, lz = theme['land']; cx, cz = theme.get('land_c', (0, 0))
+        e = np.maximum(np.abs(xx - cx) / lx, np.abs(yy - cz) / lz); land = 1 - np.clip((e - 1) * theme.get('shore', 6.0), 0, 1)
+        if theme.get('far_shore'): land = np.maximum(land, np.clip((-yy - theme['far_shore']) / 200.0, 0, 1))
+        land = land * land * (3 - 2 * land)
+        hills = tex.fbm(n, 4, 8, seed) * H + tex.fbm(n, 14, 5, seed + 3) * H * 0.1
+        h = land * (2.2 + hills) + (1 - land) * -14.0 + tex.fbm(n, 16, 5, seed + 9) * 0.3
     else: raise ValueError(T)
     return h.astype(np.float64)
 
@@ -172,6 +179,20 @@ def build(T, outdir, resdir):
     lo_env = np.max(hr[None, :] - g * dd, axis=1); hi_env = np.min(hr[None, :] + g * dd, axis=1)
     hr = 0.5 * (lo_env + hi_env); del dd
     hr = gaussian_filter1d(hr, 3, mode='wrap')   # скруглить переломы профиля (на гребне и во впадине не подбрасывает)
+    # гребни-трамплины на прямых (как улицы Сан-Франциско): машина на скорости отрывается от дороги
+    cr = T.get('crests'); T['_crests'] = []
+    if cr:
+        s_al = np.arange(line.n) * line.ds; W2 = int((cr['L'] + 30) / line.ds)
+        straight = np.array([np.abs(line.curv[np.arange(i - W2, i + W2) % line.n]).max() for i in range(line.n)])
+        cand = [i for i in np.argsort(straight) if straight[i] < 1 / 350 and 160 < s_al[i] < line.L - 160]
+        for i in cand:
+            if len(T['_crests']) >= cr['n']: break
+            if any(min(abs(s_al[i] - s_al[j]), line.L - abs(s_al[i] - s_al[j])) < cr.get('gap', 260) for j in T['_crests']): continue
+            T['_crests'].append(int(i))
+        for i in T['_crests']:
+            d = (s_al - s_al[i] + line.L / 2) % line.L - line.L / 2
+            hr = hr + cr['A'] * np.where(np.abs(d) < cr['L'], np.cos(np.pi * d / (2 * cr['L'])) ** 2, 0.0)
+        print('  гребней', len(T['_crests']))
     # крен в поворотах
     bank = np.clip(-line.curv * T.get('bank', 25.0), -0.09, 0.09)
     bank = gaussian_filter1d(bank, 6, mode='wrap')

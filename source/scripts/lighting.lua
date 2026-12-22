@@ -16,6 +16,9 @@ L.presets = {
   pines  = {elev = 0.32, col = {1.0, 0.84, 0.64}, e = 1.85, turb = 2.4, cl = 0.38, vd = 0.0040, vi = 2.3, va = 0.68, fog = 0.9, amb = 1.05},
   dunes  = {elev = 0.85, col = {1.0, 0.9, 0.76},  e = 1.85, turb = 2.6, cl = 0.12, vd = 0.0008, vi = 1.0, va = 0.6,  fog = 0.45, amb = 0.95},
   lakes  = {elev = 0.22, col = {1.0, 0.76, 0.5},  e = 1.8,  turb = 2.6, cl = 0.3,  vd = 0.0026, vi = 2.0, va = 0.66, fog = 0.85, amb = 1.0},
+  jungle = {elev = 0.85, col = {1.0, 0.92, 0.76}, e = 2.0,  turb = 2.8, cl = 0.4,  vd = 0.0030, vi = 2.4, va = 0.72, fog = 0.7, amb = 1.1},
+  sf     = {elev = 0.55, col = {1.0, 0.88, 0.72}, e = 1.85, turb = 2.4, cl = 0.3,  vd = 0.0024, vi = 1.8, va = 0.62, fog = 1.1, amb = 1.05},
+  miami  = {elev = 0.12, col = {1.0, 0.6, 0.42},  e = 1.75, turb = 4.0, cl = 0.35, vd = 0.0026, vi = 2.2, va = 0.7,  fog = 0.85, amb = 0.95},
   neon   = {night = true, vd = 0.004, vi = 2.0, va = 0.45},
 }
 

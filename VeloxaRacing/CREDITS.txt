@@ -77,16 +77,23 @@ VELOXA RACING — авторы ресурсов
   namaqualand_rocks_01, coast_rocks_01, quiver_tree_01/02, dead_quiver_trunk,
   dry_branches_medium_01, tree_stump_01, dead_tree_trunk_02, shrub_01/02/04, fern_02,
   concrete_road_barrier, old_tyre, utility_box_01, Barrel_01, Barrel_02, barrel_03,
-  industrial_pastic_container, propane_tank, dutch_ship_large_01.
-  Фасады зданий, рекламные щиты, толпа на трибунах — сгенерированы процедурно.
+  industrial_pastic_container, propane_tank, dutch_ship_large_01, anthurium_botany_01,
+  calathea_orbifolia_01, pachira_aquatica_01, root_cluster_01, rock_face_01, fire_hydrant,
+  metal_trash_can, planter_box_01, potted_plant_02, modular_street_seating, street_lamp_01,
+  concrete_road_barrier_02, wooden_crate_01, cardboard_box_01, plastic_crate_01, water_manhole_cover.
+  Фасады зданий (в том числе викторианские дома Сан-Франциско и ар-деко Майами), висячий мост,
+  трамвайные рельсы, руины в джунглях, кокосовые пальмы, трамплины и конусы, рекламные щиты,
+  толпа на трибунах — сгенерированы процедурно (source/generator: props2.py, palms.py,
+  tex_city.py, stunt_models.py).
 
 ШРИФТЫ
   Russo One (Jovanny Lemonad), SIL Open Font License 1.1 — заголовки и цифры интерфейса.
   Noto Sans (Google), SIL Open Font License 1.1 — основной текст.
 
 ПЕРСОНАЖИ КАРЬЕРЫ
-  Портреты-силуэты нарисованы генератором (source/generator/portraits.py), сюжет и персонажи
-  придуманы для игры; совпадения с реальными людьми случайны.
+  Портреты нарисованы генератором (source/generator/portraits.py), нашивки за заезды —
+  генератором source/generator/patches.py; сюжет и персонажи придуманы для игры,
+  совпадения с реальными людьми случайны.
 
 ЗВУК И МУЗЫКА
   Моторы, шины, удары, дождь, гром, ветер, интерфейс и музыка синтезированы специально для игры.

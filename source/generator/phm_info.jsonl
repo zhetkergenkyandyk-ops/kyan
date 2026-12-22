@@ -31,3 +31,32 @@
 {"id":"street_lamp_02","size":[0.39,1.68,0.81],"min":[-0.19,-0.39,0],"tris":20338,"mats":["street_lamp_02:OPAQUE","street_lamp_02_glass:BLEND"],"meshes":1,"mb":4.9}
 {"id":"tree_stump_01","size":[1.43,0.57,1.59],"min":[-0.78,-0.19,-0.76],"tris":41046,"mats":["tree_stump_01:OPAQUE"],"meshes":1,"mb":10.8}
 {"id":"utility_box_01","size":[0.52,1.12,0.43],"min":[-0.26,0,-0.21],"tris":4404,"mats":["utility_box_01:OPAQUE"],"meshes":1,"mb":6.7}
+{"id":"anthurium_botany_01","size":[2.8,0.5,1.8],"min":[-1.42,-0.01,-1.15],"tris":67152,"mats":["anthurium_botany_01:MASK"],"meshes":6,"mb":6.7}
+{"id":"calathea_orbifolia_01","size":[2.49,0.42,1.19],"min":[-1.29,-0.01,-0.32],"tris":16688,"mats":["calathea_orbifolia_01:MASK"],"meshes":5,"mb":5.5}
+{"id":"cardboard_box_01","size":[0.39,0.34,0.52],"min":[-0.19,-0.01,-0.23],"tris":16952,"mats":["cardboard_box_01:OPAQUE"],"meshes":1,"mb":6.4}
+{"id":"concrete_road_barrier_02","size":[1.57,1.11,0.44],"min":[-0.78,0,-0.25],"tris":23822,"mats":["concrete_road_barrier_02:OPAQUE"],"meshes":1,"mb":9.4}
+{"id":"fire_hydrant","size":[0.87,0.8,0.32],"min":[-0.44,0,-0.13],"tris":86316,"mats":["fire_hydrant:OPAQUE","fire_hydrant_aged:OPAQUE"],"meshes":10,"mb":13.4}
+{"id":"metal_trash_can","size":[1.78,0.91,0.56],"min":[-0.95,0,-0.28],"tris":13960,"mats":["metal_trash_can:OPAQUE","metal_trash_can_rust:OPAQUE"],"meshes":8,"mb":16.7}
+prune: Removed types... Accessor (1)
+{"id":"modular_street_seating","size":[4.34,0.95,0.77],"min":[-2.36,0,-0.37],"tris":25156,"mats":["modular_street_seating_armrests:OPAQUE","modular_street_seating_supports:OPAQUE","modular_street_seating_timber:OPAQUE","modular_street_seating_connectors:OPAQUE"],"meshes":16,"mb":25.2}
+{"id":"pachira_aquatica_01","size":[6.87,1.9,1],"min":[-2.31,-0.02,-0.59],"tris":76914,"mats":["pachira_aquatica_01_bark:OPAQUE","pachira_aquatica_01_leaves:OPAQUE"],"meshes":8,"mb":11.8}
+{"id":"planter_box_01","size":[0.91,0.42,0.41],"min":[-0.46,0,-0.21],"tris":8094,"mats":["planter_box_01:OPAQUE"],"meshes":1,"mb":7.6}
+{"id":"plastic_crate_01","size":[0.3,0.26,0.41],"min":[-0.15,0,-0.2],"tris":18320,"mats":["plastic_crate_01:OPAQUE"],"meshes":1,"mb":8.6}
+{"id":"potted_plant_02","size":[0.7,0.84,0.66],"min":[-0.4,0,-0.42],"tris":69806,"mats":["potted_plant_02_pot:OPAQUE","potted_plant_02_leaves:MASK"],"meshes":3,"mb":4.6}
+{"id":"rock_face_01","size":[4.95,3.56,3.83],"min":[-2.13,-0.03,-3.47],"tris":20174,"mats":["rock_face_01:OPAQUE"],"meshes":1,"mb":9.7}
+{"id":"root_cluster_01","size":[4.12,1.51,2.68],"min":[-2.06,-0.05,-0.99],"tris":225261,"mats":["root_cluster_01:OPAQUE"],"meshes":1,"mb":17.4}
+{"id":"street_lamp_01","size":[0.7,3.87,0.39],"min":[-0.35,0,-0.19],"tris":30610,"mats":["street_lamp_01:OPAQUE","street_lamp_01_glass:BLEND"],"meshes":1,"mb":5.6}
+{"id":"water_manhole_cover","size":[0.69,0.07,0.69],"min":[-0.35,-0.03,-0.35],"tris":6301,"mats":["water_manhole_cover:OPAQUE"],"meshes":2,"mb":7.6}
+{"id":"wooden_crate_01","size":[0.83,0.35,0.41],"min":[-0.41,-0.01,-0.2],"tris":6576,"mats":["wooden_crate_01:OPAQUE"],"meshes":3,"mb":7.9}
+prune: Removed types... Mesh (5), Primitive (7), TextureInfo (5), Material (1), Texture (3), Accessor (1)
+{"id":"hydrant","size":[0.27,0.8,0.32],"min":[-0.14,0,-0.13],"tris":0,"mats":["fire_hydrant:OPAQUE"],"meshes":5,"mb":6.9}
+prune: Removed types... Mesh (5), Primitive (5), TextureInfo (5), Material (1), Texture (3), Accessor (20)
+{"id":"trash_can","size":[0.65,0.91,0.55],"min":[-0.33,0,-0.28],"tris":0,"mats":["metal_trash_can:OPAQUE"],"meshes":3,"mb":7.6}
+prune: Removed types... Mesh (6), Primitive (6), Accessor (24)
+{"id":"pachira_a","size":[0.74,1.3,0.65],"min":[-0.31,-0.02,-0.28],"tris":0,"mats":["pachira_aquatica_01_bark:OPAQUE","pachira_aquatica_01_leaves:OPAQUE"],"meshes":2,"mb":10.4}
+prune: Removed types... Mesh (6), Primitive (6), Accessor (24)
+{"id":"pachira_d","size":[1.05,1.9,1],"min":[-0.49,-0.02,-0.59],"tris":0,"mats":["pachira_aquatica_01_bark:OPAQUE","pachira_aquatica_01_leaves:OPAQUE"],"meshes":2,"mb":10.6}
+{"id": "palm_0", "size": [9.43, 11.53, 8.91], "min": [-5.06, -0.05, -4.43], "tris": 0, "mats": [], "meshes": 1, "mb": 0}
+{"id": "palm_1", "size": [9.29, 14.11, 8.98], "min": [-4.36, -0.08, -2.61], "tris": 0, "mats": [], "meshes": 1, "mb": 0}
+{"id": "palm_2", "size": [9.92, 10.25, 9.37], "min": [-4.67, -0.03, -4.75], "tris": 0, "mats": [], "meshes": 1, "mb": 0}
+{"id": "palm_3", "size": [10.05, 15.55, 9.36], "min": [-7.41, -0.1, -4.55], "tris": 0, "mats": [], "meshes": 1, "mb": 0}

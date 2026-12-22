@@ -7,6 +7,7 @@ local CAT = S.cat
 local R = S.race
 local LT = require("res://scripts/lighting.lua")
 local WX = require("res://scripts/weather.lua")
+local STUNT = require("res://scripts/stunts.lua")
 local WEATHER = "clear"
 local T                -- данные трассы (data.lua)
 local TI               -- описание трассы из каталога
@@ -18,10 +19,12 @@ local hud = {}
 AUTOPILOT = Save.read("race_autopilot") ~= nil
 PHYS2 = Save.read("race_phys2") ~= nil
 OFFROAD = Save.read("race_offroad") ~= nil
+WALLTEST = tonumber(Save.read("race_walltest") or "")   -- проверка: машина игрока трётся о стену (искры, повреждения)
 local phase = "intro"  -- intro / countdown / race / done
 local clock = 0         -- время гонки
 local cd = 4.0          -- обратный отсчёт
 local intro_t = 0
+local stunt_track        -- трасса, на которую ещё не поставлены предметы (ставятся после первого шага физики)
 local paused = false
 local results_shown = false
 local first_finish_t = nil
@@ -185,11 +188,13 @@ local function show_results()
   local reward = S.place_reward(place, #list, TI.length, R.laps)
   if R.mode == "net" then reward = math.floor(reward * 1.5) end
   -- карьера: зачёт заезда, награда главы, машина босса
-  local career_line, career_ok = nil, nil
+  local career_line, career_ok, patch_new, patch_id = nil, nil, nil, nil
   if R.mode == "career" and R.event then
     local CR = require("res://scripts/career.lua")
     local e, ch = CR.find(R.event)
     career_ok = place <= e.need
+    if CR.award(S, e.id, place) then patch_new = place end   -- нашивка: 1 — золото, 2 — серебро, 3 — бронза
+    patch_id = e.id
     if career_ok then
       local first = not CR.done(S, e.id)
       CR.state(S).done[e.id] = true
@@ -216,6 +221,12 @@ local function show_results()
   local head = place == 1 and "ПОБЕДА!" or ("ФИНИШ: " .. place .. " МЕСТО")
   if career_ok == false then head = "НЕ ЗАЧТЕНО: " .. place .. " МЕСТО" end
   U.title(p, head, 0, 22, 64, {w = 1040, horizontal_alignment = 1, font_color = (career_ok == false) and U.RED or (place == 1 and U.ACCENT or U.TEXT)})
+  if patch_id then   -- нашивка заезда: новая — крупно и в цвете, иначе лучшая полученная (или тёмная)
+    local CR = require("res://scripts/career.lua"); local md = CR.patch(S, patch_id)
+    U.add(p, "TextureRect", {position = Vector2(-70, -60), size = Vector2(patch_new and 210 or 150, patch_new and 210 or 150), texture = CR.patch_tex(patch_id .. "_" .. (md or 1)), stretch_mode = 1,
+          modulate = md and Color(1, 1, 1, 1) or Color(0.15, 0.16, 0.2, 0.9)})
+    if patch_new then U.title(p, "НОВАЯ НАШИВКА: " .. CR.MEDAL[patch_new], 0, 84, 24, {w = 1040, horizontal_alignment = 1, font_color = CR.MEDAL_COL[patch_new]}) end
+  end
   U.label(p, "МЕСТО", 50, 110, 20, {font_color = U.DIM}); U.label(p, "ГОНЩИК", 160, 110, 20, {font_color = U.DIM})
   U.label(p, "ВРЕМЯ", 580, 110, 20, {font_color = U.DIM}); U.label(p, "ЛУЧШИЙ КРУГ", 790, 110, 20, {font_color = U.DIM})
   for i, r in ipairs(list) do
@@ -261,6 +272,15 @@ local function ai_drive(r, dt)
           if ahead > 0 and ahead < 7 + speed * 0.3 then local ov = o.car.linear_velocity:length(); follow = math.min(follow or 999, ov * 0.97 + ahead * 0.15) end
         end
       end
+    end
+  end
+  -- трамплины: бот заранее решает — прыгать (ровно по клину) или объехать по второй полосе (наполовину на клин не заезжает)
+  for _, rp in ipairs(STUNT.ramps or {}) do
+    local di = (rp.idx - r.idx) % NP
+    if di < (70 + speed * 1.2) / STEP or di > NP - 4 then
+      r.jump = r.jump or {}
+      local j = r.jump[rp.idx]; if j == nil then j = (PHYS2 and r.kind == "player") or math.random() < 0.55; r.jump[rp.idx] = j end
+      want = j and rp.lat or (rp.lat > 0 and rp.lat - 4.8 or rp.lat + 4.8)
     end
   end
   local hw = T.width / 2 - 1.6
@@ -322,6 +342,7 @@ function _ready()
   NP = #T.pts; STEP = T.step
   local track = load("res://tracks/" .. R.track .. "/track.tscn"):instantiate()
   add_child(track)
+  STUNT.build_ramps(track, T, R.track); stunt_track = track
   cam = get_node("Cam")
   WEATHER = WX.resolve(R.weather or "clear", R.track)
   LT.apply(track, R.track, TI.night)
@@ -390,6 +411,7 @@ function _process(dt)
   -- фаза представления трассы
   if phase == "intro" then
     intro_t = intro_t + dt
+    if stunt_track and intro_t > 0.1 then STUNT.build_props(stunt_track, T, R.track); stunt_track = nil end
     local ready = intro_t > 2.2 or Input.is_action_just_pressed("ui_accept")
     if R.mode == "net" and ready then
       -- сетевая гонка: хост ждёт, пока все загрузят трассу, и даёт общий старт
@@ -425,11 +447,15 @@ function _process(dt)
     P2.alat = (P2.alat or 0) + (lat - (P2.alat or 0)) * math.min(dt * 8, 1)
     if c.kmh > 30 then P2.roll = math.max(P2.roll, math.abs(roll)); P2.pitch = math.max(P2.pitch, math.abs(pitch)); P2.lat = math.max(P2.lat, math.abs(P2.alat)) end
     if B.y.y < 0.5 then P2.flips = P2.flips + dt end
+    local hy = c.global_position.y - pt(r.idx).y
+    if c.airborne then P2.at = (P2.at or 0) + dt; P2.ah = math.max(P2.ah or 0, hy)
+    elseif (P2.at or 0) > 0.2 then P2.jumps = (P2.jumps or "") .. string.format(" [%.0f%% air%.2fs h%.1f %.0fkm/h]", r.idx / NP * 100, P2.at, P2.ah, c.kmh); P2.at = 0; P2.ah = 0
+    else P2.at = 0; P2.ah = 0 end
     P2.t = P2.t - dt
     if P2.t <= 0 then P2.t = 0.5
       P2.lines[#P2.lines + 1] = string.format("T=%.1f %.0fkm/h L%d %.0f%% roll%.1f pitch%.1f latg%.2f sk%.2f sa%.2f rs%d up%.2f st%.2f th%.2f br%.2f",
         clock, c.kmh, r.lap, r.idx / NP * 100, roll, pitch, P2.alat, c.skid, c.slip_angle or 0, r.resp or 0, B.y.y, c.steering or 0, c.throttle, c.brakev)
-      P2.lines[#P2.lines + 1] = string.format("  max: roll%.1f pitch%.1f latg%.2f flip%.1fs laps%s", P2.roll, P2.pitch, P2.lat, P2.flips, table.concat(P2.laps or {}, ","))
+      P2.lines[#P2.lines + 1] = string.format("  max: roll%.1f pitch%.1f latg%.2f flip%.1fs laps%s ramps%d props%d jumps:%s", P2.roll, P2.pitch, P2.lat, P2.flips, table.concat(P2.laps or {}, ","), #(STUNT.ramps or {}), STUNT.nprops or -1, P2.jumps or "")
       Save.write("phys_log.txt", table.concat(P2.lines, "\n")); table.remove(P2.lines) end
   end
   if AUTOPILOT and racing and not PHYS2 then   -- проверка физики при сборке: журнал скоростей, заносов и возвратов на трассу
@@ -455,6 +481,7 @@ function _process(dt)
     elseif r.kind == "ai" or (r.kind == "player" and (r.finished or AUTOPILOT)) then
       if racing then ai_drive(r, dt) end
       if OFFROAD and r.kind == "player" and racing and clock > 4 and clock < 6.5 then c.steer_in = 0.35; c.throttle = 0.7; c.brakev = 0 end   -- проверка: съезд на землю
+      if WALLTEST and r.kind == "player" and racing and clock > 0.2 and clock < WALLTEST then c.steer_in = 0.12; c.throttle = 0.8; c.brakev = 0 end
     end
     if not racing and r.kind ~= "remote" then c.brakev = 0; c.hand = true; c.steer_in = 0; c.prestart = true
       if r.kind ~= "player" then c.throttle = 0 end

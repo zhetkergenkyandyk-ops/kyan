@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import track, glb, tex
 from track import polar_loop, sample_h
 from qscene import N, C, save, model
-import layouts, props, dress, ground_col, road_edge
+import layouts, props, props2, dress, ground_col, road_edge
 
 GAME = os.environ.get('GAME', '/tmp/claude-0/s/276993531840/scratchpad/game')
 glb.SHARED_DIR = os.path.join(GAME, 'tex', 'm')   # дорога, отбойники, бетон — общие файлы без потерь
@@ -115,6 +115,43 @@ THEMES.update({
      env=env_day(turbidity=2.0, clouds_coverage=0.3, fog_density=0.00025), sun=((-0.25, -1.2, 0), 1.45, (1.0, 0.84, 0.64)),
      trees=dict(type=0, count=1800, height=14, forests=11, rad=(170, 340), roadside=10), grass=dict(col=((.1, .14, .05), (.3, .36, .14)), dry=.2, flowers=.05),
      rocks=40, rock_col=(0.52, 0.5, 0.47), grip=1.0, extra=[_lake(False)]),
+})
+
+# новые локации: джунгли, Сан-Франциско, Майами
+THEMES.update({
+ 'jungle': dict(id='jungle', name='Затерянные джунгли', seed=101, relief='hills', relief_height=140, size=4096.0, lake=330,
+     ctrl=polar_loop(640, [(2,.18),(3,.14),(4,.1),(6,.08),(9,.05)], 101, 80), width=11, smooth=3, profile_smooth=70, max_grade=0.09, bank=22,
+     road_tex='road_line', road_tile=12, walls='guardrail', runoff=4.0, layer4='patches', carve=50, shoulder_color=(0.3, 0.3, 0.2, 1),
+     crests=dict(n=4, A=2.2, L=38),
+     layers=[('t_forestfloor', 5, (0.8, 0.95, 0.7)), ('t_rock', 12, (0.75, 0.85, 0.7)), ('t_dirt', 5, (0.85, 0.7, 0.55)), ('t_grass2', 8, (0.75, 1.0, 0.7))],
+     env=env_day(turbidity=3.0, clouds_coverage=0.45, fog_density=0.0006, fog_light_color=C(0.6, 0.74, 0.55), fog_sun_scatter=0.6,
+                 volumetric_fog_enabled=True, volumetric_fog_density=0.005, tonemap_exposure=1.1),
+     sun=((-0.5, 0.9, 0), 1.5, (1.0, 0.92, 0.75)),
+     trees=dict(type=0, count=3600, height=26, forests=16, rad=(170, 360), roadside=12, tint=(0.42, 0.9, 0.3), crown=1.35, bush_n=90, bush_tint=(0.5, 0.82, 0.4)),
+     grass=dict(col=((.05, .14, .02), (.16, .38, .05)), dry=.0, flowers=.03, density=90, h=.7),
+     rocks=30, rock_col=(0.4, 0.45, 0.36), grip=0.96, extra=[_lake(False), lambda T, R, root, rng, o, r: props2.ruins(T, R, root, rng, o, r)]),
+ 'sf': dict(id='sf', name='Холмы Сан-Франциско', seed=113, relief='bayhills', land=(860, 700), far_shore=1950, relief_height=70, size=4096.0,
+     ctrl=layouts.SF, width=14, smooth=1, profile_smooth=45, max_grade=0.12, bank=0, road_tex='road_city', road_tile=14, walls='concrete', runoff=2.5, carve=30,
+     shoulder_color=(0.62, 0.62, 0.6, 1), curb_curv=1 / 80, crests=dict(n=7, A=2.6, L=40, gap=230), road_min_h=4.0, sea_floor=-30,
+     layers=[('t_concrete', 6, (0.75, 0.75, 0.74)), ('t_rock', 12, (0.8, 0.8, 0.78)), ('t_concrete', 4, (0.7, 0.7, 0.7)), ('t_beach', 6, (1, 1, 1))], layer4='beach', beach_h=1.0,
+     env=env_day(turbidity=2.6, clouds_coverage=0.3, fog_density=0.0007, fog_light_color=C(0.78, 0.8, 0.84), fog_sun_scatter=0.4),
+     sun=((-0.55, -2.2, 0), 1.45, (1.0, 0.9, 0.78)), grip=0.98,
+     trees=dict(type=0, count=300, height=11, forests=4, rad=(60, 120), roadside=6, bushes=0),
+     extra=[_water(0.0), lambda T, R, root, rng, o, r: props2.rows(T, R, root, rng, o, r, 'vict', 6, 8.0, (10.5, 13.5), (8.0, 8.0, 16.0), (12, 18), rows=2,
+                       skyline=dict(center=(-450, 380), radius=260, n=26, h_rng=(60, 150))),
+            lambda T, R, root, rng, o, r: props2.tram_rails(T, R, root, rng, o, r),
+            lambda T, R, root, rng, o, r: props2.bridge(T, R, root, rng, o, r, x=120.0, z0=-660.0, z1=-2080.0),
+            lambda T, R, root, rng, o, r: props.street_lights(T, R, root, rng, o, r, every=36.0, light_every=4, energy=5.0, both=True)]),
+ 'miami': dict(id='miami', name='Майами-Бич', seed=127, relief='bayhills', land=(1060, 360), shore=2.2, relief_height=3, size=4096.0,
+     ctrl=layouts.MIAMI, width=15, smooth=1, profile_smooth=60, max_grade=0.05, bank=0, road_tex='road_city', road_tile=14, walls='concrete', runoff=3.0, carve=30,
+     shoulder_color=(0.8, 0.78, 0.72, 1), curb_curv=1 / 80, crests=dict(n=3, A=1.8, L=36), road_min_h=2.5, sea_floor=-30,
+     layers=[('t_beach', 8, (1.0, 0.97, 0.9)), ('t_concrete', 10, (0.85, 0.85, 0.82)), ('t_concrete', 4, (0.82, 0.82, 0.8)), ('t_beach', 7, (1.05, 1.0, 0.92))], layer4='beach', beach_h=1.2,
+     env=env_day(turbidity=3.6, clouds_coverage=0.35, fog_density=0.0004, fog_light_color=C(1.0, 0.7, 0.62), fog_sun_scatter=0.75, tonemap_exposure=1.1),
+     sun=((-0.12, -2.6, 0), 1.45, (1.0, 0.62, 0.42)), grip=1.0,
+     grass=dict(col=((.08, .16, .04), (.26, .4, .1)), dry=.2, flowers=.0, density=40, h=.2),
+     extra=[_water(0.0, color=(0.02, 0.22, 0.25, 0.7)), lambda T, R, root, rng, o, r: props2.rows(T, R, root, rng, o, r, 'deco', 5, 16.0, (12, 26), (16.0, 22.0, 30.0), (16, 26), rows=2, emit=True, setback=10.0,
+                       skyline=dict(center=(300, 120), radius=330, n=14, h_rng=(70, 140))),
+            lambda T, R, root, rng, o, r: props.street_lights(T, R, root, rng, o, r, every=40.0, light_every=4, energy=6.0, color=(1.0, 0.6, 0.8), both=False)]),
 })
 
 def tex_setup():

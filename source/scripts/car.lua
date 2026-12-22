@@ -226,6 +226,59 @@ function _physics_process(dt)
     end
   end
   last_v = v
+  hits(dt, v)
+end
+
+-- удары: искры (скольжение по стене — поток, сильный удар — сноп) и повреждения кузова (вмятины, сколы краски, царапины)
+local spark, burst, spark_t = nil, nil, 0
+local DMG = {}          -- до 4 зон: {p = Vector3 в координатах кузова, w = сила 0…1}
+damage_total = 0
+local function emitter(one)
+  local p = GPUParticles3D.new()
+  p.amount = one and 140 or 260; p.lifetime = 0.5; p.randomness = 0.6; p.one_shot = one; p.explosiveness = one and 1 or 0; p.emitting = false
+  p.emission_shape = 1; p.emission_radius = 0.1; p.spread = one and 1.2 or 0.7; p.gravity = Vector3(0, -12, 0); p.damping = 1.2
+  p.initial_velocity_min = 3; p.initial_velocity_max = 10; p.draw_mode = 0; p.scale_start = 0.045; p.scale_end = 0.008; p.size_randomness = 0.6
+  p.color_start = Color(1.0, 0.86, 0.55, 1); p.color_end = Color(1.0, 0.32, 0.04, 0); p.emission_energy = 7; p.stretch = 0.035; p.softness = 0.05
+  p.collide_floor = true; p.bounce = 0.3; p.friction = 0.6
+  get_parent():add_child(p); return p
+end
+local function add_damage(lp, amt)
+  local best, bd = nil, 0.55
+  for _, d in ipairs(DMG) do local l = (d.p - lp):length(); if l < bd then best, bd = d, l end end
+  if best then best.w = math.min(1, best.w + amt); best.p = best.p:lerp(lp, 0.25)
+  elseif #DMG < 4 then DMG[#DMG + 1] = {p = lp, w = math.min(1, amt)}
+  else local lo = DMG[1]; for _, d in ipairs(DMG) do if d.w < lo.w then lo = d end end; lo.p = lp; lo.w = math.max(lo.w, math.min(1, amt)) end
+  damage_total = 0
+  local paint = get_node_or_null("Paint") or get_node_or_null("Body")
+  for i = 1, 4 do local d = DMG[i]
+    if paint then paint["damage" .. (i - 1)] = d and Color(d.p.x, d.p.y, d.p.z, d.w) or Color(0, 0, 0, 0) end
+    if d then damage_total = damage_total + d.w end end
+end
+function hits(dt, v)
+  spark_t = spark_t - dt
+  local h = get_hit()
+  if h and h.impulse > 0 then
+    local dvh = h.impulse / st.mass
+    local c = global_position; local n = h.normal
+    if (h.position - c):dot(n) < 0 then n = -n end   -- n — от машины к препятствию
+    local side = math.abs(n.y) < 0.7
+    local sp = v:length()
+    if (side and dvh > 0.05 and sp > 5) or dvh > 1.2 then
+      if not spark then spark = emitter(false); burst = emitter(true) end
+      local vd = sp > 0.5 and v / sp or Vector3(0, 0, 0)
+      local dir = (vd * 0.75 - n * 0.45 + Vector3(0, 0.35, 0)):normalized()
+      local pos = h.position - n * 0.05
+      local vel = math.min(4 + sp * 0.35, 22)
+      for _, e in ipairs({spark, burst}) do
+        e.global_position = pos; e.direction = dir; e.initial_velocity_min = vel * 0.4; e.initial_velocity_max = vel; e.floor_height = c.y - 0.35
+      end
+      spark.emitting = true; spark_t = 0.09
+      if dvh > 1.5 then burst:restart() end
+      local paint = get_node_or_null("Paint")
+      if side and dvh > 0.35 then add_damage(to_local(h.position), math.min(dvh * 0.09, 0.45)) end
+    end
+  end
+  if spark and spark_t <= 0 and spark.emitting then spark.emitting = false end
 end
 
 -- отладка (проверка физики при сборке): что под колёсами

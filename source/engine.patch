@@ -118,7 +118,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    if (dbg == 5) { oCol = vec4(vx ? vg.rgb : irr * uMisc.x, 1); return; }   // непрямой свет
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/mesh.frag src_engine/shaders/mesh.frag
 --- eng/QuantaEngine_source/shaders/mesh.frag	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/shaders/mesh.frag	2026-12-21 12:18:15.704832384 +0000
++++ src_engine/shaders/mesh.frag	2026-12-22 13:54:08.592602339 +0000
 @@ -76,6 +76,8 @@
    tn.xy *= inst[vI].albedo.w; return normalize(cotangent(N, vWP, vLP.xz) * normalize(tn + vec3(0, 0, 1e-4)));
  }
@@ -128,10 +128,35 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
  void main() {
    gFlags = inst[vI].flags.x; gUV = inst[vI].uvXform; uvec4 tx = inst[vI].tex; vec4 rmac = inst[vI].rmac;
    bool terr = inst[vI].flags.z == 2;
-@@ -181,6 +183,30 @@
+@@ -181,6 +183,55 @@
    vec4 orm = terr ? vec4(1, 1, 0, 1) : samp(tx.z);   // glTF: R — AO, G — шероховатость, B — металл
    float rough = clamp(terr ? tRough(tw) : orm.g * rmac.x, 0.03, 1.0), metal = terr ? 0.0 : saturate(orm.b * rmac.y);
    float ao = terr ? 1.0 : mix(1.0, orm.r, rmac.w);
++  // повреждения кузова: потёртость, царапины вдоль кузова, сколы краски до грунта и металла, мятая поверхность
++  float ccK = 1.0;
++  if (!terr) {
++    float dmg = 0.0;
++    for (int i = 0; i < 4; i++) { vec4 d = inst[vI].dmg[i]; if (d.w <= 0.0) continue;
++      float r = 0.28 + 0.42 * d.w; dmg = max(dmg, (1.0 - smoothstep(r * 0.3, r, distance(vLP, d.xyz))) * min(d.w * 1.6, 1.0)); }
++    if (dmg > 0.002) {
++      vec3 p = vLP;
++      float n1 = wnoise(p.zy * 70.0 + p.x * 9.0) * 0.55 + wnoise(p.xz * 140.0 + p.y * 17.0) * 0.45;
++      float d2 = dmg * dmg;
++      float th = 0.80 - d2 * 0.17;                                   // сколы: мелкие, гуще к центру удара
++      float chip = smoothstep(th, th + 0.015, n1), bare = smoothstep(th + 0.07, th + 0.08, n1);
++      float rim = smoothstep(th - 0.035, th, n1) * (1.0 - chip);     // тёмная кромка краски вокруг скола
++      float sl = p.y * 90.0 + p.x * 14.0 + wnoise(p.zx * vec2(2.0, 6.0)) * 7.0;
++      float ln = 1.0 - smoothstep(0.0, 0.08, abs(fract(sl) - 0.5));
++      float scr = ln * smoothstep(0.55, 0.75, wnoise(vec2(floor(sl) * 1.7, p.z * 7.0))) * smoothstep(0.05, 0.45, dmg);
++      a.rgb *= mix(1.0, 0.72, dmg * (0.6 + 0.4 * wnoise(p.zy * 12.0))); rough = mix(rough, 0.55, dmg * 0.7);   // потёртость и грязь от удара
++      a.rgb *= 1.0 - rim * 0.45;
++      a.rgb = mix(a.rgb, vec3(0.72, 0.72, 0.7), scr * 0.8); rough = mix(rough, 0.3, scr); metal = mix(metal, 0.95, scr * 0.85);
++      a.rgb = mix(a.rgb, mix(vec3(0.26, 0.27, 0.27), vec3(0.6, 0.6, 0.58), bare), chip); rough = mix(rough, mix(0.75, 0.35, bare), chip); metal = mix(metal, bare, chip);
++      ccK = 1.0 - max(chip, scr);
++      vec3 g = vec3(wnoise(p.zy * 9.0) - 0.5, wnoise(p.xz * 9.0 + 3.1) - 0.5, wnoise(p.xy * 9.0 + 7.7) - 0.5);
++      N = normalize(N + g * dmg * 0.7 + g * chip * 0.4);
++    }
++  }
 +  // крупная неоднородность по миру (асфальт, бетон): пятна темнее/светлее и глаже/шершавее — плитка текстуры не повторяется
 +  if ((gFlags & 1024) != 0) {
 +    vec2 q = vWP.xz;
@@ -159,15 +184,41 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    // геометрическое сглаживание бликов (меньше мерцания на мелких деталях)
    vec3 dn = fwidth(N); rough = max(rough, min(sqrt(dot(dn, dn)) * 0.35, 0.6));
    bool dbgC = int(uMisc.w + 0.5) == 7;   // отладка «Кластеры»: у каждого кластера свой цвет, обычные сетки — серые
-@@ -192,6 +218,8 @@
+@@ -192,6 +243,8 @@
    if ((gFlags & 256) != 0) em *= vCol.rgb;   // частицы: свечение — своего цвета у каждой
    float fl = (gFlags & 2) != 0 ? 1.0 : (gFlags & 64) != 0 ? 0.25 : 0.0;   // 1 — без освещения, ¼ — листва (свет просвечивает)
    if (fl > 0.5) em = a.rgb;   // без освещения: цвет как есть
-+  float cc = float((gFlags >> 16) & 255) / 255.0;   // лак: в альфе свечения полосой 0,02…0,09 (листва — 0,25, без света — 1)
++  float cc = float((gFlags >> 16) & 255) / 255.0 * ccK;   // лак: в альфе свечения полосой 0,02…0,09 (листва — 0,25, без света — 1)
 +  if (fl == 0.0 && cc > 0.0) fl = 0.02 + 0.07 * cc;
    o3 = dbgC ? vec4(0.0) : vec4(em, fl);
  #ifdef PICK
    oPick = uvec2(vI + 1u, floatBitsToUint(gl_FragCoord.z));
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/mesh.vert src_engine/shaders/mesh.vert
+--- eng/QuantaEngine_source/shaders/mesh.vert	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/shaders/mesh.vert	2026-12-22 13:16:32.794441226 +0000
+@@ -29,6 +29,11 @@
+     mat4 SP = bones[o + nb + aJ.x] * w.x + bones[o + nb + aJ.y] * w.y + bones[o + nb + aJ.z] * w.z + bones[o + nb + aJ.w] * w.w;
+     pos = (S * vec4(aPos, 1.0)).xyz; nrm = mat3(S) * aN; ppos = (SP * vec4(aPos, 1.0)).xyz;
+   }
++  // вмятины: вершины у точек удара вдавлены по нормали (неровно — мятый металл)
++  for (int i = 0; i < 4; i++) { vec4 d = inst[id].dmg[i]; if (d.w <= 0.0) continue;
++    float r = 0.22 + 0.38 * d.w, k = 1.0 - smoothstep(0.0, r, distance(aPos, d.xyz)); if (k <= 0.0) continue;
++    float w = 0.75 + 0.25 * sin(aPos.x * 23.0 + aPos.y * 17.0 + aPos.z * 19.0);
++    vec3 off = normalize(nrm) * (0.05 * d.w * k * k * w); pos -= off; ppos -= off; }
+   vec4 wp = M * vec4(pos, 1.0);
+   vec4 uvx = inst[id].uvXform; int fl = inst[id].flags.x;
+   bool windy = (fl & 32) != 0;   // ветер: альфа цвета вершины — вес качания, не прозрачность
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/pc_mesh.glsl src_engine/shaders/pc_mesh.glsl
+--- eng/QuantaEngine_source/shaders/pc_mesh.glsl	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/shaders/pc_mesh.glsl	2026-12-22 13:16:32.794243405 +0000
+@@ -9,6 +9,7 @@
+   vec4 rmac;                         // шероховатость, металл, порог альфы, сила карты AO
+   vec4 uvXform;                      // масштаб, смещение UV
+   ivec4 flags;                       // x: 1 отсечение по альфе, 2 без освещения, 4 трипланар, 8 цвет вершин, 16 смешивание, 32 ветер, 64 листва, 128 двусторонний, 256 свечение × цвет вершины (частицы)
++  vec4 dmg[4];                       // повреждения: точка удара в координатах сетки, w — сила 0…1 (вмятина, сколы, царапины)
+ };
+ layout(std430, set = 1, binding = 24) readonly buffer Insts { Inst inst[]; };
+ layout(std430, set = 1, binding = 25) readonly buffer Remap { uint remap[]; };
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/rt.glsl src_engine/shaders/rt.glsl
 --- eng/QuantaEngine_source/shaders/rt.glsl	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/shaders/rt.glsl	2026-12-21 17:41:00.340874574 +0000
@@ -265,14 +316,22 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/core/util.cpp src_engine/src/core/util.cpp
 --- eng/QuantaEngine_source/src/core/util.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/core/util.cpp	2026-12-21 15:25:52.036316869 +0000
-@@ -47,14 +47,29 @@
++++ src_engine/src/core/util.cpp	2026-12-22 13:08:37.747473240 +0000
+@@ -10,6 +10,7 @@
+ #include <mutex>
+ #include <algorithm>
+ #include <filesystem>
++extern "C" int stbi_zlib_decode_buffer(char* obuffer, int olen, const char* ibuffer, int ilen);   // stb_image (thirdparty_impl.cpp)
+ #include <map>
+ #ifdef _WIN32
+ #define WIN32_LEAN_AND_MEAN
+@@ -47,14 +48,36 @@
  
  // ---------------- файлы ----------------
  namespace fs {
 -static std::map<std::string, std::vector<uint8_t>> g_pack; static bool g_packOn = false;
 +// пак: в памяти только оглавление (смещение и размер), файлы читаются по запросу — пак на гигабайты не занимает ОЗУ
-+struct PackEnt { uint64_t off = 0, size = 0; const uint8_t* mem = nullptr; };
++struct PackEnt { uint64_t off = 0, size = 0, raw = 0; const uint8_t* mem = nullptr; uint8_t method = 0; };   // method 1 — zlib (без потерь), raw — размер после распаковки
 +static std::map<std::string, PackEnt> g_pack; static bool g_packOn = false; static std::string g_packFile;
 +static FILE* openR(const std::string& p);
 +static bool seek64(FILE* f, uint64_t off) {
@@ -282,10 +341,17 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +  return fseeko(f, (off_t)off, SEEK_SET) == 0;
 +#endif
 +}
-+static bool packRead(const PackEnt& e, std::vector<uint8_t>& out) {
++static bool packReadRaw(const PackEnt& e, std::vector<uint8_t>& out) {
 +  out.resize((size_t)e.size); if (!e.size) return true;
 +  if (e.mem) { memcpy(out.data(), e.mem + e.off, (size_t)e.size); return true; }
 +  FILE* f = openR(g_packFile); if (!f) return false; bool ok = seek64(f, e.off) && fread(out.data(), 1, (size_t)e.size, f) == e.size; fclose(f); return ok;
++}
++static bool packRead(const PackEnt& e, std::vector<uint8_t>& out) {
++  if (e.method != 1) return packReadRaw(e, out);
++  std::vector<uint8_t> z; if (!packReadRaw(e, z)) return false;
++  out.resize((size_t)e.raw); if (!e.raw) return true;
++  int n = stbi_zlib_decode_buffer((char*)out.data(), (int)out.size(), (const char*)z.data(), (int)z.size());
++  return n == (int)out.size();
 +}
  static bool isPck(const std::string& p) { return p.rfind("pck://", 0) == 0; }
  static std::string pckKey(const std::string& p) { std::string k = normalize(p.substr(6)); while (!k.empty() && k[0] == '/') k.erase(0, 1); while (!k.empty() && k.back() == '/') k.pop_back(); return k; }
@@ -298,33 +364,47 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  #ifdef _WIN32
    FILE* f = _wfopen(P(path).wstring().c_str(), L"rb");
  #else
-@@ -93,7 +108,7 @@
+@@ -93,7 +116,7 @@
    std::vector<Entry> v; std::error_code ec;
    if (isPck(dir)) { std::string k = pckKey(dir), pre = k.empty() ? "" : k + "/"; std::map<std::string, bool> seen;
      for (auto& kv : g_pack) { if (kv.first.rfind(pre, 0) != 0) continue; std::string rest = kv.first.substr(pre.size()); size_t sl = rest.find('/');
 -      if (sl == std::string::npos) v.push_back({rest, false, kv.second.size()}); else if (!seen[rest.substr(0, sl)]) { seen[rest.substr(0, sl)] = true; v.push_back({rest.substr(0, sl), true, 0}); } }
-+      if (sl == std::string::npos) v.push_back({rest, false, kv.second.size}); else if (!seen[rest.substr(0, sl)]) { seen[rest.substr(0, sl)] = true; v.push_back({rest.substr(0, sl), true, 0}); } }
++      if (sl == std::string::npos) v.push_back({rest, false, kv.second.raw}); else if (!seen[rest.substr(0, sl)]) { seen[rest.substr(0, sl)] = true; v.push_back({rest.substr(0, sl), true, 0}); } }
      return v; }
    for (auto& e : sfs::directory_iterator(P(dir), ec)) {
      std::string n = S(e.path().filename()); if (n.empty() || n[0] == '.') continue;
-@@ -105,12 +120,12 @@
+@@ -105,12 +128,25 @@
    return v;
  }
  // ---- пак: «QPCK», u32 число, [u32 длина имени, имя, u64 размер, байты]…; встроенный — в конце exe: u64 смещение + «QPCKEND!» ----
 -static bool readPackAt(FILE* f, uint64_t off) {
 -  if (fseek(f, (long)off, SEEK_SET) != 0) return false; char mg[4]; uint32_t n = 0;
+-  if (fread(mg, 1, 4, f) != 4 || memcmp(mg, "QPCK", 4) != 0 || fread(&n, 4, 1, f) != 1) return false;
++// «QPCZ»: u32 число, оглавление [u32 длина имени, имя, u8 способ, u64 смещение от начала данных, u64 размер, u64 размер после распаковки]…,
++// затем данные. Одинаковые файлы указывают на одни и те же байты; zlib — только где это уменьшает файл (геометрия, звук), картинки как есть.
++static bool readPackZ(FILE* f, uint64_t off, const uint8_t* mem) {
++  uint32_t n = 0; if (fread(&n, 4, 1, f) != 1) return false; uint64_t pos = off + 8;
++  std::vector<std::pair<std::string, PackEnt>> ents; ents.reserve(n);
++  for (uint32_t i = 0; i < n; i++) { uint32_t ln = 0; if (fread(&ln, 4, 1, f) != 1 || ln > 4096) return false; std::string nm(ln, 0); PackEnt e; e.mem = mem;
++    if (fread(&nm[0], 1, ln, f) != ln || fread(&e.method, 1, 1, f) != 1 || fread(&e.off, 8, 1, f) != 1 || fread(&e.size, 8, 1, f) != 1 || fread(&e.raw, 8, 1, f) != 1) return false;
++    pos += 4 + ln + 1 + 24; ents.push_back({nm, e}); }
++  for (auto& kv : ents) { kv.second.off += pos; if (kv.second.method != 1) kv.second.raw = kv.second.size; g_pack[kv.first] = kv.second; }
++  return true;
++}
 +static bool readPackAt(FILE* f, uint64_t off, const uint8_t* mem = nullptr) {
 +  if (!seek64(f, off)) return false; char mg[4]; uint32_t n = 0; uint64_t pos = off + 8;
-   if (fread(mg, 1, 4, f) != 4 || memcmp(mg, "QPCK", 4) != 0 || fread(&n, 4, 1, f) != 1) return false;
++  if (fread(mg, 1, 4, f) != 4) return false;
++  if (memcmp(mg, "QPCZ", 4) == 0) return readPackZ(f, off, mem);
++  if (memcmp(mg, "QPCK", 4) != 0 || fread(&n, 4, 1, f) != 1) return false;
    for (uint32_t i = 0; i < n; i++) { uint32_t ln = 0; uint64_t sz = 0; if (fread(&ln, 4, 1, f) != 1 || ln > 4096) return false; std::string nm(ln, 0);
 -    if (fread(&nm[0], 1, ln, f) != ln || fread(&sz, 8, 1, f) != 1) return false; std::vector<uint8_t> b(sz); if (sz && fread(b.data(), 1, sz, f) != sz) return false;
 -    g_pack[nm] = std::move(b); }
 +    if (fread(&nm[0], 1, ln, f) != ln || fread(&sz, 8, 1, f) != 1) return false; pos += 4 + ln + 8;
-+    PackEnt e; e.off = pos; e.size = sz; e.mem = mem; g_pack[nm] = e; pos += sz; if (!seek64(f, pos)) return false; }
++    PackEnt e; e.off = pos; e.size = sz; e.raw = sz; e.mem = mem; g_pack[nm] = e; pos += sz; if (!seek64(f, pos)) return false; }
    return true;
  }
  static FILE* openR(const std::string& p) {
-@@ -122,16 +137,21 @@
+@@ -122,16 +158,21 @@
  }
  uint64_t embeddedPackOffset(const std::string& exe) {
    FILE* f = openR(exe); if (!f) return 0; uint64_t off = 0; char mg[8];
@@ -349,7 +429,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  #endif
  }
  bool packMounted() { return g_packOn; }
-@@ -143,7 +163,11 @@
+@@ -143,7 +184,11 @@
    FILE* f = fopen(out.c_str(), append ? "ab" : "wb");
  #endif
    if (!f) { if (err) *err = "не открыт для записи: " + out; return false; }
@@ -2140,7 +2220,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  Icon icon(const char* name, bool big = false);           // big — 32 px (для крупных значков)
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/lua_api.cpp src_engine/src/game/lua_api.cpp
 --- eng/QuantaEngine_source/src/game/lua_api.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/game/lua_api.cpp	2026-12-20 20:38:33.966610941 +0000
++++ src_engine/src/game/lua_api.cpp	2026-12-22 13:14:30.335164654 +0000
 @@ -16,6 +16,7 @@
  #include <lauxlib.h>
  #include <lualib.h>
@@ -2149,7 +2229,26 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  
  using game::Runtime;
  namespace lapi {
-@@ -970,6 +971,7 @@
+@@ -486,6 +487,10 @@
+ static int m_get_wall_normal(lua_State* L) { NODE; push3(L, needRT(L)->world.st(n).wallN); return 1; }
+ // RigidBody3D
+ static int m_reset_physics_interpolation(lua_State* L) { NODE; Runtime* R = needRT(L); n->walk([&](Node* q) { R->resetInterpolation(q); }); return 0; }
++static int m_get_hit(lua_State* L) { NODE; Runtime* R = needRT(L); phys::State& S = R->world.st(n); if (S.hitImp <= 0) { lua_pushnil(L); return 1; }
++  lua_newtable(L); push3(L, S.hitPos); lua_setfield(L, -2, "position"); push3(L, S.hitN); lua_setfield(L, -2, "normal"); lua_pushnumber(L, S.hitImp); lua_setfield(L, -2, "impulse");
++  Node* c = nullptr; auto it = R->nodes.find(S.hitId); if (it != R->nodes.end() && !it->second->freed) c = it->second; pushNode(L, c); lua_setfield(L, -2, "collider");
++  S.hitImp = 0; return 1; }
+ static int m_apply_impulse(lua_State* L) { NODE; Runtime* R = needRT(L); R->world.applyImpulse(n, check3(L, 2), opt3(L, 3, vec3())); return 0; }
+ static int m_apply_central_impulse(lua_State* L) { NODE; Runtime* R = needRT(L); R->world.applyImpulse(n, check3(L, 2)); return 0; }
+ static int m_apply_force(lua_State* L) { NODE; Runtime* R = needRT(L); R->world.applyImpulse(n, check3(L, 2) * R->stepDt, opt3(L, 3, vec3())); return 0; }
+@@ -622,6 +627,7 @@
+     {"get_wall_normal", "CharacterBody3D", m_get_wall_normal, "get_wall_normal()", "Нормаль стены."},
+     {"reset_physics_interpolation", "Node3D", m_reset_physics_interpolation, "reset_physics_interpolation()", "После телепорта: не сглаживать перемещение (объект и его дети сразу на новом месте)."},
+     {"apply_impulse", "RigidBody3D", m_apply_impulse, "apply_impulse(импульс, [точка])", "Импульс в точке (смещение от начала тела в мировых осях): меняет линейную и угловую скорость."},
++    {"get_hit", "RigidBody3D", m_get_hit, "get_hit()", "Сильнейший удар с прошлого вызова: {position, normal, impulse, collider} или nil."},
+     {"apply_central_impulse", "RigidBody3D", m_apply_central_impulse, "apply_central_impulse(импульс)", "Импульс в центр масс."},
+     {"apply_force", "RigidBody3D", m_apply_force, "apply_force(сила, [точка])", "Сила на текущий шаг физики, приложенная в точке."},
+     {"apply_central_force", "RigidBody3D", m_apply_central_force, "apply_central_force(сила)", "Сила в центр масс на текущий шаг."},
+@@ -970,6 +976,7 @@
    lua_newtable(L); reg(L, "__index", en_index); reg(L, "__newindex", en_newindex); lua_setmetatable(L, -2); lua_setfield(L, api, "Engine");
    lua_newtable(L); reg(L, "get_ticks_msec", tm_msec); reg(L, "get_ticks_usec", tm_usec); reg(L, "get_unix_time_from_system", tm_unix); lua_setfield(L, api, "Time");
    lua_newtable(L); reg(L, "raycast", ph_raycast); reg(L, "explode", ph_explode); reg(L, "overlap_sphere", ph_overlap_sphere); reg(L, "overlap_box", ph_overlap_box); reg(L, "sphere_cast", ph_sphere_cast); lua_newtable(L); reg(L, "__index", ph_index); reg(L, "__newindex", ph_newindex); lua_setmetatable(L, -2); lua_setfield(L, api, "Physics");
@@ -2352,7 +2451,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +void netShutdown() { closeSock(); }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/physics.cpp src_engine/src/game/physics.cpp
 --- eng/QuantaEngine_source/src/game/physics.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/game/physics.cpp	2026-12-22 10:37:15.036740540 +0000
++++ src_engine/src/game/physics.cpp	2026-12-22 13:13:57.525023164 +0000
 @@ -617,7 +617,9 @@
        for (int i = 0; i < 8; i++) { float s = dot(bv[i] - tr[0], N); if (s > margin || s < -thick) continue;
          vec3 pp = bv[i] - N * s; vec3 c = closestTri(pp, tr[0], tr[1], tr[2]); if (length(c - pp) > 1e-4f) continue;
@@ -2435,10 +2534,22 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
          M.key = fnv(&A.n->id, 8, fnv(&B.n->id, 8)) ^ ((uint64_t)(ia * 977 + ib * 131 + g) << 48);
          Cand red[4]; M.np = reduce4(grp[g], gn[g], M.n, red);
          for (int i = 0; i < M.np; i++) { M.p[i].lA = red[i].p; M.p[i].adj = red[i].s; }
+@@ -1112,6 +1143,11 @@
+     R.cache[M.key] = C; }
+   // 6) запись в узлы, сон, касания и сигналы (по порядку тел, как раньше)
+   std::vector<std::vector<uint64_t>> touch(NS);
++  for (auto& M : R.man) { if (M.sensor) continue;   // сильнейший удар шага (искры, вмятины): точка, нормаль, импульс
++    for (int i = 0; i < M.np; i++) { const CP& c = M.p[i]; float imp = c.Pn; if (imp <= 0) continue;
++      const Body& OB = M.b >= 0 ? bodies[R.sb[M.b].bi] : bodies[M.ob];
++      { State& SA = st(R.sb[M.a].n); if (imp > SA.hitImp) { SA.hitImp = imp; SA.hitPos = R.sb[M.a].x + c.rA; SA.hitN = M.n; SA.hitId = OB.n ? OB.n->id : 0; } }
++      if (M.b >= 0) { State& SB2 = st(R.sb[M.b].n); if (imp > SB2.hitImp) { SB2.hitImp = imp; SB2.hitPos = R.sb[M.b].x + c.rB; SB2.hitN = -M.n; SB2.hitId = R.sb[M.a].n->id; } } } }
+   for (auto& M : R.man) { bool t = false; for (int i = 0; i < M.np; i++) if (M.p[i].Pn > 0 || M.p[i].adj < .005f) { t = true; break; } if (!t) continue;
+     const Body& BB = M.b >= 0 ? bodies[R.sb[M.b].bi] : bodies[M.ob]; if (!BB.n) continue;
+     addId(touch[M.a], BB.n->id); if (M.b >= 0) addId(touch[M.b], R.sb[M.a].n->id); }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/physics.h src_engine/src/game/physics.h
 --- eng/QuantaEngine_source/src/game/physics.h	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/game/physics.h	2026-12-22 10:37:15.035856131 +0000
-@@ -63,7 +63,7 @@
++++ src_engine/src/game/physics.h	2026-12-22 13:13:57.525308489 +0000
+@@ -63,10 +63,11 @@
    float force = 0, torque = 0;   // нагрузка за прошлый шаг (Н, Н·м) — для разрушения и для Lua
    float len0 = 0;                // SpringJoint3D: расстояние между точками в момент соединения
  };
@@ -2447,6 +2558,10 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  struct State {               // состояние тела между шагами
    bool onFloor = false, onWall = false, onCeil = false; vec3 floorN{0, 1, 0}, wallN; int sleep = 0; uint64_t floorId = 0;   // на чём стоит (движущаяся платформа везёт)
    std::vector<uint64_t> overlaps, touching; vec3 angVel;   // id тел, по возрастанию
++  vec3 hitPos, hitN; float hitImp = 0; uint64_t hitId = 0;   // сильнейший удар с прошлого чтения (Lua get_hit): точка, нормаль (от тела), импульс Н·с, второе тело
+ };
+ struct Hit { vec3 pos, normal; Node* collider = nullptr; float t = 0; };
+ struct BoxTree {             // BVH по коробкам статических тел: отбор кандидатов без перебора всех тел
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/runtime.cpp src_engine/src/game/runtime.cpp
 --- eng/QuantaEngine_source/src/game/runtime.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/game/runtime.cpp	2026-12-21 17:12:42.358131351 +0000
@@ -2708,7 +2823,18 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  };
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/renderer.cpp src_engine/src/render/renderer.cpp
 --- eng/QuantaEngine_source/src/render/renderer.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/render/renderer.cpp	2026-12-21 18:24:46.678376056 +0000
++++ src_engine/src/render/renderer.cpp	2026-12-22 13:16:32.791652984 +0000
+@@ -31,8 +31,8 @@
+ };
+ static_assert(sizeof(FrameUBO) <= gpu::UBO_SLOT, "UBO");
+ // экземпляр: матрицы + материал (раньше материал шёл в push-константах, и каждый объект был отдельным вызовом)
+-struct Inst { mat4 M, P; vec4 tint; uint32_t tex[4]; vec4 albedo, emission, rmac, uv; int32_t flags[4]; };
+-static_assert(sizeof(Inst) == 240, "Inst");
++struct Inst { mat4 M, P; vec4 tint; uint32_t tex[4]; vec4 albedo, emission, rmac, uv; int32_t flags[4]; vec4 dmg[4]; };
++static_assert(sizeof(Inst) == 304, "Inst");
+ struct PCMesh { mat4 vp; vec4 lightPos; };
+ struct GLight { vec4 posRange, color, dirCos, params, axX, axY; };   // как Light в shaders/lights.glsl
+ 
 @@ -796,7 +796,7 @@
      F.q1 = {(float)u.rtScreenSteps, u.rtReflRoughMax, (float)u.contactSteps, u.contactLenScale};
      F.q2 = {(float)u.ssaoSamples, (float)u.ssgiSamples, (float)u.shadowTaps, 0}; }
@@ -2727,8 +2853,9 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    // по всем ядрам: каждый рисунок пишет только своё (экземпляр, LOD, число, подпись)
    jobs::each(nd, 256, [&](size_t i) {
      const Draw& d = draws[i]; const Material& m = d.mat;
-     Inst I; I.M = d.M; I.P = d.prevM; I.tint = d.tint; I.tex[0] = m.tAlb; I.tex[1] = m.tNrm; I.tex[2] = m.tORM; I.tex[3] = m.tEm;
+-    Inst I; I.M = d.M; I.P = d.prevM; I.tint = d.tint; I.tex[0] = m.tAlb; I.tex[1] = m.tNrm; I.tex[2] = m.tORM; I.tex[3] = m.tEm;
 -    I.albedo = m.albedo; I.emission = vec4(m.emission, (m.tNrm || m.kind == 2) ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags | (m.doubleSided ? 128 : 0); I.flags[1] = (m.flags & 32) ? (int)(clampf(m.wind, 0.f, 100.f) * 1000.f) : (int)(clampf(m.refract, 0.f, 1.f) * 1000.f); I.flags[2] = m.kind; I.flags[3] = 0;
++    Inst I; I.M = d.M; I.P = d.prevM; I.tint = d.tint; for (int k = 0; k < 4; k++) I.dmg[k] = d.dmg[k]; I.tex[0] = m.tAlb; I.tex[1] = m.tNrm; I.tex[2] = m.tORM; I.tex[3] = m.tEm;
 +    I.albedo = m.albedo; I.emission = vec4(m.emission, (m.tNrm || m.kind == 2) ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags | (m.doubleSided ? 128 : 0) | (m.macro ? 1024 : 0) | ((int)(clampf(m.clearcoat, 0.f, 1.f) * 255.f + .5f) << 16); I.flags[1] = (m.flags & 32) ? (int)(clampf(m.wind, 0.f, 100.f) * 1000.f) : (int)(clampf(m.refract, 0.f, 1.f) * 1000.f); I.flags[2] = m.kind; I.flags[3] = 0;
      if (d.bones && d.nBones > 0) I.flags[3] = (int)((boneOff.find(d.bones)->second.first + 1u) | ((uint32_t)d.nBones << 20));   // find, не []: из потоков только чтение
      std::memcpy(inst.ptr + i * sizeof(Inst), &I, sizeof(Inst));
@@ -2777,8 +2904,8 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/renderer.h src_engine/src/render/renderer.h
 --- eng/QuantaEngine_source/src/render/renderer.h	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/render/renderer.h	2026-12-21 12:17:58.842830394 +0000
-@@ -17,6 +17,8 @@
++++ src_engine/src/render/renderer.h	2026-12-22 13:16:32.788383404 +0000
+@@ -17,11 +17,14 @@
    int kind = 0;                                      // 1 — вода (бегущая рябь)
    float wind = 0;                                    // флаг 32: качание на ветру — размах (м) при весе вершины 1 (вес — альфа цвета вершины)
    bool doubleSided = false;
@@ -2787,7 +2914,13 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  };
  struct MeshRef { VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize vOff = 0, iOff = 0; uint32_t count = 0; };
  struct Draw {
-@@ -60,6 +62,7 @@
+   VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize vOff = 0, iOff = 0; uint32_t count = 0;
+   mat4 M, prevM; vec4 tint{1, 1, 1, 1}; Material mat; bool castShadow = true; AABB box;   // box — в мире
++  vec4 dmg[4] = {};                    // повреждения: точка в координатах сетки и сила (w), см. mesh.vert/mesh.frag
+   bool closed = false;                 // замкнутая сетка: в тенях отсекаются задние грани
+   MeshRef lod[3]; int nLod = 0;        // упрощённые варианты (для дальних объектов); у кластерных — срезы иерархии
+   const clu::Mesh* clu = nullptr;      // кластерная геометрия: индексы buf/iOff — кластеры всех уровней, count — исходный уровень
+@@ -60,6 +63,7 @@
    bool autoExposure = false;
    bool adjust = false; float bright = 1, contrast = 1, satur = 1;
    float sharpen = .25f, vignette = 0;
@@ -2797,16 +2930,18 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  };
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/node.cpp src_engine/src/scene/node.cpp
 --- eng/QuantaEngine_source/src/scene/node.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/node.cpp	2026-12-22 10:37:15.035309249 +0000
-@@ -123,6 +123,7 @@
++++ src_engine/src/scene/node.cpp	2026-12-22 13:16:32.786861839 +0000
+@@ -123,6 +123,9 @@
      FILEP(c, "albedo_texture", "Текстура альбедо", IMG, "Материал");
      F(c, "metallic", "Металличность", 0, 0, 1, .01f, "Материал");
      F(c, "roughness", "Шероховатость", 1, 0, 1, .01f, "Материал");
 +    F(c, "clearcoat", "Лак", 0, 0, 1, .01f, "Материал").tip = "Прозрачный глянцевый слой поверх материала, как лак на кузове машины: чёткие отражения неба и бликов над более матовой краской";
++    for (int k = 0; k < 4; k++) { static const char* nm[4] = {"damage0", "damage1", "damage2", "damage3"};
++      C(c, nm[k], "Повреждение", {0, 0, 0, 0}, "Повреждения").tip = "Точка удара в координатах узла (x, y, z) и сила 0…1 (альфа): вмятина, сколы краски и царапины вокруг"; }
      FILEP(c, "orm_texture", "Текстура ORM", IMG, "Материал").tip = "R — затенение (AO), G — шероховатость, B — металличность (как в glTF)";
      FILEP(c, "normal_texture", "Карта нормалей", IMG, "Материал");
      F(c, "normal_scale", "Сила нормалей", 1, -16, 16, .01f, "Материал");
-@@ -247,6 +248,8 @@
+@@ -247,6 +250,8 @@
      F(c, "dof_focus_distance", "Фокус", 10, .1f, 1000, .05f, "Эффекты камеры").visible = dof;
      F(c, "dof_blur_amount", "Сила размытия", .5f, 0, 1, .01f, "Эффекты камеры").visible = dof;
      { auto& p = F(c, "wind_direction", "Направление", 30, -360, 360, .5f, "Ветер"); p.hint = "°"; p.tip = "Куда дует ветер: трава, листва и деревья качаются по нему"; }
@@ -2815,7 +2950,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      F(c, "wind_strength", "Сила", 1, 0, 4, .01f, "Ветер"); F(c, "wind_speed", "Порывы", 1, 0, 5, .01f, "Ветер").tip = "Как быстро бегут волны порывов";
      B(c, "ssil_enabled", "Включён", false, "Непрямой свет").tip = "Свет отражается от освещённых поверхностей на соседние: цветные отсветы, мягкий подсвет теней, тёмные закрытые помещения";
      auto gi = [](const Node& n) { return n.b("ssil_enabled"); };
-@@ -352,7 +355,7 @@
+@@ -352,7 +357,7 @@
      F(c, "outline_size", "Толщина обводки", .06f, .01f, .3f, .005f, "Текст подробно").visible = [](const Node& n) { return n.b("outline"); };
      c.props.back().tip = "В долях размера шрифта";
      B(c, "autowrap", "Перенос по словам", false, "Текст подробно").tip = "Длинные строки переносятся по ширине надписи";
@@ -2824,7 +2959,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    { auto& c = def("Button", "Control", "Button", "Кнопка: по нажатию посылает сигнал pressed.", false);
      P(c, "text", "Текст", PT::String, Var::Str("Кнопка")); I(c, "font_size", "Размер шрифта", 20, 6, 256);
      B(c, "disabled", "Отключена", false).tip = "Не нажимается и выглядит бледнее";
-@@ -362,16 +365,17 @@
+@@ -362,16 +367,17 @@
      C(c, "color_pressed", "Фон нажатой", {.12f, .14f, .17f, .95f}, "Стиль");
      C(c, "border_color", "Рамка", {.35f, .38f, .44f, 1}, "Стиль"); C(c, "border_hover", "Рамка под мышью", {.44f, .73f, .98f, 1}, "Стиль");
      F(c, "border_width", "Толщина рамки", 1, 0, 32, .1f, "Стиль").hint = "пикс."; F(c, "corner_radius", "Скругление", 4, 0, 200, .1f, "Стиль").hint = "пикс.";
@@ -2844,7 +2979,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    { auto& c = def("TextureRect", "Control", "TextureRect", "Картинка поверх игры: иконки, логотип, прицел, фон меню.", false);
      FILEP(c, "texture", "Текстура", IMG); E(c, "stretch_mode", "Растяжение", "Растянуть,Сохранять пропорции,По центру (без масштаба)", 1); B(c, "flip_h", "Отразить по X", false); }
    // звук
-@@ -623,7 +627,7 @@
+@@ -623,7 +629,7 @@
    // интерфейс: ещё элементы и контейнеры-раскладки
    { auto& c = def("Panel", "Control", "Panel", "Панель: подложка со скруглёнными углами и рамкой — окна, меню, карточки, полосы.", false);
      C(c, "color", "Цвет", {.11f, .13f, .17f, .9f}); C(c, "border_color", "Цвет рамки", {.35f, .4f, .5f, 1}); F(c, "border_width", "Толщина рамки", 1, 0, 64, .1f);
@@ -2853,7 +2988,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    { auto& c = def("CheckBox", "Control", "CheckBox", "Флажок или переключатель: включить / выключить (звук, полный экран, настройки). Сигнал toggled(включён).", false);
      P(c, "text", "Текст", PT::String, Var::Str("Флажок")); I(c, "font_size", "Размер шрифта", 20, 6, 256); B(c, "button_pressed", "Включён", false);
      E(c, "style", "Вид", "Флажок,Переключатель", 0); c.signals = {"toggled(on)"}; }
-@@ -741,9 +745,14 @@
+@@ -741,9 +747,14 @@
      { auto& p = F(c, "suspension_rest_length", "Ход подвески", .25f, 0, 10, .001f, "Подвеска"); p.hint = "м"; p.tip = "На сколько колесо может подняться от положения покоя (длина пружины)"; }
      { auto& p = F(c, "suspension_hz", "Жёсткость подвески", 1.6f, .05f, 50, .01f, "Подвеска"); p.hint = "Гц"; p.tip = "Частота качания кузова: 1–1,5 — мягкий седан, 2–3 — спорткар, 4+ — карт"; }
      F(c, "suspension_damping", "Амортизатор", .35f, 0, 10, .01f, "Подвеска").tip = "0 — кузов раскачивается, 0,3–0,5 — как у машины, 1 — без раскачки";
@@ -2906,7 +3041,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      alb[k] = ft.empty() ? L.alb[k] : world::texture(ft, true); if (!alb[k]) alb[k] = L.alb[k];
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/world.cpp src_engine/src/scene/world.cpp
 --- eng/QuantaEngine_source/src/scene/world.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/world.cpp	2026-12-21 15:59:13.126835948 +0000
++++ src_engine/src/scene/world.cpp	2026-12-22 13:16:32.790019110 +0000
 @@ -1,3 +1,4 @@
 +#include "../render/vzm.h"
  #include "world.h"
@@ -2955,7 +3090,23 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    vec3 lt = lin3c(n->c("leaf_tint")), bt = lin3c(n->c("bark_tint")); p.leaf = p.leaf * lt; p.leaf2 = p.leaf2 * lt; p.bark = p.bark * bt;
    return p;
  }
-@@ -367,6 +384,7 @@
+@@ -272,6 +289,7 @@
+   std::string animName; bool animPlay = true, animLoop = true, faceMotion = true; float animSpeed = 1, height = 1.8f; int animMode = 0;
+   bool spatial = false, visible = true; mat4 local;
+   GpuMesh* mesh = nullptr; GpuMesh* lods[2] = {}; int nLod = 0; rnd::Material mat; bool castShadow = true, closed = false;
++  vec4 dmg[4] = {}; bool hasDmg = false;   // повреждения (MeshInstance3D damage0…3)
+   std::shared_ptr<Model> model; bool own = false;
+   rnd::Light light; rnd::Sun sun; rnd::Env env; bool current = false;
+ };
+@@ -286,6 +304,7 @@
+     const std::string& t = n->type;
+     if (t == "MeshInstance3D") {
+       r.castShadow = n->b("cast_shadow"); r.mat = matOf(n);
++      { static const char* nm[4] = {"damage0", "damage1", "damage2", "damage3"}; for (int k = 0; k < 4; k++) { r.dmg[k] = n->c(nm[k]); if (r.dmg[k].w > 0) r.hasDmg = true; } }
+       int m = n->i("mesh");
+       if (m == 9) { r.kind = RC::MODEL; r.model = modelOf(n->s("mesh_file"));
+         r.animName = n->s("animation"); r.animPlay = n->b("animation_autoplay"); r.animLoop = n->b("animation_loop"); r.animSpeed = n->f("animation_speed");
+@@ -367,6 +386,7 @@
    m.flags = (tr == 1 ? 1 : 0) | (tr == 2 ? 16 : 0) | (n->i("shading_mode") == 0 ? 2 : 0) | (n->b("uv1_triplanar") ? 4 : 0) | (n->b("vertex_color_use_as_albedo") ? 8 : 0);
    m.alphaCut = n->f("alpha_scissor_threshold"); m.doubleSided = n->i("cull_mode") == 1;
    if (tr == 2) { m.refract = n->f("refraction"); m.kind = n->b("water") ? 1 : 0; }
@@ -2963,7 +3114,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    return m;
  }
  rnd::Env envFrom(const Node* w) {
-@@ -392,7 +410,7 @@
+@@ -392,7 +412,7 @@
    e.volLength = w->f("volumetric_fog_length"); e.volIntensity = w->f("volumetric_fog_intensity");
    e.contactShadows = w->b("contact_shadows"); e.chromatic = w->f("chromatic_aberration"); e.grain = w->f("film_grain"); e.sharpen = w->f("sharpen");
    e.motionBlur = w->f("motion_blur"); e.dof = w->b("dof_enabled"); e.dofFocus = w->f("dof_focus_distance"); e.dofAperture = w->f("dof_blur_amount");
@@ -2972,15 +3123,26 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    e.clouds = w->b("clouds_enabled"); e.cloudCover = w->f("clouds_coverage"); e.cloudDensity = w->f("clouds_density"); e.cloudHeight = w->f("clouds_height");
    e.cloudThick = w->f("clouds_thickness"); e.cloudWind = w->f("clouds_wind_speed"); e.cloudWindDir = w->f("clouds_wind_direction"); e.cloudShadows = w->b("clouds_shadows");
    return e;
-@@ -482,7 +500,7 @@
+@@ -482,8 +502,9 @@
                if (rc.own || P.mat < 0 || P.mat >= (int)md->mats.size()) d.mat = rc.mat;
                else { const Material& mm = md->mats[P.mat]; rnd::Material r; r.albedo = mm.baseColor; r.tAlb = mm.albedo; r.tNrm = mm.normal; r.tORM = mm.mr;
                  r.rough = mm.rough; r.metal = mm.metal; r.normalScale = mm.normalScale; r.aoK = 0; r.emission = mm.emissiveF; r.tEm = mm.emissive;
 -                r.flags = mm.blend ? 16 : mm.mask ? 1 : 0; r.kind = mm.kind == 5 ? 1 : 0; r.refract = mm.kind == 5 ? .5f : 0.f; if (mm.kind == 5) r.flags = 16; r.alphaCut = mm.alphaCut; r.doubleSided = mm.doubleSided; d.mat = r; }
 +                r.flags = mm.blend ? 16 : mm.mask ? 1 : 0; r.kind = mm.kind == 5 ? 1 : 0; r.refract = mm.kind == 5 ? .5f : 0.f; if (mm.kind == 5) r.flags = 16; r.alphaCut = mm.alphaCut; r.doubleSided = mm.doubleSided; r.clearcoat = mm.clearcoat; r.macro = mm.macro; d.mat = r; }
                d.castShadow = rc.castShadow; d.box = sk >= 0 && sbox.valid() ? sbox : xformBox(P.box, d.M); if (sk < 0) cluDraw(d, P.clu.get());
++              if (rc.hasDmg) { mat4 inv = sk >= 0 ? mat4() : inverse((*gl)[ni]); for (int k = 0; k < 4; k++) { vec3 q = xformPoint(inv, vec3(rc.dmg[k].x, rc.dmg[k].y, rc.dmg[k].z)); d.dmg[k] = vec4(q, rc.dmg[k].w); } }
                F.draws.push_back(d); F.drawNodes.push_back(n); }
            }
+           if (animated) {   // запомнить позу для векторов движения следующего кадра
+@@ -493,7 +514,7 @@
+         }
+       } else if (GpuMesh* g = rc.mesh) {
+         rnd::Draw d; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G; d.prevM = prev; d.mat = rc.mat;
+-        d.castShadow = rc.castShadow; d.closed = rc.closed; d.box = xformBox(g->box, G);
++        d.castShadow = rc.castShadow; d.closed = rc.closed; d.box = xformBox(g->box, G); if (rc.hasDmg) for (int k = 0; k < 4; k++) d.dmg[k] = rc.dmg[k];
+         for (int l = 0; l < rc.nLod; l++) { d.lod[l] = {rc.lods[l]->buf.buf, 0, rc.lods[l]->iOff, rc.lods[l]->count}; } d.nLod = rc.nLod;
+         cluDraw(d, g->clu.get());
+         F.draws.push_back(d); F.drawNodes.push_back(n);
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/world.h src_engine/src/scene/world.h
 --- eng/QuantaEngine_source/src/scene/world.h	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/scene/world.h	2026-12-21 15:59:13.127144507 +0000

@@ -40,6 +40,10 @@ local function show_car(id, force)
   local info = CAT.car_by_id[id]
   if info.paint then local col = S.color(id); c:get_node("Paint").albedo_color = Color(col[1], col[2], col[3], 1) end
   for _, n in ipairs({"Engine", "Skid", "Hit"}) do local a = c:get_node_or_null(n); if a then a:stop(); a.volume_db = -80 end end
+  if Save.read("dmg_test") then   -- проверка шейдера повреждений при сборке: вмятины и сколы на боках
+    for _, nm in ipairs({"Paint", "Body"}) do local p = c:get_node_or_null(nm); if p then
+    p.damage0 = Color(0.86, 0.55, -1.1, 1.0); p.damage1 = Color(0.86, 0.7, 0.5, 0.6); p.damage2 = Color(-0.86, 0.55, -0.6, 0.9); p.damage3 = Color(0, 0.55, -2.0, 0.8) end end
+  end
   car_node = c
 end
 
@@ -184,7 +188,7 @@ function career_screen()
     end
     -- босс главы слева
     local B = CR.PEOPLE[ch.boss]
-    local bp = U.panel(ui, 0, 60, 240, 370, 560, {skew = 24})
+    local bp = U.panel(ui, 0, 60, 236, 370, 566, {skew = 24})
     U.add(bp, "TextureRect", {position = Vector2(20, 20), size = Vector2(330, 330), texture = B.portrait, stretch_mode = 1, modulate = open and Color(1, 1, 1, 1) or Color(0.4, 0.4, 0.4, 1)})
     U.label(bp, "БОСС ГЛАВЫ", 30, 362, 18, {w = 300, font_color = U.DIM})
     U.title(bp, B.name, 30, 386, 36, {w = 320, font_color = B.col})
@@ -192,37 +196,43 @@ function career_screen()
     local done_n = 0; for _, e in ipairs(ch.events) do if CR.done(S, e.id) then done_n = done_n + 1 end end
     U.bar(bp, 30, 486, 300, 12, done_n, #ch.events, B.col)
     U.label(bp, "Заездов пройдено: " .. done_n .. " из " .. #ch.events, 30, 506, 18, {w = 320, font_color = U.DIM})
-    -- карточки заездов
+    -- карточки заездов: два ряда по четыре, справа — нашивка (тёмная, пока не получена)
     for ei, e in ipairs(ch.events) do
       local eo = CR.event_open(S, sel_chapter, ei); local dn = CR.done(S, e.id); local sel = ei == sel_event
-      local boss = e.type == "boss"
-      local x = 470 + (ei - 1) * 352
-      local b = U.button(ui, "", x, 240, 334, 300, function() click(); sel_event = ei; draw() end,
-        {skew = 30, shade = 0.3, border_width = sel and 3 or 1, border_color = sel and (boss and U.RED or U.ACCENT) or Color(1, 1, 1, 0.1),
+      local boss = e.type == "boss"; local md = CR.patch(S, e.id)
+      local x = 470 + ((ei - 1) % 4) * 352; local y = 236 + math.floor((ei - 1) / 4) * 200
+      local b = U.button(ui, "", x, y, 334, 186, function() click(); sel_event = ei; draw() end,
+        {skew = 22, shade = 0.3, border_width = sel and 3 or 1, border_color = sel and (boss and U.RED or U.ACCENT) or Color(1, 1, 1, 0.1),
          color_normal = sel and (boss and Color(0.22, 0.06, 0.05, 0.95) or Color(0.2, 0.16, 0.04, 0.95)) or Color(0.06, 0.07, 0.09, eo and 0.9 or 0.75)})
       local tr = CAT.track_by_id[e.track]
-      if boss then U.add(b, "TextureRect", {position = Vector2(200, 14), size = Vector2(110, 110), texture = B.portrait, stretch_mode = 1})
-      else U.add(b, "TextureRect", {position = Vector2(200, 18), size = Vector2(110, 110), texture = "res://tracks/" .. e.track .. "/map.png", stretch_mode = 1}) end
-      U.title(b, CR.TYPE_NAME[e.type], 30, 20, 26, {w = 170, font_color = boss and U.RED or U.ACCENT2})
-      U.title(b, e.title, 26, 136, 26, {w = 290, h = 70, autowrap = true, font_color = eo and U.TEXT or Color(1, 1, 1, 0.4)})
-      U.label(b, tr.name .. "  ·  " .. e.laps .. (e.laps == 1 and " круг" or (e.laps < 5 and " круга" or " кругов")), 26, 204, 18, {w = 300, font_color = U.DIM})
-      U.label(b, dn and "ПРОЙДЕН" or (eo and ("+" .. S.fmt_money(e.reward)) or "ЗАКРЫТ"), 24, 244, 22, {w = 290, font_color = dn and U.GREEN or (eo and U.ACCENT or U.DIM)})
+      U.add(b, "TextureRect", {position = Vector2(214, 10), size = Vector2(108, 108), texture = CR.patch_tex(e.id .. "_" .. (md or 1)), stretch_mode = 1,
+            modulate = md and Color(1, 1, 1, 1) or Color(0.16, 0.17, 0.2, eo and 0.9 or 0.5)})
+      U.title(b, ei .. "  " .. CR.TYPE_NAME[e.type], 26, 14, 24, {w = 190, font_color = boss and U.RED or U.ACCENT2})
+      U.title(b, e.title, 24, 50, 23, {w = 200, h = 64, autowrap = true, font_color = eo and U.TEXT or Color(1, 1, 1, 0.4)})
+      U.label(b, tr.name .. " · " .. e.laps .. " кр." .. (e.weather and e.weather ~= "clear" and (" · " .. WX.names[e.weather]) or ""), 22, 118, 16, {w = 300, font_color = U.DIM})
+      U.label(b, dn and "ПРОЙДЕН" or (eo and ("+" .. S.fmt_money(e.reward)) or "ЗАКРЫТ"), 20, 146, 20, {w = 180, font_color = dn and U.GREEN or (eo and U.ACCENT or U.DIM)})
+      if md then U.title(b, ({"I", "II", "III"})[md], 214, 118, 22, {w = 108, horizontal_alignment = 1, font_color = CR.MEDAL_COL[md]}) end
     end
     -- выбранный заезд: условия и старт
     local e = ch.events[sel_event]; local eo = CR.event_open(S, sel_chapter, sel_event)
-    local ip = U.panel(ui, 0, 470, 560, 1390, 240, {skew = 30})
+    local ip = U.panel(ui, 0, 470, 640, 1390, 222, {skew = 30})
     local tr = CAT.track_by_id[e.track]
-    U.title(ip, e.title, 40, 20, 38, {w = 800})
+    local md = CR.patch(S, e.id)
+    U.add(ip, "TextureRect", {position = Vector2(30, 22), size = Vector2(176, 176), texture = CR.patch_tex(e.id .. "_" .. (md or 1)), stretch_mode = 1,
+          modulate = md and Color(1, 1, 1, 1) or Color(0.2, 0.21, 0.25, 1)})
+    U.title(ip, e.title, 230, 16, 36, {w = 700})
     local opp = (e.type == "boss") and ("Босс + " .. (e.bots - 1) .. " из его команды") or ((e.bots == 1) and "Один соперник" or (e.bots .. " соперников"))
-    U.label(ip, tr.name .. "   ·   " .. e.laps .. " кр.   ·   " .. opp .. "   ·   " .. WX.names[e.weather or "clear"], 42, 76, 22, {w = 900, font_color = U.DIM})
-    U.label(ip, "Зачёт: место не ниже " .. e.need .. "-го" .. ((e.type == "boss" and e.boss_car) and ("   ·   приз: " .. CAT.car_by_id[e.boss_car].name) or ""), 42, 112, 22, {w = 900})
+    U.label(ip, tr.name .. "   ·   " .. e.laps .. " кр.   ·   " .. opp .. "   ·   " .. WX.names[e.weather or "clear"], 232, 66, 20, {w = 720, font_color = U.DIM})
+    U.label(ip, "Зачёт: место не ниже " .. e.need .. "-го" .. ((e.type == "boss" and e.boss_car) and ("   ·   приз: " .. CAT.car_by_id[e.boss_car].name) or ""), 232, 98, 20, {w = 720})
+    U.label(ip, md and ("Нашивка: " .. CR.MEDAL[md] .. (md > 1 and " — приедь выше, чтобы улучшить" or "")) or "Нашивка: 1 место — золото, 2 — серебро, 3 — бронза",
+            232, 128, 20, {w = 720, font_color = md and CR.MEDAL_COL[md] or U.DIM})
     local car_ok = CR.car_ok(S, ch, S.data.car)
     local mycar = CAT.car_by_id[S.data.car]
-    U.label(ip, "Твоя машина: " .. mycar.name .. " (класс " .. mycar.cls .. ")" .. (car_ok and "" or ("   —   нужен класс " .. ch.cls)), 42, 148, 22,
-            {w = 900, font_color = car_ok and U.GREEN or U.RED})
+    U.label(ip, "Твоя машина: " .. mycar.name .. " (класс " .. mycar.cls .. ")" .. (car_ok and "" or ("   —   нужен класс " .. ch.cls)), 232, 160, 20,
+            {w = 720, font_color = car_ok and U.GREEN or U.RED})
     local can = open and eo and car_ok
     local label = (not open) and "ГЛАВА ЗАКРЫТА" or ((not eo) and "ПРОЙДИ ПРЕДЫДУЩИЕ" or ((not car_ok) and "НУЖЕН КЛАСС " .. ch.cls or "СТАРТ  ›"))
-    U.button(ip, label, 960, 60, 390, 100, function()
+    U.button(ip, label, 990, 40, 360, 92, function()
       if not can then return end
       click()
       dialog(e.text, function()
@@ -232,10 +242,12 @@ function career_screen()
         S.save()
         get_tree():change_scene_to_file("res://scenes/race.tscn")
       end)
-    end, {style = can and (e.type == "boss" and "danger" or "primary") or "ghost", font_size = 34, disabled = not can})
+    end, {style = can and (e.type == "boss" and "danger" or "primary") or "ghost", font_size = 32, disabled = not can})
     if open and eo and not car_ok then
-      U.button(ip, "В ГАРАЖ", 960, 176, 390, 50, function() click(); garage_screen(false) end, {font_size = 22})
+      U.button(ip, "В ГАРАЖ", 990, 146, 360, 48, function() click(); garage_screen(false) end, {font_size = 22})
     end
+    local pn, pg, pt = CR.patch_count(S)
+    U.button(ui, "НАШИВКИ  " .. pn .. " / " .. pt, 60, 818, 370, 56, function() click(); patches_screen() end, {font_size = 22})
     back_button()
   end
   draw()
@@ -248,6 +260,28 @@ function career_screen()
   if after and after.win then st.pending = nil; S.save(); dialog(after.win, intro) else intro() end
 end
 
+-- ------------------------------------------------------------ коллекция нашивок
+function patches_screen()
+  screen = "patches"
+  header("НАШИВКИ")
+  U.rect(ui, 0, 130, 1920, 950, Color(0.015, 0.016, 0.02, 0.95))
+  local n, g, total = CR.patch_count(S)
+  U.label(ui, "Собрано " .. n .. " из " .. total .. "   ·   золотых: " .. g .. "   ·   1 место — золото, 2 — серебро, 3 — бронза. Нашивку можно улучшить, проехав заезд заново.", 60, 150, 22, {w = 1800, font_color = U.DIM})
+  for ci, ch in ipairs(CR.CHAPTERS) do
+    local y = 196 + (ci - 1) * 160
+    local op = CR.chapter_open(S, ci)
+    U.title(ui, ch.name, 60, y + 52, 28, {w = 220, font_color = op and (U.CLASS_COL[ch.cls] or U.TEXT) or U.DIM})
+    U.label(ui, "класс " .. ch.cls, 60, y + 90, 18, {w = 220, font_color = U.DIM})
+    for ei, e in ipairs(ch.events) do
+      local md = CR.patch(S, e.id); local x = 290 + (ei - 1) * 196
+      U.add(ui, "TextureRect", {position = Vector2(x, y), size = Vector2(150, 150), texture = CR.patch_tex(e.id .. "_" .. (md or 1)), stretch_mode = 1,
+            modulate = md and Color(1, 1, 1, 1) or Color(0.12, 0.13, 0.16, 0.85)})
+      if md then U.title(ui, ({"I", "II", "III"})[md], x + 146, y + 4, 24, {w = 44, font_color = CR.MEDAL_COL[md]}) end
+    end
+  end
+  back_button(career_screen)
+end
+
 -- ------------------------------------------------------------ выбор трассы
 function race_screen()
   screen = "race"
@@ -258,6 +292,8 @@ function race_screen()
   local W, H = 282, 330
   local compact = #CAT.tracks > 8   -- больше 8 трасс: три ряда карточек пониже
   if compact then H = 236 end
+  local COLS = #CAT.tracks > 12 and 5 or 4   -- больше 12 трасс: пять столбцов
+  if COLS == 5 then W = 226 end
   local info
   local function mark()
     for k, c in ipairs(cards) do
@@ -288,13 +324,13 @@ function race_screen()
     stepper(498, "Погода", function() return WX.index(st.weather or "clear") end, function(v) st.weather = WX.ids[v] end, 1, #WX.ids, function(v) return WX.names[WX.ids[v]] end)
   end
   for i, t in ipairs(CAT.tracks) do
-    local col = (i - 1) % 4; local row = math.floor((i - 1) / 4)
-    local x, y = 66 + col * (W + 24), 160 + row * (H + (compact and 16 or 24))
+    local col = (i - 1) % COLS; local row = math.floor((i - 1) / COLS)
+    local x, y = 66 + col * (W + (COLS == 5 and 18 or 24)), 160 + row * (H + (compact and 16 or 24))
     local b = U.button(ui, "", x, y, W, H, nil, {skew = compact and 28 or 40, shade = 0.3})
     local mh = compact and 140 or 220
     U.add(b, "TextureRect", {texture = "res://tracks/" .. t.id .. "/map.png", position = Vector2((W - mh) / 2, 12), size = Vector2(mh, mh), stretch_mode = 1})
-    U.title(b, t.name, 12, H - 86, 24, {w = W - 24, horizontal_alignment = 1})
-    U.label(b, string.format("%.1f км  ·  %s", t.length / 1000, t.tod), 12, H - 48, 18, {w = W - 24, horizontal_alignment = 1, font_color = U.DIM})
+    U.title(b, t.name, 12, H - 86, COLS == 5 and 20 or 24, {w = W - 24, horizontal_alignment = 1})
+    U.label(b, string.format("%.1f км  ·  %s", t.length / 1000, t.tod), 12, H - 48, COLS == 5 and 16 or 18, {w = W - 24, horizontal_alignment = 1, font_color = U.DIM})
     cards[i] = b
     b:connect("pressed", function() click(); sel_track = i; st.track = t.id; S.save(); mark(); draw_info() end)
   end
@@ -590,7 +626,7 @@ function _ready()
   NET.listener = {start = function(m) get_tree():change_scene_to_file("res://scenes/race.tscn") end}
   if NET.active and NET.lobby then lobby_view() elseif S.menu_return == "career" then S.menu_return = nil; main_screen(); career_screen() else main_screen() end
   local t = Save.read("menu_test")   -- для проверки экранов при сборке
-  if t then t = t:gsub("%s", ""); local cn = t:match("^car(%d+)$"); if cn then FORCE_BROWSE = tonumber(cn); garage_screen(true) elseif t == "race" then race_screen() elseif t == "career" then career_screen() elseif t == "dialog" then main_screen(); dialog(CR.CHAPTERS[1].intro) elseif t == "garage" then garage_screen(true) elseif t == "net" then net_screen() elseif t == "settings" then settings_screen() elseif t == "lobby" then NET.host_game(); lobby_view()
+  if t then t = t:gsub("%s", ""); local cn = t:match("^car(%d+)$"); if cn then FORCE_BROWSE = tonumber(cn); garage_screen(true) elseif t == "race" then race_screen() elseif t == "career" then career_screen() elseif t == "patches" then career_screen(); patches_screen() elseif t == "dialog" then main_screen(); dialog(CR.CHAPTERS[1].intro) elseif t == "garage" then garage_screen(true) elseif t == "net" then net_screen() elseif t == "settings" then settings_screen() elseif t == "lobby" then NET.host_game(); lobby_view()
     elseif t == "netauto" then NET.host_game(); if Net.port() ~= NET.PORT then NET.join("127.0.0.1", NET.PORT) else auto_start = true end; lobby_view() end end
 end
 
@@ -615,7 +651,7 @@ function _process(dt)
     refresh_found()
   end
   if auto_start and NET.lobby and not NET.lobby.started and #NET.peer_list() >= 2 then auto_start = false; NET.start_race() end
-  if Input.is_action_just_pressed("pause") and screen ~= "main" then click(); if screen == "lobby" then NET.leave(); net_screen() else main_screen() end end
+  if Input.is_action_just_pressed("pause") and screen ~= "main" then click(); if screen == "lobby" then NET.leave(); net_screen() elseif screen == "patches" then career_screen() else main_screen() end end
 end
 
 function _exit_tree()
