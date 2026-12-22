@@ -2,7 +2,7 @@
 // Splits a car glTF into body.glb (static parts), paint.glb (recolorable paint), wheel_{fl,fr,rl,rr}.glb (centered), meta.json
 import { NodeIO, Document } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { transformPrimitive, compactPrimitive, prune, dedup, weld, joinPrimitives, textureCompress } from '@gltf-transform/functions';
+import { transformPrimitive, compactPrimitive, prune, dedup, weld, joinPrimitives, textureCompress, metalRough } from '@gltf-transform/functions';
 import draco3d from 'draco3dgltf';
 import fs from 'fs';
 import { mat4 } from 'gl-matrix';
@@ -34,6 +34,8 @@ function bboxOf(prims) {
 async function load() { return io.read(cfg.src); }
 const groups = {};
 let doc = await load();
+// старые модели в specular-glossiness: перевести в metal-roughness (движок читает только его)
+if (doc.getRoot().listExtensionsUsed().some(e => /SpecularGlossiness/.test(e.extensionName))) await doc.transform(metalRough());
 const root = doc.getRoot();
 const scene = root.getDefaultScene() || root.listScenes()[0];
 const outMeshes = {};

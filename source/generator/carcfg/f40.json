@@ -1,0 +1,65 @@
+{
+ "src": "downloads/Jack-ki1_JACK_F1_RACING_GAME/public/models/ferrari_f40.glb",
+ "length": 4.36,
+ "fix": [
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1
+ ],
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplitMat": "^(Scene_-_Root\\.002|F40_Rrims)$",
+ "paint": "^material$",
+ "drop": "^(F40_Logos)$",
+ "mats": [
+  {
+   "match": "^material$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^Scene_-_Root\\.002$",
+   "metal": 0.0,
+   "rough": 0.88
+  }
+ ],
+ "cuts": [
+  {
+   "match": "^F40_Chrome$",
+   "lo": [
+    -0.13,
+    0.49,
+    -1.86
+   ],
+   "hi": [
+    0.13,
+    0.525,
+    -1.8
+   ]
+  }
+ ]
+}

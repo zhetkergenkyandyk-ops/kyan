@@ -2352,7 +2352,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +void netShutdown() { closeSock(); }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/physics.cpp src_engine/src/game/physics.cpp
 --- eng/QuantaEngine_source/src/game/physics.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/game/physics.cpp	2026-12-21 23:05:46.744637336 +0000
++++ src_engine/src/game/physics.cpp	2026-12-22 10:37:15.036740540 +0000
 @@ -617,7 +617,9 @@
        for (int i = 0; i < 8; i++) { float s = dot(bv[i] - tr[0], N); if (s > margin || s < -thick) continue;
          vec3 pp = bv[i] - N * s; vec3 c = closestTri(pp, tr[0], tr[1], tr[2]); if (length(c - pp) > 1e-4f) continue;
@@ -2364,18 +2364,47 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      } else {
        int k = 1 + (int)std::ceil(length(rb - ra) / std::max(rr, .01f));
        for (int i = 0; i <= k; i++) { vec3 p = lerp(ra, rb, k ? (float)i / k : 0.f); vec3 c = closestTri(p, tr[0], tr[1], tr[2]); vec3 v = c - p; float dl = length(v);
-@@ -866,14 +868,26 @@
+@@ -852,6 +854,9 @@
+     uint32_t mask = (uint32_t)std::max(vn->i("collision_mask"), 0); bool moving = std::fabs(engine) > 1e-3f;
+     for (Node* w : wl) { WheelRT& W = wheels[w->id];
+       if (!W.init) { W.init = true; W.restPos = w->v3("position"); W.restRot = w->v3("rotation"); W.restScale = w->v3("scale"); }
++      if (!W.paired) { W.paired = true; float bd = 1e9f;   // парное колесо той же оси (для стабилизатора): по другую сторону, ближе всех по длине
++        for (Node* o : wl) { if (o == w) continue; vec3 op = o->v3("position"); if ((op.x > 0) == (W.restPos.x > 0)) continue;
++          float d = std::fabs(op.z - W.restPos.z); if (d < bd) { bd = d; W.pair = o->id; } } }
+       float rad = std::max(w->f("wheel_radius"), .01f), rest = std::max(w->f("suspension_rest_length"), 0.f);
+       vec3 centerRest = xformPoint(G, W.restPos), mount = centerRest + up * rest;
+       W.steer = w->b("use_as_steering") ? steer : 0.f;
+@@ -860,20 +865,42 @@
+       if (W.contact) {
+         dist = std::max(hit.t - rad, 0.f); W.comp = rest - dist; W.ground = hit.collider;
+         vec3 r = hit.pos - s.x; vec3 vp = s.v + cross(s.w, r);
+-        float f = std::max(w->f("suspension_hz"), .05f), ze = std::max(w->f("suspension_damping"), 0.f);
++        float f = std::max(w->f("suspension_hz"), .05f), zb = std::max(w->f("suspension_damping"), 0.f), zr = w->f("suspension_damping_rebound");
++        float vUp = dot(vp, up);   // > 0 — кузов над колесом поднимается: пружина разжимается (отбой)
++        float ze = (vUp > 0 && zr > 0) ? zr : zb;
+         float kS = mShare * (2 * PI * f) * (2 * PI * f), cD = 2 * ze * std::sqrt(kS * mShare);
+-        float Fs = kS * W.comp - cD * dot(vp, up); float mxF = w->f("max_suspension_force"); Fs = std::max(Fs, 0.f); if (mxF > 0) Fs = std::min(Fs, mxF);
++        float Fs = kS * W.comp - cD * vUp;
++        // отбойник: последние 25% хода — резко жёстче, подвеска не «пробивается» до упора на кочках и в компрессиях
++        const float bs = rest * .75f; if (W.comp > bs) Fs += kS * 6 * (W.comp - bs);
++        // стабилизатор: колесо тянет за собой парное той же оси — кузов меньше кренится, а пружины остаются мягкими
++        const float arb = w->f("antiroll"); if (arb > 0 && W.pair) { auto it = wheels.find(W.pair); if (it != wheels.end()) Fs += arb * kS * (W.comp - it->second.comp); }
++        float mxF = w->f("max_suspension_force"); Fs = std::max(Fs, 0.f); if (mxF > 0) Fs = std::min(Fs, mxF);
++        // шина: сцепление растёт медленнее нагрузки — перегруженное колесо (внешнее в повороте) теряет часть трения
++        float mu = std::max(w->f("friction_slip"), 0.f); const float lsn = w->f("tire_load_sensitivity");
++        if (lsn > 0) { float Fz0 = mShare * 9.81f; mu *= clampf(1 - lsn * (Fs / std::max(Fz0, 1.f) - 1), .6f, 1.25f); }
          vec3 nrm = hit.normal; vec3 fw = fwd - nrm * dot(fwd, nrm); float fl = length(fw); fw = fl > 1e-5f ? fw / fl : fwd; vec3 lat = cross(nrm, fw);
          float vlong = dot(vp, fw), vlat = dot(vp, lat);
-         float grip = std::max(w->f("friction_slip"), 0.f) * Fs * dt;
+-        float grip = std::max(w->f("friction_slip"), 0.f) * Fs * dt;
 -        float Jlat = -vlat * mShare * clampf(w->f("lateral_grip"), 0, 1);
++        float grip = mu * Fs * dt;
 +        const float lg = clampf(w->f("lateral_grip"), 0, 1);
 +        float Jlat = -vlat * mShare * lg;   // жёсткое: гасит боковую скорость за шаг
 +        const float peak = w->f("tire_peak_slip") * PI / 180.f; float slipOver = 0;
 +        if (peak > 1e-3f) {   // шина по углу увода: sin(C·atan(B·α)), C = 1.6, пик при α = peak, на большом угле ≈ 2/3 пика
 +          float alpha = std::atan2(std::fabs(vlat), std::max(std::fabs(vlong), 3.f));
 +          float tf = std::sin(1.35f * std::atan(2.34f / peak * alpha));   // пик при alpha = peak, дальше спад лишь до ~0.85: занос управляемый, без резкого срыва в разворот
-+          float Jt = (vlat > 0 ? -1.f : 1.f) * tf * std::max(w->f("friction_slip"), 0.f) * Fs * dt * lg;
++          float Jt = (vlat > 0 ? -1.f : 1.f) * tf * mu * Fs * dt * lg;
 +          if (std::fabs(Jt) < std::fabs(Jlat)) Jlat = Jt;   // не перескакивать через ноль скорости
 +          if (std::fabs(vlong) + std::fabs(vlat) > 3.f) slipOver = clampf((alpha / peak - 1.f) * .5f, 0, 1);
 +        }
@@ -2393,7 +2422,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
          W.spin = wrapAngle(W.spin - vlong / rad * dt); W.rpm = vlong / rad * 60 / TAU;
        } else { W.comp = 0; W.ground = nullptr; W.skid = 0; if (w->b("use_as_traction") && moving) W.spin = wrapAngle(W.spin - (engine > 0 ? 1.f : -1.f) * 8 * dt); }
        vec3 cl = W.restPos + vec3(0, W.comp / std::max(vsc.y, 1e-4f), 0);
-@@ -914,7 +928,11 @@
+@@ -914,7 +941,11 @@
          bool dup = false; for (int i = 0; i < gn[g]; i++) if (dot(grp[g][i].p - c.p, grp[g][i].p - c.p) < 1e-6f) { dup = true; break; }
          if (!dup && gn[g] < 24) grp[g][gn[g]++] = c; }
        for (int g = 0; g < ng; g++) {
@@ -2406,6 +2435,18 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
          M.key = fnv(&A.n->id, 8, fnv(&B.n->id, 8)) ^ ((uint64_t)(ia * 977 + ib * 131 + g) << 48);
          Cand red[4]; M.np = reduce4(grp[g], gn[g], M.n, red);
          for (int i = 0; i < M.np; i++) { M.p[i].lA = red[i].p; M.p[i].adj = red[i].s; }
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/physics.h src_engine/src/game/physics.h
+--- eng/QuantaEngine_source/src/game/physics.h	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/game/physics.h	2026-12-22 10:37:15.035856131 +0000
+@@ -63,7 +63,7 @@
+   float force = 0, torque = 0;   // нагрузка за прошлый шаг (Н, Н·м) — для разрушения и для Lua
+   float len0 = 0;                // SpringJoint3D: расстояние между точками в момент соединения
+ };
+-struct WheelRT { bool init = false; vec3 restPos, restRot, restScale; float spin = 0, steer = 0, comp = 0; bool contact = false; float rpm = 0, skid = 0; Node* ground = nullptr; };
++struct WheelRT { bool init = false; vec3 restPos, restRot, restScale; float spin = 0, steer = 0, comp = 0; uint64_t pair = 0; bool paired = false; bool contact = false; float rpm = 0, skid = 0; Node* ground = nullptr; };
+ struct State {               // состояние тела между шагами
+   bool onFloor = false, onWall = false, onCeil = false; vec3 floorN{0, 1, 0}, wallN; int sleep = 0; uint64_t floorId = 0;   // на чём стоит (движущаяся платформа везёт)
+   std::vector<uint64_t> overlaps, touching; vec3 angVel;   // id тел, по возрастанию
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/runtime.cpp src_engine/src/game/runtime.cpp
 --- eng/QuantaEngine_source/src/game/runtime.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/game/runtime.cpp	2026-12-21 17:12:42.358131351 +0000
@@ -2570,7 +2611,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  GLuint texFromMips(const std::vector<std::vector<uint8_t>>& levels, int w, int h, bool srgb, GLenum wrap = GL_REPEAT);   // мипы готовы заранее (RGBA8, от большего к меньшему)
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/main.cpp src_engine/src/main.cpp
 --- eng/QuantaEngine_source/src/main.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/main.cpp	2026-12-22 07:14:06.434900742 +0000
++++ src_engine/src/main.cpp	2026-12-22 10:35:09.207365738 +0000
 @@ -46,6 +46,12 @@
    if (!imgs.empty()) glfwSetWindowIcon(app::win, (int)imgs.size(), imgs.data());
    for (auto* p : px) stbi_image_free(p);
@@ -2600,7 +2641,18 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    rnd::View* view = rnd::newView(); gpu::Image uiImg;
    auto R = std::make_unique<game::Runtime>(); R->cfg = cfg; R->embedded = false;
    std::string err; std::unique_ptr<Node> sc;
-@@ -503,6 +509,9 @@
+@@ -133,7 +139,9 @@
+       R->update(fi); if (R->quit) break;
+       { static const bool perfEnv = getenv("QUANTA_PERF") != nullptr; static double perfAt = 0;   // QUANTA_PERF=1: раз в секунду — на что уходит кадр
+         if (perfEnv && now - perfAt > 1) { perfAt = now; logf("%s", R->perfLine().c_str()); } }
+-      rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt);
++      // QUANTA_NORENDER=1 (проверка физики и скриптов): сцена не рисуется, кроме последнего кадра снимка
++      static const bool noRender = getenv("QUANTA_NORENDER") != nullptr;
++      if (!noRender || (!shot.empty() && f + 1 >= frames)) { rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt); }
+       dl->AddImage(ui::tex(rnd::viewTex(view)), {0, 0}, sz); R->drawHud(dl, {0, 0}, sz);
+       if (cfg.frameStats) { ImDrawList* fg = ImGui::GetForegroundDrawList(); float hgt = ui::frameStats(fg, {12, 10}, 1.f);   // «Статистика кадра» из настроек проекта
+         std::string pl = R->perfLine(); ImVec2 ts = ImGui::CalcTextSize(pl.c_str()); ImVec2 p{12, 10 + hgt + 6};   // на что уходит кадр и что его ограничивает
+@@ -503,6 +511,9 @@
    std::string exe = fs::exePath(); uint64_t off = fs::embeddedPackOffset(exe); std::string pck = fs::join(fs::parent(exe), fs::stem(exe) + ".pck");
    if (path.empty() && run.empty() && demo.empty() && !pmOnly && ((off && fs::mountPack(exe, off)) || (fs::exists(pck) && fs::mountPack(pck, 0)))) return runGame("pck://", shot, frames, hidden);
    if (!run.empty()) return runGame(fs::normalize(run), shot, frames, hidden);
@@ -2610,7 +2662,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    if (!demo.empty()) { i18n::init(); if (!fs::exists(fs::join(demo, "project.quanta"))) { std::string err; if (!pm::createProject(demo, "BasicProject", 1, &err)) { loge("%s", err.c_str()); return 4; } } path = demo; }
  
    // редактор
-@@ -515,7 +524,7 @@
+@@ -515,7 +526,7 @@
    if (scale <= 0) { float sx = 1, sy = 1; glfwGetWindowContentScale(app::win, &sx, &sy); scale = std::max(1.f, std::round(sx * 4) / 4); }
    std::string ini = hidden ? "" : fs::join(fs::configDir(), "editor_layout.ini"); fs::mkdirs(fs::configDir());
    if (!ui::init(app::win, scale, ini)) return 3;         // интерфейс — раньше рендера: заставка видна, пока создаются конвейеры
@@ -2745,7 +2797,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  };
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/node.cpp src_engine/src/scene/node.cpp
 --- eng/QuantaEngine_source/src/scene/node.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/node.cpp	2026-12-21 18:52:32.683406443 +0000
++++ src_engine/src/scene/node.cpp	2026-12-22 10:37:15.035309249 +0000
 @@ -123,6 +123,7 @@
      FILEP(c, "albedo_texture", "Текстура альбедо", IMG, "Материал");
      F(c, "metallic", "Металличность", 0, 0, 1, .01f, "Материал");
@@ -2801,12 +2853,18 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    { auto& c = def("CheckBox", "Control", "CheckBox", "Флажок или переключатель: включить / выключить (звук, полный экран, настройки). Сигнал toggled(включён).", false);
      P(c, "text", "Текст", PT::String, Var::Str("Флажок")); I(c, "font_size", "Размер шрифта", 20, 6, 256); B(c, "button_pressed", "Включён", false);
      E(c, "style", "Вид", "Флажок,Переключатель", 0); c.signals = {"toggled(on)"}; }
-@@ -744,6 +748,8 @@
+@@ -741,9 +745,14 @@
+     { auto& p = F(c, "suspension_rest_length", "Ход подвески", .25f, 0, 10, .001f, "Подвеска"); p.hint = "м"; p.tip = "На сколько колесо может подняться от положения покоя (длина пружины)"; }
+     { auto& p = F(c, "suspension_hz", "Жёсткость подвески", 1.6f, .05f, 50, .01f, "Подвеска"); p.hint = "Гц"; p.tip = "Частота качания кузова: 1–1,5 — мягкий седан, 2–3 — спорткар, 4+ — карт"; }
+     F(c, "suspension_damping", "Амортизатор", .35f, 0, 10, .01f, "Подвеска").tip = "0 — кузов раскачивается, 0,3–0,5 — как у машины, 1 — без раскачки";
++    F(c, "suspension_damping_rebound", "Амортизатор на отбой", 0, 0, 10, .01f, "Подвеска").tip = "Сопротивление при разжатии пружины. 0 — как на сжатие. У настоящих амортизаторов отбой в 1,5–2 раза жёстче: кузов не подпрыгивает после кочки";
++    F(c, "antiroll", "Стабилизатор", 0, 0, 3, .01f, "Подвеска").tip = "Стабилизатор поперечной устойчивости: доля жёсткости пружины, с которой колесо тянет за собой парное колесо той же оси. 0 — нет, 0,3–0,8 — как у машины. Меньше крена без жёсткой подвески";
      { auto& p = F(c, "max_suspension_force", "Наибольшая сила подвески", 0, 0, 1e9f, 1, "Подвеска"); p.hint = "Н"; p.tip = "0 — без предела"; }
      F(c, "friction_slip", "Сцепление шины", 1.1f, 0, 10, .01f, "Шина").tip = "Коэффициент трения шины о дорогу: 1 — асфальт, 0,5 — мокро, 0,1 — лёд. Больше силы — занос";
      F(c, "lateral_grip", "Боковое сцепление", 1, 0, 1, .01f, "Шина").tip = "Насколько колесо гасит боковое скольжение: меньше — машина «плывёт» (дрифт)";
 +    F(c, "roll_influence", "Влияние на крен", 1, 0, 1, .01f, "Шина").tip = "1 — силы шины приложены в пятне контакта (по-настоящему: машина кренится и может опрокинуться). Меньше — ближе к центру масс: аркадная устойчивость";
 +    F(c, "tire_peak_slip", "Угол увода пика (°)", 0, 0, 30, .1f, "Шина").tip = "0 — жёсткое боковое сцепление (старое поведение). Больше 0 — модель шины по углу увода: сила растёт до пика при этом угле, дальше плавно падает (занос, дрифт)";
++    F(c, "tire_load_sensitivity", "Чувствительность к нагрузке", 0, 0, 1, .01f, "Шина").tip = "Насколько сцепление растёт медленнее нагрузки (как у настоящей шины). 0 — сила трения строго пропорциональна весу. 0,1–0,3 — разгруженное колесо держит лучше, перегруженное хуже: баланс машины зависит от переноса веса";
      F(c, "rolling_resistance", "Сопротивление качению", .02f, 0, 1, .001f, "Шина"); }
    // взрывная волна: импульс телам в радиусе
    { auto& c = def("RadialImpulse3D", "Node3D", "RadialImpulse3D", "Взрывная волна: толкает твёрдые тела и персонажей в радиусе от этой точки — взрывы, удары, ударная волна, отталкивание. Из скрипта: fire().", true);

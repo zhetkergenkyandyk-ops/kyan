@@ -16,6 +16,7 @@ local me = nil
 local cam
 local hud = {}
 AUTOPILOT = Save.read("race_autopilot") ~= nil
+PHYS2 = Save.read("race_phys2") ~= nil
 OFFROAD = Save.read("race_offroad") ~= nil
 local phase = "intro"  -- intro / countdown / race / done
 local clock = 0         -- время гонки
@@ -183,6 +184,26 @@ local function show_results()
   for i, r in ipairs(list) do if r == me then place = i end end
   local reward = S.place_reward(place, #list, TI.length, R.laps)
   if R.mode == "net" then reward = math.floor(reward * 1.5) end
+  -- карьера: зачёт заезда, награда главы, машина босса
+  local career_line, career_ok = nil, nil
+  if R.mode == "career" and R.event then
+    local CR = require("res://scripts/career.lua")
+    local e, ch = CR.find(R.event)
+    career_ok = place <= e.need
+    if career_ok then
+      local first = not CR.done(S, e.id)
+      CR.state(S).done[e.id] = true
+      if first then
+        reward = reward + e.reward
+        if e.type == "boss" and e.boss_car and not S.data.owned[e.boss_car] then
+          S.data.owned[e.boss_car] = true
+          career_line = "Машина босса теперь твоя: " .. CAT.car_by_id[e.boss_car].name
+        end
+        if e.win then CR.state(S).pending = e.id end
+      end
+    end
+    S.menu_return = "career"
+  end
   S.data.money = S.data.money + reward
   S.data.races = S.data.races + 1
   if place == 1 then S.data.wins = S.data.wins + 1 end
@@ -190,9 +211,11 @@ local function show_results()
   S.save()
   local ui = U.add(self, "Control", {anchor = 9}); hud.results = ui
   U.rect(ui, 0, 0, 1920, 1080, Color(0, 0, 0, 0.45), {anchor = 9})
-  local h = 230 + 52 * #list
+  local h = 230 + 52 * #list + ((career_line or career_ok == false) and 64 or 0)
   local p = U.panel(ui, 4, 0, 0, 1040, h, {skew = 50})
-  U.title(p, place == 1 and "ПОБЕДА!" or ("ФИНИШ: " .. place .. " МЕСТО"), 0, 22, 64, {w = 1040, horizontal_alignment = 1, font_color = place == 1 and U.ACCENT or U.TEXT})
+  local head = place == 1 and "ПОБЕДА!" or ("ФИНИШ: " .. place .. " МЕСТО")
+  if career_ok == false then head = "НЕ ЗАЧТЕНО: " .. place .. " МЕСТО" end
+  U.title(p, head, 0, 22, 64, {w = 1040, horizontal_alignment = 1, font_color = (career_ok == false) and U.RED or (place == 1 and U.ACCENT or U.TEXT)})
   U.label(p, "МЕСТО", 50, 110, 20, {font_color = U.DIM}); U.label(p, "ГОНЩИК", 160, 110, 20, {font_color = U.DIM})
   U.label(p, "ВРЕМЯ", 580, 110, 20, {font_color = U.DIM}); U.label(p, "ЛУЧШИЙ КРУГ", 790, 110, 20, {font_color = U.DIM})
   for i, r in ipairs(list) do
@@ -204,6 +227,11 @@ local function show_results()
     U.title(p, S.fmt_time(r.best), 790, y + 2, 24, {w = 200, font_color = U.ACCENT})
   end
   U.title(p, "НАГРАДА  +" .. S.fmt_money(reward), 60, h - 80, 34, {font_color = U.ACCENT, w = 520})
+  if career_line then U.title(p, career_line, 0, h - 150, 28, {w = 1040, horizontal_alignment = 1, font_color = U.GREEN}) end
+  if career_ok == false then
+    local CR = require("res://scripts/career.lua"); local e = CR.find(R.event)
+    U.label(p, "Для зачёта нужно место не ниже " .. e.need .. "-го. Попробуй ещё раз.", 0, h - 146, 24, {w = 1040, horizontal_alignment = 1, font_color = U.DIM})
+  end
   if R.mode ~= "net" then U.button(p, "ЕЩЁ РАЗ", 580, h - 92, 200, 64, function() get_tree():reload_current_scene() end) end
   U.button(p, "В МЕНЮ", 800, h - 92, 200, 64, function()
     if R.mode == "net" and NET.host then NET.broadcast_peers({t = "end"}); NET.lobby.started = false end
@@ -326,14 +354,19 @@ function _ready()
     local player_slot = nb + 1
     local pool = {}; for i = 1, #NAMES do pool[i] = NAMES[i] end
     for i = #pool, 2, -1 do local j = math.random(1, i); pool[i], pool[j] = pool[j], pool[i] end
+    if R.opponents then nb = #R.opponents; player_slot = nb + 1 end
+    if R.player_first then player_slot = 1 end   -- для проверки при сборке: игрок на поуле
     for b = 1, nb do
       local ci = math.max(1, math.min(#CAT.cars, mine + math.random(-1, 2)))
       local cid = CAT.cars[ci].id
+      local opp = R.opponents and R.opponents[b]
+      if opp then cid = opp.car; pool[b] = opp.name end
       local st = S.stats(cid)
       local u = S.upgrades(S.data.car); st.hp = st.hp * (1 + 0.06 * (u.engine or 0)); st.grip = st.grip * (1 + 0.04 * (u.tires or 0))
       local col = CAT.paints[CAT.bot_paints[math.random(1, #CAT.bot_paints)]]
-      local r = new_racer("ai", cid, pool[b], b, st, col)
+      local r = new_racer("ai", cid, pool[b], R.player_first and b + 1 or b, st, col)
       r.skill = diff * (0.95 + math.random() * 0.06)
+      if opp then r.skill = diff * opp.skill; r.boss = opp.boss end
       r.car.grip_k = st.grip
     end
     me = new_racer("player", S.data.car, S.data.name, player_slot, S.stats(S.data.car), S.color(S.data.car))
@@ -382,7 +415,24 @@ function _process(dt)
     if go_t then go_t = go_t - dt; if go_t <= 0 then hud.big.text = ""; go_t = nil end end
   end
   local racing = phase == "race" or phase == "done"
-  if AUTOPILOT and racing then   -- проверка физики при сборке: журнал скоростей, заносов и возвратов на трассу
+  if AUTOPILOT and racing and PHYS2 then   -- проверка подвески: крен, тангаж, боковое ускорение машины игрока
+    local r = racers[#racers]; for _, q in ipairs(racers) do if q.kind == "player" then r = q end end
+    local c = r.car; local B = c.global_basis; local v = c.linear_velocity
+    P2 = P2 or {t = 0, roll = 0, pitch = 0, lat = 0, flips = 0, lv = v, lines = {}}
+    local acc = (v - P2.lv) / math.max(dt, 1e-3); P2.lv = v
+    local roll = math.deg(math.asin(math.max(-1, math.min(1, B.x.y)))); local pitch = math.deg(math.asin(math.max(-1, math.min(1, -B.z.y))))
+    local lat = acc:dot(B.x) / 9.81
+    P2.alat = (P2.alat or 0) + (lat - (P2.alat or 0)) * math.min(dt * 8, 1)
+    if c.kmh > 30 then P2.roll = math.max(P2.roll, math.abs(roll)); P2.pitch = math.max(P2.pitch, math.abs(pitch)); P2.lat = math.max(P2.lat, math.abs(P2.alat)) end
+    if B.y.y < 0.5 then P2.flips = P2.flips + dt end
+    P2.t = P2.t - dt
+    if P2.t <= 0 then P2.t = 0.5
+      P2.lines[#P2.lines + 1] = string.format("T=%.1f %.0fkm/h L%d %.0f%% roll%.1f pitch%.1f latg%.2f sk%.2f sa%.2f rs%d up%.2f st%.2f th%.2f br%.2f",
+        clock, c.kmh, r.lap, r.idx / NP * 100, roll, pitch, P2.alat, c.skid, c.slip_angle or 0, r.resp or 0, B.y.y, c.steering or 0, c.throttle, c.brakev)
+      P2.lines[#P2.lines + 1] = string.format("  max: roll%.1f pitch%.1f latg%.2f flip%.1fs laps%s", P2.roll, P2.pitch, P2.lat, P2.flips, table.concat(P2.laps or {}, ","))
+      Save.write("phys_log.txt", table.concat(P2.lines, "\n")); table.remove(P2.lines) end
+  end
+  if AUTOPILOT and racing and not PHYS2 then   -- проверка физики при сборке: журнал скоростей, заносов и возвратов на трассу
     log_t = (log_t or 0) - dt
     if log_t <= 0 then log_t = (clock > 3.5 and clock < 7) and 0.1 or (OFFROAD or clock < 10) and 0.5 or 5
       local out = string.format("T=%.0f", clock)
@@ -424,6 +474,7 @@ function _process(dt)
           if r.lap >= 1 then
             local lt = clock - r.lap_start
             r.last_lap = lt
+            if PHYS2 and r.kind == "player" and P2 then P2.laps = P2.laps or {}; P2.laps[#P2.laps + 1] = string.format("%.1f", lt) end
             if not r.best or lt < r.best then r.best = lt; if r == me and r.lap >= 1 then show_msg("ЛУЧШИЙ КРУГ  " .. S.fmt_time(lt), 2.5) end end
           end
           r.lap = r.lap + 1; r.lap_start = clock

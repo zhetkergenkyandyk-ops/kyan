@@ -12,6 +12,11 @@ S.data = {
 -- режим следующей гонки: single / net
 S.race = {mode = "single", track = "gp", laps = 3, bots = 5, difficulty = 2}
 do local rt = Save.read("race_test"); if rt then local tr, w = rt:match("(%a+)%s+(%a+)"); if tr then S.race.track = tr; S.race.weather = w end; local nb = rt:match("%a+%s+%a+%s+(%d+)"); if nb then S.race.bots = tonumber(nb) end end end   -- для проверки при сборке
+do local ct = Save.read("career_test"); if ct then   -- проверка карьерного заезда при сборке
+  local CR = require("res://scripts/career.lua"); local id, lp, easy = ct:match("(%S+)%s*(%d*)%s*(%a*)"); local e, ch = CR.find(id)
+  if e then S.race = {mode = "career", event = e.id, track = e.track, laps = tonumber(lp) or e.laps, opponents = CR.opponents(S, e, ch), bots = e.bots, difficulty = 2, weather = e.weather or "clear"}
+    if easy == "easy" then S.race.player_first = true; for _, o in ipairs(S.race.opponents) do o.skill = o.skill * 0.6 end end end
+end end
 S.net = nil   -- состояние сетевой сессии (global.lua)
 S.last_result = nil
 
@@ -25,7 +30,7 @@ function S.load()
   if (S.data.cfgver or 1) < 2 then local st = S.data.settings; st.dynamic_res = false; st.motion_blur = false; st.quality = math.min(st.quality or 2, 2); st.render_scale = math.max(st.render_scale or 1, 1); S.data.cfgver = 2 end
   local CAT = require("res://scripts/catalog.lua")
   -- машины, убранные из автосалона (старые концепты), — деньги за них возвращаются
-  for id, price in pairs({aero = 35000, vortex = 95000}) do
+  for id, price in pairs({aero = 35000, vortex = 95000, classic = 120000}) do
     if S.data.owned[id] then S.data.owned[id] = nil; S.data.money = (S.data.money or 0) + price end
   end
   if not S.data.owned[S.data.car] or not CAT.car_by_id[S.data.car] then S.data.car = "komar" end

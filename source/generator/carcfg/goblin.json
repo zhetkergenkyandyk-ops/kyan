@@ -1,0 +1,19 @@
+{
+ "src": "downloads/timo-hoen-ias_sls-racing/assets-src/cars/goblin/fictional_supercar_-_v12_goblin.glb",
+ "length": 4.6,
+ "wheels": {
+  "fl": "^car_wheel_FL$",
+  "fr": "^car_wheel_FR$",
+  "rl": "^car_wheel_BL$",
+  "rr": "^car_wheel_BR$"
+ },
+ "paint": "^$x",
+ "drop": "^(car_shadow|clearcoat)$",
+ "mats": [
+  {
+   "match": "^car_tire$",
+   "metal": 0.0,
+   "rough": 0.88
+  }
+ ]
+}

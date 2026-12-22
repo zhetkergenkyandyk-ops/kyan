@@ -1,0 +1,50 @@
+{
+ "src": "downloads/Jack-ki1_JACK_F1_RACING_GAME/public/models/porsche_911.glb",
+ "length": 4.29,
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplitMat": "^(930_rim|930_tire)$",
+ "paint": "^paint$",
+ "drop": "^(material_0|coat|930_stickers|plate|930_wunderbaum)$",
+ "mats": [
+  {
+   "match": "^paint$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^930_tire$",
+   "metal": 0.0,
+   "rough": 0.88
+  }
+ ],
+ "fix": [
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1
+ ]
+}

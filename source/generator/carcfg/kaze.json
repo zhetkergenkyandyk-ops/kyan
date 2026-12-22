@@ -1,5 +1,5 @@
 {
- "src": "../../dl2/decp/toyota-supra-gt300.glb",
+ "src": "downloads/decp/toyota-supra-gt300.glb",
  "length": 4.55,
  "fix": [
   -1,
@@ -42,13 +42,13 @@
   },
   {
    "match": "^04_-_Default$",
-   "texfile": "tex/supra_04.png",
+   "texfile": "downloads/supra_04.png",
    "metal": 0.0,
    "rough": 0.5
   },
   {
    "match": "^05_-_Default$",
-   "texfile": "tex/supra_05.png",
+   "texfile": "downloads/supra_05.png",
    "metal": 0.3,
    "rough": 0.35
   },

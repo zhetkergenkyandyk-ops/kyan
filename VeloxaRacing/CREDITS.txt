@@ -30,13 +30,33 @@ VELOXA RACING — авторы ресурсов
     Изменено: снята спонсорская ливрея, удалены логотипы.
   • «Трофи 4x4»: «Jeep Wrangler Adventure Rubicon» by vecarz (sketchfab.com/heynic), CC BY-NC-SA.
     Изменено: удалены надписи на шинах, дисках и в салоне, модель разделена на кузов и колёса.
-  • «Corsa 13»: «Jaguar XJ13 1959» by vecarz (sketchfab.com/heynic), CC BY-NC-SA.
-    Изменено: удалены надписи и эмблемы, табличка на панели закрашена.
   • «Vento GT3»: «Lamborghini Huracan GT3» by VTX (sketchfab.com/VTX_car), CC BY-NC-SA.
     Изменено: снята ливрея, удалены логотипы на ремнях, сетке и в салоне.
   • «Fulmine Ibrida»: «Ferrari LaFerrari Aperta 2017» by VTX (sketchfab.com/VTX_car), CC BY-NC-SA.
     Изменено: вырезаны эмблемы и надписи (геометрия и карты нормалей).
   Модели взяты из набора gkjohnson/3d-demo-data (GitHub), где они собраны с указанием авторов.
+  • «Scatto GT»: «Fiat Punto GT» by Karol Miklas (sketchfab.com/karolmiklas), CC BY 4.0.
+  • «Ritter Turbo»: «Porsche 911 Turbo (930)» by Karol Miklas, CC BY 4.0.
+  • «Rosso 40»: «Ferrari F40» by Black Snow (sketchfab.com/BlackSnow02), CC BY 4.0.
+    Эти три модели взяты из открытого проекта Jack-ki1/JACK_F1_RACING_GAME (GitHub).
+  • «Rosso 59 GT»: «Ferrari 599 GTO» by Black Snow, CC BY 4.0.
+    https://sketchfab.com/3d-models/ferrari-599-gto-14b4f6d9f84d4e30be52a2158685d3ff
+    (из подборки Vivekkk-1/3D-Models на GitHub).
+  • «Kaminari R»: «Nissan Skyline R32 GTR» by Blue3D, CC BY 4.0 (через matapao/drifting01).
+  • «Kaminari GT-X»: «Nissan Skyline GT-R R34» by Lexyc16, CC BY 4.0.
+    https://sketchfab.com/3d-models/nissan-skyline-gtr-r34-ff8fb2251dfa4bb9979e7022c5a6666c
+  • «Toro 770»: «Lamborghini Centenario LP 770-4» by SDC, CC BY 4.0.
+    https://sketchfab.com/3d-models/lamborghini-centenario-lp-770-4-d679af35b5694301a185c7454a700c73
+    Эти две модели — облегчённые версии из открытого проекта hunghdvn/car-racing (GitHub).
+  • «Aurora RS»: «Generic Sport Coupé Car» by Márcio Meireles (mmcworks), CC BY 4.0.
+    https://sketchfab.com/3d-models/generic-sport-coupe-car-820a13c4831c41959ce75e6c2014e882
+  • «Meridian S»: «Generic Sedan Car» by Márcio Meireles (mmcworks), CC BY 4.0.
+    https://sketchfab.com/3d-models/generic-sedan-car-58c33766470d46e7b2aed542650494e5
+  • «Goblin V12»: «Fictional supercar - V12 Goblin» by Olli Teittinen (ollitei), CC BY 4.0.
+    https://sketchfab.com/3d-models/fictional-supercar-v12-goblin-0a20e49ad5774d778567cb5c3f345786
+    Эти три модели взяты из открытого проекта timo-hoen-ias/sls-racing (GitHub).
+  Во всех добавленных моделях удалены эмблемы, номерные знаки и надписи; колёса отделены
+  от кузова, краска вынесена в отдельный материал.
   Лицензия CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
   Лицензия CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
   Из-за условий NC (некоммерческое использование) игра распространяется только бесплатно;
@@ -63,6 +83,10 @@ VELOXA RACING — авторы ресурсов
 ШРИФТЫ
   Russo One (Jovanny Lemonad), SIL Open Font License 1.1 — заголовки и цифры интерфейса.
   Noto Sans (Google), SIL Open Font License 1.1 — основной текст.
+
+ПЕРСОНАЖИ КАРЬЕРЫ
+  Портреты-силуэты нарисованы генератором (source/generator/portraits.py), сюжет и персонажи
+  придуманы для игры; совпадения с реальными людьми случайны.
 
 ЗВУК И МУЗЫКА
   Моторы, шины, удары, дождь, гром, ветер, интерфейс и музыка синтезированы специально для игры.

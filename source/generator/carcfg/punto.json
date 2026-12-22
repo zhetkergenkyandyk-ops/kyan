@@ -1,0 +1,65 @@
+{
+ "src": "downloads/Jack-ki1_JACK_F1_RACING_GAME/public/models/fiat_punto.glb",
+ "length": 3.85,
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplitMat": "^(gt_tire|gt_rim)$",
+ "paint": "^gt_body$",
+ "drop": "^(gt_shadow|gt_license)$",
+ "mats": [
+  {
+   "match": "^gt_body$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^gt_tire$",
+   "metal": 0.0,
+   "rough": 0.88
+  }
+ ],
+ "fix": [
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1
+ ],
+ "cuts": [
+  {
+   "match": "^gt_details$",
+   "lo": [
+    -0.05,
+    0.58,
+    -1.875
+   ],
+   "hi": [
+    0.05,
+    0.665,
+    -1.82
+   ]
+  }
+ ]
+}

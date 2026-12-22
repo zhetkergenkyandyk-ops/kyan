@@ -1,0 +1,19 @@
+{
+ "src": "downloads/hunghdvn_car-racing/public/models/centenario.glb",
+ "length": 4.92,
+ "wheels": {
+  "fl": "^wheel-fl-lr$",
+  "fr": "^wheel-fr-lr$",
+  "rl": "^wheel-rl-lr$",
+  "rr": "^wheel-rr-lr$"
+ },
+ "paint": "^paint-0$",
+ "drop": "^(CENTENARIO|Display|Material\\.003)$",
+ "mats": [
+  {
+   "match": "^(pneu\\.005|TIRE32)$",
+   "metal": 0.0,
+   "rough": 0.88
+  }
+ ]
+}

@@ -23,6 +23,24 @@ local hit_cd = 0
 local ready_ok = false
 local remote = nil
 
+-- покрытие под колесом: асфальт держит, поребрик чуть хуже, трава и земля — заметно хуже и тормозят машину
+local SURF = {Road = 1.0, Curbs = 0.9, Ground = 0.6, Terrain = 0.6}
+BASE = {}
+OFFROAD_CAR = false
+off_road = 0   -- доля колёс не на асфальте (для звука и интерфейса)
+local function surface()
+  local n = 0
+  for k, w in pairs(W) do
+    local b = w:get_contact_body(); local f = 1.0
+    if b then f = SURF[b.name] or 0.7 end
+    if OFFROAD_CAR then f = 1 - (1 - f) * 0.3 end   -- внедорожник на грунте почти не теряет сцепления
+    if f < 0.95 then n = n + 1 end
+    w.friction_slip = BASE[k] * f
+    w.rolling_resistance = 0.015 + (1 - f) * 0.11
+  end
+  off_road = n / 4
+end
+
 local function torque_curve(x)   -- x = rpm / REDLINE
   if x < 0.2 then return 0.55 + x end
   if x < 0.62 then return 0.75 + (x - 0.2) / 0.42 * 0.25 end
@@ -34,7 +52,8 @@ function setup(id, stats)
   car_id = id
   st = stats or S.stats(id)
   mass = st.mass
-  for _, k in ipairs({"fl", "fr", "rl", "rr"}) do W[k] = get_node("W_" .. k); W[k].friction_slip = st.grip end
+  for _, k in ipairs({"fl", "fr", "rl", "rr"}) do W[k] = get_node("W_" .. k); BASE[k] = st.grip * (k:sub(1, 1) == "r" and 1.04 or 0.98); W[k].friction_slip = BASE[k] end
+  OFFROAD_CAR = (id == "trophy")
   radius = W.rl.wheel_radius
   local vmax = st.vmax / 3.6
   FINAL = (REDLINE / 60 * 2 * math.pi * radius) / (vmax * GEARS[6])
@@ -117,6 +136,7 @@ function _physics_process(dt)
   -- сцепление с землёй
   local contacts = 0; skid = 0
   for _, w in pairs(W) do if w:is_in_contact() then contacts = contacts + 1 end; skid = math.max(skid, w:get_skidinfo()) end
+  surface()
   airborne = contacts == 0
   -- обороты и передача
   local wheel_rpm = av / (2 * math.pi * radius) * 60

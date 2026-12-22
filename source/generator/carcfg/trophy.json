@@ -1,5 +1,5 @@
 {
- "src": "../../dl2/decp/jeep-wrangler-rubicon.glb",
+ "src": "downloads/decp/jeep-wrangler-rubicon.glb",
  "length": 4.78,
  "fix": [
   -1,
@@ -43,7 +43,7 @@
   },
   {
    "match": "^(t_cabin_d|script_rt_dials_race)$",
-   "texfile": "tex/jeep_cabin.png"
+   "texfile": "downloads/jeep_cabin.png"
   },
   {
    "match": "^wheel_01_diff",
@@ -53,7 +53,7 @@
   },
   {
    "match": "^t_tyre_d$",
-   "texfile": "tex/jeep_tyre.png"
+   "texfile": "downloads/jeep_tyre.png"
   },
   {
    "match": "^black\\.038$",

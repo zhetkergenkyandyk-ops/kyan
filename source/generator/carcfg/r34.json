@@ -1,0 +1,26 @@
+{
+ "src": "downloads/hunghdvn_car-racing/public/models/r34.glb",
+ "length": 4.6,
+ "wheels": {
+  "fl": "^wheel-fl-lr$",
+  "fr": "^wheel-fr-lr$",
+  "rl": "^wheel-rl-lr$",
+  "rr": "^wheel-rr-lr$"
+ },
+ "paint": "^paint-0$",
+ "drop": "^(Material\\.032)$",
+ "mats": [
+  {
+   "match": "^paint-0$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  }
+ ]
+}

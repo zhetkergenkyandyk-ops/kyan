@@ -1,0 +1,49 @@
+{
+ "src": "downloads/3D-Models/Cars/ferrari_599.glb",
+ "length": 4.67,
+ "fix": [
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1
+ ],
+ "wheels": {
+  "fl": "Wheel\\.Ft\\.L",
+  "fr": "Wheel\\.Ft\\.R",
+  "rl": "Wheel\\.Bk\\.L",
+  "rr": "Wheel\\.Bk\\.R"
+ },
+ "paint": "^Body\\.002$",
+ "drop": "^(material_0|Logo_hood\\.002|Logo_side\\.002|LicPlate_black\\.003|\\.060|\\.058|\\.057|\\.045|Rim_logo\\.002|Brake_logo\\.002|Brake_logo_2\\.002|Grille_txt\\.002)$",
+ "mats": [
+  {
+   "match": "^Body\\.002$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^Tires(_2|_protect)?\\.002$",
+   "metal": 0.0,
+   "rough": 0.88
+  }
+ ]
+}

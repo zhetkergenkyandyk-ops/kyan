@@ -1,5 +1,5 @@
 {
- "src": "../../dl2/decp/ferrari-laferrari-aperta.glb",
+ "src": "downloads/decp/ferrari-laferrari-aperta.glb",
  "length": 4.7,
  "wheels": {
   "fl": "^$x",
@@ -96,28 +96,28 @@
   },
   {
    "match": "^ext_details_a$",
-   "texfile": "tex/fer_details_a.png",
+   "texfile": "downloads/fer_details_a.png",
    "nrmfile": "tex/fer_details_a_n.png"
   },
   {
    "match": "^ext_details_aaa$",
-   "texfile": "tex/fer_details_aaa.png"
+   "texfile": "downloads/fer_details_aaa.png"
   },
   {
    "match": "^int_badges2$",
-   "texfile": "tex/fer_int_badges2.png"
+   "texfile": "downloads/fer_int_badges2.png"
   },
   {
    "match": "^int_decals$",
-   "texfile": "tex/fer_int_decals.png"
+   "texfile": "downloads/fer_int_decals.png"
   },
   {
    "match": "^int_decals\\.002$",
-   "texfile": "tex/fer_int_decals.002.png"
+   "texfile": "downloads/fer_int_decals.002.png"
   },
   {
    "match": "^int_decals1\\.001$",
-   "texfile": "tex/fer_int_decals1.001.png"
+   "texfile": "downloads/fer_int_decals1.001.png"
   }
  ],
  "cuts": [

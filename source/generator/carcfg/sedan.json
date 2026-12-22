@@ -1,0 +1,49 @@
+{
+ "src": "downloads/timo-hoen-ias_sls-racing/assets-src/cars/sedan/generic_sedan_car.glb",
+ "length": 4.85,
+ "fix": [
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1
+ ],
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplitMat": "^(tire-low|MetalStainlessSteelBrushedElongated005_2K)$",
+ "paint": "^Car_Paint_-_All_Colors$",
+ "mats": [
+  {
+   "match": "^Car_Paint_-_All_Colors$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metal": 0.5,
+   "rough": 0.14
+  },
+  {
+   "match": "^tire-low$",
+   "metal": 0.0,
+   "rough": 0.88
+  }
+ ]
+}

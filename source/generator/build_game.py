@@ -1,5 +1,5 @@
 # Сборка игрового проекта: сцены машин, каталог (Lua), шоурум меню, сцена гонки, project.quanta
-import os, sys, json, math, shutil
+import os, math, sys, json, math, shutil
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from qscene import N, C, save, model
@@ -11,27 +11,59 @@ GAME = os.environ.get('GAME', '/tmp/claude-0/s/276993531840/scratchpad/game')
 CARS = [
     dict(id='komar', src='komar', name='Комар 965', cls='D', price=0, hp=95, mass=780, drive='RWD', grip=1.5, down=0.4, vmax=168, paint=False,
          desc='Ржавая легенда двора: мотор сзади, характер — спереди. Начни с него.', sound='i4'),
+    dict(id='scatto', src='punto', name='Scatto GT', cls='D', price=9000, hp=133, mass=1060, drive='FWD', grip=1.55, down=0.4, vmax=200, paint=True,
+         desc='Горячий хэтчбек рубежа веков: лёгкий, цепкий, с турбиной и передним приводом.', sound='i4t', color=(0.55, 0.04, 0.03)),
     dict(id='trophy', src='trophy', name='Трофи 4x4', cls='D', price=18000, hp=285, mass=2000, drive='AWD', grip=1.65, down=0.2, vmax=178, paint=True,
          desc='Рамный внедорожник без дверей: полный привод, огромные шины и непробиваемая подвеска.', sound='v6', color=(0.1, 0.105, 0.11)),
     dict(id='ostwind30', src='e30', name='Ostwind 30', cls='C', price=35000, hp=238, mass=1200, drive='RWD', grip=1.75, down=0.5, vmax=241, paint=True,
          desc='Омологационный седан конца 80-х: короткий руль, высокие обороты и вечный занос.', sound='i4', color=(0.04, 0.13, 0.4)),
+    dict(id='kaminari32', src='r32', name='Kaminari R', cls='C', price=48000, hp=280, mass=1430, drive='AWD', grip=1.8, down=0.5, vmax=250, paint=True,
+         desc='Японская легенда начала 90-х: рядная шестёрка с двумя турбинами и умный полный привод.', sound='v6', color=(0.2, 0.21, 0.23)),
+    dict(id='meridian', src='sedan', name='Meridian S', cls='C', price=62000, hp=300, mass=1650, drive='RWD', grip=1.75, down=0.5, vmax=250, paint=True,
+         desc='Большой спортивный седан: тихий салон, мягкая подвеска и V6 под капотом.', sound='v6', color=(0.12, 0.14, 0.16)),
     dict(id='rotor7', src='fd', name='Rotor 7', cls='B', price=80000, hp=280, mass=1280, drive='RWD', grip=1.9, down=0.8, vmax=258, paint=True,
          desc='Лёгкое японское купе с роторным мотором и двумя турбинами, рождено для дрифта.', sound='i4t', color=(0.75, 0.52, 0.03)),
     dict(id='ostwind36', src='e36', name='Ostwind 36', cls='B', price=95000, hp=321, mass=1460, drive='RWD', grip=1.95, down=0.7, vmax=262, paint=True,
          desc='Купе 90-х с рядной шестёркой: широкие арки, кованые диски, стабильный и быстрый.', sound='v6', color=(0.6, 0.61, 0.62)),
-    dict(id='classic', src='classic', name='Corsa 13', cls='B', price=120000, hp=500, mass=1000, drive='RWD', grip=1.9, down=0.7, vmax=285, paint=True,
-         desc='Прототип для Ле-Мана из 60-х: алюминиевый кузов-капля и двенадцать цилиндров за спиной.', sound='v8', color=(0.04, 0.16, 0.07)),
+    dict(id='kaminari34', src='r34', name='Kaminari GT-X', cls='B', price=105000, hp=330, mass=1560, drive='AWD', grip=2.0, down=0.8, vmax=270, paint=True,
+         desc='Последнее поколение японского «Годзиллы»: полный привод, турбо-шестёрка и цифровая точность.', sound='v6', color=(0.05, 0.15, 0.45)),
+    dict(id='ritter', src='p930', name='Ritter Turbo', cls='B', price=115000, hp=300, mass=1335, drive='RWD', grip=1.9, down=0.6, vmax=260, paint=True,
+         desc='Классическое купе 70-х с мотором сзади и турбиной: широкие задние арки и коварный занос.', sound='v6', color=(0.5, 0.5, 0.48)),
+    dict(id='aurora', src='coupe', name='Aurora RS', cls='B', price=135000, hp=420, mass=1450, drive='RWD', grip=2.05, down=1.0, vmax=285, paint=False,
+         desc='Современное спорт-купе: аэрообвес, диффузор и V8 с переднего ряда.', sound='v8'),
     dict(id='kaze', src='kaze', name='Kaze GT300', cls='A', price=175000, hp=530, mass=1240, drive='RWD', grip=2.2, down=2.1, vmax=292, paint=True,
          desc='Кузовной гоночный GT с огромным антикрылом и турбо-шестёркой.', sound='i4t', color=(0.78, 0.78, 0.76)),
+    dict(id='rosso59', src='f599', name='Rosso 59 GT', cls='A', price=240000, hp=670, mass=1605, drive='RWD', grip=2.2, down=1.3, vmax=335, paint=True,
+         desc='Большой переднемоторный гран-туризмо с атмосферной V12: мощный, тяжёлый и удивительно точный.', sound='v8', color=(0.36, 0.37, 0.39)),
     dict(id='strada', src='gt', name='Strada GT', cls='A', price=260000, hp=620, mass=1420, drive='RWD', grip=2.25, down=1.9, vmax=318, paint=True,
          desc='Суперкар V8 с открытым верхом.', sound='v8', color=(0.42, 0.03, 0.03)),
     dict(id='vento', src='vento', name='Vento GT3', cls='A', price=310000, hp=585, mass=1250, drive='RWD', grip=2.4, down=2.4, vmax=300, paint=True,
          desc='Заводской болид класса GT3: каркас, антикрыло, диффузор и атмосферная десятка.', sound='v8', color=(0.62, 0.2, 0.03)),
+    dict(id='goblin', src='goblin', name='Goblin V12', cls='S', price=340000, hp=760, mass=1350, drive='RWD', grip=2.3, down=1.7, vmax=340, paint=False,
+         desc='Вымышленный суперкар с двенадцатью цилиндрами: агрессивные линии и чистая скорость.', sound='v8'),
+    dict(id='rosso40', src='f40', name='Rosso 40', cls='A', price=220000, hp=478, mass=1100, drive='RWD', grip=2.2, down=1.4, vmax=324, paint=True,
+         desc='Суперкар конца 80-х: кевларовый кузов, огромное крыло и два турбонаддува без поблажек.', sound='v8', color=(0.5, 0.02, 0.02)),
     dict(id='fulmine', src='fulmine', name='Fulmine Ibrida', cls='S', price=380000, hp=960, mass=1300, drive='RWD', grip=2.35, down=1.6, vmax=345, paint=True,
          desc='Гибридный гиперкар с открытым верхом: двенадцать цилиндров плюс электромотор.', sound='v8', color=(0.42, 0.03, 0.03)),
-    dict(id='formula', src='formula', name='Formula 89', cls='S', price=420000, hp=700, mass=640, drive='RWD', grip=2.7, down=3.2, vmax=330, paint=True,
+    dict(id='toro', src='cent', name='Toro 770', cls='S', price=400000, hp=770, mass=1520, drive='AWD', grip=2.35, down=1.8, vmax=350, paint=False,
+         desc='Карбоновый гиперкар с атмосферным V12 и полным приводом — сделан тиражом в сорок штук.', sound='v8'),
+    dict(id='formula', src='formula', name='Formula 89', cls='S', price=450000, hp=700, mass=640, drive='RWD', grip=2.7, down=3.2, vmax=330, paint=True,
          desc='Болид с открытыми колёсами: прижимная сила и бешеная тяга. Вершина гаража.', sound='v8', color=(0.5, 0.04, 0.03)),
 ]
+
+CARS.sort(key=lambda c: ('DCBAS'.index(c['cls']), c['price']))   # в автосалоне — по классу и цене
+
+# подвеска по типу машины: частота пружин (Гц), ход (м), амортизатор сжатие/отбой, стабилизаторы перед/зад, высота центра масс
+SUSP = {
+    'road':    dict(hz=1.75, rest=0.18, bump=0.32, reb=0.58, arb=(0.55, 0.30), com=-0.18),
+    'sport':   dict(hz=2.1,  rest=0.15, bump=0.34, reb=0.62, arb=(0.65, 0.40), com=-0.20),
+    'race':    dict(hz=2.9,  rest=0.11, bump=0.38, reb=0.68, arb=(0.80, 0.55), com=-0.22),
+    'formula': dict(hz=3.6,  rest=0.07, bump=0.42, reb=0.72, arb=(0.90, 0.70), com=-0.12),
+    'offroad': dict(hz=1.35, rest=0.30, bump=0.30, reb=0.55, arb=(0.35, 0.20), com=-0.30),
+}
+SUSP_KIND = {'komar': 'road', 'scatto': 'sport', 'trophy': 'offroad', 'ostwind30': 'sport', 'kaminari32': 'sport', 'rosso59': 'sport', 'meridian': 'road',
+             'rotor7': 'sport', 'ostwind36': 'sport', 'kaminari34': 'sport', 'ritter': 'sport', 'aurora': 'sport', 'kaze': 'race', 'strada': 'sport',
+             'vento': 'race', 'rosso40': 'race', 'goblin': 'race', 'fulmine': 'race', 'toro': 'race', 'formula': 'formula'}
 
 def car_scene(c):
     src = os.path.join(GEN, 'cars', c['src']); dst = os.path.join(GAME, 'cars', c['id'])
@@ -42,7 +74,8 @@ def car_scene(c):
     W = meta['wheels']; r = sum(w['radius'] for w in W.values()) / 4
     track = max(abs(w['pos'][0]) for w in W.values()) * 2
     L = meta['length']; H = meta['height']
-    car = N('Car', 'VehicleBody3D', mass=float(c['mass']), center_of_mass=(0.0, -0.22, 0.05), angular_damp=0.6, linear_damp=0.0, can_sleep=False,
+    sp = SUSP[c.get('susp', SUSP_KIND.get(c['id'], 'sport'))]
+    car = N('Car', 'VehicleBody3D', mass=float(c['mass']), center_of_mass=(0.0, sp['com'], 0.05), angular_damp=0.6, linear_damp=0.0, can_sleep=False,
             continuous_cd=True, friction=0.3, bounce=0.05, groups=['car'], script='res://scripts/car.lua')
     bottom = 0.16 + r * 0.25; top = H * 0.82
     car('Shape', 'CollisionShape3D', shape=0, size=(track + 0.15, top - bottom, L * 0.94), position=(0.0, (top + bottom) / 2, 0.0))
@@ -52,9 +85,13 @@ def car_scene(c):
         car.add(model('Paint', res + 'paint.glb', **pp))
     for k, w in W.items():
         trac = c['drive'] == 'AWD' or (c['drive'] == 'FWD' and k[0] == 'f') or (c['drive'] == 'RWD' and k[0] == 'r')
-        wn = car('W_' + k, 'VehicleWheel3D', position=tuple(w['pos']), wheel_radius=float(r), use_as_steering=k[0] == 'f', use_as_traction=trac,
-                 suspension_rest_length=0.16, suspension_hz=2.4, suspension_damping=0.45, friction_slip=float(c['grip']) * (1.06 if k[0] == 'r' else 0.97), lateral_grip=1.0, rolling_resistance=0.015,
-                 tire_peak_slip=float(c.get('peak', 8.0)), roll_influence=0.18)
+        # колесо в покое ниже на статическую просадку пружины: под весом машины оно встаёт ровно в арку, как в модели
+        hz_k = sp['hz'] * (1.0 if k[0] == 'f' else 1.06); sag = 9.81 / (2 * math.pi * hz_k) ** 2
+        wpos = (w['pos'][0], w['pos'][1] - sag, w['pos'][2])
+        wn = car('W_' + k, 'VehicleWheel3D', position=wpos, wheel_radius=float(r), use_as_steering=k[0] == 'f', use_as_traction=trac,
+                 suspension_rest_length=sp['rest'], suspension_hz=hz_k, suspension_damping=sp['bump'], suspension_damping_rebound=sp['reb'],
+                 antiroll=sp['arb'][0 if k[0] == 'f' else 1], friction_slip=float(c['grip']) * (1.06 if k[0] == 'r' else 0.97), lateral_grip=1.0, rolling_resistance=0.015,
+                 tire_peak_slip=float(c.get('peak', 8.0)), tire_load_sensitivity=0.16, roll_influence=0.42)
         wn.add(model('M', res + 'wheel_%s.glb' % k))
     car('Engine', 'AudioStreamPlayer3D', stream='res://audio/engine_%s.wav' % c['sound'], loop=True, autoplay=True, unit_size=5.0, max_distance=150.0, volume_db=-4.0)
     car('Skid', 'AudioStreamPlayer3D', stream='res://audio/skid.wav', loop=True, autoplay=True, unit_size=4.0, max_distance=80.0, volume_db=-80.0)
@@ -118,29 +155,37 @@ def tracks_info():
 def showroom():
     """Шоурум для меню: тёмная студия, глянцевый пол, мягкий свет, поворотный стол"""
     root = N('Menu', 'Node3D', script='res://scripts/menu.lua')
-    root('Env', 'WorldEnvironment', background_mode=2, sky_type=0, sky_top_color=C(0.03, 0.028, 0.026), sky_horizon_color=C(1.0, 0.86, 0.68),
+    root('Env', 'WorldEnvironment', background_mode=2, sky_type=0, sky_top_color=C(0.03, 0.028, 0.026), sky_horizon_color=C(0.86, 0.88, 0.92),
          ground_horizon_color=C(0.06, 0.045, 0.035), ground_bottom_color=C(0.01, 0.009, 0.008), sky_curve=0.06, ambient_light_source=2, ambient_light_color=C(0.36, 0.3, 0.24),
          ambient_light_energy=0.55, tonemap_mode=4, tonemap_exposure=1.2, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=0.6, vignette=0.3, chromatic_aberration=0.0,
          ssil_enabled=True, gi_method=0, fog_enabled=False,
          contact_shadows=True, sharpen=0.5)
     root('Floor', 'MeshInstance3D', mesh=5, plane_size=(80.0, 80.0), albedo_color=C(0.045, 0.045, 0.05), roughness=0.36, metallic=0.0)
-    root('Disc', 'MeshInstance3D', mesh=4, top_radius=3.6, bottom_radius=3.7, height=0.08, position=(0.0, 0.04, 0.0), albedo_color=C(0.12, 0.12, 0.13), metallic=0.6, roughness=0.25)
-    root('Ring', 'MeshInstance3D', mesh=7, inner_radius=3.62, outer_radius=3.72, position=(0.0, 0.07, 0.0), albedo_color=C(1.0, 0.5, 0.12), emission=C(1.0, 0.62, 0.1), emission_energy=2.4)
-    root('Turntable', 'Node3D', position=(0.0, 0.08, 0.0))
+    # стенд: широкое основание, подиум со скошенной кромкой, тонкая светлая полоса по краю — спокойно, без пестроты
+    root('Base', 'MeshInstance3D', mesh=4, top_radius=3.55, bottom_radius=3.7, height=0.14, position=(0.0, 0.07, 0.0), albedo_color=C(0.05, 0.05, 0.055), metallic=0.2, roughness=0.5)
+    root('BaseLine', 'MeshInstance3D', mesh=7, inner_radius=3.55, outer_radius=3.59, position=(0.0, 0.142, 0.0), albedo_color=C(1, 1, 1), emission=C(0.85, 0.88, 0.95), emission_energy=0.6)
+    root('Plinth', 'MeshInstance3D', mesh=4, top_radius=2.95, bottom_radius=3.12, height=0.2, position=(0.0, 0.24, 0.0), albedo_color=C(0.1, 0.1, 0.105), metallic=0.75, roughness=0.22)
+    root('Disc', 'MeshInstance3D', mesh=4, top_radius=2.86, bottom_radius=2.86, height=0.02, position=(0.0, 0.35, 0.0), albedo_color=C(0.06, 0.06, 0.065), metallic=0.3, roughness=0.3)
+    root('Ring', 'MeshInstance3D', mesh=7, inner_radius=2.87, outer_radius=2.93, position=(0.0, 0.345, 0.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.93, 0.82), emission_energy=1.1)
+    root('Turntable', 'Node3D', position=(0.0, 0.36, 0.0))
+    # контровой свет сзади-сверху: обрисовывает силуэт машины
+    for s in (-1, 1):
+        root('Rim%d' % (s > 0), 'SpotLight3D', position=(s * 4.5, 4.2, -6.5), rotation=(-0.55, s * -0.55 + 3.14159, 0.0), light_energy=26.0, light_color=C(0.85, 0.9, 1.0),
+             spot_range=18.0, spot_angle=32.0, spot_angle_attenuation=0.8, light_size=0.4, shadow_enabled=False)
     # студийный свет: панели сверху и по бокам
     root('Key', 'RectLight3D', position=(0.0, 6.0, 0.0), rotation=(-1.5708, 0.0, 0.0), area_width=6.0, area_height=3.0, light_energy=17.0, light_color=C(1.0, 0.92, 0.8), area_range=20.0, shadow_enabled=True)
     root('KeyPanel', 'MeshInstance3D', mesh=1, size=(6.0, 0.05, 3.0), position=(0.0, 6.05, 0.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.95, 0.88), emission_energy=1.4, cast_shadow=False)
     for s in (-1, 1):
         root('Side%d' % (s > 0), 'RectLight3D', position=(s * 7.0, 2.2, 0.0), rotation=(0.0, s * 1.5708, 0.0), area_width=5.0, area_height=1.2, light_energy=6.0,
-             light_color=C(0.75, 0.85, 1.0) if s < 0 else C(1.0, 0.62, 0.32), area_range=16.0)
+             light_color=C(0.8, 0.86, 1.0) if s < 0 else C(1.0, 0.86, 0.7), area_range=16.0)
         if s < 0: continue   # левая панель попадала в кадр за названием машины — свет остаётся, светящейся пластины нет
         root('SidePanel%d' % (s > 0), 'MeshInstance3D', mesh=1, size=(0.05, 1.2, 5.0), position=(s * 7.05, 2.2, 0.0), albedo_color=C(1, 1, 1),
-             emission=C(0.55, 0.72, 1.0) if s < 0 else C(1.0, 0.62, 0.32), emission_energy=0.45, cast_shadow=False)
+             emission=C(0.8, 0.86, 1.0) if s < 0 else C(1.0, 0.86, 0.7), emission_energy=0.45, cast_shadow=False)
     # заполняющий свет со стороны камеры: перед и бока машины не тонут в черноте
     root('Fill', 'RectLight3D', position=(7.5, 3.2, 8.5), rotation=(-0.3, 0.72, 0.0), area_width=4.0, area_height=2.0, light_energy=5.0, light_color=C(1.0, 0.95, 0.9), area_range=22.0)
     for k in range(7):   # светящиеся полосы на дальней стене
         x = (k - 3) * 3.0
-        root('Strip%d' % k, 'MeshInstance3D', mesh=1, size=(0.08, 5.0, 0.08), position=(x, 2.5, -14.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.62, 0.1), emission_energy=3.0)
+        root('Strip%d' % k, 'MeshInstance3D', mesh=1, size=(0.06, 5.0, 0.06), position=(x, 2.5, -14.0), albedo_color=C(1, 1, 1), emission=C(0.92, 0.94, 1.0), emission_energy=1.6 if k % 3 else 2.4)
     # потолок: небо окружения — это «софтбоксы» для отражений в лаке, а видно его не должно быть
     root('Ceiling', 'MeshInstance3D', mesh=1, size=(80.0, 0.2, 80.0), position=(0.0, 9.5, 0.0), albedo_color=C(0.02, 0.02, 0.022), roughness=0.9, cast_shadow=False)
     root('Wall', 'MeshInstance3D', mesh=1, size=(40.0, 12.0, 0.4), position=(0.0, 6.0, -14.4), albedo_color=C(0.03, 0.03, 0.035), roughness=0.5)

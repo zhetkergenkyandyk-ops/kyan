@@ -166,10 +166,12 @@ def build(T, outdir, resdir):
     if T.get('flat_road') is not None: hr = np.full_like(hr, T['flat_road'])
     # ограничение уклона
     g = T.get('max_grade', 0.08)
-    for _ in range(200):
-        d = np.roll(hr, -1) - hr; lim = g * line.ds; bad = np.abs(d) > lim
-        if not bad.any(): break
-        hr = gaussian_filter1d(hr, 2, mode='wrap')
+    # прежнее сглаживание не сходилось на крутых склонах (до 50–60% уклона — машина не могла заехать).
+    # Теперь точно: нижняя и верхняя огибающие с наклоном g по длине кольца, их середина тоже не круче g
+    nn = len(hr); ii = np.arange(nn); dd = np.abs(ii[:, None] - ii[None, :]); dd = np.minimum(dd, nn - dd) * line.ds
+    lo_env = np.max(hr[None, :] - g * dd, axis=1); hi_env = np.min(hr[None, :] + g * dd, axis=1)
+    hr = 0.5 * (lo_env + hi_env); del dd
+    hr = gaussian_filter1d(hr, 3, mode='wrap')   # скруглить переломы профиля (на гребне и во впадине не подбрасывает)
     # крен в поворотах
     bank = np.clip(-line.curv * T.get('bank', 25.0), -0.09, 0.09)
     bank = gaussian_filter1d(bank, 6, mode='wrap')

@@ -1,13 +1,85 @@
-{"src":"../../prev/carscene/scene.gltf","length":3.35,"fix":[0,0,1,0, 0,1,0,0, -1,0,0,0, 0,0,0,1],
- "wheels":{"fl":"^wheel_00(_|$)","fr":"^wheel_03(_|$)","rl":"^wheel_01(_|$)","rr":"^wheel_02(_|$)"},
- "paint":"^__none__$",
- "dropNode":"(chest|wheel_00[45]|shadowplane|lantern|logo_01|number_plate)",
- "drop":"^(chest|shadow|lantern.*|number)$",
- "mats":[
-  {"match":"^body$","metal":0.25,"rough":0.62},
-  {"match":"^glass$","color":[0.35,0.38,0.4,0.55],"metal":0,"rough":0.08,"blend":true},
-  {"match":"^rubber$","color":[0.02,0.02,0.02,1],"metal":0,"rough":0.85},
-  {"match":"^chrome$","color":[0.8,0.8,0.82,1],"metal":1,"rough":0.2},
-  {"match":"^lights$","emissive":[0.4,0.38,0.3]},
-  {"match":"^wheels$","metal":0.4,"rough":0.7}
- ]}
+{
+ "src": "downloads/carscene/scene.gltf",
+ "length": 3.35,
+ "fix": [
+  0,
+  0,
+  1,
+  0,
+  0,
+  1,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1
+ ],
+ "wheels": {
+  "fl": "^wheel_00(_|$)",
+  "fr": "^wheel_03(_|$)",
+  "rl": "^wheel_01(_|$)",
+  "rr": "^wheel_02(_|$)"
+ },
+ "paint": "^__none__$",
+ "dropNode": "(chest|wheel_00[45]|shadowplane|lantern|logo_01|number_plate)",
+ "drop": "^(chest|shadow|lantern.*|number)$",
+ "mats": [
+  {
+   "match": "^body$",
+   "metal": 0.25,
+   "rough": 0.62
+  },
+  {
+   "match": "^glass$",
+   "color": [
+    0.35,
+    0.38,
+    0.4,
+    0.55
+   ],
+   "metal": 0,
+   "rough": 0.08,
+   "blend": true
+  },
+  {
+   "match": "^rubber$",
+   "color": [
+    0.02,
+    0.02,
+    0.02,
+    1
+   ],
+   "metal": 0,
+   "rough": 0.85
+  },
+  {
+   "match": "^chrome$",
+   "color": [
+    0.8,
+    0.8,
+    0.82,
+    1
+   ],
+   "metal": 1,
+   "rough": 0.2
+  },
+  {
+   "match": "^lights$",
+   "emissive": [
+    0.4,
+    0.38,
+    0.3
+   ]
+  },
+  {
+   "match": "^wheels$",
+   "metal": 0.4,
+   "rough": 0.7
+  }
+ ]
+}

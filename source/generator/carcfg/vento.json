@@ -1,5 +1,5 @@
 {
- "src": "../../dl2/decp/lamborghini-huracan-gt3.glb",
+ "src": "downloads/decp/lamborghini-huracan-gt3.glb",
  "length": 4.55,
  "fix": [
   -1,
@@ -43,21 +43,21 @@
   },
   {
    "match": "^MI_Tyre_Flex_Dry_L$",
-   "texfile": "tex/lam_tyre.png",
+   "texfile": "downloads/lam_tyre.png",
    "metal": 0.0,
    "rough": 0.86
   },
   {
    "match": "^INT_DECALS$",
-   "texfile": "tex/lam_int_decals.png"
+   "texfile": "downloads/lam_int_decals.png"
   },
   {
    "match": "^EXT_Mechanics$",
-   "texfile": "tex/lam_mech.png"
+   "texfile": "downloads/lam_mech.png"
   },
   {
    "match": "^EXT_CALIPER$",
-   "texfile": "tex/lam_caliper.png"
+   "texfile": "downloads/lam_caliper.png"
   },
   {
    "match": "^BELT_OMP$",
@@ -112,11 +112,11 @@
   },
   {
    "match": "^INT_SAS$",
-   "texfile": "tex/lam_sas.png"
+   "texfile": "downloads/lam_sas.png"
   },
   {
    "match": "^INT_NET$",
-   "texfile": "tex/lam_net.png"
+   "texfile": "downloads/lam_net.png"
   }
  ]
 }

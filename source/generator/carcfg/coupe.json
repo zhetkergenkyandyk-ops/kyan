@@ -1,0 +1,37 @@
+{
+ "src": "downloads/timo-hoen-ias_sls-racing/assets-src/cars/coupe/generic_sport_coupe_car.glb",
+ "length": 4.5,
+ "fix": [
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  -1,
+  0,
+  0,
+  0,
+  0,
+  1
+ ],
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplit": "^(tire-low|wheel-full)",
+ "paint": "^$x",
+ "mats": [
+  {
+   "match": "^tire-low\\.001$",
+   "metal": 0.0,
+   "rough": 0.88
+  }
+ ]
+}
