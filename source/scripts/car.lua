@@ -77,7 +77,7 @@ local function update_audio(dt)
   local sk = get_node("Skid")
   local sv = (skid > 0.35 and kmh > 15) and math.min((skid - 0.35) * 2.5, 1) or 0
   sk.volume_db = sv > 0.02 and (-28 + 24 * sv + S.data.settings.volume) or -80
-  get_node("Smoke").emitting = sv > 0.35 and not airborne
+  get_node("Smoke").emitting = sv > 0.5 and kmh > 25 and not airborne
 end
 
 function _process(dt)

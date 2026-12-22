@@ -13,10 +13,12 @@ CARS = [
          desc='Ржавая легенда двора: мотор сзади, характер — спереди. Начни с него.', sound='i4'),
     dict(id='trophy', src='trophy', name='Трофи 4x4', cls='D', price=18000, hp=285, mass=2000, drive='AWD', grip=1.65, down=0.2, vmax=178, paint=True,
          desc='Рамный внедорожник без дверей: полный привод, огромные шины и непробиваемая подвеска.', sound='v6', color=(0.1, 0.105, 0.11)),
-    dict(id='aero', src='aero', name='Aero 037', cls='C', price=35000, hp=300, mass=1120, drive='RWD', grip=1.8, down=0.9, vmax=248, paint=True,
-         desc='Низкий клиновидный концепт из 80-х. Острый руль и злой заднеприводный характер.', sound='v6', color=(0.03, 0.08, 0.3)),
-    dict(id='vortex', src='concept', name='Vortex Concept', cls='B', price=95000, hp=430, mass=1320, drive='AWD', grip=1.95, down=1.3, vmax=272, paint=True,
-         desc='Футуристичный полноприводный концепт: цепкий и быстрый.', sound='v8', color=(0.2, 0.035, 0.06)),
+    dict(id='ostwind30', src='e30', name='Ostwind 30', cls='C', price=35000, hp=238, mass=1200, drive='RWD', grip=1.75, down=0.5, vmax=241, paint=True,
+         desc='Омологационный седан конца 80-х: короткий руль, высокие обороты и вечный занос.', sound='i4', color=(0.04, 0.13, 0.4)),
+    dict(id='rotor7', src='fd', name='Rotor 7', cls='B', price=80000, hp=280, mass=1280, drive='RWD', grip=1.9, down=0.8, vmax=258, paint=True,
+         desc='Лёгкое японское купе с роторным мотором и двумя турбинами, рождено для дрифта.', sound='i4t', color=(0.75, 0.52, 0.03)),
+    dict(id='ostwind36', src='e36', name='Ostwind 36', cls='B', price=95000, hp=321, mass=1460, drive='RWD', grip=1.95, down=0.7, vmax=262, paint=True,
+         desc='Купе 90-х с рядной шестёркой: широкие арки, кованые диски, стабильный и быстрый.', sound='v6', color=(0.6, 0.61, 0.62)),
     dict(id='classic', src='classic', name='Corsa 13', cls='B', price=120000, hp=500, mass=1000, drive='RWD', grip=1.9, down=0.7, vmax=285, paint=True,
          desc='Прототип для Ле-Мана из 60-х: алюминиевый кузов-капля и двенадцать цилиндров за спиной.', sound='v8', color=(0.04, 0.16, 0.07)),
     dict(id='kaze', src='kaze', name='Kaze GT300', cls='A', price=175000, hp=530, mass=1240, drive='RWD', grip=2.2, down=2.1, vmax=292, paint=True,
@@ -60,9 +62,9 @@ def car_scene(c):
     for s in (-1, 1):
         car('Head%d' % (s > 0), 'SpotLight3D', position=(s * track * 0.33, 0.62, -L / 2 + 0.25), rotation=(-0.06, 0.0, 0.0), light_energy=0.0,
             light_color=C(1.0, 0.95, 0.85), spot_range=70.0, spot_angle=28.0, spot_angle_attenuation=0.6, light_size=0.05, shadow_enabled=False)
-    car('Smoke', 'GPUParticles3D', position=(0.0, 0.25, W['rl']['pos'][2]), emitting=False, amount=600, lifetime=2.2, emission_shape=2, emission_box=(track, 0.2, 0.4),
-        direction=(0.0, 1.0, 0.3), spread=0.6, initial_velocity_min=0.8, initial_velocity_max=2.0, gravity=(0.0, 0.6, 0.0), damping=1.2, turbulence=1.5,
-        turbulence_size=2.0, draw_mode=1, scale_start=0.6, scale_end=2.8, color_start=C(0.85, 0.85, 0.85, 0.5), color_end=C(0.8, 0.8, 0.8, 0.0), emission_energy=0.0)
+    car('Smoke', 'GPUParticles3D', position=(0.0, 0.25, W['rl']['pos'][2]), emitting=False, amount=220, lifetime=1.3, emission_shape=2, emission_box=(track, 0.12, 0.3),
+        direction=(0.0, 1.0, 0.4), spread=0.5, initial_velocity_min=0.6, initial_velocity_max=1.5, gravity=(0.0, 0.35, 0.0), damping=1.6, turbulence=0.8,
+        turbulence_size=1.5, draw_mode=1, scale_start=0.3, scale_end=1.5, color_start=C(0.82, 0.82, 0.82, 0.2), color_end=C(0.8, 0.8, 0.8, 0.0), emission_energy=0.0)
     save(car, os.path.join(dst, 'car.tscn'))
     return dict(meta=meta, r=r, track=track)
 
@@ -97,11 +99,14 @@ TRACK_META = {   # описание, время суток, сложность
     'alpine': ('Серпантин среди елей и снежных вершин.', 'День', 2), 'canyon': ('Скоростная дорога через красные столовые горы.', 'Закат', 1),
     'neon': ('Ночные улицы мегаполиса, мокрый асфальт, неон.', 'Ночь', 3), 'gp': ('Кольцевая трасса с трибунами и поребриками.', 'День', 2),
     'coast': ('Дорога вдоль моря, пляжи и скалы.', 'Утро', 1), 'autumn': ('Узкая дорога сквозь золотой лес, туман.', 'День', 3),
-    'frozen': ('Скользкая трасса вокруг замёрзшего озера.', 'День', 3), 'port': ('Контейнерный терминал на закате.', 'Закат', 2)}
+    'frozen': ('Скользкая трасса вокруг замёрзшего озера.', 'День', 3), 'port': ('Контейнерный терминал на закате.', 'Закат', 2),
+    'pines': ('Горная дорога через густой сосновый лес, утренняя дымка.', 'Утро', 2),
+    'dunes': ('Широкое шоссе среди песков: длинные дуги на огромной скорости.', 'Полдень', 1),
+    'lakes': ('Холмы вокруг озера, вечернее солнце над водой.', 'Вечер', 2)}
 
 def tracks_info():
     res = []
-    order = ['gp', 'coast', 'canyon', 'alpine', 'autumn', 'neon', 'frozen', 'port']
+    order = ['gp', 'coast', 'canyon', 'alpine', 'autumn', 'neon', 'frozen', 'port', 'pines', 'dunes', 'lakes']
     for tid in order:
         p = os.path.join(GAME, 'tracks', tid, 'info.json')
         if not os.path.exists(p): continue
@@ -115,7 +120,7 @@ def showroom():
     root = N('Menu', 'Node3D', script='res://scripts/menu.lua')
     root('Env', 'WorldEnvironment', background_mode=2, sky_type=0, sky_top_color=C(0.03, 0.028, 0.026), sky_horizon_color=C(1.0, 0.86, 0.68),
          ground_horizon_color=C(0.06, 0.045, 0.035), ground_bottom_color=C(0.01, 0.009, 0.008), sky_curve=0.06, ambient_light_source=2, ambient_light_color=C(0.36, 0.3, 0.24),
-         ambient_light_energy=0.3, tonemap_mode=4, tonemap_exposure=1.1, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=0.6, vignette=0.3, chromatic_aberration=0.0,
+         ambient_light_energy=0.55, tonemap_mode=4, tonemap_exposure=1.2, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=0.6, vignette=0.3, chromatic_aberration=0.0,
          ssil_enabled=True, gi_method=0, fog_enabled=False,
          contact_shadows=True, sharpen=0.5)
     root('Floor', 'MeshInstance3D', mesh=5, plane_size=(80.0, 80.0), albedo_color=C(0.045, 0.045, 0.05), roughness=0.36, metallic=0.0)
@@ -123,13 +128,16 @@ def showroom():
     root('Ring', 'MeshInstance3D', mesh=7, inner_radius=3.62, outer_radius=3.72, position=(0.0, 0.07, 0.0), albedo_color=C(1.0, 0.5, 0.12), emission=C(1.0, 0.62, 0.1), emission_energy=2.4)
     root('Turntable', 'Node3D', position=(0.0, 0.08, 0.0))
     # студийный свет: панели сверху и по бокам
-    root('Key', 'RectLight3D', position=(0.0, 6.0, 0.0), rotation=(-1.5708, 0.0, 0.0), area_width=6.0, area_height=3.0, light_energy=14.0, light_color=C(1.0, 0.92, 0.8), area_range=20.0, shadow_enabled=True)
+    root('Key', 'RectLight3D', position=(0.0, 6.0, 0.0), rotation=(-1.5708, 0.0, 0.0), area_width=6.0, area_height=3.0, light_energy=17.0, light_color=C(1.0, 0.92, 0.8), area_range=20.0, shadow_enabled=True)
     root('KeyPanel', 'MeshInstance3D', mesh=1, size=(6.0, 0.05, 3.0), position=(0.0, 6.05, 0.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.95, 0.88), emission_energy=1.4, cast_shadow=False)
     for s in (-1, 1):
         root('Side%d' % (s > 0), 'RectLight3D', position=(s * 7.0, 2.2, 0.0), rotation=(0.0, s * 1.5708, 0.0), area_width=5.0, area_height=1.2, light_energy=6.0,
              light_color=C(0.75, 0.85, 1.0) if s < 0 else C(1.0, 0.62, 0.32), area_range=16.0)
+        if s < 0: continue   # левая панель попадала в кадр за названием машины — свет остаётся, светящейся пластины нет
         root('SidePanel%d' % (s > 0), 'MeshInstance3D', mesh=1, size=(0.05, 1.2, 5.0), position=(s * 7.05, 2.2, 0.0), albedo_color=C(1, 1, 1),
              emission=C(0.55, 0.72, 1.0) if s < 0 else C(1.0, 0.62, 0.32), emission_energy=0.45, cast_shadow=False)
+    # заполняющий свет со стороны камеры: перед и бока машины не тонут в черноте
+    root('Fill', 'RectLight3D', position=(7.5, 3.2, 8.5), rotation=(-0.3, 0.72, 0.0), area_width=4.0, area_height=2.0, light_energy=5.0, light_color=C(1.0, 0.95, 0.9), area_range=22.0)
     for k in range(7):   # светящиеся полосы на дальней стене
         x = (k - 3) * 3.0
         root('Strip%d' % k, 'MeshInstance3D', mesh=1, size=(0.08, 5.0, 0.08), position=(x, 2.5, -14.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.62, 0.1), emission_energy=3.0)
@@ -153,10 +161,10 @@ def race_scene():
     root('Music', 'AudioStreamPlayer', stream='res://audio/race_music.wav', loop=True, autoplay=False, volume_db=-14.0)
     save(root, os.path.join(GAME, 'scenes', 'race.tscn'))
 
-PROJECT = '''; Quanta Racing — гоночная игра на Quanta Engine
+PROJECT = '''; Veloxa Racing — гоночная игра
 
 [application]
-config/name = "Quanta Racing"
+config/name = "Veloxa Racing"
 run/main_scene = "res://scenes/menu.tscn"
 
 [display]

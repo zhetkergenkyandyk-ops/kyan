@@ -204,5 +204,20 @@ def dress(T, R, root, rng, gamedir):
         c['gas'] = D.clusters(['propane_tank'], 35, (2, 5), spread=1.0)
         c['jersey'] = D.along('concrete_road_barrier', 30, 1.5, skip=0.5)
         c['boxes'] = D.along('utility_box_01', 80, 3.5, skip=0.4, face=True)
+    elif tid == 'pines':
+        c['cliffs'] = D.scatter(['mountainside'], 24, (30, 260), (3, 7), sink=0.2)
+        c['moss'] = D.scatter(ROCKS, 140, (1, 35), (1.2, 2.6))
+        c['boulder'] = D.scatter(['boulder_01'], 160, (0.5, 50), (1.5, 4.0))
+        c['wood'] = D.scatter(['tree_stump_01'], 150, (1, 40), (1.2, 2.0)) + D.scatter(['dead_tree_trunk_02'], 110, (2, 45), (1.2, 2.0))
+        c['fern'] = D.scatter(['fern_02'], 600, (0.3, 30), (1.8, 3.0), sink=0.0)
+    elif tid == 'dunes':
+        c['boulders'] = D.scatter(NAMA, 160, (2, 90), (1.5, 4.0), sink=0.1)
+        c['branches'] = D.scatter(['dry_branches_medium_01'], 220, (0.3, 40), (1.2, 2.2), sink=0.0)
+        c['dead'] = D.scatter(['dead_quiver_trunk'], 50, (5, 90), (2.0, 3.0), sink=0.03)
+        c['jersey'] = D.along('concrete_road_barrier', 12, 1.5, skip=0.6)
+    elif tid == 'lakes':
+        c['moss'] = D.scatter(ROCKS, 110, (1, 40), (1.2, 2.4)) + D.scatter(['boulder_01'], 120, (0.5, 45), (1.5, 3.8))
+        c['shrubs'] = D.scatter(['shrub_01', 'shrub_02', 'shrub_04'], 420, (0.5, 40), (1.2, 2.4), sink=0.02)
+        c['wood'] = D.scatter(['tree_stump_01'], 60, (2, 40), (1.2, 2.0))
     print('  наполнение', tid, c, 'объектов', D.k)
     return c

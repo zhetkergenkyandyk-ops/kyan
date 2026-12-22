@@ -1,1 +1,1 @@
-QuantaRacing/*.exe filter=lfs diff=lfs merge=lfs -text
+VeloxaRacing/*.exe filter=lfs diff=lfs merge=lfs -text

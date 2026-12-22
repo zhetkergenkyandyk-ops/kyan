@@ -26,7 +26,7 @@ facade(O + 'facade2', seed=13, wall=(0.6, 0.35, 0.25), floors=10, cols=5)
 facade(O + 'facade3', seed=14, wall=(0.75, 0.74, 0.7), glass=(0.15, 0.2, 0.22), floors=14, cols=7, lit=0.5)
 crowd(O + 'crowd')
 checker(O + 'checker')
-for i, (t, bg, fg) in enumerate([('QUANTA', (0.05, 0.08, 0.15), (0.3, 0.75, 1.0)), ('NITRO X', (0.9, 0.1, 0.1), (1, 1, 1)), ('APEX TYRES', (0.05, 0.05, 0.05), (1.0, 0.85, 0.1)),
+for i, (t, bg, fg) in enumerate([('VELOXA', (0.05, 0.08, 0.15), (0.3, 0.75, 1.0)), ('NITRO X', (0.9, 0.1, 0.1), (1, 1, 1)), ('APEX TYRES', (0.05, 0.05, 0.05), (1.0, 0.85, 0.1)),
                                   ('TURBO OIL', (0.0, 0.35, 0.2), (1, 1, 1)), ('VORTEX', (1, 1, 1), (0.1, 0.1, 0.12)), ('STEPPE RACING', (0.95, 0.55, 0.05), (0.05, 0.05, 0.05))]):
     save_img(O + 'ad%d_albedo.jpg' % i, text_image(1024, 256, t, bg, fg, stripe=(0.9, 0.9, 0.9) if i % 2 else None))
 print('done', time.time() - t0)

@@ -52,7 +52,7 @@ THEMES.update({
      env=env_night(), sun=((-0.9, 0.7, 0), 0.06, (0.6, 0.7, 1.0)), shadow_dist=150.0, grip=0.95,
      extra=[lambda T, R, root, rng, o, r: props.city_blocks(T, R, root, rng, o, r, night=True),
             lambda T, R, root, rng, o, r: props.street_lights(T, R, root, rng, o, r, every=30.0, light_every=1, energy=9.0, both=True)]),
- 'gp': dict(id='gp', name='Гран-при «Квант»', seed=41, relief='hills', relief_height=36, size=4096.0,
+ 'gp': dict(id='gp', name='Гран-при «Велокс»', seed=41, relief='hills', relief_height=36, size=4096.0,
      ctrl=layouts.GP, width=15, smooth=2, profile_smooth=120, max_grade=0.04, bank=10, road_tex='road_circuit', road_tile=12,
      walls='concrete', runoff=14.0, carve=90, curb_tex='curb', curb_curv=1 / 160, 
      layers=[('t_grass', 6, (0.82, 0.88, 0.7)), ('t_rock', 12, (1, 1, 1)), ('t_grass2', 10, (1, 1, 1)), ('t_gravel2', 4, (1, 1, 1))], layer4='patches',
@@ -89,6 +89,32 @@ THEMES.update({
      sun=((-0.07, -1.9, 0), 1.4, (1.0, 0.55, 0.3)), grip=0.98,
      extra=[_water(0.0), lambda T, R, root, rng, o, r: props.port(T, R, root, rng, o, r),
             lambda T, R, root, rng, o, r: props.street_lights(T, R, root, rng, o, r, every=40.0, light_every=2, energy=8.0, both=False)]),
+})
+
+# новые трассы (на тех же текстурах — файл игры не растёт)
+THEMES.update({
+ 'pines': dict(id='pines', name='Сосновый бор', seed=61, relief='mountains', relief_height=210, size=4096.0,
+     ctrl=polar_loop(660, [(2,.16),(3,.13),(4,.1),(7,.06),(10,.03)], 61, 76), width=11, smooth=3, profile_smooth=85, max_grade=0.075, bank=20,
+     road_tex='road_line', road_tile=12, walls='guardrail', runoff=4.5, layer4='patches', carve=55,
+     layers=[('t_forestfloor', 6, (1, 1, 1)), ('t_rock', 14, (1, 1, 1)), ('t_gravel', 4, (1, 1, 1)), ('t_grass2', 10, (0.9, 0.95, 0.85))],
+     env=env_day(turbidity=2.4, clouds_coverage=0.4, fog_density=0.0006, fog_light_color=C(0.72, 0.76, 0.74), fog_sun_scatter=0.55),
+     sun=((-0.3, 1.4, 0), 1.4, (1.0, 0.9, 0.76)),
+     trees=dict(type=1, count=3200, height=19, forests=13, rad=(170, 360), roadside=16), grass=dict(col=((.07, .1, .04), (.22, .27, .11)), dry=.25, flowers=.01),
+     rocks=50, rock_col=(0.47, 0.46, 0.44), grip=0.99, music='alpine'),
+ 'dunes': dict(id='dunes', name='Песчаные дюны', seed=71, relief='desert', relief_height=80, size=4096.0,
+     ctrl=polar_loop(820, [(2,.2),(3,.12),(5,.07),(7,.04)], 71, 72, (1.25, .82)), width=14, smooth=2, profile_smooth=120, max_grade=0.05, bank=14,
+     road_tex='road_desert', road_tile=12, walls='guardrail', runoff=6.0, layer4='patches', carve=70,
+     layers=[('t_beach', 8, (1.0, 0.93, 0.8)), ('t_sand', 10, (1, 0.95, 0.85)), ('t_gravel2', 4, (1, .92, .8)), ('t_sand', 6, (0.95, 0.86, 0.72))],
+     env=env_day(turbidity=4.0, clouds_coverage=0.08, fog_density=0.00026, fog_light_color=C(0.9, 0.78, 0.6), fog_sun_scatter=0.5),
+     sun=((-0.9, 0.5, 0), 1.7, (1.0, 0.92, 0.8)), grass=dict(col=((.4, .36, .22), (.62, .56, .36)), dry=1.0, flowers=0, density=4, h=.45),
+     rocks=40, rock_col=(0.7, 0.55, 0.4), grip=0.96),
+ 'lakes': dict(id='lakes', name='Озёрный край', seed=83, relief='valley', relief_height=120, size=4096.0, lake=380,
+     ctrl=polar_loop(580, [(2,.14),(3,.14),(5,.09),(8,.05)], 83, 72), width=12, smooth=3, profile_smooth=90, max_grade=0.07, bank=16,
+     road_tex='road_line', road_tile=12, walls='guardrail', runoff=5.0, layer4='patches', carve=55,
+     layers=[('t_grass', 6, (0.9, 0.95, 0.8)), ('t_rock', 14, (1, 1, 1)), ('t_grass2', 10, (1, 1, 1)), ('t_gravel', 4, (1, 1, 1))],
+     env=env_day(turbidity=2.0, clouds_coverage=0.3, fog_density=0.00025), sun=((-0.25, -1.2, 0), 1.45, (1.0, 0.84, 0.64)),
+     trees=dict(type=0, count=1800, height=14, forests=11, rad=(170, 340), roadside=10), grass=dict(col=((.1, .14, .05), (.3, .36, .14)), dry=.2, flowers=.05),
+     rocks=40, rock_col=(0.52, 0.5, 0.47), grip=1.0, extra=[_lake(False)]),
 })
 
 def tex_setup():

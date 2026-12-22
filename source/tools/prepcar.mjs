@@ -15,6 +15,8 @@ const fix = mat4.create(); if (cfg.fix) mat4.set(fix, ...cfg.fix);   // column-m
 if (cfg.stretch) mat4.multiply(fix, mat4.fromScaling(mat4.create(), cfg.stretch), fix);
 function classify(node, mat) {
   let n = node; while (n) { for (const k of wheelKeys) if (new RegExp(cfg.wheels[k], 'i').test(n.getName())) return 'wheel_' + k; n = n.getParentNode(); }
+  // toPaint: эмблемы не удаляем (под ними в модели дыра), а переносим в краску — значок «закрашивается» в цвет кузова
+  if (cfg.toPaint && mat && new RegExp(cfg.toPaint, 'i').test(mat.getName())) return 'paint';
   if (cfg.drop && mat && new RegExp(cfg.drop, 'i').test(mat.getName())) return 'drop';
   if (cfg.wheelSplit) { let q = node; while (q) { if (new RegExp(cfg.wheelSplit, 'i').test(q.getName())) return 'wsplit'; q = q.getParentNode(); } }
   if (cfg.wheelSplitMat && mat && new RegExp(cfg.wheelSplitMat, 'i').test(mat.getName())) return 'wsplit';

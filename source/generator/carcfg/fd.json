@@ -1,0 +1,165 @@
+{
+ "src": "../../dl3/fd.glb",
+ "length": 4.29,
+ "wheels": {
+  "fl": "^$x",
+  "fr": "^$x",
+  "rl": "^$x",
+  "rr": "^$x"
+ },
+ "wheelSplit": "^RX7_GROUP:Circle\\.0(08|09|10|12)_RX7_GROUP:(TIRE|Black|Pure_black)_0$",
+ "paint": "^RX7_GROUPCar_paint$",
+ "drop": "^(lambert1)$",
+ "mats": [
+  {
+   "match": "^RX7_GROUPCar_paint$",
+   "notex": true,
+   "color": [
+    1,
+    1,
+    1,
+    1.0
+   ],
+   "metal": 0.5,
+   "rough": 0.15
+  },
+  {
+   "match": "^RX7_GROUPTIRE$",
+   "notex": true,
+   "color": [
+    0.022,
+    0.022,
+    0.024,
+    1.0
+   ],
+   "metal": 0,
+   "rough": 0.88
+  },
+  {
+   "match": "^RX7_GROUPBlack$",
+   "notex": true,
+   "color": [
+    0.025,
+    0.025,
+    0.027,
+    1.0
+   ],
+   "metal": 0.3,
+   "rough": 0.35
+  },
+  {
+   "match": "^RX7_GROUPFrontLights$",
+   "notex": true,
+   "color": [
+    0.85,
+    0.85,
+    0.83,
+    1.0
+   ],
+   "metal": 0.6,
+   "rough": 0.15
+  },
+  {
+   "match": "^RX7_GROUPwhite_light$",
+   "notex": true,
+   "color": [
+    0.85,
+    0.85,
+    0.83,
+    1.0
+   ],
+   "metal": 0.6,
+   "rough": 0.15
+  },
+  {
+   "match": "^RX7_GROUPrear_lights$",
+   "notex": true,
+   "color": [
+    0.45,
+    0.015,
+    0.012,
+    1.0
+   ],
+   "metal": 0,
+   "rough": 0.18
+  },
+  {
+   "match": "^RX7_GROUPSide_lights$",
+   "notex": true,
+   "color": [
+    0.7,
+    0.25,
+    0.02,
+    1.0
+   ],
+   "metal": 0,
+   "rough": 0.2
+  },
+  {
+   "match": "^RX7_GROUPMirror$",
+   "notex": true,
+   "color": [
+    0.92,
+    0.92,
+    0.92,
+    1.0
+   ],
+   "metal": 1,
+   "rough": 0.03
+  }
+ ],
+ "cuts": [
+  {
+   "match": "^RX7_GROUPBlack$",
+   "lo": [
+    -0.05,
+    0.53,
+    -2.04
+   ],
+   "hi": [
+    0.05,
+    0.58,
+    -1.97
+   ]
+  },
+  {
+   "match": "^RX7_GROUPBlack$",
+   "lo": [
+    -0.045,
+    0.65,
+    2.02
+   ],
+   "hi": [
+    0.045,
+    0.72,
+    2.04
+   ]
+  },
+  {
+   "match": "^RX7_GROUPBlack$",
+   "lo": [
+    -0.42,
+    0.65,
+    2.0
+   ],
+   "hi": [
+    0.42,
+    0.69,
+    2.02
+   ]
+  },
+  {
+   "match": "^RX7_GROUPCar_paint$",
+   "lo": [
+    -0.36,
+    0.665,
+    2.005
+   ],
+   "hi": [
+    0.36,
+    0.685,
+    2.016
+   ]
+  }
+ ]
+}

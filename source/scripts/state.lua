@@ -24,6 +24,10 @@ function S.load()
   -- обновление настроек со старых версий: авто-разрешение «мылило» картинку — выключено, качество не выше «Высокого»
   if (S.data.cfgver or 1) < 2 then local st = S.data.settings; st.dynamic_res = false; st.motion_blur = false; st.quality = math.min(st.quality or 2, 2); st.render_scale = math.max(st.render_scale or 1, 1); S.data.cfgver = 2 end
   local CAT = require("res://scripts/catalog.lua")
+  -- машины, убранные из автосалона (старые концепты), — деньги за них возвращаются
+  for id, price in pairs({aero = 35000, vortex = 95000}) do
+    if S.data.owned[id] then S.data.owned[id] = nil; S.data.money = (S.data.money or 0) + price end
+  end
   if not S.data.owned[S.data.car] or not CAT.car_by_id[S.data.car] then S.data.car = "komar" end
   S.apply_settings()
 end

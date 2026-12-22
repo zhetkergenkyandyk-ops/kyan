@@ -48,12 +48,10 @@ local function header(title)
   U.clear(ui)
   -- верхняя полоса: тёмный градиент, сходящий на нет (не режет глаз)
   U.rect(ui, 0, 0, 1920, 150, Color(0.02, 0.02, 0.03, 0.85), {gradient = 1, color2 = Color(0.02, 0.02, 0.03, 0)})
-  U.title(ui, "QUANTA", 52, 26, 46, {w = 260})
-  U.title(ui, "RACING", 262, 26, 46, {w = 260, font_color = U.ACCENT})
-  U.rect(ui, 50, 88, 440, 5, U.ACCENT, {skew = 5})
+  U.add(ui, "TextureRect", {position = Vector2(34, 12), size = Vector2(380, 117), texture = "res://tex/logo.png", stretch_mode = 1})
   if title then
-    U.rect(ui, 540, 30, 4, 52, Color(1, 1, 1, 0.25), {skew = 16})
-    U.title(ui, title, 572, 32, 40, {w = 900, font_color = U.TEXT})
+    U.rect(ui, 446, 30, 4, 52, Color(1, 1, 1, 0.25), {skew = 16})
+    U.title(ui, title, 478, 32, 40, {w = 900, font_color = U.TEXT})
   end
   local chip = U.panel(ui, 2, -40, 28, 560, 64, {skew = true, color = Color(0.06, 0.07, 0.09, 0.85), color2 = Color(0.06, 0.07, 0.09, 0.6)})
   top.name = U.label(chip, S.data.name, 34, 16, 24, {w = 250})
@@ -117,6 +115,8 @@ function race_screen()
   for i, t in ipairs(CAT.tracks) do if t.id == st.track then sel_track = i end end
   local cards = {}
   local W, H = 282, 330
+  local compact = #CAT.tracks > 8   -- больше 8 трасс: три ряда карточек пониже
+  if compact then H = 236 end
   local info
   local function mark()
     for k, c in ipairs(cards) do
@@ -148,11 +148,12 @@ function race_screen()
   end
   for i, t in ipairs(CAT.tracks) do
     local col = (i - 1) % 4; local row = math.floor((i - 1) / 4)
-    local x, y = 66 + col * (W + 24), 160 + row * (H + 24)
-    local b = U.button(ui, "", x, y, W, H, nil, {skew = 40, shade = 0.3})
-    U.add(b, "TextureRect", {texture = "res://tracks/" .. t.id .. "/map.png", position = Vector2(36, 14), size = Vector2(210, 220), stretch_mode = 1})
-    U.title(b, t.name, 12, 244, 24, {w = W - 24, horizontal_alignment = 1})
-    U.label(b, string.format("%.1f км  ·  %s", t.length / 1000, t.tod), 12, 282, 18, {w = W - 24, horizontal_alignment = 1, font_color = U.DIM})
+    local x, y = 66 + col * (W + 24), 160 + row * (H + (compact and 16 or 24))
+    local b = U.button(ui, "", x, y, W, H, nil, {skew = compact and 28 or 40, shade = 0.3})
+    local mh = compact and 140 or 220
+    U.add(b, "TextureRect", {texture = "res://tracks/" .. t.id .. "/map.png", position = Vector2((W - mh) / 2, 12), size = Vector2(mh, mh), stretch_mode = 1})
+    U.title(b, t.name, 12, H - 86, 24, {w = W - 24, horizontal_alignment = 1})
+    U.label(b, string.format("%.1f км  ·  %s", t.length / 1000, t.tod), 12, H - 48, 18, {w = W - 24, horizontal_alignment = 1, font_color = U.DIM})
     cards[i] = b
     b:connect("pressed", function() click(); sel_track = i; st.track = t.id; S.save(); mark(); draw_info() end)
   end

@@ -1,6 +1,7 @@
-QUANTA RACING — авторы ресурсов
+VELOXA RACING — авторы ресурсов
 ================================
 
+Логотип и значок игры нарисованы специально для неё (шрифт Russo One, OFL).
 Движок: Quanta Engine. В движок добавлены сеть UDP (P2P), сохранения и настройки графики
 из скриптов; изменения лежат в source/engine.patch.
 
@@ -10,9 +11,18 @@ QUANTA RACING — авторы ресурсов
   Игра не связана с производителями оригинальных автомобилей; товарные знаки не используются.
   • «Комар 965»: «Car Scene» by toivo (Sketchfab), CC BY 4.0. Изменено: удалены
     окружение сцены, номерной знак и эмблема, модель разделена на кузов и колёса.
-  • «Aero 037»: «FREE Concept Car 037» by Unity Fan (Sketchfab), заявлена автором как
-    общественное достояние (CC0).
-  • «Vortex Concept»: «Car Concept» из Khronos glTF Sample Assets, CC BY 4.0.
+  • «Ostwind 30»: «[FREE] BMW M3 E30» by Martin Trafas (sketchfab.com/Bexxie), CC BY 4.0.
+    https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422
+    Изменено: удалены эмблемы и надписи, материалы (краска, шины, диски, фары) заданы заново,
+    модель разделена на кузов, краску и колёса.
+  • «Ostwind 36»: «BMW E36 M3» by Martin Trafas (sketchfab.com/Bexxie), CC BY 4.0.
+    https://sketchfab.com/3d-models/bmw-e36-m3-762b90efd3dc413cb61c3e3c8097b8ac
+    Изменено: удалены номерной знак и подложка сцены, материалы заданы заново, колёса отделены.
+  • «Rotor 7»: «Mazda RX-7» by Jiaxing (sketchfab.com/saitoyang), CC BY 4.0.
+    https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43
+    Изменено: вырезаны эмблемы спереди и сзади, материалы заданы заново, колёса отделены.
+    Геометрия этих трёх машин взята из исходников, собранных в открытом проекте
+    matapao/drifting01 (GitHub) вместе с указанием авторов и лицензий.
   • «Kaze GT300»: «Toyota GR Supra GT300» by vecarz (Sketchfab), CC BY 4.0.
     Изменено: снята спонсорская ливрея и эмблемы, кузов под покраску.
   • «Strada GT»: «Ferrari 458 Italia» by vicent091036, CC BY 4.0. Удалены эмблемы.

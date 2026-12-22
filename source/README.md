@@ -11,6 +11,9 @@
     с проверкой рельефа и занятых мест; `phm_info.jsonl` — размеры моделей;
   - `ground_col.py` — невидимая сетка столкновений земли по рельефу вокруг дороги (Terrain3D физике не виден);
   - `road_edge.py` — плавный съезд с обочины на землю (рельеф у края дороги подтягивается), сетка столкновений дороги без «юбки»;
+  - `logo.py` — логотип VELOXA и значок игры (`res/` — значок и ресурсы exe);
+  - `glb_webp.py` — PNG внутри GLB → WebP без потерь (пиксели те же, файл меньше);
+  - `gltf_notex.py` — glTF без внешних текстур → GLB (исходники машин из drifting01);
   - `thick_walls.py` — сплошные толстые отбойники для столкновений (0,6 м, высота 2,6 м);
   - `view_track.py` — свободная камера для просмотра трасс при отладке;
   - `livery.py` — очистка текстур от спонсорских надписей (квантование цветов + модальный фильтр).
@@ -29,9 +32,12 @@
   шины с углом увода `tire_peak_slip` (`game/physics.cpp`); скошенные панели, градиенты, курсив и шрифт Russo One
   в интерфейсе игры (`game/runtime.cpp`, `editor/ui.cpp`); отсечение мелких объектов по размеру на экране и
   мелочи в дальних каскадах теней (`render/renderer.cpp`); RT — без ряби листвы и «светлячков» (`shaders/rt*.glsl`,
-  `light.frag`, `rt_gi.frag`, `rt_refl.frag`); TAA меньше мажет в движении (`taa.frag`).
+  `light.frag`, `rt_gi.frag`, `rt_refl.frag`); TAA меньше мажет в движении (`taa.frag`); свет, отражённый от земли,
+  в окружающем освещении (`light.frag`); без «предсказанных» контактов от вершин сетки — машины не подбрасывает
+  (`game/physics.cpp`); значок игры из `icon.png` проекта и свои ресурсы exe (`QUANTA_APP_RC`, `QUANTA_EXE_NAME` в CMake).
 - `scripts/` — Lua-скрипты игры (меню, гараж, гонка, HUD, машина, сеть, освещение).
 
-Один exe: `python3 tools/mkpack.py build/Quanta.exe game QuantaRacing.exe`.
+Один exe: `python3 tools/mkpack.py build/Veloxa.exe game VeloxaRacing.exe`.
 
-Сборка exe (MinGW): `cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw.cmake -DCMAKE_BUILD_TYPE=Release && ninja -C build quanta`.
+Сборка exe (MinGW): `cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw.cmake -DCMAKE_BUILD_TYPE=Release && ninja -C build quanta`
+(для игры: `-DQUANTA_APP_RC=generator/res/veloxa.rc -DQUANTA_EXE_NAME=Veloxa`).
