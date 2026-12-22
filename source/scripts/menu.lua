@@ -47,6 +47,24 @@ local function show_car(id, force)
   car_node = c
 end
 
+-- соседи в гараже: две машины по бокам от стенда — своя вторая (если есть) и ближайшая цель из автосалона
+local bay_ids = {}
+local function show_bays()
+  local want = {}
+  for _, c in ipairs(CAT.cars) do if S.data.owned[c.id] and c.id ~= S.data.car then want[1] = c.id end end
+  for _, c in ipairs(CAT.cars) do if not S.data.owned[c.id] and #want < 2 then want[#want + 1] = c.id end end
+  for i = 1, 2 do
+    local bay = get_node_or_null("Bay" .. (i - 1))
+    if bay and want[i] and bay_ids[i] ~= want[i] then
+      U.clear(bay); bay_ids[i] = want[i]
+      local c = load("res://cars/" .. want[i] .. "/car.tscn"):instantiate(); c.freeze = true; bay:add_child(c)
+      local info = CAT.car_by_id[want[i]]
+      if info.paint then local col = S.color(want[i]); c:get_node("Paint").albedo_color = Color(col[1], col[2], col[3], 1) end
+      for _, n in ipairs({"Engine", "Skid", "Hit"}) do local a = c:get_node_or_null(n); if a then a:stop(); a.volume_db = -80 end end
+    end
+  end
+end
+
 local function set_paint(id, col)
   S.data.colors[id] = col; S.save()
   if car_node and show_car_id == id then local p = car_node:get_node_or_null("Paint"); if p then p.albedo_color = Color(col[1], col[2], col[3], 1) end end
@@ -109,11 +127,11 @@ end
 function main_screen()
   screen = "main"
   header(nil)
-  show_car(S.data.car)
+  show_car(S.data.car); show_bays()
   -- карточка машины: крупное имя, класс, цифры
   local c = CAT.car_by_id[S.data.car]
   local st = S.stats(c.id)
-  U.rect(ui, 0, 150, 1100, 190, Color(0.02, 0.02, 0.03, 0.55), {gradient = 2, color2 = Color(0.02, 0.02, 0.03, 0)})
+  U.rect(ui, 0, 150, 1100, 250, Color(0.02, 0.02, 0.03, 0.5), {gradient = 2, color2 = Color(0.02, 0.02, 0.03, 0)})
   U.badge(ui, c.cls, 60, 170, 58)
   U.title(ui, c.name, 160, 166, 64, {w = 1100, h = 80})
   U.label(ui, string.format("%d л.с.   ·   %d км/ч   ·   %s   ·   %d кг", math.floor(st.hp), math.floor(st.vmax), c.drive, math.floor(st.mass)), 64, 252, 24, {w = 900, font_color = U.DIM})
@@ -139,6 +157,42 @@ function main_screen()
   U.bar(cp, 30, 220, 500, 12, n, total, U.ACCENT)
   U.label(cp, string.format("Пройдено %d из %d", n, total), 30, 238, 18, {w = 300, font_color = U.DIM})
   U.button(cp, n >= total and "ЛИГА ПРОЙДЕНА" or "ПРОДОЛЖИТЬ  ›", 290, 262, 250, 52, function() click(); career_screen() end, {font_size = 22, style = n >= total and "ghost" or "primary"})
+  -- слева: заезд дня — трасса меняется каждый день, старт одной кнопкой
+  local day = math.floor(Time.get_unix_time_from_system() / 86400)
+  local tr = CAT.tracks[day % #CAT.tracks + 1]
+  local dw = ({"clear", "rain", "clear", "fog"})[day % 4 + 1]; if not WX.names[dw] then dw = "clear" end
+  local dp = U.panel(ui, 0, 50, 420, 470, 370, {skew = 26})
+  U.section(dp, "ЗАЕЗД ДНЯ", 40, 22, 300)
+  U.add(dp, "TextureRect", {position = Vector2(32, 62), size = Vector2(170, 170), texture = "res://tracks/" .. tr.id .. "/map.png", stretch_mode = 1})
+  U.title(dp, tr.name, 214, 66, 28, {w = 240, h = 76, autowrap = true})
+  U.label(dp, string.format("%.1f км  ·  %s", tr.length / 1000, tr.tod), 216, 146, 18, {w = 240, font_color = U.DIM})
+  U.label(dp, WX.names[dw], 216, 174, 18, {w = 240, font_color = U.DIM})
+  U.label(dp, "Рекорд  " .. S.fmt_time(S.data.best[tr.id]), 216, 202, 18, {w = 240, font_color = U.ACCENT})
+  U.label(dp, "2 круга  ·  5 соперников", 34, 246, 18, {w = 400, font_color = U.DIM})
+  U.button(dp, "ГОНКА  ›", 34, 286, 390, 58, function()
+    click(); S.race = {mode = "single", track = tr.id, laps = 2, bots = 5, difficulty = S.data.settings.difficulty, weather = dw}; S.save()
+    get_tree():change_scene_to_file("res://scenes/race.tscn")
+  end, {font_size = 24, style = "primary"})
+  -- справа под карьерой: нашивки текущей главы и ближайшая машина из автосалона
+  local cs = CR.state(S)
+  local pp = U.panel(ui, 2, -50, 536, 560, 254, {skew = 22})
+  U.section(pp, "НАШИВКИ ГЛАВЫ", 34, 18, 300)
+  U.title(pp, CR.patch_count(S) .. " / " .. total, 380, 18, 24, {w = 150, horizontal_alignment = 2, font_color = U.ACCENT})
+  for i, e in ipairs(ch.events) do
+    local m = cs.patches[e.id]
+    U.add(pp, "TextureRect", {position = Vector2(24 + (i - 1) * 64, 58), size = Vector2(60, 60), texture = CR.patch_tex(e.id .. "_" .. (m or 1)), stretch_mode = 1,
+                              modulate = m and Color(1, 1, 1, 1) or Color(0.55, 0.55, 0.58, 0.9)})
+  end
+  local nx; for _, c2 in ipairs(CAT.cars) do if not S.data.owned[c2.id] then nx = c2; break end end
+  if nx then
+    U.rect(pp, 26, 132, 508, 1, Color(1, 1, 1, 0.12))
+    U.badge(pp, nx.cls, 30, 146, 36)
+    U.title(pp, nx.name, 92, 146, 26, {w = 280})
+    U.title(pp, S.fmt_money(nx.price), 340, 148, 22, {w = 190, horizontal_alignment = 2, font_color = S.data.money >= nx.price and U.GREEN or U.DIM})
+    U.bar(pp, 30, 192, 330, 10, math.min(S.data.money, nx.price), nx.price, S.data.money >= nx.price and U.GREEN or U.ACCENT2)
+    U.label(pp, S.data.money >= nx.price and "Хватает на покупку" or ("Не хватает " .. S.fmt_money(nx.price - S.data.money)), 30, 208, 17, {w = 330, font_color = U.DIM})
+    U.button(pp, "КУПИТЬ  ›", 372, 188, 160, 46, function() click(); garage_screen(true) end, {font_size = 19})
+  end
   -- плитки внизу
   local items = {
     {"КАРЬЕРА", "Сюжет, соперники, боссы", career_screen, 400, "primary"},
@@ -607,10 +661,10 @@ function settings_screen()
   local h = U.panel(ui, 2, -50, 160, 680, 790, {skew = 30})
   U.section(h, "УПРАВЛЕНИЕ", 40, 22)
   local keys = {{"Газ", "W / Вверх / RT"}, {"Тормоз, задний ход", "S / Вниз / LT"}, {"Руль", "A, D / стрелки / стик"}, {"Ручник (дрифт)", "Пробел / A"},
-                {"Камера (4 вида)", "C / Y"}, {"Смотреть назад", "Q / RB"}, {"Вернуться на трассу", "R / X"}, {"Пауза", "Esc / Start"}}
+                {"Камера (4 вида)", "C / Y"}, {"Свободная камера", "F / нажать прав. стик"}, {"Смотреть назад", "Q / RB"}, {"Вернуться на трассу", "R / X"}, {"Пауза", "Esc / Start"}}
   for i, k in ipairs(keys) do
-    U.label(h, k[1], 40, 30 + i * 52, 22, {w = 300, font_color = U.DIM})
-    U.title(h, k[2], 330, 28 + i * 52, 22, {w = 310, horizontal_alignment = 2})
+    U.label(h, k[1], 40, 34 + i * 48, 21, {w = 300, font_color = U.DIM})
+    U.title(h, k[2], 310, 32 + i * 48, 20, {w = 330, horizontal_alignment = 2})
   end
   U.label(h, "Мало FPS: качество «Среднее» или «Низкое», масштаб 85%. «Ультра + RT» и «Кино» — трассировка лучей для мощных видеокарт. " ..
              "Текстуры 4K требуют 6+ ГБ видеопамяти; при 4 ГБ выберите «Высокое (2K)» (после перезапуска).",
@@ -621,6 +675,7 @@ end
 -- ------------------------------------------------------------
 function _ready()
   if Engine.time_scale < 0.01 then Engine.time_scale = 1 end
+  Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
   ui = U.add(self, "Control", {anchor = 9})
   get_node("Music").volume_db = S.data.settings.music or -10
   NET.listener = {start = function(m) get_tree():change_scene_to_file("res://scenes/race.tscn") end}

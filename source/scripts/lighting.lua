@@ -41,8 +41,11 @@ function L.apply(track, id, night)
   -- «Среднее» и «Низкое» — ещё и трава реже, тени ближе
   local q = stg.quality or 2
   if q <= 2 then
-    env.ssil_enabled = false; env.volumetric_fog_length = 100
-    sun.directional_shadow_max_distance = math.min(sun.directional_shadow_max_distance or 400, q == 2 and 260 or 170)
+    env.ssil_enabled = false; env.volumetric_fog_length = 80
+    sun.directional_shadow_max_distance = math.min(sun.directional_shadow_max_distance or 400, q == 2 and 190 or 130)
+    if q == 2 then for _, ch in ipairs(track:get_children()) do
+      if ch:is_class("Grass3D") then ch.density = ch.density * 0.75; ch.lod_distance = ch.lod_distance * 0.85 end
+    end end
   end
   if q <= 1 then
     env.contact_shadows = false; env.clouds_shadows = false
@@ -62,7 +65,7 @@ function L.apply(track, id, night)
   sun.light_color = Color(p.col[1], p.col[2], p.col[3], 1); sun.light_energy = p.e
   sun.shadow_enabled = true
   env.background_mode = 2; env.sky_type = 1; env.turbidity = p.turb
-  env.clouds_enabled = true; env.clouds_coverage = p.cl; env.clouds_shadows = (stg.quality or 2) >= 2
+  env.clouds_enabled = true; env.clouds_coverage = p.cl; env.clouds_shadows = (stg.quality or 2) >= 3
   env.ambient_light_source = 0; env.ambient_light_energy = p.amb * 1.25; env.reflected_light_energy = 1.0
   -- воздушная перспектива: тёплая дымка вдали
   env.fog_enabled = true; env.fog_density = (env.fog_density or 0.0003) * p.fog; env.fog_sun_scatter = 0.65

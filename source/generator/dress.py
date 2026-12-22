@@ -12,6 +12,9 @@ for l in open(os.path.join(HERE, 'phm_info.jsonl'), encoding='utf-8'):
     l = l.strip()
     if l.startswith('{'): d = json.loads(l); INFO[d['id']] = d
 
+# мелкие предметы не рисуются в карты теней: контактного затенения им хватает, а кадр заметно дешевле
+NO_SHADOW = {'fern_02', 'calathea_orbifolia_01', 'anthurium_botany_01', 'dry_branches_medium_01', 'namaqualand_rocks_01', 'shrub_02', 'shrub_04', 'industrial_pastic_container', 'propane_tank', 'old_tyre', 'root_cluster_01', 'potted_plant_02'}
+
 def use_model(gamedir, mid):
     dst = os.path.join(gamedir, 'models', mid + '.glb'); src = os.path.join(HERE, 'phm', mid + '.glb')
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -39,8 +42,9 @@ class Dresser:
         if y is None: y = self.ground(p, rad * 0.6) - mn[1] * scale - sink * sy * scale
         res = use_model(self.game, mid); self.k += 1; nm = name or ('%s_%d' % (mid, self.k))
         kw = dict(position=(float(p[0]), float(y), float(p[1])), rotation=(float(tilt[0]), float(yaw), float(tilt[1])), scale=(float(scale),) * 3)
+        if mid in NO_SHADOW: kw['cast_shadow'] = False
         if collide:
-            sc = kw.pop('scale'); b = self.grp(nm, 'StaticBody3D', **kw); b.add(model('M', res, scale=sc))   # тело без масштаба: коллайдер уже в метрах
+            sc = kw.pop('scale'); sh = {'cast_shadow': kw.pop('cast_shadow')} if 'cast_shadow' in kw else {}; b = self.grp(nm, 'StaticBody3D', **kw); b.add(model('M', res, scale=sc, **sh))   # тело без масштаба: коллайдер уже в метрах
             cx = (mn[0] + sx / 2) * scale; cz = (mn[2] + sz / 2) * scale; cy = (mn[1] + sy / 2) * scale
             b('S', 'CollisionShape3D', shape=0, size=(sx * 0.82 * scale, sy * 0.9 * scale, sz * 0.82 * scale), position=(cx, cy, cz))
         else:
@@ -233,10 +237,10 @@ def dress(T, R, root, rng, gamedir):
         c['wood'] = D.scatter(['tree_stump_01'], 60, (2, 40), (1.2, 2.0))
     elif tid == 'jungle':
         c['palms_road'] = D.along_m(PALMS, 26, 3.0, scale=(0.85, 1.3))
-        c['palms'] = D.scatter(PALMS, 520, (2, 70), (0.9, 1.35), sink=0.02, col_within=0)
-        c['plants'] = D.scatter(['pachira_a', 'pachira_d'], 600, (0.5, 30), (2.0, 3.4), sink=0.0, col_within=0)
-        c['leafy'] = D.scatter(['calathea_orbifolia_01', 'anthurium_botany_01'], 1300, (0.2, 22), (2.0, 3.4), sink=0.0, col_within=0)
-        c['fern'] = D.scatter(['fern_02'], 1600, (0.2, 35), (2.4, 4.2), sink=0.0, col_within=0)
+        c['palms'] = D.scatter(PALMS, 380, (2, 70), (0.9, 1.35), sink=0.02, col_within=0)
+        c['plants'] = D.scatter(['pachira_a', 'pachira_d'], 420, (0.5, 30), (2.0, 3.4), sink=0.0, col_within=0)
+        c['leafy'] = D.scatter(['calathea_orbifolia_01', 'anthurium_botany_01'], 800, (0.2, 22), (2.0, 3.4), sink=0.0, col_within=0)
+        c['fern'] = D.scatter(['fern_02'], 1000, (0.2, 35), (2.4, 4.2), sink=0.0, col_within=0)
         c['roots'] = D.scatter(['root_cluster_01'], 120, (1, 30), (1.5, 2.6), sink=0.05)
         c['rocks'] = D.scatter(['rock_face_01'], 50, (2, 60), (1.5, 3.0), sink=0.1) + D.scatter(ROCKS, 90, (1, 40), (1.2, 2.4))
         c['wood'] = D.scatter(['dead_tree_trunk_02'], 60, (2, 40), (1.2, 2.0))

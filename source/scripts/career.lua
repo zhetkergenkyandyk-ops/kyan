@@ -139,6 +139,11 @@ C.CHAPTERS = {
 C.TYPE_NAME = {race = "ГОНКА", duel = "ДУЭЛЬ", sprint = "СПРИНТ", boss = "БОСС"}
 C.CLS_ORDER = {D = 1, C = 2, B = 3, A = 4, S = 5}
 
+-- игра легче: в гонках и спринтах с пятью и больше соперниками зачёт — до 3-го места, с меньшим числом — до 2-го
+for _, ch in ipairs(C.CHAPTERS) do for _, e in ipairs(ch.events) do
+  if e.type == "race" or e.type == "sprint" then e.need = math.max(e.need, e.bots >= 5 and 3 or 2) end
+end end
+
 C.MEDAL = {"ЗОЛОТАЯ", "СЕРЕБРЯНАЯ", "БРОНЗОВАЯ"}
 C.MEDAL_COL = {Color(1.0, 0.8, 0.22, 1), Color(0.82, 0.86, 0.92, 1), Color(0.86, 0.52, 0.28, 1)}
 function C.patch_tex(id) return "res://tex/patches/" .. id .. ".png" end
@@ -202,15 +207,15 @@ function C.opponents(S, e, ch)
     if c.price <= cap then same[#same + 1] = c.id end
   end end
   if #same == 0 then same[1] = cheapest.id end
-  local NAMES = {"Артём", "Ника", "Соня", "Рома", "Лена", "Макс", "Вика", "Тимур", "Ева", "Дима", "Алиса", "Гоша"}
+  -- соперники — просто «Гонщик 1», «Гонщик 2»…; босс — под своим именем. Боты мягче, чем раньше (игра легче)
   if e.type == "boss" then
     local B = C.PEOPLE[ch.boss]
-    list[1] = {name = B.name, car = e.boss_car, skill = e.boss_skill, boss = true}
-    for i = 1, e.bots - 1 do list[#list + 1] = {name = e.crew[i] or NAMES[i], car = (e.crew_cars and e.crew_cars[i]) or same[(i % #same) + 1], skill = 0.97 + 0.01 * i} end
+    list[1] = {name = B.name, car = e.boss_car, skill = e.boss_skill * 0.93, boss = true}
+    for i = 1, e.bots - 1 do list[#list + 1] = {name = "Гонщик " .. i, car = (e.crew_cars and e.crew_cars[i]) or same[(i % #same) + 1], skill = 0.87 + 0.01 * i} end
   else
-    local base = ({race = 0.95, duel = 1.0, sprint = 0.97})[e.type] or 0.96
-    base = base + 0.01 * (C.CLS_ORDER[ch.cls] - 1)
-    for i = 1, e.bots do list[i] = {name = NAMES[((i + #e.id) % #NAMES) + 1], car = same[((i + #e.id) % #same) + 1], skill = base + (math.random() - 0.5) * 0.04} end
+    local base = ({race = 0.88, duel = 0.9, sprint = 0.89})[e.type] or 0.88
+    base = base + 0.006 * (C.CLS_ORDER[ch.cls] - 1)
+    for i = 1, e.bots do list[i] = {name = "Гонщик " .. i, car = same[((i + #e.id) % #same) + 1], skill = base + (math.random() - 0.5) * 0.03} end
   end
   return list
 end

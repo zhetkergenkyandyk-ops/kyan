@@ -81,6 +81,9 @@ VELOXA RACING — авторы ресурсов
   calathea_orbifolia_01, pachira_aquatica_01, root_cluster_01, rock_face_01, fire_hydrant,
   metal_trash_can, planter_box_01, potted_plant_02, modular_street_seating, street_lamp_01,
   concrete_road_barrier_02, wooden_crate_01, cardboard_box_01, plastic_crate_01, water_manhole_cover.
+  Растительность (листва, лапы ели, трава — кадры с 3D-сканов Poly Haven, CC0): tree_small_02,
+  island_tree_01, jacaranda_tree, fir_sapling_medium, grass_medium_01, grass_medium_02;
+  кора: pine_bark, bark_brown_02, bark_willow_02.
   Фасады зданий (в том числе викторианские дома Сан-Франциско и ар-деко Майами), висячий мост,
   трамвайные рельсы, руины в джунглях, кокосовые пальмы, трамплины и конусы, рекламные щиты,
   толпа на трибунах — сгенерированы процедурно (source/generator: props2.py, palms.py,

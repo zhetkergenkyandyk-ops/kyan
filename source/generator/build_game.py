@@ -163,7 +163,9 @@ def showroom():
          ambient_light_energy=0.55, tonemap_mode=4, tonemap_exposure=1.2, ssr_enabled=True, ssao_enabled=True, glow_enabled=True, glow_intensity=0.6, vignette=0.3, chromatic_aberration=0.0,
          ssil_enabled=True, gi_method=0, fog_enabled=False,
          contact_shadows=True, sharpen=0.5)
-    root('Floor', 'MeshInstance3D', mesh=5, plane_size=(80.0, 80.0), albedo_color=C(0.045, 0.045, 0.05), roughness=0.36, metallic=0.0)
+    # пол — полированный бетон гаража (текстура Poly Haven, без пережатия)
+    root('Floor', 'MeshInstance3D', mesh=5, plane_size=(80.0, 80.0), albedo_texture='res://tex/m/concrete_albedo.webp', normal_texture='res://tex/m/concrete_normal.webp',
+         uv1_scale=(10.0, 10.0, 1.0), normal_scale=0.12, albedo_color=C(0.3, 0.295, 0.29), roughness=0.45, metallic=0.0)
     # стенд: широкое основание, подиум со скошенной кромкой, тонкая светлая полоса по краю — спокойно, без пестроты
     root('Base', 'MeshInstance3D', mesh=4, top_radius=3.55, bottom_radius=3.7, height=0.14, position=(0.0, 0.07, 0.0), albedo_color=C(0.05, 0.05, 0.055), metallic=0.2, roughness=0.5)
     root('BaseLine', 'MeshInstance3D', mesh=7, inner_radius=3.55, outer_radius=3.59, position=(0.0, 0.142, 0.0), albedo_color=C(1, 1, 1), emission=C(0.85, 0.88, 0.95), emission_energy=0.6)
@@ -186,15 +188,50 @@ def showroom():
              emission=C(0.8, 0.86, 1.0) if s < 0 else C(1.0, 0.86, 0.7), emission_energy=0.45, cast_shadow=False)
     # заполняющий свет со стороны камеры: перед и бока машины не тонут в черноте
     root('Fill', 'RectLight3D', position=(7.5, 3.2, 8.5), rotation=(-0.3, 0.72, 0.0), area_width=4.0, area_height=2.0, light_energy=5.0, light_color=C(1.0, 0.95, 0.9), area_range=22.0)
-    for k in range(7):   # светящиеся полосы на дальней стене
+    for k in range(1, 7):   # светящиеся полосы на дальней стене
         x = (k - 3) * 3.0
         root('Strip%d' % k, 'MeshInstance3D', mesh=1, size=(0.06, 5.0, 0.06), position=(x, 2.5, -14.0), albedo_color=C(1, 1, 1), emission=C(0.92, 0.94, 1.0), emission_energy=1.6 if k % 3 else 2.4)
     # потолок: небо окружения — это «софтбоксы» для отражений в лаке, а видно его не должно быть
     root('Ceiling', 'MeshInstance3D', mesh=1, size=(80.0, 0.2, 80.0), position=(0.0, 9.5, 0.0), albedo_color=C(0.02, 0.02, 0.022), roughness=0.9, cast_shadow=False)
-    root('Wall', 'MeshInstance3D', mesh=1, size=(40.0, 12.0, 0.4), position=(0.0, 6.0, -14.4), albedo_color=C(0.03, 0.03, 0.035), roughness=0.5)
+    # дальняя стена гаража: панели из профнастила (текстура контейнера), бетонный цоколь, светящийся логотип
+    root('Wall', 'MeshInstance3D', mesh=1, size=(44.0, 12.0, 0.4), position=(0.0, 6.0, -14.4), albedo_texture='res://tex/m/container3_albedo.webp',
+         normal_texture='res://tex/m/container3_normal.webp', uv1_triplanar=True, uv1_scale=(0.16, 0.16, 0.16), albedo_color=C(0.62, 0.65, 0.7), roughness=0.6, metallic=0.0)
+    root('WallBase', 'MeshInstance3D', mesh=1, size=(44.0, 1.2, 0.6), position=(0.0, 0.6, -14.1), albedo_texture='res://tex/m/concrete_albedo.webp', uv1_triplanar=True,
+         uv1_scale=(0.3, 0.3, 0.3), albedo_color=C(0.5, 0.5, 0.5), roughness=0.8)
+    root('Logo', 'MeshInstance3D', mesh=8, plane_size=(7.6, 2.34), position=(-12.4, 4.1, -14.15), albedo_texture='res://tex/logo.png', transparency=1, shading_mode=0, cast_shadow=False)
+    root('LogoLight', 'RectLight3D', position=(-12.4, 4.1, -13.2), rotation=(0.0, 0.0, 0.0), area_width=7.0, area_height=2.0, light_energy=3.0, light_color=C(1.0, 0.6, 0.25), area_range=9.0)
+    for k in range(5):   # промышленные лампы под потолком над гаражом
+        x = -18.0 + k * 6.0
+        root('Lamp%d' % k, 'MeshInstance3D', mesh=1, size=(2.4, 0.08, 0.3), position=(x, 7.6, -8.0), albedo_color=C(1, 1, 1), emission=C(1.0, 0.92, 0.78), emission_energy=2.2, cast_shadow=False)
+        root('LampL%d' % k, 'OmniLight3D', position=(x, 7.2, -8.0), light_energy=16.0, light_color=C(1.0, 0.86, 0.68), omni_range=14.0, shadow_enabled=False)
+    root('LampW', 'OmniLight3D', position=(-17.0, 6.0, 2.0), light_energy=16.0, light_color=C(1.0, 0.86, 0.68), omni_range=14.0, shadow_enabled=False)
+    # гараж: стопки покрышек, бочки, ящики, бетонные блоки, электрошкаф, конусы — как в настоящей мастерской
+    def prop(nm, mid, pos, rot=0.0, sc=1.0, flat=False):
+        r = (1.5708, rot, 0.0) if flat else (0.0, rot, 0.0)
+        root(nm, 'MeshInstance3D', mesh=9, mesh_file='res://models/%s.glb' % mid, position=pos, rotation=r, scale=(sc, sc, sc))
+    for si, (x, z, n) in enumerate(((-13.5, -12.6, 6), (-12.6, -12.9, 4), (-14.4, -11.9, 5), (-3.2, -13.2, 5), (-2.4, -12.4, 3))):
+        for h in range(n): prop('Tyre%d_%d' % (si, h), 'old_tyre', (x, 0.105 + h * 0.2, z), rot=h * 0.7, sc=1.3, flat=True)
+    for i, (x, z, m) in enumerate(((-17.6, -12.9, 'Barrel_01'), (-16.9, -13.0, 'Barrel_02'), (-17.3, -12.2, 'barrel_03'), (-6.2, -13.1, 'Barrel_01'))):
+        prop('Barrel%d' % i, m, (x, 0.0, z), rot=i * 1.3, sc=1.15)
+    for i, (x, z, y) in enumerate(((-8.8, -13.0, 0.0), (-8.0, -13.1, 0.0), (-8.4, -13.0, 0.56))):
+        prop('Crate%d' % i, 'wooden_crate_01', (x, y, z), rot=0.1 * i, sc=1.6)
+    prop('Box0', 'cardboard_box_01', (-7.0, 0.0, -12.4), rot=0.4, sc=1.8); prop('Box1', 'cardboard_box_01', (-7.1, 0.62, -12.5), rot=0.9, sc=1.6)
+    for i, x in enumerate((-21.0, -19.4)): prop('Jersey%d' % i, 'concrete_road_barrier', (x, 0.0, -11.0 + i * 0.1), rot=1.5708, sc=1.0)
+    prop('Utility', 'utility_box_01', (-10.4, 0.0, -13.8), rot=0.0, sc=1.2)
+    prop('Propane', 'propane_tank', (-9.6, 0.0, -13.6), rot=0.3, sc=1.2)
+    prop('Cont', 'industrial_pastic_container', (-15.8, 0.0, -13.2), rot=0.2, sc=1.6)
+    for i, (x, z) in enumerate(((-4.6, -9.6), (-5.4, -10.4), (-3.8, -10.8))): prop('Cone%d' % i, 'cone', (x, 0.0, z), rot=i, sc=1.0)
+    # места для машин по бокам (машины ставит меню: соседи по автосалону)
+    root('Bay0', 'Node3D', position=(-7.0, 0.0, -1.6), rotation=(0.0, -2.2, 0.0))
+    root('Bay1', 'Node3D', position=(-3.0, 0.0, -8.6), rotation=(0.0, 2.6, 0.0))
+    for i, (x, z) in enumerate(((-7.0, -1.6), (-3.0, -8.6))):
+        root('BaySpot%d' % i, 'SpotLight3D', position=(x, 6.5, z), rotation=(-1.5708, 0.0, 0.0), light_energy=14.0, light_color=C(1.0, 0.9, 0.78),
+             spot_range=10.0, spot_angle=38.0, spot_angle_attenuation=0.9, light_size=0.3, shadow_enabled=True)
     # боковые и задняя стены: без них сбоку видно светлый горизонт неба — он слепил за интерфейсом
     for nm, pos, sz in (('WallL', (-22.0, 6.0, 0.0), (0.4, 12.0, 60.0)), ('WallR', (22.0, 6.0, 0.0), (0.4, 12.0, 60.0)), ('WallB', (0.0, 6.0, 24.0), (60.0, 12.0, 0.4))):
-        root(nm, 'MeshInstance3D', mesh=1, size=sz, position=pos, albedo_color=C(0.035, 0.035, 0.04), roughness=0.6)
+        if nm == 'WallL': root(nm, 'MeshInstance3D', mesh=1, size=sz, position=pos, albedo_texture='res://tex/m/container3_albedo.webp', normal_texture='res://tex/m/container3_normal.webp',
+                               uv1_triplanar=True, uv1_scale=(0.16, 0.16, 0.16), albedo_color=C(0.62, 0.65, 0.7), roughness=0.6)   # в кадре слева — та же обшивка, что сзади
+        else: root(nm, 'MeshInstance3D', mesh=1, size=sz, position=pos, albedo_color=C(0.035, 0.035, 0.04), roughness=0.6)
     root('Cam', 'Camera3D', current=True, position=(5.2, 1.6, 6.2), fov=40.0, far=200.0)
     root('Music', 'AudioStreamPlayer', stream='res://audio/menu_music.wav', loop=True, autoplay=True, volume_db=-8.0)
     root('Click', 'AudioStreamPlayer', stream='res://audio/click.wav', volume_db=-6.0)
@@ -270,6 +307,11 @@ steer_left = ["A", "Left", "Pad LX-"]
 steer_right = ["D", "Right", "Pad LX+"]
 handbrake = ["Space", "Pad A"]
 camera = ["C", "Pad Y"]
+free_cam = ["F", "Pad RStick"]
+cam_left = ["J", "Pad RX-"]
+cam_right = ["L", "Pad RX+"]
+cam_up = ["I", "Pad RY-"]
+cam_down = ["K", "Pad RY+"]
 look_back = ["Q", "Pad RB"]
 reset = ["R", "Pad X"]
 pause = ["Escape", "Pad Start"]

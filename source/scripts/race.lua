@@ -32,7 +32,7 @@ local msg_t = 0
 local send_t = 0
 local wrong_t = 0
 local finish_order = {}
-local NAMES = {"Макс", "Лена", "Артём", "Ника", "Дима", "Соня", "Тимур", "Ева", "Рома", "Алиса", "Гоша", "Вика"}
+local NAMES = {}; for i = 1, 12 do NAMES[i] = "Гонщик " .. i end   -- соперники без имён: «Гонщик 1», «Гонщик 2»…
 
 -- ------------------------------------------------------------ трасса: ближайшая точка, касательная
 local function pt(i) local p = T.pts[((i - 1) % NP) + 1]; return Vector3(p[1], p[2], p[3]) end
@@ -73,6 +73,7 @@ local function spawn_car(id, slot, stats, color)
 end
 
 local function new_racer(kind, id, name, slot, stats, color, net_id)
+  if kind == "player" and (not name or name == "" or name == "Гонщик") then name = "Вы" end   -- соперники — «Гонщик N», игрок — «Вы»
   local car = spawn_car(id, slot, stats, color)
   local r = {kind = kind, car = car, car_id = id, name = name, lap = 0, idx = nil, half = true, finished = false, time = 0, best = nil, lap_start = 0,
              stuck = 0, flip = 0, offset = (math.random() - 0.5) * 2 * math.max(T.width / 2 - 2.6, 1), skill = 1, net_id = net_id, last_lap = nil, total = 0, prog = 0}
@@ -87,6 +88,8 @@ local function respawn(r)
   local i = r.idx
   local p = pt(i); local t = tangent(i)
   local yaw = math.atan(-t.x, -t.z)
+  local rt = Vector3(-t.z, 0, t.x)   -- вправо по ходу
+  p = p + rt * STUNT.free_lane(T, i); STUNT.clear(p, 9)
   r.car.respawn(p + Vector3(0, 1.2, 0), yaw)
   r.stuck = 0; r.flip = 0
   if r == me then cam.snap() end
@@ -137,7 +140,7 @@ local function build_hud()
   -- центр: отсчёт и сообщения
   hud.big = U.title(root, "", 0, -120, 200, {anchor = 4, w = 1000, h = 260, horizontal_alignment = 1, vertical_alignment = 1, outline = true, outline_size = 0.03, italic = 0.15})
   hud.msg = U.title(root, "", 0, 170, 40, {anchor = 4, w = 1400, h = 60, horizontal_alignment = 1, outline = true, font_color = U.ACCENT})
-  hud.hint = U.label(root, "W/S — газ/тормоз · A/D — руль · Пробел — ручник · C — камера · Q — назад · R — на трассу · Esc — пауза",
+  hud.hint = U.label(root, "W/S — газ/тормоз · A/D — руль · Пробел — ручник · C — камера · F — свободная камера · Q — назад · R — на трассу · Esc — пауза",
                      0, -14, 17, {anchor = 7, w = 1400, h = 30, horizontal_alignment = 1, font_color = Color(1, 1, 1, 0.4)})
   hud.title = U.title(root, TI.name, 0, 70, 64, {anchor = 1, w = 1400, h = 84, horizontal_alignment = 1, outline = true, outline_size = 0.04})
   hud.sub = U.label(root, TI.desc .. "  ·  " .. string.format("%.1f км", TI.length / 1000) .. "  ·  кругов: " .. R.laps .. "  ·  " .. WX.names[WEATHER], 0, 156, 24,
@@ -164,15 +167,19 @@ local function set_pause(on)
   WX.set_paused(on)
   if R.mode ~= "net" then Engine.time_scale = on and 0 or 1 end
   if pause_ui then pause_ui:queue_free(); pause_ui = nil end
+  cam.fly = false; if hud.root then hud.root.visible = true end
+  Input.mouse_mode = (not on and cam.mode == 5) and Input.MOUSE_MODE_CAPTURED or Input.MOUSE_MODE_VISIBLE
   if on then
     pause_ui = U.add(self, "Control", {anchor = 9})
     U.rect(pause_ui, 0, 0, 1920, 1080, Color(0, 0, 0, 0.55), {anchor = 9})
-    local p = U.panel(pause_ui, 4, 0, 0, 560, 440, {skew = 40})
+    local p = U.panel(pause_ui, 4, 0, 0, 560, 520, {skew = 40})
     U.title(p, "ПАУЗА", 0, 34, 60, {w = 560, horizontal_alignment = 1})
     U.button(p, "ПРОДОЛЖИТЬ", 80, 140, 400, 68, function() set_pause(false) end, {style = "primary", font_size = 28})
-    U.button(p, "НАЧАТЬ ЗАНОВО", 80, 226, 400, 64, function() Engine.time_scale = 1; if R.mode == "net" then return end get_tree():reload_current_scene() end,
+    U.button(p, "СВОБОДНАЯ КАМЕРА", 80, 226, 400, 64, function()   -- облёт трассы на паузе: без интерфейса, Esc — обратно
+      pause_ui:queue_free(); pause_ui = nil; hud.root.visible = false; cam.fly = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED end, {disabled = R.mode == "net"})
+    U.button(p, "НАЧАТЬ ЗАНОВО", 80, 308, 400, 64, function() Engine.time_scale = 1; if R.mode == "net" then return end get_tree():reload_current_scene() end,
              {disabled = R.mode == "net"})
-    U.button(p, "ВЫЙТИ В МЕНЮ", 80, 308, 400, 64, function()
+    U.button(p, "ВЫЙТИ В МЕНЮ", 80, 390, 400, 64, function()
       Engine.time_scale = 1
       if R.mode == "net" then NET.broadcast_peers({t = "bye", id = NET.me}); NET.leave() end
       get_tree():change_scene_to_file("res://scenes/menu.tscn") end)
@@ -182,6 +189,7 @@ end
 local function show_results()
   if results_shown then return end
   results_shown = true
+  Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
   local list = standings()
   local place = 1
   for i, r in ipairs(list) do if r == me then place = i end end
@@ -307,7 +315,7 @@ local function ai_drive(r, dt)
   -- догонялки: отстающие боты чуть быстрее
   if me and not me.finished then
     local gap = me.total - r.total
-    vt = vt * (1 + math.max(-0.06, math.min(0.08, gap / NP * 0.25)))
+    vt = vt * (1 + math.max(-0.14, math.min(0.05, gap / NP * 0.3)))   -- впереди игрока боты заметно сбавляют, позади — догоняют слабо
   end
   if follow then vt = math.min(vt, follow) end
   if speed < vt - 0.5 then car.throttle = 1; car.brakev = 0
@@ -342,12 +350,12 @@ function _ready()
   NP = #T.pts; STEP = T.step
   local track = load("res://tracks/" .. R.track .. "/track.tscn"):instantiate()
   add_child(track)
-  STUNT.build_ramps(track, T, R.track); stunt_track = track
+  stunt_track = track
   cam = get_node("Cam")
   WEATHER = WX.resolve(R.weather or "clear", R.track)
   LT.apply(track, R.track, TI.night)
   WX.setup(self, track, WEATHER, TI.night and TI.tod == "Ночь", (S.data.settings.volume or 0) - 4)
-  local diff = ({0.84, 0.93, 1.0})[R.difficulty or 2]
+  local diff = ({0.8, 0.88, 0.95})[R.difficulty or 2]   -- уровни ботов мягче (игра легче)
   if R.mode == "net" then
     local slot = 1
     for _, id in ipairs(R.order) do
@@ -374,7 +382,6 @@ function _ready()
     local nb = R.bots or 5
     local player_slot = nb + 1
     local pool = {}; for i = 1, #NAMES do pool[i] = NAMES[i] end
-    for i = #pool, 2, -1 do local j = math.random(1, i); pool[i], pool[j] = pool[j], pool[i] end
     if R.opponents then nb = #R.opponents; player_slot = nb + 1 end
     if R.player_first then player_slot = 1 end   -- для проверки при сборке: игрок на поуле
     for b = 1, nb do
@@ -393,6 +400,7 @@ function _ready()
     me = new_racer("player", S.data.car, S.data.name, player_slot, S.stats(S.data.car), S.color(S.data.car))
   end
   for _, r in ipairs(racers) do r.car.grip_k = (r.car.grip_k or CAT.car_by_id[r.car_id].grip) * (WX.grip[WEATHER] or 1) end
+  if R.mode ~= "net" and me then me.car.grip_k = me.car.grip_k * 1.06 end   -- игра легче: машина игрока чуть цепче (в сетевой — честно)
   cam.target = me.car
   cam.mode = S.data.settings.camera or 1
   build_hud()
@@ -403,15 +411,20 @@ end
 
 function _process(dt)
   -- ввод, общий для всех фаз
-  if Input.is_action_just_pressed("pause") and not results_shown then set_pause(not paused) end
-  if Input.is_action_just_pressed("camera") then cam.mode = cam.mode % 4 + 1; S.data.settings.camera = cam.mode end
+  if Input.is_action_just_pressed("pause") and not results_shown then set_pause(cam.fly or not paused) end   -- из облёта Esc возвращает в меню паузы
+  if Input.is_action_just_pressed("camera") then cam.mode = (cam.mode >= 4) and 1 or (cam.mode + 1); S.data.settings.camera = cam.mode; if not paused then Input.mouse_mode = Input.MOUSE_MODE_VISIBLE end end
+  if Input.is_action_just_pressed("free_cam") and not paused and not results_shown then   -- свободная камера: вкл/выкл, вид за машиной запоминается
+    if cam.mode == 5 then cam.mode = S.data.settings.camera or 1 else cam.mode = 5 end
+    show_msg(cam.mode == 5 and "Свободная камера: мышь / правый стик / I J K L, колесо — ближе и дальше" or "Камера за машиной", 2.5)
+    Input.mouse_mode = cam.mode == 5 and Input.MOUSE_MODE_CAPTURED or Input.MOUSE_MODE_VISIBLE
+  end
   cam.look_back = Input.is_action_pressed("look_back")
   if paused and R.mode ~= "net" then return end
   if me and me.car and is_instance_valid(me.car) then WX.update(dt, cam.global_position, me.car.linear_velocity) end
   -- фаза представления трассы
   if phase == "intro" then
     intro_t = intro_t + dt
-    if stunt_track and intro_t > 0.1 then STUNT.build_props(stunt_track, T, R.track); stunt_track = nil end
+    if stunt_track and intro_t > 0.1 then STUNT.build_ramps(stunt_track, T, R.track); STUNT.build_props(stunt_track, T, R.track); stunt_track = nil end
     local ready = intro_t > 2.2 or Input.is_action_just_pressed("ui_accept")
     if R.mode == "net" and ready then
       -- сетевая гонка: хост ждёт, пока все загрузят трассу, и даёт общий старт
@@ -521,7 +534,7 @@ function _process(dt)
       if racing then
         if c.global_basis.y.y < 0.25 then r.flip = r.flip + dt else r.flip = 0 end
         if c.kmh < 4 and (c.throttle > 0.5 or r.kind == "ai") then r.stuck = r.stuck + dt else r.stuck = math.max(0, r.stuck - dt) end
-        if r.flip > 2.0 or r.stuck > (r.kind == "ai" and 3 or 6) or p.y < pt(i).y - 25 or dist > T.width * 4 + 40 then respawn(r) end
+        if r.flip > 2.0 or r.stuck > (r.kind == "ai" and 3 or 4) or p.y < pt(i).y - 25 or dist > T.width * 4 + 40 then respawn(r) end
       end
     end
     r.total = r.lap * NP + ((r.idx - 1) % NP)
