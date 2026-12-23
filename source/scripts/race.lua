@@ -8,6 +8,8 @@ local R = S.race
 local LT = require("res://scripts/lighting.lua")
 local WX = require("res://scripts/weather.lua")
 local STUNT = require("res://scripts/stunts.lua")
+local DEBRIS = require("res://scripts/debris.lua")
+local RW = require("res://scripts/rewards.lua")
 local WEATHER = "clear"
 local T                -- данные трассы (data.lua)
 local TI               -- описание трассы из каталога
@@ -58,7 +60,7 @@ end
 -- ------------------------------------------------------------ машины
 local function spawn_car(id, slot, stats, color)
   local g = T.grid[slot] or T.grid[#T.grid]
-  local car = load("res://cars/" .. id .. "/car.tscn"):instantiate()
+  local car = load(S.car_scene(id)):instantiate()
   car.position = Vector3(g[1], g[2] + 0.3, g[3])
   car.rotation = Vector3(0, g[4], 0)
   add_child(car)
@@ -66,6 +68,8 @@ local function spawn_car(id, slot, stats, color)
   s2.grip = (s2.grip or 1) * (WX.grip[WEATHER] or 1)
   car.setup(id, s2)
   local info = CAT.car_by_id[id]
+  local pc = (info.paint and color) or info.color
+  car.paint_col = Color(pc[1], pc[2], pc[3], 1)
   if info.paint and color then local p = car:get_node_or_null("Paint"); if p then p.albedo_color = Color(color[1], color[2], color[3], 1) end end
   if TI.night or WEATHER == "rain" or WEATHER == "storm" or WEATHER == "fog" then car.set_lights(true) end
   WX.add_spray(car, 4.4)
@@ -217,14 +221,15 @@ local function show_results()
     end
     S.menu_return = "career"
   end
-  S.data.money = S.data.money + reward
+  local tricks = RW.total
+  S.data.money = S.data.money + reward + tricks
   S.data.races = S.data.races + 1
   if place == 1 then S.data.wins = S.data.wins + 1 end
   if me.best then local b = S.data.best[R.track]; if not b or me.best < b then S.data.best[R.track] = me.best end end
   S.save()
   local ui = U.add(self, "Control", {anchor = 9}); hud.results = ui
   U.rect(ui, 0, 0, 1920, 1080, Color(0, 0, 0, 0.45), {anchor = 9})
-  local h = 230 + 52 * #list + ((career_line or career_ok == false) and 64 or 0)
+  local h = 230 + 52 * #list + ((career_line or career_ok == false) and 64 or 0) + (tricks > 0 and 52 or 0)
   local p = U.panel(ui, 4, 0, 0, 1040, h, {skew = 50})
   local head = place == 1 and "ПОБЕДА!" or ("ФИНИШ: " .. place .. " МЕСТО")
   if career_ok == false then head = "НЕ ЗАЧТЕНО: " .. place .. " МЕСТО" end
@@ -245,7 +250,12 @@ local function show_results()
     U.title(p, r.finished and S.fmt_time(r.time) or "—", 580, y + 2, 24, {w = 200})
     U.title(p, S.fmt_time(r.best), 790, y + 2, 24, {w = 200, font_color = U.ACCENT})
   end
-  U.title(p, "НАГРАДА  +" .. S.fmt_money(reward), 60, h - 80, 34, {font_color = U.ACCENT, w = 520})
+  U.title(p, "НАГРАДА  +" .. S.fmt_money(reward + tricks), 60, h - 80, 34, {font_color = U.ACCENT, w = 520})
+  if tricks > 0 then
+    local yy = 148 + 52 * #list
+    U.title(p, "ТРЮКИ  +" .. S.fmt_money(tricks), 60, yy, 26, {font_color = U.GREEN, w = 280})
+    U.label(p, RW.summary(), 340, yy + 4, 18, {w = 660, font_color = U.DIM})
+  end
   if career_line then U.title(p, career_line, 0, h - 150, 28, {w = 1040, horizontal_alignment = 1, font_color = U.GREEN}) end
   if career_ok == false then
     local CR = require("res://scripts/career.lua"); local e = CR.find(R.event)
@@ -287,7 +297,7 @@ local function ai_drive(r, dt)
     local di = (rp.idx - r.idx) % NP
     if di < (70 + speed * 1.2) / STEP or di > NP - 4 then
       r.jump = r.jump or {}
-      local j = r.jump[rp.idx]; if j == nil then j = (PHYS2 and r.kind == "player") or math.random() < 0.55; r.jump[rp.idx] = j end
+      local j = r.jump[rp.idx]; if j == nil then j = (PHYS2 and r.kind == "player") or (math.random() < 0.55 and speed > 27); r.jump[rp.idx] = j end   -- медленный бот препятствие не перепрыгнет — объезжает
       want = j and rp.lat or (rp.lat > 0 and rp.lat - 4.8 or rp.lat + 4.8)
     end
   end
@@ -351,6 +361,7 @@ function _ready()
   local track = load("res://tracks/" .. R.track .. "/track.tscn"):instantiate()
   add_child(track)
   stunt_track = track
+  DEBRIS.reset()
   cam = get_node("Cam")
   WEATHER = WX.resolve(R.weather or "clear", R.track)
   LT.apply(track, R.track, TI.night)
@@ -364,6 +375,7 @@ function _ready()
         if id == NET.me then
           me = new_racer("player", S.data.car, S.data.name, slot, S.stats(S.data.car), S.color(S.data.car))
         else
+          if not CAT.car_by_id[p.car] then p.car = "komar" end   -- машина из мода, которого у нас нет
           local stats = S.stats(p.car)
           if p.up then local c = CAT.car_by_id[p.car]; stats.hp = c.hp * (1 + 0.08 * (p.up.engine or 0)); stats.grip = c.grip * (1 + 0.05 * (p.up.tires or 0)); stats.mass = c.mass * (1 - 0.04 * (p.up.weight or 0)) end
           local r = new_racer("remote", p.car, p.name, slot, stats, p.color, id)
@@ -402,8 +414,10 @@ function _ready()
   for _, r in ipairs(racers) do r.car.grip_k = (r.car.grip_k or CAT.car_by_id[r.car_id].grip) * (WX.grip[WEATHER] or 1) end
   if R.mode ~= "net" and me then me.car.grip_k = me.car.grip_k * 1.06 end   -- игра легче: машина игрока чуть цепче (в сетевой — честно)
   cam.target = me.car
+  cam.sens = S.data.settings.cam_sens or 1
   cam.mode = S.data.settings.camera or 1
   build_hud()
+  RW.start(hud.root)
   get_node("Music").volume_db = (S.data.settings.music or -10) - 6
   get_node("Music"):play()
   phase = "intro"; intro_t = 0
@@ -420,6 +434,8 @@ function _process(dt)
   end
   cam.look_back = Input.is_action_pressed("look_back")
   if paused and R.mode ~= "net" then return end
+  DEBRIS.update(dt)
+  STUNT.update(dt)
   if me and me.car and is_instance_valid(me.car) then WX.update(dt, cam.global_position, me.car.linear_velocity) end
   -- фаза представления трассы
   if phase == "intro" then
@@ -468,8 +484,9 @@ function _process(dt)
     if P2.t <= 0 then P2.t = 0.5
       P2.lines[#P2.lines + 1] = string.format("T=%.1f %.0fkm/h L%d %.0f%% roll%.1f pitch%.1f latg%.2f sk%.2f sa%.2f rs%d up%.2f st%.2f th%.2f br%.2f",
         clock, c.kmh, r.lap, r.idx / NP * 100, roll, pitch, P2.alat, c.skid, c.slip_angle or 0, r.resp or 0, B.y.y, c.steering or 0, c.throttle, c.brakev)
+      P2.lines[#P2.lines + 1] = "  tricks " .. RW.total .. ": " .. RW.summary() .. " hits=" .. (c.hit_count or 0) .. " dmg=" .. string.format("%.1f", c.damage_total or 0)
       P2.lines[#P2.lines + 1] = string.format("  max: roll%.1f pitch%.1f latg%.2f flip%.1fs laps%s ramps%d props%d jumps:%s", P2.roll, P2.pitch, P2.lat, P2.flips, table.concat(P2.laps or {}, ","), #(STUNT.ramps or {}), STUNT.nprops or -1, P2.jumps or "")
-      Save.write("phys_log.txt", table.concat(P2.lines, "\n")); table.remove(P2.lines) end
+      Save.write("phys_log.txt", table.concat(P2.lines, "\n")); table.remove(P2.lines); table.remove(P2.lines) end
   end
   if AUTOPILOT and racing and not PHYS2 then   -- проверка физики при сборке: журнал скоростей, заносов и возвратов на трассу
     log_t = (log_t or 0) - dt
@@ -519,6 +536,7 @@ function _process(dt)
           end
           r.lap = r.lap + 1; r.lap_start = clock
           if r.lap > R.laps then
+            if r == me then RW.finish(me, R.laps) end
             r.finished = true; r.time = clock
             finish_order[#finish_order + 1] = r
             if r == me then
@@ -552,6 +570,8 @@ function _process(dt)
     local log = ""; for i = 1, math.min(3, #NET.log) do log = log .. NET.log[i] .. "\n" end; hud.netlog.text = log
     if NET.host_gone and not NET.host and not results_shown then show_msg("Хост отключился — гонка продолжается", 3) end
   end
+  RW.update(dt, {me = me, racers = racers, T = T, NP = NP, pt = pt, right_of = right_of, tangent = tangent, curv = curv, clock = clock,
+                 racing = racing, accel = Input.get_action_strength("accelerate")})
   -- конец гонки
   if me.finished and not results_shown then
     local all = true; for _, r in ipairs(racers) do if not r.finished then all = false end end

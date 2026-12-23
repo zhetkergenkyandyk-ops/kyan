@@ -2,11 +2,17 @@
 -- торможение двигателем, ручник, звук мотора и шин, дым при заносе. Шины — модель по углу увода (движок, tire_peak_slip).
 -- Управляют ей извне: race.lua задаёт throttle / brakev / steer_in / hand.
 local S = require("res://scripts/state.lua")
+local DEBRIS = require("res://scripts/debris.lua")
 
 driver = "none"          -- player / ai / remote / none
 throttle = 0; brakev = 0; steer_in = 0; hand = false
 gear = 1; rpm = 900; kmh = 0; skid = 0; airborne = false; in_reverse = false; slip_angle = 0
 car_id = ""
+paint_col = Color(0.6, 0.6, 0.62, 1)   -- цвет кузова (для обломков)
+v_old, v_new, stamp = Vector3(0, 0, 0), Vector3(0, 0, 0), -1   -- скорость до и после шага физики (кто кого толкнул)
+shove_t = 0              -- машину толкнули: шины держат хуже, стабилизация выключена
+pushed = nil             -- мы толкнули соперника: {victim, speed} (для наград)
+hit_count = 0            -- сильные удары за гонку (чистый круг, идеальный заезд)
 prestart = false
 
 local GEARS = {3.25, 2.2, 1.65, 1.3, 1.06, 0.88}
@@ -20,6 +26,9 @@ local reverse = false
 local steer_cur = 0
 local last_v = nil
 local hit_cd = 0
+local push_cd = 0
+local broken = {}        -- разбитые фары
+local smoke = nil
 local ready_ok = false
 local remote = nil
 
@@ -65,7 +74,17 @@ end
 
 function set_lights(on)
   local e = on and 9.0 or 0.0
-  get_node("Head0").light_energy = e; get_node("Head1").light_energy = e
+  get_node("Head0").light_energy = broken[0] and 0 or e; get_node("Head1").light_energy = broken[1] and 0 or e
+end
+
+-- нас толкнули: скорость вбок и закрутка от точки касания, на секунду-полторы шины «срываются»
+function shoved(dir, closing, point)
+  if remote or not ready_ok then return end
+  local dv = math.max(0.9, math.min(closing * 0.5, 5.5))
+  local off = point - global_position
+  off = Vector3(off.x, 0, off.z)
+  apply_impulse(Vector3(dir.x, 0, dir.z) * (st.mass * dv), off * 0.6)
+  shove_t = math.min(1.6, 0.5 + closing * 0.14)
 end
 
 function set_remote(on)
@@ -127,6 +146,8 @@ end
 function _physics_process(dt)
   if not ready_ok or remote then return end
   local v = linear_velocity
+  v_old, v_new, stamp = v_new, v, Engine.get_physics_frames()
+  shove_t = math.max(0, shove_t - dt); push_cd = math.max(0, push_cd - dt)
   -- страховка от «катапульты» (удары о машины и поребрики на скорости): вверх не быстрее 7 м/с
   if v.y > 7 then v = Vector3(v.x, 7, v.z); linear_velocity = v end
   local speed = get_speed()
@@ -172,7 +193,9 @@ function _physics_process(dt)
   -- тормоз (с ABS — не срывает колёса в юз) и ручник
   local br = (reverse and 0 or brakev) * st.mass * 9.0
   if speed < -0.5 and throttle > 0.1 then br = math.max(br, st.mass * 8) end
-  for _, k in ipairs({"rl", "rr"}) do W[k].lateral_grip = hand and 0.45 or 1.0 end
+  local loose = shove_t > 0 and 0.55 or 1.0
+  for _, k in ipairs({"rl", "rr"}) do W[k].lateral_grip = (hand and 0.45 or 1.0) * loose end
+  for _, k in ipairs({"fl", "fr"}) do W[k].lateral_grip = loose * 1.1 > 1 and 1.0 or loose * 1.1 end
   if hand then br = math.max(br, st.mass * 4.5); W.fl.use_as_brake = false; W.fr.use_as_brake = false
   else W.fl.use_as_brake = true; W.fr.use_as_brake = true end
   brake = br
@@ -205,7 +228,7 @@ function _physics_process(dt)
   else
     -- лёгкая стабилизация рыскания на скорости (шины уже держат машину сами), почти нет при ручнике — для дрифта
     local w = angular_velocity
-    local k = (hand and 0.05 or 0.22) * math.min(av / 20, 1)
+    local k = ((hand or shove_t > 0) and 0.05 or 0.22) * math.min(av / 20, 1)
     apply_torque(Vector3(0, -w.y * st.mass * k, 0))
     -- на земле: держать кузов ровно, когда он сильно накренился (касание соседа бортом опрокидывало лёгкие машины)
     local up = B.y
@@ -229,7 +252,7 @@ function _physics_process(dt)
   hits(dt, v)
 end
 
--- удары: искры (скольжение по стене — поток, сильный удар — сноп) и повреждения кузова (вмятины, сколы краски, царапины)
+-- удары: искры (скольжение по стене — поток, сильный удар — сноп), вмятины, обломки, разбитые фары, дым
 local spark, burst, spark_t = nil, nil, 0
 local DMG = {}          -- до 4 зон: {p = Vector3 в координатах кузова, w = сила 0…1}
 damage_total = 0
@@ -242,6 +265,15 @@ local function emitter(one)
   p.collide_floor = true; p.bounce = 0.3; p.friction = 0.6
   get_parent():add_child(p); return p
 end
+local function engine_smoke()
+  if smoke then return end
+  smoke = GPUParticles3D.new()
+  smoke.amount = 70; smoke.lifetime = 1.6; smoke.emission_shape = 1; smoke.emission_radius = 0.25; smoke.direction = Vector3(0, 1, 0.3); smoke.spread = 0.4
+  smoke.initial_velocity_min = 0.6; smoke.initial_velocity_max = 1.4; smoke.gravity = Vector3(0, 0.5, 0); smoke.damping = 0.8; smoke.draw_mode = 1
+  smoke.scale_start = 0.18; smoke.scale_end = 1.1; smoke.color_start = Color(0.09, 0.09, 0.1, 0.34); smoke.color_end = Color(0.25, 0.25, 0.27, 0)
+  smoke.emission_energy = 0; smoke.position = Vector3(0, 0.8, -1.4); smoke.local_coords = false
+  add_child(smoke); smoke.emitting = true
+end
 local function add_damage(lp, amt)
   local best, bd = nil, 0.55
   for _, d in ipairs(DMG) do local l = (d.p - lp):length(); if l < bd then best, bd = d, l end end
@@ -249,11 +281,30 @@ local function add_damage(lp, amt)
   elseif #DMG < 4 then DMG[#DMG + 1] = {p = lp, w = math.min(1, amt)}
   else local lo = DMG[1]; for _, d in ipairs(DMG) do if d.w < lo.w then lo = d end end; lo.p = lp; lo.w = math.max(lo.w, math.min(1, amt)) end
   damage_total = 0
-  local paint = get_node_or_null("Paint") or get_node_or_null("Body")
+  local paint, body = get_node_or_null("Paint"), get_node_or_null("Body")   -- мнутся и крашеные панели, и остальной кузов (бамперы, стёкла)
   for i = 1, 4 do local d = DMG[i]
-    if paint then paint["damage" .. (i - 1)] = d and Color(d.p.x, d.p.y, d.p.z, d.w) or Color(0, 0, 0, 0) end
-    if d then damage_total = damage_total + d.w end end
+    local c = d and Color(d.p.x, d.p.y, d.p.z, d.w) or Color(0, 0, 0, 0)
+    if paint then paint["damage" .. (i - 1)] = c end
+    if body then body["damage" .. (i - 1)] = c end
+    if d then damage_total = damage_total + d.w
+      if d.w > 0.55 and d.p.z < -1.3 then broken[d.p.x < 0 and 0 or 1] = true; get_node(d.p.x < 0 and "Head0" or "Head1").light_energy = 0 end
+    end end
+  if damage_total > 1.9 then engine_smoke() end
 end
+
+-- удар о другую машину: кто наезжал сильнее — тот и толкнул
+local function car_contact(h, n, other)
+  if push_cd > 0 or not other.shoved then return end
+  local mine = v_old
+  local theirs = (other.stamp == Engine.get_physics_frames()) and other.v_old or other.v_new
+  local a, b = mine:dot(n), -theirs:dot(n)   -- скорость каждого навстречу другому
+  local closing = a + b
+  if closing < 0.8 or a < b then return end
+  push_cd = 0.5
+  other.shoved(n, closing, h.position)
+  pushed = {victim = other, speed = closing}
+end
+
 function hits(dt, v)
   spark_t = spark_t - dt
   local h = get_hit()
@@ -263,6 +314,9 @@ function hits(dt, v)
     if (h.position - c):dot(n) < 0 then n = -n end   -- n — от машины к препятствию
     local side = math.abs(n.y) < 0.7
     local sp = v:length()
+    local other = h.collider
+    local is_car = other and is_instance_valid(other) and other:is_in_group("car")
+    if is_car and side then car_contact(h, n, other) end
     if (side and dvh > 0.05 and sp > 5) or dvh > 1.2 then
       if not spark then spark = emitter(false); burst = emitter(true) end
       local vd = sp > 0.5 and v / sp or Vector3(0, 0, 0)
@@ -274,8 +328,13 @@ function hits(dt, v)
       end
       spark.emitting = true; spark_t = 0.09
       if dvh > 1.5 then burst:restart() end
-      local paint = get_node_or_null("Paint")
-      if side and dvh > 0.35 then add_damage(to_local(h.position), math.min(dvh * 0.09, 0.45)) end
+      -- о машину мнётся сильнее: удар приходится в тонкое железо
+      local hard = dvh * (is_car and 1.7 or 1.0)
+      if side and hard > 0.3 then add_damage(to_local(h.position), math.min(hard * 0.16, 0.7)) end
+      if side and hard > 1.6 and hit_cd <= 0 then
+        hit_count = hit_count + 1
+        DEBRIS.spawn(get_parent(), h.position - n * 0.1, v, -n, paint_col, math.min((hard - 1.6) / 4, 1), c.y - 0.3)
+      end
     end
   end
   if spark and spark_t <= 0 and spark.emitting then spark.emitting = false end

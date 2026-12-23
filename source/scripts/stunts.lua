@@ -85,6 +85,7 @@ local KINDS = {
   tyre   = {file = "res://models/old_tyre.glb", scale = 1.3, size = Vector3(0.78, 0.2, 0.78), mass = 9, flat = true},
 }
 local all = {}   -- все предметы: после сброса машины те, что рядом с ней, убираются
+local home, gone_t, check_t = {}, {}, 0   -- где стоял предмет; сбитые через несколько секунд пропадают (не копятся на дороге)
 local function prop(root, kind, pos, yaw)
   local k = KINDS[kind]
   local b = RigidBody3D.new()
@@ -93,7 +94,7 @@ local function prop(root, kind, pos, yaw)
   b.position = pos; b.rotation = Vector3(0, yaw, 0)
   root:add_child(b)
   local cs = CollisionShape3D.new(); cs.shape = 0; cs.size = k.size; cs.position = Vector3(0, k.size.y / 2, 0)
-  b:add_child(cs); all[#all + 1] = b
+  b:add_child(cs); all[#all + 1] = b; home[b] = pos
   local m = model(b, k.file, k.scale)
   if k.flat then m.rotation = Vector3(math.pi / 2, 0, 0); m.position = Vector3(0, k.size.y / 2, 0) end   -- покрышка лежит плашмя
   return b
@@ -101,7 +102,7 @@ end
 
 -- трамплины (статичны): после первого шага физики, по лучам на дорогу
 function M.build_ramps(root, T, track_id)
-  all = {}
+  all, home, gone_t = {}, {}, {}
   local st = {s = seed_of(track_id)}
   local spots = ramp_spots(T, 5)
   M.ramps = {}
@@ -195,6 +196,16 @@ function M.free_lane(T, i)
     if d > -30 and d < 30 then return -rp.lat end
   end
   return 0
+end
+function M.update(dt)
+  check_t = check_t - dt
+  if check_t > 0 then return end
+  check_t = 0.25
+  for k = #all, 1, -1 do local b = all[k]
+    if not gone_t[b] and (b.global_position - home[b]):length() > 0.7 then gone_t[b] = 6 end
+    if gone_t[b] then gone_t[b] = gone_t[b] - 0.25
+      if gone_t[b] <= 0 then b:queue_free(); table.remove(all, k); home[b], gone_t[b] = nil, nil end end
+  end
 end
 -- убрать предметы вокруг точки: машина не застревает второй раз в том же завале
 function M.clear(p, rad)

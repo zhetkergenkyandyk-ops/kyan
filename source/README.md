@@ -40,7 +40,15 @@
   `tools/*.mjs` — разбор и правка glb, `phsplit.mjs` — выделение одной модели из набора Poly Haven,
   `simplify.mjs` — упрощение сеток тяжёлых сканов (meshoptimizer), текстуры не меняются.
 - `scripts/stunts.lua` — трамплины и физические предметы (конусы, ящики, бочки), препятствия за трамплинами (блоки, бочки, покрышки); расставляются при загрузке по средней линии трассы, клинья — по лучам на полотно (с учётом поперечного наклона дороги).
-- `engine.patch` — изменения в Quanta Engine: повреждения кузова (`damage0…3` у MeshInstance3D: вмятины в `mesh.vert`,
+  - `fix_backdrop.py` — дальний рельеф опускается ниже основного (раньше местами вылезал на дорогу; запускать после `tracks.py`);
+    `rough_ruins.py` — руины из кубиков превращаются в мятые камни, тёмная кора в джунглях; `fix_glass.py` — целые стёкла
+    у хэтчбека (оба — после `tracks.py` и разделки машин).
+- `tools/vis.cpp` + `tools/interior.mjs` — облегчение салонов: лучами ищутся невидимые снаружи треугольники (удаляются),
+  видимое только через стекло упрощается и делается матовым; `tools/dedupe_tex.py` — одинаковые текстуры машин один раз.
+- `scripts/rewards.lua` — награды за трюки; `scripts/debris.lua` — обломки при ударах; `scripts/mods.lua` — моды
+  (`modkit/` копируется в папку `mods` рядом с exe).
+- `engine.patch` — изменения в Quanta Engine: моды (`fs::setupMods`, `Engine.mods`), `get_interpolated_transform` для камеры без
+  дрожания, плавное появление травы вдали, `Engine.lod_scale`, вмятины с уходом металла внутрь; повреждения кузова (`damage0…3` у MeshInstance3D: вмятины в `mesh.vert`,
   потёртости, царапины и сколы краски в `mesh.frag`), `get_hit()` у RigidBody3D — сильнейший удар за шаг (`physics.cpp`, `lua_api.cpp`); модуль `Net`/`Save`/`Engine` для Lua (`src/game/net.cpp`),
   запуск игры из папки `game` рядом с exe (`src/main.cpp`), ws2_32/iphlpapi для Windows;
   погода в WorldEnvironment — `wetness` (мокрые поверхности) и `puddles` (лужи с рябью от капель):

@@ -28,7 +28,7 @@ local function show_car(id, force)
   if show_car_id == id and not force then return end
   if car_node then car_node:queue_free(); car_node = nil end
   show_car_id = id
-  local c = load("res://cars/" .. id .. "/car.tscn"):instantiate()
+  local c = load(S.car_scene(id)):instantiate()
   c.freeze = true
   c.position = Vector3(0, 0.0, 0)
   -- машина стоит (физика не считается): колёса поднять на просадку пружин, как под весом машины
@@ -57,7 +57,7 @@ local function show_bays()
     local bay = get_node_or_null("Bay" .. (i - 1))
     if bay and want[i] and bay_ids[i] ~= want[i] then
       U.clear(bay); bay_ids[i] = want[i]
-      local c = load("res://cars/" .. want[i] .. "/car.tscn"):instantiate(); c.freeze = true; bay:add_child(c)
+      local c = load(S.car_scene(want[i])):instantiate(); c.freeze = true; bay:add_child(c)
       local info = CAT.car_by_id[want[i]]
       if info.paint then local col = S.color(want[i]); c:get_node("Paint").albedo_color = Color(col[1], col[2], col[3], 1) end
       for _, n in ipairs({"Engine", "Skid", "Hit"}) do local a = c:get_node_or_null(n); if a then a:stop(); a.volume_db = -80 end end
@@ -623,7 +623,7 @@ function settings_screen()
   local p = U.panel(ui, 0, 60, 160, 1000, 790, {skew = 30})
   U.section(p, "ГРАФИКА И ЗВУК", 40, 22)
   local y = 70
-  local function row(name) U.label(p, name, 40, y + 12, 22, {w = 400}); local yy = y; y = y + 62; return yy end
+  local function row(name) U.label(p, name, 40, y + 12, 22, {w = 400}); local yy = y; y = y + 57; return yy end
   local yy = row("Качество графики")
   local q = U.add(p, "OptionButton", {items = table.concat(Q_NAMES, "\n"), selected = st.quality, position = Vector2(440, yy), size = Vector2(500, 52), font_size = 22})
   q:connect("item_selected", function(i) st.quality = i; S.apply_settings(); S.save() end)
@@ -655,6 +655,9 @@ function settings_screen()
   yy = row("Громкость музыки")
   local mus = U.add(p, "Slider", {min_value = -40, max_value = 0, step = 1, value = st.music, position = Vector2(440, yy + 14), size = Vector2(500, 30)})
   mus:connect("value_changed", function(v) st.music = v; get_node("Music").volume_db = v; S.save() end)
+  yy = row("Чувствительность камеры")
+  local cs = U.add(p, "Slider", {min_value = 30, max_value = 250, step = 10, value = math.floor((st.cam_sens or 1) * 100), position = Vector2(440, yy + 14), size = Vector2(500, 30)})
+  cs:connect("value_changed", function(v) st.cam_sens = v / 100; S.save() end)
   yy = row("Сетевой порт (UDP)")
   local port = U.add(p, "LineEdit", {text = tostring(st.port), position = Vector2(440, yy), size = Vector2(200, 52), font_size = 22})
   port:connect("text_changed", function(t) local n = tonumber(t); if n and n > 1024 and n < 65000 then st.port = math.floor(n); S.save() end end)
@@ -669,6 +672,9 @@ function settings_screen()
   U.label(h, "Мало FPS: качество «Среднее» или «Низкое», масштаб 85%. «Ультра + RT» и «Кино» — трассировка лучей для мощных видеокарт. " ..
              "Текстуры 4K требуют 6+ ГБ видеопамяти; при 4 ГБ выберите «Высокое (2K)» (после перезапуска).",
           40, 540, 19, {w = 600, h = 200, autowrap = true, font_color = U.ACCENT})
+  local ml = #S.mods.list > 0 and ("Включены моды: " .. table.concat(S.mods.list, ", ")) or "Моды: положите папку в mods рядом с игрой (пример и памятка уже там)."
+  if #S.mods.errors > 0 then ml = "Ошибка в моде: " .. S.mods.errors[1] end
+  U.label(h, ml, 40, 700, 17, {w = 600, h = 70, autowrap = true, font_color = #S.mods.errors > 0 and U.RED or U.DIM})
   back_button()
 end
 

@@ -1,7 +1,10 @@
 -- Общее состояние игры (один экземпляр на всю игру: require кэширует модуль)
 local J = require("res://scripts/json.lua")
 local CAT = require("res://scripts/catalog.lua")
+local MODS = require("res://scripts/mods.lua")
+MODS.apply(CAT)
 local S = {}
+S.mods = MODS
 S.cat = CAT
 S.version = 1
 S.data = {
@@ -26,6 +29,8 @@ function S.load()
   local txt = Save.read("quanta_racing.json")
   if txt then local t = J.decode(txt); if type(t) == "table" then merge(S.data, t) end end
   S.data.owned.komar = true
+  S.data.modmoney = S.data.modmoney or {}
+  for name, sum in pairs(MODS.money) do if not S.data.modmoney[name] then S.data.modmoney[name] = true; S.data.money = (S.data.money or 0) + sum; S.save() end end
   -- обновление настроек со старых версий: авто-разрешение «мылило» картинку — выключено, качество не выше «Высокого»
   if (S.data.cfgver or 1) < 2 then local st = S.data.settings; st.dynamic_res = false; st.motion_blur = false; st.quality = math.min(st.quality or 2, 2); st.render_scale = math.max(st.render_scale or 1, 1); S.data.cfgver = 2 end
   local CAT = require("res://scripts/catalog.lua")
@@ -40,11 +45,14 @@ function S.save() Save.write("quanta_racing.json", J.encode(S.data)) end
 
 function S.apply_settings()
   local st = S.data.settings
+  Engine.lod_scale = st.quality <= 1 and 0.75 or (st.quality >= 3 and 1.3 or 1.0)   -- деревья вдали: проще на слабых, подробнее на мощных
   Engine.quality = st.quality; Engine.render_scale = st.render_scale; Engine.vsync = st.vsync; Engine.dynamic_res = st.dynamic_res == true
   if Engine.fullscreen ~= st.fullscreen then Engine.fullscreen = st.fullscreen end
 end
 
 function S.car_info(id) return CAT.car_by_id[id or S.data.car] end
+-- сцена машины (машины из модов могут брать модель у другой)
+function S.car_scene(id) local c = CAT.car_by_id[id]; return "res://cars/" .. (c and c.model or id) .. "/car.tscn" end
 function S.track_info(id) return CAT.track_by_id[id] end
 function S.upgrades(id) local u = S.data.upgrades[id]; if not u then u = {engine = 0, tires = 0, weight = 0}; S.data.upgrades[id] = u end return u end
 function S.color(id)

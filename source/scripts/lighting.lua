@@ -8,13 +8,13 @@ local S = require("res://scripts/state.lua")
 L.presets = {
   gp     = {elev = 0.62, col = {1.0, 0.86, 0.68}, e = 1.9,  turb = 2.2, cl = 0.34, vd = 0.0022, vi = 1.8, va = 0.62, fog = 0.8, amb = 1.0},
   coast  = {elev = 0.48, col = {1.0, 0.84, 0.64}, e = 1.85, turb = 2.0, cl = 0.28, vd = 0.0020, vi = 1.8, va = 0.62, fog = 0.8, amb = 1.0},
-  canyon = {elev = 0.30, col = {1.0, 0.70, 0.46}, e = 2.0,  turb = 3.2, cl = 0.18, vd = 0.0026, vi = 2.0, va = 0.65, fog = 0.9, amb = 0.95},
-  alpine = {elev = 0.88, col = {1.0, 0.91, 0.80}, e = 1.95, turb = 1.7, cl = 0.40, vd = 0.0024, vi = 1.8, va = 0.62, fog = 0.8, amb = 1.5},
+  canyon = {elev = 0.30, col = {1.0, 0.70, 0.46}, e = 2.0,  turb = 3.2, cl = 0.18, vd = 0.0026, vi = 2.0, va = 0.65, fog = 0.9, amb = 0.95, ex = 0.82},
+  alpine = {elev = 0.88, col = {1.0, 0.91, 0.80}, e = 1.95, turb = 1.7, cl = 0.40, vd = 0.0024, vi = 1.8, va = 0.62, fog = 0.8, amb = 1.1},
   autumn = {elev = 0.45, col = {1.0, 0.80, 0.56}, e = 1.9,  turb = 2.8, cl = 0.42, vd = 0.0045, vi = 2.4, va = 0.68, fog = 0.8, amb = 1.0},
-  frozen = {elev = 0.45, col = {1.0, 0.88, 0.74}, e = 1.7,  turb = 1.6, cl = 0.28, vd = 0.0020, vi = 1.6, va = 0.62, fog = 0.9, amb = 1.35},
+  frozen = {elev = 0.45, col = {1.0, 0.88, 0.74}, e = 1.7,  turb = 1.6, cl = 0.28, vd = 0.0020, vi = 1.6, va = 0.62, fog = 0.9, amb = 1.1},
   port   = {elev = 0.10, col = {1.0, 0.58, 0.32}, e = 1.7,  turb = 4.5, cl = 0.38, vd = 0.0030, vi = 2.2, va = 0.7,  fog = 0.9, amb = 0.9},
   pines  = {elev = 0.32, col = {1.0, 0.84, 0.64}, e = 1.85, turb = 2.4, cl = 0.38, vd = 0.0040, vi = 2.3, va = 0.68, fog = 0.9, amb = 1.05},
-  dunes  = {elev = 0.85, col = {1.0, 0.9, 0.76},  e = 1.85, turb = 2.6, cl = 0.12, vd = 0.0008, vi = 1.0, va = 0.6,  fog = 0.45, amb = 0.95},
+  dunes  = {elev = 0.85, col = {1.0, 0.9, 0.76},  e = 1.65, turb = 2.6, cl = 0.12, vd = 0.0008, vi = 1.0, va = 0.6,  fog = 0.45, amb = 0.85, ex = 0.7},
   lakes  = {elev = 0.22, col = {1.0, 0.76, 0.5},  e = 1.8,  turb = 2.6, cl = 0.3,  vd = 0.0026, vi = 2.0, va = 0.66, fog = 0.85, amb = 1.0},
   jungle = {elev = 0.85, col = {1.0, 0.92, 0.76}, e = 2.0,  turb = 2.8, cl = 0.4,  vd = 0.0030, vi = 2.4, va = 0.72, fog = 0.7, amb = 1.1},
   sf     = {elev = 0.55, col = {1.0, 0.88, 0.72}, e = 1.85, turb = 2.4, cl = 0.3,  vd = 0.0024, vi = 1.8, va = 0.62, fog = 1.1, amb = 1.05},
@@ -32,9 +32,9 @@ function L.apply(track, id, night)
   local stg = S.data.settings
   env.chromatic_aberration = 0; env.film_grain = 0; env.motion_blur = (stg.motion_blur and 0.2 or 0)
   env.contact_shadows = true; env.sharpen = 0.55; env.ssao_enabled = true; env.ssao_intensity = 1.25; env.ssao_radius = 1.1
-  env.volumetric_fog_enabled = true; env.volumetric_fog_density = p.vd; env.volumetric_fog_intensity = p.vi
+  env.volumetric_fog_enabled = true; env.volumetric_fog_density = p.vd * 0.5; env.volumetric_fog_intensity = p.vi * 0.7
   env.volumetric_fog_anisotropy = p.va; env.volumetric_fog_length = 140
-  env.glow_enabled = true; env.glow_intensity = 1.0
+  env.glow_enabled = true; env.glow_intensity = 0.7
   -- непрямой свет по экрану (отражённый свет от земли и стен)
   env.ssil_enabled = true; env.ssil_intensity = 1.15; env.gi_method = 0
   -- производительность: тяжёлые эффекты — по качеству. «Высокое» (по умолчанию) — без SSIL, тени и лучи покороче;
@@ -49,6 +49,7 @@ function L.apply(track, id, night)
   end
   if q <= 1 then
     env.contact_shadows = false; env.clouds_shadows = false
+    env.ssr_enabled = false; env.volumetric_fog_enabled = false
     for _, ch in ipairs(track:get_children()) do
       if ch:is_class("Grass3D") then ch.density = ch.density * (q == 0 and 0.35 or 0.6); ch.lod_distance = ch.lod_distance * 0.7 end
     end
@@ -66,13 +67,13 @@ function L.apply(track, id, night)
   sun.shadow_enabled = true
   env.background_mode = 2; env.sky_type = 1; env.turbidity = p.turb
   env.clouds_enabled = true; env.clouds_coverage = p.cl; env.clouds_shadows = (stg.quality or 2) >= 3
-  env.ambient_light_source = 0; env.ambient_light_energy = p.amb * 1.25; env.reflected_light_energy = 1.0
+  env.ambient_light_source = 0; env.ambient_light_energy = p.amb * 1.1; env.reflected_light_energy = 1.0
   -- воздушная перспектива: тёплая дымка вдали
-  env.fog_enabled = true; env.fog_density = (env.fog_density or 0.0003) * p.fog; env.fog_sun_scatter = 0.65
+  env.fog_enabled = true; env.fog_density = (env.fog_density or 0.0003) * p.fog * 0.6; env.fog_sun_scatter = 0.2
   env.fog_light_color = Color(0.78 * p.col[1], 0.74 * p.col[2] + 0.1, 0.66 * p.col[3] + 0.2, 1)
   -- плёночный тонмаппинг AgX (обычный, не «сочный»): естественные цвета без кислотности, контраст — коррекцией
-  env.tonemap_mode = 4; env.tonemap_exposure = 1.0; env.tonemap_white = 8
-  env.adjustment_enabled = true; env.adjustment_saturation = 1.02; env.adjustment_contrast = 1.08; env.adjustment_brightness = 1.0
+  env.tonemap_mode = 4; env.tonemap_exposure = p.ex or 0.88; env.tonemap_white = 8
+  env.adjustment_enabled = true; env.adjustment_saturation = 1.06; env.adjustment_contrast = 1.11; env.adjustment_brightness = 1.0
   env.vignette = 0.2
 end
 
