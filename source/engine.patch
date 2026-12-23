@@ -51,6 +51,18 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
 +  oCol = vec4(s / max(w, 1e-4), c0.g, 0, 0);   // знак глубины (метка «рядом движущийся объект») сохраняется
  }
  #endif
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/common.glsl src_engine/shaders/common.glsl
+--- eng/QuantaEngine_source/shaders/common.glsl	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/shaders/common.glsl	2026-12-23 12:30:13.671296303 +0000
+@@ -40,7 +40,7 @@
+   vec4 uVsmD;        // карта подвижных объектов (каждый кадр): xy — угол относительно камеры в пространстве света (м), z — 1/сторона (1/м), w — 1: есть
+   vec4 uRT;          // аппаратные лучи: x — тени, y — отражения, z — непрямой свет и AO, w — дальность лучей непрямого света (м)
+   vec4 uLtc;         // bindless: x, y — таблицы LTC (площадной свет), z — первый слой глубины атласа теней ламп, w — 1: мягкие тени ламп по размеру (PCSS)
+-  vec4 uTune;        // x — сдвиг мип-уровней текстур материалов (при апскейле — резче, как советуют DLSS/FSR), y, z, w — запас
++  vec4 uTune;        // x — сдвиг мип-уровней текстур материалов (при апскейле — резче, как советуют DLSS/FSR), y, z — погода, w — включены лучи
+   vec4 uQ0;          // точные настройки: x — лучей непрямого света на пиксель, y — лучей отражений, z — лучей тени, w — вес нового кадра в накоплении (0 — по умолчанию)
+   vec4 uQ1;          // x — шагов луча по экрану, y — порог шероховатости отражений лучами, z — шагов контактных теней, w — множитель их длины
+   vec4 uQ2;          // x — выборок AO, y — выборок экранного непрямого света, z — выборок сглаживания тени (ближний каскад)
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/light.frag src_engine/shaders/light.frag
 --- eng/QuantaEngine_source/shaders/light.frag	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/shaders/light.frag	2026-12-22 15:56:42.969544747 +0000
@@ -180,8 +192,8 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    if (dbg == 5) { oCol = vec4(vx ? vg.rgb : irr * uMisc.x, 1); return; }   // непрямой свет
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/mesh.frag src_engine/shaders/mesh.frag
 --- eng/QuantaEngine_source/shaders/mesh.frag	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/shaders/mesh.frag	2026-12-22 16:38:19.478337786 +0000
-@@ -76,13 +76,22 @@
++++ src_engine/shaders/mesh.frag	2026-12-23 13:12:00.669178058 +0000
+@@ -76,23 +76,37 @@
    tn.xy *= inst[vI].albedo.w; return normalize(cotangent(N, vWP, vLP.xz) * normalize(tn + vec3(0, 0, 1e-4)));
  }
  float tRough(vec4 w) { return dot(w, inst[vI].rmac); }
@@ -205,7 +217,37 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
  #ifdef FORWARD
    vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
    vec4 em4 = inst[vI].emission;
-@@ -181,6 +190,55 @@
+-  int kind = inst[vI].flags.z;
++  int kind = inst[vI].flags.z; float waveR = 0.0;
+   if (kind == 1) {   // вода: две бегущие ряби (процедурные нормали)
+-    float t = uCamPos.w; vec2 p = vWP.xz;
+-    vec2 g = vec2(0);
+-    g += vec2(cos(dot(p, vec2(0.83, 0.55)) * 1.7 + t * 1.3), cos(dot(p, vec2(-0.47, 0.88)) * 2.3 + t * 1.7)) * 0.08;
+-    g += vec2(cos(dot(p, vec2(0.21, -0.97)) * 5.1 + t * 2.9), cos(dot(p, vec2(0.95, 0.31)) * 6.7 + t * 3.3)) * 0.035;
+-    g += vec2(sin(dot(p, vec2(-0.71, -0.7)) * 13.0 + t * 4.1), sin(dot(p, vec2(0.6, -0.8)) * 17.0 + t * 5.0)) * 0.012;
++    // рябь мельче пикселя вдали не рисуется, а уходит в шероховатость — иначе море рябит белым шумом
++    float t = uCamPos.w; vec2 p = vWP.xz; vec2 g = vec2(0); float lost = 0.0;
++    vec2 dx = dFdx(p), dy = dFdy(p);
++#define WAVE(dir, fr, sp, ax, am) { vec2 q = (dir) * (fr); float w = abs(dot(q, dx)) + abs(dot(q, dy)); float k = 1.0 - smoothstep(0.6, 2.4, w); g += (ax) * (cos(dot(p, q) + t * (sp)) * (am) * k); lost += (am) * (am) * (1.0 - k * k); }
++    WAVE(vec2(0.62, 0.78), 0.11, 0.5, vec2(0.62, 0.78), 0.035) WAVE(vec2(-0.89, 0.45), 0.23, 0.8, vec2(-0.89, 0.45), 0.035)
++    WAVE(vec2(0.83, 0.55), 1.7, 1.3, vec2(1, 0), 0.07) WAVE(vec2(-0.47, 0.88), 2.3, 1.7, vec2(0, 1), 0.07)
++    WAVE(vec2(0.21, -0.97), 5.1, 2.9, vec2(1, 0), 0.035) WAVE(vec2(0.95, 0.31), 6.7, 3.3, vec2(0, 1), 0.035)
++    WAVE(vec2(-0.71, -0.7), 13.0, 4.1, vec2(1, 0), 0.012) WAVE(vec2(0.6, -0.8), 17.0, 5.0, vec2(0, 1), 0.012)
++#undef WAVE
++    waveR = sqrt(lost);
+     N = normalize(N + vec3(g.x, 0.0, g.y));
+   }
+   if (em4.w > 0.0 && tx.y != 0u) {
+@@ -100,7 +114,7 @@
+     N = normalize(cotangent(N, vWP, (gFlags & 4) != 0 ? vWP.xz : vUV) * normalize(tn));
+   }
+   vec4 orm = samp(tx.z);
+-  float rough = clamp(orm.g * rmac.x, 0.02, 1.0), metal = saturate(orm.b * rmac.y);
++  float rough = clamp(orm.g * rmac.x, 0.02, 1.0), metal = saturate(orm.b * rmac.y); rough = min(sqrt(rough * rough + waveR), 1.0);
+   vec3 P = vWP, cam = uCamPos.xyz; vec3 V = uJitter.w > 0.5 ? vec3(uInvView[2]) : normalize(cam - P);
+   float vd = viewDepth(P); vec2 px = gl_FragCoord.xy; vec2 suv = px * uRes.zw;
+   float op = saturate(a.a);
+@@ -181,6 +195,55 @@
    vec4 orm = terr ? vec4(1, 1, 0, 1) : samp(tx.z);   // glTF: R — AO, G — шероховатость, B — металл
    float rough = clamp(terr ? tRough(tw) : orm.g * rmac.x, 0.03, 1.0), metal = terr ? 0.0 : saturate(orm.b * rmac.y);
    float ao = terr ? 1.0 : mix(1.0, orm.r, rmac.w);
@@ -261,7 +303,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    // геометрическое сглаживание бликов (меньше мерцания на мелких деталях)
    vec3 dn = fwidth(N); rough = max(rough, min(sqrt(dot(dn, dn)) * 0.35, 0.6));
    bool dbgC = int(uMisc.w + 0.5) == 7;   // отладка «Кластеры»: у каждого кластера свой цвет, обычные сетки — серые
-@@ -192,6 +250,8 @@
+@@ -192,6 +255,8 @@
    if ((gFlags & 256) != 0) em *= vCol.rgb;   // частицы: свечение — своего цвета у каждой
    float fl = (gFlags & 2) != 0 ? 1.0 : (gFlags & 64) != 0 ? 0.25 : 0.0;   // 1 — без освещения, ¼ — листва (свет просвечивает)
    if (fl > 0.5) em = a.rgb;   // без освещения: цвет как есть
@@ -272,8 +314,8 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    oPick = uvec2(vI + 1u, floatBitsToUint(gl_FragCoord.z));
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/mesh.vert src_engine/shaders/mesh.vert
 --- eng/QuantaEngine_source/shaders/mesh.vert	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/shaders/mesh.vert	2026-12-23 07:05:14.736654884 +0000
-@@ -29,10 +29,27 @@
++++ src_engine/shaders/mesh.vert	2026-12-23 12:30:11.066019158 +0000
+@@ -29,10 +29,30 @@
      mat4 SP = bones[o + nb + aJ.x] * w.x + bones[o + nb + aJ.y] * w.y + bones[o + nb + aJ.z] * w.z + bones[o + nb + aJ.w] * w.w;
      pos = (S * vec4(aPos, 1.0)).xyz; nrm = mat3(S) * aN; ppos = (SP * vec4(aPos, 1.0)).xyz;
    }
@@ -283,8 +325,10 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
 +  if ((inst[id].flags.x & 2048) != 0 && inst[id].emission.w < 0.0) {
 +    float k = floor(aUV.x * 0.5); uvIn.x = aUV.x - 2.0 * k;
 +    float tf = -inst[id].emission.w, rank = (k + 0.5) / 64.0;
-+    float f = 1.0 - smoothstep(tf * 0.25, tf, distance((M * vec4(aPos.x, 0.0, aPos.z, 1.0)).xyz, uCamPos.xyz));
-+    float h = clamp((f * 1.25 - rank) * 4.0, 0.0, 1.0); h = h * h * (3.0 - 2.0 * h); pos.y *= h; ppos.y *= h;
++    float f = 1.0 - smoothstep(tf * 0.25, tf, distance(M[3].xyz, uCamPos.xyz));   // одно расстояние на весь пучок — без растянутых треугольников
++    float h = clamp((f * 1.25 - rank) * 4.0, 0.0, 1.0); h = h * h * (3.0 - 2.0 * h);
++    // совсем низкий пучок не расплющивается по земле, а убирается целиком
++    if (h < 0.2) { pos = vec3(0.0); ppos = vec3(0.0); } else { pos.y *= h; ppos.y *= h; }
 +  }
 +  // вмятины: вершины у точек удара вдавлены по нормали (неровно — мятый металл)
 +  for (int i = 0; i < 4; i++) { vec4 d = inst[id].dmg[i]; if (d.w <= 0.0) continue;
@@ -292,8 +336,9 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
 +    // вглубь кузова — к его середине (все детали у точки удара уезжают вместе, без дыр между панелями), плюс складки
 +    vec3 inw = vec3(-d.x, 0.62 - d.y, -d.z * 0.55); inw /= max(length(inw), 0.1);
 +    vec3 cr = vec3(sin(aPos.y * 21.0 + aPos.z * 13.0), sin(aPos.z * 19.0 + aPos.x * 17.0), sin(aPos.x * 23.0 + aPos.y * 11.0));
-+    vec3 off = (inw * 0.17 + cr * 0.035) * (d.w * k * k); pos += off; ppos += off;
-+    nrm = normalize(nrm + cr.zxy * (0.45 * d.w * k)); }
++    // с трассировкой лучей (uTune.w) форма не меняется: лучи видят исходный кузов, и вдавленное место чернело бы — там вмятина только светом
++    vec3 off = uTune.w > 0.5 ? vec3(0.0) : (inw * 0.085 + cr * 0.018) * (d.w * k * k); pos += off; ppos += off;
++    nrm = normalize(nrm + cr.zxy * ((uTune.w > 0.5 ? 0.6 : 0.4) * d.w * k)); }
    vec4 wp = M * vec4(pos, 1.0);
    vec4 uvx = inst[id].uvXform; int fl = inst[id].flags.x;
    bool windy = (fl & 32) != 0;   // ветер: альфа цвета вершины — вес качания, не прозрачность
@@ -412,7 +457,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
  }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/rt_refl.frag src_engine/shaders/rt_refl.frag
 --- eng/QuantaEngine_source/shaders/rt_refl.frag	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/shaders/rt_refl.frag	2026-12-22 15:08:55.926799296 +0000
++++ src_engine/shaders/rt_refl.frag	2026-12-23 14:18:41.418335840 +0000
 @@ -40,8 +40,9 @@
        vec3 amb = skyL(h.N, mips); float ambK = 0.5;
        vec4 hc = uViewProj * vec4(h.P, 1.0);   // точка попадания на экране этого кадра — её непрямой свет (уже посчитан)
@@ -424,6 +469,25 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
      }
      L += min(Li * uMisc.y, vec3(64.0));
    }
+@@ -49,8 +50,16 @@
+   if (pc.reset == 0) {
+     vec2 puv = vUV - texture(gVel, vUV).xy;
+     if (onScreen(puv)) {
+-      vec4 ph = textureLod(tPrev, puv, 0.0); vec4 pcp = uPrevViewProj * vec4(P, 1.0); float pvd = uJitter.w > 0.5 ? vd : pcp.w;
+-      if (abs(ph.a - pvd) < 0.05 * pvd + 0.05) L = mix(ph.rgb, L, uQ0.w > 0.0 ? max(uQ0.w, 0.6 * step(rough, 0.04)) : mix(0.6, 0.12, saturate(rough / 0.4)));
++      vec4 pcp = uPrevViewProj * vec4(P, 1.0); float pvd = uJitter.w > 0.5 ? vd : pcp.w, tol = 0.05 * pvd + 0.05;
++      vec4 ph = textureLod(tPrev, puv, 0.0); float ok = step(abs(ph.a - pvd), tol); vec3 hist = ph.rgb * ok; float w = ok, k = saturate((rough - 0.04) / 0.12);
++      if (k > 0.0) {   // шероховатое: история собирается с соседних точек — крупинки от ярких окон и вывесок расходятся, а не мерцают
++        vec2 px = (1.0 + 2.5 * k) / vec2(textureSize(tPrev, 0)); float a0 = rtRand(gl_FragCoord.xy, 5.0).x * 6.2831853;
++        for (int i = 0; i < 6; i++) { float a = a0 + float(i) * 1.0471976; vec4 q = textureLod(tPrev, puv + vec2(cos(a), sin(a)) * px * (i % 2 == 0 ? 1.0 : 2.2), 0.0); float g = step(abs(q.a - pvd), tol * 1.5) * k; hist += q.rgb * g; w += g; }
++      }
++      if (w > 0.0) { hist /= w;
++        if (k > 0.0) { float lu = dot(L, vec3(0.2126, 0.7152, 0.0722)), lim = dot(hist, vec3(0.2126, 0.7152, 0.0722)) * mix(8.0, 3.0, k) + mix(1.0, 0.04, k) / max(uMisc.y, 1e-3); if (lu > lim) L *= lim / lu; }
++        L = mix(hist, L, uQ0.w > 0.0 ? max(uQ0.w, 0.6 * step(rough, 0.04)) : mix(0.6, 0.08, saturate(rough / 0.2)));
++      }
+     }
+   }
+   oCol = vec4(L, vd);
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/rt_sw.glsl src_engine/shaders/rt_sw.glsl
 --- eng/QuantaEngine_source/shaders/rt_sw.glsl	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/shaders/rt_sw.glsl	2026-12-22 15:09:10.889423342 +0000
@@ -2682,7 +2746,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +void netShutdown() { closeSock(); }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/physics.cpp src_engine/src/game/physics.cpp
 --- eng/QuantaEngine_source/src/game/physics.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/game/physics.cpp	2026-12-22 17:04:33.398782639 +0000
++++ src_engine/src/game/physics.cpp	2026-12-23 13:48:27.690216580 +0000
 @@ -563,16 +563,20 @@
      vec3 p = pts[i] + n * (r + s * .5f); out.push_back({p, flip ? -n : n, s}); }
  }
@@ -2708,18 +2772,24 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    if (sE > relTol * sF + absTol) {   // ребро — ребро: одна точка
      vec3 n = dot(d, nE) < 0 ? -nE : nE;
      vec3 pa = A.R.pos(); for (int k = 0; k < 3; k++) if (k != eA) pa += a[k] * (A.half[k] * (dot(a[k], n) > 0 ? 1.f : -1.f));
-@@ -617,7 +621,9 @@
+@@ -617,7 +621,15 @@
        for (int i = 0; i < 8; i++) { float s = dot(bv[i] - tr[0], N); if (s > margin || s < -thick) continue;
          vec3 pp = bv[i] - N * s; vec3 c = closestTri(pp, tr[0], tr[1], tr[2]); if (length(c - pp) > 1e-4f) continue;
          out.push_back({bv[i] - N * (s * .5f), -N, s}); }
 -      for (int i = 0; i < 3; i++) { vec3 nb; float s = sdBox(A, tr[i], &nb); if (s > margin) continue; out.push_back({tr[i] - nb * (s * .5f), nb, s}); }
 +      // вершины треугольников — только при касании, без «предсказанных» контактов: у вершины впереди-внизу нормаль косая,
 +      // а линейный прогноз расстояния за шаг уходит в минус, хотя кузов идёт над ней — машину на скорости подбрасывало
-+      for (int i = 0; i < 3; i++) { vec3 nb; float s = sdBox(A, tr[i], &nb); if (s > std::min(margin, .03f)) continue; out.push_back({tr[i] - nb * (s * .5f), nb, s}); }
++      for (int i = 0; i < 3; i++) { vec3 nb; float s = sdBox(A, tr[i], &nb); if (s > std::min(margin, .03f)) continue;
++        // направление — по самому треугольнику: у вершины дороги под носом машины ближайшая грань коробки — лобовая,
++        // и на приземлении после прыжка кузов «врезался» в ровную дорогу и вставал на месте
++        if (dot(nb, -N) < .7f) { if (s >= 0) continue; vec3 l = tr[i] - A.R.pos(); float ex = 1e9f;   // выход вершины из коробки вдоль нормали треугольника
++          for (int k = 0; k < 3; k++) { vec3 ax = A.R.col(k); float dn = dot(ax, -N), q0 = dot(ax, l); if (std::fabs(dn) > 1e-4f) ex = std::min(ex, ((dn > 0 ? A.half[k] : -A.half[k]) - q0) / dn); }
++          if (ex > .25f || ex < 0) continue; nb = -N; s = -ex; }
++        out.push_back({tr[i] - nb * (s * .5f), nb, s}); }
      } else {
        int k = 1 + (int)std::ceil(length(rb - ra) / std::max(rr, .01f));
        for (int i = 0; i <= k; i++) { vec3 p = lerp(ra, rb, k ? (float)i / k : 0.f); vec3 c = closestTri(p, tr[0], tr[1], tr[2]); vec3 v = c - p; float dl = length(v);
-@@ -629,14 +635,14 @@
+@@ -629,14 +641,14 @@
      }
    });
  }
@@ -2736,7 +2806,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  }
  
  // ---- решатель ----
-@@ -852,6 +858,9 @@
+@@ -852,6 +864,9 @@
      uint32_t mask = (uint32_t)std::max(vn->i("collision_mask"), 0); bool moving = std::fabs(engine) > 1e-3f;
      for (Node* w : wl) { WheelRT& W = wheels[w->id];
        if (!W.init) { W.init = true; W.restPos = w->v3("position"); W.restRot = w->v3("rotation"); W.restScale = w->v3("scale"); }
@@ -2746,7 +2816,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
        float rad = std::max(w->f("wheel_radius"), .01f), rest = std::max(w->f("suspension_rest_length"), 0.f);
        vec3 centerRest = xformPoint(G, W.restPos), mount = centerRest + up * rest;
        W.steer = w->b("use_as_steering") ? steer : 0.f;
-@@ -860,20 +869,42 @@
+@@ -860,20 +875,42 @@
        if (W.contact) {
          dist = std::max(hit.t - rad, 0.f); W.comp = rest - dist; W.ground = hit.collider;
          vec3 r = hit.pos - s.x; vec3 vp = s.v + cross(s.w, r);
@@ -2794,7 +2864,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
          W.spin = wrapAngle(W.spin - vlong / rad * dt); W.rpm = vlong / rad * 60 / TAU;
        } else { W.comp = 0; W.ground = nullptr; W.skid = 0; if (w->b("use_as_traction") && moving) W.spin = wrapAngle(W.spin - (engine > 0 ? 1.f : -1.f) * 8 * dt); }
        vec3 cl = W.restPos + vec3(0, W.comp / std::max(vsc.y, 1e-4f), 0);
-@@ -901,11 +932,11 @@
+@@ -901,11 +938,11 @@
    auto makeMan = [&](int k, int l, int ob, const Body& A, const Body& B, std::vector<Man>& outM, std::vector<Cand>& cv) {
      const SB& sa = R.sb[k];
      float va = sa.ccd ? length(sa.v) : 0.f, vb = l >= 0 ? (R.sb[l].ccd ? length(R.sb[l].v) : 0.f) : length(kinVel(B));
@@ -2808,7 +2878,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
        // группы по нормали (на сетке тело может касаться пола и стены сразу): до 4 многообразий по 4 точки
        std::sort(cv.begin(), cv.end(), [](const Cand& x, const Cand& y) { return x.s < y.s; });
        Cand grp[4][24]; int gn[4] = {0, 0, 0, 0}; vec3 gN[4]; int ng = 0;
-@@ -914,7 +945,11 @@
+@@ -914,7 +951,11 @@
          bool dup = false; for (int i = 0; i < gn[g]; i++) if (dot(grp[g][i].p - c.p, grp[g][i].p - c.p) < 1e-6f) { dup = true; break; }
          if (!dup && gn[g] < 24) grp[g][gn[g]++] = c; }
        for (int g = 0; g < ng; g++) {
@@ -2821,7 +2891,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
          M.key = fnv(&A.n->id, 8, fnv(&B.n->id, 8)) ^ ((uint64_t)(ia * 977 + ib * 131 + g) << 48);
          Cand red[4]; M.np = reduce4(grp[g], gn[g], M.n, red);
          for (int i = 0; i < M.np; i++) { M.p[i].lA = red[i].p; M.p[i].adj = red[i].s; }
-@@ -1112,6 +1147,11 @@
+@@ -1112,6 +1153,11 @@
      R.cache[M.key] = C; }
    // 6) запись в узлы, сон, касания и сигналы (по порядку тел, как раньше)
    std::vector<std::vector<uint64_t>> touch(NS);
@@ -3147,7 +3217,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  };
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/renderer.cpp src_engine/src/render/renderer.cpp
 --- eng/QuantaEngine_source/src/render/renderer.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/render/renderer.cpp	2026-12-23 06:38:48.646337037 +0000
++++ src_engine/src/render/renderer.cpp	2026-12-23 12:30:13.669937553 +0000
 @@ -31,8 +31,8 @@
  };
  static_assert(sizeof(FrameUBO) <= gpu::UBO_SLOT, "UBO");
@@ -3180,7 +3250,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      F.q2 = {(float)u.ssaoSamples, (float)u.ssgiSamples, (float)u.shadowTaps, 0}; }
    F.ltc = {(float)s_ltc[0], (float)s_ltc[1], (float)s_psRaw, s_psRawOK && q >= 2 ? 1.f : 0.f};   // мягкие тени ламп по размеру — с «Высокого»
 -  F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, 0, 0, 0};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
-+  F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, std::max(env.wetness, 0.f), std::max(env.puddles, 0.f), 0};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
++  F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, std::max(env.wetness, 0.f), std::max(env.puddles, 0.f), (rtSh || rtFx) ? 1.f : 0.f};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
    float vxVs0 = 2.f * clampf(env.giDistance, 8.f, 400.f) / (float)(VXR << (VXNL - 1));
    vec3 vxWant[VXNL];
    if (vxOn) {

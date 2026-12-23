@@ -8,6 +8,7 @@ local R = S.race
 local LT = require("res://scripts/lighting.lua")
 local WX = require("res://scripts/weather.lua")
 local STUNT = require("res://scripts/stunts.lua")
+local SCENERY = require("res://scripts/scenery.lua")
 local DEBRIS = require("res://scripts/debris.lua")
 local RW = require("res://scripts/rewards.lua")
 local WEATHER = "clear"
@@ -365,6 +366,7 @@ function _ready()
   cam = get_node("Cam")
   WEATHER = WX.resolve(R.weather or "clear", R.track)
   LT.apply(track, R.track, TI.night)
+  SCENERY.setup(track, R.track)
   WX.setup(self, track, WEATHER, TI.night and TI.tod == "Ночь", (S.data.settings.volume or 0) - 4)
   local diff = ({0.8, 0.88, 0.95})[R.difficulty or 2]   -- уровни ботов мягче (игра легче)
   if R.mode == "net" then
@@ -436,6 +438,7 @@ function _process(dt)
   if paused and R.mode ~= "net" then return end
   DEBRIS.update(dt)
   STUNT.update(dt)
+  SCENERY.update(dt)
   if me and me.car and is_instance_valid(me.car) then WX.update(dt, cam.global_position, me.car.linear_velocity) end
   -- фаза представления трассы
   if phase == "intro" then
@@ -471,6 +474,12 @@ function _process(dt)
     local c = r.car; local B = c.global_basis; local v = c.linear_velocity
     P2 = P2 or {t = 0, roll = 0, pitch = 0, lat = 0, flips = 0, lv = v, lines = {}}
     local acc = (v - P2.lv) / math.max(dt, 1e-3); P2.lv = v
+    P2.sp = P2.sp or {}; table.insert(P2.sp, 1, c.kmh); P2.sp[16] = nil
+    if (P2.sp[15] or 0) - c.kmh > 45 and (P2.crash_t or -9) < clock - 2 then P2.crash_t = clock   -- резкая остановка: кто рядом
+      local near = {}; local p0 = c.global_position
+      for _, o in ipairs(racers) do if o ~= r then local d = o.car.global_position - p0; if d:length() < 9 then near[#near + 1] = string.format("%s d%.1f h%.1f %.0fkm/h", o.name, d:length(), d.y, o.car.kmh) end end end
+      for _, b in ipairs(STUNT.bodies and STUNT.bodies() or {}) do local d = b.global_position - p0; if d:length() < 7 then near[#near + 1] = string.format("предмет %.0fкг d%.1f h%.1f", b.mass, d:length(), d.y) end end
+      P2.lines[#P2.lines + 1] = string.format("УДАР T=%.1f %.0f->%.0f поз %.1f %.1f %.1f дорога y%.1f: ", clock, P2.sp[15], c.kmh, p0.x, p0.y, p0.z, pt(r.idx).y) .. table.concat(near, "; ") end
     local roll = math.deg(math.asin(math.max(-1, math.min(1, B.x.y)))); local pitch = math.deg(math.asin(math.max(-1, math.min(1, -B.z.y))))
     local lat = acc:dot(B.x) / 9.81
     P2.alat = (P2.alat or 0) + (lat - (P2.alat or 0)) * math.min(dt * 8, 1)

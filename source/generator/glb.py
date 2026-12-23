@@ -51,6 +51,11 @@ def write(path, meshes, use_colors=False):
     texcache = {}
     def tex(data):
         if data is None: return None
+        if isinstance(data, str) and SHARED_DIR and os.path.abspath(data).startswith(os.path.dirname(os.path.abspath(SHARED_DIR)) + os.sep):   # уже лежит в игре — просто ссылка
+            if data not in texcache:
+                gl['images'].append({'uri': os.path.relpath(os.path.abspath(data), os.path.dirname(os.path.abspath(path))).replace(os.sep, '/')})
+                gl['textures'].append({'sampler': 0, 'source': len(gl['images']) - 1}); texcache[data] = len(gl['textures']) - 1
+            return texcache[data]
         if isinstance(data, str) and SHARED_DIR:   # общая текстура: файл рядом с игрой, в glb — только ссылка (один файл на все трассы)
             if data in texcache: return texcache[data]
             os.makedirs(SHARED_DIR, exist_ok=True); dst = os.path.join(SHARED_DIR, os.path.basename(data))

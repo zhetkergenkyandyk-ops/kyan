@@ -100,6 +100,8 @@ local function prop(root, kind, pos, yaw)
   return b
 end
 
+function M.bodies() return all end
+
 -- трамплины (статичны): после первого шага физики, по лучам на дорогу
 function M.build_ramps(root, T, track_id)
   all, home, gone_t = {}, {}, {}
