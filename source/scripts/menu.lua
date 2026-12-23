@@ -645,7 +645,7 @@ function settings_screen()
     local cb = U.add(p, "CheckBox", {button_pressed = st[key] == true, position = Vector2(440, y0 + 4), size = Vector2(90, 46), text = "", style = 1})
     cb:connect("toggled", function(on) st[key] = on; if apply then S.apply_settings() end; S.save() end)
   end
-  check("Авто-разрешение (снижает чёткость)", "dynamic_res", true)
+  check("Автоподстройка (60 FPS)", "auto_perf", false)
   check("Размытие движения", "motion_blur", false)
   check("Полный экран", "fullscreen", true)
   check("Вертикальная синхронизация", "vsync", true)
@@ -669,7 +669,7 @@ function settings_screen()
     U.label(h, k[1], 40, 34 + i * 48, 21, {w = 300, font_color = U.DIM})
     U.title(h, k[2], 310, 32 + i * 48, 20, {w = 330, horizontal_alignment = 2})
   end
-  U.label(h, "Мало FPS: качество «Среднее» или «Низкое», масштаб 85%. «Ультра + RT» и «Кино» — трассировка лучей для мощных видеокарт. " ..
+  U.label(h, "Автоподстройка сама убирает лишнее, если 60 FPS не держатся. Всё равно мало — качество «Среднее» или «Низкое». «Ультра + RT» и «Кино» — трассировка лучей для мощных видеокарт. " ..
              "Текстуры 4K требуют 6+ ГБ видеопамяти; при 4 ГБ выберите «Высокое (2K)» (после перезапуска).",
           40, 540, 19, {w = 600, h = 200, autowrap = true, font_color = U.ACCENT})
   local ml = #S.mods.list > 0 and ("Включены моды: " .. table.concat(S.mods.list, ", ")) or "Моды: положите папку в mods рядом с игрой (пример и памятка уже там)."

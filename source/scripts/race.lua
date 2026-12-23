@@ -7,6 +7,7 @@ local CAT = S.cat
 local R = S.race
 local LT = require("res://scripts/lighting.lua")
 local WX = require("res://scripts/weather.lua")
+local PERF = require("res://scripts/perf.lua")
 local STUNT = require("res://scripts/stunts.lua")
 local SCENERY = require("res://scripts/scenery.lua")
 local DEBRIS = require("res://scripts/debris.lua")
@@ -368,6 +369,7 @@ function _ready()
   LT.apply(track, R.track, TI.night)
   SCENERY.setup(track, R.track)
   WX.setup(self, track, WEATHER, TI.night and TI.tod == "Ночь", (S.data.settings.volume or 0) - 4)
+  PERF.setup(track:get_node_or_null("Env"), track:get_node_or_null("Sun"), WEATHER == "fog")   -- автоподстройка под видеокарту — после света и погоды
   local diff = ({0.8, 0.88, 0.95})[R.difficulty or 2]   -- уровни ботов мягче (игра легче)
   if R.mode == "net" then
     local slot = 1
@@ -436,6 +438,7 @@ function _process(dt)
   end
   cam.look_back = Input.is_action_pressed("look_back")
   if paused and R.mode ~= "net" then return end
+  PERF.update()
   DEBRIS.update(dt)
   STUNT.update(dt)
   SCENERY.update(dt)
@@ -628,6 +631,7 @@ function _process(dt)
 end
 
 function _exit_tree()
+  PERF.stop()
   NET.listener = nil
   Engine.time_scale = 1
 end

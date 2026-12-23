@@ -51,6 +51,47 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
 +  oCol = vec4(s / max(w, 1e-4), c0.g, 0, 0);   // знак глубины (метка «рядом движущийся объект») сохраняется
  }
  #endif
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/clouds.frag src_engine/shaders/clouds.frag
+--- eng/QuantaEngine_source/shaders/clouds.frag	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/shaders/clouds.frag	2026-12-23 15:08:58.860873831 +0000
+@@ -13,7 +13,7 @@
+   float t0 = cloudShell(camH, rd.y, uCloud0.z), t1 = cloudShell(camH, rd.y, uCloud0.z + uCloud0.w);
+   t1 = min(t1, t0 + 60000.0);
+   vec3 ro = vec3(uCamPos.x, camH, uCamPos.z);
+-  const int N = 36; float dt = (t1 - t0) / float(N);
++  const int N = 26; float dt = (t1 - t0) / float(N);
+   float j = ign(gl_FragCoord.xy + float(int(uJitter.z) % 8) * 3.7);
+   float mu = dot(rd, uSunDir.xyz);
+   float phase = mix(hgC(mu, 0.75), hgC(mu, -0.2), 0.3) * 4.0 * PI;   // вперёд — яркая кайма, назад — мягкий свет
+@@ -26,12 +26,13 @@
+     // самозатенение: 5 шагов к солнцу
+     float od = 0.0, ls = 90.0; vec3 lp = p;
+     for (int k = 0; k < 5; k++) { lp += uSunDir.xyz * ls; od += cloudDens(lp, cloudH(lp), false) * ls; ls *= 1.7; }
+-    float light = max(exp(-od), exp(-od * 0.25) * 0.35) * (1.0 - exp(-d * 400.0) * 0.5);   // + многократное рассеяние, «пудра» по краям
+-    vec3 lum = sun * phase * light * 0.25 + mix(skyG, skyA, h) * (0.35 + 0.65 * h);
++    float light = max(exp(-od), exp(-od * 0.22) * 0.62) * (1.0 - exp(-d * 400.0) * 0.5);   // + многократное рассеяние, «пудра» по краям
++    vec3 amb = mix(skyG, skyA, h * 0.6); amb = mix(amb, vec3(dot(amb, vec3(0.3, 0.5, 0.2))), 0.45);   // тени облаков — светлые, чуть в тон неба, а не грязно-серые
++    vec3 lum = sun * phase * light * 0.36 + amb * (0.75 + 0.55 * h);
+     float tr = exp(-d * dt);
+     S += T * lum * (1.0 - tr); T *= tr;
+     if (T < 0.01) break;
+   }
+-  float fade = exp(-t0 / 45000.0) * smoothstep(0.0, 0.06, rd.y);   // дымка у горизонта
++  float fade = exp(-t0 / 60000.0) * smoothstep(0.0, 0.05, rd.y);   // дымка у горизонта
+   oCol = vec4(S * fade, mix(1.0, T, fade));
+ }
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/clouds.glsl src_engine/shaders/clouds.glsl
+--- eng/QuantaEngine_source/shaders/clouds.glsl	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/shaders/clouds.glsl	2026-12-23 15:03:52.162323858 +0000
+@@ -11,7 +11,7 @@
+   float grad = saturate(h / 0.1) * saturate((1.0 - h) / 0.55);                   // плоское дно, круглые шапки
+   float base = texture(tNoise, q * vec3(7e-5, 1.1e-4, 7e-5)).r * grad;
+   float d = saturate((base - (1.0 - cov)) / max(cov, 0.05));
+-  if (detail && d > 0.0) { vec3 dn = texture(tNoise, q * 3.6e-4).gba; float e = dot(dn, vec3(0.625, 0.25, 0.125)); d = saturate(d - (1.0 - e) * 0.45 * (1.0 - d)); }
++  if (detail && d > 0.0) { vec3 dn = texture(tNoise, q * 3.6e-4).gba; float e = dot(dn, vec3(0.625, 0.25, 0.125)); d = saturate(d - (1.0 - e) * 0.7 * (1.0 - d)); }
+   return d * uCloud0.y * 0.012;   // коэффициент ослабления, 1/м
+ }
+ // расстояние до выхода из сферы радиуса R + hl изнутри (устойчиво при больших R)
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/common.glsl src_engine/shaders/common.glsl
 --- eng/QuantaEngine_source/shaders/common.glsl	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/shaders/common.glsl	2026-12-23 12:30:13.671296303 +0000
@@ -65,7 +106,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    vec4 uQ2;          // x — выборок AO, y — выборок экранного непрямого света, z — выборок сглаживания тени (ближний каскад)
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/light.frag src_engine/shaders/light.frag
 --- eng/QuantaEngine_source/shaders/light.frag	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/shaders/light.frag	2026-12-22 15:56:42.969544747 +0000
++++ src_engine/shaders/light.frag	2026-12-23 15:24:35.189372573 +0000
 @@ -22,14 +22,14 @@
      vec2 xi = rtRand(px, float(i) * 17.0);
      float r = sqrt(xi.x) * uShadowP.w * 0.5, a = xi.y * 6.2831853;
@@ -158,7 +199,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
      if (max(c.r, max(c.g, c.b)) <= 0.0) continue;
  #ifdef RT
      if (uRT.x > 0.5) { if (Lt.params.w > -0.75) c *= rtLampShadow(Lt, P, N, vd, px, float(k)); }   // все лампы с тенью, без атласа
-@@ -160,7 +168,13 @@
+@@ -160,11 +168,19 @@
    vec3 aoMB = max(vec3(ao * matAO), ((ao * matAO * (2.0404 * alb - 0.3324) + (-4.7951 * alb + 0.6417)) * ao * matAO + (2.7552 * alb + 0.6903)) * ao * matAO);
    float mips = uAtmo.w;
    vec3 irr; int ambMode = int(uAmb.w + 0.5);
@@ -170,10 +211,24 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
 +    vec3 gnd = textureLod(tEnv, vec3(0, 1, 0), mips).rgb * 0.32;
 +    irr = mix(irr, max(irr, gnd), saturate(0.35 - N.y * 1.3));
 +  }
++  // яркое закатное небо красило бы в розовый весь асфальт: рассеянный свет окружения чуть нейтральнее самого неба
++  irr = mix(irr, vec3(luma(irr)), uQ2.w);
    bool vx = uVx.w > 0.5; vec4 vg = vec4(0);
  #ifdef RT
    // непрямой свет лучами: отскоки, небо и затенение уже в нём (a — доля видимого неба); AO — только для отражений
-@@ -181,8 +195,15 @@
+-  if (uRT.z > 0.5) { vx = true; vg = upHalf(tGI, vUV, vd);
++  if (uRT.z > 0.5) { vx = true; vg = upHalf(tGI, vUV, vd); vg.rgb = mix(vg.rgb, vec3(luma(vg.rgb)), uQ2.w * 0.6);
+     vec3 maoMB = max(vec3(matAO), ((matAO * (2.0404 * alb - 0.3324) + (-4.7951 * alb + 0.6417)) * matAO + (2.7552 * alb + 0.6903)) * matAO);
+     col += diffC * vg.rgb * maoMB; } else
+ #endif
+@@ -175,14 +191,22 @@
+   // отражения SSR и лучами уже знают, что видно, — их не затеняем второй раз
+   float specOcc = saturate(pow(nv + ao * matAO, exp2(-16.0 * rough - 1.0)) - 1.0 + ao * matAO);
+   vec3 envS = textureLod(tEnv, R, sqrt(rough) * mips).rgb * uMisc.y;
++  envS = mix(envS, vec3(luma(envS)), uQ2.w * smoothstep(0.15, 0.6, rough));
+   if (vx) envS = mix(envS, vg.rgb * uMisc.y, saturate(1.0 - vg.a) * 0.85);   // в закрытом месте небо не отражается: вместо него — свет вокруг
+   envS *= specOcc;
+   vec3 fss = f0 * ab.x + ab.y;
  #ifdef RT
    if (uRT.y > 0.5) { vec4 s = upHalf(tSSR, vUV, vd); envS = mix(envS, s.rgb * mix(1.0, specOcc, 0.35), smoothstep(0.75, 0.45, rough)); } else   // отражения лучами (a — глубина)
  #endif
@@ -358,6 +413,49 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
  };
  layout(std430, set = 1, binding = 24) readonly buffer Insts { Inst inst[]; };
  layout(std430, set = 1, binding = 25) readonly buffer Remap { uint remap[]; };
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/post.frag src_engine/shaders/post.frag
+--- eng/QuantaEngine_source/shaders/post.frag	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/shaders/post.frag	2026-12-23 15:00:07.461234159 +0000
+@@ -4,7 +4,7 @@
+ layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
+ layout(set = 1, binding = 0) uniform sampler2D tCol; layout(set = 1, binding = 1) uniform sampler2D tBloom; layout(set = 1, binding = 2) uniform sampler2D tExp;
+ layout(set = 1, binding = 3) uniform sampler2D gVel; layout(set = 1, binding = 7) uniform sampler2D gDepth; layout(set = 1, binding = 4) uniform sampler2D tDof;
+-layout(push_constant) uniform PC { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen; float vignette; vec2 texel; float chromatic, grain, motionBlur, dof, bloomMix, bloomNorm; } pc;
++layout(push_constant) uniform PC { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen; float vignette; vec2 texel; float chromatic, grain, motionBlur, dof, bloomMix, bloomNorm; float pg0, pg1; vec4 gradeS, gradeH; } pc;   // gradeS: оттенок теней и сочность, gradeH: оттенок светов и S-контраст
+ // картинка после TAA (+ размытая глубиной резкости там, где она не в фокусе)
+ vec3 src(vec2 uv) { vec3 c = texture(tCol, uv).rgb; if (pc.dof > 0.5) { vec4 d = texture(tDof, uv); c = mix(c, d.rgb, d.a); } return c; }
+ // размытие движения: 8 выборок вдоль скорости пикселя (у неба — скорость от поворота камеры); blurred — пиксель смазан
+@@ -38,6 +38,22 @@
+   float np = 1.0 - d * d / (pk + d - sc); c *= np / pk;
+   float g = 1.0 - 1.0 / (ds * (pk - np) + 1.0); return mix(c, vec3(np), g);
+ }
++// «Гоночный»: кривая Утимуры (Gran Turismo) — глубокие тени, честная середина, мягкие света; цвет не сереет, как у AgX, и не «горит», как у ACES
++vec3 gtCurve(vec3 x) {
++  const float m = 0.22, a = 1.0, c = 1.28, l0 = 0.312, S0 = 0.532, S1 = 0.532, CP = -1.0 / (1.0 - 0.532);
++  vec3 w0 = 1.0 - smoothstep(vec3(0.0), vec3(m), x), w2 = step(vec3(m + l0), x), w1 = 1.0 - w0 - w2;
++  return m * pow(max(x, 0.0) / m, vec3(c)) * w0 + (m + a * (x - m)) * w1 + (1.0 - (1.0 - S1) * exp(CP * (x - S0))) * w2;
++}
++vec3 vivid(vec3 c) {
++  float pk = max(max(c.r, max(c.g, c.b)), 1e-5); float tp = gtCurve(vec3(pk)).r;
++  vec3 keep = mix(c / pk, vec3(1.0), smoothstep(1.2, 9.0, pk) * 0.8) * tp;   // оттенок сохраняется, самое яркое уходит в белый
++  vec3 t = mix(gtCurve(c), keep, 0.45);
++  // цветокоррекция — в «глазном» пространстве: S-контраст, оттенки теней и светов, сочность бледных цветов
++  vec3 g = pow(saturate(t), vec3(1.0 / 2.2)); g = mix(g, g * g * (3.0 - 2.0 * g), pc.gradeH.w);
++  float l = luma(g); g *= mix(pc.gradeS.rgb, vec3(1.0), smoothstep(0.02, 0.55, l)) * mix(vec3(1.0), pc.gradeH.rgb, smoothstep(0.35, 0.95, l));
++  l = luma(g); float sat = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b)); g = max(l + (g - l) * (1.0 + pc.gradeS.w * (1.0 - sat)), 0.0);
++  return pow(g, vec3(2.2));
++}
+ vec3 tonemap(vec3 c) {
+   float W = max(pc.white, 1e-3);
+   if (pc.tonemap == 0) return c;
+@@ -45,6 +61,7 @@
+   if (pc.tonemap == 2) return filmicU2(c * 2.0) / filmicU2(vec3(W));
+   if (pc.tonemap == 3) return saturate(acesFit(c * 1.8)) / max(acesFit(vec3(W * 1.8)).g, 1e-3) * 1.0;
+   if (pc.tonemap == 6) return pbrNeutral(c);
++  if (pc.tonemap == 7) return vivid(c);
+   vec3 a = agx(c);
+   if (pc.tonemap == 5) {   // «сочный» AgX: больше контраста и насыщенности (как Punchy в Blender)
+     a = pow(max(a, 0.0), vec3(1.25)); float l = dot(a, vec3(0.2126, 0.7152, 0.0722)); a = l + (a - l) * 1.4;
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/rt.glsl src_engine/shaders/rt.glsl
 --- eng/QuantaEngine_source/shaders/rt.glsl	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/shaders/rt.glsl	2026-12-22 15:08:55.926927764 +0000
@@ -400,9 +498,38 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
    return h;
  }
  #endif
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/rt_blur.frag src_engine/shaders/rt_blur.frag
+--- eng/QuantaEngine_source/shaders/rt_blur.frag	1970-01-01 00:00:00.000000000 +0000
++++ src_engine/shaders/rt_blur.frag	2026-12-23 15:17:09.269749687 +0000
+@@ -0,0 +1,25 @@
++// Размытие по соседям для непрямого света и отражений лучами (половинное разрешение), как в SVGF: один луч на пиксель шумит,
++// соседи с той же плоскости складываются, а через края (другая плоскость, нормаль, шероховатость) свет не перетекает.
++// mode 0 — непрямой свет: пока история короткая (tAO.b — сколько кадров накоплено), ядро шире.
++// mode 1 — отражения: ядро по шероховатости (зеркало не трогается), яркие одиночки гасятся весом 1/(1 + яркость).
++#include "common.glsl"
++layout(push_constant) uniform PC { vec2 uDir; float mode; float pad; } pc;
++layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
++layout(set = 1, binding = 0) uniform sampler2D tSrc; layout(set = 1, binding = 1) uniform sampler2D tAO;
++layout(set = 1, binding = 5) uniform sampler2D gNrm; layout(set = 1, binding = 7) uniform sampler2D gDepth;
++void main() {
++  vec4 c0 = textureLod(tSrc, vUV, 0.0); float dz = textureLod(gDepth, vUV, 0.0).r; if (dz <= 0.0) { oCol = c0; return; }
++  vec4 n0 = textureLod(gNrm, vUV, 0.0); vec3 N = decodeN(n0.xy), P = worldFromDepth(vUV, dz); float vd = linDepth(dz), k = 1.0;
++  if (pc.mode > 0.5) { if (n0.z > uQ1.y) { oCol = c0; return; } k = smoothstep(0.05, 0.4, n0.z); if (k <= 0.01) { oCol = c0; return; } k = mix(0.6, 1.6, k); }
++  else k = mix(2.4, 1.0, saturate(textureLod(tAO, vUV, 0.0).b / 12.0));
++  float w0 = pc.mode > 0.5 ? 1.0 / (1.0 + luma(c0.rgb)) : 1.0; vec4 s = c0 * w0; float w = w0, pt = 0.012 * vd + 0.02;
++  for (int i = -3; i <= 3; i++) { if (i == 0) continue;
++    vec2 uv = vUV + pc.uDir * (float(i) * k); if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) continue;
++    float di = textureLod(gDepth, uv, 0.0).r; if (di <= 0.0) continue;
++    vec4 ni = textureLod(gNrm, uv, 0.0); vec4 ci = textureLod(tSrc, uv, 0.0);
++    float g = exp(-float(i * i) / 6.0) * exp(-abs(dot(N, worldFromDepth(uv, di) - P)) / pt) * pow(saturate(dot(N, decodeN(ni.xy))), 6.0);
++    if (pc.mode > 0.5) g *= exp(-abs(ni.z - n0.z) * 8.0) / (1.0 + luma(ci.rgb));
++    s += ci * g; w += g;
++  }
++  oCol = vec4(s.rgb / max(w, 1e-5), pc.mode > 0.5 ? c0.a : s.a / max(w, 1e-5));
++}
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/rt_gi.frag src_engine/shaders/rt_gi.frag
 --- eng/QuantaEngine_source/shaders/rt_gi.frag	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/shaders/rt_gi.frag	2026-12-22 15:09:10.889803280 +0000
++++ src_engine/shaders/rt_gi.frag	2026-12-23 15:20:43.116203455 +0000
 @@ -33,7 +33,7 @@
    float dz = texture(gDepth, vUV).r; if (dz <= 0.0) { oAO = vec4(1, 1e6, 0, 0); oGI = vec4(0, 0, 0, 1); return; }
    vec3 P = worldFromDepth(vUV, dz); vec3 N = decodeN(texture(gNrm, vUV).xy); float vd = linDepth(dz);
@@ -421,7 +548,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
        aoi = pow(saturate(tS / max(pc.aoR, 0.05)), 0.6);
      } else if (!h.hit) { Li = skyL(d, mips * 0.6); sky += 1.0; }
      else {
-@@ -49,22 +51,27 @@
+@@ -49,22 +51,30 @@
        if (pc.reset == 0) {   // точка попадания в прошлом кадре на экране — её непрямой свет (многократные отскоки)
          vec4 hc = uPrevViewProj * vec4(h.P, 1.0);
          if (hc.w > 0.0) { vec2 huv = hc.xy / hc.w * 0.5 + 0.5; float hd = uJitter.w > 0.5 ? viewDepth(h.P) : hc.w;
@@ -433,12 +560,12 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
        aoi = pow(saturate(h.t / max(pc.aoR, 0.05)), 0.6);
      }
 -    L += min(Li, vec3(32.0)); ao += aoi;
-+    { float lu = dot(Li, vec3(0.2126, 0.7152, 0.0722)); if (lu > 8.0) Li *= 8.0 / lu; }   // светлячки: редкие яркие попадания (солнце на металле) — пятна по истории
++    { float lu = dot(Li, vec3(0.2126, 0.7152, 0.0722)); if (lu > 5.0) Li *= 5.0 / lu; }   // светлячки: редкие яркие попадания (солнце на металле) — пятна по истории
 +    L += Li; ao += aoi;
    }
    L /= float(n); sky /= float(n); ao /= float(n);
 -  L = min(L, vec3(32.0));   // редкие очень яркие попадания не растекаются пятнами по истории
-+  L = min(L, vec3(8.0));   // редкие очень яркие попадания не растекаются пятнами по истории
++  float hn = 1.0;   // сколько кадров накоплено
    if (pc.reset == 0) {
      vec2 puv = vUV - texture(gVel, vUV).xy;
      if (onScreen(puv)) {
@@ -447,47 +574,70 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
 -      if (abs(pa.g - pvd) < 0.05 * pvd + 0.05) { float k = uQ0.w > 0.0 ? uQ0.w : 0.1; L = mix(pg.rgb, L, k); sky = mix(pg.a, sky, k); ao = mix(pa.r, ao, k); }
 +      // метка «рядом была машина» живёт в знаке глубины истории и гаснет за несколько кадров: тёмный след за машиной
 +      // (затенение от неё, когда она уже уехала) не тянется хвостом, а сходит за 4–6 кадров
-+      bool pdyn = pa.g < 0.0; if (pdyn && rtRand(gl_FragCoord.xy, 91.0).x < 0.8) dyn = true;
-+      if (abs(abs(pa.g) - pvd) < 0.05 * pvd + 0.05) { float k = uQ0.w > 0.0 ? uQ0.w : 0.1; if (dyn || pdyn) k = max(k, 0.45);
++      bool pdyn = pa.g < 0.0; if (pdyn && rtRand(gl_FragCoord.xy, 91.0).x < 0.86) dyn = true;
++      if (abs(abs(pa.g) - pvd) < 0.05 * pvd + 0.05) { hn = min(pa.b + 1.0, 32.0); if (dyn || pdyn) hn = min(hn, 1.7);
++        // среднее по накопленным кадрам: после разрыва истории (поворот, обочина у края кадра) сходится сразу, а не за десятки кадров
++        float k = max(1.0 / hn, uQ0.w > 0.0 ? uQ0.w : 0.05);
++        if (hn > 4.0) { float lu = luma(L), lim = luma(pg.rgb) * 4.0 + 0.15; if (lu > lim) L *= lim / lu; }   // одиночные вспышки ярче истории — пятна
 +        L = mix(pg.rgb, L, k); sky = mix(pg.a, sky, k); ao = mix(pa.r, ao, k); }
      }
    }
 -  oAO = vec4(ao, vd, 0, 0); oGI = vec4(L, sky);
-+  oAO = vec4(ao, dyn ? -vd : vd, 0, 0); oGI = vec4(L, sky);
++  oAO = vec4(ao, dyn ? -vd : vd, hn, 0); oGI = vec4(L, sky);
  }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/rt_refl.frag src_engine/shaders/rt_refl.frag
 --- eng/QuantaEngine_source/shaders/rt_refl.frag	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/shaders/rt_refl.frag	2026-12-23 14:18:41.418335840 +0000
-@@ -40,8 +40,9 @@
++++ src_engine/shaders/rt_refl.frag	2026-12-23 15:20:43.116565530 +0000
+@@ -25,6 +25,7 @@
+   float dz = texture(gDepth, vUV).r; if (dz <= 0.0) { oCol = vec4(0, 0, 0, 1e6); return; }
+   vec4 nn = texture(gNrm, vUV); float rough = nn.z, vd = linDepth(dz);
+   if (rough > uQ1.y) { oCol = vec4(0, 0, 0, vd); return; }   // шероховатым хватает кубкарты (и непрямого света)
++  bool dynO = false;   // луч попал в движущуюся машину
+   vec3 P = worldFromDepth(vUV, dz); vec3 N = decodeN(nn.xy); vec3 V = uJitter.w > 0.5 ? -viewRay(vUV) : normalize(uCamPos.xyz - P);
+   vec3 T = normalize(abs(N.y) < 0.99 ? cross(N, vec3(0, 1, 0)) : cross(N, vec3(1, 0, 0))), B = cross(N, T);
+   int n = max(int(uQ0.y + 0.5), 1); float mips = uAtmo.w; vec3 L = vec3(0);
+@@ -34,14 +35,16 @@
+     if (rough > 0.04) { vec3 Ht = sampleVNDF(vec3(dot(V, T), dot(V, B), max(dot(V, N), 1e-3)), max(rough * rough, 0.002), rtRand(gl_FragCoord.xy, 11.0 + float(i) * 17.0)); H = T * Ht.x + B * Ht.y + N * Ht.z; }
+     vec3 R = reflect(-V, H); if (dot(R, N) <= 0.0) R = reflect(-V, N);
+     RtHit h = rtTrace(P + N * (0.02 + vd * 0.002), R, pc.maxDist);
++    if (h.hit && h.dyn) dynO = true;
+     vec3 Li;
+     if (!h.hit) Li = textureLod(tEnv, R, sqrt(rough) * mips * 0.5).rgb;
+     else {
        vec3 amb = skyL(h.N, mips); float ambK = 0.5;
        vec4 hc = uViewProj * vec4(h.P, 1.0);   // точка попадания на экране этого кадра — её непрямой свет (уже посчитан)
        if (hc.w > 0.0) { vec2 huv = hc.xy / hc.w * 0.5 + 0.5; float hd = uJitter.w > 0.5 ? viewDepth(h.P) : hc.w;
 -        if (onScreen(huv) && abs(textureLod(tAOD, huv, 0.0).g - hd) < 0.04 * hd + 0.1) { amb = textureLod(tGI, huv, 0.0).rgb; ambK = 1.0; } }
 +        if (onScreen(huv) && abs(abs(textureLod(tAOD, huv, 0.0).g) - hd) < 0.04 * hd + 0.1) { amb = textureLod(tGI, huv, 0.0).rgb; ambK = 1.0; } }
        Li = rtShadeHit(h, amb, ambK);
-+      if (rough > 0.04) { float lu = dot(Li, vec3(0.2126, 0.7152, 0.0722)); if (lu > 16.0) Li *= 16.0 / lu; }   // светлячки на шероховатом
++      if (rough > 0.04) { float lu = dot(Li, vec3(0.2126, 0.7152, 0.0722)); float mx = mix(16.0, 4.0, saturate(rough / 0.35)); if (lu > mx) Li *= mx / lu; }   // светлячки на шероховатом
      }
      L += min(Li * uMisc.y, vec3(64.0));
    }
-@@ -49,8 +50,16 @@
+@@ -49,9 +52,20 @@
    if (pc.reset == 0) {
      vec2 puv = vUV - texture(gVel, vUV).xy;
      if (onScreen(puv)) {
 -      vec4 ph = textureLod(tPrev, puv, 0.0); vec4 pcp = uPrevViewProj * vec4(P, 1.0); float pvd = uJitter.w > 0.5 ? vd : pcp.w;
 -      if (abs(ph.a - pvd) < 0.05 * pvd + 0.05) L = mix(ph.rgb, L, uQ0.w > 0.0 ? max(uQ0.w, 0.6 * step(rough, 0.04)) : mix(0.6, 0.12, saturate(rough / 0.4)));
 +      vec4 pcp = uPrevViewProj * vec4(P, 1.0); float pvd = uJitter.w > 0.5 ? vd : pcp.w, tol = 0.05 * pvd + 0.05;
-+      vec4 ph = textureLod(tPrev, puv, 0.0); float ok = step(abs(ph.a - pvd), tol); vec3 hist = ph.rgb * ok; float w = ok, k = saturate((rough - 0.04) / 0.12);
++      vec4 ph = textureLod(tPrev, puv, 0.0); float ok = step(abs(abs(ph.a) - pvd), tol); vec3 hist = ph.rgb * ok; float w = ok, k = saturate((rough - 0.04) / 0.12);
 +      if (k > 0.0) {   // шероховатое: история собирается с соседних точек — крупинки от ярких окон и вывесок расходятся, а не мерцают
 +        vec2 px = (1.0 + 2.5 * k) / vec2(textureSize(tPrev, 0)); float a0 = rtRand(gl_FragCoord.xy, 5.0).x * 6.2831853;
-+        for (int i = 0; i < 6; i++) { float a = a0 + float(i) * 1.0471976; vec4 q = textureLod(tPrev, puv + vec2(cos(a), sin(a)) * px * (i % 2 == 0 ? 1.0 : 2.2), 0.0); float g = step(abs(q.a - pvd), tol * 1.5) * k; hist += q.rgb * g; w += g; }
++        for (int i = 0; i < 6; i++) { float a = a0 + float(i) * 1.0471976; vec4 q = textureLod(tPrev, puv + vec2(cos(a), sin(a)) * px * (i % 2 == 0 ? 1.0 : 2.2), 0.0); float g = step(abs(abs(q.a) - pvd), tol * 1.5) * k; hist += q.rgb * g; w += g; }
 +      }
 +      if (w > 0.0) { hist /= w;
 +        if (k > 0.0) { float lu = dot(L, vec3(0.2126, 0.7152, 0.0722)), lim = dot(hist, vec3(0.2126, 0.7152, 0.0722)) * mix(8.0, 3.0, k) + mix(1.0, 0.04, k) / max(uMisc.y, 1e-3); if (lu > lim) L *= lim / lu; }
-+        L = mix(hist, L, uQ0.w > 0.0 ? max(uQ0.w, 0.6 * step(rough, 0.04)) : mix(0.6, 0.08, saturate(rough / 0.2)));
++        float kk = uQ0.w > 0.0 ? max(uQ0.w, 0.6 * step(rough, 0.04)) : mix(0.6, 0.12, saturate(rough / 0.2));
++        // рядом или в самом отражении едет машина (метка — знак глубины AO): история гаснет за 2–3 кадра, иначе за машиной по дороге тянется тёмный шлейф
++        if (dynO || textureLod(tAOD, vUV, 0.0).g < 0.0 || ph.a < 0.0) kk = max(kk, 0.55);
++        L = mix(hist, L, kk);
 +      }
      }
    }
-   oCol = vec4(L, vd);
+-  oCol = vec4(L, vd);
++  oCol = vec4(L, dynO ? -vd : vd);
+ }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/rt_sw.glsl src_engine/shaders/rt_sw.glsl
 --- eng/QuantaEngine_source/shaders/rt_sw.glsl	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/shaders/rt_sw.glsl	2026-12-22 15:09:10.889423342 +0000
@@ -553,6 +703,21 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shad
      oCol = vec4(itm(fromY(mix(toY(cur), h, wgt))), 1);
      return;
    }
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/shaders/vsm.glsl src_engine/shaders/vsm.glsl
+--- eng/QuantaEngine_source/shaders/vsm.glsl	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/shaders/vsm.glsl	2026-12-23 14:59:24.010586212 +0000
+@@ -60,8 +60,9 @@
+     rad = clamp(zr * uShadowP.w, 1.2 * t, 48.0 * t);
+   }
+   float acc = 0.0, n = 0.0;
+-  for (int i = 0; i < 16; i++) {
+-    vec2 o = rot * POISSON[i] * rad; vec2 uv = vsmTapUV(m, c + o, l); if (uv.x < 0.0) continue;
++  int nt = clamp(int(uQ2.z + 0.5), 4, 16), st = 16 / nt;   // выборок — из точных настроек и качества (узор поворачивается, TAA копит)
++  for (int i = 0; i < nt; i++) {
++    vec2 o = rot * POISSON[i * st] * rad; vec2 uv = vsmTapUV(m, c + o, l); if (uv.x < 0.0) continue;
+     acc += vsmTapC(m, uv, min((s0 + dot(grad, o) - zn) * zs, 1.0)); n += 1.0;
+   }
+   return n < 0.5 ? -1.0 : acc / n;
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/core/util.cpp src_engine/src/core/util.cpp
 --- eng/QuantaEngine_source/src/core/util.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/core/util.cpp	2026-12-23 06:43:02.530582205 +0000
@@ -2550,8 +2715,8 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    if (luaL_loadbuffer(L, kTweenLua, strlen(kTweenLua), "=tween") == LUA_OK) { lua_pushvalue(L, api); if (lua_pcall(L, 1, 1, 0) == LUA_OK) lua_rawsetp(L, LUA_REGISTRYINDEX, &K_TWSTEP); else { loge("tween: %s", lua_tostring(L, -1)); lua_pop(L, 1); } }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/net.cpp src_engine/src/game/net.cpp
 --- eng/QuantaEngine_source/src/game/net.cpp	1970-01-01 00:00:00.000000000 +0000
-+++ src_engine/src/game/net.cpp	2026-12-23 07:27:10.541686558 +0000
-@@ -0,0 +1,192 @@
++++ src_engine/src/game/net.cpp	2026-12-23 15:23:56.925982517 +0000
+@@ -0,0 +1,197 @@
 +// Quanta: сеть для игр (UDP, P2P) и сохранения игрока — привязки Lua.
 +//   Net.open(порт) → true/false        открыть UDP-сокет (0 — любой свободный порт); широковещание разрешено
 +//   Net.close()                        закрыть
@@ -2714,6 +2879,10 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +  if (!strcmp(k, "fps")) { lua_pushnumber(L, R ? R->fps : 0); return 1; }
 +  if (!strcmp(k, "texture_limit")) { lua_pushinteger(L, texLimit()); return 1; }
 +  if (!strcmp(k, "mods")) { lua_newtable(L); int i = 0; for (auto& m : fs::modNames()) { lua_pushstring(L, m.c_str()); lua_rawseti(L, -2, ++i); } return 1; }
++  if (!strcmp(k, "gpu_ms")) { lua_pushnumber(L, gpu::gpuMs()); return 1; }   // время последнего кадра: видеокарта, процессор, весь кадр
++  if (!strcmp(k, "cpu_ms")) { lua_pushnumber(L, gpu::cpuMs()); return 1; }
++  if (!strcmp(k, "frame_ms")) { lua_pushnumber(L, gpu::frameMs()); return 1; }
++  if (R && !strcmp(k, "grass_scale")) { lua_pushnumber(L, R->cfg.tune.thinDistScale); return 1; }
 +  if (R && !strcmp(k, "lod_scale")) { lua_pushnumber(L, R->cfg.tune.lodDistScale); return 1; }
 +  lua_pushnil(L); return 1;
 +}
@@ -2724,6 +2893,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +  if (R && !strcmp(k, "render_scale")) { R->cfg.renderScale = std::min(std::max((float)luaL_checknumber(L, 3), .25f), 2.f); return 0; }
 +  if (R && !strcmp(k, "dynamic_res")) { R->cfg.dynamicRes = lua_toboolean(L, 3); return 0; }
 +  if (R && !strcmp(k, "lod_scale")) { R->cfg.tune.lodDistScale = std::min(std::max((float)luaL_checknumber(L, 3), .25f), 4.f); return 0; }
++  if (R && !strcmp(k, "grass_scale")) { R->cfg.tune.thinDistScale = std::min(std::max((float)luaL_checknumber(L, 3), .1f), 4.f); return 0; }
 +  if (R && !strcmp(k, "target_fps")) { R->cfg.targetFps = std::max((int)luaL_checkinteger(L, 3), 20); return 0; }
 +  if (!strcmp(k, "fullscreen")) { bool on = lua_toboolean(L, 3); if (on != app::isFullscreen() && !app::hidden) app::toggleFullscreen(); return 0; }
 +  if (!strcmp(k, "texture_limit")) { g_texLimit = std::max(0, (int)luaL_checkinteger(L, 3)); return 0; }
@@ -2921,7 +3091,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  struct BoxTree {             // BVH по коробкам статических тел: отбор кандидатов без перебора всех тел
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/runtime.cpp src_engine/src/game/runtime.cpp
 --- eng/QuantaEngine_source/src/game/runtime.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/game/runtime.cpp	2026-12-23 06:37:51.682098142 +0000
++++ src_engine/src/game/runtime.cpp	2026-12-23 14:59:24.013033811 +0000
 @@ -9,6 +9,7 @@
  #include <sstream>
  #include <algorithm>
@@ -3047,6 +3217,25 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  // динамическое разрешение: общий регулятор рендера (тот же, что у «Авто» во вьюпорте). Верх — масштаб рендера проекта
  // (до 200%: запас видеокарты уходит на чёткость), низ — min_render_scale
  static float dynamicScale(Runtime& R, rnd::View* v) {
+@@ -732,7 +767,10 @@
+   rnd::setScale(v, dynamicScale(*this, v)); rnd::setQuality(v, cfg.quality); rnd::setTuning(cfg.tune);
+   auto r0 = std::chrono::steady_clock::now();
+   interpFrame(); frame.interp = interpL.empty() ? nullptr : &interpL;
++  static const bool noCull = getenv("QUANTA_NOCULL") != nullptr;   // проверка: всё, как без отсечения
++  frame.keepAll = noCull ? 0.f : cfg.quality >= 4 ? 160.f : 25.f; frame.grassScale = std::max(cfg.tune.thinDistScale, 0.f); frame.treeFar = cfg.quality <= 1 ? 70.f : cfg.quality == 2 ? 130.f : 400.f;   // с лучами — ещё и лес позади камеры (отражения)
+   world::collect(scene.get(), frame, nullptr); frame.interp = nullptr;
++  static const bool cpuDbg = getenv("QUANTA_PASSES") != nullptr; double msCol = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - r0).count();
+   if (!frame.hasEnv) { frame.env.bg = 2; vec4 cc = cfg.clearColor; frame.env.clear = {std::pow(cc.x, 2.2f), std::pow(cc.y, 2.2f), std::pow(cc.z, 2.2f)}; frame.env.tonemap = 0; }
+   int w, h; rnd::viewSize(v, w, h); cam = rnd::Camera();
+   if (frame.camera) {
+@@ -743,6 +781,7 @@
+   } else { cam.pos = {0, 2, 6}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0}); }
+   view = cam.view; proj = rnd::projection(cam, (float)w / std::max(h, 1));
+   rnd::Overlay ov; rnd::render(c, v, slot, cam, frame.draws, frame.lights, frame.sun, frame.env, (float)time, dt, ov, &frame.emitters);
++  if (cpuDbg) printf("процессор: сбор %.1f мс, рендер %.1f мс, рисунков %d\n", msCol, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - r0).count() - msCol, (int)frame.draws.size());
+   msRender = msRender * .9f + (float)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - r0).count() * .1f;
+ }
+ void Runtime::drawHud(ImDrawList* dl, ImVec2 o, ImVec2 sz) {
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/game/runtime.h src_engine/src/game/runtime.h
 --- eng/QuantaEngine_source/src/game/runtime.h	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/game/runtime.h	2026-12-23 06:37:51.548012963 +0000
@@ -3192,6 +3381,19 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    rnd::View* view = rnd::newView(); gpu::Image uiImg;
    auto R = std::make_unique<game::Runtime>(); R->cfg = cfg; R->embedded = false;
    std::string err; std::unique_ptr<Node> sc;
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/mesh.h src_engine/src/render/mesh.h
+--- eng/QuantaEngine_source/src/render/mesh.h	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/src/render/mesh.h	2026-12-23 14:56:39.358872926 +0000
+@@ -8,7 +8,9 @@
+ #include <functional>
+ 
+ struct MeshData { std::vector<Vertex> v; std::vector<uint32_t> i; AABB box; };
++struct SubPart { vec3 c; float r; uint32_t first, count; };   // участок сетки: сфера и её индексы подряд (страницы теней рисуют только свои участки)
+ struct GpuMesh {
++  std::vector<SubPart> parts;
+   gpu::Buffer buf; VkDeviceSize iOff = 0; uint32_t count = 0; AABB box;
+   std::vector<vec3> pos; std::vector<uint32_t> idx;   // для выбора мышью и столкновений
+   std::shared_ptr<bvh::Tree> tree;   // BVH по pos/idx для лучей (строится при первом луче)
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/model.cpp src_engine/src/render/model.cpp
 --- eng/QuantaEngine_source/src/render/model.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/render/model.cpp	2026-12-21 12:17:58.845084741 +0000
@@ -3217,7 +3419,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  };
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/renderer.cpp src_engine/src/render/renderer.cpp
 --- eng/QuantaEngine_source/src/render/renderer.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/render/renderer.cpp	2026-12-23 12:30:13.669937553 +0000
++++ src_engine/src/render/renderer.cpp	2026-12-23 16:13:09.660819321 +0000
 @@ -31,8 +31,8 @@
  };
  static_assert(sizeof(FrameUBO) <= gpu::UBO_SLOT, "UBO");
@@ -3229,7 +3431,93 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  struct PCMesh { mat4 vp; vec4 lightPos; };
  struct GLight { vec4 posRange, color, dirCos, params, axX, axY; };   // как Light в shaders/lights.glsl
  
-@@ -624,6 +624,7 @@
+@@ -70,6 +70,7 @@
+ 
+ static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, pLutM, pLutS, pSkyCube, pPrefilter, pSSAO, pAODepth, pBlur, pSSR, pTAA, pLumLog, pLumAd, pBDown, pBUp, pPost, pGrid, pVolInject, pVolInt, pClouds, pSSGI, pBlurGI, pDOF, pFwd, pFwdDS, pCopyD, pHiZ, pVoxel, pVxClear, pVxInject, pVxMip, pVxGI, pVsmMark, pCluCull;
+ static VkPipeline pPartSim = VK_NULL_HANDLE, pPartBB = VK_NULL_HANDLE, pPartMesh = VK_NULL_HANDLE, pPartMeshPick = VK_NULL_HANDLE;   // частицы на видеокарте
++static VkPipeline pRtBlur = VK_NULL_HANDLE;   // размытие света и отражений лучами
+ static VkPipeline pLightRT = VK_NULL_HANDLE, pRtGI = VK_NULL_HANDLE, pRtRefl = VK_NULL_HANDLE, pRtSkin = VK_NULL_HANDLE;   // аппаратные лучи (если устройство умеет)
+ static VkPipeline pLightSW = VK_NULL_HANDLE, pRtGISW = VK_NULL_HANDLE, pRtReflSW = VK_NULL_HANDLE;   // программные лучи (BVH в шейдерах)
+ static VkPipeline cLightRT = VK_NULL_HANDLE, cRtGI = VK_NULL_HANDLE, cRtRefl = VK_NULL_HANDLE;       // выбранные на этот кадр
+@@ -126,8 +127,8 @@
+   { gpu::PipeDesc f; f.vs = "mesh.vert"; f.fs = "mesh_fwd.frag"; f.colors = {F_HDR}; f.depth = F_D; f.depthTest = true; f.depthWrite = false; f.cmp = VK_COMPARE_OP_GREATER;
+     f.cull = VK_CULL_MODE_BACK_BIT; f.front = VK_FRONT_FACE_COUNTER_CLOCKWISE; f.vl = gpu::VL_MODEL; f.blend = gpu::B_PREMUL; pFwd = gpu::graphics(f); f.cull = VK_CULL_MODE_NONE; pFwdDS = gpu::graphics(f); }
+   pCopyD = fsPipe("copy_depth.frag", F_HDR); pHiZ = fsPipe("hiz.frag", VK_FORMAT_R32_SFLOAT);
+-  pClouds = fsPipe("clouds.frag", F_HDR); pBlurGI = fsPipe("blur_gi.frag", F_HDR); pDOF = fsPipe("dof.frag", F_HDR);
+-  { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "ssgi.frag"; g.colors = {F_AO, F_HDR}; pSSGI = gpu::graphics(g); } cloudPano = gpu::image(512, 128, F_HDR, U_RT);
++  pClouds = fsPipe("clouds.frag", F_HDR); pBlurGI = fsPipe("blur_gi.frag", F_HDR); pRtBlur = fsPipe("rt_blur.frag", F_HDR); pDOF = fsPipe("dof.frag", F_HDR);
++  { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "ssgi.frag"; g.colors = {F_AO, F_HDR}; pSSGI = gpu::graphics(g); } cloudPano = gpu::image(768, 192, F_HDR, U_RT);
+   // объёмный GI: вокселизация — без целей рендера, запись из фрагментного шейдера (если устройство умеет)
+   if (gpu::fragStores) { gpu::PipeDesc x; x.vs = "mesh_vx.vert"; x.fs = "mesh_vx.frag"; x.vl = gpu::VL_MODEL; x.cull = VK_CULL_MODE_NONE; pVoxel = gpu::graphics(x); }
+   pVxClear = gpu::compute("vx_clear.comp"); pVxInject = gpu::compute("vx_inject.comp"); pVxMip = gpu::compute("vx_mip.comp"); pVxGI = fsPipe("vxgi.frag", F_HDR);
+@@ -142,7 +143,7 @@
+   // аппаратные лучи: освещение с тенями лучами, непрямой свет с AO (две цели), отражения, скелетные сетки для BLAS
+   if (gpu::rtSupported) {
+     pLightRT = fsPipe("light_rt.frag", F_HDR); pRtRefl = fsPipe("rt_refl.frag", F_HDR); pRtSkin = gpu::compute("rt_skin.comp");
+-    { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_gi.frag"; g.colors = {F_AO, F_HDR}; pRtGI = gpu::graphics(g); }
++    { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_gi.frag"; g.colors = {F_HDR, F_HDR}; pRtGI = gpu::graphics(g); }
+     if (!pLightRT || !pRtGI || !pRtRefl) { pLightRT = pRtGI = pRtRefl = VK_NULL_HANDLE; logf("Лучи: конвейеры не созданы — освещение без лучей"); }
+   }
+   s_inited = true;
+@@ -152,7 +153,7 @@
+ static bool swPipes() {   // программные — по первому требованию (на видеокартах с лучами обычно не нужны)
+   static bool tried = false; if (tried) return pLightSW != VK_NULL_HANDLE; tried = true;
+   pLightSW = fsPipe("light_swrt.frag", F_HDR); pRtReflSW = fsPipe("rt_refl_sw.frag", F_HDR);
+-  { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_gi_sw.frag"; g.colors = {F_AO, F_HDR}; pRtGISW = gpu::graphics(g); }
++  { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_gi_sw.frag"; g.colors = {F_HDR, F_HDR}; pRtGISW = gpu::graphics(g); }
+   if (!pLightSW || !pRtGISW || !pRtReflSW) { pLightSW = pRtGISW = pRtReflSW = VK_NULL_HANDLE; logf("Программные лучи: конвейеры не созданы"); return false; }
+   logf("Программные лучи: включены (BVH в шейдерах)"); return true;
+ }
+@@ -388,8 +389,15 @@
+ // экземпляры внутри пакета и сами пакеты идут от ближнего к дальнему: ранний тест глубины отбрасывает закрытое до шейдера
+ struct Run { uint32_t a, b; int pipe; float d; };
+ static gpu::Desc s_boneD;   // кости скелетов этого кадра (привязка 29)
++// QUANTA_PASSES=1: треугольники и вызовы по проходам и по видам объектов (трава, деревья, остальное)
++static const bool s_passDbg = getenv("QUANTA_PASSES") != nullptr;
++struct PassCnt { const char* name; long long tris, thin, alpha; int calls, objs; };
++static PassCnt s_pc{}; static std::vector<PassCnt> s_pcs;
++static void passMark(VkCommandBuffer c, const char* n) { gpu::gpuMark(c, n); if (s_passDbg) { s_pc.name = n; s_pcs.push_back(s_pc); s_pc = PassCnt{}; } }
++static const std::vector<Draw>* s_dbgDraws = nullptr;
+ static int drawItems(VkCommandBuffer c, std::vector<Item>& items, const VkPipeline* pipes, const gpu::Desc& instD, const PCMesh& pc, const gpu::Desc* extra = nullptr, int nExtra = 0) {
+   if (items.empty()) return 0;
++  if (s_passDbg && s_dbgDraws) for (auto& it : items) { const Draw& d = (*s_dbgDraws)[it.draw]; long long t = it.count / 3; s_pc.tris += t; s_pc.objs++; if (d.thinUnit) s_pc.thin += t; else if (d.mat.flags & 1) s_pc.alpha += t; }
+   std::sort(items.begin(), items.end(), itemLess);
+   static std::vector<Run> runs; runs.clear();
+   for (size_t i = 0; i < items.size();) { size_t j = i + 1; while (j < items.size() && sameMesh(items[i], items[j])) j++; runs.push_back({(uint32_t)i, (uint32_t)j, items[i].pipe, items[i].dist}); i = j; }
+@@ -407,7 +415,7 @@
+     if (it.buf != ib || it.iOff != io) { vkCmdBindIndexBuffer(c, it.buf, it.iOff, VK_INDEX_TYPE_UINT32); ib = it.buf; io = it.iOff; }
+     vkCmdDrawIndexed(c, it.count, R.b - R.a, 0, 0, first); first += R.b - R.a; calls++;
+   }
+-  return calls;
++  s_pc.calls += calls; return calls;
+ }
+ static float boxDist(const AABB& b, vec3 p) {   // расстояние от точки до коробки (0 — внутри)
+   if (!b.valid()) return 0; vec3 q{std::max(std::max(b.lo.x - p.x, p.x - b.hi.x), 0.f), std::max(std::max(b.lo.y - p.y, p.y - b.hi.y), 0.f), std::max(std::max(b.lo.z - p.z, p.z - b.hi.z), 0.f)};
+@@ -567,6 +575,15 @@
+ }
+ static uint64_t blasKey(VkBuffer b, VkDeviceSize vo, VkDeviceSize io, uint32_t n) { return mix64(mix64(mix64((uint64_t)(uintptr_t)b, vo + 1), io + 7), n); }
+ // TLAS вида и таблица экземпляров (привязка 31); false — лучам не из чего строить сцену (тогда кадр — без лучей)
++static vec3 s_rtCam;   // камера: дальним предметам в лучах хватает упрощённой сетки, мелочь вдали не нужна вовсе
++// подробность сетки для лучей; false — предмет слишком мал и далёк
++static bool rtLod(const Draw& d, VkDeviceSize& iOff, uint32_t& cnt) {
++  if (d.clu || !d.box.valid()) return true;
++  float k = length(d.box.hi - d.box.lo) * .5f / std::max(boxDist(d.box, s_rtCam), .1f); if (k < .006f) return false;
++  int l = k > .16f ? 0 : k > .07f ? 1 : k > .03f ? 2 : 3; l = std::min(l, d.nLod);
++  if (l > 0 && d.lod[l - 1].buf == d.buf && d.lod[l - 1].vOff == d.vOff && d.lod[l - 1].count >= 3) { iOff = d.lod[l - 1].iOff; cnt = d.lod[l - 1].count; }
++  return true;
++}
+ static bool rtBuildSW(VkCommandBuffer c, const std::vector<Draw>& draws, gpu::Desc& tabD, gpu::Desc& topD, gpu::Desc& botD);
+ static bool rtBuild(VkCommandBuffer c, View* v, const std::vector<Draw>& draws, const std::vector<uint32_t>& boneAt, gpu::Desc& tabD) {
+   uint64_t now = meshes::frameNo(); size_t nd = draws.size(); uint32_t budget = RT_BUDGET;
+@@ -576,6 +593,7 @@
+     const Draw& d = draws[i]; const Material& m = d.mat;
+     if (!d.count || !d.buf || d.thinUnit || (m.flags & 16) || d.iOff <= d.vOff) continue;   // трава, частицы, стекло и вода — без лучей
+     VkDeviceSize iOff = d.iOff; uint32_t cnt = d.count;
++    if (!rtLod(d, iOff, cnt)) continue;
+     if (d.clu && cnt / 3 > 400000) { for (int k = 0; k < d.nLod; k++) { iOff = d.lod[k].iOff; cnt = d.lod[k].count; if (cnt / 3 <= 400000) break; } }
+     if (cnt < 3) continue;
+     uint32_t nv = (uint32_t)((d.iOff - d.vOff) / sizeof(Vertex)); if (!nv) continue;   // вершины лежат перед индексами
+@@ -624,6 +642,7 @@
      t.tex = m.tAlb; t.nv = g.nv; t.alphaCut = (m.flags & 1) ? m.alphaCut : -1.f; t.ntri = g.cnt / 3;
      t.albedo = vec4(m.albedo.x * d.tint.x, m.albedo.y * d.tint.y, m.albedo.z * d.tint.z, m.albedo.w * d.tint.w); t.uv = m.uv; t.emission = vec4(m.emission, (float)m.tEm);
      if (m.kind == 2) { t.tex = 0; t.alphaCut = -2.f; t.albedo = vec4(1, 1, 1, 1); t.emission = vec4(0, 0, 0, 0); }   // ландшафт: цвет для лучей — в вершинах (средний по слоям), поля материала заняты слоями
@@ -3237,7 +3525,15 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      tab.push_back(t);
    }
    // уборка: давно не нужные BLAS и скелетные копии
-@@ -663,6 +664,7 @@
+@@ -649,6 +668,7 @@
+     const Material& m = d.mat;
+     if (!d.count || !d.buf || d.thinUnit || (m.flags & 16) || d.iOff <= d.vOff || d.bones) continue;
+     VkDeviceSize iOff = d.iOff; uint32_t cnt = d.count;
++    if (!rtLod(d, iOff, cnt)) continue;
+     if (d.clu && cnt / 3 > 200000) { for (int k = 0; k < d.nLod; k++) { iOff = d.lod[k].iOff; cnt = d.lod[k].count; if (cnt / 3 <= 200000) break; } }
+     if (cnt / 3 > 400000) continue;   // слишком тяжёлая для BVH на процессоре
+     if (cnt < 3) continue;
+@@ -663,6 +683,7 @@
      t.tex = m.tAlb; t.nv = nv; t.alphaCut = (m.flags & 1) ? m.alphaCut : -1.f; t.ntri = cnt / 3;
      t.albedo = vec4(m.albedo.x * d.tint.x, m.albedo.y * d.tint.y, m.albedo.z * d.tint.z, m.albedo.w * d.tint.w); t.uv = m.uv; t.emission = vec4(m.emission, (float)m.tEm);
      if (m.kind == 2) { t.tex = 0; t.alphaCut = -2.f; t.albedo = vec4(1, 1, 1, 1); t.emission = vec4(0, 0, 0, 0); }
@@ -3245,16 +3541,64 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      tab.push_back(t);
    }
    if (ins.empty() || !swrt::top(ins, topD, botD)) return false;
-@@ -796,7 +798,7 @@
+@@ -679,7 +700,7 @@
+   s_stats = Stats();
+   for (const Draw& d : draws) s_stats.sceneTris += d.count / 3;   // полигонов в сцене: каждый объект целиком (у кластерных — исходная сетка)
+   // ---- пресет качества: отключает дорогие эффекты сцены (низкое, среднее) или поднимает точность (ультра) ----
+-  Env env = envIn; Sun sunQ = sunIn; int q = v->quality; s_renderCalls++;
++  s_dbgDraws = &draws; Env env = envIn; Sun sunQ = sunIn; int q = v->quality; s_renderCalls++;
+   // аппаратные лучи: «ультра (RT)» — всё лучами, иначе — как задано в окружении; на низком и среднем — без лучей
+   int rtMode = q >= 4 ? 2 : std::min(std::max(env.rt, 0), 2); if (q <= 1) rtMode = 0;
+   if (s_tune.rtMode >= 0) rtMode = s_tune.rtMode;   // точная настройка: лучи заданы явно, поверх пресета и сцены
+@@ -689,6 +710,7 @@
+   if (fullFx != v->fullFx) { v->fullFx = fullFx; allocInternal(v); }
+   q = std::min(q, 3);   // дальше «ультра (RT)» и «кино» — как ультра
+   if (q <= 1) { if (env.giMethod == 0) env.ssil = false; sunQ.pcss = false; env.ssrSteps = std::min(env.ssrSteps, 32); env.dof = false; }
++  if (q == 2) env.ssrSteps = std::min(env.ssrSteps, 40);
+   if (q == 0) { env.ssil = false; env.ssao = false; env.ssr = false; env.volumetric = false; env.clouds = false; env.motionBlur = 0; env.contactShadows = false; }
+   if (q == 3) { env.ssrSteps = std::max(env.ssrSteps * 2, 96); s_lastUltra = s_renderCalls; }
+   // точные настройки проекта — поверх пресета
+@@ -721,6 +743,7 @@
+   gpu::Desc rtTab; rtTab.binding = 31; gpu::Desc rtAS; rtAS.binding = 28; gpu::Desc rtBot;
+   const bool swMode = rtMode && !hwRT();   // без RT-ядер (или так выбрано в настройках) — программные лучи
+   cLightRT = swMode ? pLightSW : pLightRT; cRtGI = swMode ? pRtGISW : pRtGI; cRtRefl = swMode ? pRtReflSW : pRtRefl;
++  s_rtCam = cam.pos;
+   if (rtMode && swMode) {
+     if (!rtBuildSW(c, draws, rtTab, rtAS, rtBot)) rtMode = 0;   // rtAS — верхний уровень (привязка 25), rtBot — сетки (29)
+     gpu::gpuMark(c, "лучи: сцена (программные)");
+@@ -732,7 +755,8 @@
+     gpu::gpuMark(c, "лучи: сцена");
+   }
+   s_stats.rtSoftware = rtMode && swMode;
+-  const bool rtSh = rtMode >= 1, rtFx = rtMode >= 2;   // тени лучами; отражения, непрямой свет и AO лучами
++  const bool rtSh = rtMode == 1 || (rtMode >= 2 && cine), rtFx = rtMode >= 2;   // «Ультра + RT»: тени — из карт (чистые, с травой и ветром, без зерна), лучи — отскоки и отражения; лучами тени — в «Кино»
++  //   // тени лучами; отражения, непрямой свет и AO лучами
+   s_stats.rtMode = rtMode;
+   Sun sun = sunQ; sun.dir = normalize(sun.dir);
+   // ---- матрицы ----
+@@ -753,7 +777,8 @@
+     mat4 fresh[4]; cascades(cam, aspect, sun, fresh, splits);
+     bool force = s_casView != v || s_casSun.x != sun.dir.x || s_casSun.y != sun.dir.y || s_casSun.z != sun.dir.z || s_casDist != sun.maxDist;
+     s_casTick++;
+-    for (int k = 0; k < 4; k++) { casDue[k] = force || k < 2 || (k == 2 && !(s_casTick & 1)) || (k == 3 && (s_casTick & 1)); if (casDue[k]) s_casVP[k] = fresh[k]; shVP[k] = s_casVP[k]; }
++    for (int k = 0; k < 4; k++) { casDue[k] = force || (sun.vsm && q >= 2 && pVsmMark ? ((s_casTick & 1) ? (int)((s_casTick >> 1) % 3) == k - 1 : k == 0)   // с виртуальными тенями каскады — запасные (туман, стёкла, дым): по одному за кадр
++                                                       : k < 2 || (k == 2 && !(s_casTick & 1)) || (k == 3 && (s_casTick & 1))); if (casDue[k]) s_casVP[k] = fresh[k]; shVP[k] = s_casVP[k]; }
+     s_casView = v; s_casSun = sun.dir; s_casDist = sun.maxDist;
+   } else { for (auto& sg : s_casSig) sg = 0; s_casView = nullptr; }
+   for (int i = 0; i < 4; i++) F.shadow[i] = shVP[i];
+@@ -794,9 +819,9 @@
+   { const Tuning& u = s_tune;   // точные настройки — в шейдеры (числа уже проверены в setTuning)
+     F.q0 = {(float)u.rtGiRays, (float)u.rtReflRays, (float)u.rtShadowRays, u.rtHistory > 0 ? 1.f / u.rtHistory : 0.f};
      F.q1 = {(float)u.rtScreenSteps, u.rtReflRoughMax, (float)u.contactSteps, u.contactLenScale};
-     F.q2 = {(float)u.ssaoSamples, (float)u.ssgiSamples, (float)u.shadowTaps, 0}; }
+-    F.q2 = {(float)u.ssaoSamples, (float)u.ssgiSamples, (float)u.shadowTaps, 0}; }
++    F.q2 = {(float)u.ssaoSamples, (float)u.ssgiSamples, (float)(q <= 2 ? std::min(u.shadowTaps, 8) : u.shadowTaps), env.tonemap == 7 ? .65f : 0.f}; }   // до «Высокого» — 8 выборок тени: остальное собирает TAA
    F.ltc = {(float)s_ltc[0], (float)s_ltc[1], (float)s_psRaw, s_psRawOK && q >= 2 ? 1.f : 0.f};   // мягкие тени ламп по размеру — с «Высокого»
 -  F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, 0, 0, 0};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
 +  F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, std::max(env.wetness, 0.f), std::max(env.puddles, 0.f), (rtSh || rtFx) ? 1.f : 0.f};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
    float vxVs0 = 2.f * clampf(env.giDistance, 8.f, 400.f) / (float)(VXR << (VXNL - 1));
    vec3 vxWant[VXNL];
    if (vxOn) {
-@@ -861,19 +863,26 @@
+@@ -861,19 +886,26 @@
    gpu::Slice inst = gpu::scratch(std::max<size_t>(nd, 1) * sizeof(Inst), 256);
    static std::vector<int> lodOf; static std::vector<uint64_t> dHash; lodOf.assign(nd, 0); dHash.assign(nd, 0); s_cnt.resize(nd);
    float pxScale = cam.ortho ? H / std::max(cam.size, 1e-3f) : H * .5f / std::tan(cam.fov * PI / 360.f);
@@ -3283,29 +3627,152 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      if (d.clu && d.box.valid()) {   // кластерная: срез с ошибкой не больше cluTau пикселей в ближайшей точке (для теней и запасного пути)
        float dist = std::max(boxDist(d.box, cam.pos), cam.znear); lodOf[i] = lodTol(d, (cam.ortho ? 1.f : dist) / pxScale * cluTau);
      } else if (d.nLod && d.box.valid()) {
-@@ -927,6 +936,7 @@
-       int lb = k >= 2 ? 1 : 0;
+@@ -923,10 +955,12 @@
+     // списки четырёх каскадов — параллельно (у каждого свой список и своя временная сетка), запись команд — по порядку
+     static std::vector<Item> casItems[4]; uint64_t casSig[4];
+     jobs::each(4, 1, [&](size_t k) {
++      casSig[k] = s_casSig[k]; if (!casDue[k] && s_casSig[k]) return;   // не очередь этого каскада — слой остаётся
+       std::vector<Item>& it = casItems[k]; it.clear(); MeshRef tk; uint64_t sig = hashWords(&shVP[k], sizeof(mat4), 0x9a11u + (uint32_t)k);
+-      int lb = k >= 2 ? 1 : 0;
++      int lb = vsmOn ? 3 : k >= 2 ? 1 : 0; const float small = vsmOn ? .02f : k == 1 ? .004f : .008f;   // запасным — самые простые сетки, без мелочи
        for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d) || !s_cnt[i] || vsmDynamic(d)) continue;
          if (d.box.valid() && !boxInFrustum(cf[k], d.box, 4)) continue;
-+        if (k >= 1 && d.box.valid() && !d.bones && length(d.box.hi - d.box.lo) * .5f < splits[k] * (k == 1 ? .004f : .008f)) continue;   // дальние каскады: мелочь тени не отбрасывает (не видна в их текселях)
++        if ((k >= 1 || vsmOn) && d.box.valid() && !d.bones && length(d.box.hi - d.box.lo) * .5f < splits[k] * small) continue;   // дальние каскады: мелочь тени не отбрасывает (не видна в их текселях)
          const MeshRef& mr = meshAt(i, d, std::min(lodOf[i] + lb, d.nLod), tk);
          float dk = d.box.valid() ? -dot((d.box.lo + d.box.hi) * .5f, sun.dir) : 0.f;
          it.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, dk}); sig = mix64(sig, dHash[i] ^ ((uint64_t)mr.count << 20)); }
-@@ -1348,6 +1358,13 @@
-     fsPass(c, v->gi[0], pBlurGI, {T(0, v->gi[1]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &d2, 8);
-     fsPass(c, v->gi[1], pBlurGI, {T(0, v->gi[0]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &e1, 8);
-     fsPass(c, v->gi[0], pBlurGI, {T(0, v->gi[1]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &e2, 8);
-+    // третий проход (шаг 4 текселя): один луч на пиксель давал пятнистый шум под крышами и в тени, особенно после
-+    // разрывов истории в движении (гонка — камера всё время быстро едет). Края держит проверка глубины и нормали в blur_gi
-+    vec2 f1{4.f / hw, 0}, f2{0, 4.f / hh};
-+    fsPass(c, v->gi[1], pBlurGI, {T(0, v->gi[0]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &f1, 8);
-+    fsPass(c, v->gi[0], pBlurGI, {T(0, v->gi[1]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &f2, 8);
+@@ -944,7 +978,7 @@
+     }
+   }
+ 
+-  gpu::gpuMark(c, "каскады");
++  passMark(c, "каскады");
+   // ---- виртуальные тени солнца: страницы, которые просили пиксели (FRAMES кадров назад), рисуются в атлас; готовые — из кэша,
+   //      пока не изменились объекты в них. Таблица страниц — каждый кадр заново (по модулю 32: окно сдвигается — страницы остаются) ----
+   gpu::Desc vsmT; vsmT.binding = 30;
+@@ -990,11 +1024,13 @@
+     F.vsmV = lv; F.vsmZ = {(float)(zn + clz), 1.f / (zf - zn), (float)VSM_NL, (float)VSM_AP};
+     // объект на уровне: не мельче текселя; сетка LOD — по размеру в текселях этого уровня (не зависит от камеры)
+     auto lvOK = [&](const LB& b, int l) { return l <= b.maxL && std::max(b.x1 - b.x0, b.y1 - b.y0) >= VSM_T0 * (float)(1 << l) * .75f; };
++    const float shLod = q >= 3 ? 1.f : 2.5f;   // «Высокое»: в тени — сетка попроще (разница меньше полутени)
+     auto lvMesh = [&](const LB& b, int l) { const Draw& d = draws[b.i]; int lod = 0;
+-      if (d.clu) lod = lodTol(d, VSM_T0 * (float)(1 << l));
+-      else if (d.nLod) { float r = length(d.box.hi - d.box.lo) * .5f / (VSM_T0 * (float)(1 << l)); lod = std::min(r < 28 ? 2 : r < 90 ? 1 : 0, d.nLod); }
++      if (d.clu) lod = lodTol(d, VSM_T0 * (float)(1 << l) * shLod);
++      else if (d.nLod) { float r = length(d.box.hi - d.box.lo) * .5f / (VSM_T0 * (float)(1 << l) * shLod * (q <= 2 && (d.mat.flags & 1) ? 1.8f : 1.f)); lod = std::min(r < 28 ? 2 : r < 90 ? 1 : 0, d.nLod); }
+       return lod ? d.lod[lod - 1] : MeshRef{d.buf, d.vOff, d.iOff, d.count}; };
+-    auto lvHash = [&](const LB& b, const MeshRef& mr) { return mix64(dHash[b.i], ((uint64_t)mr.count << 20) ^ mr.iOff); };
++    auto lvHash = [&](const LB& b, const MeshRef& mr) { if (draws[b.i].mat.kind == 2) return (uint64_t)0;   // ландшафт: смена его детализации тень почти не меняет — страницы не трогаем
++      return mix64(dHash[b.i], ((uint64_t)mr.count << 20) ^ mr.iOff); };
+     auto slotOf = [](int l, int ix, int iy) { return l * VSM_W * VSM_W + (iy & (VSM_W - 1)) * VSM_W + (ix & (VSM_W - 1)); };
+     auto inWin = [&](int l, int ix, int iy) { return ix >= vsmWin[l][0] && iy >= vsmWin[l][1] && ix < vsmWin[l][0] + VSM_W && iy < vsmWin[l][1] + VSM_W; };
+     auto holds = [&](int p, int l, int ix, int iy) { return p >= 0 && ph[p].l == l && ph[p].ix == ix && ph[p].iy == iy; };
+@@ -1027,7 +1063,7 @@
+     for (const Want& w : want) cand.push_back({w.l, -1, w});
+     // за кадр — не больше клеток малой цели; устаревшие и новые вместе, мелкие уровни (ближние к камере) первыми
+     std::stable_sort(cand.begin(), cand.end(), [](const Cand& a, const Cand& b) { return a.l < b.l; });
+-    static std::vector<int> render; render.clear(); int budget = VSM_SP * VSM_SP;
++    static std::vector<int> render; render.clear(); int budget = q >= 3 ? VSM_SP * VSM_SP : 28;
+     // место новой странице — своё по модулю, свободное или давно не нужное
+     static std::vector<int> spare; spare.clear(); size_t spareAt = 0; bool spareBuilt = false;
+     for (const Cand& cd : cand) {
+@@ -1065,7 +1101,18 @@
+         for (const LB& b : lb) { if (!lvOK(b, g.l)) continue;
+           if (g.ix < (int)std::floor(b.x0 / ps) || g.ix > (int)std::floor(b.x1 / ps) || g.iy < (int)std::floor(b.y0 / ps) || g.iy > (int)std::floor(b.y1 / ps)) continue;
+           MeshRef mr = lvMesh(b, g.l); const Draw& d = draws[b.i];
+-          items.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, b.i, b.s0}); sg += lvHash(b, mr); }
++          if ((d.clu || (d.parts && !d.parts->empty())) && !d.bones && std::max(b.x1 - b.x0, b.y1 - b.y0) > ps * 1.5f && mr.count > 3000) {   // большая сетка (дорога, земля): только участки над этой страницей
++            sg += lvHash(b, mr); mat4 lm = lv * d.M; float ms = clu::maxScale(d.M), px0 = g.ix * ps, py0 = g.iy * ps; uint32_t f0 = 0, fn = 0;
++            auto flush = [&]() { if (fn) items.push_back({shadowPipe(d), d.buf, d.vOff, d.iOff + (VkDeviceSize)f0 * 4, fn, b.i, b.s0}); fn = 0; };
++            auto part = [&](vec3 pc, float pr, uint32_t first, uint32_t cnt) { vec3 q3 = xformPoint(lm, pc); float R = pr * ms;
++              if (q3.x + R < px0 || q3.x - R > px0 + ps || q3.y + R < py0 || q3.y - R > py0 + ps) return;
++              if (fn && f0 + fn == first) fn += cnt; else { flush(); f0 = first; fn = cnt; } };
++            if (d.clu) { for (const clu::Cluster& C : d.clu->cl) { if (C.src >= 0) break; part(C.c, C.r, C.first, C.count); } }
++            else for (const SubPart& S : *d.parts) part(S.c, S.r, S.first, S.count);
++            flush(); continue;
++          }
++          items.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, b.i, b.s0}); sg += lvHash(b, mr);
++          }
+         VkViewport vw{(float)sx, (float)sy, (float)VSM_P, (float)VSM_P, 0, 1}; vkCmdSetViewport(c, 0, 1, &vw);
+         VkRect2D sc{{sx, sy}, {(uint32_t)VSM_P, (uint32_t)VSM_P}}; vkCmdSetScissor(c, 0, 1, &sc);
+         PCMesh pc{orthoZO(g.ix * ps, (g.ix + 1) * ps, g.iy * ps, (g.iy + 1) * ps, zn, zf) * lv, vec4(0, 0, 0, 0)};
+@@ -1078,6 +1125,7 @@
+       gpu::transition(c, v->vsmStage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL); gpu::transition(c, v->vsmAtlas, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+       vkCmdCopyImage(c, v->vsmStage.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, v->vsmAtlas.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, (uint32_t)cps.size(), cps.data());
+     }
++    passMark(c, "вт: страницы");
+     // карта подвижных объектов: квадрат вокруг них в пространстве света (сторона — ступенями 2^¼, угол — по текселям: края не дрожат)
+     if (!dyn.empty()) {
+       if (!v->vsmDyn.img) v->vsmDyn = gpu::image(VSM_DR, VSM_DR, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+@@ -1087,7 +1135,7 @@
+       double ox = std::floor(((x0 + x1) * .5 - side * .5) / tex) * tex, oy = std::floor(((y0 + y1) * .5 - side * .5) / tex) * tex;
+       items.clear();
+       for (const LB& b : dyn) { const Draw& d = draws[b.i]; int lod = 0;
+-        if (d.clu) lod = lodTol(d, tex);
++        if (d.clu) lod = lodTol(d, tex * shLod);
+         else if (d.nLod) { float r = length(d.box.hi - d.box.lo) * .5f / tex; lod = std::min(r < 28 ? 2 : r < 90 ? 1 : 0, d.nLod); }
+         MeshRef mr = lod ? d.lod[lod - 1] : MeshRef{d.buf, d.vOff, d.iOff, d.count};
+         items.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, b.i, b.s0}); }
+@@ -1111,7 +1159,7 @@
+     for (auto& m : v->vsmMeta) m.valid = false;
+     gpu::Slice ts = gpu::scratch(16, 256); std::memset(ts.ptr, 0, 16); vsmT.buf = ts.buf; vsmT.off = ts.off; vsmT.range = 16;
+   }
+-  gpu::gpuMark(c, "вирт. тени");
++  passMark(c, "вирт. тени");
+ 
+   // ---- огни: выбор ламп с тенями и их места в атласе ----
+   size_t nl = std::min<size_t>(lights.size(), 512);
+@@ -1154,7 +1202,7 @@
+       }
+     }
+   }
+-  gpu::gpuMark(c, "тени");
++  passMark(c, "тени");
+ 
+   // ---- GBuffer ----
+   struct Fwd { uint32_t draw; float dist; }; static std::vector<Fwd> fwd;
+@@ -1308,7 +1356,7 @@
+       VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO}; di.memoryBarrierCount = 1; di.pMemoryBarriers = &b; vkCmdPipelineBarrier2(c, &di); }
+     VsmMeta& mt = v->vsmMeta[fi]; std::memcpy(mt.win, vsmWin, sizeof(vsmWin)); mt.lsig = vsmLSig; mt.valid = true;
+   }
+-  gpu::gpuMark(c, "gbuffer");
++  passMark(c, "gbuffer");
+   gpu::Image& prevTAA = v->taa[v->cur ^ 1]; gpu::Image& curTAA = v->taa[v->cur];
+   if (v->reset) { gpu::clearColor(c, prevTAA, {0, 0, 0, 1}); }
+   // ---- огни для шейдеров (освещение, лучи, туман): params.w — место в атласе теней; −0.5 — тень есть, но без атласа (лучами), −1 — без тени ----
+@@ -1333,7 +1381,7 @@
+   if (rtFx) {
+     int hw = (int)v->ao[0].w, hh = (int)v->ao[0].h;
+     for (int i = 0; i < 2; i++) if (!v->rtAO[i].img) {
+-      v->rtAO[i] = gpu::image(hw, hh, F_AO, U_RT); v->rtGI[i] = gpu::image(hw, hh, F_HDR, U_RT); v->rtRefl[i] = gpu::image(hw, hh, F_HDR, U_RT); }
++      v->rtAO[i] = gpu::image(hw, hh, F_HDR, U_RT); v->rtGI[i] = gpu::image(hw, hh, F_HDR, U_RT); v->rtRefl[i] = gpu::image(hw, hh, F_HDR, U_RT); }
+     struct { int reset; float maxDist, aoR, pad; } gpc{rtReset ? 1 : 0, F.rt.w, std::max(env.ssaoRadius * 1.5f, .5f), 0};
+     gpu::Desc gds[] = {T(0, v->rtAO[rtP], gpu::S_NEAREST_CLAMP), T(1, v->rtGI[rtP]), T(2, v->vel, gpu::S_NEAREST_CLAMP), T(3, prevTAA), T(5, v->nrm, gpu::S_NEAREST_CLAMP),
+                        T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab, rtBot};
+@@ -1344,10 +1392,12 @@
+     vec2 d1{1.f / hw, 0}, d2{0, 1.f / hh}, e1{2.5f / hw, 0}, e2{0, 2.5f / hh};
+     fsPass(c, v->ao[1], pBlur, {T(0, v->rtAO[rtC], gpu::S_NEAREST_CLAMP)}, &d1, 8);
+     fsPass(c, v->ao[0], pBlur, {T(0, v->ao[1], gpu::S_NEAREST_CLAMP)}, &d2, 8);
+-    fsPass(c, v->gi[1], pBlurGI, {T(0, v->rtGI[rtC]), T(1, v->rtAO[rtC], gpu::S_NEAREST_CLAMP)}, &d1, 8);   // свет: два прохода à-trous (шаг 1 и 2.5 текселя)
+-    fsPass(c, v->gi[0], pBlurGI, {T(0, v->gi[1]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &d2, 8);
+-    fsPass(c, v->gi[1], pBlurGI, {T(0, v->gi[0]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &e1, 8);
+-    fsPass(c, v->gi[0], pBlurGI, {T(0, v->gi[1]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &e2, 8);
++    // свет: три прохода à-trous (шаг 1, 2.5 и 5 текселей); края держат плоскость и нормаль, короткая история — шире ядро
++    { gpu::Image* from = &v->rtGI[rtC];
++      for (float st : {1.f, 2.5f, 5.f}) for (int ax = 0; ax < 2; ax++) { struct { vec2 d; float mode, pad; } bp{ax ? vec2(0, st / hh) : vec2(st / hw, 0), 0, 0}; gpu::Image& to = v->gi[ax ? 0 : 1];
++        fsPass(c, to, pRtBlur, {T(0, *from), T(1, v->rtAO[rtC], gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &bp, sizeof bp); from = &to; } }
 +    fsPass(c, v->ao[1], pBlur, {T(0, v->ao[0], gpu::S_NEAREST_CLAMP)}, &e1, 8);
 +    fsPass(c, v->ao[0], pBlur, {T(0, v->ao[1], gpu::S_NEAREST_CLAMP)}, &e2, 8);
    } else
    // ---- SSAO (половинное разрешение) ----
    if (giOn) {   // AO и непрямой свет — один проход (две цели), потом размытие обоих по глубине
-@@ -1376,7 +1393,7 @@
+@@ -1373,14 +1423,17 @@
+     struct { int reset; float maxDist, p0, p1; } rpc{rtReset ? 1 : 0, s_tune.rtReflDist, 0, 0};
+     fsPass(c, v->rtRefl[rtC], cRtRefl, {T(0, v->rtRefl[rtP]), T(1, v->gi[0]), T(3, v->ao[0], gpu::S_NEAREST_CLAMP), T(2, v->vel, gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP),
+                                          T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab, rtBot}, &rpc, sizeof(rpc));
++    { gpu::Image* from = &v->rtRefl[rtC]; int hw = (int)v->ssr.w, hh = (int)v->ssr.h;   // размытие по шероховатости: крупинки ярких окон и вывесок не собираются в пятна (в историю идёт неразмытое)
++      for (float st : {1.f, 2.5f}) for (int ax = 0; ax < 2; ax++) { struct { vec2 d; float mode, pad; } bp{ax ? vec2(0, st / hh) : vec2(st / hw, 0), 1, 0}; gpu::Image& to = ax ? v->ssr : v->gi[1];
++        fsPass(c, to, pRtBlur, {T(0, *from), T(1, v->rtAO[rtC], gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &bp, sizeof bp); from = &to; } }
      gpu::gpuMark(c, "лучи: отражения");
      v->rtSeen = v->frame; v->rtValid = true; v->rtCur ^= 1;   // эта пара — история следующего кадра
    } else {
@@ -3314,10 +3781,50 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      else gpu::clearColor(c, v->ssr, {0, 0, 0, 0});
      gpu::gpuMark(c, "ssr");
    }
+-  gpu::Image& reflImg = rtFx ? v->rtRefl[rtC] : v->ssr;
++  gpu::Image& reflImg = v->ssr;
+   // ---- освещение: кластеры огней (плитки 32×32 пикселя × 16 срезов глубины) ----
+   {
+     // кластеры
+@@ -1548,8 +1601,8 @@
+       T(15, pointShadow, gpu::S_SHADOW), T(16, *volImg), T(17, cloudsOn ? cloudNoise : volDummy, gpu::S_LINEAR_REPEAT), T(18, cloudsOn ? cloudPano : lutM, gpu::S_LINEAR_REPEAT), T(19, giOn || vxOn || rtFx ? v->gi[0] : v->ssr), ld, cd, md,
+       T(2, vsmOn ? v->vsmAtlas : vsmDummy, gpu::S_NEAREST_CLAMP), T(3, vsmOn ? v->vsmAtlas : vsmDummy, gpu::S_SHADOW), vsmT,
+       T(0, F.vsmD.w > .5f ? v->vsmDyn : vsmDummy, gpu::S_SHADOW), T(1, F.vsmD.w > .5f ? v->vsmDyn : vsmDummy, gpu::S_NEAREST_CLAMP)};
+-    if (rtSh) { ds.push_back(rtAS); ds.push_back(rtTab); ds.push_back(rtBot); }   // тени (и всё остальное) лучами — вариант освещения с TLAS
+-    fsPassV(c, v->hdr, rtSh ? cLightRT : pLight, ds);
++    if (rtSh || rtFx) { ds.push_back(rtAS); ds.push_back(rtTab); ds.push_back(rtBot); }   // тени (и всё остальное) лучами — вариант освещения с TLAS
++    fsPassV(c, v->hdr, rtSh || rtFx ? cLightRT : pLight, ds);
+     // ---- прозрачные: от дальних к ближним, поверх освещённой картинки; фон для преломления — копия HDR с глубиной ----
+     if (!fwd.empty()) {
+       if (!v->fwdCopy.img || (int)v->fwdCopy.w != W || (int)v->fwdCopy.h != H) { gpu::destroy(v->fwdCopy); v->fwdCopy = gpu::image(W, H, F_HDR, U_RT); }
+@@ -1646,11 +1699,11 @@
+   // ---- финал ----
+   {
+     bool glowOn = env.glow && v->nBloom > 0;
+-    struct { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen, vignette; vec2 texel; float chromatic, grain, motionBlur, dof, bloomMix, bloomNorm; } pc{
++    struct { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen, vignette; vec2 texel; float chromatic, grain, motionBlur, dof, bloomMix, bloomNorm, pg0, pg1; vec4 gS, gH; } pc{
+       glowOn && env.glowMode == 1 ? env.glowIntensity * .25f : 0.f, env.exposure, env.white, env.tonemap, env.adjust ? env.bright : 1.f, env.adjust ? env.contrast : 1.f, env.adjust ? env.satur : 1.f,
+       env.autoExposure ? 1 : 0, std::min(env.sharpen + (v->scale < .99f ? .4f * (1.f - v->scale) : 0.f), 1.f), std::max(env.vignette, 0.f), {1.f / v->w, 1.f / v->h}, std::max(env.chromatic, 0.f), std::max(env.grain, 0.f),
+       v->reset ? 0.f : clampf(env.motionBlur, 0.f, 1.f), dofOn ? 1.f : 0.f,
+-      glowOn && env.glowMode == 0 ? clampf(env.glowIntensity * .05f, 0.f, .6f) : 0.f, glowOn ? 1.f / v->nBloom : 0.f};   // рассеяние: доля света в ореол; ореол — среднее уровней
++      glowOn && env.glowMode == 0 ? clampf(env.glowIntensity * .05f, 0.f, .6f) : 0.f, glowOn ? 1.f / v->nBloom : 0.f, 0, 0, vec4(env.gradeShadow, env.vibrance), vec4(env.gradeHigh, env.gradeCurve)};   // рассеяние: доля света в ореол; ореол — среднее уровней
+     gpu::Image& bl = v->nBloom > 0 ? v->bloom[0] : v->ao[0];
+     fsPass(c, v->out, pPost, {T(0, curTAA), T(4, dofOn ? v->dofOut : bl), T(1, bl), T(2, lumCur), T(3, v->vel, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP)}, &pc, sizeof(pc));
+   }
+@@ -1686,6 +1739,9 @@
+   gpu::gpuMark(c, "финал");
+   gpu::transition(c, v->out, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+   v->prevVP = vpNJ; v->hasPrev = true; v->reset = false; v->frame++; v->cur ^= 1;
++  if (s_passDbg) { for (auto& k : s_pcs) printf("проход %-12s тр. %8lld (трава %lld, листва %lld), объектов %d, вызовов %d\n", k.name, k.tris, k.thin, k.alpha, k.objs, k.calls);
++    printf("прозрачных %d, кластерных объектов %d, тр. %d, испуск. %d, частиц %d, всего рисунков %d, ламп с тенью %d\n", s_stats.transparent, s_stats.cluObjects, s_stats.cluTris, s_stats.emitters, s_stats.particles, (int)draws.size(), s_stats.lightShadows);
++    s_pcs.clear(); }
+   v->stats = s_stats;
+ }
+ }
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/render/renderer.h src_engine/src/render/renderer.h
 --- eng/QuantaEngine_source/src/render/renderer.h	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/render/renderer.h	2026-12-22 13:16:32.788383404 +0000
-@@ -17,11 +17,14 @@
++++ src_engine/src/render/renderer.h	2026-12-23 15:00:07.461637504 +0000
+@@ -17,13 +17,17 @@
    int kind = 0;                                      // 1 — вода (бегущая рябь)
    float wind = 0;                                    // флаг 32: качание на ветру — размах (м) при весе вершины 1 (вес — альфа цвета вершины)
    bool doubleSided = false;
@@ -3331,10 +3838,15 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
 +  vec4 dmg[4] = {};                    // повреждения: точка в координатах сетки и сила (w), см. mesh.vert/mesh.frag
    bool closed = false;                 // замкнутая сетка: в тенях отсекаются задние грани
    MeshRef lod[3]; int nLod = 0;        // упрощённые варианты (для дальних объектов); у кластерных — срезы иерархии
++  const std::vector<SubPart>* parts = nullptr;   // участки большой сетки (ландшафт)
    const clu::Mesh* clu = nullptr;      // кластерная геометрия: индексы buf/iOff — кластеры всех уровней, count — исходный уровень
-@@ -60,6 +63,7 @@
+   const mat4* bones = nullptr; int nBones = 0;   // скелет: nBones матриц кадра, сразу за ними — столько же прошлого кадра
+   float thinFar = 0; uint32_t thinUnit = 0;      // прореживание вдаль (трава): рисуется доля элементов по thinUnit индексов, к thinFar — ноль
+@@ -59,7 +63,9 @@
+   float motionBlur = 0; bool dof = false; float dofFocus = 10, dofAperture = .5f;                             // размытие движения, глубина резкости
    bool autoExposure = false;
    bool adjust = false; float bright = 1, contrast = 1, satur = 1;
++  vec3 gradeShadow{1, 1, 1}, gradeHigh{1, 1, 1}; float vibrance = .25f, gradeCurve = .2f;   // тонмаппинг 7 («Гоночный»): оттенки теней и светов, сочность, S-контраст
    float sharpen = .25f, vignette = 0;
 +  float wetness = 0, puddles = 0;   // погода: мокрые поверхности и лужи
    float windDir = 30, windStrength = 1, windSpeed = 1;                                                        // ветер: трава и деревья (направление — градусы)
@@ -3342,7 +3854,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  };
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/node.cpp src_engine/src/scene/node.cpp
 --- eng/QuantaEngine_source/src/scene/node.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/node.cpp	2026-12-22 16:18:39.985897417 +0000
++++ src_engine/src/scene/node.cpp	2026-12-23 15:00:07.464486468 +0000
 @@ -123,6 +123,9 @@
      FILEP(c, "albedo_texture", "Текстура альбедо", IMG, "Материал");
      F(c, "metallic", "Металличность", 0, 0, 1, .01f, "Материал");
@@ -3353,7 +3865,26 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      FILEP(c, "orm_texture", "Текстура ORM", IMG, "Материал").tip = "R — затенение (AO), G — шероховатость, B — металличность (как в glTF)";
      FILEP(c, "normal_texture", "Карта нормалей", IMG, "Материал");
      F(c, "normal_scale", "Сила нормалей", 1, -16, 16, .01f, "Материал");
-@@ -247,6 +250,8 @@
+@@ -207,7 +210,7 @@
+     C(c, "ambient_light_color", "Цвет", {0, 0, 0, 1}, "Окружающий свет").visible = [](const Node& n) { return n.i("ambient_light_source") == 2; };
+     F(c, "ambient_light_energy", "Энергия", 1, 0, 16, .01f, "Окружающий свет");
+     F(c, "reflected_light_energy", "Отражения", 1, 0, 16, .01f, "Окружающий свет");
+-    E(c, "tonemap_mode", "Режим", "Линейный=Linear,Reinhard,Filmic,ACES,AgX,AgX сочный=AgXPunchy,PBR Neutral=PBRNeutral", 4, "Тонмаппинг").tip =
++    E(c, "tonemap_mode", "Режим", "Линейный=Linear,Reinhard,Filmic,ACES,AgX,AgX сочный=AgXPunchy,PBR Neutral=PBRNeutral,Гоночный=Racing", 4, "Тонмаппинг").tip =
+       "Как яркость сцены переводится в цвета экрана.\nAgX (по умолчанию) — яркие цвета мягко уходят в белый, как на плёнке: огни и небо не «горят» кислотными пятнами.\n"
+       "ACES — киношный контраст. AgX сочный — плотнее и насыщеннее. PBR Neutral (Khronos) — цвета материалов без искажений, для показа предметов.";
+     F(c, "tonemap_exposure", "Экспозиция", 1, 0, 16, .01f, "Тонмаппинг"); F(c, "tonemap_white", "Белый", 6, 0, 16, .01f, "Тонмаппинг");
+@@ -229,6 +232,9 @@
+     B(c, "adjustment_enabled", "Включена", false, "Коррекция");
+     F(c, "adjustment_brightness", "Яркость", 1, 0, 8, .01f, "Коррекция"); F(c, "adjustment_contrast", "Контраст", 1, 0, 8, .01f, "Коррекция");
+     F(c, "adjustment_saturation", "Насыщенность", 1, 0, 8, .01f, "Коррекция");
++    auto race = [](const Node& n) { return n.i("tonemap_mode") == 7; };
++    C(c, "grade_shadows", "Оттенок теней", {1, 1, 1, 1}, "Коррекция").visible = race; C(c, "grade_highlights", "Оттенок светов", {1, 1, 1, 1}, "Коррекция").visible = race;
++    F(c, "grade_vibrance", "Сочность", .25f, -1, 2, .01f, "Коррекция").visible = race; F(c, "grade_contrast", "S-контраст", .2f, 0, 1, .01f, "Коррекция").visible = race;
+     F(c, "vignette", "Виньетка", .3f, 0, 3, .01f, "Коррекция").tip = "Естественное затемнение к углам кадра, как у объектива (закон cos⁴). 0,3 — углы темнее примерно на треть ступени: едва заметно, но картинка собраннее";
+     auto vol = [](const Node& n) { return n.b("volumetric_fog_enabled"); };
+     B(c, "volumetric_fog_enabled", "Включены", false, "Лучи света").tip = "Объёмный туман: солнечные лучи видны в воздухе, тени объектов прорезают их";
+@@ -247,6 +253,8 @@
      F(c, "dof_focus_distance", "Фокус", 10, .1f, 1000, .05f, "Эффекты камеры").visible = dof;
      F(c, "dof_blur_amount", "Сила размытия", .5f, 0, 1, .01f, "Эффекты камеры").visible = dof;
      { auto& p = F(c, "wind_direction", "Направление", 30, -360, 360, .5f, "Ветер"); p.hint = "°"; p.tip = "Куда дует ветер: трава, листва и деревья качаются по нему"; }
@@ -3362,7 +3893,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      F(c, "wind_strength", "Сила", 1, 0, 4, .01f, "Ветер"); F(c, "wind_speed", "Порывы", 1, 0, 5, .01f, "Ветер").tip = "Как быстро бегут волны порывов";
      B(c, "ssil_enabled", "Включён", false, "Непрямой свет").tip = "Свет отражается от освещённых поверхностей на соседние: цветные отсветы, мягкий подсвет теней, тёмные закрытые помещения";
      auto gi = [](const Node& n) { return n.b("ssil_enabled"); };
-@@ -352,7 +357,7 @@
+@@ -352,7 +360,7 @@
      F(c, "outline_size", "Толщина обводки", .06f, .01f, .3f, .005f, "Текст подробно").visible = [](const Node& n) { return n.b("outline"); };
      c.props.back().tip = "В долях размера шрифта";
      B(c, "autowrap", "Перенос по словам", false, "Текст подробно").tip = "Длинные строки переносятся по ширине надписи";
@@ -3371,7 +3902,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    { auto& c = def("Button", "Control", "Button", "Кнопка: по нажатию посылает сигнал pressed.", false);
      P(c, "text", "Текст", PT::String, Var::Str("Кнопка")); I(c, "font_size", "Размер шрифта", 20, 6, 256);
      B(c, "disabled", "Отключена", false).tip = "Не нажимается и выглядит бледнее";
-@@ -362,16 +367,17 @@
+@@ -362,16 +370,17 @@
      C(c, "color_pressed", "Фон нажатой", {.12f, .14f, .17f, .95f}, "Стиль");
      C(c, "border_color", "Рамка", {.35f, .38f, .44f, 1}, "Стиль"); C(c, "border_hover", "Рамка под мышью", {.44f, .73f, .98f, 1}, "Стиль");
      F(c, "border_width", "Толщина рамки", 1, 0, 32, .1f, "Стиль").hint = "пикс."; F(c, "corner_radius", "Скругление", 4, 0, 200, .1f, "Стиль").hint = "пикс.";
@@ -3391,7 +3922,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    { auto& c = def("TextureRect", "Control", "TextureRect", "Картинка поверх игры: иконки, логотип, прицел, фон меню.", false);
      FILEP(c, "texture", "Текстура", IMG); E(c, "stretch_mode", "Растяжение", "Растянуть,Сохранять пропорции,По центру (без масштаба)", 1); B(c, "flip_h", "Отразить по X", false); }
    // звук
-@@ -484,6 +490,8 @@
+@@ -484,6 +493,8 @@
      F(c, "blade_height", "Высота травинок", .35f, .02f, 3, .01f, "Травинки").hint = "м"; F(c, "height_random", "Разброс высоты", .4f, 0, 1, .01f, "Травинки");
      F(c, "blade_width", "Ширина травинок", .045f, .005f, .5f, .001f, "Травинки").hint = "м";
      C(c, "color_base", "Цвет у земли", {.25f, .38f, .15f, 1}, "Цвет"); C(c, "color_tip", "Цвет кончиков", {.54f, .68f, .27f, 1}, "Цвет");
@@ -3400,7 +3931,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      F(c, "color_random", "Разброс оттенка", .18f, 0, 1, .01f, "Цвет"); F(c, "dry_amount", "Сухая трава", .15f, 0, 1, .01f, "Цвет");
      C(c, "dry_color", "Цвет сухой", {.7f, .65f, .43f, 1}, "Цвет");
      F(c, "flowers", "Цветы", .02f, 0, .3f, .001f, "Цвет").tip = "Доля травинок с цветком на конце"; C(c, "flower_color", "Цвет цветов", {.97f, .95f, .98f, 1}, "Цвет");
-@@ -495,6 +503,8 @@
+@@ -495,6 +506,8 @@
      F(c, "height", "Высота", 7, .5f, 80, .05f, "Дерево").hint = "м"; F(c, "trunk_radius", "Толщина ствола", .2f, .02f, 3, .005f, "Дерево").hint = "м";
      F(c, "crown_size", "Ширина кроны", 1, .3f, 2.5f, .01f, "Дерево"); F(c, "leaf_density", "Густота листвы", 1, .1f, 3, .01f, "Дерево"); F(c, "leaf_size", "Размер листвы", 1, .3f, 3, .01f, "Дерево");
      C(c, "leaf_tint", "Оттенок листвы", {1, 1, 1, 1}, "Дерево"); C(c, "bark_tint", "Оттенок коры", {1, 1, 1, 1}, "Дерево");
@@ -3409,7 +3940,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
      I(c, "count", "Деревьев", 1, 1, 5000, "Лес").tip = "Больше 1 — лес: деревья расставляются случайно в круге, разного размера и формы";
      { auto& p = F(c, "area_radius", "Радиус леса", 15, 1, 2000, .1f, "Лес"); p.hint = "м"; p.visible = [](const Node& n) { return n.i("count") > 1; }; }
      F(c, "size_random", "Разброс размера", .25f, 0, .8f, .01f, "Лес").visible = [](const Node& n) { return n.i("count") > 1; };
-@@ -623,7 +633,7 @@
+@@ -623,7 +636,7 @@
    // интерфейс: ещё элементы и контейнеры-раскладки
    { auto& c = def("Panel", "Control", "Panel", "Панель: подложка со скруглёнными углами и рамкой — окна, меню, карточки, полосы.", false);
      C(c, "color", "Цвет", {.11f, .13f, .17f, .9f}); C(c, "border_color", "Цвет рамки", {.35f, .4f, .5f, 1}); F(c, "border_width", "Толщина рамки", 1, 0, 64, .1f);
@@ -3418,7 +3949,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    { auto& c = def("CheckBox", "Control", "CheckBox", "Флажок или переключатель: включить / выключить (звук, полный экран, настройки). Сигнал toggled(включён).", false);
      P(c, "text", "Текст", PT::String, Var::Str("Флажок")); I(c, "font_size", "Размер шрифта", 20, 6, 256); B(c, "button_pressed", "Включён", false);
      E(c, "style", "Вид", "Флажок,Переключатель", 0); c.signals = {"toggled(on)"}; }
-@@ -741,9 +751,14 @@
+@@ -741,9 +754,14 @@
      { auto& p = F(c, "suspension_rest_length", "Ход подвески", .25f, 0, 10, .001f, "Подвеска"); p.hint = "м"; p.tip = "На сколько колесо может подняться от положения покоя (длина пружины)"; }
      { auto& p = F(c, "suspension_hz", "Жёсткость подвески", 1.6f, .05f, 50, .01f, "Подвеска"); p.hint = "Гц"; p.tip = "Частота качания кузова: 1–1,5 — мягкий седан, 2–3 — спорткар, 4+ — карт"; }
      F(c, "suspension_damping", "Амортизатор", .35f, 0, 10, .01f, "Подвеска").tip = "0 — кузов раскачивается, 0,3–0,5 — как у машины, 1 — без раскачки";
@@ -3435,7 +3966,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    { auto& c = def("RadialImpulse3D", "Node3D", "RadialImpulse3D", "Взрывная волна: толкает твёрдые тела и персонажей в радиусе от этой точки — взрывы, удары, ударная волна, отталкивание. Из скрипта: fire().", true);
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/terrain.cpp src_engine/src/scene/terrain.cpp
 --- eng/QuantaEngine_source/src/scene/terrain.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/terrain.cpp	2026-12-21 15:59:13.127441035 +0000
++++ src_engine/src/scene/terrain.cpp	2026-12-23 14:56:39.360291532 +0000
 @@ -1,6 +1,7 @@
  // Quanta: ландшафт (Terrain3D) — см. terrain.h.
  // Высоты и веса слоёв живут на процессоре (Data, общие у узлов с одним data_id), сетки кусков — на видеокарте (Gpu).
@@ -3469,6 +4000,39 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    for (int k = 0; k < NLAYER; k++) {
      const std::string& ft = n->s(lp(k, "texture")); const std::string& fn = n->s(lp(k, "normal"));
      alb[k] = ft.empty() ? L.alb[k] : world::texture(ft, true); if (!alb[k]) alb[k] = L.alb[k];
+@@ -529,7 +532,13 @@
+     v.j[0] = lin2srgb8(rc.x); v.j[1] = lin2srgb8(rc.y); v.j[2] = lin2srgb8(rc.z); v.j[3] = 0;
+     V.push_back(v); box.add({v.px, v.py, v.pz});
+   }
+-  for (int j = 0; j + 1 < k; j++) for (int i = 0; i + 1 < k; i++) { uint32_t a = j * k + i, b = a + 1, dd = a + k, e = dd + 1; I.insert(I.end(), {a, dd, b, b, dd, e}); }
++  // клетки — квадратами 8×8 подряд: страница теней рисует только квадраты под собой, а не весь кусок
++  std::vector<SubPart> parts; const int BL = 8;
++  for (int J = 0; J + 1 < k; J += BL) for (int Q = 0; Q + 1 < k; Q += BL) {
++    AABB pb; uint32_t first = (uint32_t)I.size(); int j1 = std::min(J + BL, k - 1), i1 = std::min(Q + BL, k - 1);
++    for (int j = J; j <= j1; j++) for (int i = Q; i <= i1; i++) { const Vertex& v = V[(size_t)j * k + i]; pb.add({v.px, v.py, v.pz}); }
++    for (int j = J; j < j1; j++) for (int i = Q; i < i1; i++) { uint32_t a = j * k + i, b = a + 1, dd = a + k, e = dd + 1; I.insert(I.end(), {a, dd, b, b, dd, e}); }
++    parts.push_back({(pb.lo + pb.hi) * .5f, length(pb.hi - pb.lo) * .5f, first, (uint32_t)I.size() - first}); }
+   auto edge = [&](int stride, int start) {   // край: вершины start + t·stride; юбка видна с обеих сторон
+     uint32_t base = (uint32_t)V.size();
+     for (int t = 0; t < k; t++) { Vertex v = V[(size_t)start + (size_t)t * stride]; v.py -= skirt; V.push_back(v); }
+@@ -538,7 +547,7 @@
+   };
+   edge(1, 0); edge(1, (k - 1) * k); edge(k, 0); edge(k, k - 1);
+   box.add({box.lo.x, lo - skirt, box.lo.z});
+-  return uploadMesh(V, I, box);
++  GpuMesh* gm = uploadMesh(V, I, box); if (gm) gm->parts.swap(parts); return gm;
+ }
+ static AABB xformBox(const AABB& b, const mat4& M) {
+   AABB r; if (!b.valid()) return r;
+@@ -593,7 +602,7 @@
+     if (!best) continue;
+     best->used = fno; best->g->lastUse = fno; GpuMesh* g = best->g;
+     rnd::Draw dr; dr.buf = g->buf.buf; dr.vOff = 0; dr.iOff = g->iOff; dr.count = g->count; dr.M = G; dr.prevM = prevG; dr.mat = mat;
+-    dr.castShadow = castShadow; dr.closed = false; dr.box = xformBox(g->box, G);
++    dr.castShadow = castShadow; dr.closed = false; dr.box = xformBox(g->box, G); dr.parts = &g->parts;
+     out.push_back(dr); outNodes.push_back(n);
+   }
+   // уборка: уровни, которые давно не рисовались
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/vegetation.cpp src_engine/src/scene/vegetation.cpp
 --- eng/QuantaEngine_source/src/scene/vegetation.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ src_engine/src/scene/vegetation.cpp	2026-12-23 06:38:57.922929565 +0000
@@ -3627,7 +4191,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  uint32_t barkNormal(int type);     // карта нормалей коры
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/world.cpp src_engine/src/scene/world.cpp
 --- eng/QuantaEngine_source/src/scene/world.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/world.cpp	2026-12-23 06:38:48.647132335 +0000
++++ src_engine/src/scene/world.cpp	2026-12-23 15:00:07.465308373 +0000
 @@ -1,3 +1,4 @@
 +#include "../render/vzm.h"
  #include "world.h"
@@ -3682,7 +4246,15 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    vec3 lt = lin3c(n->c("leaf_tint")), bt = lin3c(n->c("bark_tint")); p.leaf = p.leaf * lt; p.leaf2 = p.leaf2 * lt; p.bark = p.bark * bt;
    return p;
  }
-@@ -272,6 +291,7 @@
+@@ -266,12 +285,15 @@
+   std::vector<GpuMesh*> vm; std::vector<mat4> vInst; std::vector<uint16_t> vVar; rnd::Material mat2; float thinFar = 0, vegH = 0;
+   // на ландшафте: исходная раскладка (y = 0) и подпись земли, под которую посажены vInst; snapBox — границы посаженного
+   std::vector<mat4> vBase; std::vector<uint16_t> vVarBase; uint64_t gSig = 0; AABB snapBox;
++  // ячейки поля и леса: места в vInst лежат подряд по ячейкам, невидимые ячейки отбрасываются целиком (карта — сотни тысяч мест)
++  struct VCell { vec3 c; float r; uint32_t a, n; }; std::vector<VCell> cells; bool cellsOk = false;
+   // анимация (переживает пересборку кэша: свойства анимированного персонажа меняются каждый кадр)
+   struct Anim { double last = -1; float t = 0, phase = 0, yaw = 0; vec3 lastPos, vel; bool init = false; int clip = -1;
+     std::vector<mat4> prevBones, globals, prevGlobals; mat4 prevM; } anim;
    std::string animName; bool animPlay = true, animLoop = true, faceMotion = true; float animSpeed = 1, height = 1.8f; int animMode = 0;
    bool spatial = false, visible = true; mat4 local;
    GpuMesh* mesh = nullptr; GpuMesh* lods[2] = {}; int nLod = 0; rnd::Material mat; bool castShadow = true, closed = false;
@@ -3690,7 +4262,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    std::shared_ptr<Model> model; bool own = false;
    rnd::Light light; rnd::Sun sun; rnd::Env env; bool current = false;
  };
-@@ -286,6 +306,7 @@
+@@ -286,6 +308,7 @@
      const std::string& t = n->type;
      if (t == "MeshInstance3D") {
        r.castShadow = n->b("cast_shadow"); r.mat = matOf(n);
@@ -3698,7 +4270,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
        int m = n->i("mesh");
        if (m == 9) { r.kind = RC::MODEL; r.model = modelOf(n->s("mesh_file"));
          r.animName = n->s("animation"); r.animPlay = n->b("animation_autoplay"); r.animLoop = n->b("animation_loop"); r.animSpeed = n->f("animation_speed");
-@@ -306,16 +327,20 @@
+@@ -306,16 +329,20 @@
        veg::GrassParams gp; gp.density = std::min(std::max(n->f("density"), 1.f), 400.f); gp.height = std::max(n->f("blade_height"), .02f); gp.heightRand = n->f("height_random");
        gp.width = n->f("blade_width"); gp.base = lin3c(n->c("color_base")); gp.tip = lin3c(n->c("color_tip")); gp.dry = lin3c(n->c("dry_color")); gp.dryAmount = n->f("dry_amount");
        gp.colorRand = n->f("color_random"); gp.flowers = n->f("flowers"); gp.flower = lin3c(n->c("flower_color")); gp.seed = n->i("seed");
@@ -3722,7 +4294,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
              tp.bark.x, tp.bark.y, tp.bark.z, tp.leaf.x, tp.leaf.y, tp.leaf.z, tp.leaf2.x, tp.leaf2.y, tp.leaf2.z, lod);
            MeshData w, l; bool made = false; auto make = [&]() { if (!made) { veg::tree(tp, lod, w, l); made = true; } };
            r.vm.push_back(meshes::get(std::string(k) + "|w", [&]() { make(); return w; }));
-@@ -324,6 +349,9 @@
+@@ -324,6 +351,9 @@
        int type = std::min(std::max(n->i("tree_type"), 0), 2); float H = std::max(n->f("height"), .5f), ws = std::max(n->f("wind_strength"), 0.f);
        r.mat = rnd::Material(); r.mat.tAlb = veg::barkTexture(type); r.mat.tNrm = veg::barkNormal(type); r.mat.normalScale = 1; r.mat.flags = 8 | 32; r.mat.rough = .92f; r.mat.wind = .045f * H * ws;
        r.mat2 = rnd::Material(); r.mat2.tAlb = veg::leafTexture(type); r.mat2.flags = 1 | 8 | 32 | 64; r.mat2.alphaCut = .5f; r.mat2.rough = .68f; r.mat2.doubleSided = true; r.mat2.wind = r.mat.wind;
@@ -3732,7 +4304,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
        r.vegH = H; forestLayout(n, r.vInst, r.vVar); r.vBase = r.vInst; r.vVarBase = r.vVar;
      } else if (t == "Terrain3D") { r.kind = RC::TERRAIN; r.castShadow = n->b("cast_shadow"); r.mat = terrain::material(n); }
      else if (t == "Sprite3D") {
-@@ -367,6 +395,7 @@
+@@ -367,6 +397,7 @@
    m.flags = (tr == 1 ? 1 : 0) | (tr == 2 ? 16 : 0) | (n->i("shading_mode") == 0 ? 2 : 0) | (n->b("uv1_triplanar") ? 4 : 0) | (n->b("vertex_color_use_as_albedo") ? 8 : 0);
    m.alphaCut = n->f("alpha_scissor_threshold"); m.doubleSided = n->i("cull_mode") == 1;
    if (tr == 2) { m.refract = n->f("refraction"); m.kind = n->b("water") ? 1 : 0; }
@@ -3740,7 +4312,14 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    return m;
  }
  rnd::Env envFrom(const Node* w) {
-@@ -392,7 +421,7 @@
+@@ -387,12 +418,14 @@
+   e.fog = w->b("fog_enabled"); e.fogColor = lin3(w->c("fog_light_color")); e.fogDensity = w->f("fog_density"); e.fogSunScatter = w->f("fog_sun_scatter");
+   e.fogHeight = w->f("fog_height"); e.fogHeightDensity = w->f("fog_height_density");
+   e.adjust = w->b("adjustment_enabled"); e.bright = w->f("adjustment_brightness"); e.contrast = w->f("adjustment_contrast"); e.satur = w->f("adjustment_saturation");
++  { vec4 a = w->c("grade_shadows"), b = w->c("grade_highlights"); e.gradeShadow = {a.x, a.y, a.z}; e.gradeHigh = {b.x, b.y, b.z}; }   // множители, без перевода из sRGB
++  e.vibrance = w->f("grade_vibrance"); e.gradeCurve = w->f("grade_contrast");
+   e.vignette = w->f("vignette");
+   e.volumetric = w->b("volumetric_fog_enabled"); e.volDensity = w->f("volumetric_fog_density"); e.volAnisotropy = w->f("volumetric_fog_anisotropy");
    e.volLength = w->f("volumetric_fog_length"); e.volIntensity = w->f("volumetric_fog_intensity");
    e.contactShadows = w->b("contact_shadows"); e.chromatic = w->f("chromatic_aberration"); e.grain = w->f("film_grain"); e.sharpen = w->f("sharpen");
    e.motionBlur = w->f("motion_blur"); e.dof = w->b("dof_enabled"); e.dofFocus = w->f("dof_focus_distance"); e.dofAperture = w->f("dof_blur_amount");
@@ -3749,7 +4328,94 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
    e.clouds = w->b("clouds_enabled"); e.cloudCover = w->f("clouds_coverage"); e.cloudDensity = w->f("clouds_density"); e.cloudHeight = w->f("clouds_height");
    e.cloudThick = w->f("clouds_thickness"); e.cloudWind = w->f("clouds_wind_speed"); e.cloudWindDir = w->f("clouds_wind_direction"); e.cloudShadows = w->b("clouds_shadows");
    return e;
-@@ -482,8 +511,9 @@
+@@ -404,7 +437,7 @@
+ // или сдвинули само поле.
+ static uint64_t matSig(const mat4& M) { uint64_t h = 1469598103934665603ull; const uint8_t* b = (const uint8_t*)M.m; for (size_t i = 0; i < sizeof M.m; i++) { h ^= b[i]; h *= 1099511628211ull; } return h; }
+ static void snapToGround(const Node* n, RC& rc, const mat4& G, bool grass) {
+-  rc.vInst.clear(); rc.vVar.clear(); rc.snapBox = AABB();
++  rc.vInst.clear(); rc.vVar.clear(); rc.snapBox = AABB(); rc.cellsOk = false;
+   vec3 up = G.col(1), ax = G.col(0), az = G.col(2); float upy = std::fabs(up.y) > 1e-4f ? up.y : 1e-4f;
+   float cr = grass ? veg::TILE * .5f : n->f("height") * .45f * n->f("crown_size"), top = grass ? rc.vegH * 1.4f : rc.vegH;
+   for (size_t i = 0; i < rc.vBase.size(); i++) {
+@@ -428,13 +461,76 @@
+   uint64_t sig = terrain::anyIn(s_root) ? matSig(G) ^ ((uint64_t)terrain::groundGen() << 1) ^ 1 : 0;
+   if (sig == rc.gSig) return;
+   rc.gSig = sig;
+-  if (sig) snapToGround(n, rc, G, grass); else { rc.vInst = rc.vBase; rc.vVar = rc.vVarBase; rc.snapBox = AABB(); }
++  if (sig) snapToGround(n, rc, G, grass); else { rc.vInst = rc.vBase; rc.vVar = rc.vVarBase; rc.snapBox = AABB(); rc.cellsOk = false; }
+ }
+ struct TerrainDraw { Node* n; mat4 G, prev; RC* rc; };
+ static int s_repl = 0;   // > 0 — рисуются копии повтора/разброса: у копий нет своего прошлого положения (векторы движения — нулевые)
+ struct SpriteDraw { Node* n; mat4 G; RC* rc; };
+ static std::vector<SpriteDraw> s_sprites;   // картинки, повёрнутые к камере: рисуются после обхода, когда известна камера
+ static std::vector<TerrainDraw> s_terr;   // ландшафты кадра: рисуются после обхода, когда известна камера
++// поле травы и лес: рисунки всех мест; с видом — только ячеек, которые видны или отбрасывают тень в кадр
++struct VegView { vec3 pos, fwd; float cosA, sinA, shadowDist, keepAll, grassScale, treeFar; };
++static void vegCells(RC& rc) {
++  const float CS = 40.f; std::vector<std::pair<uint64_t, uint32_t>> key(rc.vInst.size());
++  for (size_t i = 0; i < key.size(); i++) { vec3 p = rc.vInst[i].pos(); uint32_t x = (uint32_t)((int)std::floor(p.x / CS) + 32768), z = (uint32_t)((int)std::floor(p.z / CS) + 32768); key[i] = {(uint64_t)x << 32 | z, (uint32_t)i}; }
++  std::sort(key.begin(), key.end());
++  std::vector<mat4> I(key.size()); std::vector<uint16_t> V(key.size()); rc.cells.clear();
++  for (size_t i = 0; i < key.size();) {
++    size_t j = i; AABB b; float sm = 1;
++    for (; j < key.size() && key[j].first == key[i].first; j++) { I[j] = rc.vInst[key[j].second]; V[j] = rc.vVar[key[j].second]; b.add(I[j].pos()); sm = std::max(sm, length(I[j].col(0))); }
++    rc.cells.push_back({(b.lo + b.hi) * .5f + vec3(0, rc.vegH * .5f, 0), length(b.hi - b.lo) * .5f + (rc.kind == RC::GRASS ? veg::TILE : rc.vegH * sm), (uint32_t)i, (uint32_t)(j - i)}); i = j; }
++  rc.vInst.swap(I); rc.vVar.swap(V); rc.cellsOk = true;
++}
++static void vegDraws(Node* n, RC& rc, const mat4& G, Frame& F, const VegView* vw) {
++  const bool grass = rc.kind == RC::GRASS; groundFollow(n, rc, G, grass);
++  mat4 prev = n->hasPrev ? n->prevGlobal : G; n->prevGlobal = G; n->hasPrev = true;
++  static std::vector<uint32_t> pick; pick.clear(); const bool cull = vw && rc.vInst.size() > 64;
++  if (cull) {
++    if (!rc.cellsOk || rc.vVar.size() != rc.vInst.size()) { if (rc.vVar.size() != rc.vInst.size()) return; vegCells(rc); }
++    float ms = std::max(std::max(length(vec3(G.col(0))), length(vec3(G.col(1)))), length(vec3(G.col(2))));
++    for (const RC::VCell& C : rc.cells) {
++      vec3 c = xformPoint(G, C.c), d = c - vw->pos; float r = C.r * ms, L = length(d);
++      if (grass && L - r > rc.thinFar * vw->grassScale) continue;   // трава дальше своей дальности не рисуется вовсе
++      if (!grass && L - r > rc.vegH * ms * vw->treeFar) continue;   // дальше — в несколько пикселей и в дымке
++      if (L - r > vw->keepAll) {
++        auto inCone = [&](float R) { if (L <= R) return true; float x = dot(d, vw->fwd), y = std::sqrt(std::max(L * L - x * x, 0.f)); return y * vw->cosA - x * vw->sinA <= R; };   // шар и конус обзора
++        if (!inCone(r)) { if (grass) continue; if (!rc.castShadow || L - r > vw->shadowDist * 1.1f) continue; }   // вне обзора — всё в дальности теней: набор не зависит от поворота камеры, страницы теней остаются в кэше
++      }
++      for (uint32_t i = C.a; i < C.a + C.n; i++) pick.push_back(i);
++    }
++  }
++  const size_t cnt = cull ? pick.size() : rc.vInst.size(); auto at = [&](size_t k) { return cull ? (size_t)pick[k] : k; };
++  if (!cnt) return;
++  if (grass) {   // плитки поля: одна сетка на много мест (инстансинг), вдали — прореживание в рендере
++      float e = rc.mat.wind * 1.3f + .05f;
++      auto make = [&](size_t i, GpuMesh* g, rnd::Draw& d) {
++        d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G * rc.vInst[i]; d.prevM = prev * rc.vInst[i]; d.mat = rc.mat;
++        d.castShadow = rc.castShadow; AABB lb = g->box; lb.lo = lb.lo - vec3(e, 0, e); lb.hi = lb.hi + vec3(e, 0, e); d.box = xformBox(lb, d.M);
++        d.thinFar = rc.thinFar; d.thinUnit = veg::BLADE_IDX; };
++      bool allOk = rc.vm.size() >= 4; for (int v = 0; v < 4 && allOk; v++) allOk = rc.vm[v] && rc.vm[v]->count;
++      if (allOk && cnt > 2048) {   // большое поле: рисунки — по всем ядрам (место каждого известно заранее)
++        size_t base = F.draws.size(); F.draws.resize(base + cnt); F.drawNodes.resize(base + cnt, n);
++        jobs::each(cnt, 512, [&](size_t k) { size_t i = at(k); make(i, rc.vm[rc.vVar[i] & 3], F.draws[base + k]); });
++      } else for (size_t k = 0; k < cnt; k++) { size_t i = at(k); GpuMesh* g = rc.vm[rc.vVar[i] & 3]; if (!g || !g->count) continue;
++        rnd::Draw d; make(i, g, d); F.draws.push_back(d); F.drawNodes.push_back(n); }
++  } else {       // деревья: древесина и листва, у каждой — два упрощённых варианта для дали
++      int nv = std::max((int)rc.vm.size() / 6, 1); float e = rc.mat.wind * 1.2f;
++      auto make = [&](size_t i, int v, int part, GpuMesh* g, rnd::Draw& d) {
++        mat4 M = G * rc.vInst[i]; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = M; d.prevM = prev * rc.vInst[i]; d.mat = part ? rc.mat2 : rc.mat;
++        d.castShadow = rc.castShadow; d.closed = part == 0; AABB lb = g->box; lb.lo = lb.lo - vec3(e, 0, e); lb.hi = lb.hi + vec3(e, e * .3f, e); d.box = xformBox(lb, M);
++        for (int l = 1; l <= 2; l++) { GpuMesh* gl = rc.vm[(size_t)(v * 3 + l) * 2 + part]; if (gl && gl->count) d.lod[d.nLod++] = {gl->buf.buf, 0, gl->iOff, gl->count}; } };
++      bool allOk = rc.vm.size() >= (size_t)nv * 6; for (int v = 0; v < nv && allOk; v++) for (int part = 0; part < 2; part++) { GpuMesh* g = rc.vm[(size_t)(v * 3) * 2 + part]; allOk = allOk && g && g->count; }
++      if (allOk && cnt > 1024) {   // большой лес: рисунки — по всем ядрам (у каждого дерева ровно два)
++        size_t base = F.draws.size(); F.draws.resize(base + cnt * 2); F.drawNodes.resize(base + cnt * 2, n);
++        jobs::each(cnt, 256, [&](size_t k) { size_t i = at(k); int v = rc.vVar[i] % nv;
++          for (int part = 0; part < 2; part++) make(i, v, part, rc.vm[(size_t)(v * 3) * 2 + part], F.draws[base + k * 2 + part]); });
++      } else for (size_t k = 0; k < cnt; k++) { size_t i = at(k); int v = rc.vVar[i] % nv;
++        for (int part = 0; part < 2; part++) { GpuMesh* g = rc.vm[(size_t)(v * 3) * 2 + part]; if (!g || !g->count) continue;
++          rnd::Draw d; make(i, v, part, g, d); F.draws.push_back(d); F.drawNodes.push_back(n); } }
++  }
++}
++struct VegDraw { Node* n; mat4 G; RC* rc; };
++static std::vector<VegDraw> s_veg;   // поля и леса кадра: рисуются после обхода, когда известна камера
+ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
+   if (n->freed) return;
+   RC& rc = rcOf(n);
+@@ -482,8 +578,9 @@
                if (rc.own || P.mat < 0 || P.mat >= (int)md->mats.size()) d.mat = rc.mat;
                else { const Material& mm = md->mats[P.mat]; rnd::Material r; r.albedo = mm.baseColor; r.tAlb = mm.albedo; r.tNrm = mm.normal; r.tORM = mm.mr;
                  r.rough = mm.rough; r.metal = mm.metal; r.normalScale = mm.normalScale; r.aoK = 0; r.emission = mm.emissiveF; r.tEm = mm.emissive;
@@ -3760,7 +4426,7 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
                F.draws.push_back(d); F.drawNodes.push_back(n); }
            }
            if (animated) {   // запомнить позу для векторов движения следующего кадра
-@@ -493,7 +523,7 @@
+@@ -493,7 +590,7 @@
          }
        } else if (GpuMesh* g = rc.mesh) {
          rnd::Draw d; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G; d.prevM = prev; d.mat = rc.mat;
@@ -3769,10 +4435,88 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
          for (int l = 0; l < rc.nLod; l++) { d.lod[l] = {rc.lods[l]->buf.buf, 0, rc.lods[l]->iOff, rc.lods[l]->count}; } d.nLod = rc.nLod;
          cluDraw(d, g->clu.get());
          F.draws.push_back(d); F.drawNodes.push_back(n);
+@@ -530,36 +627,9 @@
+       AABB lb = g->box; vec3 e{.45f, .15f, .45f}; lb.lo = lb.lo - e; lb.hi = lb.hi + e; d.box = xformBox(lb, M);   // руки и ноги выходят за позу покоя
+       F.boneFix.push_back({(uint32_t)F.draws.size(), off}); F.draws.push_back(d); F.drawNodes.push_back(n);
+       A.prevM = M; n->prevGlobal = G; n->hasPrev = true; } break;
+-    case RC::GRASS: {   // плитки поля: одна сетка на много мест (инстансинг), вдали — прореживание в рендере
+-      groundFollow(n, rc, G, true);
+-      mat4 prev = n->hasPrev ? n->prevGlobal : G; float e = rc.mat.wind * 1.3f + .05f;
+-      auto make = [&](size_t i, GpuMesh* g, rnd::Draw& d) {
+-        d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G * rc.vInst[i]; d.prevM = prev * rc.vInst[i]; d.mat = rc.mat;
+-        d.castShadow = rc.castShadow; AABB lb = g->box; lb.lo = lb.lo - vec3(e, 0, e); lb.hi = lb.hi + vec3(e, 0, e); d.box = xformBox(lb, d.M);
+-        d.thinFar = rc.thinFar; d.thinUnit = veg::BLADE_IDX; };
+-      bool allOk = rc.vm.size() >= 4; for (int v = 0; v < 4 && allOk; v++) allOk = rc.vm[v] && rc.vm[v]->count;
+-      if (allOk && rc.vInst.size() > 2048) {   // большое поле: рисунки — по всем ядрам (место каждого известно заранее)
+-        size_t base = F.draws.size(), cnt = rc.vInst.size(); F.draws.resize(base + cnt); F.drawNodes.resize(base + cnt, n);
+-        jobs::each(cnt, 512, [&](size_t i) { make(i, rc.vm[rc.vVar[i] & 3], F.draws[base + i]); });
+-      } else for (size_t i = 0; i < rc.vInst.size(); i++) { GpuMesh* g = rc.vm[rc.vVar[i] & 3]; if (!g || !g->count) continue;
+-        rnd::Draw d; make(i, g, d); F.draws.push_back(d); F.drawNodes.push_back(n); }
+-      n->prevGlobal = G; n->hasPrev = true; break; }
+-    case RC::TREE: {    // деревья: древесина и листва, у каждой — два упрощённых варианта для дали
+-      groundFollow(n, rc, G, false);
+-      mat4 prev = n->hasPrev ? n->prevGlobal : G; int nv = std::max((int)rc.vm.size() / 6, 1); float e = rc.mat.wind * 1.2f;
+-      auto make = [&](size_t i, int v, int part, GpuMesh* g, rnd::Draw& d) {
+-        mat4 M = G * rc.vInst[i]; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = M; d.prevM = prev * rc.vInst[i]; d.mat = part ? rc.mat2 : rc.mat;
+-        d.castShadow = rc.castShadow; d.closed = part == 0; AABB lb = g->box; lb.lo = lb.lo - vec3(e, 0, e); lb.hi = lb.hi + vec3(e, e * .3f, e); d.box = xformBox(lb, M);
+-        for (int l = 1; l <= 2; l++) { GpuMesh* gl = rc.vm[(size_t)(v * 3 + l) * 2 + part]; if (gl && gl->count) d.lod[d.nLod++] = {gl->buf.buf, 0, gl->iOff, gl->count}; } };
+-      bool allOk = rc.vm.size() >= (size_t)nv * 6; for (int v = 0; v < nv && allOk; v++) for (int part = 0; part < 2; part++) { GpuMesh* g = rc.vm[(size_t)(v * 3) * 2 + part]; allOk = allOk && g && g->count; }
+-      if (allOk && rc.vInst.size() > 1024) {   // большой лес: рисунки — по всем ядрам (у каждого дерева ровно два)
+-        size_t base = F.draws.size(), cnt = rc.vInst.size(); F.draws.resize(base + cnt * 2); F.drawNodes.resize(base + cnt * 2, n);
+-        jobs::each(cnt, 256, [&](size_t i) { int v = rc.vVar[i] % nv;
+-          for (int part = 0; part < 2; part++) make(i, v, part, rc.vm[(size_t)(v * 3) * 2 + part], F.draws[base + i * 2 + part]); });
+-      } else for (size_t i = 0; i < rc.vInst.size(); i++) { int v = rc.vVar[i] % nv;
+-        for (int part = 0; part < 2; part++) { GpuMesh* g = rc.vm[(size_t)(v * 3) * 2 + part]; if (!g || !g->count) continue;
+-          rnd::Draw d; make(i, v, part, g, d); F.draws.push_back(d); F.drawNodes.push_back(n); } }
+-      n->prevGlobal = G; n->hasPrev = true; break; }
++    case RC::GRASS: case RC::TREE:   // при известной камере (игра) — после обхода: невидимые ячейки не собираются
++      if (F.keepAll > 0 && !s_repl) s_veg.push_back({n, G, &rc}); else vegDraws(n, rc, G, F, nullptr);
++      break;
+     case RC::TERRAIN: { mat4 prev = n->hasPrev ? n->prevGlobal : G; s_terr.push_back({n, G, prev, &rc}); n->prevGlobal = G; n->hasPrev = true; break; }
+     case RC::PARTICLES: particles::draws(n, G, F); break;
+     case RC::GPARTICLES: particles::emitter(n, G, F); break;
+@@ -579,7 +649,7 @@
+   bool viewKnown = F.viewKnown; F.viewKnown = false;
+   if (!root) return;
+   s_root = root; s_terr.clear(); terrain::beginScene(root);
+-  s_sprites.clear(); s_repl = 0;
++  s_sprites.clear(); s_veg.clear(); s_repl = 0;
+   walk(root, mat4(), false, F);
+   if (!s_sprites.empty()) {   // картинки к камере: смотрят на того, кто смотрит (вьюпорт редактора или камера сцены)
+     vec3 view = viewKnown ? F.viewPos : F.camera ? F.cameraG.pos() : F.firstCamera ? s_firstCamG.pos() : vec3(0, 2, 6);
+@@ -591,6 +661,18 @@
+       d.castShadow = sd.rc->castShadow; d.box = xformBox(g->box, M); F.draws.push_back(d); F.drawNodes.push_back(sd.n); sd.n->prevGlobal = M; sd.n->hasPrev = true; }
+     s_sprites.clear();
+   }
++  if (!s_veg.empty()) {   // поля и леса: только видимые ячейки (и те, чья тень попадает в кадр)
++    const Node* cn = F.camera ? F.camera : F.firstCamera; mat4 cg = F.camera ? F.cameraG : s_firstCamG; VegView vw; bool ok = cn && !viewKnown && cn->i("projection") != 1;
++    if (ok) {
++      vw.pos = cg.pos(); vw.fwd = normalize(-vec3(cg.col(2)));
++      float hd = std::atan(std::tan(clampf(cn->f("fov"), 5.f, 150.f) * PI / 360.f) * 2.6f) + .1f;   // половина диагонали кадра до 21:9 с запасом (тряска камеры, поворот за кадр)
++      hd = std::min(hd, PI * .5f - .02f); vw.cosA = std::cos(hd); vw.sinA = std::sin(hd);
++      vw.shadowDist = F.hasSun && F.sun.shadows ? F.sun.maxDist : 0.f;
++      vw.keepAll = F.keepAll; vw.grassScale = F.grassScale; vw.treeFar = F.treeFar;
++    }
++    for (auto& t : s_veg) vegDraws(t.n, *t.rc, t.G, F, ok ? &vw : nullptr);
++    s_veg.clear();
++  }
+   for (auto& bf : F.boneFix) if (bf.first < F.draws.size()) F.draws[bf.first].bones = F.bones.data() + bf.second;   // вектор костей больше не растёт
+   if (!F.camera && F.firstCamera) { F.camera = F.firstCamera; F.cameraG = s_firstCamG; }
+   if (!s_terr.empty()) {   // ландшафт: детализация кусков — по расстоянию от того, кто смотрит (камера — такой, какой её нарисовали)
 diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/scene/world.h src_engine/src/scene/world.h
 --- eng/QuantaEngine_source/src/scene/world.h	2026-12-20 20:01:43.000000000 +0000
-+++ src_engine/src/scene/world.h	2026-12-21 15:59:13.127144507 +0000
-@@ -26,6 +26,7 @@
++++ src_engine/src/scene/world.h	2026-12-23 14:59:24.011227917 +0000
+@@ -15,6 +15,9 @@
+   mat4 cameraG;                                          // матрица камеры такой, какой её нарисовали (со сглаживанием физики)
+   // сглаживание физики (игра): local узлов между двумя шагами физики — вместо их настоящего local (только для рисования)
+   const std::unordered_map<const Node*, mat4>* interp = nullptr;
++  float keepAll = 0;                                     // > 0 (игра): растительность вне обзора и дальности теней не собирается; в этом радиусе (м) — собирается вся (отражения)
++  float treeFar = 1e9f;                                  // деревья дальше стольких своих высот не собираются
++  float grassScale = 1;                                  // множитель дальности травы (как в рендере)
+   vec3 viewPos; bool viewKnown = false;                  // откуда смотрят (вьюпорт редактора): детализация ландшафта; иначе — камера сцены
+ };
+ struct Preview {                                         // солнце и окружение предпросмотра (если в сцене их нет)
+@@ -26,6 +29,7 @@
  void collect(Node* root, Frame& out, const Preview* preview);
  rnd::Env envFrom(const Node* we);
  uint32_t texture(const std::string& res, bool srgb);
@@ -3780,3 +4524,15 @@ diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/src/
  void textureSize(const std::string& res, int& w, int& h);   // размер загруженной текстуры (0 — не загружена)   // кэш, перезагрузка при изменении файла
  GpuMesh* meshOf(const Node* n);                         // процедурная сетка (или nullptr)
  AABB localBox(const Node* n);                           // границы сетки/формы в своих координатах
+diff -ruN -x build_spv -x thirdparty -x gen_spv.inc eng/QuantaEngine_source/tools/shaders.py src_engine/tools/shaders.py
+--- eng/QuantaEngine_source/tools/shaders.py	2026-12-20 20:01:43.000000000 +0000
++++ src_engine/tools/shaders.py	2026-12-23 15:17:09.284214012 +0000
+@@ -14,7 +14,7 @@
+   ('light_swrt.frag', 'light.frag', ['RT', 'SWRT']), ('rt_gi_sw.frag', 'rt_gi.frag', ['SWRT']), ('rt_refl_sw.frag', 'rt_refl.frag', ['SWRT']),
+   ('lut_t.frag', 'skylut.frag', ['TRANSMITTANCE']), ('lut_m.frag', 'skylut.frag', ['MULTISCAT']), ('lut_s.frag', 'skylut.frag', ['SKYVIEW']),
+   ('skycube.frag', 'skycube.frag', []), ('prefilter.frag', 'prefilter.frag', []),
+-  ('ssao.frag', 'ssao.frag', []), ('ao_depth.frag', 'ssao.frag', ['DEPTHONLY']), ('ssgi.frag', 'ssao.frag', ['GI']), ('blur_gi.frag', 'blur.frag', ['GI']), ('blur.frag', 'blur.frag', []), ('ssr.frag', 'ssr.frag', []), ('taa.frag', 'taa.frag', []),
++  ('ssao.frag', 'ssao.frag', []), ('ao_depth.frag', 'ssao.frag', ['DEPTHONLY']), ('ssgi.frag', 'ssao.frag', ['GI']), ('blur_gi.frag', 'blur.frag', ['GI']), ('blur.frag', 'blur.frag', []), ('rt_blur.frag', 'rt_blur.frag', []), ('ssr.frag', 'ssr.frag', []), ('taa.frag', 'taa.frag', []),
+   ('lum_log.frag', 'lum.frag', ['LOG']), ('lum_ad.frag', 'lum.frag', []), ('bloom_down.frag', 'bloom.frag', ['DOWN']), ('bloom_up.frag', 'bloom.frag', []),
+   ('post.frag', 'post.frag', []), ('dof.frag', 'dof.frag', []), ('clouds.frag', 'clouds.frag', []), ('vol_inject.comp', 'vol.comp', ['INJECT']), ('vol_int.comp', 'vol.comp', []), ('grid.frag', 'grid.frag', []),
+   ('mesh_vx.vert', 'mesh.vert', ['VOXEL']), ('mesh_vx.frag', 'mesh.frag', ['VOXEL']), ('vx_clear.comp', 'vx.comp', ['CLEAR']), ('vx_inject.comp', 'vx.comp', []), ('vx_mip.comp', 'vx.comp', ['MIP']), ('vxgi.frag', 'vxgi.frag', []),

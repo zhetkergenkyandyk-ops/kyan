@@ -42,7 +42,7 @@ function W.setup(root, track, kind, night, sfx_db)
   if kind == "cloudy" then
     env.clouds_enabled = true; env.clouds_coverage = 0.78; env.clouds_density = 0.8
     if not night then sun.light_energy = st.sun_e * 0.6 end
-    env.fog_density = fogd * 1.6; env.adjustment_saturation = 0.95
+    env.fog_density = fogd * 1.5; env.ambient_light_energy = env.ambient_light_energy * 1.25
   elseif kind == "rain" or kind == "storm" then
     local storm = kind == "storm"
     env.clouds_enabled = true; env.clouds_coverage = storm and 1.0 or 0.92; env.clouds_density = storm and 1.4 or 1.0
@@ -51,16 +51,16 @@ function W.setup(root, track, kind, night, sfx_db)
       -- за тучами закатное солнце не видно: поднимаем его, иначе небо, облака и дымка красятся в рыжий
       local r = sun.rotation; if r.x > -0.75 then sun.rotation = Vector3(-0.75, r.y, r.z) end
       env.background_mode = 2; env.sky_type = 0
-      local k = storm and 0.7 or 1.0
-      env.sky_top_color = Color(0.34 * k, 0.37 * k, 0.42 * k, 1); env.sky_horizon_color = Color(0.62 * k, 0.64 * k, 0.67 * k, 1)
+      local k = storm and 0.85 or 1.1
+      env.sky_top_color = Color(0.20 * k, 0.31 * k, 0.46 * k, 1); env.sky_horizon_color = Color(0.56 * k, 0.68 * k, 0.78 * k, 1); env.sky_curve = 0.35
       env.ground_horizon_color = Color(0.3 * k, 0.3 * k, 0.31 * k, 1); env.ground_bottom_color = Color(0.1, 0.1, 0.1, 1)
-      env.fog_light_color = Color(0.55 * k, 0.58 * k, 0.63 * k, 1)
-      env.ambient_light_source = 2; env.ambient_light_color = Color(0.46 * k, 0.49 * k, 0.55 * k, 1)
-      -- под тучами свет только рассеянный: сильнее окружение и мягкий AgX, иначе тёмный мокрый асфальт уходит в чёрное
-      env.ambient_light_energy = storm and 3.0 or 2.7
-      env.tonemap_mode = 4; env.tonemap_exposure = (env.tonemap_exposure or 1) * 1.25
+      env.fog_light_color = Color(0.46 * k, 0.59 * k, 0.70 * k, 1)
+      env.ambient_light_source = 2; env.ambient_light_color = Color(0.46 * k, 0.52 * k, 0.60 * k, 1)
+      -- под тучами свет только рассеянный: сильнее окружение, цвет — холодный синий, иначе тёмный мокрый асфальт уходит в чёрное
+      env.ambient_light_energy = storm and 2.4 or 2.1
+      env.tonemap_exposure = 1.15
+      env.grade_shadows = Color(0.93, 0.99, 1.08, 1); env.grade_highlights = Color(0.99, 1.0, 1.03, 1); env.grade_vibrance = 0.4; env.grade_contrast = 0.16
       env.ssao_intensity = 1.3
-      env.adjustment_saturation = 0.85; env.adjustment_contrast = 1.0
     end
     env.fog_enabled = true; env.fog_density = math.max(fogd * 5, storm and 0.0028 or 0.0018); env.fog_sun_scatter = 0.1
     env.wetness = storm and 1.0 or 0.85; env.puddles = storm and 0.85 or 0.6
@@ -82,12 +82,11 @@ function W.setup(root, track, kind, night, sfx_db)
   elseif kind == "fog" then
     env.fog_enabled = true; env.fog_density = math.max(fogd * 8, 0.0042); env.fog_sun_scatter = 0.6
     env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.03; env.volumetric_fog_length = 64; env.volumetric_fog_intensity = 1.3
-    if not night then sun.light_energy = st.sun_e * 0.55; env.fog_light_color = Color(0.72, 0.68, 0.62, 1) end
+    if not night then sun.light_energy = st.sun_e * 0.55; env.fog_light_color = Color(0.86, 0.76, 0.66, 1) end
     env.wetness = 0.25; env.puddles = 0.0
-    env.adjustment_saturation = 0.9
   elseif kind == "snow" then
     env.clouds_enabled = true; env.clouds_coverage = 0.88; env.clouds_density = 0.9
-    if not night then sun.light_energy = st.sun_e * 0.45; env.fog_light_color = Color(0.78, 0.82, 0.9, 1) end
+    if not night then sun.light_energy = st.sun_e * 0.6; env.ambient_light_energy = env.ambient_light_energy * 1.4; env.tonemap_exposure = env.tonemap_exposure * 1.12; env.fog_light_color = Color(0.74, 0.84, 0.96, 1) end
     env.fog_enabled = true; env.fog_density = math.max(fogd * 4, 0.0018)
     env.wind_strength = 2.0
     st.snow = particles(root, {amount = 40000, lifetime = 8, randomness = 0.2, emission_shape = 2, emission_box = Vector3(60, 16, 60), direction = Vector3(0, -1, 0),
@@ -103,9 +102,9 @@ end
 function W.add_spray(car, length)
   if not st.wet or st.wet < 0.5 then return end
   local p = GPUParticles3D.new()
-  p.position = Vector3(0, 0.25, length / 2 + 0.2); p.emitting = false; p.amount = 900; p.lifetime = 0.9; p.emission_shape = 2; p.emission_box = Vector3(1.6, 0.2, 0.3)
+  p.position = Vector3(0, 0.25, length / 2 + 0.2); p.emitting = false; p.amount = 1100; p.lifetime = 0.5; p.emission_shape = 2; p.emission_box = Vector3(1.6, 0.2, 0.3)
   p.direction = Vector3(0, 0.35, 1); p.spread = 0.45; p.initial_velocity_min = 3; p.initial_velocity_max = 7; p.gravity = Vector3(0, -6, 0); p.damping = 1.5
-  p.draw_mode = 1; p.scale_start = 0.25; p.scale_end = 1.6; p.color_start = Color(0.8, 0.83, 0.88, 0.28); p.color_end = Color(0.8, 0.83, 0.88, 0); p.emission_energy = 0; p.lit = true
+  p.draw_mode = 1; p.stretch = 0.03; p.scale_start = 0.012; p.scale_end = 0.02; p.size_randomness = 0.6; p.color_start = Color(0.8, 0.86, 0.94, 0.3); p.color_end = Color(0.8, 0.86, 0.94, 0); p.emission_energy = 0.15; p.lit = true
   car:add_child(p); st.sprays = st.sprays or {}; st.sprays[#st.sprays + 1] = {car = car, p = p}
 end
 

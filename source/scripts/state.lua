@@ -10,7 +10,7 @@ S.version = 1
 S.data = {
   money = 25000, owned = {komar = true}, car = "komar", colors = {}, upgrades = {},
   name = "Гонщик", wins = 0, races = 0, best = {},
-  settings = {quality = 2, render_scale = 1.0, dynamic_res = false, motion_blur = false, fullscreen = false, vsync = true, volume = 0, music = -10, camera = 1, laps = 3, bots = 5, difficulty = 2, track = "gp", port = 47800, last_ip = ""},
+  settings = {quality = 2, render_scale = 1.0, dynamic_res = false, auto_perf = true, motion_blur = false, fullscreen = false, vsync = true, volume = 0, music = -10, camera = 1, laps = 3, bots = 5, difficulty = 2, track = "gp", port = 47800, last_ip = ""},
 }
 -- режим следующей гонки: single / net
 S.race = {mode = "single", track = "gp", laps = 3, bots = 5, difficulty = 2}
@@ -33,6 +33,7 @@ function S.load()
   for name, sum in pairs(MODS.money) do if not S.data.modmoney[name] then S.data.modmoney[name] = true; S.data.money = (S.data.money or 0) + sum; S.save() end end
   -- обновление настроек со старых версий: авто-разрешение «мылило» картинку — выключено, качество не выше «Высокого»
   if (S.data.cfgver or 1) < 2 then local st = S.data.settings; st.dynamic_res = false; st.motion_blur = false; st.quality = math.min(st.quality or 2, 2); st.render_scale = math.max(st.render_scale or 1, 1); S.data.cfgver = 2 end
+  if S.data.cfgver < 3 then local st = S.data.settings; st.auto_perf = true; st.dynamic_res = false; S.data.cfgver = 3 end   -- авто-разрешение заменено автоподстройкой (perf.lua)
   local CAT = require("res://scripts/catalog.lua")
   -- машины, убранные из автосалона (старые концепты), — деньги за них возвращаются
   for id, price in pairs({aero = 35000, vortex = 95000, classic = 120000}) do
@@ -43,9 +44,11 @@ function S.load()
 end
 function S.save() Save.write("quanta_racing.json", J.encode(S.data)) end
 
+-- деревья вдали: проще на слабых, подробнее на мощных
+function S.lod_scale() local q = S.data.settings.quality; return q <= 1 and 0.65 or (q >= 3 and 1.2 or 0.85) end
 function S.apply_settings()
   local st = S.data.settings
-  Engine.lod_scale = st.quality <= 1 and 0.75 or (st.quality >= 3 and 1.3 or 1.0)   -- деревья вдали: проще на слабых, подробнее на мощных
+  Engine.lod_scale = S.lod_scale()
   Engine.quality = st.quality; Engine.render_scale = st.render_scale; Engine.vsync = st.vsync; Engine.dynamic_res = st.dynamic_res == true
   if Engine.fullscreen ~= st.fullscreen then Engine.fullscreen = st.fullscreen end
 end
