@@ -7,10 +7,10 @@ local E = {}
 local G
 local dt_ = 0
 local KIND = {
-  orderly = { hp = 110, walk = 1.0, run = 3.8, aw = .65, ar = 3.24, dmg = 20, cd = 1.5, r = 1.55, voice = 1 },
-  hunter = { hp = 90, walk = 1.2, run = 4.4, aw = 1.16, ar = 3.55, dmg = 17, cd = 1.2, r = 1.5, voice = 2 },
-  runner = { hp = 60, walk = 1.35, run = 5.2, aw = 1.31, ar = 3.71, dmg = 12, cd = .85, r = 1.35, voice = 3 },
-  director = { hp = 520, walk = 1.3, run = 4.7, aw = .75, ar = 4.09, dmg = 21, cd = 1.6, r = 1.95, voice = 4 } }
+  orderly = { hp = 110, walk = 1.0, run = 3.5, aw = .65, ar = 3.24, dmg = 20, cd = 1.5, r = 1.55, voice = 1 },
+  hunter = { hp = 90, walk = 1.2, run = 4.0, aw = 1.16, ar = 3.55, dmg = 17, cd = 1.2, r = 1.5, voice = 2 },
+  runner = { hp = 60, walk = 1.35, run = 4.8, aw = 1.31, ar = 3.71, dmg = 12, cd = .85, r = 1.35, voice = 3 },
+  director = { hp = 520, walk = 1.3, run = 4.4, aw = .75, ar = 4.09, dmg = 21, cd = 1.6, r = 1.95, voice = 4 } }
 E.KIND = KIND; for k, v in pairs(KIND) do local s = A.speed[k]; v.aw, v.ar = s.walk, s.run end
 local VN = {}
 local CAPS = "cap_head,cap_arm_r,cap_arm_l"
