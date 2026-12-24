@@ -1,6 +1,7 @@
 -- 3D: запечённая комната, кот, гости, стакан и живой свет для подвижных предметов
 local D = require("scripts/data")
-local W = {level = 0, phase = 1}
+local W = {level = 0, phase = 1, floor = 1}
+local front, hall                       -- стойка (1 этаж) и зал наверху
 local host
 local function V(x, y, z) return Vector3(x, y, z) end
 local rnd = math.random
@@ -17,7 +18,7 @@ local chars = {}
 local function tint() local c = TINT[W.phase]; return Color(c[1], c[2], c[3]) end
 local function ch(name, par, pos)
   local n = model(CAT .. name .. ".glb", par, pos)
-  n.albedo_texture = CAT .. (name == "g_shut" and "g_shut" or name) .. ".png"; n.shading_mode = 0; n.cast_shadow = false; n.albedo_color = tint()
+  n.albedo_texture = CAT .. name .. ".jpg"; n.shading_mode = 0; n.cast_shadow = false; n.albedo_color = tint()
   chars[#chars + 1] = n; return n
 end
 local function retint() local c = tint(); for _, n in ipairs(chars) do n.albedo_color = c end end
@@ -39,11 +40,12 @@ function W.init(h)
   env.glow_enabled = true; env.glow_mode = 1; env.glow_intensity = .45; env.glow_hdr_threshold = .93; env.ssao_enabled = false; env.vignette = .12; env.sharpen = .25; env.chromatic_aberration = 0
   W.cam = node("Camera3D", "Cam"); W.cam.current = true; W.cam.far = 200
 
+  front = node("Node3D", "Front"); hall = {root = node("Node3D", "Hall"), tables = {}, bar = {}}; hall.root.visible = false
   room.shell = model(ROOM .. "l1_shell.glb"); room.props = model(ROOM .. "l1_props.glb")
   for _, n in pairs(room) do n.shading_mode = 0; n.cast_shadow = false end
 
   -- кот собран из частей: уши, глаза, рот и лапы живут своей жизнью
-  cat.root = node("Node3D", "Cat", nil, V(0, .55, -.82))
+  cat.root = node("Node3D", "Cat", front, V(0, .55, -.82))
   cat.body = ch("cat_body", cat.root)
   cat.tail = ch("cat_tail", cat.root, V(.3, .16, -.26))
   cat.head = node("Node3D", "Head", cat.root, V(0, .78, .02))
@@ -59,10 +61,10 @@ function W.init(h)
   cat.paws = {ch("cat_paw", cat.root, V(-.27, .62, .1)), ch("cat_paw", cat.root, V(.27, .62, .1))}
   cat.hats = {}
 
-  guest.root = node("Node3D", "Guest"); guest.root.visible = false; guest.sets = {}
+  guest.root = node("Node3D", "Guest", front); guest.root.visible = false; guest.sets = {}
 
   -- стакан
-  cup.root = node("Node3D", "Cup", nil, V(.78, COUNTER, .3))
+  cup.root = node("Node3D", "Cup", front, V(.78, COUNTER, .3))
   cup.glass = cyl(cup.root, V(0, .24, 0), .2, .155, .48, Color(.82, .93, 1, .2)); cup.glass.transparency = 2; cup.glass.refraction = .03; cup.glass.roughness = .04; cup.glass.cast_shadow = false
   cup.rim = prim(7, cup.root, V(0, .48, 0)); cup.rim.inner_radius = .188; cup.rim.outer_radius = .212; cup.rim.radial_segments = 48; cup.rim.rings = 8; cup.rim.albedo_color = Color(.93, .97, 1); cup.rim.roughness = .1
   cup.base = cyl(cup.root, V(0, .018, 0), .163, .163, .036, Color(.9, .95, 1))
@@ -80,15 +82,31 @@ function W.init(h)
 end
 
 -- ---------- комната и время суток ----------
+local key = 0                           -- какая комната сейчас загружена
 local function paint()
   local p = D.PHASES[W.phase].id
-  for k, n in pairs(room) do n.albedo_texture = ROOM .. "l" .. W.level .. "_" .. p .. "_" .. k .. ".jpg" end
+  for k, n in pairs(room) do n.albedo_texture = ROOM .. "l" .. key .. "_" .. p .. "_" .. k .. ".jpg" end
 end
-function W.set_level(l)
-  if W.level == l then return end
-  W.level = l
+local function load_room(l)
+  if key == l then return end
+  key = l
   for k, n in pairs(room) do n.mesh_file = ROOM .. "l" .. l .. "_" .. k .. ".glb" end
   paint()
+end
+function W.set_level(l)
+  W.level = l
+  if W.floor == 1 then load_room(l) end
+end
+function W.view(f)
+  if W.floor ~= f then W.jump = true end
+  W.floor = f
+  front.visible = f == 1; hall.root.visible = f ~= 1
+  if f == 1 then load_room(W.level)
+  else
+    load_room(D.FLOORS[f].room); fx.steam.emitting = false; fx.magic.emitting = false
+    hall.snap = true
+    for _, t in ipairs(hall.tables) do t.root.visible = false end
+  end
 end
 local function col(t, m) m = m or 1; return Color(t[1] * m, t[2] * m, t[3] * m) end
 function W.set_phase(i)
@@ -286,14 +304,117 @@ local function cup_update(dt, t)
   cup.root.position = p; cup.root.rotation = V(0, 0, rz)
   local top = C.mixed and .37 or (.04 + #C.cols * .116)
   for i = 1, 3 do local c = cup.ice[i]; c.visible = C.ice and #C.cols > 0; if c.visible then c.position = V(math.cos(i * 2.1 + t * .3) * .085, top + .02 + math.sin(t * 2 + i) * .008, math.sin(i * 2.1 + t * .3) * .085) end end
-  fx.steam.emitting = not C.ice and #C.cols > 0; fx.steam.position = p + V(0, top + .12, 0); fx.magic.position = p + V(0, .5, 0)
+  fx.steam.emitting = W.floor == 1 and not C.ice and #C.cols > 0; fx.steam.position = p + V(0, top + .12, 0); fx.magic.position = p + V(0, .5, 0)
+end
+
+-- ---------- залы: столики, гости за ними и бариста ----------
+local SEAT = {land = {{-2.15, .75}, {2.15, .75}, {-2.15, -1.95}, {2.15, -1.95}}, port = {{-1.12, 1.0}, {1.12, 1.0}, {-1.12, -2.1}, {1.12, -2.1}}}
+local port = false
+local function seat_pos(i) local p = (port and SEAT.port or SEAT.land)[i]; return V(p[1], 0, p[2]), port and .85 or 1 end
+local function hall_table(i)
+  local t = hall.tables[i]
+  if not t then
+    t = {root = node("Node3D", "t", hall.root), models = {}, sets = {}}
+    hall.tables[i] = t
+  end
+  return t
+end
+local function table_model(t, f)
+  for k, m in pairs(t.models) do m.visible = k == f end
+  if not t.models[f] then t.models[f] = ch(D.FLOORS[f].table, t.root); retint() end
+end
+local function table_guest(t, id)
+  if t.cur and t.cur.id == id then return t.cur end
+  if t.cur then t.cur.root.visible = false end
+  local g = t.sets[id]
+  if not g then
+    g = {id = id, root = node("Node3D", "g", t.root), eyes = {}, shut = {}, next = 1 + rnd() * 3, blink = 0}
+    ch("g_" .. id, g.root)
+    for i, p in ipairs(EYES[id] or DEF) do g.eyes[i] = ch("e_" .. id, g.root, V(p[1], p[2], p[3])); g.shut[i] = ch("g_shut", g.root, V(p[1], p[2], p[3] + .055)) end
+    t.sets[id] = g; retint()
+  end
+  g.root.visible = true; t.cur = g; return g
+end
+local function barista(id)
+  local b = hall.bar[id]
+  if not b then
+    b = {root = node("Node3D", "b", hall.root)}; ch("b_" .. id, b.root); hall.bar[id] = b; retint()
+  end
+  return b
+end
+function W.hall_update(dt, t, H, portrait)
+  local f = W.floor
+  if f == 1 then return end
+  port = portrait
+  local n = H.tables(f)
+  for i = 1, 4 do
+    local tb = hall_table(i)
+    tb.root.visible = i <= n
+    if i <= n then
+      local p, sc = seat_pos(i)
+      tb.root.position = p; tb.root.scale = V(sc, sc, sc); table_model(tb, f)
+      local g = H.floor[f].seats[i].g
+      if not g then if tb.cur then tb.cur.root.visible = false; tb.cur = nil end
+      else
+        local m = table_guest(tb, g.id)
+        local x, y, z, ry, sy = 0, .27, -.56, 0, 1 + math.sin(t * 2.4 + i) * .016
+        local rz = math.sin(t * 1.5 + i * 2) * .04
+        local walk
+        if g.state == "wait" and g.t < .9 then walk = 1 - (1 - g.t / .9) ^ 2 elseif g.state == "out" then walk = 1 - math.min(1, g.t / .8) end
+        if walk then x = -(6 + p.x) * (1 - walk); y = .27 * walk + math.abs(math.sin(walk * math.pi * 3)) * .22; ry = (g.state == "out" and -1 or 1) * (1 - walk) * 1.3 end
+        if g.state == "happy" then y = y + math.abs(math.sin(g.t * 8)) * .18 * math.max(0, 1 - g.t / 2); ry = math.sin(g.t * 6) * .3 end
+        if g.state == "sad" then rz = math.sin(g.t * 18) * .09; sy = .93 end
+        if g.id == "ghost" then y = y + .06 + math.sin(t * 2.4 + i) * .08 end
+        m.next = m.next - dt; if m.next <= 0 then m.blink = .13; m.next = 1.6 + rnd() * 3 end
+        m.blink = m.blink - dt
+        local shut = m.blink > 0 or g.state ~= "wait" and g.state ~= "out"
+        for k = 1, #m.eyes do m.eyes[k].visible = not shut; m.shut[k].visible = shut; m.shut[k].rotation = V(0, 0, g.state == "happy" and 0 or math.pi) end
+        m.root.position = V(x, y, z); m.root.rotation = V(0, ry, rz); m.root.scale = V(.8 * (2 - sy), .8 * sy, .8 * (2 - sy))
+      end
+    end
+  end
+  -- бариста: готовит у дальней стойки, потом несёт напиток к столу
+  local here = {}
+  for _, a in ipairs(H.staff()) do
+    if a.f == f then
+      here[a.b.id] = true
+      local b = barista(a.b.id)
+      local home = V(a.n == 1 and -.55 or .55, 0, port and -2.6 or -2.75)
+      if a.n > 2 then home = V(a.n == 3 and -1.4 or 1.4, 0, -2.75) end
+      local w = H.work[a.b.id]
+      local goal, busy = home, false
+      if w and w.seat and w.need then
+        busy = w.t / w.need < .45
+        if not busy then local p = seat_pos(w.seat); goal = V(p.x + (p.x < 0 and 1 or -1) * (port and .55 or 1.15), 0, p.z + .15) end
+      end
+      if not b.pos or hall.snap then b.pos = home end
+      local d = goal - b.pos; local len = math.sqrt(d.x * d.x + d.z * d.z)
+      local speed = 5.5 / math.max(1, a.b.speed / 4) + 1.4
+      local moving = len > .03
+      if moving then b.pos = b.pos + d * math.min(1, speed * dt / len) end
+      local bob = moving and math.abs(math.sin(t * 9)) * .12 or busy and math.abs(math.sin(t * 16)) * .05 or math.sin(t * 2.2 + a.n) * .012
+      b.root.visible = true; b.root.position = b.pos + V(0, bob, 0)
+      b.root.rotation = V(0, moving and clamp(d.x * .5, -.9, .9) or math.sin(t * .7 + a.n * 2) * .18, busy and math.sin(t * 14) * .06 or 0)
+      local sc = port and .72 or .78; b.root.scale = V(sc, sc, sc)
+    end
+  end
+  for id, b in pairs(hall.bar) do if not here[id] then b.root.visible = false end end
+  hall.snap = false
+end
+function W.seat_screen(i)
+  local p, sc = seat_pos(i)
+  return W.cam:unproject_position(p + V(0, 1.5 * sc, -.5 * sc))
 end
 
 -- ---------- камера ----------
 local camP, camA, fov = V(0, 2.75, 5.6), V(0, .75, -.6), 40
 function W.camera(dt, t, mode, portrait, snap)
   local p, a, f
-  if portrait then
+  if W.floor ~= 1 and mode == "play" then
+    local roof = W.floor == 3
+    if portrait then p, a, f = V(0, roof and 5.7 or 6.6, roof and 9.2 or 8.8), V(0, roof and .7 or .35, -.8), 54
+    else p, a, f = V(0, roof and 3.7 or 4.3, 7.6), V(0, roof and .85 or .55, -.8), 41 end
+  elseif portrait then
     p, a, f = V(0, 3.35, 7.0), V(0, .62, -.6), 63
     if mode == "menu" then p, a = V(math.sin(t * .21) * .5, 2.95, 6.6), V(0, .98, -.7) end
     if mode == "result" then a = V(0, .2, -.6) end
@@ -304,10 +425,14 @@ function W.camera(dt, t, mode, portrait, snap)
     if mode == "result" then p, a = V(.5, 2.6, 5.5), V(.88, .9, -.6) end
     wantX = mode == "result" and -1.2 or -1.85
   end
-  local e = snap and 1 or 1 - math.exp(-dt * 3.5)
+  local e = (snap or W.jump) and 1 or 1 - math.exp(-dt * 3.5)
+  W.jump = false
   camP = camP + (p - camP) * e; camA = camA + (a - camA) * e; fov = fov + (f - fov) * e
   W.cam.position = camP; W.cam.fov = fov; W.cam:look_at(camA)
 end
 
-function W.update(dt, t) cat_update(dt, t); guest_update(dt, t); cup_update(dt, t) end
+function W.update(dt, t)
+  if W.floor == 1 then cat_update(dt, t) end
+  guest_update(dt, t); cup_update(dt, t)
+end
 return W

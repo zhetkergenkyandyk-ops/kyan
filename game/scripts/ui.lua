@@ -1,5 +1,6 @@
 -- интерфейс: «мультяшные» кнопки и карточки; один макет для ПК и телефона в любой ориентации
 local D = require("scripts/data")
+local H = require("scripts/halls")
 local U = {root = nil, scr = {}, cur = nil, land = true}
 local T = "res://assets/ui/"
 local C = {ink = Color(.29, .12, .29), red = Color(1, .36, .33), yel = Color(1, .72, .16), grn = Color(.34, .76, .32), blu = Color(.25, .62, .98),
@@ -75,10 +76,12 @@ function U.build(host, G)
   U.m_time = text(s, "", 28, 0, 24, 86, 260, 40, C.yel, 0)
   U.m_gear = button(s, 2, -18, 14, 78, 78, C.pur, nil, "gear", G.settings)
   U.m_play = button(s, 7, 0, -136, 440, 118, C.grn, "Открыть кафе", "play", G.open_day, 42)
-  U.m_row = box(s, 7, 0, -26, 696, 90)
-  U.m_lab = button(U.m_row, 3, 0, 0, 228, 86, C.pur, "Опыты", "i_star", G.lab, 28)
-  U.m_book = button(U.m_row, 4, 0, 0, 228, 86, C.red, "Рецепты", "i_book", G.book, 28)
-  U.m_shop = button(U.m_row, 5, 0, 0, 228, 86, C.blu, "Ремонт", "shop", G.shop, 28)
+  U.m_row = box(s, 7, 0, -26, 696, 112)
+  for i, m in ipairs{{C.pur, "Опыты", "i_star", G.lab}, {C.red, "Рецепты", "i_book", G.book}, {C.yel, "Склад", "i_box", G.supply}, {C.blu, "Кафе", "i_floors", G.shop}} do
+    local b = button(U.m_row, 0, (i - 1) * 176, 0, 168, 112, m[1], nil, m[3], m[4])
+    b.icon.anchor = 4; b.icon.size = Vector2(66, 66); b.icon.position = Vector2(0, -22)
+    text(b.root, m[2], 24, 7, 0, -12, 168, 30); b.root:move_child(b.hit, -1)
+  end
   -- загрузка
   s = screen("load"); local bgc = ctl("ColorRect", s, 9, 0, 0, 1, 1); bgc.color = Color(.98, .72, .42)
   U.l_rays = img(s, "rays", 4, 0, -40, 1900, 1900, Color(1, .9, .65, .7)); img(s, "logo", 4, 0, -90, 600, 323)
@@ -97,7 +100,7 @@ function U.build(host, G)
   U.n_rumor = ink(p, "", 22, 1, 0, 394, 590, 66, Color(.45, .2, .62))
   U.n_next = ink(p, "", 21, 1, 0, 462, 590, 34, C.dim)
   button(p, 7, 0, -28, 330, 98, C.grn, "За стойку!", "play", G.start_day, 34)
-  button(p, 6, 26, -32, 140, 84, C.pur, nil, "i_star", G.lab); button(p, 8, -26, -32, 140, 84, C.blu, nil, "shop", G.shop)
+  button(p, 6, 26, -32, 140, 84, C.yel, nil, "i_box", G.supply); button(p, 8, -26, -32, 140, 84, C.blu, nil, "i_floors", G.shop)
 
   -- за стойкой
   s = screen("serve")
@@ -107,6 +110,7 @@ function U.build(host, G)
   U.s_pause = button(s, 2, -14, 8, 74, 74, C.blu, nil, "pause", G.pause)
   U.s_book = button(s, 2, -96, 8, 74, 74, C.red, nil, "i_book", G.book)
   U.s_news = button(s, 2, -178, 8, 74, 74, C.pur, nil, "i_news", G.peek_news)
+  U.s_supply = button(s, 2, -260, 8, 74, 74, C.yel, nil, "i_box", G.supply)
   U.order = box(s, 0, 20, 90, 370, 216); nine(U.order, "card", 9, 0, 0, 370, 216, C.cream)
   U.o_name = ink(U.order, "", 24, 0, 20, 12, 330, 32, C.red, 0)
   U.o_text = ink(U.order, "", 24, 0, 20, 46, 334, 90, C.ink, 0)
@@ -121,22 +125,23 @@ function U.build(host, G)
   U.t_info = ink(U.tray, "", 24, 0, 22, 8, 700, 34, C.ink, 0)
   U.cells = {}
   for i, g in ipairs(D.ING) do
-    local b = box(U.tray, 0, 0, 0, 104, 98)
-    local bg = nine(b, "btn", 9, 0, 0, 104, 98, C.sand)
-    local pic = img(b, "i_" .. g.id, 4, 0, -16, 62, 62)
-    local lab = ink(b, g.name, 15, 7, 0, -12, 102, 22)
+    local b = box(U.tray, 0, 0, 0, 94, 98)
+    local bg = nine(b, "btn", 9, 0, 0, 94, 98, C.sand)
+    local pic = img(b, "i_" .. g.id, 4, 0, -14, 60, 60)
+    local lab = ink(b, g.name, 15, 7, 0, -12, 92, 22)
     local lock = img(b, "lock", 4, 0, -12, 40, 40, Color(.45, .3, .45, .85))
-    local n = text(b, "", 22, 2, -4, 2, 36, 30, C.yel)
-    local hit = ctl("Button", b, 9, 0, 0, 104, 98); hit.text = ""; hit.border_width = 0; hit.corner_radius = 26
+    local n = text(b, "", 22, 2, 0, 0, 36, 30, C.yel)
+    local stb = nine(b, "pill", 0, -2, -4, 36, 28, C.dark, 60)
+    local stn = text(b, "", 17, 0, -2, -5, 36, 28)
+    local hit = ctl("Button", b, 9, 0, 0, 94, 98); hit.text = ""; hit.border_width = 0; hit.corner_radius = 26
     hit.color_normal = Color(1, 1, 1, 0); hit.color_hover = Color(1, 1, 1, .12); hit.color_pressed = Color(.2, 0, .2, .2)
     hit:connect("pressed", function() G.ing(g.id) end)
-    U.cells[i] = {root = b, bg = bg, pic = pic, lab = lab, lock = lock, n = n, id = g.id}
+    U.cells[i] = {root = b, bg = bg, pic = pic, lab = lab, lock = lock, n = n, st = stn, stb = stb, id = g.id}
   end
-  U.t_temp = button(U.tray, 0, 0, 0, 104, 98, C.red, nil, "i_hot", G.temp)
-  U.t_temp.icon.position = Vector2(0, -14); U.t_templab = ink(U.t_temp.root, "Горячий", 16, 7, 0, -12, 102, 22)
-  U.t_temp.root:move_child(U.t_temp.hit, -1)
-  U.t_mix = button(U.tray, 8, -16, -14, 220, 116, C.grn, "Смешать!", nil, G.mix, 36)
-  U.t_clear = button(U.tray, 2, -16, 14, 220, 84, C.gray, "Вылить", "retry", G.clear, 28)
+  U.t_temp = button(U.tray, 0, 0, 0, 200, 70, C.red, "Горячий", "i_hot", G.temp, 23)
+  U.t_templab = U.t_temp.label
+  U.t_mix = button(U.tray, 8, -14, -10, 220, 100, C.grn, "Смешать!", nil, G.mix, 34)
+  U.t_clear = button(U.tray, 0, 0, 0, 200, 56, C.gray, "Вылить", "retry", G.clear, 24)
   U.hint = text(s, "", 28, 1, 0, 90, 640, 80); U.hint.autowrap = true
   U.floats = {}
   for i = 1, 6 do U.floats[i] = text(U.root, "", 34, 4, 0, 0, 600, 44); U.floats[i].visible = false end
@@ -169,8 +174,14 @@ function U.build(host, G)
 
   -- книга рецептов
   s = screen("book"); p = panel(s, 690, 660, "Книга рецептов", C.red, .6); U.b_panel = p
-  U.b_tab1 = button(p, 1, -160, 62, 310, 66, C.yel, "Секретные", nil, function() G.book_tab(1) end, 26)
-  U.b_tab2 = button(p, 1, 160, 62, 310, 66, C.gray, "Мои", nil, function() G.book_tab(2) end, 26)
+  U.b_tab1 = button(p, 1, -214, 62, 208, 66, C.yel, "Секретные", nil, function() G.book_tab(1) end, 24)
+  U.b_tab2 = button(p, 1, 0, 62, 208, 66, C.gray, "Мои", nil, function() G.book_tab(2) end, 24)
+  U.b_tab3 = button(p, 1, 214, 62, 208, 66, C.gray, "Гости", nil, function() G.book_tab(3) end, 24)
+  U.b_guests = box(p, 1, 0, 136, 640, 424); U.b_faces = {}
+  for i = 1, 12 do
+    local b = box(U.b_guests, 0, ((i - 1) % 4) * 161, ((i - 1) // 4) * 142, 156, 138); nine(b, "pill", 9, 0, 0, 156, 138, C.sand, 60)
+    U.b_faces[i] = {root = b, pic = img(b, "p_cat", 1, 0, 0, 112, 112), name = ink(b, "", 17, 7, 0, -6, 154, 24)}
+  end
   U.b_rows = {}
   for i = 1, 5 do
     local b = box(p, 1, 0, 136 + (i - 1) * 84, 644, 78); nine(b, "pill", 9, 0, 0, 644, 78, C.sand, 60)
@@ -186,10 +197,12 @@ function U.build(host, G)
 
   -- магазин
   s = screen("shop"); p = panel(s, 690, 660, "Ремонт и покупки", C.blu, .6); U.h_panel = p
+  U.h_tab1 = button(p, 1, -160, 50, 310, 62, C.yel, "Кафе", nil, function() G.shop_tab(1) end, 25)
+  U.h_tab2 = button(p, 1, 160, 50, 310, 62, C.gray, "Этажи и команда", nil, function() G.shop_tab(2) end, 25)
   U.h_rows = {}
   for i = 1, 4 do
-    local b = box(p, 1, 0, 70 + (i - 1) * 116, 644, 108); nine(b, "pill", 9, 0, 0, 644, 108, C.sand, 60)
-    local r = {root = b, pic = img(b, "home", 3, 16, 0, 72, 72), name = ink(b, "", 25, 0, 100, 16, 350, 34, C.ink, 0), desc = ink(b, "", 17, 0, 100, 52, 340, 48, C.dim, 0)}
+    local b = box(p, 1, 0, 118 + (i - 1) * 108, 644, 102); nine(b, "pill", 9, 0, 0, 644, 102, C.sand, 60)
+    local r = {root = b, pic = img(b, "home", 3, 16, 0, 72, 72), name = ink(b, "", 23, 0, 100, 10, 350, 34, C.ink, 0), desc = ink(b, "", 16, 0, 100, 44, 344, 54, C.dim, 0)}
     r.btn = button(b, 5, -10, 0, 178, 82, C.grn, "0", "i_coin", function() G.buy(i) end, 25)
     U.h_rows[i] = r
   end
@@ -197,6 +210,58 @@ function U.build(host, G)
   U.h_next = button(p, 6, 132, -22, 96, 74, C.blu, "›", nil, function() G.shop_page(1) end, 52)
   U.h_coins = chip(p, 7, 30, -30, 190, "i_coin")
   button(p, 8, -26, -22, 190, 74, C.red, "Готово", nil, G.back, 28)
+
+  -- склад
+  s = screen("supply"); p = panel(s, 690, 646, "Склад и поставки", C.yel, .6); U.a_panel = p
+  U.a_cells = {}
+  for i, g in ipairs(D.ING) do
+    local b = box(p, 0, 17 + ((i - 1) % 3) * 220, 56 + ((i - 1) // 3) * 76, 214, 72)
+    local bg = nine(b, "pill", 9, 0, 0, 214, 72, C.cream, 60)
+    local c = {bg = bg, pic = img(b, "i_" .. g.id, 3, 8, 0, 54, 54), lock = img(b, "lock", 3, 18, 0, 34, 34, Color(.45, .3, .45, .85)),
+      name = ink(b, "", 17, 0, 66, 2, 146, 22, C.ink, 0), count = ink(b, "", 21, 0, 66, 23, 140, 26, C.ink, 0), price = ink(b, "", 15, 0, 66, 48, 146, 20, C.dim, 0)}
+    local hit = ctl("Button", b, 9, 0, 0, 214, 72); hit.text = ""; hit.border_width = 0; hit.corner_radius = 30
+    hit.color_normal = Color(1, 1, 1, 0); hit.color_hover = Color(1, .8, .3, .15); hit.color_pressed = Color(.2, 0, .2, .2)
+    hit:connect("pressed", function() G.order(i) end)
+    U.a_cells[i] = c
+  end
+  U.a_info = ink(p, "", 17, 1, 0, 514, 650, 44, C.dim)
+  button(p, 6, 20, -16, 236, 70, C.grn, "Запас всего", "i_box", G.order_all, 22)
+  U.a_auto = button(p, 7, 30, -16, 180, 70, C.grn, "Завхоз: вкл", nil, G.auto_toggle, 20)
+  button(p, 8, -20, -16, 180, 70, C.red, "Готово", nil, G.back, 28)
+  U.a_coins, U.a_chip = chip(s, 0, 16, 14, 190, "i_coin")
+
+  -- зал на этаже
+  s = screen("hall")
+  U.w_coins = chip(s, 0, 16, 14, 190, "i_coin")
+  U.w_title, U.w_titlebox = chip(s, 1, 0, 14, 420)
+  U.w_pause = button(s, 2, -14, 8, 74, 74, C.blu, nil, "pause", G.pause)
+  U.w_supply = button(s, 2, -96, 8, 74, 74, C.yel, nil, "i_box", G.supply)
+  U.w_team = button(s, 2, -178, 8, 74, 74, C.pur, nil, "i_chef", function() G.shop(2) end)
+  U.w_bub = {}
+  for i = 1, 4 do
+    local b = box(s, 0, 0, 0, 112, 132)
+    local bg = nine(b, "card", 9, 0, 0, 112, 114, C.white, 40)
+    local pic = img(b, "i_milk", 1, 0, 6, 56, 56)
+    local nm = ink(b, "", 16, 1, 0, 62, 108, 22)
+    local pb = box(b, 1, 0, 90, 88, 14); nine(pb, "pill", 9, 0, 0, 88, 14, Color(.82, .74, .66), 60); local bar = nine(pb, "pill", 3, 1, 0, 86, 12, C.grn, 60)
+    local wk = box(b, 7, 0, 0, 92, 14); nine(wk, "pill", 9, 0, 0, 92, 14, Color(.3, .15, .35, .8), 60); local wbar = nine(wk, "pill", 3, 1, 0, 90, 12, C.blu, 60)
+    local hit = ctl("Button", b, 9, 0, 0, 112, 132); hit.text = ""; hit.border_width = 0; hit.corner_radius = 30
+    hit.color_normal = Color(1, 1, 1, 0); hit.color_hover = Color(1, .8, .3, .15); hit.color_pressed = Color(.2, 0, .2, .2)
+    hit:connect("pressed", function() G.table_tap(i) end)
+    U.w_bub[i] = {root = b, bg = bg, pic = pic, name = nm, pb = pb, bar = bar, wk = wk, wbar = wbar}
+  end
+  U.w_plus = button(s, 0, 0, 0, 190, 84, C.grn, "Стол", "i_coin", G.buy_table, 24)
+  U.w_hint = text(s, "", 26, 7, 0, -18, 700, 96); U.w_hint.autowrap = true
+
+  -- лифт между этажами
+  U.lift = box(U.root, 5, -12, 0, 76, 250); U.lift.visible = false; U.lift_b = {}
+  for i = 1, 3 do
+    local f = 4 - i
+    local b = button(U.lift, 0, 0, (i - 1) * 82, 76, 76, C.blu, tostring(f), nil, function() G.floor(f) end, 34)
+    local badge = box(b.root, 0, -16, -8, 36, 32); nine(badge, "pill", 9, 0, 0, 36, 32, C.red, 60); local bt = text(badge, "", 19, 4, 0, -1, 36, 32)
+    b.root:move_child(b.hit, -1)
+    U.lift_b[f] = {b = b, badge = badge, t = bt}
+  end
 
   -- пауза
   s = screen("pause"); p = panel(s, 520, 440, "Перерыв на лапки", C.blu)
@@ -225,30 +290,78 @@ function U.layout()
     U.logo.anchor = 0; U.logo.position = Vector2(20 + side, 120); U.logo.size = Vector2(400, 216)
     U.m_play.root.anchor = 7; U.m_play.root.position = Vector2(0, -128); U.m_row.position = Vector2(0, -24)
     U.tray.size = Vector2(1130, 250); U.tray.position = Vector2(0, -8)
-    for i, c in ipairs(U.cells) do local col, row = (i - 1) % 7, (i - 1) // 7; c.root.position = Vector2(16 + col * 108, 44 + row * 101) end
-    U.t_temp.root.position = Vector2(776, 44); U.t_temp.root.size = Vector2(104, 199)
-    U.t_mix.root.anchor = 8; U.t_mix.root.position = Vector2(-14, -10); U.t_clear.root.anchor = 2; U.t_clear.root.position = Vector2(-14, 14)
+    for i, c in ipairs(U.cells) do local col, row = (i - 1) % 9, (i - 1) // 9; c.root.position = Vector2(14 + col * 98, 44 + row * 101) end
+    U.t_temp.root.position = Vector2(906, 10); U.t_clear.root.position = Vector2(906, 84)
     U.t_info.position = Vector2(22, 8); U.t_info.size = Vector2(740, 34)
-    U.order.position = Vector2(20 + side, 86); U.r_panel.anchor = 5; U.r_panel.position = Vector2(-20 - side, 0)
+    U.order.position = Vector2(20 + side, 86); U.r_panel.anchor = 5; U.r_panel.position = Vector2(-20 - side, 36)
     U.hint.position = Vector2(180, 90); U.hint.size = Vector2(520, 110)
   else
     U.logo.anchor = 1; U.logo.position = Vector2(0, 130 + nar); U.logo.size = Vector2(620, 334)
     U.m_play.root.anchor = 7; U.m_play.root.position = Vector2(0, -160); U.m_row.position = Vector2(0, -44)
     U.tray.size = Vector2(704, 476); U.tray.position = Vector2(0, -8)
-    for i, c in ipairs(U.cells) do local col, row = (i - 1) % 5, (i - 1) // 5; c.root.position = Vector2(20 + col * 134, 48 + row * 101) end
-    U.t_temp.root.position = Vector2(20 + 4 * 134, 48 + 2 * 101); U.t_temp.root.size = Vector2(104, 98)
-    U.t_mix.root.anchor = 8; U.t_mix.root.position = Vector2(-20, -10); U.t_clear.root.anchor = 6; U.t_clear.root.position = Vector2(20, -20)
+    for i, c in ipairs(U.cells) do local col, row = (i - 1) % 6, (i - 1) // 6; c.root.position = Vector2(19 + col * 114, 48 + row * 101) end
+    U.t_temp.root.position = Vector2(236, 380); U.t_clear.root.position = Vector2(18, 388)
     U.t_info.position = Vector2(22, 10); U.t_info.size = Vector2(660, 34)
     U.order.position = Vector2((w / U.k - 370) / 2, 168 + nar); U.r_panel.anchor = 7; U.r_panel.position = Vector2(0, -40)
     U.hint.position = Vector2(0, 392 + nar); U.hint.size = Vector2(660, 110)
   end
-  U.m_chip.position = Vector2(20 + side, 20 + nar); U.m_time.position = Vector2(26 + side, 86 + nar); U.m_gear.root.position = Vector2(-18 - side, 14 + nar)
+  U.a_chip.position = Vector2(16 + side, 8 + nar); U.m_chip.position = Vector2(20 + side, 20 + nar); U.m_time.position = Vector2(26 + side, 86 + nar); U.m_gear.root.position = Vector2(-18 - side, 14 + nar)
   U.s_pause.root.position = Vector2(-14 - side, 8 + nar); U.s_book.root.position = Vector2(-96 - side, 8 + nar); U.s_news.root.position = Vector2(-178 - side, 8 + nar)
-  U.s_clockbox.position = Vector2(0, U.land and 14 or 96 + nar)
+  U.s_supply.root.position = Vector2(-260 - side, 8 + nar)
+  U.s_clockbox.position = Vector2(U.land and -60 or 0, U.land and 14 or 96 + nar)
+  U.w_pause.root.position = Vector2(-14 - side, 8 + nar); U.w_supply.root.position = Vector2(-96 - side, 8 + nar); U.w_team.root.position = Vector2(-178 - side, 8 + nar)
+  U.w_titlebox.position = Vector2(U.land and -60 or 0, U.land and 14 or 96 + nar)
+  U.lift.position = Vector2(-12 - side, U.land and -40 or -270)
 end
 function U.show(n) U.cur = n; for k, s in pairs(U.scr) do s.visible = k == n end end
 -- поверх экрана «serve» показываются карточки результата, паузы и книги
 function U.overlay(n, under) U.cur = n; for k, s in pairs(U.scr) do s.visible = k == n or k == under end end
+-- лифт: кнопки этажей с числом ждущих гостей
+local floors = 1
+function U.lift_set(vis, cur, n)
+  U.lift.visible = vis and true or false
+  if not vis then return end
+  floors = n
+  for f, x in pairs(U.lift_b) do x.b.root.visible = f <= n; x.b.bg.color = f == cur and C.yel or C.blu end
+  U.lift_badge()
+end
+function U.lift_badge()
+  if not U.lift or not U.lift.visible then return end
+  for f, x in pairs(U.lift_b) do
+    local n = f > 1 and f <= floors and H.waiting(f) or 0
+    x.badge.visible = n > 0; x.t.text = tostring(n)
+  end
+end
+local TASTE_ICON = {bitter = "coffee", sweet = "honey", sour = "lemon", spicy = "chili", fresh = "mint", creamy = "milk", fishy = "fish", magic = "star"}
+function U.hall_update(W, H, f)
+  if U.cur ~= "hall" then return end
+  local n = H.tables(f)
+  for i, b in ipairs(U.w_bub) do
+    local g = i <= n and H.floor[f].seats[i].g
+    b.root.visible = g and g.state ~= "out" or false
+    if b.root.visible then
+      local p = W.seat_screen(i)
+      local side = U.land and 0 or (i % 2 == 1 and -78 or 78)        -- на телефоне пузырь сбоку, чтобы не закрывать дальний столик
+      b.root.position = Vector2(clamp(p.x / U.k - 56 + side, 6, U.w / U.k - 118), p.y / U.k - (U.land and 138 or 96))
+      local wait = g.state == "wait"
+      local none = wait and not H.pick(g.want)
+      b.pic.texture = T .. "i_" .. (g.state == "happy" and "heart" or TASTE_ICON[g.want]) .. ".png"
+      b.name.text = wait and (none and "нет на складе" or D.TAGS[g.want].name) or g.state == "happy" and "Мур!" or "Эх..."
+      b.name.font_size = none and 13 or 16; b.name.font_color = none and C.red or C.ink
+      b.bg.color = none and Color(1, .82, .8) or C.white
+      b.pb.visible = wait; U.bar(b.bar, 86, 12, g.pat); b.bar.color = g.pat > .5 and C.grn or g.pat > .2 and C.yel or C.red
+      local prog
+      for _, w in pairs(H.work) do if w.g == g and w.seat then prog = w.t / w.need end end
+      b.wk.visible = prog ~= nil; if prog then U.bar(b.wbar, 90, 12, math.max(.14, prog)) end
+    end
+  end
+  local price = D.FLOORS[f].tables[n]
+  U.w_plus.root.visible = price ~= nil
+  if price then local p = W.seat_screen(n + 1); U.w_plus.root.position = Vector2(p.x / U.k - 95, p.y / U.k - 40); U.w_plus.label.text = "+стол " .. price end
+  local staffed = 0; for _, a in ipairs(H.staff()) do if a.f == f then staffed = staffed + 1 end end
+  U.w_hint.text = staffed == 0 and "Здесь нет бариста: нажимай на пузыри, чтобы обслужить самому" or "Бариста работают. Нажми на пузырь, чтобы помочь и получить двойные чаевые"
+end
+function U.float_at(s, col, p) U.float(s, col, p.x / U.k - U.w / U.k / 2, p.y / U.k - U.h / U.k / 2 - 40) end
 function U.bar(n, w, h, k) n.visible = k > .01; n.size = Vector2(math.max(h, w * clamp(k, 0, 1)), h) end
 local shown = 0
 function U.say(a, b, col, t)

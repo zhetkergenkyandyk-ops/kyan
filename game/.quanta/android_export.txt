@@ -1,7 +1,7 @@
 label=Кот-бариста
 package=com.kyan.kotbarista
-version_name=1.0
-version_code=1
+version_name=1.1
+version_code=2
 orientation=2
 quality=2
 render_scale=0.85
@@ -9,4 +9,4 @@ dynamic_res=1
 touch=0
 joystick=0
 look=0
-bundled_vulkan=1
+bundled_vulkan=0

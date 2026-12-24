@@ -160,6 +160,8 @@ def run(name,sculpt,lo,hi,h,tris,size,light=True,occ=None):
             g=sc_[0].mesh(sc_[1],sc_[2],.02,4000); g.data.transform(Matrix.Translation(B(off))); others.append(g)
     o=sculpt.mesh(lo,hi,h,tris)
     finish(o,sculpt.color,f'{OUT}/{name}',size,others,light)
+    from PIL import Image
+    Image.open(f'{OUT}/{name}.png').convert('RGB').save(f'{OUT}/{name}.jpg',quality=92,subsampling=0); os.remove(f'{OUT}/{name}.png')   # в игре — jpg: в восемь раз меньше
     print(name,f'{time.time()-t0:.0f} с',flush=True)
 
 # ---------- кот ----------
@@ -329,13 +331,298 @@ def gghost():
     s.pat(lambda P,col: col*(1-.14*smooth(.6,.1,P[...,1]))[...,None]+hx('a9b6ff')*(.14*smooth(.6,.1,P[...,1]))[...,None])
     return s
 
+
+# ---------- новые гости ----------
+def snout(s,col,nose,y=.83,z=.38,r=(.13,.095,.1)):
+    s.add(ell((0,y,z),r),col,.05,True); s.add(ell((0,y+.045,z+r[2]*.86),(.05,.034,.032)),nose,.012)
+    s.decal(ell((-.014,y+.058,z+r[2]+.015),(.015,.009,.015)),'ffffff',.006,.85)
+    for sx in(-1,1): s.add(chain(bez([(0,y-.005,z+r[2]),(sx*.012,y-.045,z+r[2]+.004),(sx*.045,y-.047,z+r[2]-.012),(sx*.066,y-.018,z+r[2]-.035)],10),[.0068]*10),INK,0)
+def cheeks(s,y=.845,x=.29,z=.31):
+    for sx in(-1,1): s.decal(ell((sx*x,y,z),(.072,.043,.08)),CHEEK,.04,.75)
+def bushy(s,col,tip,pts=None,r=None):
+    pts=bez(pts or [(.22,.14,-.2),(.7,.12,-.18),(.68,.62,-.14),(.44,.78,-.12)],14)
+    s.add(chain(pts,r or [.08+.1*math.sin(i/13*math.pi)*.9 for i in range(14)]),col,.03,True)
+    s.decal(ell(tuple(pts[-1]),(.17,.17,.17)),tip,.02)
+def apron_g(s,col,trim,y=.32):
+    front=lambda P:-P[...,2]+.1
+    reg=rbox((0,y,.3),(.2,.17,.3),.07)
+    s.decal(inter(reg,front),col,.004)                                   # фартук
+    s.decal(inter(rbox((0,y-.05,.3),(.11,.06,.3),.025),front),trim,.004)  # карман
+    for sx in(-1,1): s.decal(inter(cap((sx*.13,y+.15,.25),(sx*.19,y+.33,.15),.022),front),col,.004)
+def gfox():
+    s=base('f0782c','fff1dc'); cears(s,'f0782c','fff1dc'); cheeks(s)
+    for sx in(-1,1):
+        s.decal(chain([(sx*.31,1.36,0),(sx*.36,1.46,-.02)],[.09,.05]),'3a1c10',.015)
+        tufts(s,'fff1dc',[((sx*.3,.86,.16),(sx*.55,.78,.14),.1)],.05); s.decal(ell((sx*.27,.82,.27),(.17,.1,.16)),'fff1dc',.015)
+    snout(s,'fff1dc',INK,.825,.37,(.11,.085,.12)); bushy(s,'f0782c','fff1dc')
+    scarf(s,'3f8f86','fff1dc'); return s
+def graccoon():
+    s=base('8f8a94','e8e4ea'); cears(s,'8f8a94','4a4050'); cheeks(s)
+    for sx in(-1,1):
+        s.decal(ell((sx*.175,.955,.33),(.17,.11,.18),rz(sx,-.35)),'3a3040',.01)
+        s.decal(ell((sx*.16,1.06,.32),(.11,.04,.16),rz(sx,.25)),'f6f2f6',.008)
+    snout(s,'f6f2f6',INK); s.decal(ell((0,1.08,.34),(.03,.12,.12)),'5a5060',.01)
+    bushy(s,'8f8a94','3a3040')
+    s.pat(stripes(['3a3040']*3,[torus((x,y,-.15),.16,.035,(0,0,-.9)) for x,y in((.56,.22),(.7,.45),(.6,.66))]))
+    bowtie(s,'5ad1a0'); return s
+def ghedgehog():
+    s=base('e8c59a','fff0da'); cheeks(s)
+    rng=np.random.default_rng(3)
+    for i in range(70):
+        a=rng.uniform(-math.pi,math.pi); e=rng.uniform(-.35,1.45)
+        d=(math.cos(e)*math.sin(a),math.sin(e),math.cos(e)*math.cos(a))
+        if d[2]>.35 and d[1]<.75: continue
+        c=(0,.92,-.04) if i%3 else (0,.45,-.1)
+        if c[1]<.6 and d[2]>-.1: continue
+        r=.36 if c[1]>.6 else .28
+        p0=(c[0]+d[0]*r,c[1]+d[1]*r,c[2]+d[2]*r); p1=(c[0]+d[0]*(r+.2),c[1]+d[1]*(r+.2)-.03,c[2]+d[2]*(r+.2))
+        s.add(cap(p0,p1,.07,.006),('7a5236','93663f','5f3e2a')[i%3],.02)
+    for sx in(-1,1): s.add(ell((sx*.27,1.2,.12),(.085,.085,.05)),'e8c59a',.02); s.decal(ell((sx*.27,1.2,.16),(.05,.05,.04)),'ffb3a8',.008)
+    snout(s,'fff0da',INK,.83,.39,(.1,.08,.12))
+    s.add(ell((.16,1.3,.05),(.11,.1,.1)),'e8434f',.0); s.decal(ell((.16,1.4,.06),(.05,.03,.05)),'5a9a30',.004)
+    return s
+def gpenguin():
+    s=base('2b3350','ffffff',False)
+    s.decal(ell((0,.36,.26),(.24,.34,.2)),'ffffff',.012)
+    for sx in(-1,1):
+        s.decal(ell((sx*.14,.95,.33),(.165,.18,.14)),'ffffff',.006); s.add(chain([(sx*.28,.55,0),(sx*.46,.4,.06),(sx*.5,.26,.12)],[.09,.075,.03]),'2b3350',.02)
+        s.add(ell((sx*.2,.02,.3),(.12,.05,.14)),'ffa51e',.01)
+    s.decal(ell((0,.86,.34),(.2,.11,.16)),'ffffff',.008); cheeks(s,.85,.27,.33)
+    s.add(chain([(0,.87,.36),(0,.845,.46),(0,.83,.49)],[.085,.04,.008]),'ffa51e',.006)
+    s.add(cap((-.02,1.29,.02),(.04,1.42,.02),.03,.008),'2b3350',.02)
+    scarf(s,'ff5f7e','ffe0e8'); return s
+def gkoala():
+    s=base('a7adba','eef0f4'); cheeks(s)
+    for sx in(-1,1):
+        s.add(ell((sx*.45,1.14,-.04),(.2,.19,.09)),'a7adba',.035,True); s.cut(ell((sx*.46,1.15,.05),(.12,.11,.045)),.02); s.decal(ell((sx*.46,1.15,.04),(.14,.13,.08)),'f4dfe4',.012)
+        tufts(s,'ffffff',[((sx*.5,1.06,.03),(sx*.66,.98,.03),.05)],.03)
+    s.add(ell((0,.87,.39),(.075,.105,.06)),'3a3040',.015); s.decal(ell((-.025,.91,.445),(.022,.015,.02)),'ffffff',.008,.8)
+    for sx in(-1,1): s.add(chain(bez([(0,.762,.39),(sx*.02,.74,.39),(sx*.05,.745,.38),(sx*.07,.772,.36)],10),[.0068]*10),INK,0)
+    s.add(cap((.26,.3,.3),(.4,.68,.32),.016),'7a5a3a',0)
+    for p,a in(((.44,.7,.32),-.9),((.33,.68,.32),.9),((.41,.76,.32),-.2),((.36,.56,.33),1.2)): s.add(ell(p,(.032,.08,.014),(0,0,a)),'6fbf5a',0)
+    return s
+def gtiger():
+    s=base('f79a2a','fff0d8'); rears(s,'f79a2a','fff0d8'); face(s,'fff0d8','e86a7a')
+    tail_b(s,'f79a2a',[(.2,.14,-.2),(.64,.1,-.14),(.54,.6,-.1)],[.085-.002*i for i in range(12)])
+    m=[stripe((x,1.14,.3),(x*1.3,1.33,.02),.032) for x in(-.13,0,.13)]
+    for sx in(-1,1): m+=[stripe((sx*.47,.99,0),(sx*.28,1.0,.31),.028),stripe((sx*.47,.88,0),(sx*.33,.89,.29),.022),stripe((sx*.36,.45,0),(sx*.18,.46,.27),.026),stripe((sx*.33,.33,0),(sx*.2,.33,.25),.022)]
+    s.pat(stripes(['4a2418']*len(m),m)); bowtie(s,'3a6adf'); return s
+def glion():
+    s=base('e8a94a','ffe9c0')
+    for i in range(15):
+        a=i*math.tau/15; s.add(ell((math.cos(a)*.43,.95+math.sin(a)*.4,-.06),(.16,.16,.13)),('b5622a','c97330')[i%2],.035,True)
+    rears(s,'e8a94a','ffe9c0'); face(s,'ffe9c0','7a3a2a')
+    tail_b(s,'e8a94a',[(.2,.12,-.22),(.6,.06,-.2),(.62,.4,-.12)],[.04]*12); s.add(ell((.62,.43,-.12),(.09,.11,.09)),'b5622a',.02,True)
+    s.add(torus((0,1.33,.02),.11,.025,(0,0,.1)),'ffc93c',0)
+    for i in(-1,0,1): s.add(cap((i*.09,1.34,.11),(i*.11,1.45,.13),.028,.006),'ffc93c',.008)
+    return s
+def gpig():
+    s=base('ffabb8','ffd4da',False); cears(s,'ffabb8','f57e98'); cheeks(s)
+    s.add(ell((0,.855,.39),(.12,.085,.07)),'ff8fa8',.012)
+    for sx in(-1,1): s.decal(ell((sx*.043,.857,.462),(.018,.03,.03)),'a83a58',.004)
+    s.add(chain(bez([(-.06,.742,.345),(-.02,.715,.36),(.02,.715,.36),(.06,.742,.345)],12),[.0062]*12),'8a2a48',0)
+    s.add(chain([(.1*math.cos(i*.7)*.7+.0,.3+.1*math.sin(i*.7)*.8,-.32-i*.012) for i in range(14)],[.026]*14),'f57e98',.01)
+    apron_g(s,'3aa06a','fff1dc'); s.add(torus((0,.665,.01),.205,.03,(.1,0,0)),'3aa06a',0); return s
+def gmouse():
+    s=base('c8bfd0','f6f0f8'); cheeks(s)
+    for sx in(-1,1):
+        s.add(ell((sx*.38,1.28,-.04),(.24,.24,.07)),'c8bfd0',.025,True); s.cut(ell((sx*.39,1.29,.04),(.17,.17,.035)),.02); s.decal(ell((sx*.39,1.29,.03),(.19,.19,.07)),'ffb8c8',.012)
+    face(s,'f6f0f8','ff7f98')
+    for sx in(-1,1):
+        for dy in(.02,-.03): s.add(chain(bez([(sx*.1,.82+dy*.3,.39),(sx*.27,.83+dy,.4),(sx*.46,.8+dy*2.2,.3)],10),[.0052]*10),'7a6a80',0)
+    s.add(rbox((0,.77,.39),(.033,.028,.012),.007),'ffffff',0); s.cut(cap((0,.8,.41),(0,.74,.41),.003),.005)
+    s.add(chain(bez([(.2,.12,-.24),(.7,.04,-.2),(.72,.4,-.05),(.52,.46,.08)],16),[.028-.0011*i for i in range(16)]),'ffb8c8',.01)
+    s.add(cap((-.09,.3,.35),(.09,.3,.35),.075,.075),'ffd34d',0)
+    for x,y in((-.05,.32),(.06,.28),(.01,.35)): s.cut(ell((x,y,.425),(.022,.022,.022)),.004)
+    return s
+def ghamster():
+    s=base('f4b45c','fff4e2'); rears(s,'f4b45c','ffb8a8'); cheeks(s,.84,.33,.31)
+    for sx in(-1,1): s.add(ell((sx*.27,.83,.16),(.22,.17,.2)),'fff4e2',.07,True)
+    face(s,'fff4e2',PINK)
+    s.decal(ell((0,1.22,.22),(.09,.14,.2)),'fff4e2',.02)
+    s.add(ell((0,.31,.34),(.07,.095,.045)),'b5763a',0); s.decal(ell((0,.37,.36),(.08,.04,.06)),'7a4a24',.004)
+    return s
+def gsheep():
+    s=base('f8f2e8','ffffff')
+    for i in range(46):
+        a=i*2.39996; y=1-2*(i+.5)/46; r=math.sqrt(1-y*y); d=(math.cos(a)*r,y,math.sin(a)*r)
+        if not(d[2]>.3 and d[1]<.55): s.add(ell((d[0]*.4,.95+d[1]*.34,d[2]*.33-.04),(.12,.12,.12)),'f8f2e8',.02,True)
+        if i%2 and not(d[2]>.45): s.add(ell((d[0]*.31,.38+d[1]*.27,d[2]*.25-.03),(.1,.1,.1)),'f8f2e8',.02,True)
+    s.decal(ell((0,.91,.32),(.29,.25,.2)),'6a5466',.01)
+    for sx in(-1,1):
+        s.add(chain([(sx*.34,1.02,.06),(sx*.52,.98,.1),(sx*.62,.88,.1)],[.075,.085,.045]),'6a5466',.015); s.decal(ell((sx*.52,.97,.17),(.08,.04,.05),rz(sx,-.4)),'e8a0b0',.008)
+    face(s,'8a7486','ff9ab0'); s.add(torus((0,.66,.01),.21,.032,(.1,0,0)),'e8434f',0); s.add(ell((0,.63,.26),(.055,.055,.05)),'ffc93c',0); return s
+def gcow():
+    s=base('f8f6f2','ffffff',False); face(s,None,INK,False)
+    s.add(ell((0,.81,.33),(.2,.12,.13)),'ffc0c8',.04)
+    for sx in(-1,1):
+        s.decal(ell((sx*.07,.83,.47),(.022,.03,.04)),'a8506a',.004)
+        s.add(chain([(sx*.33,1.14,-.02),(sx*.48,1.1,0),(sx*.6,1.13,.02)],[.07,.08,.02]),'f8f6f2',.02); s.decal(ell((sx*.47,1.1,.07),(.09,.045,.04)),'ffc0c8',.008)
+        s.add(chain([(sx*.19,1.25,-.02),(sx*.27,1.37,-.02),(sx*.24,1.46,0)],[.055,.04,.012]),'e8cf9a',.01)
+    s.add(chain(bez([(-.07,.765,.455),(-.03,.74,.47),(.03,.74,.47),(.07,.765,.455)],10),[.0068]*10),INK,0)
+    for c_,r in(((-.24,1.11,.23),(.14,.13,.16)),((.31,.9,.18),(.1,.12,.14)),((-.2,.42,.22),(.12,.11,.14)),((.24,.24,.1),(.14,.12,.18)),((.05,1.27,-.1),(.15,.1,.2))):
+        s.decal(ell(c_,r),'3a2a3a',.006)
+    s.add(torus((0,.66,.01),.215,.036,(.1,0,0)),'3a8ae0',0); s.add(ell((0,.62,.265),(.065,.07,.05)),'ffc93c',0); return s
+def gmonkey():
+    s=base('8a5634','e8bf94'); cheeks(s)
+    for sx in(-1,1):
+        s.add(ell((sx*.45,.96,-.03),(.15,.16,.07)),'8a5634',.025); s.cut(ell((sx*.47,.96,.035),(.09,.1,.035)),.015); s.decal(ell((sx*.47,.96,.03),(.11,.12,.06)),'e8bf94',.01)
+        s.decal(ell((sx*.14,.97,.32),(.15,.16,.16)),'f2cda4',.012)
+    s.decal(ell((0,.83,.33),(.26,.15,.18)),'f2cda4',.012)
+    s.add(ell((0,.81,.34),(.17,.11,.09)),'f2cda4',.05)
+    for sx in(-1,1):
+        s.decal(ell((sx*.026,.852,.43),(.012,.016,.02)),'4a2414',.004)
+        s.add(chain(bez([(0,.772,.428),(sx*.04,.765,.42),(sx*.08,.782,.4),(sx*.105,.815,.37)],10),[.0075]*10),INK,0)
+    tufts(s,'8a5634',[((-.02,1.26,.06),(-.08,1.4,.1),.06),((.04,1.27,.05),(.07,1.42,.08),.055)],.05)
+    tail_b(s,'8a5634',[(.2,.14,-.24),(.75,.05,-.15),(.72,.75,-.1),(.48,.6,-.1)],[.045]*12)
+    for i in range(3): s.add(chain(bez([(.27,.25,.34),(.36+i*.03,.28+i*.04,.4),(.4+i*.03,.42+i*.02,.36)],8),[.028,.038,.042,.042,.04,.034,.028,.016]),('ffd84a','f5c830','ffe36a')[i],.004)
+    return s
+def gelephant():
+    s=base('a8b4d8','dfe6fa',False); cheeks(s,.86,.3,.32)
+    for sx in(-1,1):
+        s.add(ell((sx*.52,.98,-.08),(.25,.32,.06),(0,sx*.25,0)),'a8b4d8',.02); s.decal(ell((sx*.55,.98,-.02),(.19,.25,.08)),'f4b8cc',.015)
+        s.add(chain([(sx*.09,.79,.34),(sx*.14,.72,.42),(sx*.16,.75,.5)],[.03,.022,.008]),'fff6e0',0)
+    s.add(chain(bez([(0,.9,.33),(0,.72,.52),(0,.52,.52),(.14,.5,.5),(.19,.62,.48)],18),[.115-.0042*i for i in range(18)]),'a8b4d8',.045)
+    s.pat(lambda P,col: col*(1-.09*(smooth(.7,1,np.sin(P[...,1]*85))*smooth(.34,.42,P[...,2])*smooth(.82,.72,P[...,1]))[...,None]))
+    s.add(ell((0,1.33,0),(.13,.05,.12)),'ff7a5a',0); s.add(ell((0,1.39,0),(.03,.03,.03)),'ffd35a',0); return s
+def gdeer():
+    s=base('c08050','fbe8cc'); cheeks(s)
+    for sx in(-1,1):
+        s.add(chain([(sx*.3,1.13,-.04),(sx*.5,1.22,-.04),(sx*.64,1.24,-.02)],[.075,.085,.02]),'c08050',.02,True); s.decal(ell((sx*.5,1.22,.04),(.11,.05,.05),rz(sx,.25)),'ffd8c4',.01)
+        s.add(chain([(sx*.16,1.25,-.03),(sx*.2,1.46,-.04),(sx*.3,1.62,-.04)],[.045,.034,.012]),'7a5434',.012)
+        s.add(cap((sx*.21,1.46,-.04),(sx*.1,1.58,-.03),.03,.01),'7a5434',.012); s.add(cap((sx*.19,1.38,-.04),(sx*.34,1.45,-.03),.03,.01),'7a5434',.012)
+    snout(s,'fbe8cc','5a2a2a',.82,.375,(.115,.09,.11))
+    for x,y,z in((-.14,1.18,.27),(.12,1.2,.27),(0,1.25,.24),(-.26,.45,.16),(.25,.4,.18),(.29,.27,.05),(-.3,.28,.03)): s.decal(ell((x,y,z),(.025,.025,.12)),'fff6e4',.008)
+    scarf(s,'3f9d6a','d8f4e0'); return s
+def gduck():
+    s=base('ffd94a','fff0a8'); cheeks(s,.86,.3,.32)
+    s.add(ell((0,.845,.42),(.145,.042,.11)),'ff9a1e',.008); s.add(ell((0,.805,.39),(.11,.032,.08)),'e8781a',.008)
+    for sx in(-1,1): s.decal(ell((sx*.035,.875,.49),(.012,.016,.022)),'a84a0a',.004); s.add(ell((sx*.2,.02,.3),(.12,.045,.14)),'ff9a1e',.01)
+    tufts(s,'ffd94a',[((0,1.27,.02),(-.03,1.45,.05),.045),((.04,1.27,0),(.11,1.4,0),.035)],.04)
+    s.add(ell((0,1.3,-.02),(.2,.06,.2)),'2e7dd6',0); s.add(ell((0,1.37,-.02),(.15,.08,.15)),'ffffff',.01); s.decal(torus((0,1.33,-.02),.15,.025),'2e7dd6',.004)
+    bowtie(s,'e8434f'); return s
+def gchick():
+    s=Sculpt(); c='ffdf4a'
+    s.add(ell((0,.45,0),(.42,.4,.38)),c,0,True); s.add(ell((0,.86,.02),(.38,.36,.35)),c,.14,True)
+    for sx in(-1,1):
+        s.add(chain([(sx*.36,.58,0),(sx*.55,.5,.04),(sx*.6,.4,.06)],[.12,.09,.03]),c,.03,True); s.add(ell((sx*.17,.05,.24),(.11,.045,.13)),'ff9a1e',.01)
+        s.decal(ell((sx*.25,.83,.3),(.075,.045,.09)),'ff8a6a',.035,.8)
+    s.add(chain([(0,.86,.33),(0,.845,.43),(0,.835,.47)],[.075,.035,.006]),'ff9a1e',.005)
+    s.add(cap((0,1.18,0),(0,1.36,.02),.03,.008),c,.02,True); s.add(cap((.02,1.18,0),(.13,1.31,0),.03,.008),c,.02,True)
+    for x,r in((-.05,.1),(.1,-.3)): pass
+    s.add(inter(grow(ell((0,.45,0),(.42,.4,.38)),.02),lambda P:P[...,1]-.34),'ffffff',0)
+    for x in(-.3,-.15,0,.15,.3): s.add(cap((x,.34,math.sqrt(max(.14-x*x,0))*.95),(x*1.04,.42,math.sqrt(max(.14-x*x,0))*.98),.035,.008),'ffffff',.01)
+    return s
+def gwolf():
+    s=base('6d7590','e6e9f4'); cears(s,'6d7590','c8a0b8'); cheeks(s)
+    for sx in(-1,1):
+        tufts(s,'e6e9f4',[((sx*.3,.86,.14),(sx*.57,.8,.1),.1),((sx*.3,.8,.14),(sx*.5,.68,.1),.08)],.05)
+        s.decal(ell((sx*.24,.82,.28),(.19,.11,.18)),'e6e9f4',.015); s.decal(ell((sx*.16,1.075,.33),(.09,.035,.12),rz(sx,.3)),'e6e9f4',.008)
+    snout(s,'e6e9f4',INK,.83,.38,(.12,.09,.13)); bushy(s,'6d7590','e6e9f4')
+    s.add(cap((.05,.75,.45),(.075,.69,.45),.022,.008),'ffffff',0)
+    s.add(torus((0,.66,.01),.215,.05,(.08,0,0)),'a83a4a',0); return s
+def gotter():
+    s=base('8c6248','f2dcc0'); cheeks(s)
+    for sx in(-1,1): s.add(ell((sx*.37,1.16,-.02),(.09,.09,.06)),'8c6248',.025,True); s.decal(ell((sx*.37,1.16,.03),(.05,.05,.05)),'c89878',.008)
+    s.decal(ell((0,.85,.27),(.3,.19,.2)),'f2dcc0',.015)
+    snout(s,'f2dcc0','3a2018',.82,.37,(.14,.09,.1))
+    for sx in(-1,1):
+        for dy in(.015,-.025): s.add(chain(bez([(sx*.11,.815+dy*.4,.44),(sx*.26,.83+dy,.44),(sx*.42,.8+dy*2,.34)],8),[.0048]*8),'ffffff',0)
+    s.add(ell((0,.3,.34),(.1,.075,.04),(0,0,.3)),'ffb08a',0); s.decal(ell((0,.3,.38),(.012,.085,.03),(0,0,.3)),'d8785a',.004)
+    for t in(-.45,.45): s.decal(ell((t*.1,.3,.38),(.008,.07,.03),(0,0,.3+t)),'d8785a',.004)
+    tail_b(s,'8c6248',[(.16,.1,-.22),(.55,.02,-.2),(.72,.12,-.05)],[.12-.007*i for i in range(12)]); return s
+def gsloth():
+    s=base('a89478','e8dcc4'); cheeks(s,.83,.27,.33)
+    s.decal(ell((0,.93,.3),(.33,.28,.22)),'f0e4c8',.012)
+    for sx in(-1,1):
+        s.decal(chain([(sx*.1,1.0,.36),(sx*.22,.95,.34),(sx*.34,.87,.27)],[.075,.07,.035]),'6a5440',.015)
+        for t in(-.04,0,.04): s.add(cap((sx*.26+t,.27,.35),(sx*.26+t*1.3,.21,.4),.016,.005),'f0e4c8',.004)
+    snout(s,'f0e4c8','4a3020',.83,.36,(.1,.075,.09))
+    tufts(s,'a89478',[((-.02,1.27,.08),(-.14,1.36,.16),.07),((.05,1.27,.08),(.02,1.37,.18),.055)],.05)
+    s.add(ell((.24,1.22,.14),(.06,.06,.03)),'ff7ab0',0); s.decal(ell((.24,1.22,.18),(.025,.025,.03)),'ffe27a',.004); return s
+def gunicorn():
+    s=base('fbf4ff','ffffff'); cears(s,'fbf4ff','ffb6dc'); cheeks(s)
+    snout(s,'ffd8ec','c86a9a',.82,.37,(.14,.095,.11))
+    s.add(chain([(0,1.27,.06),(0,1.45,.1),(0,1.64,.13)],[.055,.035,.006]),'ffd35a',.006)
+    s.pat(stripes(['f0a830']*4,[torus((0,y,.075+(y-1.27)*.2),.04,.008,(.2,0,.25)) for y in(1.33,1.39,1.45,1.52)]))
+    for i,c in enumerate(('ff7ab0','ffb04a','ffe05a','7ad87a','5ab8ff','a47aff')):
+        a=i*.38-.2
+        s.add(ell((-.25-math.sin(a)*.17,1.24-i*.13,-.05-i*.015),(.13,.11,.12)),c,.035,True)
+    s.add(ell((.09,1.27,.14),(.11,.08,.09)),'ff7ab0',.035,True); return s
+def gdragon():
+    s=base('6fd08a','fff0b0',False); cheeks(s)
+    snout(s,'8ae0a0','2a6a3a',.83,.37,(.15,.095,.12))
+    for sx in(-1,1):
+        s.add(chain([(sx*.2,1.23,-.02),(sx*.3,1.4,-.08),(sx*.4,1.47,-.14)],[.06,.035,.008]),'ffd35a',.01)
+        s.add(chain([(sx*.25,.55,-.18),(sx*.6,.82,-.24),(sx*.82,.72,-.22)],[.06,.045,.012]),'3fae6a',.01)
+        for p in((sx*.5,.55,-.23),(sx*.67,.56,-.22),(sx*.8,.66,-.22)): s.add(cap((sx*.57,.76,-.24),p,.075,.008),'ff9a7a',.03)
+        s.add(cap((sx*.03,.75,.46),(sx*.035,.71,.46),.018,.006),'ffffff',0) if sx>0 else None
+    for y,z in((1.3,-.12),(1.14,-.34),(.93,-.4),(.55,-.3),(.36,-.32)): s.add(cap((0,y,z+.04),(0,y+.07,z-.08),.07,.008),'ffd35a',.01)
+    s.pat(stripes(['e8b84a']*5,[rbox((0,y,.3),(.17,.006,.2),.003) for y in(.18,.25,.32,.39,.46)]))
+    tail_b(s,'6fd08a',[(.2,.14,-.2),(.7,.04,-.18),(.74,.42,-.1)],[.1-.006*i for i in range(12)]); s.add(cap((.74,.42,-.1),(.72,.6,-.08),.09,.008),'ffd35a',.01); return s
+
+NEW={'fox':(gfox,'e8a020','7a3a04'),'raccoon':(graccoon,'7ac0d8','14384a'),'hedgehog':(ghedgehog,'8a5a3a','241008'),'penguin':(gpenguin,'3a8ae8','0a1c50'),
+ 'koala':(gkoala,'a8b848','343c0a'),'tiger':(gtiger,'e8c020','6a4a04'),'lion':(glion,'d89018','5a2c04'),'pig':(gpig,'8a5ac8','2a1050'),'mouse':(gmouse,'6a4a5a','180a14'),
+ 'hamster':(ghamster,'5a3a2a','140804'),'sheep':(gsheep,'c8a860','4a3410'),'cow':(gcow,'6a5a4a','1c1008'),'monkey':(gmonkey,'9a6a2a','321a04'),'elephant':(gelephant,'4a8ad8','0c2050'),
+ 'deer':(gdeer,'7a5a2a','201004'),'duck':(gduck,'3a9ae0','082c5a'),'chick':(gchick,'7a4a2a','200c04'),'wolf':(gwolf,'f0c030','7a4a04'),'otter':(gotter,'4a3a2a','100a04'),
+ 'sloth':(gsloth,'7a5a3a','1c0c04'),'unicorn':(gunicorn,'c060e8','3a0c70'),'dragon':(gdragon,'ff6a3a','6a1004')}
+
+# ---------- бариста для зала: коты разной масти в фартуках, с подносом ----------
+def barista(fur,belly,inner,apron,trim,marks=None,eye='7ab648'):
+    def fn():
+        s=base(fur,belly); cears(s,fur,inner); face(s,belly,PINK)
+        tail_b(s,fur,[(.2,.14,-.2),(.62,.1,-.12),(.5,.6,-.1)],[.08-.0025*i for i in range(12)])
+        if marks:
+            m=[stripe((x*.8,1.17,.33),(x*1.2,1.32,.02),.028) for x in(-.12,0,.12)]
+            for sx in(-1,1): m+=[stripe((sx*.48,.96,0),(sx*.28,.98,.32),.022),stripe((sx*.47,.87,0),(sx*.33,.89,.3),.02)]
+            s.pat(stripes([marks]*len(m),m))
+        for sx,c in((-1,'2a1626'),(1,'2a1626')):   # глаза нарисованы: бариста в зале всегда улыбается
+            s.add(chain(bez([(sx*.16-.06,.955,.375),(sx*.16,1.0,.392),(sx*.16+.06,.955,.375)],12),[.008]+[.015]*10+[.008]),c,0)
+        apron_g(s,apron,trim,.34); s.add(torus((0,.665,.01),.205,.03,(.1,0,0)),apron,0)
+        s.add(ell((.36,.42,.3),(.22,.018,.2)),'d8dce8',0)
+        s.add(cap((.34,.45,.3),(.34,.56,.3),.055,.065),'ffffff',0); s.add(ell((.34,.57,.3),(.05,.018,.05)),'8a5630',0)
+        return s
+    return fn
+BARISTA={'b1':barista('f59b38','ffeed4','ffaab4','2f9a7c','f8e6c4','c9601c'),'b2':barista('9ea4bd','f1f2fa','ffb3bd','e8643f','fff1dc','646a86'),
+ 'b3':barista('fff4e4','ffffff','ffb3bd','7a4ab8','ffd35a'),'b4':barista('4d4266','8d7fb0','d49ae0','e0486a','ffd0dc')}
+
+# ---------- столики с табуретами (для залов на этажах) ----------
+def table_set(top,leg,seat,deco):
+    s=Sculpt()
+    s.add(ell((0,.62,0),(.62,.045,.45)),top,0); s.decal(torus((0,.625,0),.56,.012,(0,0,0),(1,1,.73)),leg,.006)
+    s.add(cap((0,.05,0),(0,.6,0),.06,.05),leg,.015); s.add(ell((0,.035,0),(.3,.035,.24)),leg,.02)
+    # стул гостя за столом (гость сидит лицом к игроку) и один свободный табурет сбоку
+    s.add(ell((0,.24,-.6),(.3,.05,.26)),seat,0)
+    for sx in(-1,1):
+        s.add(cap((sx*.19,.02,-.7),(sx*.21,.86,-.82),.035),leg,.012); s.add(cap((sx*.17,.02,-.44),(sx*.17,.22,-.45),.035),leg,.012)
+    s.add(ell((0,.8,-.83),(.27,.12,.045)),seat,.01)
+    s.add(ell((.88,.34,.12),(.19,.05,.18)),seat,0); s.add(cap((.88,.03,.12),(.88,.31,.12),.04),leg,.012); s.add(ell((.88,.025,.12),(.15,.025,.14)),leg,.015)
+    deco(s); return s
+def d_wood(s):
+    s.add(cap((.0,.68,-.1),(.0,.78,-.1),.05,.065),'e8734f',0)
+    for i,c in enumerate(('ff8fb0','ffd34d','ffffff')):
+        x=(i-1)*.06; s.add(cap((0,.78,-.1),(x,.92,-.1),.007),'4f9e46',0); s.add(ell((x,.94,-.1),(.035,.035,.035)),c,.004)
+def d_cafe(s):
+    s.add(cap((0,.67,-.08),(0,.82,-.08),.04,.04),'fff1dc',0); s.add(ell((0,.87,-.08),(.025,.045,.025)),'ffb03a',0)
+    s.add(cap((-.2,.68,.08),(-.2,.71,.08),.07),'ffffff',0)
+def d_roof(s):
+    s.add(ell((0,.75,-.08),(.085,.11,.085)),'ffe89a',0); s.add(torus((0,.68,-.08),.07,.015),'5a3a2a',0); s.add(torus((0,.84,-.08),.04,.012),'5a3a2a',0)
+TABLES={'t1':lambda:table_set('a9764a','5f3e2a','c95f4a',d_wood),'t2':lambda:table_set('f4eee6','4a6a70','2f8a7d',d_cafe),'t3':lambda:table_set('5b4a80','f2c14e','ff6fb5',d_roof)}
+
 GUESTS={'cat':(gcat,'7ab648','2d5e18'),'blackcat':(gblackcat,'d8e23a','4a7a10'),'dog':(gdog,'9a5a2a','35170a'),'bunny':(gbunny,'e0507a','5a1030'),
  'bear':(gbear,'8a4a20','2e1406'),'panda':(gpanda,'6a4a3a','1c0c08'),'frog':(gfrog,'c8a828','4a3404'),'owl':(gowl,'f0a020','6a2a04'),'alien':(galien,'9a6af0','2a0a6a'),'ghost':(gghost,'5a8ae8','101c5a')}
 EYES={'frog':[(-.21,1.255,.225),(.21,1.255,.225)],'alien':[(-.165,.97,.345),(.165,.97,.345),(0,1.16,.33)],'ghost':[(-.145,.96,.372),(.145,.96,.372)]}
+GUESTS.update(NEW)
 for name,(fn,i1,i2) in GUESTS.items():
+    if ONLY and not any(('g_'+name).startswith(o) or ('e_'+name).startswith(o) for o in ONLY): continue
     run('g_'+name,fn(),(-.72,-.05,-.55),(.72,1.85,.6),.008,34000,1024)
     run('e_'+name,eye_parts('e',i1,i2,.079,.097),(-.09,-.11,-.07),(.09,.11,.07),.0028,2000,256,light=False)
 run('g_shut',arcs(0,1,.062,.012,INK,.0),(-.09,-.05,-.04),(.09,.09,.04),.0035,800,64,light=False)
+
+for name,fn in BARISTA.items():
+    if not ONLY or any(('b_'+name).startswith(o) for o in ONLY): run('b_'+name,fn(),(-.72,-.05,-.55),(.72,1.85,.6),.008,26000,1024)
+for name,fn in TABLES.items():
+    if not ONLY or any(('tb_'+name).startswith(o) for o in ONLY): run('tb_'+name,fn(),(-1.15,-.02,-.95),(1.15,1.05,.55),.0085,14000,512)
 
 # ---------- шляпы кота ----------
 def hats():

@@ -1,5 +1,5 @@
 -- сохранение: монеты, день, покупки, рецепты, настройки
-local S = {coins = 40, day = 1, level = 1, hat = "", sound = 1, music = 1, gfx = 1, seed = 0, made = 0, total = 0}
+local S = {coins = 40, day = 1, level = 1, hat = "", sound = 1, music = 1, gfx = 1, seed = 0, made = 0, total = 0, floors = 1, tables_2 = 0, tables_3 = 0, auto = 1}
 local function parse(t)
   for k, v in string.gmatch(t or "", "([%w_]+)=([^\n]*)") do S[k] = tonumber(v) or v end
 end

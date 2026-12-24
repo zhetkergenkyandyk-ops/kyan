@@ -3,3 +3,4 @@
 # нужно: pip install bpy==5.3.* pillow numpy ; паки KayKit в tools/kaykit
 cd "$(dirname "$0")"
 for L in 1 2 3; do python3 bake.py $L morning,day,sunset,evening 1536 24 ../game/assets/room || exit 1; done
+for L in 4 5; do python3 bake.py $L morning,day,sunset,evening 1280 16 ../game/assets/room || exit 1; done   # терраса и крыша

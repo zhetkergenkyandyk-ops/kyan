@@ -9,8 +9,8 @@ from PIL import Image
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S=os.environ.get('WORK') or tempfile.gettempdir()
 KK=os.environ.get('KAYKIT') or ROOT+'/tools/kaykit'      # сюда распаковать паки KayKit Restaurant и City Builder
-AS=glob.glob(KK+'/KayKit-Rest*/**/Assets/gltf',recursive=True)[0]+'/'
-CITY=glob.glob(KK+'/KayKit-City*/**/Assets/gltf',recursive=True)[0]+'/'
+AS=(glob.glob(KK+'/KayKit-Rest*/**/Assets/gltf',recursive=True) or [''])[0]+'/'    # залам наверху (4 и 5) эти паки не нужны
+CITY=(glob.glob(KK+'/KayKit-City*/**/Assets/gltf',recursive=True) or [''])[0]+'/'
 L=int(sys.argv[1]); PHASES=sys.argv[2].split(','); SIZE=int(sys.argv[3]); SPP=int(sys.argv[4]); OUT=sys.argv[5]
 reset(); rnd=random.Random(7+L)
 _km={}
@@ -40,11 +40,13 @@ _dst=['s']
 
 ST=[dict(wall='d8c3a5',wall2='b98f68',trim='8a6446',floor=('a9764a','99663f','b58454'),top='9b6b43',front='7c5436',accent='c95f4a'),
     dict(wall='f6dcc0',wall2='3f8f86',trim='fff1dc',floor=('c98a55','bb7c4a','d69a63'),top='5a3626',front='2f8a7d',accent='ff8a5c'),
-    dict(wall='3c3470',wall2='241f4e',trim='f2c14e',floor=('2b2b55','e9dcc8','2b2b55'),top='f0e6f2',front='5b2a66',accent='ff6fb5')][L-1]
+    dict(wall='3c3470',wall2='241f4e',trim='f2c14e',floor=('2b2b55','e9dcc8','2b2b55'),top='f0e6f2',front='5b2a66',accent='ff6fb5'),
+    dict(wall='cfe6da',wall2='2f8a7d',trim='fff1dc',floor=('c98a55','bb7c4a','d69a63'),top='5a3626',front='e8734f',accent='ff8a5c'),       # 4: терраса
+    dict(wall='b8604a',wall2='8a4436',trim='f2d8b0',floor=('c8765a','a85a48','d8a080'),top='f0e6f2',front='3b2a6e',accent='f2c14e')][L-1]   # 5: крыша
 
 # ---------- пол ----------
 def floor():
-    if L<3:
+    if L!=3:
         z=-3.4
         while z<4.6:
             x=-5.6-rnd.random()
@@ -213,6 +215,100 @@ def build():
     _dst[0]='s'; EX=dict(globals()); EX['city_emit']=CITY_EMIT; room_extra.build(EX); _dst[0]='p'
     ceil=box((0,3.78,.3),(11.6,.12,7.6),'f0e2d0',0); hidden.append(ceil)   # не виден в игре, но свет от него отражается
 
+# ---------- залы на этажах: столики ставит сама игра ----------
+def service_bar(col,top):
+    A(fx.paint(box((0,.45,-3.0),(2.9,.9,.55),col,.04),fx.tex('plaster',col))); A(fx.paint(box((0,.94,-2.98),(3.1,.09,.68),top,.03),fx.tex('wood',top,rough=.45)))
+    for x in(-1.0,0,1.0): A(box((x,.45,-2.715),(.82,.6,.03),ST['trim'],.02)); A(box((x,.45,-2.7),(.68,.46,.02),col,.01))
+    A(box((-.95,1.25,-3.02),(.62,.5,.4),'e8533f',.07,rough=.35,spec=.5)); A(box((-.95,1.54,-3.02),(.52,.09,.34),'3b2f45',.03)); A(ball((-.95,1.34,-2.81),.05,'7ee081',(1,1,.4),emit=1.5))
+    for s_ in(-1,1): A(cyl((-.95+s_*.13,1.1,-2.77),.035,.11,'d6dde8',metal=.8,rough=.25))
+    for i in range(5): A(cyl((.15+i*.2,1.06,-3.05+(i%2)*.14),.065,.12,['ff8fb0','ffd34d','8fd4c8','fff1dc','9a7ae0'][i],r2=.075,bev=.01))
+    A(cyl((1.25,1.06,-2.98),.2,.04,'fff1dc'))
+    for dx,c in((-.08,'ff8fb0'),(.08,'ffd34d')): A(cyl((1.25+dx,1.13,-2.98),.07,.09,'f6e2c0',r2=.08)); A(ball((1.25+dx,1.2,-2.98),.078,c,(1,.6,1),sub=2))
+def house(x,zz,top,w,d):      # дом вдали: тёплые окна сами зажигаются вечером
+    c=rnd.choice(['8a6a9a','c98a72','6a86a8','a8667a','d8b48a','5a6a8a','7a9a8a']); base=-6
+    A(box((x,(top+base)/2,zz),(w,top-base,d),c,.05,seg=1))
+    kind=rnd.randrange(3)
+    if kind==0: A(cyl((x,top+.35,zz),w*.72,.7,rnd.choice(['b5583f','5a4a7a','3f6a70']),r2=.02,seg=4,rot=(0,math.pi/4,0)))
+    elif kind==1: A(box((x,top+.06,zz),(w+.12,.14,d+.12),'f2d8b0',.02,seg=1)); A(box((x-w*.2,top+.3,zz),(.22,.36,.22),'a85a48',.02,seg=1))
+    else: A(box((x,top+.22,zz),(w*.6,.4,d*.6),c,.04,seg=1))
+    cols_=max(1,int(w/.42))
+    for row in range(int((top+2.0)/.55)):
+        for k in range(cols_):
+            if rnd.random()<.55: A(box((x-w/2+(k+.5)*w/cols_,top-.45-row*.55,zz+d/2+.01),(.18,.26,.02),'ffd98a',0))
+def terrace():
+    _dst[0]='s'; floor(); wall_side(-1); wall_side(1)
+    A(box((0,-6.1,-10),(60,.2,30),'5a7a4a',0))
+    for i in range(9):
+        x=-9+i*2.3+rnd.uniform(-.4,.4); house(x,-9+rnd.uniform(-1,1),rnd.uniform(.6,2.4),rnd.uniform(1.1,1.7),1.2)
+    for i in range(16):
+        x=-8+i*1.05+rnd.uniform(-.3,.3); zz=-5.4+rnd.uniform(-.6,.6); y=rnd.uniform(.2,1.2)
+        for k in range(3): A(ball((x+rnd.uniform(-.3,.3),y+rnd.uniform(-.25,.25),zz),rnd.uniform(.35,.55),rnd.choice(['4f9e46','68b752','3f8a3f','7ac060']),sub=2))
+        A(cyl((x,y-1.6,zz),.09,2.6,'6b4a33',seg=8))
+    for s_ in(-1,1):
+        for i in range(4): A(ball((s_*(7.2+rnd.random()),1.2+rnd.random(),-2+i*2.0),1.0,rnd.choice(['4f9e46','68b752','3f8a3f']),sub=2))
+    zc=-3.4
+    def seg(x0,x1,y0,y1,c,z=zc,t=.3): A(fx.paint(box(((x0+x1)/2,(y0+y1)/2,z),(x1-x0,y1-y0,t),c,0),fx.tex('plaster',c)))
+    wins=(-3.6,-1.2,1.2,3.6); w_=1.7
+    xs=[-5.6]
+    for x in wins: xs+=[x-w_/2,x+w_/2]
+    xs.append(5.6)
+    for i in range(0,len(xs),2): seg(xs[i],xs[i+1],0,3.7,ST['wall'])
+    for x in wins:
+        seg(x-w_/2,x+w_/2,0,1.15,ST['wall']); seg(x-w_/2,x+w_/2,2.85,3.7,ST['wall']); t=ST['trim']
+        A(box((x,1.15,zc+.19),(w_+.18,.1,.18),t,.025))
+        for xx in(x-w_/2,x,x+w_/2): A(box((xx,1.95,zc+.14),(.08 if xx==x else .11,1.62,.09),t,.02))
+        A(box((x,2.35,zc+.14),(w_,.06,.07),t,.012))
+        A(tube([(x+math.cos(a)*w_/2,2.75+math.sin(a)*.3,zc+.16) for a in [math.pi*i/12 for i in range(13)]],.06,t))
+        A(box((x,1.27,zc+.27),(1.2,.16,.2),'a85a3a',.04))
+        for k in range(9): A(ball((x-.48+k*.12,1.4+rnd.random()*.05,zc+.28),.075,rnd.choice(['4f9e46','68b752','3f8a3f']),sub=2)); A(ball((x-.45+k*.12,1.47+rnd.random()*.05,zc+.33),.035,rnd.choice(['ff8fb0','ffd34d','ff6a5a','fff1dc']),sub=2))
+    seg(-5.6,5.6,0,.75,ST['wall2'],zc+.17,.06); A(box((0,.78,zc+.22),(11.2,.08,.09),ST['trim'],.02))
+    _dst[0]='p'; service_bar(ST['front'],ST['top'])
+    A(box((0,.45,-2.68),(1.5,.46,.05),'2f4a47',.04)); text3d('ТЕРРАСА',(0,.45,-2.64),.27,'fff1dc',.5)
+    plant(-4.9,0,-2.7,2.3); plant(4.9,0,-2.7,2.3); plant(-5.0,0,2.4,1.9); plant(5.0,0,2.4,1.9); plant(-2.4,3.45,-2.9,.9,True); plant(2.4,3.45,-2.9,.9,True)
+    A(cyl((0,.012,-.3),1.5,.022,'d96a5a',seg=48)); A(cyl((0,.026,-.3),1.2,.012,'f2d5a8',seg=48)); A(cyl((0,.036,-.3),.8,.01,'3f8f86',seg=48))
+    for x in(-2.3,2.3): pendant(x,2.75,-.9,'ffcf7a','e8734f'); pendant(x,2.95,1.2,'ffcf7a','e8734f')
+    lamps.append(((0,2.6,-2.6),'ffc870',.6))
+    hidden.append(box((0,3.78,.3),(11.6,.12,7.6),'f0e2d0',0))
+def rooftop():
+    _dst[0]='s'
+    z=-3.4
+    while z<4.6:
+        x=-5.6
+        while x<5.5:
+            A(box((x+.34,-.06,z+.34),(.66,.12,.66),rnd.choice(ST['floor']),.02,seg=1)); x+=.68
+        z+=.68
+    A(box((0,-.2,.6),(11.4,.1,8.4),'5a3d2b',0))
+    def wall(x,z,w,d):
+        A(fx.paint(box((x,.32,z),(w,.64,d),ST['wall'],.02),fx.tex('plaster',ST['wall']))); A(box((x,.69,z),(w+.08,.1,d+.08),ST['trim'],.03))
+    wall(0,-3.45,11.4,.3); wall(-5.6,.6,.3,8.2); wall(5.6,.6,.3,8.2)
+    A(box((0,-2.2,-3.55),(11.6,4.4,.2),ST['wall2'],.02))
+    for x in range(-11,12):      # кованая ограда над парапетом
+        A(cyl((x*.48,.95,-3.45),.018,.44,'3b2f45',seg=8)); A(ball((x*.48,1.19,-3.45),.035,'f2c14e',sub=2,metal=.5,rough=.3))
+    A(box((0,1.13,-3.45),(10.9,.045,.045),'3b2f45',.01))
+    # город вокруг и внизу: тёплые окна сами зажигаются вечером
+    for row,(zz,lo,hi,n) in enumerate(((-8,-.9,1.0,13),(-12,.2,2.6,13),(-18,1.0,4.2,14))):
+        for i in range(n):
+            x=(i-(n-1)/2)*(1.75+row*.45)+rnd.uniform(-.3,.3)
+            house(x,zz+rnd.uniform(-.7,.7),rnd.uniform(lo,hi),rnd.uniform(1.1,1.7),1.2)
+    for s_ in(-1,1):
+        for i in range(4): house(s_*(7.6+rnd.random()*1.5),-4+i*2.6,rnd.uniform(-1.2,1.1),1.6,1.6)
+    A(box((0,-6.1,-10),(60,.2,30),'5a6a5a',0))
+    _dst[0]='p'; service_bar(ST['front'],ST['top'])
+    for x in(-4.6,4.6):
+        A(cyl((x,1.55,-2.85),.045,3.1,'6b4a33',seg=10))
+    for y_,z_,x0,x1 in((3.0,-2.85,-4.6,4.6),):
+        pts=[(x0+(x1-x0)*i/30, y_-.35*abs(math.sin(i/30*math.pi*3)), z_) for i in range(31)]
+        A(tube(pts,.009,'2b1a2e',res=4))
+        for i,p in enumerate(pts[1:-1]): A(ball((p[0],p[1]-.06,p[2]+.01),.055,['ffd27a','ff8fb0','8fe6ff','b6ff9a'][i%4],emit=4,sub=2))
+    for x in(-3.0,0,3.0): lamps.append(((x,2.5,-2.6),'ffcf8a',.55))
+    for x in(-4.6,4.6):      # фонарики по бокам
+        A(cyl((x,.75,1.7),.035,1.5,'3b2f45',seg=8)); A(ball((x,1.62,1.7),.17,'ffd27a',(1,1.25,1),emit=3.5,sub=3)); A(cyl((x,1.85,1.7),.1,.07,'3b2f45')); lamps.append(((x,1.4,1.6),'ffc870',.8))
+    for x,zz,sc in((-5.05,-2.9,1.6),(5.05,-2.9,1.6),(-5.05,-.6,1.4),(5.05,.2,1.5),(-5.05,3.0,1.5),(5.05,3.0,1.3),(-2.1,-3.05,.7),(2.1,-3.05,.7)):
+        A(box((x,.14,zz),(.6*sc*.7,.28,.6*sc*.7),'8d6240',.03)); plant(x,.24,zz,sc*.8)
+    A(box((0,2.05,-3.3),(2.2,.5,.07),'2b2b55',.05)); text3d('НА КРЫШЕ',(0,2.05,-3.24),.3,'ffd27a',2.5)
+    for s_ in(-1,1): A(cyl((s_*.85,1.4,-3.32),.03,1.0,'3b2f45',seg=8))
+    A(cyl((0,.012,-.3),1.5,.022,'3b2a6e',seg=48)); A(cyl((0,.026,-.3),1.2,.012,'f2c14e',seg=48)); A(cyl((0,.036,-.3),1.05,.01,'5b35a0',seg=48))
+
 # ---------- развёртка ----------
 def prepare(objs,name):
     o=join(objs,name); me=o.data
@@ -284,7 +380,9 @@ def develop(c,exp):
     return Image.fromarray((np.clip(s,0,1)*255+.5).astype(np.uint8)[::-1])
 
 CITY_EMIT=1.0
-build()
+if L==4: terrace()
+elif L==5: rooftop()
+else: build()
 atl={'shell':prepare(shell,'shell'),'props':prepare(props,'props')}
 sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.render.threads_mode='FIXED'; sc.render.threads=3; sc.cycles.max_bounces=5; sc.cycles.diffuse_bounces=4
 sc.cycles.sample_clamp_indirect=6; sc.view_settings.view_transform='Standard'

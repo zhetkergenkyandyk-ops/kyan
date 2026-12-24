@@ -1,15 +1,55 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 667a5f4..2606c78 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -36,11 +36,19 @@ if(ANDROID)
+   list(FILTER SRC EXCLUDE REGEX ".*/src/editor/.*")
+   list(APPEND SRC ${CMAKE_SOURCE_DIR}/src/editor/ui.cpp ${CMAKE_SOURCE_DIR}/src/editor/i18n.cpp)
+   set(GLUE ${ANDROID_NDK}/sources/android/native_app_glue)
++  # на телефонах — OpenGL ES 3.0 (есть на любом Android); -DQUANTA_GLES=OFF вернёт Vulkan 1.3
++  option(QUANTA_GLES "Android: OpenGL ES 3.0 вместо Vulkan" ON)
++  if(QUANTA_GLES)
++    list(FILTER SRC EXCLUDE REGEX ".*/src/(gfx/vk|render/renderer|render/swrt)\\.cpp$")
++  else()
++    list(FILTER SRC EXCLUDE REGEX ".*/src/(gfx/gles|render/renderer_gles)\\.cpp$")
++  endif()
+   add_library(quanta SHARED ${SRC} ${GLUE}/android_native_app_glue.c)
+   target_include_directories(quanta PRIVATE ${GLUE})
+   target_link_options(quanta PRIVATE -u ANativeActivity_onCreate -Wl,-z,max-page-size=16384 -Wl,--gc-sections -s)
+   target_compile_options(quanta PRIVATE -ffunction-sections -fdata-sections)
+ else()
++  list(FILTER SRC EXCLUDE REGEX ".*/src/(gfx/gles|render/renderer_gles)\\.cpp$")
+   add_executable(quanta ${SRC})
+ endif()
+ target_include_directories(quanta PRIVATE ${CMAKE_SOURCE_DIR}/src)
+@@ -75,6 +83,10 @@ if(WIN32)
+   set_target_properties(quanta PROPERTIES OUTPUT_NAME "Quanta")
+ elseif(ANDROID)
+   target_link_libraries(quanta PRIVATE android log dl m)
++  if(QUANTA_GLES)
++    target_compile_definitions(quanta PRIVATE QUANTA_GLES)
++    target_link_libraries(quanta PRIVATE EGL GLESv3)
++  endif()
+ else()
+   find_package(glfw3 REQUIRED)
+   find_package(Threads REQUIRED)
 diff --git a/src/editor/ui.cpp b/src/editor/ui.cpp
-index 5f1e270..09656de 100644
+index 5f1e270..f3ec3de 100644
 --- a/src/editor/ui.cpp
 +++ b/src/editor/ui.cpp
-@@ -1,5 +1,6 @@
+@@ -1,7 +1,11 @@
  #include "i18n.h"
  #include "ui.h"
 +#include "../scene/node.h"
  #include "../core/util.h"
  #include "../gfx/res.h"
++#ifdef QUANTA_GLES
++#include "../gfx/gles.h"
++#endif
  #ifndef __ANDROID__
-@@ -58,6 +59,10 @@ static void addFonts(float sz) {
+ #include <imgui_impl_glfw.h>
+ #endif
+@@ -58,6 +62,10 @@ static void addFonts(float sz) {
    fontTitle = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), sz * 1.45f);
    fontHud = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), 48.f);   // надписи игры (масштабируются)
  #undef QF
@@ -20,6 +60,65 @@ index 5f1e270..09656de 100644
    io.FontDefault = fontMain;
    // символы, которых нет в подмножестве Noto Sans: → ✓ ● — рисуем сами
    struct CG { ImWchar c; int id; float size; }; std::vector<CG> cg;
+@@ -185,6 +193,50 @@ void newFrame() {
+ }
+ #endif
+ 
++#ifdef QUANTA_GLES
++// интерфейс на OpenGL ES: сразу в окно (отдельная картинка не нужна)
++void render(VkCommandBuffer, gpu::Image&, ImVec4 clear) {
++  ImGui::Render(); ImDrawData* dd = ImGui::GetDrawData();
++  static GLuint prog = 0, vao = 0, vb = 0, ib = 0; static GLint uScale, uTrans, uOpaque;
++  if (!prog) {
++    prog = gpu::glProgram(R"(#version 300 es
++layout(location=0) in vec2 aPos; layout(location=1) in vec2 aUV; layout(location=2) in vec4 aCol; uniform vec2 uScale, uTrans; out vec2 vUV; out vec4 vCol;
++void main() { vUV = aUV; vCol = aCol; gl_Position = vec4(aPos * uScale + uTrans, 0.0, 1.0); })", R"(#version 300 es
++precision highp float; uniform sampler2D t; uniform float uOpaque; in vec2 vUV; in vec4 vCol; out vec4 o;
++void main() { vec4 c = texture(t, vUV); c.a = max(c.a, uOpaque); o = vCol * c; })");
++    uScale = glGetUniformLocation(prog, "uScale"); uTrans = glGetUniformLocation(prog, "uTrans"); uOpaque = glGetUniformLocation(prog, "uOpaque");
++    glGenVertexArrays(1, &vao); glGenBuffers(1, &vb); glGenBuffers(1, &ib);
++  }
++  int fw, fh; gpu::framebufferSize(fw, fh);
++  glBindFramebuffer(GL_FRAMEBUFFER, 0); glDisable(GL_SCISSOR_TEST); glViewport(0, 0, fw, fh);
++  glClearColor(clear.x, clear.y, clear.z, 1); glClear(GL_COLOR_BUFFER_BIT);
++  if (!dd || dd->TotalVtxCount <= 0) return;
++  glEnable(GL_BLEND); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); glDisable(GL_CULL_FACE); glDisable(GL_DEPTH_TEST); glEnable(GL_SCISSOR_TEST);
++  glUseProgram(prog); glActiveTexture(GL_TEXTURE0); glBindVertexArray(vao);
++  ImVec2 fbs = dd->FramebufferScale, dp = dd->DisplayPos; float W = dd->DisplaySize.x, H = dd->DisplaySize.y;
++  glUniform2f(uScale, 2.f / W, -2.f / H); glUniform2f(uTrans, -1.f - dp.x * 2.f / W, 1.f + dp.y * 2.f / H);
++  float kx = fw / std::max(W, 1.f), ky = fh / std::max(H, 1.f);
++  for (int n = 0; n < dd->CmdListsCount; n++) { const ImDrawList* l = dd->CmdLists[n];
++    glBindBuffer(GL_ARRAY_BUFFER, vb); glBufferData(GL_ARRAY_BUFFER, l->VtxBuffer.Size * sizeof(ImDrawVert), l->VtxBuffer.Data, GL_STREAM_DRAW);
++    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib); glBufferData(GL_ELEMENT_ARRAY_BUFFER, l->IdxBuffer.Size * sizeof(ImDrawIdx), l->IdxBuffer.Data, GL_STREAM_DRAW);
++    glEnableVertexAttribArray(0); glEnableVertexAttribArray(1); glEnableVertexAttribArray(2);
++    for (int ci = 0; ci < l->CmdBuffer.Size; ci++) { const ImDrawCmd& cmd = l->CmdBuffer[ci];
++      if (cmd.UserCallback) { if (cmd.UserCallback != ImDrawCallback_ResetRenderState) cmd.UserCallback(l, &cmd); continue; }
++      float x0 = std::max((cmd.ClipRect.x - dp.x) * fbs.x * kx, 0.f), y0 = std::max((cmd.ClipRect.y - dp.y) * fbs.y * ky, 0.f);
++      float x1 = std::min((cmd.ClipRect.z - dp.x) * fbs.x * kx, (float)fw), y1 = std::min((cmd.ClipRect.w - dp.y) * fbs.y * ky, (float)fh);
++      if (x1 <= x0 || y1 <= y0) continue;
++      glScissor((int)x0, (int)(fh - y1), (int)(x1 - x0), (int)(y1 - y0));
++      uint64_t t = (uint64_t)cmd.GetTexID(); glBindTexture(GL_TEXTURE_2D, gpu::glTex((uint32_t)(t & 0xffffffffu))); glUniform1f(uOpaque, (t >> 32) & 1 ? 1.f : 0.f);
++      const char* base = (const char*)(uintptr_t)(cmd.VtxOffset * sizeof(ImDrawVert));
++      glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(ImDrawVert), base + offsetof(ImDrawVert, pos));
++      glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(ImDrawVert), base + offsetof(ImDrawVert, uv));
++      glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(ImDrawVert), base + offsetof(ImDrawVert, col));
++      glDrawElements(GL_TRIANGLES, (GLsizei)cmd.ElemCount, sizeof(ImDrawIdx) == 2 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT, (const void*)(uintptr_t)(cmd.IdxOffset * sizeof(ImDrawIdx)));
++    }
++  }
++  glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND); glBindVertexArray(0); glBindBuffer(GL_ARRAY_BUFFER, 0);
++}
++#else
+ void render(VkCommandBuffer c, gpu::Image& target, ImVec4 clear) {
+   ImGui::Render(); ImDrawData* dd = ImGui::GetDrawData();
+   VkClearValue cv{}; cv.color = {{clear.x, clear.y, clear.z, 1}};
+@@ -220,6 +272,7 @@ void render(VkCommandBuffer c, gpu::Image& target, ImVec4 clear) {
+   }
+   gpu::endPass(c);
+ }
++#endif
+ 
+ Icon icon(const char* name, bool big) {
+   Icon r; std::string k = std::string(name) + (big || s_scale > 1.3f ? "@2" : "@1");
 diff --git a/src/game/lua_api.cpp b/src/game/lua_api.cpp
 index 688b6c1..0d9c5f5 100644
 --- a/src/game/lua_api.cpp
@@ -90,6 +189,655 @@ index dfab89a..5d0f65f 100644
    int frameLimit = 0;      // частота кадров: 0 — без ограничения (сколько тянет видеокарта), -1 — вертикальная синхронизация,
                             // -2 — синхронизация и на 3 кадра ниже частоты монитора (G-Sync/FreeSync), N — не больше N кадров/с
    bool framePacing = true; // ровный шаг времени: при ограничении кадров время кадра для анимации и физики — ровно период (дрожание часов не дёргает движение)
+diff --git a/src/gfx/gles.cpp b/src/gfx/gles.cpp
+new file mode 100644
+index 0000000..94d6b18
+--- /dev/null
++++ b/src/gfx/gles.cpp
+@@ -0,0 +1,203 @@
++// Quanta: слой gpu:: поверх OpenGL ES 3.0 — для телефонов (вместо Vulkan: работает на любом Android, без сложных драйверных возможностей).
++// Дескрипторы Vulkan здесь — просто номера объектов GL: буферы, текстуры; «bindless»-индекс — номер в таблице текстур.
++#include "vk.h"
++#include "gles.h"
++#include "../core/util.h"
++#include <GLES3/gl3.h>
++#include <EGL/egl.h>
++#include <chrono>
++#include <cstring>
++#include <algorithm>
++#ifdef __ANDROID__
++#include <android/native_window.h>
++#include "../platform/app.h"
++#include "../platform/android.h"
++#else
++#include <GLFW/glfw3.h>
++#include "../platform/app.h"
++#endif
++
++#define VKF_DEF(n) PFN_##n n = nullptr;
++VKF_GLOBAL(VKF_DEF) VKF_INSTANCE(VKF_DEF) VKF_DEVICE(VKF_DEF) VKF_RT(VKF_DEF)
++PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
++
++namespace gpu {
++VkInstance inst = VK_NULL_HANDLE; VkPhysicalDevice phys = VK_NULL_HANDLE; VkDevice dev = VK_NULL_HANDLE; VkQueue queue = VK_NULL_HANDLE; uint32_t qfam = 0;
++VkPhysicalDeviceProperties props{};
++bool rtSupported = false, fragStores = false, multiDraw = false, indepBlend = false;
++std::string deviceName;
++VkSampler samplers[S_COUNT] = {};
++VkPipelineLayout layout = VK_NULL_HANDLE;
++
++static std::vector<GLuint> s_tex{0};        // номер → текстура GL (0 — белая)
++static std::vector<uint32_t> s_free;
++static int s_w = 1, s_h = 1; static float s_aniso = 1;
++static std::vector<float> s_hist; static std::chrono::steady_clock::time_point s_last; static float s_frameMs = 0;
++#ifdef __ANDROID__
++static EGLDisplay s_dpy = EGL_NO_DISPLAY; static EGLSurface s_surf = EGL_NO_SURFACE; static EGLContext s_ctx = EGL_NO_CONTEXT; static EGLConfig s_cfg = nullptr;
++static bool makeSurface() {
++  ANativeWindow* nw = (ANativeWindow*)app::nativeWindow(); if (!nw) return false;
++  EGLint fmt = 0; eglGetConfigAttrib(s_dpy, s_cfg, EGL_NATIVE_VISUAL_ID, &fmt); ANativeWindow_setBuffersGeometry(nw, 0, 0, fmt);
++  s_surf = eglCreateWindowSurface(s_dpy, s_cfg, nw, nullptr);
++  if (s_surf == EGL_NO_SURFACE) { logf("GLES: поверхность окна не создана (0x%x)", eglGetError()); return false; }
++  if (!eglMakeCurrent(s_dpy, s_surf, s_surf, s_ctx)) { logf("GLES: контекст не включается (0x%x)", eglGetError()); return false; }
++  eglSwapInterval(s_dpy, 1);
++  return true;
++}
++#else
++static GLFWwindow* s_win = nullptr;
++#endif
++
++GLuint glTex(uint32_t id) { return id < s_tex.size() && s_tex[id] ? s_tex[id] : s_tex[0]; }
++GLuint glName(const Buffer& b) { return (GLuint)(uintptr_t)b.buf; }
++GLuint glName(VkBuffer b) { return (GLuint)(uintptr_t)b; }
++GLuint glName(const Image& im) { return (GLuint)(uintptr_t)im.img; }
++void framebufferSize(int& w, int& h) { w = s_w; h = s_h; }
++
++static void querySize() {
++#ifdef __ANDROID__
++  if (s_surf != EGL_NO_SURFACE) { EGLint w = 0, h = 0; eglQuerySurface(s_dpy, s_surf, EGL_WIDTH, &w); eglQuerySurface(s_dpy, s_surf, EGL_HEIGHT, &h); if (w > 0 && h > 0) { s_w = w; s_h = h; } }
++#else
++  int w = 0, h = 0; glfwGetFramebufferSize(s_win, &w, &h); if (w > 0 && h > 0) { s_w = w; s_h = h; }
++#endif
++}
++
++bool init(GLFWwindow* win, bool) {
++#ifdef __ANDROID__
++  (void)win;
++  s_dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY); if (s_dpy == EGL_NO_DISPLAY || !eglInitialize(s_dpy, nullptr, nullptr)) { logf("GLES: EGL не запускается"); return false; }
++  const EGLint want8[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR_, EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE};
++  EGLint n = 0; if (!eglChooseConfig(s_dpy, want8, &s_cfg, 1, &n) || n < 1) { logf("GLES: нет OpenGL ES 3"); return false; }
++  const EGLint ca[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
++  s_ctx = eglCreateContext(s_dpy, s_cfg, EGL_NO_CONTEXT, ca); if (s_ctx == EGL_NO_CONTEXT) { logf("GLES: контекст не создан (0x%x)", eglGetError()); return false; }
++  if (!makeSurface()) return false;
++#else
++  s_win = win ? win : app::win; glfwMakeContextCurrent(s_win); glfwSwapInterval(0);
++#endif
++  querySize();
++  const char* r = (const char*)glGetString(GL_RENDERER); const char* v = (const char*)glGetString(GL_VERSION);
++  deviceName = r ? r : "?"; std::snprintf(props.deviceName, sizeof props.deviceName, "%s", deviceName.c_str());
++  GLint mt = 2048; glGetIntegerv(GL_MAX_TEXTURE_SIZE, &mt); props.limits.maxImageDimension2D = (uint32_t)mt; props.limits.maxSamplerAnisotropy = 1;
++  logf("GLES: %s — %s, окно %dx%d", deviceName.c_str(), v ? v : "?", s_w, s_h);
++  glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
++  if (const char* ex = (const char*)glGetString(GL_EXTENSIONS)) if (std::strstr(ex, "texture_filter_anisotropic")) { glGetFloatv(0x84FF /*MAX_MAX_ANISOTROPY_EXT*/, &s_aniso); s_aniso = std::min(s_aniso, 8.f); }
++  GLuint white = 0; glGenTextures(1, &white); glBindTexture(GL_TEXTURE_2D, white); uint32_t px = 0xffffffffu;
++  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &px);
++  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++  s_tex[0] = white; dev = (VkDevice)(uintptr_t)1; layout = (VkPipelineLayout)(uintptr_t)1;
++  s_last = std::chrono::steady_clock::now();
++  return true;
++}
++bool surfaceRecreate() {
++#ifdef __ANDROID__
++  if (!dev) return false;
++  surfaceRelease();
++  bool ok = makeSurface(); querySize(); return ok;
++#else
++  return true;
++#endif
++}
++void surfaceRelease() {
++#ifdef __ANDROID__
++  if (s_surf != EGL_NO_SURFACE) { eglMakeCurrent(s_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT); eglDestroySurface(s_dpy, s_surf); s_surf = EGL_NO_SURFACE; }
++#endif
++}
++void setCpuPresent(CpuPresentFn) {}
++bool cpuMode() { return false; }
++void shutdown() {}
++void waitIdle() {}
++
++// ---- ресурсы ----
++Buffer buffer(VkDeviceSize size, VkBufferUsageFlags, bool, bool) {
++  Buffer b; GLuint n = 0; glGenBuffers(1, &n); glBindBuffer(GL_COPY_WRITE_BUFFER, n); glBufferData(GL_COPY_WRITE_BUFFER, (GLsizeiptr)size, nullptr, GL_STATIC_DRAW);
++  glBindBuffer(GL_COPY_WRITE_BUFFER, 0); b.buf = (VkBuffer)(uintptr_t)n; b.size = size; return b;
++}
++void destroy(Buffer& b) { GLuint n = glName(b); if (n) glDeleteBuffers(1, &n); b = Buffer(); }
++static bool s_srgb(VkFormat f) { return f == VK_FORMAT_R8G8B8A8_SRGB || f == VK_FORMAT_B8G8R8A8_SRGB; }
++Image image(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags, uint32_t mips, uint32_t layers, bool cube) {
++  Image im; if (!w || !h || layers != 1 || cube) return im;
++  GLuint n = 0; glGenTextures(1, &n); glBindTexture(GL_TEXTURE_2D, n);
++  glTexStorage2D(GL_TEXTURE_2D, (GLsizei)std::max(mips, 1u), s_srgb(fmt) ? GL_SRGB8_ALPHA8 : GL_RGBA8, (GLsizei)w, (GLsizei)h);
++  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mips > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++  im.img = (VkImage)(uintptr_t)n; im.view = (VkImageView)(uintptr_t)n; im.fmt = fmt; im.w = w; im.h = h; im.mips = std::max(mips, 1u); return im;
++}
++void destroy(Image& im) { GLuint n = glName(im); if (n) glDeleteTextures(1, &n); im = Image(); }
++Image image3D(uint32_t, uint32_t, uint32_t, VkFormat, VkImageUsageFlags, uint32_t) { return Image(); }
++uint32_t addTex(VkImageView view, Samp s) {
++  uint32_t id; if (!s_free.empty()) { id = s_free.back(); s_free.pop_back(); } else { id = (uint32_t)s_tex.size(); s_tex.push_back(0); }
++  setTex(id, view, s); return id;
++}
++void setTex(uint32_t id, VkImageView view, Samp s) {
++  if (id >= s_tex.size()) return; GLuint n = (GLuint)(uintptr_t)view; s_tex[id] = n; if (!n) return;
++  GLint wrap = s == S_LINEAR_REPEAT || s == S_LINEAR_REPEAT_NOMIP ? GL_REPEAT : GL_CLAMP_TO_EDGE;
++  glBindTexture(GL_TEXTURE_2D, n); if (s_aniso > 1) glTexParameterf(GL_TEXTURE_2D, 0x84FE /*MAX_ANISOTROPY_EXT*/, s_aniso);
++  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
++}
++void freeTex(uint32_t id) { if (id && id < s_tex.size() && s_tex[id]) { s_tex[id] = 0; s_free.push_back(id); } }
++void upload(Buffer& dst, VkDeviceSize off, const void* data, size_t n) {
++  if (!glName(dst) || !n) return; glBindBuffer(GL_COPY_WRITE_BUFFER, glName(dst)); glBufferSubData(GL_COPY_WRITE_BUFFER, (GLintptr)off, (GLsizeiptr)n, data); glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
++}
++void uploadImage(Image& im, const void* px, size_t, bool genMips) {
++  if (!glName(im)) return; glBindTexture(GL_TEXTURE_2D, glName(im)); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)im.w, (GLsizei)im.h, GL_RGBA, GL_UNSIGNED_BYTE, px);
++  if (genMips && im.mips > 1) glGenerateMipmap(GL_TEXTURE_2D);
++}
++void uploadImageMips(Image& im, const std::vector<std::pair<const void*, size_t>>& levels) {
++  if (!glName(im)) return; glBindTexture(GL_TEXTURE_2D, glName(im)); uint32_t w = im.w, h = im.h;
++  for (size_t m = 0; m < levels.size() && m < im.mips; m++) { glTexSubImage2D(GL_TEXTURE_2D, (GLint)m, 0, 0, (GLsizei)w, (GLsizei)h, GL_RGBA, GL_UNSIGNED_BYTE, levels[m].first); w = std::max(1u, w / 2); h = std::max(1u, h / 2); }
++}
++
++// ---- кадр ----
++VkCommandBuffer beginFrame() { querySize(); return (VkCommandBuffer)(uintptr_t)1; }
++void endFrame(Image&) {
++#ifdef __ANDROID__
++  if (s_surf != EGL_NO_SURFACE && !eglSwapBuffers(s_dpy, s_surf)) { EGLint e = eglGetError(); if (e == EGL_BAD_SURFACE || e == EGL_BAD_NATIVE_WINDOW) surfaceRecreate(); else logf("GLES: показ кадра 0x%x", e); }
++#else
++  glfwSwapBuffers(s_win);
++#endif
++  auto now = std::chrono::steady_clock::now(); s_frameMs = std::chrono::duration<float, std::milli>(now - s_last).count(); s_last = now;
++  s_hist.push_back(s_frameMs); if (s_hist.size() > 1024) s_hist.erase(s_hist.begin());
++}
++int frame() { return 0; }
++VkCommandBuffer cmd() { return (VkCommandBuffer)(uintptr_t)1; }
++bool resized(int& w, int& h) { w = s_w; h = s_h; return true; }
++void setVsync(bool) {}
++bool vsyncOn() { return true; }
++const char* presentName() { return "OpenGL ES"; }
++void addWaitMs(double) {}
++float frameMs() { return s_frameMs; }
++float waitMs() { return 0; }
++float cpuMs() { return s_frameMs; }
++FrameLows frameLows() { FrameLows L; L.n = (int)s_hist.size(); float sum = 0; for (float v : s_hist) sum += v; if (sum > 0) L.avgFps = L.low1 = L.low01 = 1000.f * L.n / sum; return L; }
++int frameHistory(float* out, int max) { int n = std::min<int>(max, (int)s_hist.size()); std::copy(s_hist.end() - n, s_hist.end(), out); return n; }
++void resetFrameHistory() { s_hist.clear(); }
++void transition(VkCommandBuffer, Image&, VkImageLayout, int, int) {}
++void memoryBarrier(VkCommandBuffer) {}
++void genMips(VkCommandBuffer, Image& im) { if (glName(im) && im.mips > 1) { glBindTexture(GL_TEXTURE_2D, glName(im)); glGenerateMipmap(GL_TEXTURE_2D); } }
++void clearColor(VkCommandBuffer, Image&, vec4) {}
++VkPipeline graphics(const PipeDesc&) { return (VkPipeline)(uintptr_t)1; }
++VkPipeline compute(const std::string&) { return VK_NULL_HANDLE; }
++void savePipelineCache() {}
++void bindPipe(VkCommandBuffer, VkPipeline, bool) {}
++void push(VkCommandBuffer, const void*, uint32_t) {}
++AS buildBLAS(VkCommandBuffer, VkDeviceAddress, uint32_t, uint32_t, VkDeviceAddress, uint32_t, bool, AS*, bool) { return AS(); }
++void destroy(AS&) {}
++bool readback(Image& im, std::vector<uint8_t>& rgba) {
++  if (!glName(im)) return false;
++  GLuint fb = 0; glGenFramebuffers(1, &fb); glBindFramebuffer(GL_READ_FRAMEBUFFER, fb); glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, glName(im), 0);
++  rgba.resize((size_t)im.w * im.h * 4); glReadPixels(0, 0, (GLsizei)im.w, (GLsizei)im.h, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
++  glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); glDeleteFramebuffers(1, &fb); return true;
++}
++float gpuMs() { return 0; }
++void gpuMark(VkCommandBuffer, const char*) {}
++const std::vector<std::pair<const char*, float>>& gpuMarks() { static std::vector<std::pair<const char*, float>> v; return v; }
++
++GLuint glProgram(const char* vs, const char* fs) {
++  auto sh = [](GLenum t, const char* src) {
++    GLuint s = glCreateShader(t); glShaderSource(s, 1, &src, nullptr); glCompileShader(s); GLint ok = 0; glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
++    if (!ok) { char b[2048] = {0}; glGetShaderInfoLog(s, sizeof b - 1, nullptr, b); logf("GLES: шейдер не компилируется: %s", b); }
++    return s; };
++  GLuint p = glCreateProgram(), a = sh(GL_VERTEX_SHADER, vs), b = sh(GL_FRAGMENT_SHADER, fs); glAttachShader(p, a); glAttachShader(p, b); glLinkProgram(p);
++  GLint ok = 0; glGetProgramiv(p, GL_LINK_STATUS, &ok); if (!ok) { char t[2048] = {0}; glGetProgramInfoLog(p, sizeof t - 1, nullptr, t); logf("GLES: программа не собирается: %s", t); glDeleteProgram(p); p = 0; }
++  glDeleteShader(a); glDeleteShader(b); return p;
++}
++}
+diff --git a/src/gfx/gles.h b/src/gfx/gles.h
+new file mode 100644
+index 0000000..53e85f7
+--- /dev/null
++++ b/src/gfx/gles.h
+@@ -0,0 +1,14 @@
++// Quanta: помощники сборки под OpenGL ES (QUANTA_GLES) — доступ к объектам GL за дескрипторами слоя gpu::
++#pragma once
++#include "vk.h"
++#include <GLES3/gl3.h>
++#define EGL_OPENGL_ES3_BIT_KHR_ 0x40
++
++namespace gpu {
++GLuint glTex(uint32_t id);            // bindless-номер → текстура (0 — белая)
++GLuint glName(const Buffer& b);
++GLuint glName(VkBuffer b);
++GLuint glName(const Image& im);
++GLuint glProgram(const char* vs, const char* fs);
++void framebufferSize(int& w, int& h);
++}
+diff --git a/src/gfx/res.cpp b/src/gfx/res.cpp
+index fbe7b1e..121782b 100644
+--- a/src/gfx/res.cpp
++++ b/src/gfx/res.cpp
+@@ -35,7 +35,12 @@ GLuint texFromFile(const std::string& path, bool srgb, int* ow, int* oh) {
+ gpu::Image* texImage(GLuint id) { auto it = s_tex.find(id); return it == s_tex.end() ? nullptr : it->second.get(); }
+ 
+ // ---- общий буфер геометрии ----
+-static std::vector<std::unique_ptr<gpu::Buffer>> s_geo; static VkDeviceSize s_geoUsed = 0; static const VkDeviceSize GEO = 128ull << 20;
++static std::vector<std::unique_ptr<gpu::Buffer>> s_geo; static VkDeviceSize s_geoUsed = 0;
++#ifdef QUANTA_GLES
++static const VkDeviceSize GEO = 8ull << 20;
++#else
++static const VkDeviceSize GEO = 128ull << 20;
++#endif
+ GeoAlloc geoAlloc(VkDeviceSize n) {
+   n = (n + 255) / 256 * 256;
+   if (s_geo.empty() || s_geoUsed + n > s_geo.back()->size) {
+diff --git a/src/platform/android_main.cpp b/src/platform/android_main.cpp
+index 1308cce..911f7e4 100644
+--- a/src/platform/android_main.cpp
++++ b/src/platform/android_main.cpp
+@@ -18,6 +18,12 @@
+ #include <android/asset_manager.h>
+ #include <android/native_window.h>
+ #include <cstdlib>
++#include <cstdio>
++#include <csignal>
++#include <unistd.h>
++#include <fcntl.h>
++#include <dlfcn.h>
++#include <ucontext.h>
+ #include <memory>
+ 
+ static std::string readAsset(android_app* a, const char* name) {
+@@ -44,6 +50,33 @@ static void fatalScreen(const std::string& msg) {
+   }
+ }
+ 
++// ---- отчёт о сбое: на чём упала игра — в файл, при следующем запуске показывается на экране (его можно сфотографировать) ----
++static char s_reportPath[512]; static const char* s_stage = "запуск"; static int s_frameNo = 0;
++static void writeStr(int fd, const char* s) { size_t n = 0; while (s[n]) n++; (void)!write(fd, s, n); }
++static void writeNum(int fd, unsigned long long v, int base) { char b[24]; int n = 0; do { b[n++] = "0123456789abcdef"[v % base]; v /= base; } while (v && n < 24); while (n) (void)!write(fd, &b[--n], 1); }
++static void onCrash(int sig, siginfo_t* si, void* uc) {
++  int fd = open(s_reportPath, O_CREAT | O_WRONLY | O_TRUNC, 0600);
++  if (fd >= 0) {
++    writeStr(fd, "signal "); writeNum(fd, (unsigned)sig, 10); writeStr(fd, " addr 0x"); writeNum(fd, (unsigned long long)(uintptr_t)si->si_addr, 16);
++    writeStr(fd, "\nstage: "); writeStr(fd, s_stage); writeStr(fd, " frame "); writeNum(fd, (unsigned)s_frameNo, 10); writeStr(fd, "\n");
++#ifdef __aarch64__
++    uintptr_t pc = ((ucontext_t*)uc)->uc_mcontext.pc, lr = ((ucontext_t*)uc)->uc_mcontext.regs[30];
++    for (uintptr_t a : {pc, lr}) { Dl_info di{}; if (dladdr((void*)a, &di) && di.dli_fname) { const char* f = di.dli_fname; for (const char* q = f; *q; q++) if (*q == '/') f = q + 1;
++        writeStr(fd, f); writeStr(fd, " +0x"); writeNum(fd, a - (uintptr_t)di.dli_fbase, 16); if (di.dli_sname) { writeStr(fd, " "); writeStr(fd, di.dli_sname); } } else { writeStr(fd, "0x"); writeNum(fd, a, 16); } writeStr(fd, "\n"); }
++#endif
++    close(fd);
++  }
++  signal(sig, SIG_DFL); raise(sig);
++}
++static std::string crashGuard(const std::string& dir) {
++  snprintf(s_reportPath, sizeof s_reportPath, "%s/crash.txt", dir.c_str());
++  std::string last; std::vector<uint8_t> b; if (fs::exists(s_reportPath) && fs::readBytes(s_reportPath, b)) last.assign(b.begin(), b.end()); std::remove(s_reportPath);
++  static char alt[65536]; stack_t st{}; st.ss_sp = alt; st.ss_size = sizeof alt; sigaltstack(&st, nullptr);
++  struct sigaction sa{}; sa.sa_sigaction = onCrash; sa.sa_flags = SA_SIGINFO | SA_ONSTACK; for (int sg : {SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL}) sigaction(sg, &sa, nullptr);
++  return last;
++}
++static std::string s_lastCrash;
++
+ static int runGameAndroid(const std::string& cfgText) {
+   project::dir = "pck://"; game::Settings cfg; game::loadSettings("pck://", cfg);
+   // мобильные настройки по умолчанию (меняются в окне экспорта)
+@@ -55,29 +88,39 @@ static int runGameAndroid(const std::string& cfgText) {
+   cfg.frameStats = cfgVal(cfgText, "stats") == "1"; cfg.polyCounter = false;
+   cfg.frameLimit = -1;   // на телефонах и планшетах — только вертикальная синхронизация (экономит батарею и не греет)
+   if (!app::create(cfg.width, cfg.height, true, false, cfg.name.c_str())) return 1;
++  s_stage = "графика";
++#ifdef QUANTA_GLES
++  meshes::setClustersEnabled(false);   // кластерная геометрия — только для Vulkan: загрузка быстрее, памяти меньше
++  if (!gpu::init(nullptr, true)) {
++    gpu::surfaceRelease();
++    fatalScreen("Не запустился OpenGL ES 3.0. Перезагрузите телефон и попробуйте ещё раз.\n\nOpenGL ES 3.0 could not start.\n\n«Назад» / Back — выход / exit.");
++    return 2;
++  }
++#else
+   if (!gpu::init(nullptr, true)) {
+     gpu::surfaceRelease();
+     fatalScreen("Игре нужен Vulkan 1.3. Не запустился ни Vulkan видеокарты, ни встроенный программный Vulkan (в APK нет lib/arm64-v8a/libvulkan_lvp.so или устройство не arm64). Экспортируйте игру заново с «Встроенным Vulkan 1.3» или запустите её на другом устройстве.\n\n"
+                 "This game needs Vulkan 1.3. Neither the GPU driver nor the bundled software Vulkan could start (the APK has no lib/arm64-v8a/libvulkan_lvp.so or the device is not arm64). Export the game again with \"Bundled Vulkan 1.3\" or use another device.\n\n«Назад» / Back — выход / exit.");
+     return 2;
+   }
++#endif
+   app::gpuReady(true);
+   if (gpu::cpuMode()) {   // встроенный программный Vulkan: рисует процессор — меньше пикселей и самое лёгкое качество
+     v = cfgVal(cfgText, "cpu_res"); app::cpuRender(v.empty() ? 960 : atoi(v.c_str()));
+     cfg.quality = 0; cfg.renderScale = std::min(cfg.renderScale, .75f); cfg.dynamicRes = true; cfg.targetFps = std::min(cfg.targetFps, 30);
+     logf("Android: встроенный Vulkan 1.3, кадр %dx%d", app::width, app::height);
+   }
+-  rnd::init(); classdb::init();
++  s_stage = "рендер"; rnd::init(); classdb::init();
+   float scale = std::max(1.f, std::min(app::width, app::height) / 720.f);
+   if (!ui::init(nullptr, scale, "")) return 3;
+   game::hud::font = ui::fontHud;
+   rnd::View* view = rnd::newView(); gpu::Image uiImg;
+   auto R = std::make_unique<game::Runtime>(); R->cfg = cfg; R->embedded = false;
+   std::string err; std::unique_ptr<Node> sc;
+-  if (!cfg.mainScene.empty()) sc = loadSceneFile(project::abs(cfg.mainScene), &err);
++  s_stage = "сцена"; if (!cfg.mainScene.empty()) sc = loadSceneFile(project::abs(cfg.mainScene), &err);
+   std::string fatal = sc ? "" : (cfg.mainScene.empty() ? "В проекте не выбрана главная сцена." : "Не удалось загрузить " + cfg.mainScene + ": " + err);
+   if (sc) R->start(std::move(sc), cfg.mainScene);
+-  double last = app::time(); bool away = false;
++  double last = app::time(); bool away = false; s_stage = "игра"; double shown = 0;
+   while (!app::shouldClose()) {
+     app::poll();
+     if (app::minimized()) {   // свёрнуто: звук на паузу, кадры не рисуются
+@@ -96,10 +139,16 @@ static int runGameAndroid(const std::string& cfgText) {
+       rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt);
+       dl->AddImage(ui::tex(rnd::viewTex(view)), {0, 0}, sz); R->drawHud(dl, {0, 0}, sz);
+       app::drawTouchControls(ImGui::GetForegroundDrawList());
++      if (!s_lastCrash.empty() && shown < 20) {   // отчёт о прошлом сбое: 20 секунд или до касания
++        shown += dt; if (shown > 2 && app::in.mb[0]) shown = 99;
++        ImDrawList* fg = ImGui::GetForegroundDrawList(); std::string t = "Прошлый запуск завершился сбоем. Сфотографируйте это и отправьте разработчику:\n" + s_lastCrash + "(коснитесь, чтобы закрыть)";
++        float fs_ = 16 * scale; ImVec2 ts = ui::fontMain->CalcTextSizeA(fs_, FLT_MAX, sz.x - 40, t.c_str());
++        fg->AddRectFilled({10, 10}, {sz.x - 10, 30 + ts.y}, IM_COL32(20, 22, 28, 235), 8); fg->AddText(ui::fontMain, fs_, {20, 20}, IM_COL32(255, 200, 190, 255), t.c_str(), nullptr, sz.x - 40);
++      }
+       if (cfg.frameStats) ui::frameStats(ImGui::GetForegroundDrawList(), {12, 10}, scale);
+     } else { dl->AddRectFilled({0, 0}, sz, IM_COL32(20, 22, 28, 255)); dl->AddText(ui::fontMain, 24 * scale, {40, 40}, IM_COL32(255, 140, 140, 255), fatal.c_str(), nullptr, sz.x - 80); }
+     ui::render(c, uiImg, {0, 0, 0, 1});
+-    gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
++    gpu::endFrame(uiImg); meshes::nextFrame(); world::tick(); s_frameNo++;
+   }
+   gpu::waitIdle(); gpu::savePipelineCache(); R.reset(); return 0;
+ }
+@@ -111,6 +160,7 @@ void android_main(android_app* a) {
+   // язык системы → LANG (по нему движок выбирает язык игры и надписей)
+   { char lang[3] = {0}, cc[3] = {0}; AConfiguration_getLanguage(a->config, lang); AConfiguration_getCountry(a->config, cc);
+     if (lang[0]) { std::string l = std::string(lang, 2) + (cc[0] ? "_" + std::string(cc, 2) : "") + ".UTF-8"; setenv("LANG", l.c_str(), 1); } }
++  s_lastCrash = crashGuard(a->activity->internalDataPath ? a->activity->internalDataPath : "/data/local/tmp");
+   std::string cfgText = readAsset(a, "android.cfg");
+   app::touchConfig(cfgText.empty() ? "touch=1\njoystick=1\nlook=1\nbutton=32:Прыжок\nbutton=69:E\nbutton=-1:Огонь\n" : cfgText);
+   AAsset* pk = AAssetManager_open(a->activity->assetManager, "game.pck", AASSET_MODE_BUFFER);
+diff --git a/src/render/renderer_gles.cpp b/src/render/renderer_gles.cpp
+new file mode 100644
+index 0000000..d53942f
+--- /dev/null
++++ b/src/render/renderer_gles.cpp
+@@ -0,0 +1,276 @@
++// Quanta: лёгкий прямой рендер на OpenGL ES 3.0 для телефонов — тот же интерфейс rnd::, что и у отложенного рендера.
++// Непрозрачные и прозрачные сетки (в том числе «без освещения» с запечённым светом), солнце и лампы для остального,
++// свечение (bloom), виньетка, 4× сглаживание. Теней, отражений, скелетов и GPU-частиц нет.
++#include "renderer.h"
++#include "../gfx/gles.h"
++#include "../core/util.h"
++#include <algorithm>
++#include <cmath>
++
++namespace rnd {
++struct View {
++  int w = 1, h = 1, rw = 0, rh = 0; float scale = 1; int quality = 2;
++  GLuint msFb = 0, msColor = 0, msDepth = 0, fb = 0, color = 0;
++  GLuint bloomTex[4] = {}, bloomFb[4] = {}; int bw[4] = {}, bh[4] = {};
++  gpu::Image out; GLuint outFb = 0;
++};
++static GLuint s_mesh, s_sky, s_bright, s_down, s_up, s_post, s_vao, s_emptyVao;
++static struct { GLint mvp, model, uv, albedo, emis, flags, cut, rough, metal, cam, nL, lpos, lcol, lpar, sunDir, sunCol, ambSky, ambGround; } U;
++static Tuning s_tune; static Stats s_stats;
++
++static const char* MESH_VS = R"(#version 300 es
++layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUV; layout(location=3) in vec4 aCol;
++uniform mat4 uMVP, uModel; uniform vec4 uUV;
++out vec2 vUV; out vec3 vN; out vec3 vW; out vec4 vC;
++void main() { vUV = aUV * uUV.xy + uUV.zw; vN = mat3(uModel) * aNrm; vW = (uModel * vec4(aPos, 1.0)).xyz; vC = aCol; gl_Position = uMVP * vec4(aPos, 1.0); }
++)";
++static const char* MESH_FS = R"(#version 300 es
++precision highp float; precision highp int;
++uniform sampler2D tAlb, tEm; uniform vec4 uAlbedo; uniform vec3 uEmis; uniform int uFlags; uniform float uCut, uRough, uMetal;
++uniform vec3 uCam, uSunDir, uSunCol, uAmbSky, uAmbGround; uniform int uNL; uniform vec4 uLPos[4]; uniform vec3 uLCol[4]; uniform vec4 uLPar[4];
++in vec2 vUV; in vec3 vN; in vec3 vW; in vec4 vC; out vec4 o;
++void main() {
++  vec4 t = texture(tAlb, vUV); vec4 base = t * uAlbedo;
++  if ((uFlags & 8) != 0) base *= vec4(pow(vC.rgb, vec3(2.2)), vC.a);
++  if ((uFlags & 1) != 0 && base.a < uCut) discard;
++  vec3 c = base.rgb;
++  if ((uFlags & 2) == 0) {
++    vec3 N = normalize(vN); vec3 V = normalize(uCam - vW); if (!gl_FrontFacing) N = -N;
++    vec3 diff = base.rgb * (1.0 - uMetal), F0 = mix(vec3(0.04), base.rgb, uMetal);
++    float a = max(uRough * uRough, 0.03); float sp = 2.0 / (a * a) - 2.0;
++    vec3 amb = mix(uAmbGround, uAmbSky, N.y * 0.5 + 0.5);
++    c = (diff + F0 * 0.6) * amb;
++    float nl = max(dot(N, uSunDir), 0.0);
++    c += uSunCol * nl * (diff / 3.14159 + F0 * min(pow(max(dot(N, normalize(uSunDir + V)), 0.0), sp) * (sp + 2.0) / 25.0, 8.0));
++    for (int i = 0; i < uNL; i++) {
++      vec3 d = uLPos[i].xyz - vW; float d2 = dot(d, d); float r = uLPos[i].w; vec3 L = d * inversesqrt(max(d2, 1e-6));
++      float x = d2 / (r * r); float win = clamp(1.0 - x * x, 0.0, 1.0); float att = win * win / max(d2, 0.04);
++      float l = max(dot(N, L), 0.0);
++      c += uLCol[i] * att * l * (diff / 3.14159 + F0 * min(pow(max(dot(N, normalize(L + V)), 0.0), sp) * (sp + 2.0) / 25.0, 8.0));
++    }
++  }
++  c += uEmis * texture(tEm, vUV).rgb;
++  o = vec4(c, base.a);
++}
++)";
++static const char* FS_VS = R"(#version 300 es
++out vec2 vUV; void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUV = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }
++)";
++// то же процедурное небо, что и у основного рендера (градиент и ореол солнца)
++static const char* SKY_FS = R"(#version 300 es
++precision highp float; uniform vec3 uTop, uHor, uBot, uGHor, uSunC, uSunDir, uF, uR, uU; uniform float uCurve, uSz, uE, uSunOn; uniform vec2 uTan; in vec2 vUV; out vec4 o;
++float curveMix(float c, float k) { return clamp(1.0 - pow(clamp(1.0 - c, 0.0, 1.0), 1.0 / max(k, 1e-3)), 0.0, 1.0); }
++void main() {
++  vec3 rd = normalize(uF + uR * ((vUV.x * 2.0 - 1.0) * uTan.x) + uU * ((1.0 - vUV.y * 2.0) * uTan.y));
++  float vAng = acos(clamp(rd.y, -1.0, 1.0)); vec3 sky = mix(uHor, uTop, curveMix(1.0 - vAng / 1.5707963, uCurve));
++  if (uSunOn > 0.5) {
++    float ang = acos(clamp(dot(rd, uSunDir), -1.0, 1.0)); const float amax = 0.5235988; vec3 sl = uSunC;
++    if (ang < uSz) sky = sl * 8.0; else if (ang < amax) sky = mix(sl, sky, curveMix((ang - uSz) / (amax - uSz), 0.15));
++  }
++  vec3 ground = mix(uGHor, uBot, curveMix((vAng - 1.5707963) / 1.5707963, 0.02));
++  o = vec4((rd.y >= 0.0 ? sky : ground) * uE, 1.0); }
++)";
++static const char* BRIGHT_FS = R"(#version 300 es
++precision highp float; uniform sampler2D t; uniform vec2 px; uniform float uThr; in vec2 vUV; out vec4 o;
++void main() { vec3 c = (texture(t, vUV + px * vec2(-1, -1)).rgb + texture(t, vUV + px * vec2(1, -1)).rgb + texture(t, vUV + px * vec2(-1, 1)).rgb + texture(t, vUV + px * vec2(1, 1)).rgb) * 0.25;
++  float m = max(c.r, max(c.g, c.b)); o = vec4(c * smoothstep(uThr - 0.12, uThr + 0.07, m), 1.0); }
++)";
++static const char* BLUR_FS = R"(#version 300 es
++precision highp float; uniform sampler2D t; uniform vec2 px; in vec2 vUV; out vec4 o;
++void main() { vec3 c = texture(t, vUV).rgb * 4.0;
++  c += (texture(t, vUV + px * vec2(-1, -1)).rgb + texture(t, vUV + px * vec2(1, -1)).rgb + texture(t, vUV + px * vec2(-1, 1)).rgb + texture(t, vUV + px * vec2(1, 1)).rgb) * 2.0;
++  c += texture(t, vUV + px * vec2(-2, 0)).rgb + texture(t, vUV + px * vec2(2, 0)).rgb + texture(t, vUV + px * vec2(0, -2)).rgb + texture(t, vUV + px * vec2(0, 2)).rgb;
++  o = vec4(c / 16.0, 1.0); }
++)";
++static const char* POST_FS = R"(#version 300 es
++precision highp float; uniform sampler2D t, tBloom; uniform float uBloom, uExposure, uVignette, uAspect; in vec2 vUV; out vec4 o;
++void main() {
++  vec3 c = texture(t, vUV).rgb + texture(tBloom, vUV).rgb * uBloom;
++  vec2 asp = vec2(uAspect, 1.0); vec2 d = (vUV - 0.5) * asp; float r2 = dot(d, d) / dot(asp * 0.5, asp * 0.5);
++  c *= pow(1.0 + 0.4 * r2, -2.0 * uVignette); c = clamp(c * uExposure, 0.0, 1.0);
++  c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
++  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
++  o = vec4(c, 1.0); }
++)";
++
++void init() {
++  if (s_mesh) return;
++  s_mesh = gpu::glProgram(MESH_VS, MESH_FS); s_sky = gpu::glProgram(FS_VS, SKY_FS); s_bright = gpu::glProgram(FS_VS, BRIGHT_FS);
++  s_down = gpu::glProgram(FS_VS, BLUR_FS); s_up = s_down; s_post = gpu::glProgram(FS_VS, POST_FS);
++  glGenVertexArrays(1, &s_vao); glGenVertexArrays(1, &s_emptyVao);
++  auto u = [](const char* n) { return glGetUniformLocation(s_mesh, n); };
++  U = {u("uMVP"), u("uModel"), u("uUV"), u("uAlbedo"), u("uEmis"), u("uFlags"), u("uCut"), u("uRough"), u("uMetal"), u("uCam"), u("uNL"), u("uLPos"), u("uLCol"), u("uLPar"), u("uSunDir"), u("uSunCol"), u("uAmbSky"), u("uAmbGround")};
++  glUseProgram(s_mesh); glUniform1i(glGetUniformLocation(s_mesh, "tAlb"), 0); glUniform1i(glGetUniformLocation(s_mesh, "tEm"), 1);
++  glUseProgram(s_post); glUniform1i(glGetUniformLocation(s_post, "t"), 0); glUniform1i(glGetUniformLocation(s_post, "tBloom"), 1);
++}
++void shutdown() {}
++
++static void drop(View* v) {
++  glDeleteFramebuffers(1, &v->msFb); glDeleteRenderbuffers(1, &v->msColor); glDeleteRenderbuffers(1, &v->msDepth);
++  glDeleteFramebuffers(1, &v->fb); glDeleteTextures(1, &v->color); glDeleteFramebuffers(4, v->bloomFb); glDeleteTextures(4, v->bloomTex);
++  v->msFb = v->fb = 0;
++}
++static GLuint mkTex(int w, int h, GLenum fmt) {
++  GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexStorage2D(GL_TEXTURE_2D, 1, fmt, w, h);
++  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); return t;
++}
++static GLuint mkFb(GLuint tex) { GLuint f; glGenFramebuffers(1, &f); glBindFramebuffer(GL_FRAMEBUFFER, f); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0); return f; }
++static void allocScene(View* v) {
++  drop(v);
++  v->rw = std::max(8, (int)std::lround(v->w * v->scale)); v->rh = std::max(8, (int)std::lround(v->h * v->scale));
++  GLint maxS = 0; glGetIntegerv(GL_MAX_SAMPLES, &maxS); int samples = std::min(maxS, v->quality >= 1 ? 4 : 2);
++  glGenRenderbuffers(1, &v->msColor); glBindRenderbuffer(GL_RENDERBUFFER, v->msColor); glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_SRGB8_ALPHA8, v->rw, v->rh);
++  glGenRenderbuffers(1, &v->msDepth); glBindRenderbuffer(GL_RENDERBUFFER, v->msDepth); glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT32F, v->rw, v->rh);
++  glGenFramebuffers(1, &v->msFb); glBindFramebuffer(GL_FRAMEBUFFER, v->msFb);
++  glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, v->msColor); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, v->msDepth);
++  if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) logf("GLES: буфер кадра %dx%d не собран", v->rw, v->rh);
++  v->color = mkTex(v->rw, v->rh, GL_SRGB8_ALPHA8); v->fb = mkFb(v->color);
++  int w = v->rw, h = v->rh;
++  for (int i = 0; i < 4; i++) { w = std::max(1, w / 2); h = std::max(1, h / 2); v->bw[i] = w; v->bh[i] = h; v->bloomTex[i] = mkTex(w, h, GL_SRGB8_ALPHA8); v->bloomFb[i] = mkFb(v->bloomTex[i]); }
++  glBindFramebuffer(GL_FRAMEBUFFER, 0);
++}
++View* newView() { return new View(); }
++void freeView(View* v) { if (!v) return; drop(v); glDeleteFramebuffers(1, &v->outFb); gpu::freeTex(v->out.tex); gpu::destroy(v->out); delete v; }
++void resize(View* v, int w, int h) {
++  if (v->out.img && v->w == w && v->h == h) return;
++  v->w = std::max(w, 1); v->h = std::max(h, 1); v->rw = 0;
++  uint32_t id = v->out.tex; if (v->outFb) glDeleteFramebuffers(1, &v->outFb); gpu::destroy(v->out);
++  v->out = gpu::image((uint32_t)v->w, (uint32_t)v->h, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT);
++  if (!id) id = gpu::addTex(v->out.view, gpu::S_LINEAR_CLAMP); else gpu::setTex(id, v->out.view, gpu::S_LINEAR_CLAMP);
++  v->out.tex = id; v->outFb = mkFb(gpu::glName(v->out)); glBindFramebuffer(GL_FRAMEBUFFER, 0);
++}
++uint32_t viewTex(View* v) { return v->out.tex; }
++gpu::Image* viewImage(View* v) { return &v->out; }
++void viewSize(View* v, int& w, int& h) { w = v->w; h = v->h; }
++void resetHistory(View*) {}
++void setScale(View* v, float s) { s = std::min(std::max(s, .5f), 1.5f); if (std::fabs(s - v->scale) > .01f) { v->scale = s; v->rw = 0; } }
++float viewScale(View* v) { return v->scale; }
++float maxScale(View*) { return 1.5f; }
++float autoScale(AutoScale&, float, float hi, int) { return hi; }
++void setOcclusion(bool) {}
++void setClusterGPU(bool) {}
++void setTuning(const Tuning& t) { s_tune = t; }
++const Tuning& tuning() { return s_tune; }
++void setQuality(View* v, int q) { if (q != v->quality) { v->quality = q; v->rw = 0; } }
++int viewQuality(View* v) { return v->quality; }
++bool rtAvailable() { return false; }
++bool rtSoftwareActive() { return false; }
++void rtForget(VkBuffer) {}
++void setPicking(View*, bool) {}
++void pickRequest(View*, float, float, float, float, uint32_t) {}
++const PickResult& pickResult(View*) { static PickResult r; return r; }
++bool PickResult::covers(float, float) const { return false; }
++bool PickResult::at(float, float, uint32_t&, float&) const { return false; }
++bool PickResult::worldAt(float, float, vec3&) const { return false; }
++int particleCount(uint64_t) { return 0; }
++Stats lastStats() { return s_stats; }
++Stats viewStats(View*) { return s_stats; }
++float lightReach(const Light& L) { return L.range; }
++
++mat4 projection(const Camera& cam, float aspect) {   // как у рендера Vulkan: обратный Z и Y вниз — картинка в текстуре сразу «вверх головой» для интерфейса
++  mat4 p;
++  if (cam.ortho) { float hh = cam.size * .5f, hw = hh * aspect, n = cam.znear, f = cam.zfar; p = mat4(); p.m[0] = 1 / hw; p.m[5] = 1 / hh; p.m[10] = 1 / (f - n); p.m[14] = f / (f - n); }
++  else p = perspectiveRevZ(cam.fov * PI / 180.f, aspect, cam.znear);
++  p.m[5] = -p.m[5];
++  return p;
++}
++
++void render(VkCommandBuffer, View* v, int, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
++            const Sun& sun, const Env& env, float, float, const Overlay&, const std::vector<Emitter>*) {
++  init();
++  if (!v->rw) allocScene(v);
++  float aspect = (float)v->w / v->h;
++  mat4 VP = projection(cam, aspect) * cam.view;
++  glBindFramebuffer(GL_FRAMEBUFFER, v->msFb); glViewport(0, 0, v->rw, v->rh);
++  glDisable(GL_SCISSOR_TEST); glColorMask(1, 1, 1, 1); glDepthMask(GL_TRUE);
++  glClearColor(env.clear.x, env.clear.y, env.clear.z, 1); glClearDepthf(0.f); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
++  glDisable(GL_BLEND); glDisable(GL_CULL_FACE);
++  if (env.bg != 2) {   // небо — градиент по углу над горизонтом
++    glDisable(GL_DEPTH_TEST); glDepthMask(GL_FALSE); glUseProgram(s_sky); glBindVertexArray(s_emptyVao);
++    // строки матрицы вида — оси камеры в мире
++    vec3 right{cam.view.m[0], cam.view.m[4], cam.view.m[8]}, up{cam.view.m[1], cam.view.m[5], cam.view.m[9]}, fwd{-cam.view.m[2], -cam.view.m[6], -cam.view.m[10]};
++    auto u = [](const char* n) { return glGetUniformLocation(s_sky, n); };
++    auto v3 = [&](const char* n, vec3 c) { glUniform3f(u(n), c.x, c.y, c.z); };
++    auto lin = [](vec3 c) { auto f = [](float x) { return x <= .04045f ? x / 12.92f : std::pow((x + .055f) / 1.055f, 2.4f); }; return vec3(f(c.x), f(c.y), f(c.z)); };
++    v3("uTop", lin(env.skyTop)); v3("uHor", lin(env.skyHor)); v3("uBot", lin(env.groundBot)); v3("uGHor", lin(env.groundHor));
++    v3("uSunC", sun.color * sun.energy); v3("uSunDir", normalize(sun.dir)); v3("uF", fwd); v3("uR", right); v3("uU", up);
++    glUniform1f(u("uCurve"), env.skyCurve); glUniform1f(u("uSz"), std::max(std::max(sun.angular, .2f) * PI / 360.f, .0035f)); glUniform1f(u("uE"), env.skyEnergy); glUniform1f(u("uSunOn"), sun.on ? 1.f : 0.f);
++    float ty = std::tan(cam.fov * PI / 360.f); glUniform2f(u("uTan"), ty * aspect, ty);
++    glDrawArrays(GL_TRIANGLES, 0, 3); glDepthMask(GL_TRUE);
++  }
++  glEnable(GL_DEPTH_TEST); glDepthFunc(GL_GEQUAL);
++  glUseProgram(s_mesh); glBindVertexArray(s_vao);
++  glUniform3f(U.cam, cam.pos.x, cam.pos.y, cam.pos.z);
++  // свет для неосвещённых заранее (стакан, лёд): окружающий — от неба, солнце и до четырёх ламп
++  vec3 amb = env.ambSource == 2 ? env.ambColor : env.skyHor; float ae = env.ambEnergy * .8f;
++  glUniform3f(U.ambSky, amb.x * ae + .12f, amb.y * ae + .12f, amb.z * ae + .12f); glUniform3f(U.ambGround, amb.x * ae * .5f + .08f, amb.y * ae * .5f + .07f, amb.z * ae * .5f + .06f);
++  vec3 sd = normalize(sun.dir); float se = sun.on ? sun.energy * 2.2f : 0.f;
++  glUniform3f(U.sunDir, sd.x, sd.y, sd.z); glUniform3f(U.sunCol, sun.color.x * se, sun.color.y * se, sun.color.z * se);
++  float lp[16], lc[12]; int nl = 0;
++  for (const Light& L : lights) { if (nl >= 4) break; lp[nl * 4] = L.pos.x; lp[nl * 4 + 1] = L.pos.y; lp[nl * 4 + 2] = L.pos.z; lp[nl * 4 + 3] = std::max(L.range, .1f);
++    lc[nl * 3] = L.color.x * L.energy * 2.f; lc[nl * 3 + 1] = L.color.y * L.energy * 2.f; lc[nl * 3 + 2] = L.color.z * L.energy * 2.f; nl++; }
++  glUniform1i(U.nL, nl); if (nl) { glUniform4fv(U.lpos, nl, lp); glUniform3fv(U.lcol, nl, lc); }
++
++  static std::vector<std::pair<float, int>> solid, clear; solid.clear(); clear.clear();
++  for (int i = 0; i < (int)draws.size(); i++) {
++    const Draw& d = draws[i]; if (!d.count || !d.buf) continue;
++    vec3 c = (d.box.lo + d.box.hi) * .5f; vec3 e = c - cam.pos; float dist = dot(e, e);
++    if ((d.mat.flags & 16) || d.mat.albedo.w * d.tint.w < .995f) clear.push_back({dist, i}); else solid.push_back({dist, i});
++  }
++  std::sort(solid.begin(), solid.end()); std::sort(clear.begin(), clear.end(), [](auto& a, auto& b) { return a.first > b.first; });
++  GLuint curBuf = 0; VkDeviceSize curOff = ~(VkDeviceSize)0; int tris = 0;
++  auto draw = [&](const Draw& d) {
++    const Material& m = d.mat;
++    GLuint buf = gpu::glName(d.buf);
++    if (buf != curBuf || d.vOff != curOff) {
++      curBuf = buf; curOff = d.vOff; glBindBuffer(GL_ARRAY_BUFFER, buf); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buf);
++      const GLsizei st = sizeof(Vertex); const char* b = (const char*)(uintptr_t)d.vOff;
++      glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, st, b + offsetof(Vertex, px));
++      glEnableVertexAttribArray(1); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, st, b + offsetof(Vertex, nx));
++      glEnableVertexAttribArray(2); glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, st, b + offsetof(Vertex, u));
++      glEnableVertexAttribArray(3); glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, st, b + offsetof(Vertex, col));
++    }
++    mat4 mvp = VP * d.M; glUniformMatrix4fv(U.mvp, 1, GL_FALSE, mvp.m); glUniformMatrix4fv(U.model, 1, GL_FALSE, d.M.m);
++    glUniform4f(U.uv, m.uv.x, m.uv.y, m.uv.z, m.uv.w);
++    glUniform4f(U.albedo, m.albedo.x * d.tint.x, m.albedo.y * d.tint.y, m.albedo.z * d.tint.z, m.albedo.w * d.tint.w);
++    glUniform3f(U.emis, m.emission.x, m.emission.y, m.emission.z); glUniform1i(U.flags, m.flags); glUniform1f(U.cut, m.alphaCut); glUniform1f(U.rough, m.rough); glUniform1f(U.metal, m.metal);
++    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, gpu::glTex(m.tEm)); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, gpu::glTex(m.tAlb));
++    // матрица проекции переворачивает Y, отражённый объект (det < 0) — ещё раз
++    vec3 ax = d.M.col(0), ay = d.M.col(1), az = d.M.col(2); bool mirrored = dot(ax, cross(ay, az)) < 0;
++    if (m.doubleSided) glDisable(GL_CULL_FACE); else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(mirrored ? GL_CCW : GL_CW); }
++    glDrawElements(GL_TRIANGLES, (GLsizei)d.count, GL_UNSIGNED_INT, (const void*)(uintptr_t)d.iOff); tris += (int)d.count / 3;
++  };
++  for (auto& s : solid) draw(draws[s.second]);
++  if (!clear.empty()) {
++    glEnable(GL_BLEND); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE);
++    for (auto& s : clear) draw(draws[s.second]);
++    glDisable(GL_BLEND); glDepthMask(GL_TRUE);
++  }
++  s_stats = Stats(); s_stats.draws = (int)(solid.size() + clear.size()); s_stats.tris = tris; s_stats.objects = s_stats.draws; s_stats.sceneTris = tris;
++  glBindBuffer(GL_ARRAY_BUFFER, 0); glBindVertexArray(s_emptyVao);
++  glBindFramebuffer(GL_READ_FRAMEBUFFER, v->msFb); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, v->fb);
++  glBlitFramebuffer(0, 0, v->rw, v->rh, 0, 0, v->rw, v->rh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
++  { GLenum drop_[] = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT}; glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, drop_); }
++  glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glActiveTexture(GL_TEXTURE0);
++  // свечение: яркое → половинки → обратно со сложением
++  bool glow = env.glow && env.glowIntensity > 0;
++  if (glow) {
++    auto pass = [&](GLuint prog, GLuint src, int sw, int sh, int i, bool add) {
++      glBindFramebuffer(GL_FRAMEBUFFER, v->bloomFb[i]); glViewport(0, 0, v->bw[i], v->bh[i]); glUseProgram(prog);
++      glUniform2f(glGetUniformLocation(prog, "px"), 1.f / sw, 1.f / sh); if (prog == s_bright) glUniform1f(glGetUniformLocation(prog, "uThr"), std::min(env.glowThreshold, .96f));
++      if (add) { glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); } else glDisable(GL_BLEND);
++      glBindTexture(GL_TEXTURE_2D, src); glDrawArrays(GL_TRIANGLES, 0, 3); };
++    pass(s_bright, v->color, v->rw, v->rh, 0, false);
++    for (int i = 1; i < 4; i++) pass(s_down, v->bloomTex[i - 1], v->bw[i - 1], v->bh[i - 1], i, false);
++    for (int i = 2; i >= 0; i--) pass(s_up, v->bloomTex[i + 1], v->bw[i + 1], v->bh[i + 1], i, true);
++    glDisable(GL_BLEND);
++  }
++  glBindFramebuffer(GL_FRAMEBUFFER, v->outFb); glViewport(0, 0, v->w, v->h); glUseProgram(s_post);
++  glUniform1f(glGetUniformLocation(s_post, "uBloom"), glow ? env.glowIntensity * .45f : 0.f); glUniform1f(glGetUniformLocation(s_post, "uExposure"), env.exposure);
++  glUniform1f(glGetUniformLocation(s_post, "uVignette"), env.vignette); glUniform1f(glGetUniformLocation(s_post, "uAspect"), aspect);
++  glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, glow ? v->bloomTex[0] : gpu::glTex(0)); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, v->color);
++  glDrawArrays(GL_TRIANGLES, 0, 3);
++  glBindFramebuffer(GL_FRAMEBUFFER, 0); glBindVertexArray(0);
++}
++}
 diff --git a/src/scene/world.cpp b/src/scene/world.cpp
 index 2a83415..82afe46 100644
 --- a/src/scene/world.cpp

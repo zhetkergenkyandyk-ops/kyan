@@ -5,5 +5,5 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
 const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage();p.on('console',m=>console.log(m.text().slice(0,200)));p.on('pageerror',e=>console.log('ERR',e.message));
 await p.goto('http://localhost:8123/models_cat.html');await p.waitForFunction('window.ready');
 const save=async(f,o)=>{const d=await p.evaluate(o=>shot(o),o);fs.writeFileSync(`${G}/assets/ui/${f}.png`,Buffer.from(d.split(',')[1],'base64'))};
-for(const n of['coffee','milk','honey','lemon','mint','chili','choco','fish','cream','matcha','icecream','berry','star','moon','ice','hot','book','news','coin'])await save('i_'+n,{build:n,ry:n==='milk'?-.55:n==='fish'?0:-.25,el:n==='matcha'?.55:.18,w:192,h:192});
+for(const n of process.argv[2]?process.argv[2].split(','):['banana','ginger','caramel','coconut','box','floors','chef','coffee','milk','honey','lemon','mint','chili','choco','fish','cream','matcha','icecream','berry','star','moon','ice','hot','book','news','coin'])await save('i_'+n,{build:n,ry:n==='milk'?-.55:n==='fish'?0:-.25,el:n==='matcha'?.55:.18,w:192,h:192});
 await b.close();srv.close();
