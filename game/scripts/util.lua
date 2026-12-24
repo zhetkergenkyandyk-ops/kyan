@@ -115,6 +115,7 @@ function U.lamps_init()
 end
 -- мерцание, выключение дальних ламп, тени у ближайших
 function U.lamps_step(dt, p, t)
+  for _, l in ipairs(D.em) do local v = (l[2] - p.x) ^ 2 + (l[3] - p.z) ^ 2 < 260; if v ~= l.v then l.v = v; G.root:get_node("Lights/" .. l[1]).visible = v end end
   local near = {}
   for i, l in ipairs(U.lamps) do
     local d = sqrt((l.x - p.x) ^ 2 + (l.z - p.z) ^ 2); l.d = d
@@ -122,11 +123,11 @@ function U.lamps_step(dt, p, t)
     if l.f > 0 then
       local s = math.sin(t * 13.1 + l.ph) * math.sin(t * 7.7 + l.ph * 2) * math.sin(t * 2.3 + l.ph * 3)
       if s > .62 - l.f * .5 then k = .12 + .5 * randf() end
-      if l.f >= .75 then local c = (t * .23 + l.ph) % 1; if c < .16 * l.f then k = k * .04 end end
+      if l.f >= .75 then local c = (t * .23 + l.ph) % 1; if c < .16 * l.f then k = k * .22 end end
     end
     l.k = l.on and k or 0
     if l.vis ~= vis then l.vis = vis; l.n.visible = vis end
-    if vis then l.n.light_energy = l.e * k * 1.4; near[#near + 1] = l end
+    if vis then l.n.light_energy = l.e * k * 1.55; near[#near + 1] = l end
   end
   table.sort(near, function(a, b) return a.d < b.d end)
   local c = 0

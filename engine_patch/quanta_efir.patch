@@ -79,6 +79,18 @@ diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/shaders/mes
    // геометрическое сглаживание бликов (меньше мерцания на мелких деталях)
    vec3 dn = fwidth(N); rough = max(rough, min(sqrt(dot(dn, dn)) * 0.35, 0.6));
    bool dbgC = int(uMisc.w + 0.5) == 7;   // отладка «Кластеры»: у каждого кластера свой цвет, обычные сетки — серые
+diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/shaders/post.frag b/shaders/post.frag
+--- a/shaders/post.frag	2026-12-20 20:01:43.000000000 +0000
++++ b/shaders/post.frag	2026-12-24 15:11:28.621194218 +0000
+@@ -73,7 +73,7 @@
+   vec2 asp = vec2(pc.texel.y / pc.texel.x, 1.0);   // ширина/высота кадра
+   vec3 c = src(vUV);
+   if (pc.motionBlur > 0.0) c = motionBlur(c);
+-  if (pc.chromatic > 0.0) {   // хроматическая аберрация: красный и синий расходятся только у краёв кадра (сдвиг растёт как квадрат расстояния от центра)
++  if (pc.chromatic > 0.0 && !blurred) {   // хроматическая аберрация: красный и синий расходятся только у краёв кадра (сдвиг растёт как квадрат расстояния от центра)
+     vec2 d = vUV - 0.5; vec2 da = d * asp; vec2 dd = d * dot(da, da) * 4.0 * pc.chromatic * 0.004;
+     c.r = src(vUV + dd).r; c.b = src(vUV - dd).b;
+   }
 diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/game/lua_api.cpp b/src/game/lua_api.cpp
 --- a/src/game/lua_api.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ b/src/game/lua_api.cpp	2026-12-24 12:30:33.244912959 +0000

@@ -15,7 +15,7 @@ local test
 G.surface = function(p) for _, r in ipairs(D.rooms) do if p.x >= r[2] and p.x < r[4] and p.z >= r[3] and p.z < r[5] then local k = r[1]; if k == "arch" or k == "stud" or k == "ward" then return "w" elseif k == "store" or k == "c4" or k == "ctrl" or k == "lift" then return "c" end end end; return "t" end
 local function room(p) for _, r in ipairs(D.rooms) do if p.x >= r[2] and p.x < r[4] and p.z >= r[3] and p.z < r[5] then return r[1] end end end
 -- картинка «плёнки» во время казни
-function G.look(k) env.film_grain = .2 + .22 * k; env.chromatic_aberration = .3 + .7 * k; env.vignette = .5 + .2 * k; env.volumetric_fog_density = .032 - .022 * k; env.adjustment_saturation = .88 + .15 * k end
+function G.look(k) env.film_grain = .13 + .12 * k; env.chromatic_aberration = .06 + .04 * k; env.vignette = .42 + .12 * k; env.volumetric_fog_density = .014 - .006 * k; env.adjustment_saturation = .98 + .08 * k; env.adjustment_contrast = 1; env.sharpen = .25; env.motion_blur = .15 end
 -- реплики: очередь
 function G.say(id, delay, cb) queue[#queue + 1] = { id = id, t = delay or 0, cb = cb } end
 function G.think(txt, delay) queue[#queue + 1] = { txt = txt, t = delay or 0 } end
@@ -52,16 +52,18 @@ local function door_make(d)
 end
 local function door_open(q, quick)
   if q.open then return end; q.open = true; q.col.disabled = true; local hx, hz = q.ax == 1 and .25 or q.w / 2, q.ax == 1 and q.w / 2 or .25; U.close(q.x - hx, q.z - hz, q.x + hx, q.z + hz, false)
-  local p = P.b and P.b.position or V(q.x, 0, q.z + 1); local side = q.ax == 1 and (p.x > q.x and 1 or -1) or (p.z > q.z and 1 or -1); local t = quick and .01 or .85
+  local p = P.b and P.b.position or V(q.x, 0, q.z + 1); local side = q.ax == 1 and (p.x > q.x and 1 or -1) or (p.z > q.z and 1 or -1); local kick = quick == .5; if kick then quick = nil end; local t = quick and .01 or kick and .16 or .85
   if q.id == "dl" then tween(q.leaves[1], "position", V(.98, 0, .1), quick and .01 or 1.6) return end
   if q.w > 1.2 then tween(q.leaves[1], "rotation", V(0, side * 1.72, 0), t); tween(q.leaves[2], "rotation", V(0, math.pi - side * 1.72, 0), t) else tween(q.leaves[1], "rotation", V(0, side * 1.72, 0), t) end
+  if kick then U.snd("crack1", V(q.x, 1.2, q.z), 1, .6); U.snd("metal", V(q.x, 1.2, q.z), .9, .7); E.noise(V(q.x, 0, q.z), 13); P.shake = .6; F.sparks(V(q.x, 1.1, q.z)); for _, e in ipairs(E.list) do if e.active and not e.boss and e.state ~= "dead" and e.state ~= "wait" and E.dist(e, V(q.x, 0, q.z)) < 1.7 then E.hurt(e, 18, p, "pipe", nil, "brow") end end end
   if not quick then U.snd("door", V(q.x, 1.2, q.z), .8); E.noise(V(q.x, 0, q.z), 4.5) end
 end
 local EV = {}
 local function door_try(q)
   if q.lock == "radio" and not P.keys.radio or q.lock == "key" and not P.keys.key or q.lock == "boss" and not G.boss_dead or q.lock == "choice" and not G.choice then U.snd("locked", V(q.x, 1.1, q.z), .7); H.toast(q.msg); return end
-  door_open(q); if EV[q.id] then EV[q.id]() end; if CP[q.id] then save(q.id); objective(CP[q.id][4]) end
+  door_open(q, G.kick and .5); if EV[q.id] then EV[q.id]() end; if CP[q.id] then save(q.id); objective(CP[q.id][4]) end
 end
+G.doorkick = function(p, fx, fz) for _, q in ipairs(doors) do if not q.open and q.id ~= "dl" then local dx, dz = q.x - p.x, q.z - p.z; local d = math.sqrt(dx * dx + dz * dz); if d < 1.25 and dx * fx + dz * fz > .5 * d and not (q.lock == "radio" and not P.keys.radio or q.lock == "key" and not P.keys.key or q.lock == "boss" and not G.boss_dead or q.lock == "choice") then G.kick = true; door_try(q); G.kick = nil; return true end end end end
 
 -- ---------- предметы ----------
 local IT = { knife = { "w_knife", "Нож" }, pipe = { "w_pipe", "Лом" }, axe = { "w_axe", "Топор" }, cable = { "w_cable", "Кабель: сзади — удавка" }, pistol = { "w_pistol", "Пистолет" }, bottle = { "w_bottle", "Бутылка" }, pills = { "i_pills", "Обезболивающее" }, ammo = { "i_ammo", "Патроны" }, key = { "i_key", "Ключ от отделения" }, radio = { "i_radio", "Рация" }, note = { "i_note", "Записка" }, reel = { "i_reel", "Плёнка с именем брата" } }
@@ -99,7 +101,7 @@ end
 -- ---------- босс ----------
 function G.boss_start()
   if G.boss_on then return end; G.boss_on = true; P.hidden = false; local e = E.spawn("director", D.boss[1], D.boss[2], "cleaver", { { D.boss[1], D.boss[2] } }, 1); e.yaw = -math.pi / 2; e.state = "chase"; e.active = true; e.b.visible = true; G.boss_e = e; local ph, mode, mt, nextc = 1, "intro", 0, 5; e.mark.visible = false
-  G.frozen = true; E.play(e, "bow", 0, 1, false, 0); local bp = e.b.position; G.cine = { p = V(bp.x - 2.6, 1.35, bp.z + 1.4), at = V(bp.x, 1.75, bp.z), f = 44 }; H.vt = .6; G.look(.8); U.ui("sting", .7); G.say("r2", .4); e.yaw = math.atan(-2.6, 1.4); e.m.rotation = V(0, e.yaw, 0)
+  G.frozen = true; E.play(e, "bow", 0, 1, false, 0); local bp = e.b.position; G.cine = { p = V(bp.x - 2.3, .55, bp.z + 1.2), at = V(bp.x, 1.35, bp.z), f = 52 }; H.vt = .6; G.look(1.8); U.ui("sting", .7); G.say("r2", .4); e.yaw = math.atan(-2.6, 1.4); e.m.rotation = V(0, e.yaw, 0)
   local function set(m, clip, spd, loop) mode = m; mt = 0; e.done = false; if clip then e.clip = nil; return E.play(e, clip, .15, spd or 1, loop, 0) / (spd or 1) end end
   local function stun(t) if mode == "dying" or mode == "kneel" then return end; e.stun = t; set("stun", "stagger", .8, false); U.snd("boss_pain", bp, 1); U.ui("tvoff", .5) end
   e.on_bottle = function() if mode ~= "intro" and (e.nb or 0) < G.t then e.nb = G.t + 9; stun(2.2) end end
@@ -162,7 +164,7 @@ local function input()
 end
 
 local function setup_env()
-  env = root:get_node("Env"); U.init(G); U.lamps_init(); F.init(G); E.init(G)
+  env = root:get_node("Env"); G.env = env; U.init(G); U.lamps_init(); F.init(G); E.init(G)
 end
 local function split(s) local t = {}; for x in (s or ""):gmatch("[^,]+") do t[#t + 1] = x end; return t end
 function _ready()

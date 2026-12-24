@@ -28,7 +28,7 @@ function P.init(g, x, z, yaw)
   P.flash = OmniLight3D.new(); P.flash.light_color = Color(1, .8, .5, 1); P.flash.omni_range = 9; P.flash.light_energy = 0; P.flash.visible = false; G.root:add_child(P.flash)
   -- свет камеры «Эфира» во время казни и слабая подсветка героя
   P.key = SpotLight3D.new(); P.key.light_color = Color(1, .95, .84, 1); P.key.spot_range = 9; P.key.spot_angle = 48; P.key.light_size = .05; P.key.light_energy = 0; P.key.visible = false; P.key.shadow_enabled = true; G.root:add_child(P.key)
-  P.fill = OmniLight3D.new(); P.fill.light_color = Color(.55, .68, .85, 1); P.fill.omni_range = 3.4; P.fill.light_energy = .32; P.fill.shadow_enabled = false; G.root:add_child(P.fill)
+  P.fill = OmniLight3D.new(); P.fill.light_color = Color(.55, .68, .85, 1); P.fill.omni_range = 4.2; P.fill.light_energy = .42; P.fill.shadow_enabled = false; G.root:add_child(P.fill)
   m.rotation = V(0, yaw, 0); P.play("idle", 0)
 end
 function P.play(clip, blend, spd, loop, from) if P.clip == clip and loop ~= false and not from then if spd then P.m.animation_speed = spd end return end; P.clip = clip; return P.m:play_animation(clip, blend or .2, spd or 1, loop ~= false, from or 0) end
@@ -65,7 +65,7 @@ function P.vault(q)
   local high = q.top > 1.32; local name = high and "climb" or "vault"; if P.stam < (high and .18 or .04) then return end; P.stam = P.stam - (high and .16 or .05); local fast = P.running
   local R, p = A.root[name], P.b.position; local len = R.dt * (#R.z - 1); local spd = high and 1.3 or 1.15
   if fast then for _ = 1, 6 do local l = q.land + .2; if q.d + 2.6 > l and U.free(p.x + sin(q.yaw) * l, p.z + cos(q.yaw) * l) and U.free(p.x + sin(q.yaw) * (l - .1), p.z + cos(q.yaw) * (l - .1)) then q.land = l else break end end; spd = clamp(len * (high and 3.4 or 5) / q.land, 1.2, 1.9) end   -- с разбега не теряет скорость
-  P.park(name, q.yaw, q.land, spd, { ghost = true, inv = 9, up = high and q.top - A.root.climb.top or math.max(q.top - A.root.vault.top, -.25), done = function() P.col.disabled = false; P.trav = nil; STAMP(.9); P.noise(5); P.after = .25 end })
+  P.park(name, q.yaw, q.land, spd, { ghost = true, inv = 9, up = high and q.top - A.root.climb.top or math.max(q.top - A.root.vault.top, -.25), done = function() P.col.disabled = false; P.trav = nil; STAMP(.9); P.noise(5); P.after = .25; for _, e in ipairs(E.list) do if e.active and not e.boss and e.state ~= "dead" and e.state ~= "wait" and E.dist(e, P.b.position) < 1.1 then e.poise = 0; E.hurt(e, 14, P.b.position, "pipe", nil, "chest"); if e.push then e.push = e.push * 2 end; U.snd("crack2", e.b.position, .8); P.shake = .4 end end end })
   U.snd("swing", P.b.position + V(0, 1, 0), .5, .9); P.be[#P.be + 1] = { P.bt * .4, function() U.snd("thud", P.b.position + V(0, .8, 0), .35, 1.5); P.shake = .12 end }
 end
 function P.slide() if P.stam < .1 then return end; P.stam = P.stam - .1
@@ -76,6 +76,8 @@ local function park_step(dt) -- движение по кривой из запи
   local T = P.trav; T.t = math.min(T.t + dt * T.spd, T.len); local z = curve(T.R, T.t) * T.k; local dz = z - T.last; T.last = z; local a = T.t / T.len
   if T.ghost then P.b.position = V(T.x + T.dx * z, .01 + T.up * math.max(sin(math.pi * a), 0), T.z + T.dz * z); P.m.rotation = V(0, P.yaw, 0); return end
   if T.kick then for _, e in ipairs(E.list) do if e.active and not e.boss and e.state ~= "dead" and e.state ~= "wait" and not e.kicked and E.dist(e, P.b.position) < .95 then e.kicked = true; G.root:get_tree():create_timer(1.2, function() e.kicked = nil end); U.snd("crack2", e.b.position + V(0, .4, 0), .8); P.shake = .35; E.hurt(e, 9, P.b.position, "pipe", nil, "thigh") end end end
+  if T.fly and E.dist(T.fly, P.b.position) < .85 then local e = T.fly; T.fly = nil; T.stop = true; P.shake = .7; U.snd("crack2", e.chest.global_position, 1, .8); U.snd("thud", e.b.position, .8); Engine.time_scale = .25; G.root:get_tree():create_timer(.05, function() if P.busy ~= "exec" then Engine.time_scale = 1 end end); e.poise = 0; E.hurt(e, 26, P.b.position, "pipe", nil, "chest"); if e.push then e.push = e.push * 3.2 end end
+  if T.stop then dz = dz * .15 end
   if T.kickn and a > T.R.kick and not T.flip then T.flip = true; local n = T.kickn; local d = T.dx * n.x + T.dz * n.z; local rx, rz = T.dx - 2 * d * n.x, T.dz - 2 * d * n.z; T.dx, T.dz = rx, rz; T.ny = math.atan(rx, rz); STAMP(1); P.shake = .2 end
   if T.ny then P.yaw = lerp_angle(P.yaw, T.ny, math.min(dt * 13, 1)) end
   return V(T.dx * dz / dt, -4, T.dz * dz / dt)
@@ -89,7 +91,7 @@ function P.target()
   return best
 end
 -- ---------- казнь ----------
-local CAMS = { { 1.35, 1.45, .9, 48 }, { -1.3, 1.5, .8, 46 }, { .9, .75, 1.5, 52 }, { -1.0, 1.9, 1.3, 50 }, { 1.5, 1.3, -.7, 46 }, { -.8, 1.25, -1.35, 48 }, { .5, 1.62, 1.35, 40 } }
+local CAMS = { { 1.35, 1.45, .9, 48 }, { -1.3, 1.5, .8, 46 }, { .9, .75, 1.5, 52 }, { -1.0, 1.9, 1.3, 50 }, { 1.5, 1.35, .35, 50 }, { -1.45, 1.2, .3, 50 }, { .5, 1.62, 1.35, 40 } }
 local function pickcam(c, yaw, last)
   local s, k = sin(yaw), cos(yaw); local o = {}
   for i, v in ipairs(CAMS) do if i ~= last then local q = V(c.x + k * v[1] + s * v[3], v[2], c.z - s * v[1] + k * v[3]); if not U.wall(q.x, q.z) and U.see(V(c.x, 1.45, c.z), q) then o[#o + 1] = { i, q, v[4] } end end end
@@ -102,7 +104,7 @@ function P.execute(e, lvl)
   if U.wall(to.x - f.x * .2, to.z - f.z * .2) then -- нет места сзади: сдвинуть обоих вперёд
     q = q + f * .35; to = to + f * .35 end
   P.yaw = e.yaw; e.m.rotation = V(0, e.yaw, 0); P.m.rotation = V(0, e.yaw, 0); P.b.position = V(to.x, .01, to.z); e.b.position = V(q.x, .01, q.z); P.b.velocity = V(0, 0, 0); P.col.disabled = true; e.col.disabled = true
-  e.state = "exec"; e.mark.text = ""; e.atk = nil; P.play("exec_" .. name, .10, 1, false, 0); E.play(e, "die_" .. name, .10, 1, false, 0); busy("exec", X.len, function() P.col.disabled = false; e.state = "patrol"; E.die(e, nil, f, true); P.cut = nil; H.vt = 0; G.look(0); Engine.time_scale = 1; P.w[P.weapon].visible = true; if P.heldhead then P.heldhead:queue_free(); P.heldhead = nil end; if lvl >= 2 and randf() < .8 then G.verakill() end; E.noise(P.b.position, lvl == 3 and 6 or 3.5) end)
+  e.state = "exec"; e.mark.text = ""; e.atk = nil; P.play("exec_" .. name, .10, 1, false, 0); E.play(e, "die_" .. name, .10, 1, false, 0); busy("exec", X.len, function() P.col.disabled = false; e.state = "patrol"; E.die(e, nil, f, true); P.cut = nil; H.vt = 0; G.look(0); G.env.dof_enabled = false; P.fill.light_energy = .42; Engine.time_scale = 1; P.w[P.weapon].visible = true; if P.heldhead then P.heldhead:queue_free(); P.heldhead = nil end; if lvl >= 2 and randf() < .8 then G.verakill() end; E.noise(P.b.position, lvl == 3 and 6 or 3.5) end)
   H.vt = 1; G.look(1); U.ui("vhs", .6); U.ui("sting", .35 + .15 * lvl); G.rating = (G.rating or 0) + ({ 40, 110, 250 })[lvl]; P.crouch = false
   local c = (to + q) * .5; local i, cp, fov = pickcam(c, e.yaw); P.cut = { p = cp, c = c, f = fov, i = i, t = 0, e = e }; if w == "wire" then P.w.cable.visible = true end
   for k = 1, lvl do at(X.len * k / (lvl + 1), function() local i2, p2, f2 = pickcam(c, e.yaw, P.cut.i); P.cut.p, P.cut.f, P.cut.i, P.cut.t = p2, f2, i2, 0; H.vh = 1.4; U.ui("radio_on", .15) end) end
@@ -113,7 +115,10 @@ function P.execute(e, lvl)
     elseif k == "spray" then U.snd("spray", n, .9); F.burst(n, f + V(0, .5, 0), 1.7); F.hit(n, f, 1.4); F.wall(n, f, 1.5); F.wall(n, side, 1.2)
     elseif k == "saw" then U.snd("saw", n, .9); F.burst(n, side, .8); P.shake = .12
     elseif k == "crack" then U.snd("crack" .. randi_range(1, 3), e.head.global_position, 1); F.hit(e.head.global_position, f * .5 + side, 1); P.shake = .45
-    elseif k == "chop" then U.snd(U.pick("chop1", "chop2"), n, 1); F.hit(n, f * .4 + side, 1.4); P.shake = .5
+    end
+    if (k == "chop" or k == "smash" or k == "spray" or k == "shot" or k:sub(1, 4) == "cut:") and (P.cam.position - n):length() < 2.6 then H.splat(k == "spray" and 1 or 2) end
+    if k == "chop" or k == "smash" or k == "shot" or (k == "crack" and hi == #HITS[name]) then Engine.time_scale = .3; G.root:get_tree():create_timer(.16, function() Engine.time_scale = 1 end) end
+    if k == "chop" then U.snd(U.pick("chop1", "chop2"), n, 1); F.hit(n, f * .4 + side, 1.4); P.shake = .5
     elseif k == "gurgle" then U.snd("gurgle", n, .9); P.shake = .08
     elseif k == "thud" or k == "knees" then U.snd("thud", ch, k == "thud" and 1 or .7); P.shake = .2; if k == "thud" then F.pool(ch.x, ch.z, .9 + .4 * lvl, 9) end
     elseif k == "fountain" then U.snd("fountain", n, .9); F.follow = function() return e.neck.global_position + V(0, .07, 0) end; F.fountain(n, 2.6)
@@ -124,11 +129,19 @@ function P.execute(e, lvl)
 end
 function P.bang() local p = P.handA.global_position; U.snd("shot", p, 1); P.flash.position = p; P.flash.visible = true; P.flash.light_energy = 14; P.flt = .07; P.recoil = .05; P.shake = .25; E.noise(P.b.position, 22) end
 -- ---------- удары ----------
+-- удар ногой в прыжке с разбега
+function P.flykick(yaw)
+  if (P.kt or 0) > G.t or P.stam < .2 then return false end
+  local p = P.b.position; local t, bd; for _, e in ipairs(E.list) do if e.active and e.state ~= "dead" and e.state ~= "wait" then local d = E.dist(e, p); local a = U.yaw_to(p.x, p.z, e.b.position.x, e.b.position.z); if d > 1.3 and d < 3.6 and U.ang(yaw, a) < .8 and (not bd or d < bd) and U.clear(p.x, p.z, e.b.position.x, e.b.position.z) then t, bd = e, d end end end
+  if not t then return false end; P.busy = nil; P.kt = G.t + 1.6; P.stam = P.stam - .12
+  P.park("kick", U.yaw_to(p.x, p.z, t.b.position.x, t.b.position.z), math.max(bd + .5, 2.2), 1.15, { inv = .75, done = function() P.trav = nil; P.after = .3 end }); P.trav.fly = t; U.snd("swing", p + V(0, 1.2, 0), .8, .8); P.noise(6); return true
+end
 local function melee()
   local w = W[P.weapon]; if P.stam < .08 then return end; P.stam = math.max(P.stam - .12, 0); P.k = P.k + 1; local clip = w.clips[P.k % #w.clips + 1]
   -- довернуться к ближайшему врагу
   local p = P.b.position; local yaw = P.cy + math.pi; local bd = 2.4; for _, e in ipairs(E.list) do if e.active and e.state ~= "dead" and e.state ~= "wait" then local d = E.dist(e, p); local a = U.yaw_to(p.x, p.z, e.b.position.x, e.b.position.z); if d < bd and U.ang(yaw, a) < 1.2 then bd = d; P.tyaw = a end end end
   local l = P.play(clip, .08, w.s, false, 0) / w.s; P.yaw = P.tyaw or yaw; P.tyaw = nil; busy("attack", l * .8); at(l * .16, function() U.snd("swing", p + V(0, 1.3, 0), .7) end)
+  if (P.running or P.after) and P.flykick(yaw) then return end
   P.dash = P.running or P.after; P.lunge = l * .35; at(l * .38, function()
     local p = P.b.position; local hit = false
     for _, e in ipairs(E.list) do if e.active and e.state ~= "dead" and e.state ~= "wait" then local d = E.dist(e, p); if d < w.r + (e.boss and .25 or 0) and U.ang(P.yaw, U.yaw_to(p.x, p.z, e.b.position.x, e.b.position.z)) < .95 and U.see(V(p.x, 1.5, p.z), V(e.b.position.x, 1.5, e.b.position.z)) then hit = true; E.hurt(e, w.d * randf_range(.85, 1.15), p, P.weapon) end end end
@@ -183,7 +196,8 @@ function P.step(dt, I)
   if can and not P.aim and not P.dead then
     P.pt = (P.pt or 0) - dt; local l = math.sqrt(I.x ^ 2 + I.y ^ 2); local go = l > .3 and math.atan(cos(P.cy) * I.x + sin(P.cy) * I.y, -sin(P.cy) * I.x + cos(P.cy) * I.y) or P.cy + math.pi
     if P.pt <= 0 or I.dodge then P.pt = .08; P.ob = P.probe(go, P.running and 1.7 or 1.1) end
-    if P.running and I.crouch and l > .3 then P.slide()
+    if P.running and l > .3 and G.doorkick(p, sin(go), cos(go)) then P.play("doorkick", .06, 1.2, false, 0); P.busy = "door"; P.bt = .45; P.bd = nil; P.be = {}; P.el = 0
+    elseif P.running and I.crouch and l > .3 then P.slide()
     elseif P.ob and (I.dodge or (P.running and P.ob.top < 1.32 and P.ob.d < 1.05 and U.ang(P.yaw, go) < .5)) then P.vault(P.ob); P.ob = nil
     elseif I.dodge and not P.busy then local w = P.running and Physics.raycast(V(p.x, 1.2, p.z), V(p.x + sin(go) * 1.3, 1.2, p.z + cos(go) * 1.3), G.chars)
       if w and w.normal and math.abs(w.normal.y) < .3 and U.wall(w.position.x - w.normal.x * .1, w.position.z - w.normal.z * .1) then P.wallkick(w.normal) else P.roll(go) end end
@@ -216,7 +230,7 @@ function P.camera(dt, I)
   if G.cine then local c = G.cine; cam.position = c.p + V(sin(t * 1.3) * .01, sin(t * 1.7) * .012, 0); cam:look_at(c.at); cam.fov = c.f or 50; return end
   if P.cut then
     local c = P.cut; c.t = c.t + dt; local n = c.e.neck.global_position; c.look = c.look and c.t > dt * 1.5 and c.look + (n - c.look) * math.min(dt * 6, 1) or n; local mid = V(c.c.x, 1.2, c.c.z); local look = c.look * .65 + mid * .35
-    cam.position = c.p + V(sin(t * 2.1) * .018 + sin(t * 17) * sh, sin(t * 2.7) * .016 + sin(t * 23) * sh, cos(t * 1.9) * .018); cam:look_at(look); cam.fov = c.f - math.min(c.t, 3) * 2.2; return
+    cam.position = c.p + V(sin(t * 2.1) * .018 + sin(t * 17) * sh, sin(t * 2.7) * .016 + sin(t * 23) * sh, cos(t * 1.9) * .018); cam:look_at(look); cam.fov = c.f - math.min(c.t, 3) * 2.2; G.env.dof_enabled = true; G.env.dof_focus_distance = (cam.position - c.look):length(); G.env.dof_blur_amount = .03; G.env.motion_blur = 0; P.fill.position = cam.position + V(0, .5, 0); P.fill.light_energy = .3; return
   end
   local p = P.b.position; local h = P.dead and .7 or P.crouch and 1.22 or 1.55; P.ch = lerp(P.ch or h, h, math.min(dt * 7, 1)); local d = P.aim and .95 or P.dead and 2.6 or 1.95; local s = P.aim and .38 or .42; P.camd = lerp(P.camd, d, math.min(dt * 9, 1))
   if P.dead then P.cp = lerp(P.cp, -.7, dt); P.cy = P.cy + dt * .12 end

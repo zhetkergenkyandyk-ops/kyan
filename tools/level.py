@@ -183,6 +183,14 @@ def dress_up():
     for x, z, yaw in ((.95, -15.0, 40), (-3.0, -38.7, 200), (-30.2, -60.0, 120), (-34.0, -80.6, 20)): P('rat', x, .004, z, yaw)
 
 
+def emergency():
+    """дежурный свет в мёртвых зонах: не влияет на скрытность, только показывает форму коридора"""
+    A = (1, .42, .14); T = (.30, .85, .75); R_ = (1, .10, .05); B = (.45, .65, 1)
+    for i, (x, y, z, c, e, r) in enumerate(((-1.35, 2.3, -16.3, A, .9, 4.6), (1.35, 2.3, -26.6, T, .8, 4.5), (-2.3, 2.0, -20.2, R_, .6, 3), (3.6, 2.6, -29.6, T, .8, 4.5), (-7.7, 2.4, -31.0, B, .8, 4.5), (-15.8, 2.2, -36.0, A, .9, 4.5), (-24.2, 2.4, -39.2, R_, .7, 4), (-35.6, 2.6, -33.6, T, 1., 5.5), (-25.5, 2.4, -34.0, B, .8, 5),
+        (-32.35, 2.3, -51.2, A, .9, 4.6), (-29.65, 2.3, -60.6, T, .9, 4.6), (-28.8, 2.0, -57.8, R_, .6, 3), (-23.4, 2.3, -66.5, B, .8, 4.5), (-37.6, 2.6, -70.8, T, .9, 5), (-37.6, 2.6, -81.4, A, .9, 5), (-24.4, 2.6, -72.0, B, .8, 5), (-16.5, 2.3, -78.2, A, .8, 4.5), (-10.4, 3.0, -89.4, T, 1.2, 6.5), (6.4, 3.0, -89.4, A, 1.2, 6.5), (6.4, 3., -72.6, T, 1.2, 6.5), (13., 2.2, -83.4, A, .8, 4))):
+        GAME.setdefault('em', []).append((f'Em{i}', x, z)); node('OmniLight3D', f'Em{i}', 'Lights', position=(x, y, z), light_color=col(*c), light_energy=e * 1.6, omni_range=r, light_size=.08, shadow_enabled=False); node('MeshInstance3D', 'EmB', 'Lights', position=(x, y, z), mesh=2, radius=.035, height=.07, shading_mode=0, albedo_color=col(*c), emission=col(*c), emission_energy=5, cast_shadow=False)
+
+
 def parkour():
     """завалы поперёк коридоров: Марк перемахивает с разбега, охотники протискиваются сбоку"""
     for n, x, z, yaw in (('gurney', -.42, -22.7, 90), ('bed', .44, -19.2, 90), ('gurney', -12.4, -37.6, 0), ('bed', -18.2, -38.42, 0), ('bed', -31.42, -58.05, 90), ('gurney', -30.58, -65.6, 90), ('bed', -14.2, -79.9, 0)): prop(n, x, z, yaw)
@@ -220,7 +228,7 @@ def lua(v):
     if isinstance(v, dict): return '{' + ', '.join(f'{k} = {lua(x)}' for k, x in v.items()) + '}'
     return f'{v:.4g}'
 def main(out):
-    parts = shell(f'{out}/level'); populate(); dress_up(); parkour(); colliders(); rows = [''.join('#' if grid[i, j] < 0 else '.' if walk[i, j] else 'o' for j in range(NX)) for i in range(NZ)]
+    parts = shell(f'{out}/level'); populate(); dress_up(); parkour(); emergency(); colliders(); rows = [''.join('#' if grid[i, j] < 0 else '.' if walk[i, j] else 'o' for j in range(NX)) for i in range(NZ)]
     # проверка: до всех точек можно дойти
     from collections import deque
     cell = lambda x, z: (int((z - Z0) / C), int((x - X0) / C)); s = cell(GAME['start'][0], GAME['start'][1]); seen = {s}; q = deque([s])
@@ -245,7 +253,7 @@ background_mode = 1
 background_color = Color(0, 0, 0, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.42, 0.5, 0.56, 1)
-ambient_light_energy = 0.13
+ambient_light_energy = 0.3
 tonemap_mode = 3
 tonemap_exposure = 1.35
 ssr_enabled = true
