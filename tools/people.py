@@ -78,9 +78,10 @@ def face_paint(A, blood, tone=(1, 1, 1), bruise=0., seed=1, eyes=0., mask=None):
         if bruise: k = ss(.5, .72, fbm(q * 26 + seed, 4)) * bruise; c = lerp(c, c * [.62, .45, .52], k)
         c = c * (1 - .35 * ss(.5, .75, fbm(q * 40 + 3 + seed, 4)))[..., None]
         if mask: c, r = mask(c, r, q, f1, N)
-        b = np.zeros(c.shape[:2])
-        for o, rr, sd, dr in blood: b = np.maximum(b, splash(P, hd + np.array(o), rr, sd, dr))
-        b = np.maximum(b, mist(P, seed, .8, .7) * .95); return gore_on(c, r, n, b, 0.)
+        b = np.zeros(c.shape[:2]); calm = A.av != 'Male_Adult_18'
+        if not calm:
+            for o, rr, sd, dr in blood: b = np.maximum(b, splash(P, hd + np.array(o), rr, sd, dr))
+        b = np.maximum(b, mist(P, seed, .15 if calm else .5, .7) * (.6 if calm else .95)); return gore_on(c, r, n, b, 0.)
     return f
 def cloth_paint(A, blood, tint=None, dirt=.5, seed=1, hands=.6, mul=(1, 1, 1), mistk=.6):
     """одежда: перекраска, грязь по низу, кровь; кисти рук в крови"""
@@ -89,8 +90,9 @@ def cloth_paint(A, blood, tint=None, dirt=.5, seed=1, hands=.6, mul=(1, 1, 1), m
         q = np.nan_to_num(P); y = q[..., 1]; E = m.copy(); hw = m.w[:, HB].sum(1); E.v = np.stack([hw] * 3, 1); S0 = P.shape[0]; H = np.nan_to_num(bake(E, S0)[0][..., 0]); c = c * np.array(mul)
         if tint: c = tint(c, q, N, H)
         g1 = ss(.42, .70, fbm(warp(q, 8, .06, seed) * [7, 5, 7] + seed * 3, 5)) * dirt; c = lerp(c, c * [.50, .41, .31], g1); low = (1 - ss(.05, .45, y + (fbm(q * 12, 3) - .5) * .3)) * dirt; c = lerp(c, np.array([.055, .043, .032]), low * .75); r = lerp2(r, .95, np.maximum(low, g1 * .5)); b = np.zeros(c.shape[:2])
-        for c0, rr, sd, dr in blood: b = np.maximum(b, splash(P, np.array(c0), rr, sd, dr))
-        b = np.maximum(b, mist(P, seed + 4, mistk, 1.2) * .95 * (H < .5)); sk = ss(.4, .7, H); b2 = sk * ss(.66 - hands * .32, .92 - hands * .32, fbm(q * 24 + seed, 4)) * .9; c1, r1, n1 = gore_on(c, r, n, b * (1 - sk)); c2, r2, _ = gore_on(c, r, n, np.maximum(b * sk, b2), 0.); return lerp(c1, c2, sk), lerp2(r1, r2, sk), n1
+        calm = A.av != 'Male_Adult_18'; hk = hands * (.35 if calm else 1)
+        for c0, rr, sd, dr in (blood[:2] if calm else blood): b = np.maximum(b, splash(P, np.array(c0), rr * (.5 if calm else 1), sd, dr * (.5 if calm else 1)) * (.62 if calm else 1))
+        b = np.maximum(b, mist(P, seed + 4, mistk * (.3 if calm else 1), 1.2) * .95 * (H < .5)); sk = ss(.4, .7, H); b2 = sk * ss(.66 - hk * .32, .92 - hk * .32, fbm(q * 24 + seed, 4)) * .9; c1, r1, n1 = gore_on(c, r, n, b * (1 - sk)); c2, r2, _ = gore_on(c, r, n, np.maximum(b * sk, b2), 0.); return lerp(c1, c2, sk), lerp2(r1, r2, sk), n1
     return f
 
 
@@ -150,7 +152,7 @@ def hunter2(out, anims):   # боец в балаклаве
     bl = [(s + [-.05, .02, .16], .11, 41, .3), (A.bone('hand_r'), .12, 42, 0), (A.bone('hand_l'), .10, 43, 0), (A.J[0] + [.1, -.1, .12], .10, 44, .2)]
     dress(A, g, 'body', cloth_paint(A, bl, t, .55, 35, .9, mistk=.9), lo=.30); dress(A, g, 'head', face_paint(A, [((.0, .02, .12), .05, 45, .08)], (.90, .86, .82), .4, 35), lo=.30, hi=.85)
     for k in A.ms:
-        if k not in ('body', 'head'): dress(A, g, k, (lambda c, r, n, P, N: gore_on(lerp(c, np.full(3, .035), ss(.10, .22, c[..., 0] - c[..., 2])), r, n, mist(P, 46, .9))) if k != 'opacity' else None, lo=.25, hi=.8)
+        if k not in ('body', 'head'): dress(A, g, k, (lambda c, r, n, P, N: gore_on(lerp(c, np.full(3, .035), ss(.10, .22, c[..., 0] - c[..., 2])), r, n, mist(P, 46, .2) * .6)) if k != 'opacity' else None, lo=.25, hi=.8)
     finish('hunter2', A, g, list(A.ms.values()), out, anims); return A
 def runner(out, anims):    # лысый в жилете
     A = Person('Business_Male_04', .985, .95); g = GLB(); s = A.bone('spine3'); pv = A.J[0]
@@ -167,7 +169,7 @@ def runner2(out, anims):   # рабочий в каске
     bl = [(s + [.03, .05, .12], .13, 61, .4), (pv + [.05, .1, .12], .12, 62, .3), (A.bone('forearm_r'), .08, 63, 0), (A.bone('hand_l'), .1, 64, 0)]
     dress(A, g, 'body', cloth_paint(A, bl, t, .95, 55, .9, mistk=.9), det=.25); dress(A, g, 'head', face_paint(A, [((.02, .03, .11), .05, 65, .1), ((-.04, .10, .09), .03, 66, .1)], (.86, .80, .76), .7, 55), lo=.32, hi=.85)
     for k in A.ms:
-        if k not in ('body', 'head'): dress(A, g, k, lambda c, r, n, P, N: gore_on(lerp(c, np.array([.30, .22, .07]) * (.4 + lum(c))[..., None], .75) * (.5 + .6 * fbm(np.nan_to_num(P) * 14, 4))[..., None], r, n, np.maximum(mist(P, 67, 1.), splash(P, A.bone('head', [.07, .22, .05]), .06, 68, .1))), lo=.25)
+        if k not in ('body', 'head'): dress(A, g, k, lambda c, r, n, P, N: gore_on(lerp(c, np.array([.30, .22, .07]) * (.4 + lum(c))[..., None], .75) * (.5 + .6 * fbm(np.nan_to_num(P) * 14, 4))[..., None], r, n, mist(P, 67, .2) * .6), lo=.25)
     finish('runner2', A, g, list(A.ms.values()), out, anims); return A
 
 
@@ -175,8 +177,8 @@ def runner2(out, anims):   # рабочий в каске
 def director(out, anims):   # костюм и телевизор вместо головы
     from ph_glb import load
     A = Person('Business_Male_03', 1.10, 1.08); g = GLB(); s = A.bone('spine3'); hd = A.bone('head'); pv = A.J[0]
-    bl = [(s + [.03, -.03, .15], .15, 71, .5), (pv + [-.08, .0, .13], .12, 72, .4), (A.bone('hand_r'), .15, 73, 0), (A.bone('hand_l'), .14, 74, 0), (A.bone('forearm_r'), .09, 75, 0), (s + [.0, .12, .10], .10, 76, .3), (s + [0, .08, -.12], .10, 77, .3)]
-    dress(A, g, 'body', cloth_paint(A, bl, None, .45, 65, .97, mistk=1.), det=.2, lo=.25); dress(A, g, 'head', face_paint(A, [((0, -.02, .05), .12, 78, .1), ((0, -.02, -.05), .12, 79, .1)], (.8, .76, .72), .5, 65))
+    bl = [(s + [.06, -.05, .15], .10, 71, .4), (pv + [-.08, .0, .13], .07, 72, .3), (A.bone('hand_r') + [0, -.06, 0], .055, 73, 0), (A.bone('hand_l') + [0, -.07, 0], .04, 74, 0), (s + [.0, .14, .10], .07, 76, .3), (s + [0, .10, -.12], .07, 77, .3)]
+    dress(A, g, 'body', cloth_paint(A, bl, None, .45, 65, .97, mistk=.7), det=.2, lo=.25); dress(A, g, 'head', face_paint(A, [((0, -.02, .05), .12, 78, .1), ((0, -.02, -.05), .12, 79, .1)], (.8, .76, .72), .5, 65))
     h = A.ms['head']; cut = A.bone('head')[1] + .012; ok = h.v[:, 1] < cut; h.keep(ok[h.f].all(1)); ms = [A.ms['body'], h]
     c = hd + np.array([0, .115, .03]); k = 1.0; tv = []; L, j, d = load('Television_01'); im = lambda t: np.asarray(Image.open(os.path.join(d, 'textures', os.path.basename(j['images'][j['textures'][t['index']]['source']]['uri']))).convert('RGB')).astype(np.float32) / 255; m = j['materials'][0]; p = m['pbrMetallicRoughness']; col, nn, rr = im(p['baseColorTexture']), im(m['normalTexture']), im(p['metallicRoughnessTexture'])
     for _, _, v, n, uv, f in L:
