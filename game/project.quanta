@@ -1,0 +1,57 @@
+; НОЛЬ — проект Quanta Engine
+[application]
+config/name = "НОЛЬ"
+run/main_scene = "res://main.tscn"
+
+[display]
+window/width = 1600
+window/height = 900
+window/fullscreen = true
+window/frame_limit = -1
+debug/poly_counter = false
+
+[time]
+max_frame_delta = 0.1
+
+[physics]
+gravity = 9.8
+interpolation = true
+ticks_per_second = 60
+max_steps_per_frame = 4
+
+[rendering]
+clear_color = Color(0, 0, 0, 1)
+render_scale = 1
+quality = 3
+dynamic_resolution = true
+target_fps = 60
+min_render_scale = 0.6
+
+[input]
+ui_accept = ["Enter", "KpEnter", "Pad A"]
+ui_cancel = ["Escape", "Pad B"]
+ui_up = ["Up", "Pad Up"]
+ui_down = ["Down", "Pad Down"]
+move_left = ["A", "Pad LX-"]
+move_right = ["D", "Pad LX+"]
+move_forward = ["W", "Pad LY-"]
+move_back = ["S", "Pad LY+"]
+jump = ["Space", "Pad A"]
+sprint = ["Shift", "Pad LStick"]
+crouch = ["Ctrl", "C", "Pad B"]
+interact = ["E", "F", "Pad X"]
+fire = ["Mouse Left", "Pad RT"]
+aim = ["Mouse Right", "Pad LT"]
+reload = ["R", "Pad Y"]
+grenade = ["G", "Pad RB"]
+heal = ["H", "Pad Down"]
+lean_left = ["Q"]
+lean_right = ["X"]
+light = ["T", "Pad Up"]
+pause = ["Escape", "Pad Start"]
+skip = ["Enter", "Pad A"]
+prone = ["Z"]
+look_left = ["Pad RX-"]
+look_right = ["Pad RX+"]
+look_up = ["Pad RY-"]
+look_down = ["Pad RY+"]

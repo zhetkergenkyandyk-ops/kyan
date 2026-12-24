@@ -1,0 +1,13 @@
+[quanta_scene format=1]
+
+[node name="Main" type="Node" parent=""]
+script = "res://main.lua"
+
+[node name="World" type="Node3D" parent="."]
+
+[node name="Env" type="WorldEnvironment" parent="."]
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+
+[node name="UI" type="Control" parent="."]
+anchor = 9

@@ -1,0 +1,12 @@
+# ресурсы игры лежат в repack/ (после установки — NOL/game)
+/NOL/
+/repack/NOL.zip
+game/models/
+game/tex/
+game/sfx/*.wav
+game/sfx/*.ogg
+game/sfx/*.mp3
+game/voice/*.mp3
+game/levels/
+.quanta/
+__pycache__/

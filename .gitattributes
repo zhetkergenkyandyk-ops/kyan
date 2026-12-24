@@ -1,0 +1,4 @@
+*.part?? binary
+*.bat -text
+*.sh text eol=lf
+*.patch -text
