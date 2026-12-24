@@ -32,7 +32,19 @@ git apply путь/к/engine_patch/quanta.patch
 python3 tools/pack.py путь/к/Quanta.exe KotBarista.exe
 ```
 
-Android: в редакторе «Проект → Экспорт игры → Android (APK)», настройки лежат в `game/.quanta/android_export.txt`.
+Android (Android NDK r27c): движок собирается под arm64, затем редактор сам собирает и подписывает APK.
+
+```bash
+cmake -S QuantaEngine_source -B build-android -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29
+```
+
+```bash
+ninja -C build-android quanta
+```
+
+`libquanta.so` (и `libvulkan_lvp.so` из `tools/build_lavapipe_android.sh` движка — программный Vulkan для телефонов
+без Vulkan 1.3) кладутся в `android/arm64-v8a/` рядом с редактором. Дальше «Проект → Экспорт игры → Android (APK)»;
+настройки лежат в `game/.quanta/android_export.txt`. Нужен Android 10+ и arm64.
 
 ## Модели и свет
 

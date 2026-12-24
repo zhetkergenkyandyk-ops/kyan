@@ -8,7 +8,7 @@ game = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 files = []
 for root, dirs, names in os.walk(game):
     dirs[:] = sorted(d for d in dirs if d not in ('.quanta', 'export'))
-    files += [os.path.relpath(os.path.join(root, n), game).replace(os.sep, '/') for n in sorted(names)]
+    files += [os.path.relpath(os.path.join(root, n), game).replace(os.sep, '/') for n in sorted(names) if n != 'README.md']
 shutil.copy(exe, out)
 with open(out, 'ab') as f:
     f.seek(0, 2); start = f.tell()

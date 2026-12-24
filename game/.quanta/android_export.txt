@@ -9,4 +9,4 @@ dynamic_res=1
 touch=0
 joystick=0
 look=0
-bundled_vulkan=0
+bundled_vulkan=1
