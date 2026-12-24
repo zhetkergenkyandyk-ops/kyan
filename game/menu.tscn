@@ -1,0 +1,48 @@
+[quanta_scene format=1]
+
+[node name="Menu" type="Node3D"]
+script = "res://scripts/menu.lua"
+
+[node name="Env" type="WorldEnvironment" parent="."]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.4, 0.5, 0.6, 1)
+ambient_light_energy = 0.03
+tonemap_mode = 3
+tonemap_exposure = 1.1
+ssao_enabled = true
+glow_enabled = true
+glow_intensity = 0.8
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.05
+volumetric_fog_length = 20
+film_grain = 0.5
+chromatic_aberration = 0.8
+vignette = 0.7
+
+[node name="Room" type="MeshInstance3D" parent="."]
+mesh = 9
+mesh_file = "res://level/c1.glb"
+
+[node name="Lamp" type="SpotLight3D" parent="."]
+position = Vector3(0, 2.86, -13)
+rotation = Vector3(-1.5708, 0, 0)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 9
+spot_range = 8
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = true
+
+[node name="LampModel" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3, -13)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="Back" type="OmniLight3D" parent="."]
+position = Vector3(0.9, 1.9, -15.6)
+light_color = Color(1, 0.12, 0.06, 1)
+light_energy = 2.2
+omni_range = 5
+shadow_enabled = false

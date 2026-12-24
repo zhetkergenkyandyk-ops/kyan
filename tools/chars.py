@@ -256,7 +256,7 @@ def hero(out, anims):
         col, r = bleed(col, r, b, .75, .72); fresh = np.clip(b, 0, 1) * h; col = lerp(col, np.array([.36, .055, .065]), fresh * .35); dirt = ss(.45, .75, fbm(q * 7 + 4, 4)) * .35 * (1 - ss(.0, .6, y)); col = lerp(col, np.array([.16, .13, .10]), dirt); n = mixn(n, height_nrm(knit(P, N), .5)); return col, r, n
     c, r, n = cloth(sh, 'outfit_male_casualsuit02', paint_c); g.material('cloth', tex=to8(c), nrm=n, orm=orm(r), rough=1, metal=1)
     def paint_h():
-        P, N = bake(hood, 1024); q = np.nan_to_num(P); col = np.ones((1024, 1024, 3)) * [.40, .40, .405] * (1 + (_h(np.floor(q * 900), 3) - .5) * .10 + (fbm(q * 260, 2) - .5) * .1)[..., None] * (.80 + .36 * fbm(q * 14, 4))[..., None]; v = (np.mgrid[0:1024, 0:1024][0] / 1024.)
+        P, N = bake(hood, 1024); q = np.nan_to_num(P); col = np.ones((1024, 1024, 3)) * [.235, .24, .25] * (1 + (_h(np.floor(q * 900), 3) - .5) * .10 + (fbm(q * 260, 2) - .5) * .1)[..., None] * (.80 + .36 * fbm(q * 14, 4))[..., None]; v = (np.mgrid[0:1024, 0:1024][0] / 1024.)
         seam = np.exp(-((np.abs(np.mgrid[0:1024, 0:1024][1] / 1024. - .5) - .10) / .003) ** 2); col *= (1 - .45 * seam)[..., None]; inn = ss(.90, .92, v); col = lerp(col, col * .5, inn)
         b = np.zeros((1024, 1024))
         for c0, rr, sd in ((ctr + [.07, .09, -.08], .085, 4), (ctr + [-.05, .02, -.15], .07, 7), (ctr + [.09, -.08, -.06], .075, 2), (ctr + [-.09, .08, .0], .05, 11)): b = np.maximum(b, stain(P, c0, rr, sd, .45, .1))

@@ -1,0 +1,178 @@
+-- Марк: движение, камера, бой, казни
+local U = load("res://scripts/util.lua")
+local F = load("res://scripts/fx.lua")
+local E = load("res://scripts/enemy.lua")
+local H = load("res://scripts/hud.lua")
+local A = load("res://scripts/anim_data.lua")
+local P = {}
+local G
+P.WN = { fists = "Кулаки", knife = "Нож", pipe = "Труба", axe = "Топор", cable = "Кабель", pistol = "Пистолет" }
+P.ORDER = { "fists", "knife", "pipe", "axe", "cable", "pistol" }
+local W = { fists = { d = 11, clips = { "swing" }, r = 1.25, s = 1.35 }, knife = { d = 27, clips = { "slash", "stab" }, r = 1.35, s = 1.25, snd = "slash", x = "knife" }, pipe = { d = 36, clips = { "swing" }, r = 1.65, s = 1.05, snd = "crack", x = "pipe" }, axe = { d = 58, clips = { "swing" }, r = 1.6, s = .85, snd = "chop", x = "axe" }, cable = { d = 9, clips = { "slash" }, r = 1.4, s = 1.2, snd = "slash", x = "wire" }, pistol = { d = 15, clips = { "swing" }, r = 1.2, s = 1.2, snd = "crack", x = "pistol" } }
+local sin, cos = math.sin, math.cos
+local function V(x, y, z) return Vector3(x, y, z) end
+
+function P.init(g, x, z, yaw)
+  G = g; G.pl = P; P.hp, P.stam, P.pills, P.bottles, P.ammo, P.mag, P.weapon, P.has, P.keys = 100, 1, 0, 0, 0, 0, "fists", { fists = true }, {}
+  P.light, P.hidden, P.crouch, P.busy, P.dead, P.hold, P.nt, P.stepd, P.prints, P.yaw, P.cy, P.cp, P.shake, P.recoil, P.combo_t = 0, false, false, nil, false, nil, 0, 0, 0, yaw, yaw + math.pi, -.12, 0, 0, 0; P.clip = nil; P.heldhead = nil; P.running = false; P.aim = false; P.camd = 2; P.k = 0
+  local b = CharacterBody3D.new(); b.collision_layer = 16; b.collision_mask = 7; local c = CollisionShape3D.new(); c.shape = 2; c.radius = .27; c.height = 1.72; c.position = V(0, .87, 0); b:add_child(c); P.col = c
+  local m = MeshInstance3D.new(); m.mesh = 9; m.mesh_file = "res://models/hero.glb"; b:add_child(m); b.position = V(x, .01, z); G.root:add_child(b); P.b, P.m = b, m; G.chars[#G.chars + 1] = b
+  P.w = {}; for _, w in ipairs { "knife", "pipe", "axe", "cable", "pistol" } do local a = E.weapon(m, w); a.visible = false; P.w[w] = a end; local a = E.weapon(m, "bottle"); a.visible = false; P.w.bottle = a
+  P.headA = E.att(m, "head"); P.handA = E.att(m, "grip_r")
+  local cam = Camera3D.new(); cam.fov = 62; cam.near = .05; G.root:add_child(cam); cam.current = true; P.cam = cam; P.cpos = V(x, 1.6, z)
+  P.flash = OmniLight3D.new(); P.flash.light_color = Color(1, .8, .5, 1); P.flash.omni_range = 9; P.flash.light_energy = 0; P.flash.visible = false; G.root:add_child(P.flash)
+  -- свет камеры «Эфира» во время казни и слабая подсветка героя
+  P.key = SpotLight3D.new(); P.key.light_color = Color(1, .95, .84, 1); P.key.spot_range = 9; P.key.spot_angle = 48; P.key.light_size = .05; P.key.light_energy = 0; P.key.visible = false; P.key.shadow_enabled = true; G.root:add_child(P.key)
+  P.fill = OmniLight3D.new(); P.fill.light_color = Color(.55, .68, .85, 1); P.fill.omni_range = 3.4; P.fill.light_energy = .32; P.fill.shadow_enabled = false; G.root:add_child(P.fill)
+  m.rotation = V(0, yaw, 0); P.play("idle", 0)
+end
+function P.play(clip, blend, spd, loop, from) if P.clip == clip and loop ~= false and not from then if spd then P.m.animation_speed = spd end return end; P.clip = clip; return P.m:play_animation(clip, blend or .2, spd or 1, loop ~= false, from or 0) end
+function P.equip(w) if not P.has[w] or P.busy then return end; for k, a in pairs(P.w) do a.visible = k == w end; if P.weapon ~= w then U.ui(w == "fists" and "swing" or "pick", .4) end; P.weapon = w end
+local function busy(name, t, done) P.busy = name; P.bt = t; P.bd = done; P.be = {} end
+local function at(t, f) P.be[#P.be + 1] = { t, f } end   -- событие внутри действия
+function P.free_() P.busy = nil; P.clip = nil; P.hold = nil end
+function P.hurt(d, from, wpn)
+  if P.dead or P.busy == "exec" or P.god or (P.dodge or 0) > .08 then return end
+  P.hp = P.hp - d; H.hu = 1; P.shake = .5; local p = P.b.position; local dir = V(p.x - from.x, 0, p.z - from.z):normalized(); F.hit(p + V(0, 1.35, 0), dir, clamp(d / 24, .5, 1.1)); P.m.blood = math.min((P.m.blood or 0) + .06, .7)
+  U.snd(wpn == "club" and U.pick("crack1", "crack2") or U.pick("slash1", "slash2"), p + V(0, 1.3, 0), .8)
+  if P.hp <= 0 then P.die() return end
+  U.snd(U.pick("hurt1", "hurt2"), p + V(0, 1.5, 0), .8); if P.busy ~= "hurt" then P.busy = nil; local l = P.play("hurt", .08, 1.5, false, 0); busy("hurt", l / 1.5 * .55); P.w.bottle.visible = false; if P.has[P.weapon] and P.w[P.weapon] then P.w[P.weapon].visible = true end end; P.push = dir * 2
+end
+function P.die() P.hp = 0; P.dead = true; P.busy = "dead"; P.play("death", .15, 1, false, 0); U.snd("die", P.b.position + V(0, 1.4, 0), 1); U.ui("sting", .8); local p = P.b.position; F.pool(p.x, p.z, 1.8, 8); P.bt = 99; G.on_death() end
+function P.noise(r) P.nt = r; E.noise(P.b.position, r, "step") end
+-- цель для казни: спиной к нам, не видит
+function P.target()
+  local p = P.b.position; local best, bd
+  for _, e in ipairs(E.list) do if e.active and e.state ~= "dead" and e.state ~= "exec" and e.state ~= "chase" and e.state ~= "wait" and not e.boss and not e.hit then local q = e.b.position; local dx, dz = q.x - p.x, q.z - p.z; local d = math.sqrt(dx * dx + dz * dz); if d < 1.75 and d > .05 and U.ang(e.yaw, math.atan(dx, dz)) < 1.15 and U.ang(P.cy + math.pi, math.atan(dx, dz)) < 1.3 and (not bd or d < bd) then best, bd = e, d end end end
+  return best
+end
+-- ---------- казнь ----------
+local CAMS = { { 1.35, 1.45, .9, 48 }, { -1.3, 1.5, .8, 46 }, { .9, .75, 1.5, 52 }, { -1.0, 1.9, 1.3, 50 }, { 1.5, 1.3, -.7, 46 }, { -.8, 1.25, -1.35, 48 }, { .5, 1.62, 1.35, 40 } }
+local function pickcam(c, yaw, last)
+  local s, k = sin(yaw), cos(yaw); local o = {}
+  for i, v in ipairs(CAMS) do if i ~= last then local q = V(c.x + k * v[1] + s * v[3], v[2], c.z - s * v[1] + k * v[3]); if not U.wall(q.x, q.z) and U.see(V(c.x, 1.45, c.z), q) then o[#o + 1] = { i, q, v[4] } end end end
+  if #o == 0 then return last or 1, V(c.x + s * .1, 2.1, c.z + k * .1) - V(s, 0, k) * .9, 62 end
+  local r = o[randi_range(1, #o)]; return r[1], r[2], r[3]
+end
+function P.execute(e, lvl)
+  local w = W[P.weapon].x; if not w then return end; if w == "pistol" then lvl = 1; P.mag = P.mag - 1 end
+  local name = w .. lvl; local X = A.exec[name]; local q = e.b.position; local f = V(sin(e.yaw), 0, cos(e.yaw)); local to = q - f * A.D
+  if U.wall(to.x - f.x * .2, to.z - f.z * .2) then -- нет места сзади: сдвинуть обоих вперёд
+    q = q + f * .35; to = to + f * .35 end
+  P.yaw = e.yaw; e.m.rotation = V(0, e.yaw, 0); P.m.rotation = V(0, e.yaw, 0); P.b.position = V(to.x, .01, to.z); e.b.position = V(q.x, .01, q.z); P.b.velocity = V(0, 0, 0); P.col.disabled = true; e.col.disabled = true
+  e.state = "exec"; e.mark.text = ""; e.atk = nil; P.play("exec_" .. name, .10, 1, false, 0); E.play(e, "die_" .. name, .10, 1, false, 0); busy("exec", X.len, function() P.col.disabled = false; e.state = "patrol"; E.die(e, nil, f, true); P.cut = nil; H.vt = 0; G.look(0); Engine.time_scale = 1; P.w[P.weapon].visible = true; if P.heldhead then P.heldhead:queue_free(); P.heldhead = nil end; if lvl >= 2 and randf() < .8 then G.verakill() end; E.noise(P.b.position, lvl == 3 and 6 or 3.5) end)
+  H.vt = 1; G.look(1); U.ui("vhs", .6); U.ui("sting", .35 + .15 * lvl); G.rating = (G.rating or 0) + ({ 40, 110, 250 })[lvl]; P.crouch = false
+  local c = (to + q) * .5; local i, cp, fov = pickcam(c, e.yaw); P.cut = { p = cp, c = c, f = fov, i = i, t = 0, e = e }; if w == "wire" then P.w.cable.visible = true end
+  for k = 1, lvl do at(X.len * k / (lvl + 1), function() local i2, p2, f2 = pickcam(c, e.yaw, P.cut.i); P.cut.p, P.cut.f, P.cut.i, P.cut.t = p2, f2, i2, 0; H.vh = 1.4; U.ui("radio_on", .15) end) end
+  for _, ev in ipairs(X.ev) do local t, k = ev[1], ev[2]; at(t, function()
+    local n = e.neck.global_position + V(0, .05, 0); local ch = e.chest.global_position + V(0, .1, 0); local side = V(cos(e.yaw) * randf_range(-1, 1), .3, -sin(e.yaw) * randf_range(-1, 1)); e.m.blood = math.min((e.m.blood or 0) + .09 * lvl, .95); P.m.blood = math.min((P.m.blood or 0) + .025 * lvl, .8)
+    if k == "stab" then U.snd("stab" .. randi_range(1, 3), ch, 1); F.hit(lvl > 1 and n or ch, f * .6 + side, .7); P.shake = .25; U.snd(U.pick("e_pain1", "e_pain2"), n, .7)
+    elseif k == "slash" then U.snd(U.pick("slash1", "slash2"), n, 1); F.hit(n, f + side * .5, 1.2); P.shake = .2
+    elseif k == "spray" then U.snd("spray", n, .9); F.burst(n, f + V(0, .5, 0), 1.7); F.hit(n, f, 1.4); F.wall(n, f, 1.5); F.wall(n, side, 1.2)
+    elseif k == "saw" then U.snd("saw", n, .9); F.burst(n, side, .8); P.shake = .12
+    elseif k == "crack" then U.snd("crack" .. randi_range(1, 3), e.head.global_position, 1); F.hit(e.head.global_position, f * .5 + side, 1); P.shake = .45
+    elseif k == "chop" then U.snd(U.pick("chop1", "chop2"), n, 1); F.hit(n, f * .4 + side, 1.4); P.shake = .5
+    elseif k == "gurgle" then U.snd("gurgle", n, .9); P.shake = .08
+    elseif k == "thud" or k == "knees" then U.snd("thud", ch, k == "thud" and 1 or .7); P.shake = .2; if k == "thud" then F.pool(ch.x, ch.z, .9 + .4 * lvl, 9) end
+    elseif k == "fountain" then U.snd("fountain", n, .9); F.follow = function() return e.neck.global_position + V(0, .07, 0) end; F.fountain(n, 2.6)
+    elseif k == "shot" then P.bang(); F.hit(e.head.global_position, f, 1.6)
+    elseif k == "smash" then U.snd("smash", e.head.global_position, 1); F.hit(e.head.global_position, side, 1.6); F.gibs(e.head.global_position, 6); E.hidepart(e, "head"); P.shake = .7
+    elseif k == "release" then if P.heldhead then local hp = P.heldhead.global_position; P.heldhead:queue_free(); P.heldhead = nil; F.gib("res://models/" .. e.kind .. "_head.glb", hp, f * .9 + V(0, .4, 0), nil, .10); U.snd("thud", hp, .5) end
+    elseif k:sub(1, 4) == "cut:" then local part, hold = k:match("cut:([%w_]+):?(%w*)"); Engine.time_scale = .35; G.root:get_tree():create_timer(.22, function() Engine.time_scale = 1 end); local h = E.cut(e, part, side + f * .3, hold == "hold"); if hold == "hold" then P.heldhead = h end; P.shake = .6 end end) end
+end
+function P.bang() local p = P.handA.global_position; U.snd("shot", p, 1); P.flash.position = p; P.flash.visible = true; P.flash.light_energy = 14; P.flt = .07; P.recoil = .05; P.shake = .25; E.noise(P.b.position, 22) end
+-- ---------- удары ----------
+local function melee()
+  local w = W[P.weapon]; if P.stam < .08 then return end; P.stam = math.max(P.stam - .12, 0); P.k = P.k + 1; local clip = w.clips[P.k % #w.clips + 1]
+  -- довернуться к ближайшему врагу
+  local p = P.b.position; local yaw = P.cy + math.pi; local bd = 2.4; for _, e in ipairs(E.list) do if e.active and e.state ~= "dead" and e.state ~= "wait" then local d = E.dist(e, p); local a = U.yaw_to(p.x, p.z, e.b.position.x, e.b.position.z); if d < bd and U.ang(yaw, a) < 1.2 then bd = d; P.tyaw = a end end end
+  local l = P.play(clip, .08, w.s, false, 0) / w.s; P.yaw = P.tyaw or yaw; P.tyaw = nil; busy("attack", l * .8); at(l * .16, function() U.snd("swing", p + V(0, 1.3, 0), .7) end)
+  P.lunge = l * .35; at(l * .38, function()
+    local p = P.b.position; local hit = false
+    for _, e in ipairs(E.list) do if e.active and e.state ~= "dead" and e.state ~= "wait" then local d = E.dist(e, p); if d < w.r + (e.boss and .25 or 0) and U.ang(P.yaw, U.yaw_to(p.x, p.z, e.b.position.x, e.b.position.z)) < .95 and U.see(V(p.x, 1.5, p.z), V(e.b.position.x, 1.5, e.b.position.z)) then hit = true; E.hurt(e, w.d * randf_range(.85, 1.15), p, P.weapon) end end end
+    if hit then P.shake = .3; U.snd(w.snd and (w.snd .. (w.snd == "crack" and randi_range(1, 3) or randi_range(1, 2))) or "crack1", p + V(sin(P.yaw), 1.3, cos(P.yaw)), .95); P.m.blood = math.min((P.m.blood or 0) + .012, .7); Engine.time_scale = .25; G.root:get_tree():create_timer(.03, function() if P.busy ~= "exec" then Engine.time_scale = 1 end end) else local h = Physics.raycast(V(p.x, 1.2, p.z), V(p.x + sin(P.yaw) * w.r, 1.2, p.z + cos(P.yaw) * w.r), G.chars); if h and P.weapon ~= "fists" then U.snd("metal", h.position, .5); F.sparks(h.position); E.noise(p, 7) end end
+  end)
+end
+local function camdir() return V(-sin(P.cy) * cos(P.cp), sin(P.cp), -cos(P.cy) * cos(P.cp)) end
+local function shoot()
+  if P.mag <= 0 then if P.ammo > 0 then P.reload() else U.ui("empty", .6) end return end
+  P.mag = P.mag - 1; P.bang(); P.play("shoot", .03, 1.4, false, 0); busy("shoot", .32); local o = P.cam.position; local d = camdir(); local r = d * 40; local best, bt, head
+  for _, e in ipairs(E.list) do if e.active and e.state ~= "dead" and e.state ~= "wait" then for _, z in ipairs { { e.head.global_position + V(0, .08, 0), .19, true }, { e.chest.global_position, .32, false }, { e.b.position + V(0, .7, 0), .28, false } } do local v = z[1] - o; local t = v:dot(d); if t > .3 and (o + d * t - z[1]):length() < z[2] and (not bt or t < bt) then best, bt, head = e, t, z[3] end end end end
+  local h = Physics.raycast(o + d * .4, o + r, G.chars); if best and (not h or h.distance + .4 > bt - .2) then E.hurt(best, head and 200 or 48, P.b.position, "pistol", head) elseif h then F.sparks(h.position); U.snd("metal", h.position, .4) end
+end
+function P.reload() if P.ammo > 0 and P.mag < 8 and not P.busy then U.snd("switch", P.b.position + V(0, 1.2, 0), .5, 1.6); local n = math.min(8 - P.mag, P.ammo); busy("reload", .9, function() P.mag = P.mag + n; P.ammo = P.ammo - n; U.ui("empty", .5, .8) end) end end
+local function throw()
+  P.bottles = P.bottles - 1; for k, a in pairs(P.w) do a.visible = k == "bottle" end; P.yaw = P.cy + math.pi; local l = P.play("throw", .1, 1.25, false, 0) / 1.25; busy("throw", l * .85, function() P.w.bottle.visible = false; if P.w[P.weapon] then P.w[P.weapon].visible = true end end)
+  at(l * .42, function() P.w.bottle.visible = false; local d = camdir(); local p = P.b.position + V(0, 1.6, 0); local v = V(d.x * 10, d.y * 10 + 2.6, d.z * 10); U.snd("swing", p, .5); G.bottle = { p = p, v = v, n = MeshInstance3D.new() }; G.bottle.n.mesh = 9; G.bottle.n.mesh_file = "res://props/w_bottle.glb"; G.root:add_child(G.bottle.n) end)
+end
+function P.bottle_step(dt)
+  local b = G.bottle; if not b then return end; local q = b.p + b.v * dt; b.v = b.v + V(0, -9.8, 0) * dt; local h = Physics.raycast(b.p, q, { P.b }); b.n.position = q; b.n.rotation = V(G.t * 14, G.t * 5, 0)
+  if h or q.y < .03 or U.wall(q.x, q.z) then local p = h and h.position or b.p; b.n:queue_free(); G.bottle = nil; U.snd("bottle", p, 1); F.sparks(p); E.noise(p, 11, "bottle"); for _, e in ipairs(E.list) do if e.active and e.state ~= "dead" and (e.b.position + V(0, 1.4, 0) - p):length() < .9 then E.hurt(e, 14, P.b.position, "bottle"); if e.on_bottle then e.on_bottle() end end end else b.p = q end
+end
+-- ---------- кадр ----------
+function P.step(dt, I)
+  local b, p = P.b, P.b.position
+  if P.flt then P.flt = P.flt - dt; if P.flt <= 0 then P.flt = nil; P.flash.visible = false end end
+  P.lt = (P.lt or 0) - dt; if P.lt <= 0 then P.lt = .12; P.light = lerp(P.light, U.light(V(p.x, P.crouch and .8 or 1.2, p.z)), .6); P.hidden = P.light < .17 and not P.running and not G.boss_on end
+  if P.busy then
+    P.bt = P.bt - dt; P.el = (P.el or 0) + dt; for i = #P.be, 1, -1 do if P.el >= P.be[i][1] then local f = table.remove(P.be, i)[2]; f(); if not P.busy then break end end end
+    if P.busy and P.bt <= 0 then local d = P.bd; P.free_(); if d then d() end end
+  end
+  if not P.busy then P.el = 0 end
+  local mv = V(0, -4, 0); local can = not P.busy or P.busy == "reload" or P.busy == "shoot"; if G.frozen then can = false end; local sp = 0
+  P.aim = (I.aim and P.weapon == "pistol" and can) and true or false
+  if can then
+    if I.crouch then P.crouch = not P.crouch end
+    local f = P.cy; local ix, iz = I.x, I.y; local l = math.sqrt(ix * ix + iz * iz); P.running = I.run and l > .3 and P.stam > .02 and not P.aim; if P.running then P.crouch = false end
+    if P.exhaust then P.running = false; if P.stam > .3 then P.exhaust = nil end elseif P.stam <= .03 then P.exhaust = true; U.ui("breath", .5) end
+    sp = P.running and 3.75 or P.crouch and 1.25 or P.aim and 1.0 or 1.75
+    if l > .1 then local dx = (cos(f) * ix + sin(f) * iz) / l; local dz = (-sin(f) * ix + cos(f) * iz) / l; mv = V(dx * sp, -4, dz * sp); if not P.aim then P.yaw = lerp_angle(P.yaw, math.atan(dx, dz), math.min(dt * 10, 1)) end; P.stepd = P.stepd + sp * dt
+      local L = P.running and 1.15 or P.crouch and .55 or .68
+      if P.stepd > L then P.stepd = 0; local s = G.surface(p); U.snd("step_" .. s .. randi_range(1, 4), p, P.running and .8 or P.crouch and .13 or .38); P.noise(P.running and 8.5 or P.crouch and .7 or 2.6)
+        if F.in_pool(p.x, p.z) then P.prints = 16; U.snd("slop", p, .25, 1.3) elseif P.prints > 0 then P.prints = P.prints - 1; P.ft = not P.ft; local k = P.ft and .1 or -.1; F.floor("foot", p.x + cos(P.yaw) * k, p.z - sin(P.yaw) * k, .13, P.yaw + math.pi, .31) end end
+      P.stam = clamp(P.stam + (P.running and -dt / 7 or dt / 9), 0, 1)
+      if not P.busy then if P.running then P.play("run", .18, sp / 3.43) elseif P.crouch then P.play("sneak", .22, sp / 1.34) elseif P.aim then P.play("aim", .15) else P.play("walk", .2, sp / 1.38) end end
+    else sp = 0; P.running = false; P.stam = math.min(P.stam + dt / 5, 1); if not P.busy then P.play(P.aim and "aim" or P.crouch and "crouch" or (G.alarm or 0) >= 1 and "ready" or (P.hidden and "hide") or "idle", .25) end end
+    if P.aim then P.yaw = lerp_angle(P.yaw, P.cy + math.pi, math.min(dt * 14, 1)) end
+  end
+  if P.lunge then P.lunge = P.lunge - dt; mv = V(sin(P.yaw) * 1.5, -4, cos(P.yaw) * 1.5); if P.lunge <= 0 then P.lunge = nil end end
+  -- уворот: рывок в сторону движения, короткая неуязвимость
+  if I.dodge and not G.frozen and not P.dead and P.stam > .2 and (not P.busy or P.busy == "attack") and not P.dodge then P.busy = nil; P.lunge = nil; P.hold = nil; P.stam = P.stam - .2; P.dodge = .34; P.crouch = false; local ix, iz = I.x, I.y; if ix * ix + iz * iz < .04 then ix, iz = 0, 1 end; local l = math.sqrt(ix * ix + iz * iz); P.dd = V((cos(P.cy) * ix + sin(P.cy) * iz) / l, 0, (-sin(P.cy) * ix + cos(P.cy) * iz) / l); P.clip = nil; P.play("run", .06, 1.9); U.snd("swing", p + V(0, 1, 0), .5, .8); E.noise(p, 4) end
+  if P.dodge then P.dodge = P.dodge - dt; mv = V(P.dd.x * 6.2, -4, P.dd.z * 6.2); if P.dodge <= 0 then P.dodge = nil end end
+  if P.push then mv = mv + P.push; P.push = P.push * math.max(1 - dt * 6, 0); if P.push:length() < .1 then P.push = nil end end
+  if P.busy ~= "exec" then b.velocity = mv; b:move_and_slide(); P.m.rotation = V(0, P.yaw, 0); if b.position.y < -.5 then b.position = V(p.x, .05, p.z) end end
+  -- действия
+  if not P.busy and not G.frozen then
+    local T = P.weapon ~= "fists" and (P.weapon ~= "pistol" or P.mag > 0) and P.target() or nil; P.T = T
+    if T or P.hold then
+      if I.fire and T then P.hold = (P.hold or 0) + dt; local lv = (P.weapon == "pistol") and 1 or P.hold > 2.3 and 3 or P.hold > 1.05 and 2 or 1; if P.lv ~= lv then P.lv = lv; if lv > 1 then U.ui("tension", .25 + lv * .1, .8 + lv * .2) end end; H.ring.visible = true; H.ring.value = P.weapon == "pistol" and 1 or math.min(P.hold / 2.3, 1); H.ring.fill_color = lv == 3 and Color(1, .08, .05, 1) or lv == 2 and Color(1, .8, .15, 1) or Color(1, 1, 1, 1)
+      elseif P.hold and T then local lv = P.lv or 1; P.hold, P.lv = nil, nil; H.ring.visible = false; P.execute(T, lv) return
+      else P.hold, P.lv = nil, nil; H.ring.visible = false end
+    elseif I.fire_just then if P.aim then shoot() else melee() end
+    elseif I.throw and P.bottles > 0 then throw()
+    elseif I.heal and P.pills > 0 and P.hp < 100 then P.pills = P.pills - 1; U.snd("pills", p + V(0, 1.4, 0), .7); local l = P.play("inject", .2, 1.6, false, 0) / 1.6; busy("heal", l * .85, function() P.hp = math.min(P.hp + 45, 100) end)
+    elseif I.reload and P.weapon == "pistol" then P.reload()
+    elseif I.slot and P.has[P.ORDER[I.slot]] then P.equip(P.ORDER[I.slot])
+    elseif I.wheel ~= 0 then local k = 1; for i, w in ipairs(P.ORDER) do if w == P.weapon then k = i end end; for _ = 1, 6 do k = (k - 1 + (I.wheel > 0 and -1 or 1)) % 6 + 1; if P.has[P.ORDER[k]] then break end end; P.equip(P.ORDER[k]) end
+  else H.ring.visible = false; P.hold = nil; P.T = nil end
+  H.cross.visible = P.aim and true or false
+end
+function P.camera(dt, I)
+  local cam = P.cam; local kl = P.cut or G.cine; if P.key.visible ~= (kl and true or false) then P.key.visible = kl and true or false end
+  if kl then P.key.position = cam.position + V(cos(cam.rotation.y) * -.10, .14, sin(cam.rotation.y) * .10); P.key.rotation = cam.rotation; P.key.light_energy = 2.3 * (randf() < .04 and .5 or 1) end
+  local fp = P.b.position; P.fill.position = V(fp.x + sin(P.cy) * .9 + cos(P.cy) * .5, 2.0, fp.z + cos(P.cy) * .9 - sin(P.cy) * .5); if not P.dead then P.cy = P.cy - I.mx * .0023 * (P.aim and .55 or 1) * G.sens; P.cp = clamp(P.cp - I.my * .0021 * (P.aim and .55 or 1) * G.sens, -1.15, .9) end
+  P.shake = math.max(P.shake - dt * 1.4, 0); P.recoil = math.max(P.recoil - dt * .25, 0); local sh = P.shake * .03; local t = G.t
+  if G.cine then local c = G.cine; cam.position = c.p + V(sin(t * 1.3) * .01, sin(t * 1.7) * .012, 0); cam:look_at(c.at); cam.fov = c.f or 50; return end
+  if P.cut then
+    local c = P.cut; c.t = c.t + dt; local n = c.e.neck.global_position; c.look = c.look and c.t > dt * 1.5 and c.look + (n - c.look) * math.min(dt * 6, 1) or n; local mid = V(c.c.x, 1.2, c.c.z); local look = c.look * .65 + mid * .35
+    cam.position = c.p + V(sin(t * 2.1) * .018 + sin(t * 17) * sh, sin(t * 2.7) * .016 + sin(t * 23) * sh, cos(t * 1.9) * .018); cam:look_at(look); cam.fov = c.f - math.min(c.t, 3) * 2.2; return
+  end
+  local p = P.b.position; local h = P.dead and .7 or P.crouch and 1.22 or 1.55; P.ch = lerp(P.ch or h, h, math.min(dt * 7, 1)); local d = P.aim and .95 or P.dead and 2.6 or 1.95; local s = P.aim and .38 or .42; P.camd = lerp(P.camd, d, math.min(dt * 9, 1))
+  if P.dead then P.cp = lerp(P.cp, -.7, dt); P.cy = P.cy + dt * .12 end
+  local piv = V(p.x, P.ch, p.z); P.piv = P.piv and P.piv + (piv - P.piv) * math.min(dt * 18, 1) or piv; local rx, rz = cos(P.cy), -sin(P.cy); local side = P.piv + V(rx * s, .06, rz * s)
+  local h1 = Physics.raycast(P.piv, side + V(rx * .15, 0, rz * .15), G.chars); if h1 then side = P.piv + (side - P.piv) * clamp((h1.distance - .17) / (s + .02), 0, 1) end
+  local f = camdir(); local want = side - f * P.camd; local h2 = Physics.sphere_cast(side, want, .14, G.chars); local k = h2 and math.max(h2.distance - .05, .12) or P.camd; P.cd = P.cd and (k < P.cd and k or lerp(P.cd, k, math.min(dt * 5, 1))) or k; local c = side - f * P.cd
+  if c.y < .15 then c = V(c.x, .15, c.z) end; P.m.visible = P.cd > .42 or P.dead
+  cam.position = c + V(sin(t * 31) * sh, sin(t * 37) * sh, 0); cam.rotation = V(P.cp + P.recoil + sin(t * 29) * sh * .4, P.cy, P.running and sin(t * 9) * .004 or 0); cam.fov = lerp(cam.fov, P.aim and 46 or P.running and 68 or 62, math.min(dt * 8, 1))
+end
+return P

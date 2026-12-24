@@ -6,9 +6,9 @@ config/description = "Коридорный стелс-хоррор на движ
 run/main_scene = "res://menu.tscn"
 
 [display]
-window/width = 1600
-window/height = 900
-window/fullscreen = false
+window/width = 1280
+window/height = 720
+window/fullscreen = true
 window/frame_limit = -1
 debug/poly_counter = false
 
@@ -20,3 +20,36 @@ clear_color = Color(0, 0, 0, 1)
 quality = 3
 render_scale = 1
 dynamic_resolution = true
+
+[input]
+ui_accept = ["Enter", "KpEnter", "Space", "Pad A"]
+ui_cancel = ["Escape", "Pad B"]
+ui_left = ["Left", "Pad Left"]
+ui_right = ["Right", "Pad Right"]
+ui_up = ["Up", "Pad Up"]
+ui_down = ["Down", "Pad Down"]
+move_left = ["A", "Left", "Pad LX-"]
+move_right = ["D", "Right", "Pad LX+"]
+move_forward = ["W", "Up", "Pad LY-"]
+move_back = ["S", "Down", "Pad LY+"]
+sprint = ["Shift", "Pad LStick"]
+dodge = ["Space", "Pad A"]
+crouch = ["Ctrl", "C", "Pad B"]
+interact = ["E", "Pad X"]
+fire = ["Mouse Left", "Pad RT"]
+aim = ["Mouse Right", "Pad LT"]
+throw = ["Q", "Pad RB"]
+heal = ["F", "Pad Y"]
+reload = ["R", "Pad Back"]
+pause = ["Escape", "P", "Pad Start"]
+next_weapon = ["Tab", "Pad LB"]
+slot1 = ["1"]
+slot2 = ["2"]
+slot3 = ["3"]
+slot4 = ["4"]
+slot5 = ["5"]
+slot6 = ["6"]
+look_left = ["Pad RX-"]
+look_right = ["Pad RX+"]
+look_up = ["Pad RY-"]
+look_down = ["Pad RY+"]
