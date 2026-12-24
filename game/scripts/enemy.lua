@@ -9,10 +9,10 @@ local KIND = {
   orderly = { hp = 110, walk = .95, run = 3.1, aw = .65, ar = 3.24, dmg = 20, cd = 1.5, r = 1.55, voice = 1 },
   hunter = { hp = 90, walk = 1.15, run = 3.5, aw = 1.16, ar = 3.55, dmg = 17, cd = 1.2, r = 1.5, voice = 2 },
   runner = { hp = 60, walk = 1.25, run = 4.3, aw = 1.31, ar = 3.71, dmg = 12, cd = .85, r = 1.35, voice = 3 },
-  director = { hp = 620, walk = 1.3, run = 4.0, aw = .75, ar = 4.09, dmg = 26, cd = 1.5, r = 1.95, voice = 4 } }
+  director = { hp = 520, walk = 1.3, run = 4.0, aw = .75, ar = 4.09, dmg = 21, cd = 1.6, r = 1.95, voice = 4 } }
 E.KIND = KIND
 local CAPS = "cap_head,cap_arm_r,cap_arm_l"
-function E.init(g) G = g; E.list = {}; G.enemies = E.list end
+function E.init(g) G = g; E.list = {}; E.lastb = nil; G.enemies = E.list end
 local function att(m, bone, x) local b = BoneAttachment3D.new(); b.bone = bone; m:add_child(b); if x then b:add_child(x) end; return b end
 E.att = att
 function E.weapon(m, file, bone) local w = MeshInstance3D.new(); w.mesh = 9; w.mesh_file = "res://props/w_" .. file .. ".glb"; return att(m, bone or "grip_r", w), w end

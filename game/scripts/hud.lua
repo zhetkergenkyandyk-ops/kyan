@@ -35,7 +35,7 @@ function H.init(g)
   mk(Label, H.pause, { anchor = 4, position = Vector2(0, 170), size = Vector2(900, 170), horizontal_alignment = 1, font_size = 18, font_color = Color(.8, .78, .74, 1), text = "WASD — идти    Shift — бежать    Ctrl / C — красться    Пробел — уворот\nЛКМ — удар, сзади удерживать — казнь    ПКМ — прицел\n1–6 или колесо — оружие    Q — бросить бутылку    F — обезболивающее\nE — действие    Esc — пауза" })
   H.btn = {}
   for i, b in ipairs { { "Продолжить", "resume" }, { "С контрольной точки", "retry" }, { "В главное меню", "menu" } } do local q = mk(Button, H.pause, { anchor = 4, position = Vector2(0, -120 + i * 58), size = Vector2(340, 46), text = b[1], corner_radius = 0, color_normal = Color(.08, .08, .08, .9), color_hover = Color(.35, .04, .04, .95), border_hover = Color(.8, .1, .1, 1) }); q:connect("pressed", function() G.pause_cmd = b[2] end) end
-  H.fa, H.ft, H.fs = 1, 1, 1; H.vh, H.vt = 0, 0; H.hu = 0
+  H.fa, H.ft, H.fs = 1, 1, 1; H.subT, H.tt = nil, nil; H.vh, H.vt = 0, 0; H.hu = 0
 end
 function H.fadeto(a, spd) H.ft = a; H.fs = spd or 1 end
 function H.toast(t) H.toast_.text = t; H.tt = 3 end

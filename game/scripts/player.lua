@@ -14,7 +14,7 @@ local function V(x, y, z) return Vector3(x, y, z) end
 
 function P.init(g, x, z, yaw)
   G = g; G.pl = P; P.hp, P.stam, P.pills, P.bottles, P.ammo, P.mag, P.weapon, P.has, P.keys = 100, 1, 0, 0, 0, 0, "fists", { fists = true }, {}
-  P.light, P.hidden, P.crouch, P.busy, P.dead, P.hold, P.nt, P.stepd, P.prints, P.yaw, P.cy, P.cp, P.shake, P.recoil, P.combo_t = 0, false, false, nil, false, nil, 0, 0, 0, yaw, yaw + math.pi, -.12, 0, 0, 0; P.clip = nil; P.heldhead = nil; P.running = false; P.aim = false; P.camd = 2; P.k = 0
+  P.light, P.hidden, P.crouch, P.busy, P.dead, P.hold, P.nt, P.stepd, P.prints, P.yaw, P.cy, P.cp, P.shake, P.recoil, P.combo_t = 0, false, false, nil, false, nil, 0, 0, 0, yaw, yaw + math.pi, -.12, 0, 0, 0; P.clip = nil; P.be, P.bd, P.bt, P.el = {}, nil, 0, 0; P.cut, P.dodge, P.dd, P.push, P.lunge, P.lv, P.T, P.exhaust, P.flt, P.piv, P.cd, P.ch, P.tyaw, P.lt, P.god = nil; P.heldhead = nil; P.running = false; P.aim = false; P.camd = 2; P.k = 0
   local b = CharacterBody3D.new(); b.collision_layer = 16; b.collision_mask = 7; local c = CollisionShape3D.new(); c.shape = 2; c.radius = .27; c.height = 1.72; c.position = V(0, .87, 0); b:add_child(c); P.col = c
   local m = MeshInstance3D.new(); m.mesh = 9; m.mesh_file = "res://models/hero.glb"; b:add_child(m); b.position = V(x, .01, z); G.root:add_child(b); P.b, P.m = b, m; G.chars[#G.chars + 1] = b
   P.w = {}; for _, w in ipairs { "knife", "pipe", "axe", "cable", "pistol" } do local a = E.weapon(m, w); a.visible = false; P.w[w] = a end; local a = E.weapon(m, "bottle"); a.visible = false; P.w.bottle = a
@@ -38,7 +38,7 @@ function P.hurt(d, from, wpn)
   if P.hp <= 0 then P.die() return end
   U.snd(U.pick("hurt1", "hurt2"), p + V(0, 1.5, 0), .8); if P.busy ~= "hurt" then P.busy = nil; local l = P.play("hurt", .08, 1.5, false, 0); busy("hurt", l / 1.5 * .55); P.w.bottle.visible = false; if P.has[P.weapon] and P.w[P.weapon] then P.w[P.weapon].visible = true end end; P.push = dir * 2
 end
-function P.die() P.hp = 0; P.dead = true; P.busy = "dead"; P.play("death", .15, 1, false, 0); U.snd("die", P.b.position + V(0, 1.4, 0), 1); U.ui("sting", .8); local p = P.b.position; F.pool(p.x, p.z, 1.8, 8); P.bt = 99; G.on_death() end
+function P.die() P.hp = 0; P.dead = true; P.busy = "dead"; P.be, P.bd = {}, nil; P.dodge, P.lunge = nil, nil; P.play("death", .15, 1, false, 0); U.snd("die", P.b.position + V(0, 1.4, 0), 1); U.ui("sting", .8); local p = P.b.position; F.pool(p.x, p.z, 1.8, 8); P.bt = 99; G.on_death() end
 function P.noise(r) P.nt = r; E.noise(P.b.position, r, "step") end
 -- цель для казни: спиной к нам, не видит
 function P.target()

@@ -3,7 +3,7 @@ local U = load("res://scripts/util.lua")
 local F = {}
 local G
 function F.init(g)
-  G = g; F.dec, F.di, F.sp, F.si, F.pools, F.grow = {}, 1, {}, 1, {}, {}
+  G = g; F.dec, F.di, F.sp, F.si, F.pools, F.grow = {}, 1, {}, 1, {}, {}; F.track, F.jetT, F.follow = nil, nil, nil
   local function ps(o) local p = GPUParticles3D.new(); for k, v in pairs(o) do p[k] = v end; G.root:add_child(p); return p end
   for i = 1, 7 do
     F.sp[i] = {

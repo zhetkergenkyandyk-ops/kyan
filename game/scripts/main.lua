@@ -106,12 +106,12 @@ function G.boss_start()
   local len = 1
   e.on_hurt = function(dmg, wpn)
     e.pain = (e.pain or 0) + dmg; if e.pain > 120 and mode == "move" then e.pain = 0; stun(1.4) end; if randf() < .3 then U.snd("boss_pain", e.b.position + V(0, 1.8, 0), .7) end
-    if ph == 1 and e.hp < 410 then ph = 2; G.say("r3", 0); for _, l in ipairs(U.lamps) do if l.x > -11 and l.x < 7 and l.z < -72 and l.z > -90 and l.e > 8 then l.f = .8 end end; local a = E.spawn("runner", -9.6, -79.7, "knife", { { -9.6, -79.7 } }, 1); E.alert(a, true); a.active = true; a.b.visible = true
-    elseif ph == 2 and e.hp < 190 then ph = 3; G.say("r5", 0); U.loop("boss", .85); local a = E.spawn("hunter", 5.6, -81.2, "club", { { 5.6, -81.2 } }, 1); E.alert(a, true) end
+    if ph == 1 and e.hp < 350 then ph = 2; G.say("r3", 0); for _, l in ipairs(U.lamps) do if l.x > -11 and l.x < 7 and l.z < -72 and l.z > -90 and l.e > 8 then l.f = .8 end end; local a = E.spawn("runner", -9.6, -79.7, "knife", { { -9.6, -79.7 } }, 1); E.alert(a, true); a.active = true; a.b.visible = true
+    elseif ph == 2 and e.hp < 160 then ph = 3; G.say("r5", 0); U.loop("boss", .85); local a = E.spawn("hunter", 5.6, -81.2, "club", { { 5.6, -81.2 } }, 1); E.alert(a, true) end
     if e.hp <= 0 and mode ~= "kneel" and mode ~= "dying" then e.hp = 1; len = set("kneel", "kneel", 1, false); e.stun = 0; U.snd("boss_die", e.b.position, 1); H.toast("Добей его"); G.finish = true; for _, o in ipairs(E.list) do if o ~= e and o.state ~= "dead" and o.active then E.die(o, "death2", V(0, 0, 1)) end end end
   end
   e.boss = function(dt, d, face, go_to, loco)
-    mt = mt + dt; bp = e.b.position; local q = P.b.position; local yaw = U.yaw_to(bp.x, bp.z, q.x, q.z); H.bossb.visible = mode ~= "intro"; H.bossf.size = Vector2(600 * clamp(e.hp / 620, 0, 1), 10); if e.stun then e.stun = e.stun - dt end
+    mt = mt + dt; bp = e.b.position; local q = P.b.position; local yaw = U.yaw_to(bp.x, bp.z, q.x, q.z); H.bossb.visible = mode ~= "intro"; H.bossf.size = Vector2(600 * clamp(e.hp / 520, 0, 1), 10); if e.stun then e.stun = e.stun - dt end
     if mode == "intro" then if mt > 4.6 then G.cine = nil; G.frozen = false; H.vt = 0; G.look(0); U.loop("boss", .7); set("move"); e.clip = nil end return end
     if mode == "kneel" or mode == "dying" then return end
     if P.dead then E.play(e, "idle", .3) return end
@@ -123,7 +123,7 @@ function G.boss_start()
     if mode == "windup" then face(e, yaw, dt, 6); if mt > .95 then set("charge"); e.cy = e.yaw; U.snd("roar", bp + V(0, 1.7, 0), 1) end return end
     if mode == "charge" then
       E.play(e, "run", .1, 1.7); e.want = V(math.sin(e.cy) * 7.4, -2, math.cos(e.cy) * 7.4); e.step = e.step + dt; if e.step > .2 then e.step = 0; U.snd("thud", bp, .5, 1.4); P.shake = math.max(P.shake, .18) end
-      if d < 1.15 then P.hurt(32, bp, "club"); P.push = V(math.sin(e.cy), 0, math.cos(e.cy)) * 7; set("move"); e.cd = 1.5; e.clip = nil return end
+      if d < 1.15 then P.hurt(25, bp, "club"); P.push = V(math.sin(e.cy), 0, math.cos(e.cy)) * 7; set("move"); e.cd = 1.5; e.clip = nil return end
       local h = Physics.raycast(V(bp.x, 1, bp.z), V(bp.x + math.sin(e.cy) * .85, 1, bp.z + math.cos(e.cy) * .85), G.chars); if h then U.snd("smash", h.position, .8); U.snd("metal", h.position, .8, .6); F.sparks(h.position); P.shake = .7; stun(3.4); H.toast("Он оглушён!") elseif mt > 2 then set("move") end return end
     -- move
     nextc = nextc - dt; if nextc <= 0 and d > 4 and U.see(V(bp.x, 1.2, bp.z), V(q.x, 1.2, q.z)) then nextc = ph == 3 and 5 or 8; e.clip = nil; E.play(e, "ready", .15); U.snd("growl2", bp + V(0, 1.7, 0), 1, .7); set("windup") return end
