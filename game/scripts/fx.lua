@@ -39,6 +39,7 @@ function F.wall(p, d, w)
 end
 -- полный удар: брызги + пол + стена
 function F.hit(p, d, k)
+  if F.splash then F.splash(p, d, k) end
   F.burst(p, d + Vector3(0, .35, 0), k); local f = Vector3(d.x, 0, d.z); f = f:length() > .01 and f:normalized() or Vector3(0, 0, 1)
   F.floor(U.pick("splat1", "splat2", "splat3", "splat4"), p.x + f.x * randf_range(.1, .7) * k, p.z + f.z * randf_range(.1, .7) * k, randf_range(.35, .7) * k)
   if k >= .8 then F.wall(p, Vector3(f.x + randf_range(-.4, .4), .05, f.z + randf_range(-.4, .4)), randf_range(.6, 1.1) * math.min(k, 1.5)) end

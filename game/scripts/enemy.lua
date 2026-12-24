@@ -2,26 +2,55 @@
 local U = load("res://scripts/util.lua")
 local F = load("res://scripts/fx.lua")
 local A = load("res://scripts/anim_data.lua")
+local SP = load("res://scripts/wounds.lua")
 local E = {}
 local G
 local dt_ = 0
 local KIND = {
-  orderly = { hp = 110, walk = .95, run = 3.1, aw = .65, ar = 3.24, dmg = 20, cd = 1.5, r = 1.55, voice = 1 },
-  hunter = { hp = 90, walk = 1.15, run = 3.5, aw = 1.16, ar = 3.55, dmg = 17, cd = 1.2, r = 1.5, voice = 2 },
-  runner = { hp = 60, walk = 1.25, run = 4.3, aw = 1.31, ar = 3.71, dmg = 12, cd = .85, r = 1.35, voice = 3 },
-  director = { hp = 520, walk = 1.3, run = 4.0, aw = .75, ar = 4.09, dmg = 21, cd = 1.6, r = 1.95, voice = 4 } }
-E.KIND = KIND
+  orderly = { hp = 110, walk = 1.0, run = 3.8, aw = .65, ar = 3.24, dmg = 20, cd = 1.5, r = 1.55, voice = 1 },
+  hunter = { hp = 90, walk = 1.2, run = 4.4, aw = 1.16, ar = 3.55, dmg = 17, cd = 1.2, r = 1.5, voice = 2 },
+  runner = { hp = 60, walk = 1.35, run = 5.2, aw = 1.31, ar = 3.71, dmg = 12, cd = .85, r = 1.35, voice = 3 },
+  director = { hp = 520, walk = 1.3, run = 4.7, aw = .75, ar = 4.09, dmg = 21, cd = 1.6, r = 1.95, voice = 4 } }
+E.KIND = KIND; for k, v in pairs(KIND) do local s = A.speed[k]; v.aw, v.ar = s.walk, s.run end
+local VN = {}
 local CAPS = "cap_head,cap_arm_r,cap_arm_l"
-function E.init(g) G = g; E.list = {}; E.lastb = nil; G.enemies = E.list end
+function E.init(g) G = g; VN = {}; E.bl = {}; E.list = {}; E.lastb = nil; G.enemies = E.list end
 local function att(m, bone, x) local b = BoneAttachment3D.new(); b.bone = bone; m:add_child(b); if x then b:add_child(x) end; return b end
 E.att = att
+-- ---------- раны: кровь идёт только из места удара и стекает вниз ----------
+E.bl = {}
+function E.wound(o, spot, r, len) -- o = { m = сетка, model = имя }; r — размер (м), len — длина потёка (м)
+  local s = SP[o.model] and SP[o.model][spot]; if not s then return end; o.wl = o.wl or {}
+  local w; for _, q in ipairs(o.wl) do if q.k == spot then w = q end end
+  if w then w.r = math.min(math.max(w.r, r) + r * .25, .16); w.len = math.min(math.max(w.len, len) + len * .3, .9); w.t = math.min(w.t, .5) else if #o.wl >= 8 then local j; for i, q in ipairs(o.wl) do if q.sp then j = i end end; if not j then return end; table.remove(o.wl, j) end; w = { k = spot, p = s, r = r, len = len, t = 0 }; o.wl[#o.wl + 1] = w end
+  E.bl[o] = 0; E.bleed_one(o)
+end
+function E.bleed_one(o) local t = {}; for i, w in ipairs(o.wl) do local a = 1 - math.exp(-w.t * 3.2); local b = 1 - math.exp(-w.t * .75); t[i] = string.format("%.3f,%.3f,%.3f,%.3f,%.2f", w.p[1], w.p[2], w.p[3], w.r * (.30 + .70 * a), w.sp and w.len or w.len * b) end; o.m.wounds = table.concat(t, ";") end
+function E.bleed(dt) for o, c in pairs(E.bl) do c = c + dt; local live = false; for _, w in ipairs(o.wl) do w.t = w.t + dt; if w.t < 6 then live = true end end; if c > .07 then c = 0; E.bleed_one(o) end; E.bl[o] = live and c or nil end end
+function E.wounds_now(m, model, list) local o = { m = m, model = model, wl = {} }; for _, q in ipairs(list) do local s = SP[model] and SP[model][q[1]]; if s then o.wl[#o.wl + 1] = { p = s, r = q[2], len = q[3], t = 9 } end end; E.bleed_one(o) end
+-- брызги: летят от раны p на тех, кто рядом (Марк, другие охотники), и ложатся на ближнюю к ране сторону
+local SF, SB = { "chest", "belly", "chest_l", "belly_r", "arm_r", "arm_l", "brow", "thigh", "hand" }, { "back_r", "back_l", "kidney", "spine", "nape" }
+function E.splash(p, d, k)
+  local function on(o, yaw)
+    local q = o.b.position; local x, z = p.x - q.x, p.z - q.z; local l = math.sqrt(x * x + z * z); if l < .3 or l > .9 + .5 * k or p.y > 2.3 then return end
+    if l > .95 and d.x * x + d.z * z > 0 then return end; local L = U.ang(yaw, math.atan(x, z)) < 1.45 and SF or SB
+    for _ = 1, k > 1.1 and 2 or 1 do local n = L[randi_range(1, #L)]; local s = SP[o.model] and SP[o.model][n]; if s then
+      o.wl = o.wl or {}; local w, c; c = 0; for _, v in ipairs(o.wl) do if v.sp then c = c + 1; if v.k == "+" .. n then w = v end end end
+      local r = math.min(math.max(.075 * k * (1.5 - l * .6), .05), .13) * (n == "brow" and .7 or 1)
+      if w then w.r = math.min(w.r + r * .3, .19) elseif c < 5 and #o.wl < 8 then o.wl[#o.wl + 1] = { k = "+" .. n, sp = true, p = { s[1] + randf_range(-.03, .03), s[2] + randf_range(-.04, .04), s[3] }, r = r, len = 5, t = 9 } end
+      E.bl[o] = E.bl[o] or 0; E.bleed_one(o) end end
+  end
+  local P = G.pl; if P and P.b and not P.dead then on(P, P.yaw) end; for _, e in ipairs(E.list) do if e.active then on(e, e.yaw) end end
+end
+F.splash = E.splash
+local FRONT, BACK = { "chest", "belly", "chest_l", "belly_r" }, { "back_r", "back_l", "kidney", "spine" }
 function E.weapon(m, file, bone) local w = MeshInstance3D.new(); w.mesh = 9; w.mesh_file = "res://props/w_" .. file .. ".glb"; return att(m, bone or "grip_r", w), w end
 
 function E.spawn(kind, x, z, wpn, patrol, pause, tag, idx)
   local K = KIND[kind]; local b = CharacterBody3D.new(); b.collision_layer = 4; b.collision_mask = 3
   local c = CollisionShape3D.new(); c.shape = 2; c.radius = kind == "director" and .38 or .27; c.height = kind == "director" and 2.05 or 1.75; c.position = Vector3(0, c.height / 2 + .01, 0); b:add_child(c)
-  local m = MeshInstance3D.new(); m.mesh = 9; m.mesh_file = "res://models/" .. kind .. ".glb"; if kind ~= "director" then m.hidden_parts = CAPS end; b:add_child(m); b.position = Vector3(x, .01, z); G.root:add_child(b)
-  local e = { b = b, m = m, col = c, kind = kind, K = K, hp = K.hp, x = x, z = z, yaw = 0, state = "patrol", patrol = patrol, pi = 1, pause = pause or 1, wait = randf() * 1.5, see = 0, t = 0, tag = tag, idx = idx, cd = 0, hid = {}, lost = 0, th = randf() * .2, voice = randf_range(4, 14), step = 0, vy = 0 }
+  local m = MeshInstance3D.new(); m.mesh = 9; local mdl = kind; if kind ~= "director" then VN[kind] = (VN[kind] or 0) + 1; if VN[kind] % 2 == 0 then mdl = kind .. "2" end end; m.mesh_file = "res://models/" .. mdl .. ".glb"; if kind ~= "director" then m.hidden_parts = CAPS end; b:add_child(m); b.position = Vector3(x, .01, z); G.root:add_child(b)
+  local e = { b = b, m = m, col = c, kind = kind, model = mdl, K = K, hp = K.hp, x = x, z = z, yaw = 0, state = "patrol", patrol = patrol, pi = 1, pause = pause or 1, wait = randf() * 1.5, see = 0, t = 0, tag = tag, idx = idx, cd = 0, hid = {}, lost = 0, th = randf() * .2, voice = randf_range(4, 14), step = 0, vy = 0 }
   if wpn then e.wa, e.wm = E.weapon(m, wpn) end; e.wpn = wpn
   e.neck = att(m, "neck"); e.chest = att(m, "spine2"); e.head = att(m, "head"); e.armr = att(m, "upperarm_r"); e.arml = att(m, "upperarm_l")
   e.mark = Label3D.new(); e.mark.text = ""; e.mark.font_size = .17; e.mark.max_distance = 22; e.mark.position = Vector3(0, K.hp > 500 and 2.5 or 2.12, 0); b:add_child(e.mark)
@@ -70,9 +99,9 @@ end
 function E.hidepart(e, part, cap) e.hid[part] = true; local h = {}; for _, p in ipairs { "head", "arm_r", "arm_l" } do if e.hid[p] then h[#h + 1] = p else h[#h + 1] = "cap_" .. p end end; e.m.hidden_parts = table.concat(h, ",") end
 function E.cut(e, part, dir, hold)
   if e.hid[part] or e.kind == "director" then return end
-  E.hidepart(e, part); local a = part == "head" and e.neck or part == "arm_r" and e.armr or e.arml; local p = a.global_position
+  E.hidepart(e, part); if part == "head" then E.wound(e, "stump", .095, .50); E.wound(e, "stump_b", .095, .42) else E.wound(e, part == "arm_r" and "sho_r" or "sho_l", .10, .45) end; local a = part == "head" and e.neck or part == "arm_r" and e.armr or e.arml; local p = a.global_position
   if part == "arm_r" and e.wa then e.wa.visible = false; F.gib("res://props/w_" .. e.wpn .. ".glb", p, Vector3(dir.x, 1, dir.z), nil, .05) end
-  U.snd(U.pick("chop1", "chop2"), p, 1); F.hit(p, dir, 1.6); F.gibs(p, 3, .8); local file = "res://models/" .. e.kind .. "_" .. part .. ".glb"
+  U.snd(U.pick("chop1", "chop2"), p, 1); F.hit(p, dir, 1.6); F.gibs(p, 3, .8); local file = "res://models/" .. e.model .. "_" .. part .. ".glb"
   if hold then local m = MeshInstance3D.new(); m.mesh = 9; m.mesh_file = file; m.position = Vector3(0, -.16, 0); local h = att(G.pl.m, "grip_l", m); return h end
   F.gib(file, p, Vector3(dir.x * 1.6 + randf_range(-.4, .4), 1.9, dir.z * 1.6 + randf_range(-.4, .4)), nil, part == "head" and .10 or .06, Vector3(0, e.yaw, 0))
 end
@@ -83,11 +112,11 @@ function E.die(e, clip, dir, quiet)
   if not quiet then U.snd("e_die" .. randi_range(1, 4), e.b.position + Vector3(0, 1.4, 0), .9); E.noise(e.b.position, 6) end
   if e.on_dead then e.on_dead(e) end
 end
-function E.hurt(e, dmg, from, wpn, headshot)
+function E.hurt(e, dmg, from, wpn, headshot, spot)
   if e.state == "dead" or e.state == "exec" or e.state == "wait" then return end
   local p = e.b.position; local d = Vector3(p.x - from.x, 0, p.z - from.z); d = d:length() > .01 and d:normalized() or Vector3(0, 0, 1)
   if e.stun and e.stun > 0 then dmg = dmg * 1.8 end; local aware = e.state == "chase" or e.boss; if not aware then dmg = dmg * 2 end
-  e.hp = e.hp - dmg; e.m.blood = math.min((e.m.blood or 0) + dmg / 160, .85); local w = (headshot and e.head or e.chest).global_position + Vector3(0, headshot and .08 or .12, 0); F.hit(w, d, clamp(dmg / 34, .5, 1.5))
+  e.hp = e.hp - dmg; local behind = U.ang(e.yaw, math.atan(d.x, d.z)) < 1.4; if spot then E.wound(e, spot, .02, .05) elseif headshot then E.wound(e, behind and "occiput" or "brow", .045, .35); E.wound(e, behind and "brow" or "occiput", .07, .3) elseif wpn == "pistol" then E.wound(e, U.pick(table.unpack(behind and BACK or FRONT)), .032, .40) elseif wpn == "knife" then E.wound(e, U.pick(table.unpack(behind and BACK or FRONT)), .040, .35) elseif wpn == "axe" then E.wound(e, behind and U.pick("back_l", "spine", "sho_r") or U.pick("chest", "chest_l", "sho_l", "sho_r"), .085, .55) elseif wpn == "cable" then E.wound(e, U.pick("arm_r", "arm_l", "chest"), .022, .06) elseif not e.boss then E.wound(e, behind and U.pick("occiput", "crown") or U.pick("brow", "temple_l", "temple_r", "mouth"), wpn == "fists" and .018 or .040, wpn == "fists" and .05 or .22) else E.wound(e, U.pick(table.unpack(FRONT)), .03, .15) end; local w = (headshot and e.head or e.chest).global_position + Vector3(0, headshot and .08 or .12, 0); F.hit(w, d, clamp(dmg / 34, .5, 1.5))
   if e.boss then if e.on_hurt then e.on_hurt(dmg, wpn) end return end
   if e.hp <= 0 then
     if wpn == "axe" and randf() < .75 then E.cut(e, U.pick("head", "arm_r", "arm_l"), d) elseif headshot then F.gibs(e.head.global_position, 5); U.snd("smash", w, .9) elseif wpn == "pipe" and randf() < .4 then U.snd("smash", w, .8); F.gibs(e.head.global_position, 3) end
