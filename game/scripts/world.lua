@@ -1,0 +1,313 @@
+-- 3D: запечённая комната, кот, гости, стакан и живой свет для подвижных предметов
+local D = require("scripts/data")
+local W = {level = 0, phase = 1}
+local host
+local function V(x, y, z) return Vector3(x, y, z) end
+local rnd = math.random
+local room, cat, guest, cup, fx = {}, {}, {}, {layers = {}, ice = {}}, {}
+local sun, env, lamp, fill
+local ROOM, CAT = "res://assets/room/", "res://assets/cat/"
+local COUNTER = 1.01
+
+local function node(cls, name, par, pos) local n = _ENV[cls].new(name); if pos then n.position = pos end; (par or host):add_child(n); return n end
+local function model(file, par, pos) local n = node("MeshInstance3D", "m", par, pos); n.mesh = 9; n.mesh_file = file; n.animation_autoplay = false; return n end
+-- персонажи: свет уже запечён в их текстуры, время суток только подкрашивает
+local TINT = {{1, .96, .93}, {1, 1, .995}, {1, .87, .79}, {.84, .79, .92}}
+local chars = {}
+local function tint() local c = TINT[W.phase]; return Color(c[1], c[2], c[3]) end
+local function ch(name, par, pos)
+  local n = model(CAT .. name .. ".glb", par, pos)
+  n.albedo_texture = CAT .. (name == "g_shut" and "g_shut" or name) .. ".png"; n.shading_mode = 0; n.cast_shadow = false; n.albedo_color = tint()
+  chars[#chars + 1] = n; return n
+end
+local function retint() local c = tint(); for _, n in ipairs(chars) do n.albedo_color = c end end
+local function prim(mesh, par, pos) local n = node("MeshInstance3D", "p", par, pos); n.mesh = mesh; return n end
+local function cyl(par, pos, rt, rb, h, col) local n = prim(4, par, pos); n.top_radius = rt; n.bottom_radius = rb; n.height = h; n.radial_segments = 32; n.rings = 1; n.albedo_color = col; n.roughness = .25; return n end
+local function particles(name, o)
+  local p = node("CPUParticles3D", name); p.emitting = false
+  for k, v in pairs(o) do p[k] = v end
+  fx[name] = p; return p
+end
+function W.burst(name, pos, col) local p = fx[name]; if pos then p.position = pos end; if col then p.color_start = col end; p:restart() end
+
+function W.init(h)
+  host = h
+  sun = node("DirectionalLight3D", "Sun"); sun.directional_shadow_max_distance = 30
+  lamp = node("OmniLight3D", "Lamp", nil, V(0, 2.6, .5)); lamp.omni_range = 7; lamp.light_color = Color(1, .72, .4)
+  fill = node("OmniLight3D", "Fill", nil, V(-1.6, 2.2, 2.6)); fill.omni_range = 8; fill.light_color = Color(1, .92, .86)
+  env = node("WorldEnvironment", "Env"); env.background_mode = 2; env.sky_type = 0; env.sky_curve = .25; env.tonemap_mode = 0; env.tonemap_exposure = 1
+  env.glow_enabled = true; env.glow_mode = 1; env.glow_intensity = .45; env.glow_hdr_threshold = .93; env.ssao_enabled = false; env.vignette = .12; env.sharpen = .25; env.chromatic_aberration = 0
+  W.cam = node("Camera3D", "Cam"); W.cam.current = true; W.cam.far = 200
+
+  room.shell = model(ROOM .. "l1_shell.glb"); room.props = model(ROOM .. "l1_props.glb")
+  for _, n in pairs(room) do n.shading_mode = 0; n.cast_shadow = false end
+
+  -- кот собран из частей: уши, глаза, рот и лапы живут своей жизнью
+  cat.root = node("Node3D", "Cat", nil, V(0, .55, -.82))
+  cat.body = ch("cat_body", cat.root)
+  cat.tail = ch("cat_tail", cat.root, V(.3, .16, -.26))
+  cat.head = node("Node3D", "Head", cat.root, V(0, .78, .02))
+  ch("cat_head", cat.head)
+  cat.ears, cat.eyes = {}, {}
+  for i, s in ipairs{-1, 1} do
+    cat.ears[i] = ch("cat_ear", cat.head, V(s * .29, .66, -.02))
+    cat.eyes[i] = ch("cat_eye", cat.head, V(s * .205, .405, .405)); cat.eyes[i].rotation = V(0, s * .2, 0)
+  end
+  cat.shut = ch("cat_shut", cat.head, V(0, .41, .485)); cat.closed = ch("cat_closed", cat.head, V(0, .41, .485))
+  cat.mouth = ch("cat_mouth", cat.head); cat.open = ch("cat_open", cat.head); ch("cat_whiskers", cat.head)
+  cat.brows = ch("cat_brows", cat.head, V(0, .59, .39))
+  cat.paws = {ch("cat_paw", cat.root, V(-.27, .62, .1)), ch("cat_paw", cat.root, V(.27, .62, .1))}
+  cat.hats = {}
+
+  guest.root = node("Node3D", "Guest"); guest.root.visible = false; guest.sets = {}
+
+  -- стакан
+  cup.root = node("Node3D", "Cup", nil, V(.78, COUNTER, .3))
+  cup.glass = cyl(cup.root, V(0, .24, 0), .2, .155, .48, Color(.82, .93, 1, .2)); cup.glass.transparency = 2; cup.glass.refraction = .03; cup.glass.roughness = .04; cup.glass.cast_shadow = false
+  cup.rim = prim(7, cup.root, V(0, .48, 0)); cup.rim.inner_radius = .188; cup.rim.outer_radius = .212; cup.rim.radial_segments = 48; cup.rim.rings = 8; cup.rim.albedo_color = Color(.93, .97, 1); cup.rim.roughness = .1
+  cup.base = cyl(cup.root, V(0, .018, 0), .163, .163, .036, Color(.9, .95, 1))
+  for i = 1, 3 do local l = cyl(cup.root, V(0, 0, 0), .16, .15, .12, Color(1, 1, 1)); l.visible = false; cup.layers[i] = l end
+  cup.liquid = cyl(cup.root, V(0, .2, 0), .175, .148, .32, Color(1, 1, 1)); cup.liquid.visible = false
+  cup.foam = cyl(cup.root, V(0, .39, 0), .185, .178, .07, Color(1, .96, .9)); cup.foam.roughness = .9; cup.foam.visible = false
+  for i = 1, 3 do local c = prim(1, cup.root, V(math.cos(i * 2.1) * .08, .4 + i * .012, math.sin(i * 2.1) * .08)); c.size = V(.1, .1, .1); c.albedo_color = Color(.85, .96, 1); c.roughness = .03; c.metallic = .2; c.rotation = V(i * .7, i, i * .4); c.visible = false; cup.ice[i] = c end
+  cup.straw = cyl(cup.root, V(.07, .46, 0), .018, .018, .46, Color(1, .42, .56)); cup.straw.rotation = V(0, 0, -.28); cup.straw.visible = false
+
+  particles("steam", {amount = 10, lifetime = 1.3, emission_shape = 1, emission_radius = .08, direction = V(0, 1, 0), spread = .25, initial_velocity_min = .18, initial_velocity_max = .34, gravity = V(0, .12, 0), scale_start = .024, scale_end = .004, color_start = Color(1, 1, 1), color_end = Color(1, .95, .9), emission_energy = .5})
+  particles("magic", {amount = 22, lifetime = 1.2, emission_shape = 1, emission_radius = .22, direction = V(0, 1, 0), spread = .9, initial_velocity_min = .2, initial_velocity_max = .6, gravity = V(0, .2, 0), scale_start = .045, scale_end = .005, color_start = Color(1, .85, .4), color_end = Color(.7, .5, 1), emission_energy = 3})
+  particles("splash", {amount = 16, one_shot = true, explosiveness = 1, lifetime = .5, emission_shape = 1, emission_radius = .08, direction = V(0, 1, 0), spread = 1.1, initial_velocity_min = .8, initial_velocity_max = 2, gravity = V(0, -7, 0), scale_start = .05, scale_end = .01, emission_energy = .8})
+  particles("party", {amount = 70, one_shot = true, explosiveness = .9, lifetime = 1.2, emission_shape = 1, emission_radius = .4, direction = V(0, 1, 0), spread = 1.1, initial_velocity_min = 2, initial_velocity_max = 4.5, gravity = V(0, -5, 0), particle_mesh = 0, scale_start = .045, scale_end = .008, color_start = Color(1, .85, .25), color_end = Color(1, .3, .6), emission_energy = 1.4})
+  particles("hearts", {amount = 12, one_shot = true, explosiveness = .6, lifetime = 1.4, emission_shape = 1, emission_radius = .35, direction = V(0, 1, 0), spread = .5, initial_velocity_min = .5, initial_velocity_max = 1.1, gravity = V(0, .3, 0), scale_start = .09, scale_end = .02, color_start = Color(1, .35, .55), color_end = Color(1, .6, .75), emission_energy = 2})
+end
+
+-- ---------- комната и время суток ----------
+local function paint()
+  local p = D.PHASES[W.phase].id
+  for k, n in pairs(room) do n.albedo_texture = ROOM .. "l" .. W.level .. "_" .. p .. "_" .. k .. ".jpg" end
+end
+function W.set_level(l)
+  if W.level == l then return end
+  W.level = l
+  for k, n in pairs(room) do n.mesh_file = ROOM .. "l" .. l .. "_" .. k .. ".glb" end
+  paint()
+end
+local function col(t, m) m = m or 1; return Color(t[1] * m, t[2] * m, t[3] * m) end
+function W.set_phase(i)
+  W.phase = i; local p = D.PHASES[i]
+  env.sky_top_color = col(p.top); env.sky_horizon_color = col(p.hor); env.ground_horizon_color = col(p.hor); env.ground_bottom_color = col(p.top, .8); env.ambient_light_energy = p.amb
+  sun.light_color = col(p.sun); sun.light_energy = p.sunE; sun.rotation = V(math.rad(p.rot[1]), math.rad(p.rot[2]), 0)
+  lamp.light_energy = p.lamp * 2.4; lamp.visible = p.lamp > 0; fill.light_energy = i == 4 and 1.6 or 1.1
+  paint(); retint()
+end
+function W.gfx(hi) env.glow_enabled = hi; sun.shadow_soft = hi; sun.shadow_virtual = false; env.sharpen = hi and .25 or 0 end
+
+-- ---------- кот ----------
+function W.hat(id)
+  for _, n in pairs(cat.hats) do n.visible = false end
+  if not id or id == "" then return end
+  if not cat.hats[id] then cat.hats[id] = ch("hat_" .. id, cat.head); retint() end
+  cat.hats[id].visible = true
+end
+local mood, moodT = "idle", 0
+local gx, wantX = -1.85, -1.85                -- где сидит гость (ближе к коту на телефоне и в итогах)
+local act, actT, nextAct = nil, 0, 4          -- маленькие «дела» от скуки
+local twitch, twitchT, nextTw = 1, 0, 2
+local blinkT, nextBlink = 0, 2
+local look = 0
+function W.cat(m, t) mood, moodT = m, t or 1.5; act = nil end
+function W.pet() W.cat("purr", 2.2); W.burst("hearts", cat.root.position + V(0, 1.75, .35)) end
+local function mix(a, b, k) return a + (b - a) * k end
+local function cat_update(dt, t)
+  if moodT > 0 then moodT = moodT - dt; if moodT <= 0 then mood = "idle" end end
+  if mood == "idle" then
+    if act then actT = actT + dt; if actT > 2.2 then act = nil; nextAct = 3 + rnd() * 5 end
+    else nextAct = nextAct - dt; if nextAct <= 0 then act = ({"wave", "lick", "yawn", "tilt", "lick", "tilt", "hop"})[rnd(7)]; actT = 0 end end
+  end
+  nextBlink = nextBlink - dt
+  if nextBlink <= 0 then blinkT = .13; nextBlink = rnd() < .2 and .28 or 2 + rnd() * 3 end
+  blinkT = blinkT - dt
+  nextTw = nextTw - dt
+  if nextTw <= 0 then twitch = rnd(2); twitchT = .3; nextTw = 1.5 + rnd() * 4 end
+  twitchT = twitchT - dt
+
+  local br = math.sin(t * 2.2)
+  local hy, hz, rx, ry, rz = .78 + br * .008, .02, 0, math.sin(t * .63) * .07, math.sin(t * .9) * .04
+  local a, b = V(-.27, .62 + br * .006, .1), V(.27, .62 + br * .006, .1)
+  local ra, rb = V(0, 0, -.12), V(0, 0, .12)
+  local eyes, mouth, brows, browsY = "open", "w", false, .59
+  local hop, sq, wag = 0, br * .014, 1
+  local gaze = (guest.state == "sit" or guest.state == "in") and -1 or 0
+
+  if mood == "mix" then
+    local s = math.sin(t * 22)
+    a = V(-.2, .7 + s * .07, .3); b = V(.2, .7 - s * .07, .3); ra = V(-1.2 + s * .3, 0, .3); rb = V(-1.2 - s * .3, 0, -.3); rz = math.sin(t * 11) * .09
+    eyes = "shut"; mouth = "o"; hop = math.abs(math.sin(t * 11)) * .04; wag = 4
+  elseif mood == "happy" then
+    hop = math.abs(math.sin(t * 8)) * .09; rz = math.sin(t * 5) * .11; eyes = "shut"; mouth = "o"; wag = 3.5
+    a = V(-.33, .76, .12); b = V(.33, .76, .12); ra = V(0, 0, -2.3 - math.sin(t * 12) * .3); rb = V(0, 0, 2.3 + math.sin(t * 12) * .3)
+  elseif mood == "purr" then
+    eyes = "shut"; rz = math.sin(t * 2.4) * .13 + .06; rx = -.08; wag = 2; hz = .04; sq = math.sin(t * 24) * .006
+  elseif mood == "sad" then
+    rz = .16; rx = .2; hy = .74; brows = true; browsY = .57; wag = .2; gaze = 0
+  elseif mood == "pour" then
+    rb = V(-1.5, 0, .5); b = V(.3, .72, .24); rz = -.09; ry = .28; gaze = 1
+  else
+    if gaze < 0 then ry = ry - .24 end
+    local k = math.sin(math.min(1, actT / 2.2) * math.pi)
+    if act == "wave" then b = V(.36, .72, .1); rb = V(0, 0, 2.2 + math.sin(t * 14) * .35); mouth = "o"; rz = -.08 * k
+    elseif act == "lick" then b = V(mix(.27, .12, k), mix(.62, 1.0, k), mix(.1, .46, k)); rb = V(-2.3 * k, 0, -.5 * k); rx = .14 * k; rz = -.16 * k; eyes = k > .5 and "closed" or "open"
+      if k > .6 then hy = hy - math.abs(math.sin(t * 9)) * .03 end
+    elseif act == "yawn" then if k > .35 then mouth = "big"; eyes = "closed"; rx = -.22 * k; sq = sq + .03 * k end
+    elseif act == "tilt" then rz = .24 * k; brows = k > .4; browsY = .61
+    elseif act == "hop" then hop = math.abs(math.sin(actT * 5.6)) * .1 * (actT < 1.2 and 1 or 0); eyes = actT < 1.2 and "shut" or "open"
+    end
+  end
+  if eyes == "open" and blinkT > 0 then eyes = "closed" end
+  look = look + (gaze - look) * math.min(1, dt * 8)
+
+  cat.root.position = V(0, .55 + hop, -.82)
+  cat.body.scale = V(1 - sq * .5, 1 + sq, 1 - sq * .5)
+  cat.tail.rotation = V(0, math.sin(t * 1.7 * wag) * .2, math.sin(t * 2.6 * wag) * .14)
+  cat.head.position = V(0, hy, hz); cat.head.rotation = V(rx, ry, rz)
+  for i, s in ipairs{-1, 1} do
+    local tw = (twitchT > 0 and twitch == i) and math.sin(twitchT * 40) * .16 or 0
+    local droop = mood == "sad" and s * -.35 or 0
+    cat.ears[i].rotation = V(mood == "sad" and -.3 or 0, 0, -s * .42 + tw + droop)
+    cat.eyes[i].visible = eyes == "open"
+    cat.eyes[i].position = V(s * .205 + look * .014, .405 - (mood == "pour" and .012 or 0), .405)
+  end
+  cat.shut.visible = eyes == "shut"; cat.closed.visible = eyes == "closed"
+  cat.mouth.visible = mouth == "w"; cat.open.visible = mouth == "o" or mouth == "big"
+  if mouth == "big" then cat.open.scale = V(1.35, 1.6, 1); cat.open.position = V(0, -.11, -.16) else cat.open.scale = V(1, 1, 1); cat.open.position = V(0, 0, 0) end
+  cat.brows.visible = brows; cat.brows.position = V(0, browsY, .39)
+  cat.paws[1].position = a; cat.paws[2].position = b; cat.paws[1].rotation = ra; cat.paws[2].rotation = rb
+end
+
+-- ---------- гости ----------
+local EYES = {frog = {{-.21, 1.255, .225}, {.21, 1.255, .225}}, alien = {{-.165, .97, .345}, {.165, .97, .345}, {0, 1.16, .33}}, ghost = {{-.145, .96, .372}, {.145, .96, .372}}}
+local DEF = {{-.16, .96, .345}, {.16, .96, .345}}
+function W.guest(id)
+  for _, g in pairs(guest.sets) do g.root.visible = false end
+  local g = guest.sets[id]
+  if not g then
+    g = {root = node("Node3D", "g", guest.root), eyes = {}, shut = {}}
+    ch("g_" .. id, g.root)
+    for i, p in ipairs(EYES[id] or DEF) do
+      g.eyes[i] = ch("e_" .. id, g.root, V(p[1], p[2], p[3])); g.shut[i] = ch("g_shut", g.root, V(p[1], p[2], p[3] + .055))
+    end
+    guest.sets[id] = g; retint()
+  end
+  g.root.visible = true; guest.cur = g; guest.id = id
+  guest.root.visible = true; guest.t = 0; guest.state = "in"; guest.happy = 0; guest.sad = 0; guest.blink = 0; guest.next = 1.5
+end
+function W.guest_leave() if guest.state then guest.state = "out"; guest.t = 0 end end
+function W.guest_hide() guest.state = nil; guest.root.visible = false end
+function W.guest_react(stars)
+  if stars >= 2 then guest.happy = 2.4; W.burst("hearts", V(gx, 2.3, 1.05)) else guest.sad = 2.4 end
+end
+function W.guest_poke() if guest.state == "sit" then guest.happy = .9; W.burst("hearts", V(gx, 2.3, 1.05)) end end
+local function guest_update(dt, t)
+  local st = guest.state
+  if not st then return end
+  guest.t = guest.t + dt
+  gx = gx + (wantX - gx) * math.min(1, dt * 4)
+  local x, y, z, ry = gx, .57, 1.05, .5
+  if st == "in" then
+    local k = math.min(1, guest.t / .9); local e = 1 - (1 - k) ^ 2
+    x = -5.4 + (gx + 5.4) * e; y = .57 * math.min(1, e * 1.5) + math.abs(math.sin(k * math.pi * 3)) * .22; ry = 1.4 - .9 * k
+    if k >= 1 then guest.state = "sit" end
+  elseif st == "out" then
+    local k = math.min(1, guest.t / .8)
+    x = gx - 3.8 * k * k; y = .57 + math.abs(math.sin(k * math.pi * 3)) * .2; ry = .5 - 1.9 * math.min(1, k * 3)
+    if k >= 1 then W.guest_hide(); return end
+  end
+  if guest.id == "ghost" then y = y + .06 + math.sin(t * 2.4) * .08 end
+  local rz, sy = math.sin(t * 1.6) * .035, 1 + math.sin(t * 2.6) * .016
+  local joy = guest.happy > 0
+  if joy then guest.happy = guest.happy - dt; y = y + math.abs(math.sin(guest.happy * 7)) * .3; ry = ry + math.sin(guest.happy * 6) * .45; sy = 1 + math.sin(guest.happy * 14) * .05 end
+  if guest.sad > 0 then guest.sad = guest.sad - dt; rz = math.sin(guest.sad * 18) * .1; sy = .93 end
+  guest.next = guest.next - dt
+  if guest.next <= 0 then guest.blink = .13; guest.next = 1.6 + rnd() * 3 end
+  guest.blink = guest.blink - dt
+  local g = guest.cur
+  for i = 1, #g.eyes do
+    local closed = joy or guest.blink > 0 or guest.sad > 0
+    g.eyes[i].visible = not closed; g.shut[i].visible = closed
+    g.shut[i].rotation = V(0, 0, joy and 0 or math.pi)
+  end
+  guest.root.position = V(x, y, z); guest.root.rotation = V(0, ry, rz); guest.root.scale = V(2 - sy, sy, 2 - sy)
+end
+-- точки для подсказок и поглаживания (координаты экрана)
+function W.screen(what)
+  local p = what == "cat" and (cat.root.position + V(0, 1.2, .3)) or V(gx, 1.6, 1.2)
+  return W.cam:unproject_position(p)
+end
+
+-- ---------- стакан ----------
+local C = {n = 0, cols = {}, mixed = false, ice = false, hot = true, shake = 0, serve = 0, extra = 0}
+local function mixcol(l)
+  local r, g, b = 0, 0, 0
+  for _, c in ipairs(l) do r = r + c[1]; g = g + c[2]; b = b + c[3] end
+  local n = math.max(1, #l); return {r / n, g / n, b / n}
+end
+local function relayer()
+  local y = .04
+  for i = 1, 3 do
+    local l, c = cup.layers[i], C.cols[i]
+    l.visible = c ~= nil and not C.mixed
+    if c then l.albedo_color = Color(c[1], c[2], c[3]); l.position = V(0, y + .058, 0); local r = .148 + i * .01; l.bottom_radius = r; l.top_radius = r + .008; y = y + .116 end
+  end
+end
+function W.cup_clear()
+  C.cols = {}; C.mixed = false; C.magic = false; C.shake = 0; C.serve = 0
+  relayer(); cup.liquid.visible = false; cup.foam.visible = false; cup.straw.visible = false; fx.magic.emitting = false
+end
+function W.cup_add(c)
+  C.cols[#C.cols + 1] = c; relayer(); W.burst("splash", cup.root.position + V(0, .15 + #C.cols * .11, 0), Color(c[1], c[2], c[3]))
+  local l = cup.layers[#C.cols]; l.scale = V(1, .05, 1); tween(l, "scale", V(1, 1, 1), .3, "back")
+end
+function W.cup_temp(ice) C.ice = ice end
+function W.cup_shake(t) C.shake = t end
+function W.cup_done(foam, magic)
+  C.mixed = true; C.magic = magic; relayer()
+  local c = mixcol(C.cols); cup.liquid.albedo_color = Color(c[1], c[2], c[3]); cup.liquid.visible = true
+  if magic then cup.liquid.emission = Color(c[1], c[2], c[3]); cup.liquid.emission_energy = .55 else cup.liquid.emission_energy = 0 end
+  cup.foam.visible = foam; cup.foam.albedo_color = Color(.55 + c[1] * .45, .55 + c[2] * .42, .55 + c[3] * .4); cup.straw.visible = true
+  fx.magic.emitting = magic; W.burst("party", cup.root.position + V(0, .5, 0))
+end
+function W.cup_serve() C.serve = .001 end
+local function cup_update(dt, t)
+  local p = V(.78, COUNTER, .3)
+  local rz = 0
+  if C.shake > 0 then C.shake = C.shake - dt; p = p + V(math.sin(t * 34) * .035, math.abs(math.sin(t * 17)) * .09, 0); rz = math.sin(t * 29) * .14 end
+  if C.serve > 0 then
+    C.serve = math.min(1, C.serve + dt / .55); local k = C.serve; local e = k * k * (3 - 2 * k)
+    p = V(.78 + (gx + .5 - .78) * e, COUNTER + math.sin(k * math.pi) * .12, .3 + .14 * e)
+  end
+  cup.root.position = p; cup.root.rotation = V(0, 0, rz)
+  local top = C.mixed and .37 or (.04 + #C.cols * .116)
+  for i = 1, 3 do local c = cup.ice[i]; c.visible = C.ice and #C.cols > 0; if c.visible then c.position = V(math.cos(i * 2.1 + t * .3) * .085, top + .02 + math.sin(t * 2 + i) * .008, math.sin(i * 2.1 + t * .3) * .085) end end
+  fx.steam.emitting = not C.ice and #C.cols > 0; fx.steam.position = p + V(0, top + .12, 0); fx.magic.position = p + V(0, .5, 0)
+end
+
+-- ---------- камера ----------
+local camP, camA, fov = V(0, 2.75, 5.6), V(0, .75, -.6), 40
+function W.camera(dt, t, mode, portrait, snap)
+  local p, a, f
+  if portrait then
+    p, a, f = V(0, 3.35, 7.0), V(0, .62, -.6), 63
+    if mode == "menu" then p, a = V(math.sin(t * .21) * .5, 2.95, 6.6), V(0, .98, -.7) end
+    if mode == "result" then a = V(0, .2, -.6) end
+    wantX = mode == "result" and -1.2 or -1.42
+  else
+    p, a, f = V(0, 2.75, 5.6), V(0, .74, -.6), 41
+    if mode == "menu" then p, a = V(-.7 + math.sin(t * .21) * .9, 2.55 + math.sin(t * .34) * .12, 6.0), V(-.35, 1.0, -.8) end
+    if mode == "result" then p, a = V(.5, 2.6, 5.5), V(.88, .9, -.6) end
+    wantX = mode == "result" and -1.2 or -1.85
+  end
+  local e = snap and 1 or 1 - math.exp(-dt * 3.5)
+  camP = camP + (p - camP) * e; camA = camA + (a - camA) * e; fov = fov + (f - fov) * e
+  W.cam.position = camP; W.cam.fov = fov; W.cam:look_at(camA)
+end
+
+function W.update(dt, t) cat_update(dt, t); guest_update(dt, t); cup_update(dt, t) end
+return W

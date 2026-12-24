@@ -1,0 +1,131 @@
+diff --git a/src/editor/ui.cpp b/src/editor/ui.cpp
+index 5f1e270..09656de 100644
+--- a/src/editor/ui.cpp
++++ b/src/editor/ui.cpp
+@@ -1,5 +1,6 @@
+ #include "i18n.h"
+ #include "ui.h"
++#include "../scene/node.h"
+ #include "../core/util.h"
+ #include "../gfx/res.h"
+ #ifndef __ANDROID__
+@@ -58,6 +59,10 @@ static void addFonts(float sz) {
+   fontTitle = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), sz * 1.45f);
+   fontHud = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), 48.f);   // надписи игры (масштабируются)
+ #undef QF
++  { static std::vector<uint8_t> gf; std::string fp = project::dir.empty() ? "" : fs::join(project::dir, "ui_font.ttf");   // шрифт игры: ui_font.ttf в корне проекта (кириллица и латиница)
++    if (!fp.empty() && fs::exists(fp) && fs::readBytes(fp, gf)) { ImFontConfig c; c.FontDataOwnedByAtlas = false; c.OversampleH = 2; c.OversampleV = 1; c.PixelSnapH = false;
++      static const ImWchar gr[] = {0x0020, 0x017F, 0x0400, 0x04FF, 0x2010, 0x2044, 0x20AC, 0x20AC, 0x2116, 0x2122, 0x2190, 0x21FF, 0};
++      if (ImFont* f = io.Fonts->AddFontFromMemoryTTF(gf.data(), (int)gf.size(), 72.f, &c, gr)) fontHud = f; } }
+   io.FontDefault = fontMain;
+   // символы, которых нет в подмножестве Noto Sans: → ✓ ● — рисуем сами
+   struct CG { ImWchar c; int id; float size; }; std::vector<CG> cg;
+diff --git a/src/game/lua_api.cpp b/src/game/lua_api.cpp
+index 688b6c1..0d9c5f5 100644
+--- a/src/game/lua_api.cpp
++++ b/src/game/lua_api.cpp
+@@ -790,6 +790,21 @@ static int ph_sphere_cast(lua_State* L) {
+   lua_createtable(L, 0, 4); push3(L, h.pos); lua_setfield(L, -2, "position"); push3(L, h.normal); lua_setfield(L, -2, "normal"); pushNode(L, h.collider); lua_setfield(L, -2, "collider");
+   lua_pushnumber(L, h.t); lua_setfield(L, -2, "distance"); return 1;
+ }
++// сохранения игры: маленькие текстовые файлы в папке данных (Windows — %APPDATA%/Quanta/saves/<игра>, Android — папка приложения)
++static std::string saveFile(lua_State* L, const char* name) {
++  auto safe = [](const std::string& s) { std::string r; for (unsigned char c : s) r += (c < 32 || strchr("/\\:*?\"<>|.", c)) ? '_' : (char)c; return r.empty() ? std::string("_") : r; };
++  return fs::join(fs::join(fs::join(fs::configDir(), "saves"), safe(needRT(L)->cfg.name)), safe(name) + ".txt");
++}
++static int g_save_text(lua_State* L) { std::string p = saveFile(L, luaL_checkstring(L, 1)); fs::mkdirs(fs::parent(p)); lua_pushboolean(L, fs::writeText(p, luaL_checkstring(L, 2))); return 1; }
++static int g_load_text(lua_State* L) { std::string t; if (fs::readText(saveFile(L, luaL_checkstring(L, 1)), t)) lua_pushlstring(L, t.data(), t.size()); else lua_pushnil(L); return 1; }
++static int g_screen_size(lua_State* L) { Runtime* R = needRT(L); lua_pushnumber(L, R->vpSize.x); lua_pushnumber(L, R->vpSize.y); return 2; }
++static int g_is_mobile(lua_State* L) {
++#ifdef __ANDROID__
++  lua_pushboolean(L, 1);
++#else
++  lua_pushboolean(L, 0);
++#endif
++  return 1; }
+ static int g_game_get(lua_State* L) { Runtime* R = needRT(L); auto it = R->vars.find(luaL_checkstring(L, 1)); if (it == R->vars.end()) { lua_settop(L, 2); return 1; } pushVar(L, it->second); return 1; }
+ static int g_game_set(lua_State* L) { Runtime* R = needRT(L); R->vars[luaL_checkstring(L, 1)] = toVar(L, 2); return 0; }
+ static int g_game_add(lua_State* L) { Runtime* R = needRT(L); Var& v = R->vars[luaL_checkstring(L, 1)]; v = Var::Float(v.num() + luaL_optnumber(L, 2, 1)); lua_pushnumber(L, v.f); return 1; }
+@@ -938,7 +953,8 @@ static void buildAPI(lua_State* L) {
+     {"randi", g_randi}, {"randi_range", g_randi_range}, {"move_toward", g_move_toward}, {"lerp_angle", g_lerp_angle}, {"wrapf", g_wrapf}, {"smoothstep", g_smoothstep},
+     {"is_instance_valid", g_is_instance_valid}, {"export", g_export}, {"go", g_go}, {"load", g_load}, {"preload", g_load}, {"require", g_require},
+     {"game_get", g_game_get}, {"set_checkpoint", g_set_checkpoint}, {"game_set", g_game_set}, {"game_add", g_game_add}, {"tr", g_tr}, {"set_locale", g_set_locale}, {"get_locale", g_get_locale},
+-    {"get_locales", g_get_locales}, {"damage", g_damage}, {nullptr, nullptr}};
++    {"get_locales", g_get_locales}, {"damage", g_damage},
++    {"save_text", g_save_text}, {"load_text", g_load_text}, {"screen_size", g_screen_size}, {"is_mobile", g_is_mobile}, {nullptr, nullptr}};
+   for (auto* f = g; f->name; f++) reg(L, f->name, f->func);
+   lua_pushnumber(L, PI); lua_setfield(L, api, "PI"); lua_pushnumber(L, TAU); lua_setfield(L, api, "TAU"); lua_pushnumber(L, HUGE_VAL); lua_setfield(L, api, "INF");
+   for (const char* k : {"abs", "floor", "ceil", "sqrt", "sin", "cos", "tan", "asin", "acos", "exp", "log", "min", "max", "fmod"}) { lua_getglobal(L, "math"); lua_getfield(L, -1, k); lua_setfield(L, api, k); lua_pop(L, 1); }
+diff --git a/src/game/runtime.cpp b/src/game/runtime.cpp
+index 7cb4c37..7a3920b 100644
+--- a/src/game/runtime.cpp
++++ b/src/game/runtime.cpp
+@@ -65,7 +65,7 @@ bool loadSettings(const std::string& dir, Settings& s) {
+     std::string k = line.substr(0, eq), v = line.substr(eq + 1); while (!k.empty() && k.back() == ' ') k.pop_back(); while (!v.empty() && v[0] == ' ') v.erase(0, 1);
+     Var x = Var::parse(v);
+     if (sec == "application") { if (k == "config/name") s.name = x.s; else if (k == "run/main_scene") s.mainScene = x.s; else if (k == "config/description") s.description = x.s; }
+-    else if (sec == "display") { if (k == "window/width") s.width = (int)x.num(); else if (k == "window/height") s.height = (int)x.num(); else if (k == "window/fullscreen") s.fullscreen = x.truthy();
++    else if (sec == "display") { if (k == "window/width") s.width = (int)x.num(); else if (k == "window/height") s.height = (int)x.num(); else if (k == "window/ui_width") s.uiWidth = (int)x.num(); else if (k == "window/ui_height") s.uiHeight = (int)x.num(); else if (k == "window/fullscreen") s.fullscreen = x.truthy();
+       // window/vsync (0.7) не читается: 0.7 записывал true во все проекты, а теперь по умолчанию кадры без ограничения
+       else if (k == "window/frame_limit") s.frameLimit = std::min(std::max((int)x.num(), -2), 1000);
+       else if (k == "window/frame_pacing") s.framePacing = x.truthy(); else if (k == "debug/frame_stats") s.frameStats = x.truthy();
+@@ -746,7 +746,7 @@ void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
+   msRender = msRender * .9f + (float)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - r0).count() * .1f;
+ }
+ void Runtime::drawHud(ImDrawList* dl, ImVec2 o, ImVec2 sz) {
+-  float s = std::min(sz.x / std::max(cfg.width, 1), sz.y / std::max(cfg.height, 1));
++  float s = std::min(sz.x / std::max(cfg.uiWidth > 0 ? cfg.uiWidth : cfg.width, 1), sz.y / std::max(cfg.uiHeight > 0 ? cfg.uiHeight : cfg.height, 1));
+   bool down = key[600], pressed = key[600] && !mouseDownPrev, released = !key[600] && mouseDownPrev; mouseDownPrev = key[600];
+   ImVec2 m{o.x + mouse.x, o.y + mouse.y};
+   // надписи в 3D (Label3D): под интерфейсом
+diff --git a/src/game/runtime.h b/src/game/runtime.h
+index dfab89a..5d0f65f 100644
+--- a/src/game/runtime.h
++++ b/src/game/runtime.h
+@@ -17,6 +17,7 @@ namespace game {
+ struct Settings {
+   std::string name = "Новый проект", mainScene, description;
+   int width = 1152, height = 648; bool fullscreen = false;
++  int uiWidth = 0, uiHeight = 0;   // размер макета интерфейса (0 — как окно); 720×720 — одинаково удобно в портрете и альбоме
+   int frameLimit = 0;      // частота кадров: 0 — без ограничения (сколько тянет видеокарта), -1 — вертикальная синхронизация,
+                            // -2 — синхронизация и на 3 кадра ниже частоты монитора (G-Sync/FreeSync), N — не больше N кадров/с
+   bool framePacing = true; // ровный шаг времени: при ограничении кадров время кадра для анимации и физики — ровно период (дрожание часов не дёргает движение)
+diff --git a/src/scene/world.cpp b/src/scene/world.cpp
+index 2a83415..82afe46 100644
+--- a/src/scene/world.cpp
++++ b/src/scene/world.cpp
+@@ -56,6 +56,7 @@ void watchFile(const std::string& key, const std::string& path, int64_t mt, bool
+ }
+ }
+ 
++static const float kAnimFade = .13f;   // с
+ uint32_t texture(const std::string& res, bool srgb) {
+   if (res.empty()) return 0;
+   std::string key = res + (srgb ? "#s" : "#l");
+@@ -268,6 +269,7 @@ struct RC {
+   std::vector<mat4> vBase; std::vector<uint16_t> vVarBase; uint64_t gSig = 0; AABB snapBox;
+   // анимация (переживает пересборку кэша: свойства анимированного персонажа меняются каждый кадр)
+   struct Anim { double last = -1; float t = 0, phase = 0, yaw = 0; vec3 lastPos, vel; bool init = false; int clip = -1;
++    std::vector<vec3> lT, lS, fT, fS; std::vector<quat> lR, fR; float fade = 0;   // плавный переход между клипами: последняя поза и поза в начале перехода
+     std::vector<mat4> prevBones, globals, prevGlobals; mat4 prevM; } anim;
+   std::string animName; bool animPlay = true, animLoop = true, faceMotion = true; float animSpeed = 1, height = 1.8f; int animMode = 0;
+   bool spatial = false, visible = true; mat4 local;
+@@ -453,13 +455,17 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
+           if (!md->anims.empty() && (rc.animPlay || !rc.animName.empty())) {
+             int clip = rc.animName.empty() ? 0 : md->findAnim(rc.animName);
+             if (clip >= 0) {
+-              if (clip != A.clip) { A.clip = clip; A.t = 0; A.prevGlobals.clear(); A.prevBones.clear(); }
++              if (clip != A.clip) { if (A.lT.size() == md->nodes.size()) { A.fT = A.lT; A.fR = A.lR; A.fS = A.lS; A.fade = kAnimFade; } else { A.prevGlobals.clear(); A.prevBones.clear(); } A.clip = clip; A.t = 0; }
+               const Anim& an = md->anims[clip]; A.t += dt * rc.animSpeed; float tt = A.t;
+               if (an.len > 0) { if (rc.animLoop) { tt = std::fmod(tt, an.len); if (tt < 0) tt += an.len; } else tt = std::min(std::max(tt, 0.f), an.len); }
+               size_t nn = md->nodes.size(); std::vector<vec3> T(nn), S(nn); std::vector<quat> R(nn);
+               for (size_t i = 0; i < nn; i++) { T[i] = md->nodes[i].t; R[i] = md->nodes[i].r; S[i] = md->nodes[i].s; }
+               for (const Channel& ch : an.ch) { if (ch.node < 0 || ch.node >= (int)nn || ch.t.empty()) continue; float o[4]; sampleChannel(ch, tt, o);
+                 if (ch.path == 0) T[ch.node] = {o[0], o[1], o[2]}; else if (ch.path == 1) R[ch.node] = qnorm({o[0], o[1], o[2], o[3]}); else if (ch.path == 2) S[ch.node] = {o[0], o[1], o[2]}; }
++              if (A.fade > 0 && A.fT.size() == nn) { A.fade -= dt; float k = std::max(A.fade, 0.f) / kAnimFade; k = k * k * (3 - 2 * k);
++                for (size_t i = 0; i < nn; i++) { T[i] = T[i] * (1 - k) + A.fT[i] * k; S[i] = S[i] * (1 - k) + A.fS[i] * k;
++                  quat a = R[i], b = A.fR[i]; float sg = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -k : k, u = 1 - k; R[i] = qnorm({a.x * u + b.x * sg, a.y * u + b.y * sg, a.z * u + b.z * sg, a.w * u + b.w * sg}); } }
++              A.lT = T; A.lR = R; A.lS = S;
+               md->computeGlobals(T, R, S, A.globals); gl = &A.globals; animated = true;
+             }
+           }

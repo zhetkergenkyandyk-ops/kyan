@@ -1,0 +1,33 @@
+[application]
+config/name = "Кот-бариста"
+config/description = "Котик варит странные напитки, открывает рецепты и обустраивает кафе"
+run/main_scene = "res://main.tscn"
+
+[display]
+window/width = 1280
+window/height = 720
+window/ui_width = 720
+window/ui_height = 720
+window/frame_limit = -1
+debug/poly_counter = false
+
+[rendering]
+quality = 3
+render_scale = 1
+dynamic_resolution = true
+target_fps = 60
+min_render_scale = 0.5
+
+[input]
+pause = ["Escape", "Pad Start"]
+accept = ["Enter", "Space", "Pad A"]
+temp = ["T"]
+ing1 = ["1"]
+ing2 = ["2"]
+ing3 = ["3"]
+ing4 = ["4"]
+ing5 = ["5"]
+ing6 = ["6"]
+ing7 = ["7"]
+ing8 = ["8"]
+ing9 = ["9"]

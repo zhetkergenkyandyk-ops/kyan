@@ -1,0 +1,2 @@
+[node name="Main" type="Node3D"]
+script = "res://scripts/main.lua"

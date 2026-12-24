@@ -1,0 +1,318 @@
+# Три уровня кафе → модели с одной UV-развёрткой + запечённые (Cycles) световые карты на 4 времени суток.
+# python bake.py <уровень> <фазы через запятую> <размер> <сэмплы> <куда>
+import tempfile, os
+import sys, os, math, glob, random, time
+sys.path.insert(0, os.path.dirname(__file__)); from bl import *
+import fx, room_extra
+import numpy as np
+from PIL import Image
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+S=os.environ.get('WORK') or tempfile.gettempdir()
+KK=os.environ.get('KAYKIT') or ROOT+'/tools/kaykit'      # сюда распаковать паки KayKit Restaurant и City Builder
+AS=glob.glob(KK+'/KayKit-Rest*/**/Assets/gltf',recursive=True)[0]+'/'
+CITY=glob.glob(KK+'/KayKit-City*/**/Assets/gltf',recursive=True)[0]+'/'
+L=int(sys.argv[1]); PHASES=sys.argv[2].split(','); SIZE=int(sys.argv[3]); SPP=int(sys.argv[4]); OUT=sys.argv[5]
+reset(); rnd=random.Random(7+L)
+_km={}
+def kay(name,pos,ry=0,s=1.0,src=AS):
+    if name not in _km:
+        before=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=src+name+'.gltf')
+        new=[o for o in set(bpy.data.objects)-before]
+        bpy.context.view_layer.update()
+        ms=[]
+        for o in new:
+            if o.type=='MESH': me=o.data.copy(); me.transform(o.matrix_world); ms.append(me)
+        for o in new: bpy.data.objects.remove(o)
+        for me in ms:
+            for m in me.materials:
+                b=m.node_tree.nodes.get('Principled BSDF')
+                if b: b.inputs['Roughness'].default_value=.85; b.inputs['Specular IOR Level'].default_value=.15; b.inputs['Metallic'].default_value=0
+        _km[name]=ms
+    out=[]
+    for me in _km[name]:
+        o=bpy.data.objects.new(name,me.copy()); bpy.context.scene.collection.objects.link(o)
+        sc=(s,s,s) if not isinstance(s,tuple) else (s[0],s[2],s[1])
+        o.data.transform(Matrix.Translation(B(pos)) @ Matrix.Rotation(ry,4,'Z') @ Matrix.Diagonal((*sc,1))); out.append(o)
+    return out
+shell=[]; props=[]; hidden=[]
+def A(x): (shell if _dst[0]=='s' else props).extend(x if isinstance(x,list) else [x])
+_dst=['s']
+
+ST=[dict(wall='d8c3a5',wall2='b98f68',trim='8a6446',floor=('a9764a','99663f','b58454'),top='9b6b43',front='7c5436',accent='c95f4a'),
+    dict(wall='f6dcc0',wall2='3f8f86',trim='fff1dc',floor=('c98a55','bb7c4a','d69a63'),top='5a3626',front='2f8a7d',accent='ff8a5c'),
+    dict(wall='3c3470',wall2='241f4e',trim='f2c14e',floor=('2b2b55','e9dcc8','2b2b55'),top='f0e6f2',front='5b2a66',accent='ff6fb5')][L-1]
+
+# ---------- пол ----------
+def floor():
+    if L<3:
+        z=-3.4
+        while z<4.6:
+            x=-5.6-rnd.random()
+            while x<5.6:
+                w=rnd.uniform(1.3,2.6); A(fx.paint(box((x+w/2,-.06,z+.2),(w-.025,.12,.375),ST['floor'][0],.012,seg=1),fx.tex('wood',rnd.choice(ST['floor']),rough=.6))); x+=w
+            z+=.4
+    else:
+        for i in range(-8,8):
+            for k in range(-5,7):
+                A(fx.paint(box((i*.7+.35,-.06,k*.7+.35),(.69,.12,.69),ST['floor'][(i+k)%2],.008,seg=1),fx.tex('marble',ST['floor'][(i+k)%2],'8a78b8' if (i+k)%2 else '5a5a90',rough=.45)))
+    A(box((0,-.2,.6),(11.4,.1,8.4),'5a3d2b',0))
+
+# ---------- стены с окнами ----------
+WIN=[(-3.35,2.05,1.9,1.7),(3.35,2.05,1.9,1.7)]
+def wallmat():
+    return fx.tex('plaster',ST['wall']) if L==1 else fx.tex('stripes',ST['wall'],'f0cda8') if L==2 else fx.tex('stars',ST['wall'],'ffd76a')
+def wall_back():
+    zc=-3.4
+    def seg(x0,x1,y0,y1,c,z=zc,t=.3):
+        if x1-x0>.01 and y1-y0>.01: A(fx.paint(box(((x0+x1)/2,(y0+y1)/2,z),(x1-x0,y1-y0,t),c,0),wallmat() if c==ST['wall'] else fx.tex('wood' if L!=2 else 'plaster',c)))
+    xs=[-5.6]
+    for (x,y,w,h) in WIN: xs+= [x-w/2,x+w/2]
+    xs.append(5.6)
+    for i in range(0,len(xs),2): seg(xs[i],xs[i+1],0,3.7,ST['wall'])
+    for (x,y,w,h) in WIN:
+        seg(x-w/2,x+w/2,0,y-h/2,ST['wall']); seg(x-w/2,x+w/2,y+h/2,3.7,ST['wall'])
+        t=ST['trim']
+        for yy in(y-h/2,y+h/2): A(box((x,yy,zc+.17),(w+.18,.11,.14),t,.025))
+        for xx in(x-w/2,x+w/2): A(box((xx,y,zc+.17),(.11,h+.18,.14),t,.025))
+        A(box((x,y,zc+.05),(.055,h,.06),t,.012)); A(box((x,y+.1,zc+.05),(w,.055,.06),t,.012))
+        A(box((x,y-h/2-.05,zc+.27),(w+.32,.09,.32),t,.03))
+    seg(-5.6,5.6,0,.95,ST['wall2'],zc+.17,.06)
+    A(box((0,.98,zc+.22),(11.2,.09,.09),ST['trim'],.02)); A(box((0,.08,zc+.22),(11.2,.16,.08),ST['trim'],.02))
+    if L==1:   # облупившаяся штукатурка: кирпичи
+        for bx,by,n in((-1.6,2.9,4),(1.45,1.45,3),(4.9,3.2,2),(-5.0,1.5,3)):
+            for r in range(n):
+                for i in range(n-r%2):
+                    A(box((bx+i*.3+(r%2)*.15,by-r*.14,zc+.155),(.27,.11,.04),rnd.choice(['b5583f','c4674a','a84d38']),.012,seg=1))
+    else:
+        x=-5.5
+        while x<5.6: A(box((x,.52,zc+.215),(.07,.78,.03),ST['trim'],.01,seg=1)); x+=.55
+def wall_side(s):
+    X=s*5.55
+    def seg(z0,z1,y0,y1,c,x=X,t=.3): A(fx.paint(box((x,(y0+y1)/2,(z0+z1)/2),(t,y1-y0,z1-z0),c,0),fx.tex('plaster',c)))
+    seg(-3.4,-1.9,0,3.7,ST['wall']); seg(.1,4.6,0,3.7,ST['wall']); seg(-1.9,.1,0,1.2,ST['wall']); seg(-1.9,.1,2.9,3.7,ST['wall'])
+    x=X-s*.17
+    for yy in(1.2,2.9): A(box((x,yy,-.9),(.14,.11,2.18),ST['trim'],.025))
+    for zz in(-1.9,-.9,.1): A(box((x,2.05,zz),(.11,1.75,.1),ST['trim'],.02))
+    seg(-3.4,4.6,0,.95,ST['wall2'],X-s*.18,.05); A(box((X-s*.23,.98,.6),(.09,.09,8),ST['trim'],.02))
+
+def outside():
+    A(box((0,-1.35,-12),(40,.2,14),'6fa85a',0))
+
+# ---------- стойка ----------
+def counter():
+    A(fx.paint(box((0,.96,.08),(6.5,.1,.95),ST['top'],.035),fx.tex('marble',ST['top'],'9a84c0',rough=.3) if L==3 else fx.tex('wood',ST['top'],rough=.45)))
+    A(fx.paint(box((0,.46,.06),(6.2,.9,.72),ST['front'],.03),fx.tex('plaster',ST['front'])))
+    A(box((0,.05,.1),(6.3,.1,.84),ST['trim'] if L==3 else '4a2f20',.02))
+    if L==1:
+        x=-3.0
+        while x<3.05: A(fx.paint(box((x,.47,.445),(.36,.8,.035),'8d6240',.015,seg=1),fx.tex('wood',rnd.choice(['8d6240','7c5436','9b6e48']),scale=1.6))); x+=.39
+        for x in(-2.4,.1,2.3): A(box((x,.55,.47),(.5,.07,.03),'5f4030',.01,rot=(0,0,rnd.uniform(-.25,.25))))
+    elif L==2:
+        for i in range(-3,4):
+            A(box((i*.86,.48,.435),(.7,.62,.04),'37998b',.03)); A(box((i*.86,.48,.455),(.56,.48,.02),'2f8a7d',.02))
+        A(box((0,.86,.47),(6.3,.06,.05),'fff1dc',.015))
+    else:
+        for r in range(5):
+            x=-3.0+(r%2)*.11
+            while x<3.05: A(cyl((x,.2+r*.165,.425),.1,.04,rnd.choice(['7a3a86','8f4a9c','63307a','a8558f']),seg=6,rot=(math.pi/2,0,0),rough=.3,spec=.4)); x+=.22
+        A(box((0,.9,.485),(6.45,.045,.045),'f2c14e',.015,metal=.5,rough=.3))
+        A(box((0,.13,.485),(6.3,.035,.035),'ff6fb5',.012,emit=2.5))
+
+def plant(x,y,z,s,hang=False):
+    A(cyl((x,y+.14*s,z),.13*s,.28*s,'d9784f',r2=.18*s,seg=16))
+    A(cyl((x,y+.29*s,z),.19*s,.045*s,'e8946a',seg=16))
+    for i in range(14):
+        a=i*2.4; r=.05+.17*rnd.random()
+        dy=-rnd.random()*.45 if hang and i>6 else .34+.3*rnd.random()
+        A(ball((x+math.cos(a)*r*s,y+dy*s,z+math.sin(a)*r*s*.8),.12*s,rnd.choice(['4f9e46','68b752','3f8a3f']),(1,.45,.7),(rnd.random()-.5,a,rnd.random()-.5),sub=2))
+def shelf(x,y,z,w,n):
+    A(fx.paint(box((x,y,z),(w,.07,.34),ST['trim'],.02),fx.tex('wood','c99a68' if L>1 else '8a6446',rough=.55)))
+    for s in(-1,1): A(box((x+s*(w/2-.14),y-.14,z-.08),(.06,.22,.18),ST['trim'] if L>1 else '6b4a33',.015))
+    jars=['jar_A_large','jar_A_medium','jar_B_medium','jar_C_small','jar_C_medium','jar_D_small','jar_B_small','jar_A_small','plate_small','jar_D_medium']
+    px=x-w/2+.2
+    for i in range(n):
+        A(kay(rnd.choice(jars),(px+rnd.uniform(-.04,.04),y+.035,z+.02),rnd.uniform(-.3,.3),.62)); px+=(w-.4)/max(1,n-1)
+def table(x,z):
+    A(kay('table_round_A_small',(x,0,z),0,.8))
+    for s in(-1,1): A(kay('chair_stool',(x+s*.85,0,z+.1),s*.3,1.0))
+    A(cyl((x,.85,z),.07,.1,ST['accent'],r2=.09)); A(ball((x,.97,z),.07,'ffd34d',sub=2))
+def text3d(s,pos,size,col,emit=0,depth=.035):
+    cu=bpy.data.curves.new('f','FONT'); cu.body=s; cu.size=size; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.extrude=depth; cu.bevel_depth=size*.022
+    cu.font=bpy.data.fonts.load(ROOT+'/game/ui_font.ttf',check_existing=True)
+    o=bpy.data.objects.new('f',cu); bpy.context.scene.collection.objects.link(o)
+    me=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
+    me.materials.clear(); me.materials.append(mat(col,emit=emit))
+    me.transform(Matrix.Translation(B(pos)) @ Matrix.Rotation(math.pi/2,4,'X'))
+    n=bpy.data.objects.new('txt',me); bpy.context.scene.collection.objects.link(n); A(n)
+lamps=[]   # (позиция, цвет, мощность-множитель)
+def pendant(x,y,z,col,shade):
+    A(cyl((x,(y+3.7)/2+.05,z),.012,3.7-y,'2b1a2e',seg=8))
+    A(cyl((x,y+.09,z),.26,.2,shade,r2=.07,cap=False)); A(ball((x,y,z),.085,col,emit=6,sub=2)); lamps.append(((x,y-.14,z),col,1.0))
+def string_lights(y,z):
+    n=26
+    pts=[(-5+10*i/n, y-.22*abs(math.sin(i/n*math.pi*4)), z) for i in range(n+1)]
+    A(tube(pts,.009,'2b1a2e',res=4))
+    cols=['ffd27a','ff8fb0','8fe6ff','b6ff9a']
+    for i,p in enumerate(pts[1:-1]): A(ball((p[0],p[1]-.06,p[2]+.01),.048,cols[i%4],emit=4,sub=2))
+    for x in(-3.6,-1.2,1.2,3.6): lamps.append(((x,y-.35,z+.1),'ffcf8a',.25))
+
+def build():
+    _dst[0]='s'; floor(); wall_back(); wall_side(-1); wall_side(1); outside()
+    _dst[0]='p'; counter()
+    # кофемашина справа на стойке
+    mc=['8f9aa8','e8533f','f2c14e'][L-1]; mx=2.25
+    A(box((mx,1.3,-.08),(.86,.58,.46),mc,.09,rough=.35,spec=.5)); A(box((mx,1.64,-.08),(.74,.12,.4),'3b2f45',.04))
+    A(box((mx,1.12,.17),(.6,.14,.06),'3b2f45',.02)); A(box((mx,1.03,.2),(.8,.04,.3),'b9c2cf',.012,metal=.6,rough=.3))
+    for s in(-1,1): A(cyl((mx+s*.17,1.19,.2),.045,.14,'d6dde8',metal=.8,rough=.25)); A(ball((mx+s*.24,1.44,.165),.05,'ffffff',(1,1,.4)))
+    A(ball((mx,1.45,.17),.06,'7ee081',(1,1,.4),emit=1.5))
+    if L>1: A(ball((mx-.2,1.76,-.08),.1,'ffffff',(1,.8,1))); A(cyl((mx+.18,1.76,-.08),.09,.15,'ff9d7a',r2=.11))
+    # касса / вкусняшки слева
+    A(box((-2.55,1.13,-.02),(.6,.24,.42),ST['accent'],.06)); A(box((-2.55,1.33,-.12),(.42,.2,.06),'3b2f45',.02,rot=(-.35,0,0))); A(box((-2.55,1.34,-.082),(.34,.13,.01),'9ff0c8',0,rot=(-.35,0,0),emit=1.2))
+    if L>=2:
+        A(cyl((-1.5,1.04,-.08),.3,.05,'fff1dc'))
+        for i,(dx,dz,c) in enumerate(((-.12,0,'ff8fb0'),(.12,-.04,'ffd34d'),(0,.12,'a9774a'))):
+            A(cyl((-1.5+dx,1.11,-.08+dz),.085,.09,'f6e2c0',r2=.095)); A(ball((-1.5+dx,1.17,-.08+dz),.095,c,(1,.6,1),sub=2)); A(ball((-1.5+dx,1.245,-.08+dz),.03,'e8434f',sub=2))
+    # задняя стена: полки
+    shelf(0,1.55,-3.05,3.1,[5,8,9][L-1]); shelf(0,2.15,-3.05,3.1,[3,7,9][L-1])
+    A(kay('fridge_A_decorated' if L>1 else 'fridge_A',(-4.45,0,-2.55),0,.85))
+    A(kay('oven' if L>1 else 'crate_buns',(4.5,0,-2.6),0,.8))
+    A(kay('kitchencounter_straight_A_decorated' if L>1 else 'kitchencounter_straight_B',(2.55,0,-2.6),0,(.8,.8,.8)))
+    A(kay('kitchencounter_straight_decorated' if L>1 else 'kitchencounter_straight_B',(-2.55,0,-2.6),0,(.8,.8,.8)))
+    A(kay('crate_tomatoes' if L>1 else 'crate',(.0,0,-2.75),0,.55)); A(kay('crate_cheese' if L>1 else 'crate_potatoes',(-1.15,0,-2.75),0,.55)); A(kay('crate_lettuce',(1.15,0,-2.75),0,.55))
+    table(-4.0,1.5)
+    # барный стул гостя
+    sx,sz=-1.85,1.05
+    A(cyl((sx,.52,sz),.34,.1,ST['accent'],bev=.03)); A(cyl((sx,.25,sz),.06,.46,'5f5468',metal=.5,rough=.35)); A(cyl((sx,.03,sz),.28,.05,'5f5468',metal=.5,rough=.35))
+    if L>=2: table(4.0,1.5)
+    # вывеска
+    if L==1:
+        A(box((0,2.92,-3.16),(2.1,.55,.06),'c9a06c',.02,rot=(0,0,.03))); text3d('КОФЕ',(0,2.92,-3.1),.36,'5a3626')
+        for s in(-1,1): A(ball((s*.95,3.1,-3.11),.035,'555566',sub=2))
+    elif L==2:
+        A(box((0,2.95,-3.18),(2.7,.62,.08),'2f4a47',.05)); A(box((0,2.95,-3.2),(2.86,.76,.06),'c98a55',.04)); text3d('УСЫ И ЛАПКИ',(0,2.95,-3.11),.29,'fff1dc',.5)
+    else:
+        text3d('МЯУ-КАФЕ',(0,3.0,-3.14),.5,'ff7fc4',5.0)
+        A(tube([(1.75+math.cos(a)*.3,3.0+math.sin(a)*.3,-3.16) for a in [i*.42+1.0 for i in range(11)]],.028,'7ee8ff',emit=5.0))
+        lamps.append(((0,2.8,-2.8),'ff7fc4',.7)); lamps.append(((2.0,2.9,-2.85),'7ee8ff',.4))
+    # свет и уют
+    if L==1: pendant(-.9,2.6,-.3,'ffcf7a','6b5a48'); pendant(3.4,2.4,-1.2,'ffcf7a','6b5a48'); plant(-3.35,1.19,-3.1,.7)
+    if L==2:
+        for x in(-1.6,1.6): pendant(x,2.85,-.2,'ffc870','e8734f')
+        lamps.append(((0,2.9,-.2),'ffc870',.6))
+        plant(-5.0,0,-.4,2.0); plant(5.0,0,3.0,1.7); plant(3.35,1.19,-3.1,.8); plant(-3.3,1.19,-3.1,.7); plant(-1.75,2.6,-3.0,.75,True); plant(1.75,2.6,-3.0,.75,True)
+        A(box((-1.7,.012,1.6),(2.6,.02,1.5),'d96a5a',.008)); A(box((-1.7,.026,1.6),(2.2,.012,1.15),'f2d5a8',.004))
+    if L==3:
+        for x in(-2.55,-1.55,1.55,2.55): pendant(x,2.85+(abs(x)<2)*.14,-.15,'ffd68a','f2c14e')
+        lamps.append(((0,2.9,-.15),'ffd68a',.6))
+        string_lights(3.42,-3.0)
+        plant(-5.0,0,-.4,2.4); plant(5.0,0,-.2,2.2); plant(5.0,0,3.0,1.8); plant(3.35,1.19,-3.1,.8); plant(-3.3,1.19,-3.1,.8); plant(-1.75,2.6,-3.0,.8,True); plant(1.75,2.6,-3.0,.8,True); plant(-.05,2.19,-3.0,.45)
+        A(cyl((-1.7,.015,1.6),1.35,.025,'7a2f6e',seg=48)); A(cyl((-1.7,.03,1.6),1.05,.012,'f2c14e',seg=48)); A(cyl((-1.7,.04,1.6),.95,.012,'3b2a6e',seg=48))
+        for x in(-1.9,1.9):
+            A(box((x,2.85,-3.2),(.62,.5,.05),'f2c14e',.02)); A(box((x,2.85,-3.165),(.5,.38,.02),'2b2b55',0)); A(ball((x,2.83,-3.14),.11,'f59a3c',(1,.85,.3)));
+            for s in(-1,1): A(cyl((x+s*.07,2.95,-3.13),.045,.09,'f59a3c',r2=.004,scale=(1,1,.4),rot=(0,0,-s*.3)))
+    _dst[0]='s'; EX=dict(globals()); EX['city_emit']=CITY_EMIT; room_extra.build(EX); _dst[0]='p'
+    ceil=box((0,3.78,.3),(11.6,.12,7.6),'f0e2d0',0); hidden.append(ceil)   # не виден в игре, но свет от него отражается
+
+# ---------- развёртка ----------
+def prepare(objs,name):
+    o=join(objs,name); me=o.data
+    bm=bmesh.new(); bm.from_mesh(me)
+    bm.normal_update()
+    dead=[f for f in bm.faces if f.normal.z<-.8 or f.normal.y>.8]     # вниз и от камеры — не видно
+    bmesh.ops.delete(bm,geom=dead,context='FACES')
+    bm.to_mesh(me); bm.free()
+    # материалы KayKit читают свою старую развёртку, новую — только запекание
+    uv0=me.uv_layers[0].name if me.uv_layers else None
+    for m in me.materials:
+        nt=m.node_tree
+        for n in list(nt.nodes):
+            if n.type=='TEX_IMAGE' and uv0:
+                u=nt.nodes.new('ShaderNodeUVMap'); u.uv_map=uv0; nt.links.new(u.outputs[0],n.inputs['Vector'])
+    lm=me.uv_layers.new(name='lm'); me.uv_layers.active=lm
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.0, area_weight=0.0, correct_aspect=True)
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=1.6/1024)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    print(name,'граней',len(me.polygons))
+    return o
+
+# ---------- свет по времени суток ----------
+PH={ # солнце: направление НА солнце, цвет, сила; небо; заполнение спереди; лампы, Вт; экспозиция
+ 'morning':dict(sun=((-.62,.45,-.64),'ffd2a0',4.6), sky=('b8d4ff',1.0), fill=('ffe6d8',70), lamp=5, exp=1.05),
+ 'day':    dict(sun=((-.38,.8,-.46),'fff5e4',5.0), sky=('bfe0ff',1.6), fill=('f2f6ff',95), lamp=2, exp=1.0),
+ 'sunset': dict(sun=((-.74,.27,-.62),'ff8a3c',8.0), sky=('ff8f8a',.8), fill=('b488e0',50), lamp=18, exp=1.05),
+ 'evening':dict(sun=((.45,.55,-.7),'6f8dff',1.0), sky=('28306e',.6), fill=('6a6ad8',24), lamp=42, exp=1.12)}
+lights=[]
+def set_light(ph):
+    p=PH[ph]; sc=bpy.context.scene
+    for m in bpy.data.materials:      # окна домов горят по-настоящему только вечером и на закате
+        b=m.node_tree.nodes.get('Principled BSDF') if m.node_tree else None
+        if b and m.name.startswith('mffd98a'): b.inputs['Emission Strength'].default_value={'morning':.15,'day':0,'sunset':.9,'evening':2.6}[ph]
+    for o in lights: bpy.data.objects.remove(o)
+    lights.clear()
+    def add(kind,pos,col,energy,**kw):
+        l=bpy.data.lights.new('l',kind); l.color=lin(hexc(col))[:3]; l.energy=energy
+        for k,v in kw.items(): setattr(l,k,v)
+        o=bpy.data.objects.new('l',l); sc.collection.objects.link(o); o.location=B(pos); lights.append(o); return o
+    d,c,e=p['sun']; s=add('SUN',(0,6,0),c,e,angle=math.radians(2.0)); s.rotation_euler=B(d).normalized().to_track_quat('Z','Y').to_euler()
+    f=add('AREA',(.6,2.9,4.6),p['fill'][0],p['fill'][1],size=5.0); f.rotation_euler=B((-.1,.4,1)).normalized().to_track_quat('Z','Y').to_euler()
+    for pos,col,k in lamps: add('POINT',pos,col,p['lamp']*k,shadow_soft_size=.09)
+    w=sc.world; bg=w.node_tree.nodes['Background']; bg.inputs[0].default_value=lin(hexc(p['sky'][0])); bg.inputs[1].default_value=p['sky'][1]
+
+def denoise(rgb):
+    sc=bpy.context.scene; h,w,_=rgb.shape
+    im=bpy.data.images.new('dn_in',w,h,float_buffer=True,alpha=True)
+    im.pixels.foreach_set(np.dstack([rgb,np.ones((h,w),np.float32)]).ravel())
+    ng=bpy.data.node_groups.new('c','CompositorNodeTree'); sc.compositing_node_group=ng
+    ng.interface.new_socket(name='Image',in_out='OUTPUT',socket_type='NodeSocketColor')
+    a=ng.nodes.new('CompositorNodeImage'); a.image=im; d=ng.nodes.new('CompositorNodeDenoise'); o=ng.nodes.new('NodeGroupOutput')
+    ng.links.new(a.outputs['Image'],d.inputs['Image']); ng.links.new(d.outputs['Image'],o.inputs['Image'])
+    r=sc.render; r.resolution_x=w; r.resolution_y=h; r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_depth='32'
+    r.filepath=S+f'/dn{L}.exr'; bpy.ops.render.render(write_still=True)
+    e=bpy.data.images.load(r.filepath); buf=np.empty(w*h*4,np.float32); e.pixels.foreach_get(buf)
+    bpy.data.images.remove(e); bpy.data.images.remove(im); sc.compositing_node_group=None; bpy.data.node_groups.remove(ng)
+    return buf.reshape(h,w,4)[...,:3]
+
+def develop(c,exp):
+    c=np.maximum(c*exp,0)
+    k=.78; c=np.where(c<k,c,k+(1-k)*(1-np.exp(-(c-k)/(1-k)*.8)))          # мягкое плечо: окна и лампы не выгорают
+    y=c@np.array([.2126,.7152,.0722],np.float32); c=np.clip(y[...,None]+(c-y[...,None])*1.1,0,1)
+    s=np.where(c<=.0031308,c*12.92,1.055*np.power(c,1/2.4)-.055)
+    s=s+(np.random.default_rng(1).random(s.shape[:2])[...,None]-.5)/255
+    return Image.fromarray((np.clip(s,0,1)*255+.5).astype(np.uint8)[::-1])
+
+CITY_EMIT=1.0
+build()
+atl={'shell':prepare(shell,'shell'),'props':prepare(props,'props')}
+sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.render.threads_mode='FIXED'; sc.render.threads=3; sc.cycles.max_bounces=5; sc.cycles.diffuse_bounces=4
+sc.cycles.sample_clamp_indirect=6; sc.view_settings.view_transform='Standard'
+w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True
+cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co
+os.makedirs(OUT,exist_ok=True)
+for ph in PHASES:
+    set_light(ph)
+    for name,o in atl.items():
+        t0=time.time()
+        img=bpy.data.images.new('bake',SIZE,SIZE,float_buffer=True,alpha=True)
+        for m in o.data.materials:
+            nt=m.node_tree; n=nt.nodes.get('BAKE') or nt.nodes.new('ShaderNodeTexImage'); n.name='BAKE'; n.image=img; nt.nodes.active=n
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
+        bpy.ops.object.bake(type='COMBINED', margin=6, use_clear=True, uv_layer='lm')
+        buf=np.empty(SIZE*SIZE*4,np.float32); img.pixels.foreach_get(buf); bpy.data.images.remove(img)
+        rgb=buf.reshape(SIZE,SIZE,4)[...,:3].astype(np.float32)
+        try: rgb=denoise(rgb)
+        except Exception as ex: print('без шумоподавления:',ex)
+        develop(rgb,PH[ph]['exp']).save(f'{OUT}/l{L}_{ph}_{name}.jpg',quality=91,subsampling=0)
+        print(f'готово уровень {L} {ph} {name} за {time.time()-t0:.0f} с',flush=True)
+# модели: только геометрия и новая развёртка
+white=mat('ffffff')
+for name,o in atl.items():
+    me=o.data
+    while len(me.uv_layers)>1: me.uv_layers.remove(next(u for u in me.uv_layers if u.name!='lm'))
+    me.materials.clear(); me.materials.append(white)
+    for p in me.polygons: p.material_index=0
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=f'{OUT}/l{L}_{name}.glb', export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_normals=True)
+print('УРОВЕНЬ',L,'ГОТОВ')
