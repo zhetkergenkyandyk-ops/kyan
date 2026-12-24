@@ -2,11 +2,11 @@
 Готовое пропускается. Имя → (секунды, описание)."""
 import os, subprocess, sys
 M = {
+ 'h_slide2': (3.5, 'A person runs and then does a baseball slide on the floor, then stands up.'),
  'h_sprint': (4, 'A person sprints forward as fast as possible in a straight line with powerful athletic strides.'),
  'h_vault': (4, 'A person runs and vaults over a waist-high obstacle using one hand, then lands and keeps running.'),
  'h_slide': (4, 'A person runs forward, slides on the ground feet first under a low obstacle, then gets up and keeps running.'),
  'h_roll': (3, 'A person running dives into a quick forward parkour roll and stands up running.'),
- 'h_jump': (3.5, 'A person runs forward and leaps far over a gap, lands and keeps running.'),
  'h_climb': (4.5, 'A person jumps up, grabs the top of a tall wall with both hands, climbs over it and drops down on the other side.'),
  'h_walk': (5, 'A tense person walks forward with quick confident steps.'),
  'h_sneak': (6, 'A person sneaks forward stealthily in a low crouch with bent knees.'),

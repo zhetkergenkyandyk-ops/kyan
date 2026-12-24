@@ -1,4 +1,5 @@
 """Набор движений персонажей. Правая рука — отрицательный X, вперёд — +Z. Жертва в парных казнях стоит на D метров впереди."""
+import json, os
 import numpy as np
 from motion import *
 D = .60
@@ -10,7 +11,33 @@ def loops(rig, table):
     for name, src, a, b, kw in table:
         R, X, dt, sp, e = loop(rig, src, a, b, **kw); SPEED[name] = sp; Q, X = pack(rig, R, X); out.append((name, np.arange(len(Q)) * dt, Q, X)); print(f'  {name}: {len(Q) * dt:.2f} c, {sp:.2f} м/с, шов {e:.3f}', flush=True)
     return out
-SPEED = {}
+SPEED = {}; ROOT = {}
+KMO = os.environ.get('KIMODO', '/tmp/claude-0/s/801366856958/scratchpad/km/out')
+def lift(rig, R, X):
+    """тело не уходит под пол: голова, спина, таз, локти и кисти со своим радиусом"""
+    r = {'head': .17, 'neck': .10, 'spine3': .16, 'spine2': .16, 'pelvis': .15, 'forearm_l': .06, 'forearm_r': .06, 'hand_l': .05, 'hand_r': .05, 'calf_l': .07, 'calf_r': .07}; up = []
+    for g, x in zip(R, X): P = rig.globals(g, x); h = P[BI['head']] + g[BI['head']] @ [0, .09, .02]; up.append(max([r['head'] - .04 - h[1]] + [v - P[BI[k]][1] for k, v in r.items()] + [0]))
+    up = np.array(up); m = np.array([up[max(i - 2, 0):i + 3].max() for i in range(len(up))]); m = np.convolve(np.pad(m, 2, 'edge'), np.ones(5) / 5, 'valid'); X = X.copy(); X[:, 1] += np.maximum(m, up); return X
+def trav(rig, name, src, a, b, curl=.5, land=.12, kick=None, over=False):
+    """движение с перемещением (перемахнуть, подкат, перекат): вперёд — отдельной кривой ROOT, в клипе остаётся только тело и высота"""
+    R, X, dt = retarget(rig, src, a, b, FPS, curl); d = X[-1] - X[0]; R, X = face(R, X, -np.arctan2(d[0], d[2])); X = ground(rig, R, X, 12); f = footmin(rig, R, X); X[:, 1] += np.maximum(-f, 0) * .8; X = lift(rig, R, X); f = footmin(rig, R, X)
+    z = np.maximum.accumulate(X[:, 2] - X[0, 2]); z = np.convolve(np.pad(z, 2, 'edge'), np.ones(5) / 5, 'valid'); z -= z[0]; X[:, 2] -= X[0, 2] + z; X[:, 0] = 0
+    ROOT[name] = dict(dt=dt, z=[round(float(v), 3) for v in z], top=round(float(np.sort(f)[-4:].min()), 3), **({'kick': kick} if kick else {})); print(f'  {name}: {len(R) * dt:.2f} c, {z[-1]:.2f} м, просвет {ROOT[name]["top"]:.2f}', flush=True)
+    Q, X = pack(rig, R, X); return (name, np.arange(len(Q)) * dt, Q, X)
+def act(rig, name, src, a, b, curl=.9, ends=None, keep=True):
+    """удар, боль, смерть на месте: ends — авторская стойка (H), к которой подводятся начало и конец"""
+    R, X, dt = retarget(rig, src, a, b, FPS, curl); R, X = face(R, X, -heading(R[:4])); X = ground(rig, R, X, 10); X[:, [0, 2]] -= X[0, [0, 2]]; f = footmin(rig, R, X); X[:, 1] += np.maximum(-f, 0); X = lift(rig, R, X)
+    if ends is not None:   # плавный вход из стойки и выход в неё
+        k, H, tail = ends; g, x = pose(rig, {**BASE, **k}, H); q0 = m2q(g); Q = cont(m2q(R)); n = len(Q); t = np.arange(n) * dt; w = np.clip(1 - t / .14, 0, 1)
+        if tail: w = np.maximum(w, np.clip(1 - (t[-1] - t) / .22, 0, 1)); X[:, [0, 2]] *= (np.clip((t[-1] - t) / .35, 0, 1))[:, None]
+        w = (w * w * (3 - 2 * w))[:, None, None]; s = np.sign((Q * q0[None]).sum(-1))[..., None]; Q = Q * (1 - w) + q0[None] * s * w; Q /= np.linalg.norm(Q, axis=-1, keepdims=True); R = q2m(Q); w = w[:, 0]; X[:, 1:2] = X[:, 1:2] * (1 - w) + x[1] * w
+    Q, X = pack(rig, R, X); return (name, np.arange(len(Q)) * dt, Q, X)
+def keyroot(rig, H, name, keys, zk, top=0., kick=None):
+    """авторское движение с перемещением: zk — [(t, метры вперёд)]"""
+    c = key(rig, H, name, keys); t = c[1]; z = np.interp(t, *zip(*zk)); z = np.convolve(np.pad(z, 3, 'edge'), np.ones(7) / 7, 'valid'); z -= z[0]
+    ROOT[name] = dict(dt=float(t[1] - t[0]), z=[round(float(v), 3) for v in z], top=top, **({'kick': kick} if kick else {})); return c
+def km(name): return os.path.exists(f'{KMO}/{name}/root_positions.f32')
+def meta(name): d = KMO + '/../meta'; os.makedirs(d, exist_ok=True); json.dump({'speed': SPEED, 'root': ROOT}, open(f'{d}/{name}.json', 'w'))
 def mocap(rig, name, src, a, b, curl=.5, center=True, yaw=None):
     R, X, dt = retarget(rig, src, a, b, FPS, curl); y = heading(R[:3]) if yaw is None else yaw; R, X = face(R, X, -y); X = ground(rig, R, X, 5); X[:, [0, 2]] -= X[0, [0, 2]] if center else 0
     f = footmin(rig, R, X)   # таз не проваливается
@@ -122,6 +149,7 @@ def make(name):
             out.append(key(rig, H, 'corpse', [(0, PRONE), (.1, PRONE)])); out.append(key(rig, H, 'corpse2', [(0, SUPINE), (.1, SUPINE)])); SIT = {**PRONE, **K(py=-.84, pz=0, prx=-14, pry=0, sx=16, sy=0, sz=8, hx=24, hy=14, hz=10, fr=(-.24, 0, .78, 25), fl=(.20, 0, .82, -25), frp=-10, flp=-10, kr=(-.3, 1, .2), kl=(.3, 1, .2), rx=-.42, ry=.05, rz=.10, lx=.36, ly=.06, lz=.22)}; out.append(key(rig, H, 'sit', [(0, SIT), (.1, SIT)])); HNG = {**BASE, **K(py=.05, hx=34, hz=12, sx=6, rx=-.20, ry=.86, rz=.04, lx=.20, ly=.86, lz=.04, fr=(-.09, .03, 0, 15), fl=(.09, .03, 0, -15), frp=50, flp=50)}; out.append(key(rig, H, 'hang', [(0, HNG), (1.7, K(prz=1.5, pry=4)), (3.4, HNG)]))
             if name == 'director': out.append(key(rig, H, 'bow', [(0, ST), (.8, K(prx=26, sx=30, hx=10, rx=.06, ry=1.02, rz=.34, lx=.62, ly=1.2, lz=-.1)), (1.6, K()), (2.4, ST)])); out.append(key(rig, H, 'kneel', [(0, FS), (.4, {**KNEEL, **K(sx=14, hx=14, rx=-.3, ry=.7, rz=.15, lx=.12, ly=1.0, lz=.2)}), (3., K(sx=18))]))
             for k, (a, b, e) in ex.items(): out.append(key(rig, H, 'die_' + k, b))
+        from kimodo_set import apply; out = apply(name, rig, H, out); meta(name)
         return out
     return f
 
@@ -129,4 +157,8 @@ def make(name):
 def data_lua(path):
     o = ['-- создано tools/anims.py: события парных казней и скорости ходьбы', 'return {', f'  D = {D},', '  exec = {']
     for k, (a, b, e) in executions().items(): o.append(f"    {k} = {{ len = {a[-1][0]}, ev = {{ " + ', '.join(f"{{{t}, '{n}'}}" for t, n in e) + ' } },')
+    o.append('  },'); S = {}; Z = {}
+    for n in ('hero', 'orderly', 'hunter', 'runner', 'director'): m = json.load(open(f'{KMO}/../meta/{n}.json')); S[n] = m['speed']; Z.update(m['root'])
+    o.append('  speed = { ' + ', '.join(f'{n} = {{ ' + ', '.join(f'{k} = {v:.3f}' for k, v in s.items() if k != 'idle') + ' }' for n, s in S.items()) + ' },'); o.append('  root = {')
+    for k, r in Z.items(): o.append(f"    {k} = {{ dt = {r['dt']:.5f}, top = {r['top']}, " + (f"kick = {r['kick']}, " if 'kick' in r else '') + 'z = { ' + ', '.join(str(v) for v in r['z']) + ' } },')
     open(path, 'w').write('\n'.join(o + ['  },', '}']) + '\n')

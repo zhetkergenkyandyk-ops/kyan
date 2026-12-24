@@ -21,7 +21,7 @@ def mats(g):
 
 def arm_(m): return m.w[:, [BI[f'{b}_{s}'] for b in ('upperarm', 'forearm', 'hand') for s in 'lr'] + [BI[f'f{k}{x}_{s}'] for k in '12345' for x in 'ab' for s in 'lr']].sum(1) > .3
 def opened(out):
-    from people import Person, dress, splash, mist, gore_on; B = Person('Sports_Male_01'); B.m = B.ms['body']; rig = Rig(B.J); H = B.H / 1.8; g = GLB(); mats(g); gore_mat(g); A = anat(); J = B.J
+    import people; people.CLEAN = False; from people import Person, dress, splash, mist, gore_on; B = Person('Sports_Male_01'); B.m = B.ms['body']; rig = Rig(B.J); H = B.H / 1.8; g = GLB(); mats(g); gore_mat(g); A = anat(); J = B.J
     P = {**BASE, **dict(rx=-.42, ry=.86, rz=-.02, lx=.40, ly=.88, lz=.04, hx=-14, hy=22, jaw=7, fr=(-.13, 0, 0, 22), fl=(.13, 0, 0, -22), rg=(0, 0, 1), lg=(0, 0, 1))}; G, root = pose(rig, P, H); JP = rig.globals(G, root)
     def skinned(m): off = JP - np.einsum('nij,nj->ni', G, J); R = np.einsum('vb,bij->vij', m.w, G); t = m.w @ off; n = m.N(); m = m.copy(); m.v = np.einsum('vij,vj->vi', R, m.v) + t; m._n = np.einsum('vij,vj->vi', R, n); return m
     # разрез: знаковая функция эллипса на передней стороне

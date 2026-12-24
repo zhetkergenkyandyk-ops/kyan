@@ -88,6 +88,7 @@ class Rig:
 
 
 def retarget(rig, name, a=0, b=None, fps=FPS, curl=.45):
+    if name.startswith('km:'): from kimodo_rt import retarget_km; return retarget_km(rig, name[3:], a, b, fps, curl)
     ix, G, pos, dt = bvh(name); st = max(1, round(1 / fps / dt)); T = G[0]; J = rig.J; n0 = 1 + int(a / dt); n1 = len(G) if b is None else 1 + int(b / dt)
     fr = np.arange(n0, min(n1, len(G)), st); tp = pos[0]
     leg = np.linalg.norm(tp[ix['LeftLeg']] - tp[ix['LeftUpLeg']]) + np.linalg.norm(tp[ix['LeftFoot']] - tp[ix['LeftLeg']]); k = (rig.len['l'][2] + rig.len['l'][3]) / leg

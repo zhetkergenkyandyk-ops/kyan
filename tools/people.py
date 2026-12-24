@@ -48,7 +48,9 @@ def splash(P, c, r, seed, drip=0., hard=.12):
 def mist(P, seed, dens=.5, scale=1.):
     """мелкие неровные капли"""
     q = np.nan_to_num(P); z = ss(.42, .62, fbm(q * 6 + seed, 3)); w = warp(q, 90, .006, seed); a = fbm(w * 300 / scale + seed, 2); b = fbm(w * 130 / scale + seed + 9, 2); return np.maximum(ss(.80 - .08 * dens, .84 - .08 * dens, a), ss(.80 - .06 * dens, .83 - .06 * dens, b)) * z
+CLEAN = True   # персонажи начинают чистыми: кровь появляется в игре из ран и брызг (E.wound, E.splash)
 def gore_on(c, r, n, b, soak=1.):
+    if CLEAN: return c, r, n
     """кровь: по краю подсохшая и темнее, в ткань впитывается, на коже блестит"""
     b = np.clip(b, 0, 1); l = lum(c)[..., None]; h, w = b.shape; v = fbm(np.stack([np.mgrid[0:h, 0:w][1] / w * 34, np.mgrid[0:h, 0:w][0] / h * 34, b * 0], -1), 4)
     if soak > .5:

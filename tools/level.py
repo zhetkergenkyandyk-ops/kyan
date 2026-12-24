@@ -139,7 +139,7 @@ def populate():
     light(-31, 2.86, -46.8, 6.5, 8, COLD, .2, 'spot', True, 'lamp'); light(-31, 2.86, -55.0, 5.5, 7.5, SICK, .8, 'spot', True, 'lamp'); light(-31, 2.86, -65.8, 6.5, 8, COLD, .3, 'spot', True, 'lamp'); [node('MeshInstance3D', 'lamp_off', 'Props', position=(-31, 3, z), mesh=9, mesh_file='res://props/lamp_off.glb') for z in (-51, -60.4)]
     prop('gurney', -32.05, -47.6, -2); prop('wheelchair', -30.1, -50.6, 200); prop('gurney_body', -30.0, -54.2, 3); prop('barrel', -33.0, -51.0); prop('carton', -29.0, -58.5); prop('carton', -29.0, -58.5, 24, .4, solid=False); prop('chair', -32.1, -62.6, 60); prop('chair', -32.1, -63.3, 110); prop('radiator', -32.40, -45.4, 90, solid=False); prop('radiator', -32.40, -66.4, 90, solid=False); prop('bed', -32.0, -59.6, 0); prop('cabinet', -29.72, -67.8, -90)
     fl('drag', -31, -45.6, 3.2, .8, 90); fl('drag', -30.8, -49, 3.4, .8, 92); fl('pool', -30.3, -53.6, 1.6); fl('splat1', -31.4, -57.3, 1.7); fl('splat3', -31, -66.8, 1.6); [fl('foot', -31.3 + (i % 2) * .22, -58.2 - i * .62, .13, .31, 180 + (i % 3 - 1) * 7) for i in range(12)]; decal('wall', -32.494, 1.6, -56.6, 2., 2., '+x'); decal('w_live', -32.494, 1.8, -64.9, 3, 1.5, '+x'); decal('p_missing', -29.506, 1.6, -60.4, .42, .60, '-x', 4); decal('p_smile', -32.494, 1.65, -49, .60, .84, '+x', 3); decal('hand', -29.506, 1.3, -47.6, .22, .28, '-x', 15); decal('wall', -29.506, 1.4, -51.8, 1.5, 1.5, '-x')
-    GAME['enemies'] += [('hunter', -31, -52, 'cleaver', [(-31, -45.4), (-31, -56.8)], 1.0), ('orderly', -31.3, -64, 'club', [(-31.2, -68.2), (-31.2, -57.8)], 1.0), ('runner', -31.3, -61, 'knife', [(-31.3, -61.4), (-31.2, -67.4)], .8)]; GAME['hide'] += [(-33.0, -52.2), (-28.9, -57.4)]
+    GAME['enemies'] += [('hunter', -31, -52, 'cleaver', [(-31, -45.4), (-31, -56.8)], 1.0), ('orderly', -31.3, -64, 'club', [(-31.2, -68.2), (-31.2, -59.4)], 1.0), ('runner', -31.3, -61, 'knife', [(-31.3, -61.4), (-31.2, -67.4)], .8)]; GAME['hide'] += [(-33.0, -52.2), (-28.9, -57.4)]
     GAME['doors'] += [('dw', -29.25, -64, 1, 1.0, None, ''), ('d6', -30.75, -69.75, 0, 1.5, None, '')]; light(-25.8, 2.2, -64.2, 2.4, 6, WARM, .3, 'omni', True, 'bulb'); [prop('bed', x, -66.0, 0) for x in (-27.6, -25.4)]; prop('bed', -24.0, -62.2, 0); prop('table', -26.6, -61.45, 0); prop('chair', -26.6, -62.2, 180); GAME['items'] += [('pistol', -26.4, .80, -61.45), ('ammo', -26.9, .76, -61.4), ('pills', -27.0, .765, -61.55), ('bottle', -23.5, .1, -64.6), ('note', -26.55, .765, -61.6)]; GAME['decor'] += [('sit', -27.6, .0, -63.2, 150)]; fl('pool', -27.5, -62.8, 1.4); decal('wall', -28.994, 1.2, -62.2, 1.5, 1.5, '+x'); decal('p_missing', -25, 1.65, -66.994, .42, .6, '+z', 2); decal('p_s_arch', -30.75, 2.42, -69.496, .9, .22, '+z')
     # --- архив ---
     light(-31, 3.05, -72.6, 5.5, 8, WARM, .15, 'spot', True, 'lamp', 90); light(-35.4, 3.05, -78.0, 5.0, 7.5, WARM, .7, 'spot', True, 'lamp', 90); light(-26.4, 3.05, -79.4, 6, 8, COLD, .2, 'spot', True, 'lamp', 90)
@@ -183,6 +183,11 @@ def dress_up():
     for x, z, yaw in ((.95, -15.0, 40), (-3.0, -38.7, 200), (-30.2, -60.0, 120), (-34.0, -80.6, 20)): P('rat', x, .004, z, yaw)
 
 
+def parkour():
+    """завалы поперёк коридоров: Марк перемахивает с разбега, охотники протискиваются сбоку"""
+    for n, x, z, yaw in (('gurney', -.42, -22.7, 90), ('bed', .44, -19.2, 90), ('gurney', -12.4, -37.6, 0), ('bed', -18.2, -38.42, 0), ('bed', -31.42, -58.05, 90), ('gurney', -30.58, -65.6, 90), ('bed', -14.2, -79.9, 0)): prop(n, x, z, yaw)
+
+
 def colliders():
     """стены: прямоугольники из пустых клеток вокруг комнат"""
     v = grid < 0; near = np.zeros_like(v); 
@@ -215,7 +220,7 @@ def lua(v):
     if isinstance(v, dict): return '{' + ', '.join(f'{k} = {lua(x)}' for k, x in v.items()) + '}'
     return f'{v:.4g}'
 def main(out):
-    parts = shell(f'{out}/level'); populate(); dress_up(); colliders(); rows = [''.join('#' if grid[i, j] < 0 else '.' if walk[i, j] else 'o' for j in range(NX)) for i in range(NZ)]
+    parts = shell(f'{out}/level'); populate(); dress_up(); parkour(); colliders(); rows = [''.join('#' if grid[i, j] < 0 else '.' if walk[i, j] else 'o' for j in range(NX)) for i in range(NZ)]
     # проверка: до всех точек можно дойти
     from collections import deque
     cell = lambda x, z: (int((z - Z0) / C), int((x - X0) / C)); s = cell(GAME['start'][0], GAME['start'][1]); seen = {s}; q = deque([s])
