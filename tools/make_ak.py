@@ -1,8 +1,8 @@
 # АК-74М: ствольная коробка, крышка, магазин, цевьё, приклад, дульный тормоз, коллиматор. Ствол — вдоль +Y (в движке −Z), начало координат — спуск.
 import sys,os,math; sys.path.insert(0,os.path.dirname(__file__)); from blib import *
-OUT=sys.argv[-1]; reset()
-steel=mat('steel',(.028,.029,.031),.38,.85,wear=.75,dirt=.5,noise=.18,nscale=60)
-poly=mat('poly',(.017,.017,.018),.55,0,wear=.12,wearcol=(.10,.10,.10),dirt=.55,noise=.2,nscale=140,bump=.35)
+OUT=sys.argv[-1]; KIND=os.environ.get('KIND','ak74'); SG=KIND=='saiga'; RPK=KIND=='rpk'; reset()   # ak74 | saiga (12-й калибр) | rpk
+steel=mat('steel',(.028,.029,.031),.38,.85,wear=.34,wearcol=(.13,.13,.135),dirt=.5,noise=.18,nscale=60)
+poly=mat('poly',(.017,.017,.018),.55,0,wear=.12,wearcol=(.045,.045,.046),dirt=.55,noise=.2,nscale=140,bump=.35)
 mag=mat('mag',(.022,.019,.017),.45,0,wear=.2,wearcol=(.12,.10,.09),dirt=.6,noise=.2,nscale=110,bump=.25)
 bare=mat('bare',(.30,.29,.28),.32,.95,wear=.3,dirt=.4)
 glass=mat('glass',(.02,.035,.05),.06,.6,dirt=.1,noise=.05,bump=0)
@@ -33,10 +33,10 @@ g=extr([(-.012,-.002),(-.022,-.030),(-.040,-.088),(-.046,-.102),(-.080,-.094),(-
 for i in range(7): z=-.03-.009*i; y=-.040-.0033*i-.004; box((0,y+.002,z),(.0302,.026,.0028),poly,.0008,rot=(-18,0,0))
 # магазин: изогнутый короб с рёбрами
 def magsec(t):
-    a=t*.52; R=.40; y=.103+R*(1-math.cos(a))*1.0; z=-.003-R*math.sin(a)*1.02; return y,z,a
+    a=t*(.30 if SG else .66 if RPK else .52); R=.46 if SG else .43 if RPK else .40; y=.103+R*(1-math.cos(a))*1.0; z=-.003-R*math.sin(a)*1.02; return y,z,a
 bm=bmesh.new(); rings=[]; n=14
 for i in range(n+1):
-    y,z,a=magsec(i/n); w=.0118; d=.0305
+    y,z,a=magsec(i/n); w=.0165 if SG else .0118; d=.0350 if SG else .0305
     ring=[]
     for sx,sy in ((-1,-1),(-1,-.75),(-.85,-.75),(-.85,.75),(-1,.75),(-1,1),(1,1),(1,.75),(.85,.75),(.85,-.75),(1,-.75),(1,-1)):
         yy=sy*d; ring.append(bm.verts.new((sx*w,y+yy*math.cos(a),z+yy*math.sin(a))))
@@ -45,9 +45,9 @@ for i in range(n):
     for k in range(12): bm.faces.new([rings[i][k],rings[i][(k+1)%12],rings[i+1][(k+1)%12],rings[i+1][k]])
 bm.faces.new(rings[0]); bm.faces.new(rings[-1][::-1]); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); me=bpy.data.meshes.new('m'); bm.to_mesh(me); bm.free(); from blib import _finish; mg=_finish(me,'magbody',mag,.0012); mg['mag']=1
 for t in (.32,.44,.56,.68,.80):
-    y,z,a=magsec(t); q=box((0,y,z),(.0222,.048,.004),mag,.001,rot=(math.degrees(a),0,0)); q['mag']=1
-y,z,a=magsec(1.0); q=box((0,y,z-.001),(.027,.066,.008),mag,.0018,rot=(math.degrees(a),0,0)); q['mag']=1
-y,z,a=magsec(.0); q=cyl((0,y-.02,z+.010),(0,y+.024,z+.0115),.0045,brass,r2=.0025,seg=12); q['mag']=1
+    y,z,a=magsec(t); q=box((0,y,z),(.0318 if SG else .0222,.056 if SG else .048,.004),mag,.001,rot=(math.degrees(a),0,0)); q['mag']=1
+y,z,a=magsec(1.0); q=box((0,y,z-.001),(.037 if SG else .027,.074 if SG else .066,.008),mag,.0018,rot=(math.degrees(a),0,0)); q['mag']=1
+y,z,a=magsec(.0); q=cyl((0,y-.02,z+.010),(0,y+.024,z+.0115),.0092 if SG else .0045,brass,r2=.0090 if SG else .0025,seg=12); q['mag']=1
 # цевьё
 hp=[(-.0225,.012),(-.0245,.024),(-.0225,.040),(-.017,.044),(.017,.044),(.0225,.040),(.0245,.024),(.0225,.012),(.014,.002),(-.014,.002)]
 hg=extr(hp,.188,.345,poly,.003,axis='y',seg=3); extr([(x*1.07,(z-.023)*1.07+.023) for x,z in hp],.232,.318,poly,.003,axis='y')
@@ -57,13 +57,21 @@ extr([(x*1.05,(z-.023)*1.05+.023) for x,z in hp],.184,.193,steel,.001,axis='y');
 up=[(math.cos(math.pi*i/10)*.0165,.056+math.sin(math.pi*i/10)*.026) for i in range(11)]; ug=extr(up,.196,.338,poly,.002,axis='y')
 for k in range(4): cut(ug,box((0,.222+.030*k,.074),(.05,.012,.007),poly,0))
 # ствол, газовый узел
-cyl((0,.18,.034),(0,.60,.034),.0076,steel,seg=24); cyl((0,.33,.067),(0,.432,.067),.0088,steel); extr([(.395,.024),(.395,.045),(.402,.078),(.436,.078),(.436,.056),(.424,.045),(.424,.024)],-.0095,.0095,steel,.003)
+cyl((0,.18,.034),(0,.80 if RPK else .60,.034),.0118 if SG else .0092 if RPK else .0076,steel,seg=24); cyl((0,.33,.067),(0,.432,.067),.0088,steel); extr([(.395,.024),(.395,.045),(.402,.078),(.436,.078),(.436,.056),(.424,.045),(.424,.024)],-.0095,.0095,steel,.003)
 cyl((0,.345,.013),(0,.572,.018),.0026,steel,seg=10)       # шомпол
 extr([(.517,.022),(.514,.046),(.522,.062),(.526,.094),(.541,.094),(.545,.062),(.553,.046),(.553,.022)],-.009,.009,steel,.0028); cyl((0,.534,.085),(0,.534,.107),.0016,steel,seg=8)
 for s in (-1,1): extr([(.523,.088),(.522,.112),(.546,.112),(.545,.088)],s*.0085,s*.0112,steel,.0008)
-# дульный тормоз
-mb=lathe([(0,.0118),(.004,.0128),(.02,.0128),(.024,.0118),(.076,.0118),(.082,.0128),(.090,.0125)],(0,.588,.034),(0,1,0),steel,28)
-cut(mb,cyl((0,.61,.034),(0,.70,.034),.0052,steel),box((0,.636,.034),(.05,.013,.012),steel,0),box((0,.655,.034),(.05,.008,.012),steel,0))
+# дульное устройство
+if SG:
+    mb=lathe([(0,.0118),(.003,.0150),(.05,.0150),(.054,.0140),(.060,.0140)],(0,.588,.034),(0,1,0),steel,28); cut(mb,cyl((0,.60,.034),(0,.68,.034),.0098,steel))
+elif RPK:
+    mb=lathe([(0,.0092),(.004,.0118),(.02,.0118),(.022,.0100),(.056,.0100),(.060,.0108),(.064,.0100)],(0,.790,.034),(0,1,0),steel,28); cut(mb,cyl((0,.81,.034),(0,.90,.034),.0050,steel),box((0,.829,.034),(.05,.024,.004),steel,0),box((0,.829,.034),(.004,.024,.05),steel,0))
+    for q in (-1,1):   # сошки сложены вдоль ствола
+        tube([(q*.012,.735,.020),(q*.016,.70,.008),(q*.014,.47,.004)],.0052,steel,10); box((q*.014,.462,.004),(.014,.026,.012),steel,.002)
+    extr([(.728,.014),(.728,.050),(.750,.050),(.750,.014)],-.016,.016,steel,.003)
+else:
+    mb=lathe([(0,.0118),(.004,.0128),(.02,.0128),(.024,.0118),(.076,.0118),(.082,.0128),(.090,.0125)],(0,.588,.034),(0,1,0),steel,28)
+    cut(mb,cyl((0,.61,.034),(0,.70,.034),.0052,steel),box((0,.636,.034),(.05,.013,.012),steel,0),box((0,.655,.034),(.05,.008,.012),steel,0))
 # прицельная колодка
 extr([(.150,.050),(.150,.074),(.158,.083),(.186,.083),(.200,.074),(.200,.050)],-.0125,.0125,steel,.002); box((0,.178,.087),(.012,.05,.004),steel,.0007,rot=(4,0,0)); box((0,.153,.0905),(.020,.006,.008),steel,.0007)
 # приклад
@@ -83,9 +91,9 @@ A=[o for o in solids() if not o.get('mag')]; M=[o for o in solids() if o.get('ma
 a=join('ak',A+M); print('треугольников',sum(len(p.vertices)-2 for p in a.data.polygons))
 mi={i for i,m in enumerate(a.data.materials) if m.name in('mag','brass')}; at=a.data.attributes.new('ismag','INT','FACE')
 for p in a.data.polygons: at.data[p.index].value=1 if p.material_index in mi else 0
-bake(a,'ak74',2048,1.0,OUT)
+bake(a,KIND,2048,1.0,OUT)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT')
 for p in a.data.polygons: p.select=a.data.attributes['ismag'].data[p.index].value==1
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT'); mgo=[o for o in solids() if o!=a][0]; mgo.name='mag'
-export(os.path.join(OUT,'ak74.glb'),[a,mgo]); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'ak74.blend'))
-0 and preview(os.path.join(OUT,'ak_a.png'),(.95,.55,.30),(0,.16,-.0),60); preview(os.path.join(OUT,'ak_b.png'),(-.35,-.45,.28),(0,.1,.03),40)
+export(os.path.join(OUT,KIND+'.glb'),[a,mgo]); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,KIND+'.blend'))
+preview(os.path.join(OUT,KIND+'_a.png'),(.95,.55,.30),(0,.16,-.0),60)

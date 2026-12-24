@@ -1,17 +1,24 @@
 # Руки от первого лица с АК: стойка, перезарядка, бросок гранаты, жгут, пустые руки (планшет/пульт). Начало координат — глаза.
-import sys,os; OUTD,SIDE,NAME=sys.argv[-3:]
+import sys,os,numpy as np; OUTD,SIDE,NAME=sys.argv[-3:]
 src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'make_anim.py')).read().split("CL={}")[0].replace("OUT=sys.argv[-1]","OUT=''"); exec(src)
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from blib import pbr
-LHP=(-.016,.195,-.040); E=V((0,-.10,1.67)); H=E+Rt*.105+F*.29-U*.150
+LHP=(-.050,.200,-.034); LHD=(.42,.88,.14); LHN=(.50,-.22,.84); LHC=(.95,1.05); E=V((0,-.10,1.67)); H=E+Rt*.105+F*.29-U*.150
 def basep(): 
-    p=Pose(); p.rot('Spine1',M.Rotation(.18,3,U)); return p
+    # плечо сдвинуто вперёд: в кадр оно не попадает, а рука иначе не достаёт до цевья
+    p=Pose(); p.rot('Spine1',M.Rotation(.18,3,U)); p._ap(B+'L Clavicle',M.Translation(F*.20+Rt*.05)); return p
 def st(o=(0,0,0),pit=0,yaw=0,roll=0,lh=None,rh=None,mag=None,trig=.35,lcurl=.8,rcurl=1.05):
     """o — сдвиг оружия (право, вперёд, вверх); lh/rh — кисть вне хвата: (точка в осях оружия, направление, ладонь)"""
     p=basep(); r=M.Rotation(yaw,3,U)@M.Rotation(pit,3,Rt); f=r@F; u=r@(M.Rotation(roll,3,F)@U); p.weapon(H+Rt*o[0]+F*o[1]+U*o[2],f,u); w=p.wpn; q=w.to_3x3()
-    p.grip(trig,lh=lh is None,rh=rh is None)
+    p.grip(trig,lh=False,rh=rh is None)
+    if lh is None: p.ik('L',w@V(LHP),(q@V(LHD)).normalized(),(q@V(LHN)).normalized(),V((0,0,-1))-Rt*.45); p.curl('L',LHC[0],LHC[1])
     if lh: p.ik('L',w@V(lh[0]),(q@V(lh[1])).normalized(),(q@V(lh[2])).normalized(),V((0,0,-1))-Rt*.35); p.curl('L',lcurl,.5)
     if rh: p.ik('R',w@V(rh[0]),(q@V(rh[1])).normalized(),(q@V(rh[2])).normalized(),V((0,0,-1))+Rt*.5); p.curl('R',rcurl,.5)
     p.mag=w@M.Translation(V(mag)) if mag else w.copy(); p.mv=mag; return p
+def fix(p):   # длины костей после смешивания; ключица сохраняет сдвиг
+    for n in bones:
+        q=par[n]
+        if q and 'L Clavicle' not in n: p.m[n].translation=p.m[q]@(rest[q].inverted()@rest[n]).translation
+    return p
 def sq(keys,fps=20):
     out=[]; n=int(keys[-1][0]*fps)
     for i in range(n+1):
@@ -50,13 +57,44 @@ bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_faces],context='VERT
 w_='_w' if NAME.endswith('w') else ''
 mt=pbr(NAME+'_arm',T+f'{pre}_body_{SIDE}{w_}.jpg',T+f'{pre}_body_{SIDE}{w_}_orm.jpg',T+f'{pre}_body_nrm.jpg'); me.data.materials.clear(); me.data.materials.append(mt)
 for pl in me.data.polygons: pl.material_index=0
+# ---- рукава: оболочка поверх предплечья и плеча, складки, манжета
+import random; random.seed(4)
+from mathutils import noise as NZ
+bw=[]
+for v in me.data.vertices:
+    g_={gi[g.group]:g.weight for g in v.groups}; h_=sum(w for n,w in g_.items() if 'Hand' in n or 'Finger' in n); bw.append(h_)
+sl=me.copy(); sl.data=me.data.copy(); sl.name='sleeve'; bpy.context.scene.collection.objects.link(sl); bm=bmesh.new(); bm.from_mesh(sl.data); bm.verts.ensure_lookup_table(); dl=bm.verts.layers.deform.active
+bmesh.ops.delete(bm,geom=[v for v in bm.verts if bw[v.index]>.42],context='VERTS'); bmesh.ops.subdivide_edges(bm,edges=bm.edges,cuts=2,use_grid_fill=True,smooth=.6); bm.normal_update(); uvl=bm.loops.layers.uv.active; bm.verts.ensure_lookup_table()
+fo={d:(rest[B+d+' Forearm'].translation,rest[B+d+' Hand'].translation,rest[B+d+' UpperArm'].translation) for d in 'LR'}; Mi=me.matrix_world.inverted(); wm=me.matrix_world.copy(); nm3=wm.to_3x3().inverted().transposed(); par_={}
+for v in bm.verts:
+    w0=wm@v.co; d='L' if (w0-fo['L'][0]).length<(w0-fo['R'][0]).length else 'R'; el,ha,up=fo[d]; ax=(ha-el).normalized(); t=(w0-el).dot(ax); L=(ha-el).length; c=el+ax*t
+    if t<0: ax2=(el-up).normalized(); c=up+ax2*(w0-up).dot(ax2); t2=-(el-c).length
+    else: t2=t
+    r=w0-c; a=math.atan2(r.dot(U),r.dot(ax.cross(U))); fold=math.sin(t2*95+NZ.noise(w0*14)*3.2)*.0022*(1+math.cos(a*2)*.5)+NZ.noise(w0*22)*.0045+NZ.noise(w0*60)*.0014
+    k=t2/L; loose=.0125+.007*math.sin(max(0,min(1,k))*3.14)+(.004 if k<.1 else 0); cuff=max(0,1-abs(k-.93)/.05); loose+=cuff*.002; fold*=1-cuff*.8
+    par_[v]=(a,t2,d); nn=(nm3@v.normal).normalized(); v.co=Mi@(w0+nn*(loose+fold))
+for f in bm.faces:
+    aa=[par_[l.vert] for l in f.loops]; am=aa[0][0]
+    for l,(a,t,d) in zip(f.loops,aa):
+        while a-am>math.pi: a-=2*math.pi
+        while a-am<-math.pi: a+=2*math.pi
+        l[uvl].uv=(a/(2*math.pi)*2.0,t*4.4+(0 if d=='L' else .37))
+# толщина манжеты: край загнут внутрь
+ed=[e for e in bm.edges if e.is_boundary]; r=bmesh.ops.extrude_edge_only(bm,edges=ed); nv=[g for g in r['geom'] if isinstance(g,bmesh.types.BMVert)]; cen={}
+for v in nv:
+    w0=wm@v.co; d='L' if (w0-fo['L'][1]).length<(w0-fo['R'][1]).length else 'R'; el,ha,up=fo[d]; ax=(ha-el).normalized(); c=el+ax*(w0-el).dot(ax); v.co=Mi@(c+(w0-c)*.80-ax*.012)
+bm.to_mesh(sl.data); bm.free(); sl.data.materials.clear(); sl.data.materials.append(pbr(NAME+'_sleeve',T+f'camo_{SIDE}{w_}.jpg',T+'camo_orm.jpg',T+'camo_nrm.jpg'))
+for pl in sl.data.polygons: pl.material_index=0; pl.use_smooth=True
 sb=me.modifiers.new('s','SUBSURF'); sb.levels=1
 while me.modifiers[0]!=sb: bpy.ops.object.modifier_move_up(modifier='s')
 bpy.ops.object.modifier_apply(modifier='s')
 bpy.context.view_layer.objects.active=arm; bpy.ops.object.mode_set(mode='EDIT')
+arm.data.edit_bones['Bip01 L Clavicle'].use_connect=False
 for n in('wpn','mag'): e=arm.data.edit_bones.new(n); e.head=(0,0,0); e.tail=(0,10,0)
 bpy.ops.object.mode_set(mode='OBJECT'); wr=W@arm.data.bones['wpn'].matrix_local; wq=wr.to_quaternion(); wt=wr.translation; S0=M.LocRotScale(wt,wq,None)
-n0=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=OUTD+'/ak74.glb'); gun=[o for o in bpy.data.objects if o not in n0 and o.type=='MESH']
+n0=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=OUTD+'/'+os.environ.get('GUN','ak74')+'.glb'); gun=[o for o in bpy.data.objects if o not in n0 and o.type=='MESH']
+for im_ in {n.image for o in gun for m in o.data.materials for n in m.node_tree.nodes if n.type=='TEX_IMAGE' and n.image.colorspace_settings.name!='sRGB' and any(l.to_node.type in('SEPARATE_COLOR','SEPRGB') for l in n.outputs[0].links)}:   # воронёная сталь в копоти: меньше металла, иначе ствол синеет от неба
+    px_=np.empty(len(im_.pixels),np.float32); im_.pixels.foreach_get(px_); px_[2::4]*=.35; px_[1::4]=np.clip(px_[1::4]*1.08+.06,0,1); im_.pixels.foreach_set(px_); im_.update(); im_.pack(); print('МЕТАЛЛ',im_.name)
 for o in gun:
     o.data.transform(o.matrix_world); o.matrix_world=M.Identity(4); o.data.transform(S0); g=o.vertex_groups.new(name='mag' if 'mag' in o.name else 'wpn'); g.add(range(len(o.data.vertices)),1,'REPLACE'); o.parent=arm; o.matrix_parent_inverse=W.inverted(); md=o.modifiers.new('a','ARMATURE'); md.object=arm
 # всё — в начало координат по глазам: сдвиг корня
@@ -67,13 +105,13 @@ for n,fr in CL.items():
     act=bpy.data.actions.new(n); act.use_fake_user=True; arm.animation_data.action=act; tr={}
     for p in fr:
         for k in used:
-            m=(rl[k].inverted()@p.m[par[k]].inverted()@p.m[k]) if par[k] else rl[k].inverted()@p.m[k]; l,q,_=m.decompose(); tr.setdefault(k,[]).append((l if par[k] is None else V((0,0,0)),q))
+            m=(rl[k].inverted()@p.m[par[k]].inverted()@p.m[k]) if par[k] else rl[k].inverted()@p.m[k]; l,q,_=m.decompose(); tr.setdefault(k,[]).append((l if par[k] is None or k=='Bip01 L Clavicle' else V((0,0,0)),q))
         for k,mm in(('wpn',p.wpn),('mag',p.mag)):
             l,q,_=mm.decompose(); m=wl.inverted()@Wi@M.LocRotScale(l,q,None)@S0.inverted()@W@wl; l,q,_=m.decompose(); tr.setdefault(k,[]).append((l,q))
     for k,v in tr.items():
         pv=None
         for path,c in(('location',3),('rotation_quaternion',4)):
-            if path=='location' and k not in('wpn','mag','Bip01 Pelvis'): continue
+            if path=='location' and k not in('wpn','mag','Bip01 Pelvis','Bip01 L Clavicle'): continue
             vals=[]; 
             for l,q in v:
                 if path!='location':
@@ -96,6 +134,6 @@ if '--sheet' in sys.argv:
 else:
     arm.animation_data.action=None; bpy.ops.object.select_all(action='DESELECT')
     for pb in arm.pose.bones: pb.location=(0,0,0); pb.rotation_quaternion=(1,0,0,0)
-    for o in [arm,me]+gun: o.select_set(True)
+    for o in [arm,me,sl]+gun: o.select_set(True)
     os.makedirs(OUTD+'/game',exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=OUTD+f'/game/{NAME}.glb',export_format='GLB',use_selection=True,export_image_format='JPEG',export_image_quality=92,export_animations=True,export_animation_mode='ACTIONS',export_force_sampling=False,export_skins=True,export_morph=False); print('ГОТОВО',NAME,os.path.getsize(OUTD+f'/game/{NAME}.glb')/1e6)

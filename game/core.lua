@@ -73,7 +73,7 @@ end
 -- ---------- эффекты ----------
 local fxroot
 local temp = {}
-function G.initFx(world) fxroot = Node3D.new(); fxroot.name = "FX"; world:add_child(fxroot); temp = {}; G.decals = {}; G.trace = {}; G.shells = {} end
+function G.initFx(world) fxroot = Node3D.new(); fxroot.name = "FX"; world:add_child(fxroot); temp = {}; G.decals = {}; G.trace = {}; G.bits = {} end
 function G.later(node, t) temp[#temp + 1] = {n = node, t = t} end
 local function part(p, o)
   local g = GPUParticles3D.new(); g.position = p
@@ -85,12 +85,12 @@ G.burst, G.part = burst, part
 local V, C = Vector3, Color
 function G.dust(pos, n, k, col)
   burst(pos + n * .05, {amount = 14, lifetime = .9 * k, draw_mode = "Спрайты: дым и пыль", direction = n, spread = .5, initial_velocity_min = .8 * k, initial_velocity_max = 3.2 * k, gravity = V(0, -1.2, 0), damping = 2.5, scale_start = .08 * k, scale_end = .55 * k, color_start = col or C(.36, .30, .23, .55), color_end = C(.36, .31, .25, 0), emission_radius = .03, emission_energy = 1, softness = .3})
-  burst(pos + n * .05, {amount = 8, lifetime = .7, draw_mode = "Кубы", direction = n, spread = .6, initial_velocity_min = 1.5 * k, initial_velocity_max = 5 * k, gravity = V(0, -9.8, 0), scale_start = .022 * k, scale_end = .012, color_start = C(.18, .14, .10), color_end = C(.18, .14, .10), emission_radius = .03, emission_energy = 0})
+  burst(pos + n * .05, {amount = 8, lifetime = .7, draw_mode = "Спрайты: дым и пыль", softness = 0, direction = n, spread = .6, initial_velocity_min = 1.5 * k, initial_velocity_max = 5 * k, gravity = V(0, -9.8, 0), scale_start = .035 * k, scale_end = .02, color_start = C(.18, .14, .10), color_end = C(.18, .14, .10), emission_radius = .03, emission_energy = 0})
 end
 function G.blood(pos, n, k)
   k = k or 1
   burst(pos, {amount = 20, lifetime = .55, draw_mode = "Спрайты: дым и пыль", direction = n, spread = .55, initial_velocity_min = .5, initial_velocity_max = 3.2 * k, gravity = V(0, -6, 0), damping = 1.5, scale_start = .045, scale_end = .22 * k, color_start = C(.22, .01, .008, .85), color_end = C(.14, .005, .005, 0), emission_radius = .03, emission_energy = 0})
-  burst(pos, {amount = 12, lifetime = .8, draw_mode = "Сферы", direction = n, spread = .7, initial_velocity_min = .8, initial_velocity_max = 3.5 * k, gravity = V(0, -9.8, 0), scale_start = .016, scale_end = .008, color_start = C(.18, .005, .005), color_end = C(.16, .0, .0), emission_radius = .03, emission_energy = 0})
+  burst(pos, {amount = 12, lifetime = .8, draw_mode = "Спрайты: дым и пыль", softness = 0, direction = n, spread = .7, initial_velocity_min = .8, initial_velocity_max = 3.5 * k, gravity = V(0, -9.8, 0), scale_start = .026, scale_end = .014, color_start = C(.18, .005, .005), color_end = C(.16, .0, .0), emission_radius = .03, emission_energy = 0})
 end
 function G.sparks(pos, n) burst(pos, {amount = 12, lifetime = .35, direction = n, spread = .7, initial_velocity_min = 3, initial_velocity_max = 9, gravity = V(0, -9.8, 0), scale_start = .018, scale_end = .004, color_start = C(1, .75, .35), color_end = C(1, .3, .05), emission_energy = 6, stretch = .04, emission_radius = .01}) end
 -- пятна: воронки, пробоины, кровь на земле
@@ -108,10 +108,10 @@ function G.tracer(a, b, green)
   m.position = a + d * 2; fxroot:add_child(m); m:look_at(b, V(0, 1, 0)); G.trace[#G.trace + 1] = {m = m, p = a, d = d, L = L - 2.6, s = 0}
 end
 function G.flash(pos, col, e, range, t) local l = OmniLight3D.new(); l.position = pos; l.light_color = col; l.light_energy = e; l.omni_range = range; fxroot:add_child(l); tween(l, "light_energy", 0, t or .08); G.later(l, (t or .08) + .02) end
-function G.muzzle(pos, dir)
-  G.flash(pos, C(1, .72, .4), 6, 9, .05)
-  burst(pos, {amount = 7, lifetime = .05, direction = dir, spread = .18, initial_velocity_min = 2, initial_velocity_max = 9, gravity = V(0, 0, 0), scale_start = .10, scale_end = .03, color_start = C(1, .8, .5), color_end = C(1, .4, .1), emission_energy = 9, emission_radius = .01}, .1)
-  burst(pos, {amount = 3, lifetime = .5, draw_mode = "Спрайты: дым и пыль", direction = dir, spread = .3, initial_velocity_min = .5, initial_velocity_max = 2, gravity = V(0, .5, 0), damping = 2, scale_start = .05, scale_end = .4, color_start = C(.6, .6, .6, .16), color_end = C(.6, .6, .6, 0), emission_radius = .01, emission_energy = 0})
+function G.muzzle(pos, dir, k, aim) -- k — размер вспышки, aim — целимся: дым не должен закрывать прицел
+  k = k or 1; G.flash(pos, C(1, .72, .4), 6 * k, 9, .05)
+  burst(pos, {amount = 7, lifetime = .05, direction = dir, spread = .18, initial_velocity_min = 2, initial_velocity_max = 9, gravity = V(0, 0, 0), scale_start = .10 * k, scale_end = .03, color_start = C(1, .8, .5), color_end = C(1, .4, .1), emission_energy = 9, emission_radius = .01}, .1)
+  burst(pos, {amount = 3, lifetime = .5, draw_mode = "Спрайты: дым и пыль", direction = dir, spread = .3, initial_velocity_min = .5, initial_velocity_max = 2, gravity = V(0, .5, 0), damping = 2, scale_start = .05, scale_end = .4 * k, color_start = C(.6, .6, .6, aim and .07 or .16), color_end = C(.6, .6, .6, 0), emission_radius = .01, emission_energy = 0})
 end
 function G.smoke(pos, k, col, parent)
   local g = part(pos, {amount = 90, lifetime = 7, draw_mode = "Спрайты: дым и пыль", direction = V(.25, 1, .05), spread = .16, initial_velocity_min = 1.2 * k, initial_velocity_max = 2.6 * k, gravity = V(.35, .1, .1), turbulence = 1.4, turbulence_size = 3, scale_start = .7 * k, scale_end = 4.2 * k, color_start = col or C(.045, .04, .038, .62), color_end = C(.16, .16, .16, 0), emission_radius = .5 * k, emission_energy = 0, softness = .8, spin = .4}); (parent or fxroot):add_child(g); return g
@@ -122,16 +122,43 @@ function G.fire(pos, k, parent)
   local l = OmniLight3D.new(); l.position = V(0, .8 * k, 0); l.light_color = C(1, .5, .2); l.light_energy = 3 * k; l.omni_range = 9 * k; n:add_child(l); local f = LightFlicker3D.new(); l:add_child(f)
   G.smoke(V(0, .8 * k, 0), k * .8, nil, n); G.loop(n, "fire", .7, 3, 35); return n
 end
+-- ---------- обломки и гильзы: летят по баллистике, отскакивают, лежат, потом исчезают ----------
+G.bits = {}
+function G.bit(kind, pos, vel, size, life, snd)
+  local m = MeshInstance3D.new(); m.mesh = "Файл glTF"; m.mesh_file = "res://models/" .. kind .. ".glb"; m.position = pos; m.rotation = V(G.r(0, 6), G.r(0, 6), G.r(0, 6)); m.scale = V(size, size, size); m.cast_shadow = size > .12; fxroot:add_child(m)
+  local b = G.bits; b[#b + 1] = {m = m, p = pos, v = vel, w = V(G.r(-9, 9), G.r(-9, 9), G.r(-9, 9)), t = life or 8, s = size, snd = snd, f = 0}; if #b > 110 then local o = table.remove(b, 1); if alive(o.m) then o.m:queue_free() end end
+end
+function G.casing(p, v, shell) G.bit(shell and "hull" or "casing", p, v, 1, 9, true) end
+local function bitsUpdate(dt)
+  for i = #G.bits, 1, -1 do local b = G.bits[i]; b.t = b.t - dt
+    if b.t <= 0 or not alive(b.m) then if alive(b.m) then b.m:queue_free() end; table.remove(G.bits, i)
+    elseif not b.rest then
+      b.v = V(b.v.x * (1 - .25 * dt), b.v.y - 9.8 * dt, b.v.z * (1 - .25 * dt)); local q = b.p + b.v * dt; b.f = b.f + 1
+      if b.v.y < 0 and (b.s > .5 or b.f % 2 == 0 or b.v.y < -6) then local h = Physics.raycast(b.p + V(0, .05, 0), q - V(0, .02 + b.v.y * -dt, 0), G.bodies())
+        if h then q = h.position + h.normal * .008; if b.v:length() > 1.6 and not b.hop then b.hop = true; b.v = V(b.v.x * .35, math.abs(b.v.y) * .25, b.v.z * .35); b.w = b.w * .5; if b.snd and G.floor == "conc" and G.cam and q:distance_to(G.cam.global_position) < 6 then G.at("casing", q, .35, 1.5, 12) end else b.rest = true end end end
+      b.p = q; b.m.position = q; local r = b.m.rotation; if not b.rest then b.m.rotation = r + b.w * dt end; if q.y < -60 then b.t = 0 end end
+  end
+end
 -- ---------- взрыв ----------
 function G.boom(pos, power, opt)
   opt = opt or {}; local k = power
   local cp = G.cam and G.cam.global_position or pos; local d = cp:distance_to(pos)
   G.flash(pos + V(0, .6, 0), C(1, .7, .4), 60 * k, 26 * k, .16)
-  burst(pos + V(0, .3, 0), {amount = 46, lifetime = .32, direction = V(0, 1, 0), spread = 1, initial_velocity_min = 3 * k, initial_velocity_max = 13 * k, gravity = V(0, 0, 0), damping = 5, scale_start = .9 * k, scale_end = .2, color_start = C(1, .72, .35), color_end = C(.7, .12, .02, 0), emission_radius = .3 * k, emission_energy = 8})
-  burst(pos + V(0, .2, 0), {amount = 60, lifetime = 3.6, draw_mode = "Спрайты: дым и пыль", direction = V(0, 1, 0), spread = .42, initial_velocity_min = 2 * k, initial_velocity_max = 13 * k, gravity = V(.3, -1.4, 0), damping = 2.2, scale_start = .6 * k, scale_end = 3.6 * k, color_start = opt.air and C(.10, .10, .10, .8) or C(.13, .105, .08, .92), color_end = C(.3, .27, .23, 0), emission_radius = .4 * k, emission_energy = 0, softness = .7, spin = .6})
-  burst(pos + V(0, .1, 0), {amount = 40, lifetime = 2.6, draw_mode = "Спрайты: дым и пыль", direction = V(0, .25, 0), spread = 1, initial_velocity_min = 4 * k, initial_velocity_max = 10 * k, gravity = V(0, -.6, 0), damping = 3, scale_start = .4 * k, scale_end = 2.6 * k, color_start = C(.30, .26, .21, .5), color_end = C(.36, .33, .29, 0), emission_radius = .4 * k, emission_energy = 0, softness = .7})
-  burst(pos + V(0, .2, 0), {amount = 70, lifetime = 2, draw_mode = "Кубы", direction = V(0, 1, 0), spread = .55, initial_velocity_min = 5 * k, initial_velocity_max = 19 * k, gravity = V(0, -9.8, 0), damping = .3, scale_start = .085 * k, scale_end = .05, size_randomness = .8, color_start = C(.10, .08, .06), color_end = C(.12, .09, .07), emission_radius = .4 * k, emission_energy = 0})
-  burst(pos + V(0, .3, 0), {amount = 40, lifetime = .7, direction = V(0, 1, 0), spread = 1, initial_velocity_min = 8 * k, initial_velocity_max = 30 * k, gravity = V(0, -9.8, 0), scale_start = .04, scale_end = .01, color_start = C(1, .8, .4), color_end = C(1, .25, .05), emission_energy = 7, stretch = .05})
+  local up = V(0, 1, 0); local air = opt.air; local dirt = opt.dirt or G.dirt or C(.105, .078, .055, 1); local function dc(k2, al) return C(dirt.r * k2, dirt.g * k2, dirt.b * k2, al) end; local snow = G.snowy
+  -- вспышка: белое ядро и оранжевый огонь, быстро гаснет
+  burst(pos + V(0, .3, 0), {amount = 10, lifetime = .09, direction = up, spread = 1, initial_velocity_min = 1, initial_velocity_max = 5 * k, gravity = V(0, 0, 0), scale_start = 1.5 * k, scale_end = .7 * k, color_start = C(1, .93, .78), color_end = C(1, .6, .25, 0), emission_radius = .2 * k, emission_energy = 16})
+  burst(pos + V(0, .3, 0), {amount = 40, lifetime = .34, direction = up, spread = 1, initial_velocity_min = 3 * k, initial_velocity_max = 13 * k, gravity = V(0, 1, 0), damping = 5, scale_start = .85 * k, scale_end = .2, color_start = C(1, .66, .30), color_end = C(.55, .08, .01, 0), emission_radius = .3 * k, emission_energy = 7})
+  if not air then k = k * 1.15 -- земляной столб: узкий, высокий, опадает комьями
+    burst(pos + V(0, .1, 0), {amount = 70, lifetime = 2.3, draw_mode = "Спрайты: дым и пыль", direction = up, spread = .20, initial_velocity_min = 5 * k, initial_velocity_max = 17 * k, gravity = V(.2, -9, 0), damping = .5, scale_start = .35 * k, scale_end = 1.5 * k, size_randomness = .6, color_start = dc(1.15, .96), color_end = dc(1.8, 0), emission_radius = .35 * k, emission_energy = 0, softness = .3, spin = .8})
+    burst(pos + V(0, .1, 0), {amount = 60, lifetime = 1.7, draw_mode = "Спрайты: дым и пыль", direction = up, spread = .62, initial_velocity_min = 5 * k, initial_velocity_max = 13 * k, gravity = V(0, -11, 0), damping = .3, scale_start = .16 * k, scale_end = .75 * k, size_randomness = .7, color_start = dc(.95, .97), color_end = dc(1.5, 0), emission_radius = .3 * k, emission_energy = 0, softness = .15, spin = 1})
+    burst(pos + V(0, .2, 0), {amount = 80, lifetime = 2.2, draw_mode = "Спрайты: дым и пыль", direction = up, spread = .5, initial_velocity_min = 5 * k, initial_velocity_max = 18 * k, gravity = V(0, -9.8, 0), damping = .2, scale_start = .10 * k, scale_end = .07, size_randomness = .85, color_start = dc(.8, 1), color_end = dc(.8, .9), emission_radius = .4 * k, emission_energy = 0, softness = 0})
+    if d < 60 then for i = 1, math.floor(16 * math.min(1.3, k)) do local a, e = G.r(0, 6.28), G.r(.12, .75); local sp = G.r(5, 15) * k; G.bit(G.pick(opt.bits or G.bitKinds or {"clod", "clod", "stone"}), pos + V(math.cos(a) * .3, .25, math.sin(a) * .3), V(math.cos(a) * e, 1, math.sin(a) * e) * sp, G.r(.05, .19) * k, G.r(5, 11)) end end
+  end
+  -- дым: сначала чёрный, потом бурый, долго висит и сносится ветром
+  burst(pos + V(0, .4, 0), {amount = 46, lifetime = air and 3.2 or 6.5, draw_mode = "Спрайты: дым и пыль", direction = up, spread = .5, initial_velocity_min = 1.2 * k, initial_velocity_max = 8 * k, gravity = V(.45, .12, .1), damping = 1.9, turbulence = .8, turbulence_size = 3, scale_start = .7 * k, scale_end = 4.6 * k, size_randomness = .4, color_start = air and C(.05, .05, .052, .85) or C(.17, .145, .12, .86), color_end = C(.26, .24, .21, 0), emission_radius = .5 * k, emission_energy = 0, softness = .8, spin = .35})
+  -- ударная волна: тонкое кольцо пыли по земле
+  burst(pos + V(0, .08, 0), {amount = 54, lifetime = 1.9, draw_mode = "Спрайты: дым и пыль", direction = V(0, .12, 0), spread = 1, initial_velocity_min = 9 * k, initial_velocity_max = 17 * k, gravity = V(0, .1, 0), damping = 4.2, scale_start = .3 * k, scale_end = 2.4 * k, color_start = snow and C(.8, .83, .87, .5) or C(.34, .29, .23, .42), color_end = snow and C(.8, .83, .87, 0) or C(.40, .36, .31, 0), emission_radius = .4 * k, emission_energy = 0, softness = .8})
+  burst(pos + V(0, .3, 0), {amount = 46, lifetime = .6, direction = up, spread = 1, initial_velocity_min = 10 * k, initial_velocity_max = 36 * k, gravity = V(0, -9.8, 0), scale_start = .035, scale_end = .01, color_start = C(1, .8, .4), color_end = C(1, .25, .05), emission_energy = 9, stretch = .06})
   if not opt.air then local g = G.gy(pos.x, pos.z, pos.y); if math.abs(g - pos.y) < 1.2 then G.decal("scorch", V(pos.x, g + .02, pos.z), V(0, 1, 0), 3.4 * k) end end
   G.task(function() G.W(d / 340); G.at(k > .8 and "boom_big" or "boom", pos, 1, 14 * k, 700); if d > 60 then G.at("boom_far", pos, .8, 60, 900) end end)
   G.shake = math.min(2.2, G.shake + 7 * k / (3 + d)); if d < 9 * k then G.ring = math.max(G.ring or 0, 1 - d / (10 * k)) end
@@ -163,11 +190,12 @@ end
 function G.updateFx(dt)
   G.time = G.time + dt
   for i = #temp, 1, -1 do local e = temp[i]; e.t = e.t - dt; if e.t <= 0 then if alive(e.n) then e.n:queue_free() end table.remove(temp, i) end end
+  bitsUpdate(dt)
   for i = #G.trace, 1, -1 do local t = G.trace[i]; t.s = t.s + dt * 420; if t.s > t.L then t.m:queue_free(); table.remove(G.trace, i) else t.m.position = t.p + t.d * t.s end end
 end
 -- выстрел пулей: от a по направлению d; who — кто стрелял
-function G.shoot(who, a, d, dmg, tracer, side)
-  local far = a + d * 400; local excl = {}; if who and who.n then excl[1] = who.n end
+function G.shoot(who, a, d, dmg, tracer, side, o) -- o: far — дальность, light — без пыли и пятен (дробь)
+  o = o or {}; local far = a + d * (o.far or 400); local excl = {}; if who and who.n then excl[1] = who.n end
   if G.pl and side == G.pl.side and who ~= G.pl then excl[#excl + 1] = G.pl.n end
   local h = Physics.raycast(a, far, excl); local e = h and h.position or far
   if tracer then G.tracer(a, e, side == "ua") end
@@ -184,7 +212,9 @@ function G.shoot(who, a, d, dmg, tracer, side)
     local rel = h.position.y - n.n.global_position.y; n:hit(dmg, d, rel > n.head and "head" or rel < .75 and "leg" or "body", who); return h, n
   end
   for _, dr in pairs(G.drones) do if dr.node == h.collider then dr:hit(dmg); return h, dr end end
+  local tg = h.collider and G.targets and G.targets[h.collider.name]; if tg and tg.node == h.collider then G.dust(h.position, h.normal, .5, C(.5, .42, .3, .5)); G.at("hit_dirt", h.position, .5, 3, 60); tg:hit(dmg); return h, tg end
   local y = h.normal.y
+  if o.light then return h, nil end
   G.dust(h.position, h.normal, .8); if y < .6 and rnd() < .5 then G.sparks(h.position, h.normal) end
   if h.position:distance_to(a) < 60 then G.decal("hole", h.position, h.normal, .09) end
   G.at(rnd() < .3 and "ricochet" or "hit_dirt", h.position, .7, 2.5, 50)

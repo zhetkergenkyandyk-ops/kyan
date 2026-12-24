@@ -22,11 +22,14 @@ function D.hunter(from, o)
   o = o or {}; local n, b, pr = build("fpv"); n.position = from; local d = setmetatable({node = n, body = b, props = pr, kind = "fpv", hp = 30, v = V(0, 0, 0), st = "search", t = 0, o = o, spd = o.speed or 13}, B); d.snd = G.loop(n, "fpv", 1, 7, 260); G.drones[n.name] = d; if G.hud then G.hud.tip("Дрон! Сбейте или спрячьтесь под накат", 5, "drone") end return d
 end
 function D.mavic(at, o) o = o or {}; local n, b, pr = build("mavic"); n.position = at; local d = setmetatable({node = n, body = b, props = pr, kind = "mavic", hp = 25, v = V(0, 0, 0), t = 0, o = o, drop = o.drop or 3, cd = o.first or 6}, B); d.snd = G.loop(n, "mavic", .8, 5, 120); G.drones[n.name] = d; return d end
+-- учебная мишень: летает восьмёркой и никого не трогает
+function D.dummy(at, k) local n, b, pr = build("fpv"); n.position = at; local d = setmetatable({node = n, body = b, props = pr, kind = "dummy", hp = 15, v = V(0, 0, 0), t = k or 0, o = {}, at = at}, B); d.snd = G.loop(n, "fpv", .8, 6, 160); G.drones[n.name] = d; return d end
 function D.update(dt)
   for _, d in pairs(G.drones) do
     if not d.gone and G.alive(d.node) then
       spin(d, dt); d.t = d.t + dt; local p = d:pos(); local tg = d.o.target and d.o.target() or (G.pl and G.pl:center()) or p
-      if d.kind == "fpv" then
+      if d.kind == "dummy" then local a = d.t * .9; local q = d.at + V(math.sin(a) * 5, math.sin(a * 2.1) * 1.1, math.sin(a * 2) * 2); d.v = (q - p) / math.max(dt, .001); d.node.position = q; d.body.rotation = V(-.2, math.atan(-d.v.x, -d.v.z), math.sin(a) * .2)
+      elseif d.kind == "fpv" then
         local to = tg - p; local L = to:length(); local see = Physics.raycast(p, tg, G.bodies()) == nil and L < 90 and not (G.pl and G.pl.ghost)
         if d.st == "search" then
           local a = d.t * .5; local w = tg + V(math.cos(a) * 16, 11 + math.sin(d.t) * 2, math.sin(a) * 16); if L > 40 then w = tg + V(0, 14, 0) end
@@ -86,7 +89,7 @@ end
 function D.recon(o)
   local pl = G.pl; pl.frozen = true; pl.cut = true; pl.can.fire = false; pl.pivot.visible = false; local s = {p = o.from, v = V(0, 0, 0), yaw = o.yaw or 0, pitch = -.7, zoom = 1, t = 0, drops = o.drops or 0, bat = o.bat or 240, cd = 0}
   G.fpv = s; s.snd = G.loop(G.world, "mavic_in", .35); G.env.lens_distortion = .05; s.fd = G.env.fog_density; G.env.adjustment_contrast = 1.22; G.hud.recon(true); G.tile(2.8)
-  function s.stop() if s.done then return end s.done = true; s.snd:queue_free(); G.hud.recon(false); G.tile(1); G.env.fog_density = s.fd; G.env.adjustment_contrast = 1.08; G.env.analog_noise = 0; G.env.lens_distortion = G.lens or .3; pl.cut = false; pl.frozen = false; pl.can.fire = true; pl.pivot.visible = true; G.fpv = nil end
+  function s.stop() if s.done then return end s.done = true; s.snd:queue_free(); G.hud.recon(false); G.tile(1); G.env.fog_density = s.fd; G.env.adjustment_contrast = G.con or 1.13; G.env.analog_noise = 0; G.env.lens_distortion = G.lens or .3; pl.cut = false; pl.frozen = false; pl.can.fire = true; pl.pivot.visible = true; G.fpv = nil end
   function s.update(dt)
     if s.done then return end s.t = s.t + dt; s.cd = s.cd - dt; local m = Input.get_mouse_motion(); if G.paused then m = Vector2(0, 0) end; local k = .0017 * G.sens / s.zoom
     s.yaw = s.yaw - m.x * k - (Input.get_action_strength("look_right") - Input.get_action_strength("look_left")) * dt / s.zoom; s.pitch = math.max(-1.55, math.min(.1, s.pitch - m.y * k - (Input.get_action_strength("look_down") - Input.get_action_strength("look_up")) * dt / s.zoom))

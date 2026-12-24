@@ -14,10 +14,12 @@ function H.init(parent)
   E.rec = label{p = g, text = "REC", fs = 17, x = 52, y = 26, col = C(.95, .25, .2, .9)}; E.recd = rect{p = g, x = 34, y = 33, w = 10, h = 10, col = C(.95, .2, .15, .95)}; E.cam = label{p = g, text = "BODYCAM 07   4K60", fs = 15, x = 100, y = 28, col = C(.9, .92, .9, .6)}
   E.date = label{p = g, a = "tr", x = -34, y = 26, fs = 16, al = "Справа", w = 420, col = C(.9, .92, .9, .75)}; E.bat = label{p = g, a = "tr", x = -34, y = 48, fs = 13, al = "Справа", w = 420, col = C(.9, .92, .9, .45)}
   E.ammo = label{p = g, a = "br", x = -40, y = -58, fs = 26, al = "Справа", w = 300, h = 34}; E.ammo2 = label{p = g, a = "br", x = -40, y = -34, fs = 15, al = "Справа", w = 500, h = 24, col = C(.9, .92, .9, .6)}
+  E.gun = label{p = g, a = "br", x = -40, y = -84, fs = 14, al = "Справа", w = 400, h = 22, col = C(1, .9, .62, .75)}
   E.obj = label{p = g, x = 34, y = 74, fs = 18, w = 640, h = 60, col = C(1, .9, .62, .95)}; E.mark = label{p = g, a = "tl", fs = 15, al = "По центру", w = 160, h = 40, col = C(1, .9, .62, .9)}
   E.tip = label{p = g, a = "b", y = -190, fs = 20, al = "По центру", w = 1100, h = 30, col = C(1, 1, 1, .95)}; E.prompt = label{p = g, a = "c", y = 90, fs = 19, al = "По центру", w = 700, h = 28}
   E.dirs = {}; for i = 1, 4 do E.dirs[i] = {n = rect{p = g, a = "c", w = 90, h = 5, col = C(.8, .06, .04, 0)}, t = 0} end
   E.dot = rect{p = g, a = "c", w = 3, h = 3, col = C(1, 1, 1, 0)}
+  E.mb = rect{p = g, a = "b", y = -34, w = 260, h = 8, col = C(0, 0, 0, .55)}; E.mf = rect{p = g, a = "bl", w = 0, h = 6, col = C(1, .6, .2, .95)}; E.mt = label{p = g, a = "b", y = -46, fs = 14, al = "По центру", w = 400, h = 22}; H.meter(nil)
   E.fpv = Control.new(); E.fpv.anchor = AN.full; root:add_child(E.fpv); E.fpv.visible = false; local f = E.fpv; local W = C(.95, .97, .95, .95)
   E.f1 = label{p = f, a = "bl", x = 50, y = -70, fs = 24, w = 400, h = 60, col = W}; E.f2 = label{p = f, a = "br", x = -50, y = -70, fs = 24, w = 400, h = 60, al = "Справа", col = W}; E.f3 = label{p = f, a = "t", y = 40, fs = 22, w = 900, al = "По центру", col = W}; E.f4 = label{p = f, a = "tr", x = -50, y = 40, fs = 22, w = 400, h = 60, al = "Справа", col = W}
   for _, s in ipairs{-1, 1} do rect{p = f, a = "c", x = s * 34, w = 36, h = 2, col = W}; rect{p = f, a = "c", y = s * 26, w = 2, h = 20, col = C(.95, .97, .95, .5)} end
@@ -32,6 +34,8 @@ function H.init(parent)
   E.big = label{a = "c", fs = 27, w = 1150, h = 420, al = "По центру", va = "По центру", wrap = true, col = C(.92, .92, .9, 0)}
   H.time = 0; H.base = 0
 end
+function H.meter(k, t) if not E.mb then return end; local on = k ~= nil; E.mb.visible = on; E.mf.visible = on; E.mt.visible = on; if on then E.mt.text = t or ""; E.mf.anchor = AN.b; E.mf.size = Vector2(math.max(1, 256 * k), 6); E.mf.position = Vector2(-(256 - 256 * k) / 2, -35); E.mf.color = k > .75 and C(1, .15, .08, 1) or C(1, .62, .2, .95) end end
+function H.gun(t) if t then H.tip(t, 1.5) end end
 function H.show(b) E.game.visible = b end
 function H.fpv(b, t) E.fpv.visible = b; E.game.visible = not b; E.f3.text = t or "" end
 function H.fpvData(t, v, a, s, d) E.f1.text = string.format("%4.1fV\n%02d:%02d", 21 + t * .05, math.floor(math.max(t, 0) / 60), math.floor(math.max(t, 0) % 60)); E.f2.text = string.format("%d км/ч\n%d м", math.floor(v), math.floor(a)); E.f4.text = string.format("RSSI %d\n%d м", math.floor(s * 99), math.floor(d)) end
@@ -57,7 +61,7 @@ function H.update(dt)
   tipT = tipT - dt; E.tip.modulate = C(1, 1, 1, math.max(0, math.min(1, tipT * 2)))
   for _, l in ipairs{E.title, E.title2, E.big} do l.modulate = C(1, 1, 1, l.font_color.a); l.visible = l.font_color.a > .01 end -- тень текста гаснет вместе с текстом
   local p = G.pl; if not p then return end
-  E.ammo.visible = p.armed; E.ammo2.visible = p.armed or p.bleed > 0; E.ammo.text = p.mag .. " / " .. p.ammo; E.ammo.font_color = p.mag < 8 and C(1, .45, .3, .95) or C(.92, .93, .9, .9); E.ammo2.text = (p.bleed > 0 and "КРОВЬ   " or "") .. "гранаты " .. p.nades .. "   жгуты " .. p.tq
+  E.ammo.visible = p.armed; E.ammo2.visible = p.armed or p.bleed > 0; E.gun.visible = p.armed; E.gun.text = p.g.name .. (#p.guns > 1 and "   [колесо]" or ""); E.ammo.text = p.mag .. " / " .. p.ammo; E.ammo.font_color = p.mag < p.g.cap * .27 and C(1, .45, .3, .95) or C(.92, .93, .9, .9); E.ammo2.text = (p.bleed > 0 and "КРОВЬ   " or "") .. "гранаты " .. p.nades .. "   жгуты " .. p.tq
   for _, d in ipairs(E.dirs) do d.t = math.max(0, d.t - dt); if d.t > 0 then local a = math.atan(-d.d.x, -d.d.z) - p.yaw; local x, y = math.sin(-a), math.cos(a); d.n.position = Vector2(-math.sin(a) * -1 * 210, math.cos(a) * 210 * 1); local hz = math.abs(math.sin(a)) > .7; d.n.size = hz and Vector2(6, 90) or Vector2(90, 6); d.n.color = C(.8, .06, .04, math.min(.8, d.t)) end end
   local m = H.mk; if type(m) == "function" then m = m() end
   if m and G.cam and not G.fpv and not G.cam:is_position_behind(m) then local q = G.cam:unproject_position(m); local d = m:distance_to(G.cam.global_position); E.mark.visible = d > 2.5; local k = H.scale or 1; E.mark.position = Vector2(q.x / k - 80, q.y / k - 20); E.mark.text = "V\n" .. (H.mkT and H.mkT .. " " or "") .. math.floor(d) .. " м" else E.mark.visible = false end

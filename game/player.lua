@@ -5,7 +5,14 @@ local V, C = Vector3, Color
 local PI = math.pi
 local function clamp(x, a, b) return math.max(a, math.min(b, x)) end
 local function damp(a, b, k, dt) return a + (b - a) * (1 - math.exp(-k * dt)) end
--- o: side "ru"/"ua", pos, yaw, armed, wounded
+-- ---------- оружие ----------
+-- hip/ads — разброс, rec — отдача, pel — число дробин, one — одиночный огонь, tail — суффикс модели рук
+local GUNS = {
+  ak = {name = "АК-74", tail = "", cap = 30, cd = .092, dmg = 34, hip = .010, ads = .0016, rec = 1, snd = "ak", rl = 2.5, len = 1.02, tr = 4},
+  sg = {name = "ДРОБОВИК", tail = "_sg", cap = 8, cd = .24, dmg = 21, hip = .040, ads = .030, rec = 3.1, snd = "sg", rl = 2.5, len = 1.04, pel = 10, one = true, flash = 1.7, far = 45},
+  rpk = {name = "РПК-74", tail = "_rpk", cap = 45, cd = .1, dmg = 38, hip = .013, ads = .0013, rec = .68, snd = "rpk", rl = 2.9, len = 1.25, tr = 3, slow = .9, flash = 1.25}}
+P.GUNS = GUNS
+-- o: side "ru"/"ua", pos, yaw, armed, wounded, guns = {{"sg", запас}, …} — второе и третье оружие
 function P.new(world, o)
   local s = setmetatable({}, P); s.side = o.side or "ru"
   local n = CharacterBody3D.new(); n.name = "Player"; n.collision_layer = 2; n.collision_mask = 1; n.floor_max_angle = math.rad(56); n.floor_snap_length = .35
@@ -13,12 +20,25 @@ function P.new(world, o)
   world:add_child(n); s.n, s.cs = n, cs; n.position = o.pos; s.yaw, s.pitch = o.yaw or 0, 0
   local cam = Camera3D.new(); cam.fov = G.fov or 72; cam.near = .02; cam.far = 1500; world:add_child(cam); cam.current = true; s.cam = cam; G.cam = cam
   local pivot = Node3D.new(); world:add_child(pivot); s.pivot = pivot
-  local fp = MeshInstance3D.new(); fp.mesh = "Файл glTF"; fp.mesh_file = "res://models/fp_" .. s.side .. (o.wounded and s.side == "ru" and "_w" or "") .. ".glb"; fp.animation = "idle"; fp.animation_blend = .12; fp.rotation = V(0, PI, 0); fp.position = V(0, -1.67, .10); fp.cast_shadow = false; pivot:add_child(fp); s.fp = fp
+  local fp = MeshInstance3D.new(); fp.mesh = "Файл glTF"; fp.animation = "idle"; s.wet = o.wounded and s.side == "ru"; s.gun = "ak"; s.guns = {"ak"}; s.stock = {}; s.g = GUNS.ak; fp.mesh_file = P.handsFile(s); fp.animation_blend = .12; fp.rotation = V(0, PI, 0); fp.position = V(0, -1.67, .10); fp.cast_shadow = false; pivot:add_child(fp); s.fp = fp
   s.hold = "idle"; s.armed = o.armed ~= false; s.eye = 1.62; s.h = 1.72; s.vel = V(0, 0, 0); s.hp = 100; s.max = 100; s.bleed = 0; s.mag = 30; s.ammo = o.ammo or 180; s.nades = o.nades or 2; s.tq = o.tq or 3; s.stam = 1; s.lean = 0; s.ads = 0
   s.ox, s.oy = 0, 0; s.sx, s.sy = 0, 0; s.rec = 0; s.kick = 0; s.cd = 0; s.bob = 0; s.head = 1.45; s.busy = 0; s.can = {move = true, look = true, fire = true, sprint = true}; s.roll = 0; s.stance = 0; s.step = 0; s.walk = 1
   s.light = SpotLight3D.new(); s.light.spot_range = 22; s.light.spot_angle = math.rad(26); s.light.light_energy = 0; s.light.light_color = C(1, .95, .85); cam:add_child(s.light)
-  s.cs3 = cs; G.pl = s; s:cameraUpdate(0.016); return s
+  s.cs3 = cs; G.pl = s; for _, g in ipairs(o.guns or {}) do s:give(g[1], g[2]) end; s:cameraUpdate(0.016); return s
 end
+function P:handsFile() return "res://models/fp_" .. self.side .. (self.side == "ru" and self.g.tail or "") .. (self.wet and "_w" or "") .. ".glb" end
+-- выдать оружие: в руках остаётся прежнее, если не сказано now
+function P:give(id, ammo, now)
+  if not self.stock[id] and id ~= self.gun then local w = GUNS[id]; self.guns[#self.guns + 1] = id; self.stock[id] = {w.cap, ammo or w.cap * 3}; local m = MeshInstance3D.new(); m.mesh = "Файл glTF"; local g = self.g; self.g = w; m.mesh_file = self:handsFile(); self.g = g; m.visible = false; self.pivot:add_child(m) -- греет кэш, чтобы смена не подвисала
+  elseif id == self.gun then self.ammo = self.ammo + (ammo or 0) else self.stock[id][2] = self.stock[id][2] + (ammo or 0) end
+  if now and id ~= self.gun then self:draw(id) end
+end
+function P:draw(id)
+  if id == self.gun or self.busy > 0 or not self.armed or self.dead then return end
+  self.stock[self.gun] = {self.mag, self.ammo}; self.gun = id; self.nextMesh = true; self.swap = 0; self.busy = .62; G.snd("gear", .7)
+  self.after = function() self:anim("idle", true) end; if G.hud and G.hud.gun then G.hud.gun(GUNS[id].name) end
+end
+function P:cycle(d) if #self.guns < 2 then return end; local k = 1; for i, g in ipairs(self.guns) do if g == self.gun then k = i end end; self:draw(self.guns[(k - 1 + d) % #self.guns + 1]) end
 function P:free() for _, k in ipairs{"n", "cam", "pivot"} do if G.alive(self[k]) then self[k]:queue_free() end end if G.pl == self then G.pl = nil end end
 function P:center() local p = self.n.global_position; return V(p.x, p.y + self.h * .62, p.z) end
 function P:pos() return self.n.global_position end
@@ -36,14 +56,14 @@ end
 function P:anim(clip, loop, t) local f = self.fp; f.animation = clip; f.animation_loop = loop or false; f.animation_rev = f.animation_rev + 1; if t then self.busy = t end end
 function P:setHold(h) self.hold = h; self.armed = h == "idle"; self:anim(h, true); end
 function P:reload()
-  if self.busy > 0 or not self.armed or self.mag >= 30 or self.ammo <= 0 then return end
-  self:anim("reload", false, 2.5); G.snd("reload", .8)
-  self.after = function() local k = math.min(30 - self.mag, self.ammo); self.mag = self.mag + k; self.ammo = self.ammo - k; self:anim("idle", true) end
+  if self.busy > 0 or not self.armed or self.mag >= self.g.cap or self.ammo <= 0 then return end
+  self:anim("reload", false, self.g.rl); G.snd("reload", .8)
+  self.after = function() local k = math.min(self.g.cap - self.mag, self.ammo); self.mag = self.mag + k; self.ammo = self.ammo - k; self:anim("idle", true) end
 end
 function P:heal()
   if self.busy > 0 or self.tq <= 0 or (self.bleed <= 0 and self.hp > 70) then return end
   local back = self.hold; self:anim("tourniquet", false, 3.9); G.snd("cloth", .9); G.snd("pain_low", .6)
-  self.after = function() self.tq = self.tq - 1; self.bleed = 0; self.hp = math.max(self.hp, math.min(100, self.hp + 45)); self.fp.mesh_file = "res://models/fp_" .. self.side .. (self.side == "ru" and "_w" or "") .. ".glb"; self:anim(back, true) end
+  self.after = function() self.tq = self.tq - 1; self.bleed = 0; self.hp = math.max(self.hp, math.min(100, self.hp + 45)); self.wet = self.side == "ru"; self.fp.mesh_file = self:handsFile(); self:anim(back, true) end
 end
 function P:grenade()
   if self.busy > 0 or self.nades <= 0 or not self.armed then return end
@@ -62,13 +82,14 @@ function P:aimDir(spread)
 end
 function P:fire()
   if self.mag <= 0 then if self.cd <= 0 then G.snd("dry", .7); self.cd = .35; if self.ammo > 0 then self:reload() end end return end
-  self.mag = self.mag - 1; self.cd = .092; self.shots = (self.shots or 0) + 1
-  local a = self.cam.global_position; local d = self:aimDir(self.ads > .8 and .0016 + G.sup * .008 or .010 + self.rec * .012 + G.sup * .01)
-  G.shoot(self, a, d, 34, self.shots % 4 == 0, self.side); G.snd("ak", 1)
-  local r = V(math.cos(self.yaw), 0, -math.sin(self.yaw)); local mz = a + d * 1.02 + r * (.10 * (1 - self.ads)) - V(0, .07 + .03 * (1 - self.ads), 0); G.muzzle(mz, d)
-  G.burst(a + d * .42 + r * (.12 * (1 - self.ads)) - V(0, .06, 0), {amount = 1, lifetime = .8, draw_mode = "Кубы", direction = r + V(0, .7, 0), spread = .12, initial_velocity_min = 2.6, initial_velocity_max = 3.6, gravity = V(0, -9.8, 0), scale_start = .011, scale_end = .011, color_start = C(.55, .38, .16), color_end = C(.55, .38, .16), emission_radius = 0, emission_energy = 0})
-  self.rec = math.min(1.4, self.rec + .22); self.kick = 1; local m = self.ads > .8 and .75 or 1.1
-  self.pitch = clamp(self.pitch + .0085 * m * G.r(.7, 1.2), -1.45, 1.45); self.yaw = self.yaw + G.r(-.0055, .0050) * m; self.roll = self.roll + G.r(-.006, .006); G.shake = math.min(2, G.shake + .05)
+  local w = self.g; self.mag = self.mag - 1; self.cd = w.cd; self.shots = (self.shots or 0) + 1; self.held = true; local on = self.ads > .8
+  local a = self.cam.global_position; local d = self:aimDir(on and w.ads + G.sup * .008 or w.hip + self.rec * .012 + G.sup * .01)
+  if w.pel then for i = 1, w.pel do local q, u = G.r(0, 6.28), w.ads * math.sqrt(math.random()); local e = V(math.cos(q), math.sin(q), 0); local r = V(math.cos(self.yaw), 0, -math.sin(self.yaw)); G.shoot(self, a, (d + r * (e.x * u) + V(0, e.y * u, 0)):normalized(), w.dmg, false, self.side, {far = w.far, light = i > 4}) end
+  else G.shoot(self, a, d, w.dmg, self.shots % w.tr == 0, self.side) end; G.snd(w.snd, 1)
+  local r = V(math.cos(self.yaw), 0, -math.sin(self.yaw)); local mz = a + d * w.len + r * (.10 * (1 - self.ads)) - V(0, .07 + .03 * (1 - self.ads), 0); G.muzzle(mz, d, w.flash, on)
+  G.casing(a + d * .40 + r * (.12 * (1 - self.ads) + .02) - V(0, .06, 0), r * G.r(1.9, 2.9) + V(0, G.r(1.4, 2.3), 0) + self.vel - d * .3, w.pel)
+  self.rec = math.min(1.4, self.rec + .22 * w.rec); self.kick = math.min(2.6, w.rec); local m = (on and .75 or 1.1) * w.rec
+  self.pitch = clamp(self.pitch + .0085 * m * G.r(.7, 1.2), -1.45, 1.45); self.yaw = self.yaw + G.r(-.0055, .0050) * m; self.roll = self.roll + G.r(-.006, .006) * w.rec; G.shake = math.min(2, G.shake + .05 * w.rec)
   for _, c in pairs(G.chars) do if c.side ~= self.side and c.alertTo then c:alertTo(a, 70) end end
 end
 function P:mantle() -- уступ впереди от 0,45 до 2,2 м: бруствер, подоконник, ящик
@@ -87,7 +108,7 @@ function P:physics(dt)
     local v = I.get_vector("move_left", "move_right", "move_forward", "move_back"); local s, c = math.sin(self.yaw), math.cos(self.yaw)
     mv = V(v.x * c + v.y * s, 0, -v.x * s + v.y * c); if G.bot then mv = G.bot.mv or mv end
     self.sprint = self.can.sprint and (I.is_action_pressed("sprint") and v.y < -.3 or G.bot and G.bot.run) and self.stance == 0 and self.stam > .05 and self.busy <= 0 and self.hp > 25
-    spd = ({[0] = 3.1, 1.7, .85})[self.stance] * (self.sprint and 1.85 or 1) * (1 - .4 * self.ads) * (self.hp < 40 and .72 or 1) * self.walk
+    spd = ({[0] = 3.1, 1.7, .85})[self.stance] * (self.sprint and 1.85 or 1) * (1 - .4 * self.ads) * (self.hp < 40 and .72 or 1) * self.walk * (self.g.slow or 1)
   end
   self.stam = clamp(self.stam + (self.sprint and mv:length() > .1 and -dt / 9 or dt / 7), 0, 1)
   local vy = n.velocity.y; local vx = self.vel; local want = mv * spd; vx = vx + (want - vx) * (1 - math.exp(-(on and 11 or 2) * dt)); self.vel = vx
@@ -129,7 +150,7 @@ function P:cameraUpdate(dt)
   local bx, by = math.sin(self.bob) * .022 * b * (self.sprint and 2.2 or 1), math.abs(math.cos(self.bob)) * .030 * b * (self.sprint and 1.9 or 1)
   local br = (1 + (1 - self.stam) * 3 + G.sup * 3 + (self.hp < 45 and 2 or 0)); local brx, bry = math.sin(t * 1.3) * .0016 * br, math.sin(t * 2.1 + 1) * .0021 * br
   G.shake = math.max(0, G.shake - dt * (1.1 + G.shake)); local q = G.shake * G.shake * .02 + G.shake * .006; local jx, jy, jr = (math.random() - .5) * q * 2, (math.random() - .5) * q * 2, (math.random() - .5) * q
-  self.roll = damp(self.roll, self.rollTo or 0, 5, dt); self.rec = math.max(0, self.rec - dt * 2.4); self.kick = math.max(0, self.kick - dt * 11)
+  self.roll = damp(self.roll, self.rollTo or 0, 5, dt); self.rec = math.max(0, self.rec - dt * 2.4); self.kick = math.max(0, self.kick - dt * (6 + 6 * self.kick))
   local p = n.global_position; self.sy1 = self.sy1 and damp(self.sy1, p.y, 16, dt) or p.y; if math.abs(self.sy1 - p.y) > 1 then self.sy1 = p.y end
   local rgt = V(math.cos(self.yaw), 0, -math.sin(self.yaw)); local e = self.eyeOverride or self.h - .10
   local lp = self.lean * .38; if math.abs(self.lean) > .05 then local a = V(p.x, self.sy1 + e, p.z); local h = Physics.raycast(a, a + rgt * (lp + (lp > 0 and .2 or -.2)), n); if h then lp = clamp(h.distance - .2, 0, .38) * (lp > 0 and 1 or -1) end end
@@ -144,13 +165,16 @@ function P:cameraUpdate(dt)
   self.pivot.rotation = V(self.pitch + swayP * .5 + self.oy * w + self.sy * w * .6 + k * .010 * (1 + w) - L * .42 + math.sin(t * 1.7) * .003 * br * w, self.yaw + swayY * .5 + self.ox * w + self.sx * w * .8 + L * .55 + math.sin(t * 1.1) * .003 * br * w, self.roll - self.lean * .16 + self.sx * w + L * .25)
   local hx, hy, hz = .015, -.055, -.02; if self.hold ~= "idle" then hx, hy, hz = 0, 0, 0 end
   local ax, ay, az = -.105, .036, .05
-  self.fp.position = V(hx * w + ax * a + bx * .35 * w, -1.67 + hy * w + ay * a - by * .5 * w - L * .05, .10 + hz * w + az * a + k * (.026 * w + .012 * a))
+  local sw = 0; if self.swap then self.swap = self.swap + dt / .62; if self.swap > .45 and self.nextMesh then self.nextMesh = nil; self.g = GUNS[self.gun]; local q = self.stock[self.gun]; self.mag, self.ammo = q[1], q[2]; self.fp.mesh_file = self:handsFile(); self:anim("idle", true) end; sw = math.sin(math.min(1, self.swap) * PI); if self.swap >= 1 then self.swap = nil end; self.pivot.rotation = self.pivot.rotation + V(-sw * .75, 0, sw * .25) end
+  self.fp.position = V(hx * w + ax * a + bx * .35 * w, -1.67 + hy * w + ay * a - by * .5 * w - L * .05 - sw * .16, .10 + hz * w + az * a + k * (.026 * w + .012 * a))
   local f = G.fov or 72; self.cam.fov = damp(self.cam.fov, f * (1 - .26 * a) + (self.sprint and 4 or 0), 14, dt)
 end
 function P:update(dt)
   if self.busy > 0 then self.busy = self.busy - dt; if self.busy <= 0 then self.busy = 0; local f = self.after; self.after = nil; if f then f() end end end
   self.cd = self.cd - dt
-  if self.can.fire and self.armed and self.busy <= 0 and self.cd <= 0 and not self.dead and not G.paused and not self.sprint and (Input.is_action_pressed("fire") or G.bot and G.bot.fire) then self:fire() end
+  if self.can.fire and self.armed and self.busy <= 0 and self.cd <= 0 and not self.dead and not G.paused and not self.sprint then
+    if Input.is_action_pressed("fire") or G.bot and G.bot.fire then if not (self.g.one and self.held) or G.bot then self:fire() end else self.held = false end end
+  if self.can.fire and self.can.move and not self.dead and not G.paused then local wh = Input.get_mouse_wheel(); if wh and wh ~= 0 then self:cycle(wh > 0 and 1 or -1) end end
   -- кровь и дыхание
   if self.bleed > 0 and not self.dead and not self.god then self.hp = self.hp - self.bleed * .85 * dt * G.diff; self.drip = (self.drip or 0) - dt; if self.drip < 0 then self.drip = 1.1; local p = self:pos(); G.decal("blood", V(p.x + G.r(-.2, .2), G.gy(p.x, p.z, p.y) + .01, p.z + G.r(-.2, .2)), V(0, 1, 0), G.r(.1, .3)) end; if self.hp <= 0 then self.hp = 0; self.dead = true; if G.onDeath then G.onDeath(nil, "bleed") end end
   elseif self.hp < 60 and G.time - (self.lastHit or -99) > 6 then self.hp = math.min(60, self.hp + dt * 2.5) end
@@ -158,6 +182,7 @@ function P:update(dt)
 end
 function P:input(e)
   if G.paused or self.dead or not self.can.move then return end
+  if e.type == "key" and e.pressed and not (G.S and G.S.choosing) then local n = tonumber(e.keycode); if n and self.guns[n] and self.can.fire then self:draw(self.guns[n]); return end end
   if e:is_action_pressed("reload") then self:reload() elseif e:is_action_pressed("heal") then self:heal() elseif e:is_action_pressed("grenade") and self.can.fire then self:grenade()
   elseif e:is_action_pressed("crouch") then self.stance = self.stance == 1 and 0 or 1; G.snd("cloth", .3) elseif e:is_action_pressed("prone") then self.stance = self.stance == 2 and 0 or 2; G.snd("cloth", .5)
   elseif e:is_action_pressed("jump") then if self.stance > 0 then self.stance = 0 else self.jump = true end

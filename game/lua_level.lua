@@ -26,7 +26,7 @@ function L.load(world, name, opt)
     for k, v in ipairs(tex) do
       t:set("layer" .. k .. "_texture", "res://tex/" .. v[1] .. "_d.jpg"); t:set("layer" .. k .. "_normal", "res://tex/" .. v[1] .. "_n.jpg")
       t:set("layer" .. k .. "_tile", v[2]); t:set("layer" .. k .. "_roughness", opt.wet and 0.55 or 0.93)
-      if opt.tint then t:set("layer" .. k .. "_tint", opt.tint) elseif v[1] == "burned_ground_01" then t:set("layer3_tint", Color(.5, .47, .45)) elseif k == 4 then t:set("layer4_tint", Color(1.35, 1.5, 1.6)) end
+      if opt.tint then t:set("layer" .. k .. "_tint", opt.tint) elseif v[1] == "burned_ground_01" then t:set("layer3_tint", Color(.5, .47, .45)) elseif v[1] == "road_damaged" then t:set("layer3_tint", Color(.72, .86, .98)) elseif k == 4 then t:set("layer4_tint", Color(1, 1.02, 1.04)) end
     end
     t.slope_layer = 4; t.slope_angle = math.rad(50); t.normal_strength = 1.3; t.lod_distance = 90
     root:add_child(t); L.terrain = t; L.tiles = tex

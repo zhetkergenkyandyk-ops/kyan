@@ -5,8 +5,8 @@
 | Движок Quanta Engine | исходники владельца репозитория; доработки для игры — `engine/quanta-nol.patch` | как у движка |
 | Люди, часть анимаций | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © Microsoft | MIT, текст ниже |
 | Предметы, растения, техника-реквизит, текстуры поверхностей | [Poly Haven](https://polyhaven.com) | CC0 |
-| Автомат, дроны, БТР, грузовики, уровни, декали, обои, логотип | сделаны для игры, генераторы в `tools/` | — |
-| Музыка, выстрелы, взрывы, моторы, рация | синтезированы, `tools/make_sfx.py` | — |
+| Автомат, дробовик, пулемёт, камуфляж рукавов, обломки, дроны, БТР, грузовики, уровни, декали, обои, логотип | сделаны для игры, генераторы в `tools/` | — |
+| Музыка, выстрелы, взрывы, моторы, рация | синтезированы, `tools/make_sfx.py`, `tools/make_sfx2.py` | — |
 | Голоса | синтез [Piper](https://github.com/OHF-Voice/piper1-gpl), голоса ru_RU `dmitri`, `denis`, `ruslan`, `irina` и uk_UA `ukrainian_tts` из [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) | `dmitri`, `denis`, `ukrainian_tts` — данные CC0; **`ruslan` — CC BY-NC-SA 4.0, только некоммерческое использование**; у `irina` лицензия данных в карточке не указана |
 
 ## Звуки из Red Eclipse

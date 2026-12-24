@@ -10,21 +10,22 @@ S.choices = {}
 S.W = function(t) W(G.auto and math.min(t, .06) or t) end
 -- ---------- небо ----------
 local SKY = {
-  day = {sun = {-34, 40}, e = 1.5, col = {1, .95, .86}, exp = 1.25, cl = .55, fog = .0032, fc = {.56, .59, .62}, turb = 6, amb = 0.75},
-  dull = {sun = {-30, 60}, e = .8, col = {.92, .95, 1}, exp = 1.5, cl = .82, fog = .0065, fc = {.50, .53, .56}, turb = 9, amb = 0.85},
-  dawn = {ac = {.86, .82, .84}, sun = {-9, 72}, e = 1.6, col = {1, .78, .58}, vol = .004, exp = 2.1, cl = .5, fog = .0065, fc = {.55, .53, .54}, turb = 5, amb = 0.7},
-  dusk = {ac = {.80, .76, .84}, sun = {-6, -70}, e = 1.4, col = {1, .62, .42}, vol = .004, exp = 1.55, cl = .5, fog = .007, fc = {.40, .36, .38}, turb = 6, amb = 0.6},
-  night = {sun = {-38, 30}, e = .075, col = {.55, .68, 1}, exp = 1.5, cl = .35, fog = .008, fc = {.012, .016, .026}, amb = .05, bg = {.006, .009, .017}, dark = true},
-  snow = {sun = {-16, 48}, e = 1.0, col = {.95, .97, 1}, exp = 1.9, cl = .8, fog = .011, fc = {.68, .72, .77}, turb = 9, amb = 0.95},
-  cellar = {sun = {-38, 30}, e = 0, col = {1, 1, 1}, exp = 1.7, cl = 0, fog = 0, fc = {0, 0, 0}, amb = .11, bg = {.02, .024, .03}},
-  room = {sun = {-24, 25}, e = 1.3, col = {1, .88, .72}, exp = 1.35, cl = .4, fog = .002, fc = {.6, .6, .62}, turb = 6, amb = 0.6},
-  roomnight = {sun = {-38, 30}, e = .06, col = {.6, .7, 1}, exp = 1.5, cl = .3, fog = 0, fc = {0, 0, 0}, amb = .3, ac = {1, .82, .62}, bg = {.01, .013, .022}}}
+  day = {sun = {-31, 40}, e = 2.6, col = {1, .93, .80}, exp = 1.12, cl = .46, fog = .0026, fc = {.52, .57, .63}, turb = 4.5, amb = .72, ac = {.74, .84, 1}},
+  dull = {sun = {-34, 60}, e = 1.9, col = {1, .97, .92}, exp = 1.75, cl = .76, fog = .0055, fc = {.47, .50, .53}, turb = 8, amb = 1.25, ac = {.92, .95, 1}},
+  hall = {sun = {-42, 58}, e = 2.6, col = {1, .97, .90}, exp = 1.6, cl = .70, fog = .0016, fc = {.36, .38, .40}, turb = 8, amb = .75, ac = {.88, .93, 1}, vol = .0015, con = 1.08},
+  dawn = {sun = {-11, 72}, e = 3.1, col = {1, .72, .46}, vol = .0035, exp = 1.75, cl = .42, fog = .0052, fc = {.50, .47, .47}, turb = 4, amb = .78, ac = {.72, .80, 1}, con = 1.06},
+  dusk = {sun = {-7, -70}, e = 2.7, col = {1, .55, .32}, vol = .0035, exp = 1.5, cl = .45, fog = .0058, fc = {.36, .32, .35}, turb = 5, amb = .66, ac = {.70, .74, 1}, con = 1.06},
+  night = {sun = {-38, 30}, e = .42, col = {.55, .68, 1}, exp = 1.5, cl = .35, fog = .008, fc = {.022, .029, .046}, amb = .26, bg = {.014, .020, .036}, dark = true, con = 1},
+  snow = {sun = {-16, 48}, e = 1.5, col = {1, .95, .88}, exp = 1.75, cl = .72, fog = .0095, fc = {.66, .70, .76}, turb = 8, amb = .85, ac = {.80, .87, 1}},
+  cellar = {sun = {-38, 30}, e = 0, col = {1, 1, 1}, exp = 1.7, cl = 0, fog = 0, fc = {0, 0, 0}, amb = .20, bg = {.02, .024, .03}, con = 1},
+  room = {sun = {-24, 25}, e = 1.6, col = {1, .86, .68}, exp = 1.35, cl = .4, fog = .002, fc = {.6, .6, .62}, turb = 6, amb = .55},
+  roomnight = {sun = {-38, 30}, e = .06, col = {.6, .7, 1}, exp = 1.5, cl = .3, fog = 0, fc = {0, 0, 0}, amb = .3, ac = {1, .90, .78}, bg = {.01, .013, .022}, con = 1}}
 function S.sky(name)
   local k = SKY[name]; local e, s = G.env, G.sun; G.dark = k.dark; s.visible = k.e > 0; s.rotation_degrees = V(k.sun[1], k.sun[2], 0); s.light_energy = k.e; s.light_color = C(table.unpack(k.col)); s.directional_shadow_max_distance = 95; s.shadow_enabled = true
   if k.bg then e.background_mode = "Свой цвет"; e.background_color = C(table.unpack(k.bg)); e.ambient_light_source = "Цвет"; e.ambient_light_color = k.ac and C(table.unpack(k.ac)) or C(.55, .65, .85); e.ambient_light_energy = k.amb
   else e.background_mode = "Небо"; e.ambient_light_source = "Цвет"; e.ambient_light_color = k.ac and C(table.unpack(k.ac)) or C(.80, .84, .90); e.ambient_light_energy = k.amb end
   e.sky_type = "PhysicalSkyMaterial"; e.turbidity = k.turb or 6; e.clouds_enabled = k.cl > 0 and not k.bg; e.clouds_coverage = k.cl; e.fog_enabled = k.fog > 0; e.fog_density = k.fog; e.fog_light_color = C(table.unpack(k.fc)); e.fog_sun_scatter = .25; e.tonemap_mode = "AgX"; e.tonemap_exposure = k.exp; G.exp = k.exp
-  e.reflected_light_energy = k.bg and .6 or .38; e.volumetric_fog_enabled = (G.q or 3) >= 3 and k.vol ~= nil; e.volumetric_fog_density = k.vol or .01; e.volumetric_fog_length = 70; e.adjustment_enabled = true; e.adjustment_contrast = 1.08; e.adjustment_saturation = .86
+  e.reflected_light_energy = k.bg and .6 or .30; e.volumetric_fog_enabled = (G.q or 3) >= 3 and k.vol ~= nil; e.volumetric_fog_density = k.vol or .01; e.volumetric_fog_length = 70; e.adjustment_enabled = true; e.adjustment_contrast = k.con or 1.13; G.con = k.con or 1.13; e.adjustment_saturation = .90; 
 end
 -- ---------- уровень ----------
 function S.level(name, sky, opt)
@@ -34,11 +35,11 @@ function S.level(name, sky, opt)
     cur = Node3D.new(); cur.name = "Lv"; G.root:add_child(cur); G.world = cur; curKey = key; S.lv = L.load(cur, name, opt)
   end
   do local n, d = 0, S.lv; local q = d.pts.start; local function ready() if q and Physics.raycast(V(q[1], (q[2] or 0) + (d.terrain and 60 or 1.2), q[3]), V(q[1], (q[2] or 0) - 60, q[3])) then return true end end; while n < 400 and not (ready() and n > 2) do n = n + 1; W(0) end; if n >= 400 then print("ОШИБКА: уровень без пола " .. name) end end
-  if G.alive(S.dyn) then S.dyn:queue_free() end; S.dyn = Node3D.new(); G.lvroot = cur; cur:add_child(S.dyn); G.world = S.dyn; G.initFx(S.dyn); S.sky(sky or "day"); G.floor = opt.floor or (S.lv.terrain and "mud" or "conc"); if opt.weather then S.weather(opt.weather) end
+  if G.alive(S.dyn) then S.dyn:queue_free() end; S.dyn = Node3D.new(); G.lvroot = cur; cur:add_child(S.dyn); G.world = S.dyn; G.initFx(S.dyn); S.sky(sky or "day"); G.snowy = opt.key == "snow"; G.bitKinds = S.lv.terrain and (name == "zavod" and {"concbit", "brickbit", "stone"} or name == "selo" and {"clod", "clod", "brickbit"} or {"clod", "clod", "stone"}) or {"concbit", "brickbit"}; G.floor = opt.floor or (S.lv.terrain and "mud" or "conc"); if opt.weather then S.weather(opt.weather) end
   G.time0 = G.time; if S.ambN then S.ambN:queue_free(); S.ambN = nil end; if opt.amb then S.amb(opt.amb) end; W(0)
 end
 function S.unload() S.clear(); G.trace = {}; G.decals = {}; if G.alive(cur) then cur:queue_free() end; cur, curKey = nil, nil; S.dyn = nil end
-function S.clear() if G.fpv then G.fpv.stop() end; D.clear(); for _, c in pairs(G.chars) do c:free() end; G.chars = {}; if G.pl then G.pl:free() end; G.hud.reset(); G.sup, G.shake, G.hurt = 0, 0, 0; G.onKill = nil; G.onSurrender = nil; G.hold = false; S.tick = nil; Engine.time_scale = 1; G.env.night_vision = 0; G.nv = false; S.canNv = false; S.weatherNode = nil end
+function S.clear() if S.onClear then S.onClear(); S.onClear = nil end; G.targets = {}; H.meter(nil); if G.fpv then G.fpv.stop() end; D.clear(); for _, c in pairs(G.chars) do c:free() end; G.chars = {}; if G.pl then G.pl:free() end; G.hud.reset(); G.sup, G.shake, G.hurt = 0, 0, 0; G.onKill = nil; G.onSurrender = nil; G.hold = false; S.tick = nil; Engine.time_scale = 1; G.env.night_vision = 0; G.nv = false; S.canNv = false; S.weatherNode = nil end
 function S.weather(k)
   local o = k == "snow" and {amount = 2600, lifetime = 6, draw_mode = "Спрайты: дым и пыль", emission_shape = "Коробка", emission_box = V(22, 8, 22), direction = V(.3, -1, .1), spread = .3, initial_velocity_min = .8, initial_velocity_max = 1.6, gravity = V(.25, -.1, 0), turbulence = .8, turbulence_size = 2, scale_start = .035, scale_end = .03, color_start = C(.95, .97, 1, .85), color_end = C(.95, .97, 1, .7), emission_energy = 0, softness = 0}
     or {amount = 3200, lifetime = .8, draw_mode = "Спрайты: дым и пыль", emission_shape = "Коробка", emission_box = V(16, 6, 16), direction = V(.12, -1, .05), spread = .02, initial_velocity_min = 14, initial_velocity_max = 18, gravity = V(0, -3, 0), scale_start = .02, scale_end = .02, stretch = .05, color_start = C(.7, .75, .8, .35), color_end = C(.7, .75, .8, .3), emission_energy = 0, softness = 0}
@@ -93,7 +94,7 @@ function S.fade(a, t) H.fade(a, t or 1); S.W((t or 1) + .05) end
 function S.card(a, b, t) H.title(a, b, G.auto and .1 or t or 4.5); S.W((t or 4.5) + 1.2) end
 function S.text(t, d) H.big(t, 1); local x = 0; S.skip = false; d = G.auto and .05 or d or 7; while x < d and not S.skip do W(0); x = x + G.dt end; S.skip = false; H.big(nil, 0); S.W(1.1) end
 function S.choose(q, a, b) -- 1 или 2
-  H.sub(q, "[1] " .. a .. "        [2] " .. b); S.pickN = nil; if G.auto then S.pickN = tonumber(get_env("PICK") or "1") end; G.until_(function() return S.pickN ~= nil end); H.sub(); return S.pickN
+  H.sub(q, "[1] " .. a .. "        [2] " .. b); S.pickN = nil; S.choosing = true; if G.auto then S.pickN = tonumber(get_env("PICK") or "1") end; G.until_(function() return S.pickN ~= nil end); S.choosing = false; H.sub(); return S.pickN
 end
 function S.flag(k, v) if v ~= nil then S.choices[k] = v end return S.choices[k] end
 function S.cp() return true end

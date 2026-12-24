@@ -1,6 +1,7 @@
 # ресурсы игры лежат в repack/ (после установки — NOL/game)
 /NOL/
 /repack/NOL.zip
+/repack/UPD.zip
 game/models/
 game/tex/
 game/sfx/*.wav

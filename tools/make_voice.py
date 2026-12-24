@@ -3,10 +3,10 @@ import sys,os,re,hashlib,subprocess,json,numpy as np; from scipy.signal import b
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import ttslib
 GAME,T=sys.argv[1:3]; k,n=(int(sys.argv[3]),int(sys.argv[4])) if len(sys.argv)>4 else (0,1); OUT=GAME+'/voice'; os.makedirs(OUT,exist_ok=True); SR=24000
 # кто каким голосом: (голос, говорящий, скорость, высота)
-WHO={'ТИМУР':('dmitri',0,1.02,1.03),'TH':('dmitri',0,.93,.98),'ДЕД':('ruslan',0,.92,.86),'СТУДЕНТ':('denis',0,1.06,1.10),'АПТЕКА':('denis',0,1.1,.93),'ГРАНИТ':('ruslan',0,1.06,.96),'СОВА':('ruslan',0,1.0,1.06),'МАМА':('irina',0,.9,.95),'ЖЕНЩИНА':('irina',0,.98,1.05),'ГОЛОС ИЗ ПОДВАЛА':('irina',0,1.05,.98),'ВОДИТЕЛЬ':('denis',0,.82,.97),'БОЕЦ':('denis',0,1.1,1.0),'РАНЕНЫЙ':('denis',0,.85,.9),'ОФИЦЕР':('dmitri',0,.95,.9),'ГОЛОС СНАРУЖИ':('ruslan',0,1.1,.92),'ПЛЕННЫЙ':('denis',0,1.1,1.05),
+WHO={'ТИМУР':('dmitri',0,1.02,1.03),'TH':('dmitri',0,.93,.98),'ДЕД':('ruslan',0,.92,.86),'СТУДЕНТ':('denis',0,1.06,1.10),'АПТЕКА':('denis',0,1.1,.93),'ГРАНИТ':('ruslan',0,1.06,.96),'СОВА':('ruslan',0,1.0,1.06),'МАМА':('irina',0,.9,.95),'ЖЕНЩИНА':('irina',0,.98,1.05),'ГОЛОС ИЗ ПОДВАЛА':('irina',0,1.05,.98),'ВОДИТЕЛЬ':('denis',0,.82,.97),'БОЕЦ':('denis',0,1.1,1.0),'РАНЕНЫЙ':('denis',0,.85,.9),'ОФИЦЕР':('dmitri',0,.95,.9),'ГОЛОС СНАРУЖИ':('ruslan',0,1.1,.92),'ШМЕЛЬ':('ruslan',0,1.08,.91),'САНЯ':('dmitri',0,1.14,1.09),'СОЛДАТ':('uk',1,.96,1.02),'ПЛЕННЫЙ':('denis',0,1.1,1.05),
  'АНДРІЙ':('uk',1,1.0,.95),'ОСТАП':('uk',1,1.1,1.06),'ПОРАНЕНИЙ':('uk',1,.82,1.0),'ВОЕННЫЙ':('uk',1,.98,.89)}
 L=[]
-for f in ('story1','story2','story3'):
+for f in ('story1','story2','story3','story4'):
     s=open(f'{GAME}/{f}.lua').read()
     for m in re.finditer(r'S\.(say|bark|radio|think)\(',s):
         d=1; i=m.end(); q=False

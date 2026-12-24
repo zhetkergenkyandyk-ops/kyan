@@ -2,7 +2,7 @@
 import numpy as np, json, struct, zlib, os, math
 T=dict(  # материал: (текстура, метров на повтор, металл, прозрачн.)
  plank=('weathered_planks',2.0),plank2=('old_planks_02',2.0),raw=('raw_plank_wall',2.0),log=('bark_brown_02',1.2),bag=('hessian_230',.55),soil=('brown_mud_03',2.2),leaf=('brown_mud_leaves_01',2.8),
- brick=('brick_wall_10',2.2),brickp=('red_brick_plaster_patch_02',2.6),fbrick=('factory_brick',2.4),plaster=('damaged_plaster',2.5),white=('white_plaster_rough_01',2.5),blue=('blue_plaster_weathered',2.5),
+ brick=('red_brick_03',2.0),silic=('worn_brick_wall',2.4),brickp=('red_brick_plaster_patch_02',2.6),fbrick=('factory_brick',2.4),plaster=('damaged_plaster',2.5),white=('white_plaster_rough_01',2.5),blue=('blue_plaster_weathered',2.5),
  homewall=('wallpaper_home',2.4),panel=('panel_home',2.62),wallpaper=('decrepit_wallpaper',2.2),conc=('concrete_wall_008',3.),cconc=('cracked_concrete_wall',3.),rebar=('rebar_reinforced_concrete',2.2),floorc=('concrete_floor_damaged_01',3.),floord=('damaged_concrete_floor',3.),
  debris=('concrete_debris',2.),rubble=('rubble',2.2),asbestos=('asbestos_sheet',2.),tiles=('grey_roof_tiles',2.),iron=('worn_corrugated_iron',2.),rust=('rusty_metal_02',1.5),green=('green_metal_rust',2.),shutter=('painted_metal_shutter',2.),
  lino=('old_linoleum_flooring_01',2.),wood=('wood_floor_worn',2.),linen=('rough_linen',.6),asphalt=('asphalt_02',3.),road=('road_damaged',4.),worn=('worn_plaster_wall',2.5),plaster4=('plastered_wall_04',2.5),rubber=('rubber_tiles',2.))
@@ -11,6 +11,7 @@ def rot(yaw=0,pitch=0,roll=0):
     return np.array([[cy,0,sy],[0,1,0],[-sy,0,cy]])@np.array([[1,0,0],[0,cp,-sp],[0,sp,cp]])@np.array([[cr,-sr,0],[sr,cr,0],[0,0,1]])
 BC=np.array([[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]])*.5
 BF=[((1,0,3,2),(0,0,-1),0,1),((4,5,6,7),(0,0,1),0,1),((0,4,7,3),(-1,0,0),2,1),((5,1,2,6),(1,0,0),2,1),((3,7,6,2),(0,1,0),0,2),((0,1,5,4),(0,-1,0),0,2)]
+EDGE=dict(brick='brick',brickp='brickp',fbrick='fbrick',silic='silic',white='brick',blue='silic',plaster='brick',plaster4='silic',worn='brick',conc='rebar',cconc='rebar',wallpaper='brick',homewall='brick',panel='brick')   # чем виден излом стены
 class Geo:
     def __init__(s,seed=1): s.m={}; s.col=[]; s.r=np.random.default_rng(seed); s.X=(np.eye(3),np.zeros(3)); s.stack=[]
     # локальная система (дом, секция) — всё, что строится внутри, поворачивается вместе с ней
@@ -80,42 +81,55 @@ class Geo:
                 if k>1 or (r==rows-1 and s.r.random()<.18): continue
                 for ww in range(w):
                     p=a+(b-a)*k; q=(ww-(w-1)/2)*.30+s.r.uniform(-.03,.03); x,z=p[0]+nx*q,p[2]+nz*q; s.bag((x,(y(x,z) if y else p[1])+.07+r*.135,z),yaw+s.r.uniform(-.13,.13),s.r.uniform(-.06,.06))
-    # стена из «кирпичных» клеток с маской: рваные края пробоин, разные материалы снаружи и внутри
-    def wall(s,p0,p1,H,th,mask=None,out='brick',inn='plaster',edge='brick',cw=.25,ch=.14,y0=0.,col=True,base=True):
-        p0=np.array(p0,float);p1=np.array(p1,float);L=math.hypot(p1[0]-p0[0],p1[2]-p0[2]); yaw=math.atan2(-(p1[2]-p0[2]),p1[0]-p0[0]); nx=max(1,int(round(L/cw)));ny=max(1,int(round(H/ch))); cw=L/nx; ch=H/ny
-        M=np.ones((ny,nx),bool)
-        if mask is not None:
-            for j in range(ny):
-                o=.5*cw if j%2 else 0
-                for i in range(nx): M[j,i]=bool(mask((i+.5)*cw+(o-.25*cw)*.6,(j+.5)*ch))
-        s.push((p0[0],p0[1]+y0,p0[2]),yaw); used=np.zeros_like(M); R=[]
+    # стена: точные прямоугольные проёмы (holes) + рваная пробоина (mask) с краем из целых кирпичей; столкновения — по грубой сетке
+    def wall(s,p0,p1,H,th,mask=None,out='brick',inn='plaster',edge=None,holes=(),y0=0.,col=True,top=None):
+        p0=np.array(p0,float);p1=np.array(p1,float);L=math.hypot(p1[0]-p0[0],p1[2]-p0[2]); yaw=math.atan2(-(p1[2]-p0[2]),p1[0]-p0[0]); edge=edge or EDGE.get(out,'brick'); h=th/2; top=top or (lambda u:H)
+        def axis(end,step,cuts):
+            c=sorted({0.,end,*[min(max(q,0.),end) for q in cuts]}); X=[]
+            for a,b in zip(c[:-1],c[1:]): n=max(1,int(round((b-a)/step))); X+= [a+(b-a)*k/n for k in range(n)]
+            return X+[end]
+        HM=max(top(L*k/20) for k in range(21)); hc=[(a,b,c,e) for a,b,c,e in holes if b>0 and a<L]; hit=lambda u,v:any(a<u<b and c<v<e for a,b,c,e in hc)
+        bad=mask is not None and any(not mask(L*(i+.5)/40,HM*(j+.5)/14) for i in range(40) for j in range(14))
+        X=axis(L,.125 if bad else 99,[q for a,b,_,_ in hc for q in (a,b)]); Y=axis(HM,.075 if bad else 99,[q for _,_,c,e in hc for q in (c,e)]); nx,ny=len(X)-1,len(Y)-1; M=np.ones((ny,nx),bool)
         for j in range(ny):
-            i=0
-            while i<nx:
-                if M[j,i] and not used[j,i]:
-                    i1=i
-                    while i1+1<nx and M[j,i1+1] and not used[j,i1+1]: i1+=1
-                    j1=j
-                    while j1+1<ny and M[j1+1,i:i1+1].all() and not used[j1+1,i:i1+1].any(): j1+=1
-                    used[j:j1+1,i:i1+1]=True; R.append((i,j,i1+1,j1+1)); i=i1+1
-                else: i+=1
-        for i,j,i1,j1 in R:
-            x0,x1,a,b=i*cw,i1*cw,j*ch,j1*ch
-            for m,zf,fl in ((out,th/2,0),(inn,-th/2,1)):
+            v=(Y[j]+Y[j+1])/2; o=.125 if j%2 else 0.
+            for i in range(nx):
+                u=(X[i]+X[i+1])/2; k=(math.floor((u+o)/.25)+.5)*.25-o; M[j,i]=not hit(u,v) and (not bad or bool(mask(min(max(k,.02),L-.02),v))) and v<top(u)+.0
+        def rects(M):
+            ny,nx=M.shape; used=np.zeros_like(M); R=[]
+            for j in range(ny):
+                i=0
+                while i<nx:
+                    if M[j,i] and not used[j,i]:
+                        i1=i
+                        while i1+1<nx and M[j,i1+1] and not used[j,i1+1]: i1+=1
+                        j1=j
+                        while j1+1<ny and M[j1+1,i:i1+1].all() and not used[j1+1,i:i1+1].any(): j1+=1
+                        used[j:j1+1,i:i1+1]=True; R.append((i,j,i1+1,j1+1)); i=i1+1
+                    else: i+=1
+            return R
+        s.push((p0[0],p0[1]+y0,p0[2]),yaw)
+        for i,j,i1,j1 in rects(M):
+            x0,x1,a,b=X[i],X[i1],Y[j],Y[j1]
+            for m,zf,fl in ((out,h,0),(inn,-h,1)):
                 if m is None: continue
                 t=T[m][1]; q=[(x0,a,zf),(x1,a,zf),(x1,b,zf),(x0,b,zf)]; q=q[::-1] if fl else q; s.add(m,q,np.tile((0,0,1 if zf>0 else -1),(4,1)),[(v[0]/t,-v[1]/t) for v in q],[0,1,2,0,2,3])
-            if col and (x1-x0)*(b-a)>.08: s.cbox(((x0+x1)/2,(a+b)/2,0),(x1-x0,b-a,th))
-        t=T[edge][1]; g=lambda j,i:0<=j<ny and 0<=i<nx and M[j,i]; h=th/2
-        def strip(q,n,lu): s.add(edge,q,np.tile(n,(4,1)),[(0,0),(lu/t,0),(lu/t,th/t),(0,th/t)],[0,1,2,0,2,3])
+        if col:
+            cx,cy=(axis(L,.25,[q for a,b,_,_ in hc for q in (a,b)]),axis(HM,.25,[q for _,_,c,e in hc for q in (c,e)])) if bad else (X,Y)
+            K=np.array([[not hit((cx[i]+cx[i+1])/2,(cy[j]+cy[j+1])/2) and (not bad or bool(mask((cx[i]+cx[i+1])/2,(cy[j]+cy[j+1])/2))) and (cy[j]+cy[j+1])/2<top((cx[i]+cx[i+1])/2) for i in range(len(cx)-1)] for j in range(len(cy)-1)])
+            for i,j,i1,j1 in rects(K):
+                if (cx[i1]-cx[i])*(cy[j1]-cy[j])>.05: s.cbox(((cx[i]+cx[i1])/2,(cy[j]+cy[j1])/2,0),(cx[i1]-cx[i],cy[j1]-cy[j],th))
+        t=T[edge][1]; g=lambda j,i:0<=j<ny and 0<=i<nx and M[j,i]
+        def strip(q,n,lu,o): s.add(edge,q,np.tile(n,(4,1)),[(o,0),(o+lu/t,0),(o+lu/t,th/t),(o,th/t)],[0,1,2,0,2,3])
         for j in range(-1,ny):          # горизонтальные торцы
             for up in (0,1):
                 i=0
                 while i<nx:
-                    c=(g(j,i) and not g(j+1,i)) if up else (g(j+1,i) and not g(j,i))
-                    if c:
+                    f=lambda ii:(g(j,ii) and not g(j+1,ii)) if up else (g(j+1,ii) and not g(j,ii))
+                    if f(i):
                         i1=i
-                        while i1+1<nx and ((g(j,i1+1) and not g(j+1,i1+1)) if up else (g(j+1,i1+1) and not g(j,i1+1))): i1+=1
-                        y=(j+1)*ch; x0,x1=i*cw,(i1+1)*cw; q=[(x0,y,h),(x1,y,h),(x1,y,-h),(x0,y,-h)]; strip(q if up else q[::-1],(0,1 if up else -1,0),x1-x0); i=i1+1
+                        while i1+1<nx and f(i1+1): i1+=1
+                        y=Y[j+1]; x0,x1=X[i],X[i1+1]; q=[(x0,y,h),(x1,y,h),(x1,y,-h),(x0,y,-h)]; strip(q if up else q[::-1],(0,1 if up else -1,0),x1-x0,x0/t); i=i1+1
                     else: i+=1
         for i in range(-1,nx):
             for rt in (0,1):
@@ -125,8 +139,36 @@ class Geo:
                     if f(j):
                         j1=j
                         while j1+1<ny and f(j1+1): j1+=1
-                        x=(i+1)*cw; a,b=j*ch,(j1+1)*ch; q=[(x,a,h),(x,a,-h),(x,b,-h),(x,b,h)]; strip(q if rt else q[::-1],(1 if rt else -1,0,0),th); j=j1+1
+                        x=X[i+1]; a,b=Y[j],Y[j1+1]; q=[(x,a,h),(x,a,-h),(x,b,-h),(x,b,h)]; q=q if rt else q[::-1]; t_=T[edge][1]; uv=[(p[2]/t_,-p[1]/t_) for p in q]; s.add(out if i in(-1,nx-1) and out else edge,q,np.tile((1 if rt else -1,0,0),(4,1)),uv,[0,1,2,0,2,3]); j=j1+1
                     else: j+=1
+        if bad:   # по кромке — сдвинутые и наполовину выбитые кирпичи, лоскуты раствора
+            for j in range(ny):
+                for i in range(nx):
+                    if not M[j,i] or hit((X[i]+X[i+1])/2,(Y[j]+Y[j+1])/2+.1): continue
+                    e=[(d,k) for d,k in ((0,1),(0,-1),(1,0),(-1,0)) if 0<=j+d<ny and 0<=i+k<nx and not M[j+d,i+k] and not hit((X[i+k]+X[i+k+1])/2,(Y[j+d]+Y[j+d+1])/2)]
+                    if e and s.r.random()<.30: d,k=e[s.r.integers(len(e))]; x=(X[i]+X[i+1])/2+k*s.r.uniform(.03,.11); y=(Y[j]+Y[j+1])/2+(d>0)*.07; s.box(edge,(x,y,s.r.uniform(-h+.07,h-.05)),(s.r.uniform(.11,.24),.068,.118),s.r.uniform(-.35,.35),s.r.uniform(-.12,.12),s.r.uniform(-.12,.12),jit=.008)
+        s.pop()
+    def gable(s,p0,p1,hr,th,mask=None,out='brick',inn=None,edge=None):
+        """Фронтон: ровный скат; если задет взрывом — рваный край."""
+        p0=np.array(p0,float);p1=np.array(p1,float);L=math.hypot(p1[0]-p0[0],p1[2]-p0[2]); yaw=math.atan2(-(p1[2]-p0[2]),p1[0]-p0[0]); tp=lambda u:hr*(1-abs(u-L/2)/(L/2)); h=th/2; edge=edge or EDGE.get(out,'brick'); inn=inn or edge
+        ok=lambda u,v:mask is None or mask(u,v); n=int(round(L/.125)); n+=n%2; s.push((p0[0],p0[1],p0[2]),yaw); du=L/n; full=all(ok(L*(i+.5)/40,tp(L*(i+.5)/40)*k) for i in range(40) for k in (.1,.5,.95)); cols=[(0,n//2,None),(n//2,n,None)] if full else [(i,i+1,1) for i in range(n)]
+        for i0,i1,c in cols:
+            a,b=i0*du,i1*du; m=(a+b)/2; iv=[]
+            if c is None: iv=[(0.,None)]
+            else:
+                j=0; st=None; H_=tp(m); N_=int(H_/.075)+1
+                for j in range(N_+1):
+                    o=.125 if j%2 else 0.; k=(math.floor((m+o)/.25)+.5)*.25-o; g_=j<N_ and ok(min(max(k,0),L),(j+.5)*.075)
+                    if g_ and st is None: st=j*.075
+                    if not g_ and st is not None: iv.append((st,None if j>=N_ else j*.075)); st=None
+            for lo,hi in iv:
+                ya,yb=(tp(a),tp(b)) if hi is None else (hi,hi); ya,yb=max(ya,lo),max(yb,lo)
+                for mt,z,fl in ((out,h,0),(inn,-h,1)):
+                    t=T[mt][1]; q=[(a,lo,z),(b,lo,z),(b,yb,z),(a,ya,z)]; q=q[::-1] if fl else q; s.add(mt,q,np.tile((0,0,-1 if fl else 1),(4,1)),[(v[0]/t,-v[1]/t) for v in q],[0,1,2,0,2,3])
+                if hi is not None: s.quad(edge,[(a,ya,h),(b,yb,h),(b,yb,-h),(a,ya,-h)])
+                if c: s.quad(edge,[(b,lo,h),(b,lo,-h),(b,yb,-h),(b,yb,h)]); s.quad(edge,[(a,lo,-h),(a,lo,h),(a,ya,h),(a,ya,-h)])
+        if full:
+            for k in range(6): a=L*k/6;b=L*(k+1)/6;hh=tp((a+b)/2); s.cbox(((a+b)/2,hh/2,0),(b-a,hh,th))
         s.pop()
     def slab(s,x0,z0,x1,z1,y,th,top,bot=None,mask=None,edge='rebar',cell=.5,col=True):
         """Перекрытие с проломами."""

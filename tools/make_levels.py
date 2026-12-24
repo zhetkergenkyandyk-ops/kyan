@@ -137,7 +137,7 @@ def bunker(L,x,z,yaw,w=5.,d=4.2,depth=2.35,furn=True):
 # ---------- дом ----------
 def house(L,x,z,yaw=0.,w=9.,d=7.,H=2.9,style=0,blast=(),roof=1.,seed=0,furn=True,door='z'):
     g=L.g; q=np.random.default_rng(seed*13+3); y=max(L.H(x+a,z+b) for a in(-w/3,0,w/3) for b in(-d/3,0,d/3)) if L.land else 0; g.push((x,y,z),yaw)
-    out,inn=[('brick','plaster'),('white','wallpaper'),('blue','wallpaper'),('brickp','worn'),('plaster4','worn'),('fbrick','white')][style%6]
+    out,inn=[('brick','plaster'),('white','wallpaper'),('blue','wallpaper'),('brickp','worn'),('silic','worn'),('fbrick','white')][style%6]
     ph=q.random(4)*6
     def bl(px,py,pz):
         for bx,by,bz,br in blast:
@@ -146,7 +146,7 @@ def house(L,x,z,yaw=0.,w=9.,d=7.,H=2.9,style=0,blast=(),roof=1.,seed=0,furn=True
         return False
     def W(p0,p1,holes,o,i,th=.38,HH=H):
         dx,dz=p1[0]-p0[0],p1[2]-p0[2]; l=math.hypot(dx,dz); dx/=l;dz/=l
-        g.wall(p0,p1,HH,th,lambda u,v:not any(a<u<b and c<v<e for a,b,c,e in holes) and not bl(p0[0]+dx*u,v,p0[2]+dz*u),o,i)
+        g.wall(p0,p1,HH,th,(lambda u,v:not bl(p0[0]+dx*u,v,p0[2]+dz*u)) if blast else None,o,i,holes=holes)
         for a,b,c,e in holes:   # перемычки, рамы, подоконники
             m=(a+b)/2; cx,cz=p0[0]+dx*m,p0[2]+dz*m; ya=math.atan2(-dz,dx)
             if bl(cx,(c+e)/2,cz): continue
@@ -175,8 +175,8 @@ def house(L,x,z,yaw=0.,w=9.,d=7.,H=2.9,style=0,blast=(),roof=1.,seed=0,furn=True
     if roof>0:
         hr=d*.36; n=int(w/.9)
         for s in (-1,1):
-            W2=lambda u,v:v<hr*(1-abs(u-d/2)/(d/2)) and not bl(s*a,H+v,u-b)
-            g.wall((s*a,H,-b if s<0 else b),(s*a,H,b if s<0 else -b),hr,.2,W2,out,'brick',cw=.25)
+            W2=lambda u,v:not bl(s*a,H+v,(u-b) if s<0 else (b-u))
+            g.gable((s*(a+.09),H,-b if s<0 else b),(s*(a+.09),H,b if s<0 else -b),hr,.2,W2 if blast else None,out)
         for i in range(n+1):
             px=-a+.1+i*(w-.2)/n
             if not top(px,0): 
@@ -283,7 +283,7 @@ def posadka():
     for x in (-16,-8,-1,6,13,20): z=np.interp(x,[p[0] for p in efr],[p[1] for p in efr]); L.g.box('raw',(x,L.H(x,z)+.17,z+.45),(1.3,.32,.45),0,col=True,jit=.01); L.pt(f'e{x}',x,z+.35,pi)
     for n,p in dict(our=our,their=their,sideA=sideA,sideB=sideB,front=front,efr=efr,sideC=sideC,nest=nest).items(): L.path(n,p)
     L.pt('start',our[0][0],our[0][1]-1.); L.pt('b0',B0[0],B0[1],-pi/2); L.pt('b1',*B1); L.pt('b2',*B2); L.pt('evac',4,112); L.prop('van',7.,116.,pi*.5,col=(2.,2.1,4.3)); L.prop('truck',-9.,118.,pi*.6,col=(2.4,2.6,7.))
-    L.tex=[['brown_mud_leaves_01',3.2],['brown_mud_03',2.6],['burned_ground_01',3.],['excavated_soil_wall',2.6]]; L.grass=[[0.,0.,250.,250.,1]]; L.save()
+    L.tex=[['brown_mud_leaves_01',3.2],['brown_mud_03',2.6],['burned_ground_01',3.],['brown_mud_dry',2.0]]; L.grass=[[0.,0.,250.,250.,1]]; L.save()
 # ================= 2. СЕЛО =================
 def selo():
     l=Land(256,1025,12,2.,90); L=Level('selo',l,12); q=L.r; road=[(0,126),(1,80),(-1,40),(1,0),(-2,-45),(1,-85),(0,-126)]; cross=[(-60,8),(-20,6),(1,5),(24,3),(62,6)]
@@ -328,7 +328,7 @@ def selo():
     g.cbox((-8,y+.45,46),(1.4,.95,1.4)); 
     for s in (-1,1): g.log((-8+s*.75,y,46),(-8+s*.75,y+2.1,46),.06); g.box('plank',(-8,y+2.3,46+s*.42),(1.9,.03,1.),0,s*.55)
     L.path('road',road); L.path('tr',tr); L.path('t2',t2); L.pt('start',2.4,110); L.pt('end',0,-108); L.pt('well',-8,46)
-    L.tex=[['brown_mud_leaves_01',3.2],['brown_mud_03',2.8],['road_damaged',4.5],['excavated_soil_wall',2.6]]; L.grass=[[0.,0.,250.,250.,1]]; L.save()
+    L.tex=[['brown_mud_leaves_01',3.2],['brown_mud_03',2.8],['road_damaged',4.5],['brown_mud_dry',2.0]]; L.grass=[[0.,0.,250.,250.,1]]; L.save()
 # ================= 3. ДОРОГА =================
 def doroga():
     l=Land(512,1025,21,5.,140); L=Level('doroga',l,21); q=L.r; road=[(0,256),(4,200),(-5,130),(3,60),(-2,0),(5,-70),(-3,-140),(6,-200),(0,-256)]
@@ -354,7 +354,7 @@ def doroga():
     L.path('road',road); L.pt('start',0,236); L.pt('stop',4.,-160,0.); L.pt('drop',14,-174); L.pt('end',46,-190)
     for k in range(9): L.prop(['wooden_military_crate','old_military_crate','metal_jerrycan_green'][k%3],18.+q.uniform(-2,2),-178.+q.uniform(-2,2),q.uniform(0,3))
     house(L,30,-164,.4,9,7,2.9,0,((2,1.5,2,3.2),),.5,4); L.prop('truck',36.,-182.,1.8,col=(2.4,2.6,7.))
-    L.tex=[['withered_grass',3.4],['muddy_tracks',3.],['road_damaged',5.],['excavated_soil_wall',2.6]]; L.grass=[[0.,0.,500.,500.,1]]; L.save()
+    L.tex=[['withered_grass',3.4],['brown_mud_rocks_01',2.6],['road_damaged',5.],['brown_mud_dry',2.0]]; L.grass=[[0.,0.,500.,500.,1]]; L.save()
 # ================= 4. ЗАВОД =================
 def zavod():
     l=Land(256,1025,31,1.2,90); L=Level('zavod',l,31); q=L.r; g=L.g; l.path([(0,126),(2,80),(0,40)],7.,2,.9,3.); w=l.x; a=np.clip(1-np.maximum(abs(l.x)-36,abs(l.z+20)-52)/6,0,1); h0=l.H(0,30); l.h=l.h*(1-a)+h0*a; l.paint(2,a*.85); l.occ|=(abs(l.x)<23)&(l.z>-52)&(l.z<17); qq=np.random.default_rng(3)
@@ -370,7 +370,7 @@ def zavod():
         return False
     def W(p0,p1,holes,o='fbrick',i='white',th=.5,H=HH,y0=0.):
         d=np.array(p1,float)-np.array(p0,float); n=np.linalg.norm(d); d/=n
-        g.wall((p0[0],Y+y0,p0[2]),(p1[0],Y+y0,p1[2]),H,th,lambda u,v:not any(a<u<b and c<v<e for a,b,c,e in holes) and not bd(p0[0]+d[0]*u,v+y0,p0[2]+d[2]*u),o,i,cw=.5,ch=.28)
+        g.wall((p0[0],Y+y0,p0[2]),(p1[0],Y+y0,p1[2]),H,th,lambda u,v:not bd(p0[0]+d[0]*u,v+y0,p0[2]+d[2]*u),o,i,holes=holes)
     big=lambda L_,st=6.,off=1.5:[(off+k*st,off+k*st+3.,4.6,7.6) for k in range(int((L_-1)/st))]
     side=lambda L_:big(L_)+[(1.6+k*12.,4.4+k*12.,1.2,3.4) for k in range(int(L_/12))]
     W((-W2,0,Z0),(W2,0,Z0),big(40)+[(17.,23.,0,4.2),(4,5.2,0,2.2)]); W((W2,0,Z1),(-W2,0,Z1),big(40)+[(6,7.2,0,2.2),(27,30,0,3.2)]); W((W2,0,Z0),(W2,0,Z1),side(62)); W((-W2,0,Z1),(-W2,0,Z0),side(62)+[(30,31.4,0,2.3)])
@@ -427,11 +427,11 @@ def zavod():
     L.scatter(TREES,60,(-90,-118,90,118),dens=lambda x,z:abs(x)>34 or z>72 or z<-60,sc=(.8,1.3),col=(.3,3,.3)); L.scatter(GR,300,(-45,18,45,112),sc=(.9,2.)); L.scatter(GR,120,(-45,-90,45,-52)); L.scatter(['old_tyre','barrel_03','rusted_wheel_rim_01','concrete_road_barrier','cement_bag'],50,(-40,18,40,90)); 
     for n,x,z in (('start',0,108),('gate',0,18),('hall',0,-2),('cellar',14.7,-6),('stairs',-10.8,-19.5),('exit',12,-52)): L.pt(n,x,z)
     L.pts['cellar'][1]=Y; L.pts['hall'][1]=Y; L.lights=[[0.,Y+6.5,-34.,1.,.8,.5,3.,12.,0],[15.,Y+2.5,-12.,1.,.45,.2,1.2,6.,1]]
-    L.tex=[['withered_grass',3.2],['brown_mud_03',2.8],['concrete_debris',2.6],['excavated_soil_wall',2.6]]; L.grass=[[0.,75.,200.,70.,1]]; L.save()
+    L.tex=[['withered_grass',3.2],['brown_mud_03',2.8],['concrete_debris',2.6],['brown_mud_dry',2.0]]; L.grass=[[0.,75.,200.,70.,1]]; L.save()
 # ================= 5. ПОДВАЛ =================
 def podval():
     L=Level('podval',None,41); g=L.g; q=L.r; H=2.7
-    def W(p0,p1,holes=(),bl=(),o='cconc',i='brick'): g.wall(p0,p1,H,.3,lambda u,v:not any(a<u<b and c<v<e for a,b,c,e in holes),o,i)
+    def W(p0,p1,holes=(),bl=(),o='cconc',i='brick'): g.wall(p0,p1,H,.3,None,o,i,holes=holes)
     # комната 9×7, коридор, обвал, вторая комната 6×6, щель наружу
     W((-4.5,0,-3.5),(4.5,0,-3.5),[(6.2,7.4,0,2.1)]); W((4.5,0,3.5),(-4.5,0,3.5)); W((-4.5,0,3.5),(-4.5,0,-3.5)); W((4.5,0,-3.5),(4.5,0,3.5))
     W((3.4,0,-3.65),(3.4,0,-13.)); W((1.2,0,-13.),(1.2,0,-3.65),[(3.,4.2,0,2.1)]); W((1.2,0,-13),(3.4,0,-13.),[(.5,1.7,0,2.1)]); W((1.05,0,-5.),(-5.,0,-5.)); W((-5.,0,-5.),(-5.,0,-11.)); W((-5.,0,-11.),(1.05,0,-11.)); W((1.,0,-13.2),(1.,0,-22)); W((3.6,0,-22),(3.6,0,-13.2)); W((3.6,0,-22.),(1.,0,-22.),[(.4,2.2,1.7,2.7)])
@@ -446,7 +446,7 @@ def podval():
 # ================= 6. КВАРТИРА =================
 def kvartira():
     L=Level('kvartira',None,51); g=L.g; q=L.r; H=2.62
-    def W(p0,p1,holes=(),o='conc',i='homewall',th=.18): g.wall(p0,p1,H,th,lambda u,v:not any(a<u<b and c<v<e for a,b,c,e in holes),o,i)
+    def W(p0,p1,holes=(),o='conc',i='homewall',th=.18): g.wall(p0,p1,H,th,None,o,i,holes=holes)
     W((3.,0,-2.6),(-3.,0,-2.6),[(1.6,3.6,.85,2.25)]); W((-3.,0,-2.6),(-3.,0,2.4)); W((3.,0,2.4),(3.,0,-2.6)); W((-3.,0,2.4),(3.,0,2.4),[(3.9,4.8,0,2.08)],'panel')
     # коридор и кухня
     W((3.,0,4.),(3.,0,2.4),(),'conc','panel'); W((-3.,0,2.4),(-3.,0,7.),[],'conc','panel'); W((-3.,0,7.),(3.,0,7.),[(1.,2.6,.85,2.25)],'conc','panel'); W((3.,0,7.),(3.,0,4.),[(1.,1.9,0,2.08)],'conc','panel'); W((3.,0,4.),(-.6,0,4.),[(.5,1.4,0,2.08)],'panel','panel',.1)
