@@ -130,10 +130,11 @@ def cap(ring, nrm, neck, bone_w, seed=1):
 def nz(v): v = np.asarray(v, float); return v / max(np.linalg.norm(v), 1e-9)
 
 
-def dismember(ms, J):
+def dismember(ms, J, qn=.30):
     """режет все сетки: {'body': [...], 'head': [...], …} + крышки 'cap_*'; возвращает также отдельные части (для полёта)"""
     out = {'body': ms}; loose = {}
     for part, (b, q, b2) in CUTS.items():
+        q = qn if part == 'head' else q
         a, e = J[BI[b]], J[BI[b2]]; c = a + (e - a) * q; n = nz(e - a) if part != 'head' else nz([0, 1, .38]); keep, cut, rings = [], [], []; rw = []
         for m in out['body']:
             side = (m.v - c) @ n
@@ -142,10 +143,16 @@ def dismember(ms, J):
             if (side[u] <= 0).all(): keep.append(m); continue
             if (side[u] > 0).all(): cut.append(m); continue
             A, B, ring = m.split(side); cut.append(A); keep.append(B)
-            if len(ring) > 5 and (m.mat in ('skin', 'cloth') or m.mat.startswith('cloth')): rings.append(ring); rw.append(m.w[wm & (np.abs(side) < .04)].mean(0))
+            if len(ring) > 5 and m.mat.startswith(('skin', 'cloth')): rings.append(ring); rw.append(m.w[wm & (np.abs(side) < .04)].mean(0))
+        if not rings: raise ValueError(f'срез {part}: контур пуст')
         out['body'] = keep; out[part] = cut; R = min(rings, key=lambda r: np.linalg.norm(r - r.mean(0), axis=1).mean()); W = np.mean(rw, 0); W = W / W.sum(); R = R[np.abs((R - c) @ n) < .006]
         out['cap_' + part] = [cap(R, n, part == 'head', W)]; k = cap(R, -n, part == 'head', W, 5); loose[part] = (cut + [k], c, n); out['stub_' + part] = None
     return {k: v for k, v in out.items() if v is not None}, loose
+def cutup(ms, J):
+    for q in (.30, .45, .15, .60, .75, 0.):
+        try: return dismember(ms, J, q)
+        except ValueError as e: print(q, e)
+    raise ValueError('не режется')
 def chain(i, r):
     while i >= 0:
         if i == r: return True
@@ -199,7 +206,7 @@ def grips(J):
 def finish(name, B, g, ms, loose_dir, anims, gore=True, extra=None):
     gore_mat(g); sk = g.skeleton(B.J, grips(B.J))
     if gore:
-        parts, loose = dismember(ms, B.J)
+        parts, loose = cutup(ms, B.J)
         for k, v in parts.items(): g.mesh(k, v, sk)
         for k, (mm, c, n) in loose.items():
             q = GLB(); q.b = bytearray(); src = g

@@ -21,12 +21,12 @@ def mats(g):
 
 def arm_(m): return m.w[:, [BI[f'{b}_{s}'] for b in ('upperarm', 'forearm', 'hand') for s in 'lr'] + [BI[f'f{k}{x}_{s}'] for k in '12345' for x in 'ab' for s in 'lr']].sum(1) > .3
 def opened(out):
-    B = Body({**macro(.42, .30, .5, 'old')}); rig = Rig(B.J); H = B.H / 1.8; g = GLB(); mats(g); gore_mat(g); A = anat(); J = B.J
-    P = {**BASE, **dict(rx=-.42, ry=.86, rz=-.02, lx=.40, ly=.88, lz=.04, hx=-14, hy=22, jaw=17, fr=(-.13, 0, 0, 22), fl=(.13, 0, 0, -22), rg=(0, 0, 1), lg=(0, 0, 1))}; G, root = pose(rig, P, H); JP = rig.globals(G, root)
+    from people import Person, dress, splash, mist, gore_on; B = Person('Sports_Male_01'); B.m = B.ms['body']; rig = Rig(B.J); H = B.H / 1.8; g = GLB(); mats(g); gore_mat(g); A = anat(); J = B.J
+    P = {**BASE, **dict(rx=-.42, ry=.86, rz=-.02, lx=.40, ly=.88, lz=.04, hx=-14, hy=22, jaw=7, fr=(-.13, 0, 0, 22), fl=(.13, 0, 0, -22), rg=(0, 0, 1), lg=(0, 0, 1))}; G, root = pose(rig, P, H); JP = rig.globals(G, root)
     def skinned(m): off = JP - np.einsum('nij,nj->ni', G, J); R = np.einsum('vb,bij->vij', m.w, G); t = m.w @ off; n = m.N(); m = m.copy(); m.v = np.einsum('vij,vj->vi', R, m.v) + t; m._n = np.einsum('vij,vj->vi', R, n); return m
     # разрез: знаковая функция эллипса на передней стороне
-    body = B.m.copy().freeze(); body = skinned(body); v = body.v; n = body._n; top, bot = J[BI['spine3']][1] + .235, J[0][1] + .055; cy = (top + bot) / 2; hh = (top - bot) / 2; u = (v[:, 1] - cy) / hh; wob = (fbm(v * [30, 30, 0] + 2, 3) - .5) * .03; hw = np.interp(u, [-1, -.7, -.2, .3, .75, 1], [.004, .075, .112, .110, .07, .004]) + wob; sd = hw - np.abs(v[:, 0]); front = n[:, 2] > .02; tw = v[:, 1]; arm = body.w[:, [BI[f'{b}_{s}'] for b in ('upperarm', 'forearm', 'hand') for s in 'lr']].sum(1) > .3
-    sd = np.where(front & ~arm & (np.abs(u) < 1.05), sd, -.03 - np.abs(sd)); hole, rest, ring = body.split(sd); ring = ring[ring[:, 2] > 0]; rn = np.array([[0, 0, 1.]] * len(ring)); a = np.arctan2(ring[:, 0], ring[:, 1] - cy); o = np.argsort(a); ring = ring[o]; keep = [0]
+    body = B.m.copy().freeze(); body = skinned(body); v = body.v; n = body._n; top, bot = J[BI['neck']][1] - .075, J[0][1] + .115; cy = (top + bot) / 2; hh = (top - bot) / 2; u = (v[:, 1] - cy) / hh; wob = (fbm(v * [30, 30, 0] + 2, 3) - .5) * .03; hw = np.interp(u, [-1, -.7, -.2, .3, .75, 1], [.004, .075, .112, .110, .07, .004]) + wob; sd = hw - np.abs(v[:, 0]); front = n[:, 2] > .02; tw = v[:, 1]; arm = body.w[:, [BI[f'{b}_{s}'] for b in ('upperarm', 'forearm', 'hand') for s in 'lr']].sum(1) > .3
+    sd = np.where(front & ~arm & (np.abs(u) < 1.05), sd, -.03 - np.abs(sd)); hole, rest, ring = body.split(sd); rest.kind = 'body'; ring = ring[ring[:, 2] > 0]; rn = np.array([[0, 0, 1.]] * len(ring)); a = np.arctan2(ring[:, 0], ring[:, 1] - cy); o = np.argsort(a); ring = ring[o]; keep = [0]
     for i in range(1, len(ring)):
         if np.linalg.norm(ring[i] - ring[keep[-1]]) > .006: keep.append(i)
     ring = ring[keep]; K = len(ring); c = np.array([0, cy, 0]); outw = ring - c; outw[:, 2] = 0; outw /= np.linalg.norm(outw, axis=1, keepdims=True); outw[:, 1] *= .35; f1 = fbm(ring * 40, 3) - .5; k = (np.abs(outw[:, 0]) * (.9 + .8 * f1))[:, None]
@@ -46,10 +46,11 @@ def opened(out):
         p[:, 2] = np.minimum(p[:, 2], np.interp(p[:, 1], [bot, cy, top], [.135, .15, .12]) + zc * 0 + .02); p = p + (fbm(p * 60, 2)[:, None] - .5) * .002; ms.append(solid(p, ff, k_))
     # петля кишечника через край
     t = np.linspace(0, 1, 90); pr = np.stack([.03 + .30 * t + .035 * np.sin(t * 26), cy - .20 + .05 * np.sin(t * 19) - .03 * t, .165 - 1.6 * np.maximum(t - .45, 0) ** 1.6 * .28 + .018 * np.cos(t * 23)], 1); gg = Geo(); gg.tube('gut', pr, .0125 + .0022 * np.sin(np.arange(90) * 1.7), 10); d = gg.p['gut']; q = Mesh(np.concatenate(d[0]), [], np.zeros((1, 2)), [], np.zeros((len(np.concatenate(d[0])), len(BONES))), 'gut'); q.f = q.ft = np.concatenate(d[3]); q.uv = np.concatenate(d[2]) * 7; q._n = np.concatenate(d[1]); ms.append(q)
-    def ps(c, r, n, P, N, E):
-        q = np.nan_to_num(P); c = lerp(c * [.80, .80, .78], np.full(3, .52) * [.95, .98, 1.], np.full(c.shape[:2], .28)); lv = ss(.45, .68, fbm(q * 9, 5)) * ss(.05, -.06, q[..., 2]); c = lerp(c, c * [.72, .42, .50], lv * .8); vn = (1 - ss(0, .018, np.abs(fbm(q * 14, 4) - .5))) * .35; c = lerp(c, c * [.55, .62, .72], vn); d = np.hypot(q[..., 0], (q[..., 1] - cy) * .55); b = np.maximum(ss(.30, .10, d + (fbm(q * 14, 4) - .5) * .18) * (N[..., 2] > -.3), drops(P, 6, .8, 1.3) * ss(.6, .2, d)); return (*bleed(c, r, b * .95, .15), n)
-    s, r, nn = skin(B, 'skin_old_caucasian_male_bare.jpg', ps, 2048); g.material('skin', tex=to8(s), nrm=nn, orm=orm(r), rough=1, metal=1)
-    e = skinned(eyes(B, g, 'grey')); ms += [e] + [skinned(x) for x in teeth(B, g, .7)] + [skinned(cards(B, g, 'hair_short03', 'hair', (.5, .47, .44))), skinned(cards(B, g, 'eyebrows_eyebrow003', 'brow', (.4, .38, .35)))]
+    SV = B.ms['body']; pale = lambda c: lerp(c, lum(c)[..., None] * np.array([1.02, 1.0, .93]), .62) * [.90, .92, .92]
+    def ps(c, r, n, P, N):
+        q = np.nan_to_num(P); c = pale(c); lv = ss(.45, .68, fbm(q * 9, 5)) * ss(.05, -.06, q[..., 2]); c = lerp(c, c * [.72, .45, .54], lv * .8); vn = (1 - ss(0, .016, np.abs(fbm(q * 14, 4) - .5))) * .30; c = lerp(c, c * [.58, .66, .78], vn); d = np.hypot(q[..., 0], (q[..., 1] - cy) * .55); b = np.maximum(ss(.27, .10, d + (fbm(q * 14, 4) - .5) * .20) * (N[..., 2] > -.3), mist(P, 6, 1., 1.3) * ss(.6, .2, d)); return gore_on(c, r, n, b, 0.)
+    dress(B, g, 'body', ps, lo=.3, hi=.8); dress(B, g, 'head', lambda c, r, n, P, N: gore_on(pale(c) * (1 - .3 * ss(.45, .7, fbm(np.nan_to_num(P) * 24, 4)))[..., None], r, n, np.maximum(mist(P, 8, .9), splash(P, J[BI['head']] + [.02, .02, .10], .03, 9, .05)), 0.), lo=.3, hi=.8); ms += [skinned(B.ms['head'])]
+    if 'opacity' in B.ms: dress(B, g, 'opacity'); ms.append(skinned(B.ms['opacity']))
     # лежит: лицом вверх, голова к −Z; простыня на бёдрах
     L = np.array([[1, 0, 0], [0, 0, 1.], [0, -1, 0]]); back = v[(np.abs(v[:, 0]) < .1) & (v[:, 1] > 1.0) & (v[:, 1] < 1.4), 2].min(); mid = B.H * .52
     for m in ms: nn_ = m.N(); m.v = (m.v - [0, mid, back]) @ L.T; m._n = nn_ @ L.T
