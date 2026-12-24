@@ -295,6 +295,7 @@ class GLB:
         """src: путь или массив uint8 HxWx3/4"""
         key = src if isinstance(src, str) else id(src)
         if key in s.imgs: return s.imgs[key]
+        if isinstance(src, str) and src.startswith('uri:'): s.j['images'].append({'uri': src[4:]}); s.j['textures'].append({'source': len(s.j['images']) - 1, 'sampler': 0}); s.imgs[key] = len(s.j['textures']) - 1; return s.imgs[key]
         if isinstance(src, str): data = open(src, 'rb').read(); png = data[:4] == b'\x89PNG'
         else:
             f = io.BytesIO(); im = Image.fromarray(src); png = src.shape[2] == 4; im.save(f, 'PNG' if png else 'JPEG', **({} if png else {'quality': q, 'subsampling': 0})); data = f.getvalue()
@@ -351,7 +352,7 @@ class GLB:
     def save(s, path):
         j = {k: v for k, v in s.j.items() if v != []}
         while len(s.b) % 4: s.b.append(0)
-        j['buffers'][0]['byteLength'] = len(s.b); js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
+        j['nodes'] = s.j['nodes']; j['buffers'][0]['byteLength'] = len(s.b); js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
         open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(s.b)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(s.b), b'BIN\0') + bytes(s.b))
 
 

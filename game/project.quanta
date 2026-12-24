@@ -1,0 +1,22 @@
+; Проект Quanta Engine
+
+[application]
+config/name = "ЭФИР 04:44"
+config/description = "Коридорный стелс-хоррор на движке Quanta"
+run/main_scene = "res://menu.tscn"
+
+[display]
+window/width = 1600
+window/height = 900
+window/fullscreen = false
+window/frame_limit = -1
+debug/poly_counter = false
+
+[physics]
+gravity = 9.8
+
+[rendering]
+clear_color = Color(0, 0, 0, 1)
+quality = 3
+render_scale = 1
+dynamic_resolution = true

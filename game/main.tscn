@@ -1,0 +1,4065 @@
+[quanta_scene format=1]
+
+[node name="Main" type="Node3D"]
+script = "res://scripts/main.lua"
+
+[node name="Env" type="WorldEnvironment" parent="."]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.42, 0.5, 0.56, 1)
+ambient_light_energy = 0.05
+tonemap_mode = 3
+tonemap_exposure = 1.1
+ssr_enabled = true
+ssao_enabled = true
+ssao_intensity = 2.6
+glow_enabled = true
+glow_intensity = 0.7
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.035
+volumetric_fog_length = 40
+ssil_enabled = true
+film_grain = 0.35
+chromatic_aberration = 0.35
+vignette = 0.55
+adjustment_enabled = true
+adjustment_saturation = 0.88
+
+[node name="Level" type="Node3D" parent="."]
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="Solid" type="Node3D" parent="."]
+
+[node name="Decals" type="Node3D" parent="."]
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="R_morg" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/morg.glb"
+
+[node name="R_c1" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/c1.glb"
+
+[node name="R_store" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/store.glb"
+
+[node name="R_wash" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/wash.glb"
+
+[node name="R_c2" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/c2.glb"
+
+[node name="R_oper" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/oper.glb"
+
+[node name="R_c3" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/c3.glb"
+
+[node name="R_ward" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/ward.glb"
+
+[node name="R_arch" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/arch.glb"
+
+[node name="R_c4" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/c4.glb"
+
+[node name="R_stud" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/stud.glb"
+
+[node name="R_ctrl" type="MeshInstance3D" parent="Level"]
+mesh = 9
+mesh_file = "res://level/ctrl.glb"
+
+[node name="L0" type="SpotLight3D" parent="Lights"]
+position = Vector3(-0.5, 3.02, -4)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 9
+spot_range = 9
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.5, 3.16, -4)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="L1" type="OmniLight3D" parent="Lights"]
+position = Vector3(2.8, 2.35, -6.9)
+light_color = Color(1, 0.74, 0.44, 1)
+light_energy = 2.2
+omni_range = 5
+light_size = 0.12
+shadow_enabled = false
+
+[node name="bulb" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.8, 3.05, -6.9)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bulb.glb"
+
+[node name="drawers" type="MeshInstance3D" parent="Props"]
+position = Vector3(-4.62, 0, -2.2)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/drawers.glb"
+
+[node name="B_drawers" type="StaticBody3D" parent="Solid"]
+position = Vector3(-4.62, 1.05, -2.2)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_drawers"]
+shape = 0
+size = Vector3(2.4, 2.1, 0.75)
+
+[node name="drawers_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-4.62, 0, -5)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/drawers.glb"
+
+[node name="B_drawers_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-4.62, 1.05, -5)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_drawers_2"]
+shape = 0
+size = Vector3(2.4, 2.1, 0.75)
+
+[node name="tray" type="MeshInstance3D" parent="Props"]
+position = Vector3(-3.2, 0, -5.78)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/tray.glb"
+
+[node name="B_tray" type="StaticBody3D" parent="Solid"]
+position = Vector3(-3.2, 0.4, -5.78)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_tray"]
+shape = 0
+size = Vector3(0.7, 0.8, 2)
+
+[node name="autopsy" type="MeshInstance3D" parent="Props"]
+position = Vector3(0.2, 0, -4.3)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/autopsy.glb"
+
+[node name="B_autopsy" type="StaticBody3D" parent="Solid"]
+position = Vector3(0.2, 0.5, -4.3)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_autopsy"]
+shape = 0
+size = Vector3(0.84, 1, 2.12)
+
+[node name="corpse" type="MeshInstance3D" parent="Props"]
+position = Vector3(0.2, 0.885, -4.3)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://models/corpse.glb"
+
+[node name="rack" type="MeshInstance3D" parent="Props"]
+position = Vector3(0.7, 0, -5.6)
+rotation = Vector3(0, 0.1396, 0)
+mesh = 9
+mesh_file = "res://props/rack.glb"
+
+[node name="B_rack" type="StaticBody3D" parent="Solid"]
+position = Vector3(0.7, 0.45, -5.6)
+rotation = Vector3(0, 0.1396, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_rack"]
+shape = 0
+size = Vector3(0.72, 0.9, 0.44)
+
+[node name="autopsy_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.2, 0, -1.5)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/autopsy.glb"
+
+[node name="B_autopsy_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(1.2, 0.5, -1.5)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_autopsy_2"]
+shape = 0
+size = Vector3(0.84, 1, 2.12)
+
+[node name="sink" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.68, 0, -4.3)
+rotation = Vector3(0, -1.571, 0)
+mesh = 9
+mesh_file = "res://props/sink.glb"
+
+[node name="B_sink" type="StaticBody3D" parent="Solid"]
+position = Vector3(3.68, 0.5, -4.3)
+rotation = Vector3(0, -1.571, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_sink"]
+shape = 0
+size = Vector3(0.5, 1, 0.5)
+
+[node name="cabinet" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.75, 0, -2.6)
+rotation = Vector3(0, -1.571, 0)
+mesh = 9
+mesh_file = "res://props/cabinet.glb"
+
+[node name="B_cabinet" type="StaticBody3D" parent="Solid"]
+position = Vector3(3.75, 0.95, -2.6)
+rotation = Vector3(0, -1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_cabinet"]
+shape = 0
+size = Vector3(0.92, 1.9, 0.42)
+
+[node name="gurney_body" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.6, 0, -1.2)
+rotation = Vector3(0, 1.501, 0)
+mesh = 9
+mesh_file = "res://props/gurney_body.glb"
+
+[node name="B_gurney_body" type="StaticBody3D" parent="Solid"]
+position = Vector3(-1.6, 0.5, -1.2)
+rotation = Vector3(0, 1.501, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_gurney_body"]
+shape = 0
+size = Vector3(0.66, 1, 2.1)
+
+[node name="bucket" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.15, 0, -4.95)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bucket.glb"
+
+[node name="pool" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.5, 0.0052, -4.7)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.9, 1.9)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="splat1" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.5, 0.0064, -3.5)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.3, 1.3)
+albedo_texture = "res://tex/d_splat1.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat1_n.jpg"
+
+[node name="drag" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.2, 0.0076, -6.6)
+rotation = Vector3(-1.571, 1.536, 0)
+mesh = 8
+plane_size = Vector2(2.9, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="splat4" type="MeshInstance3D" parent="Decals"]
+position = Vector3(1.9, 0.0088, -3.4)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1, 1)
+albedo_texture = "res://tex/d_splat4.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat4_n.jpg"
+
+[node name="wall" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.2, 1.6, -7.992)
+rotation = Vector3(0, 0, 0)
+mesh = 8
+plane_size = Vector2(1.6, 1.6)
+albedo_texture = "res://tex/d_wall.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_wall_n.jpg"
+
+[node name="p_hygiene" type="MeshInstance3D" parent="Decals"]
+position = Vector3(3.994, 1.6, -5.6)
+rotation = Vector3(0, -1.571, 0)
+mesh = 8
+plane_size = Vector2(0.55, 0.78)
+albedo_texture = "res://tex/p_hygiene.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="hand" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-4.24, 1.2, -5)
+rotation = Vector3(0, 1.571, 0.1745)
+mesh = 8
+plane_size = Vector2(0.24, 0.3)
+albedo_texture = "res://tex/d_hand.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_hand_n.jpg"
+
+[node name="w_efir" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-2.6, 2, -7.993)
+rotation = Vector3(0, 0, 0)
+mesh = 8
+plane_size = Vector2(2.6, 1.3)
+albedo_texture = "res://tex/d_w_efir.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.35
+
+[node name="table" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.8, 0, -7.1)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/table.glb"
+
+[node name="B_table" type="StaticBody3D" parent="Solid"]
+position = Vector3(2.8, 0.39, -7.1)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_table"]
+shape = 0
+size = Vector3(1.4, 0.78, 0.7)
+
+[node name="p_s_morg" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.25, 2.42, -8.498)
+rotation = Vector3(0, 3.142, 0)
+mesh = 8
+plane_size = Vector2(0.9, 0.22)
+albedo_texture = "res://tex/p_s_morg.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="L2" type="SpotLight3D" parent="Lights"]
+position = Vector3(0, 2.86, -11.5)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 7
+spot_range = 8
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(0, 3, -11.5)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="lamp_off" type="MeshInstance3D" parent="Props"]
+position = Vector3(0, 3, -16)
+mesh = 9
+mesh_file = "res://props/lamp_off.glb"
+
+[node name="L3" type="SpotLight3D" parent="Lights"]
+position = Vector3(0, 2.86, -22.8)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 1, 0.66, 1)
+light_energy = 6.5
+spot_range = 8
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(0, 3, -22.8)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="lamp_off_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(0, 3, -26.4)
+rotation = Vector3(0, 0, 0.16)
+mesh = 9
+mesh_file = "res://props/lamp_off.glb"
+
+[node name="gurney" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.05, 0, -10.8)
+rotation = Vector3(0, 0.03491, 0)
+mesh = 9
+mesh_file = "res://props/gurney.glb"
+
+[node name="B_gurney" type="StaticBody3D" parent="Solid"]
+position = Vector3(1.05, 0.475, -10.8)
+rotation = Vector3(0, 0.03491, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_gurney"]
+shape = 0
+size = Vector3(0.66, 0.95, 2.1)
+
+[node name="wheelchair" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1, 0, -17.4)
+rotation = Vector3(0, 2.443, 0)
+mesh = 9
+mesh_file = "res://props/wheelchair.glb"
+
+[node name="B_wheelchair" type="StaticBody3D" parent="Solid"]
+position = Vector3(-1, 0.45, -17.4)
+rotation = Vector3(0, 2.443, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_wheelchair"]
+shape = 0
+size = Vector3(0.62, 0.9, 0.9)
+
+[node name="radiator" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.4, 0, -13.5)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/radiator.glb"
+
+[node name="radiator_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.4, 0, -20)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/radiator.glb"
+
+[node name="gurney_body_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.08, 0, -25.2)
+rotation = Vector3(0, -0.05236, 0)
+mesh = 9
+mesh_file = "res://props/gurney_body.glb"
+
+[node name="B_gurney_body_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(1.08, 0.5, -25.2)
+rotation = Vector3(0, -0.05236, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_gurney_body_2"]
+shape = 0
+size = Vector3(0.66, 1, 2.1)
+
+[node name="carton" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.15, 0, -26.9)
+rotation = Vector3(0, 0.2094, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="B_carton" type="StaticBody3D" parent="Solid"]
+position = Vector3(-1.15, 0.2, -26.9)
+rotation = Vector3(0, 0.2094, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_carton"]
+shape = 0
+size = Vector3(0.55, 0.4, 0.42)
+
+[node name="carton_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.12, 0.4, -26.95)
+rotation = Vector3(0, -0.3491, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="barrel" type="MeshInstance3D" parent="Props"]
+position = Vector3(-2.15, 0, -19.5)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/barrel.glb"
+
+[node name="B_barrel" type="StaticBody3D" parent="Solid"]
+position = Vector3(-2.15, 0.45, -19.5)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_barrel"]
+shape = 0
+size = Vector3(0.56, 0.9, 0.56)
+
+[node name="carton_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.1, 0, -10)
+rotation = Vector3(0, 0.1745, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="B_carton_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-1.1, 0.2, -10)
+rotation = Vector3(0, 0.1745, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_carton_2"]
+shape = 0
+size = Vector3(0.55, 0.4, 0.42)
+
+[node name="drag_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.1, 0.01, -10.2)
+rotation = Vector3(-1.571, 1.588, 0)
+mesh = 8
+plane_size = Vector2(3.2, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="drag_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0, 0.004, -13.2)
+rotation = Vector3(-1.571, 1.536, 0)
+mesh = 8
+plane_size = Vector2(3.2, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="splat3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.4, 0.0052, -15.6)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.4, 1.4)
+albedo_texture = "res://tex/d_splat3.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat3_n.jpg"
+
+[node name="pool_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.9, 0.0064, -25)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.4, 1.4)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="foot" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.3, 0.0076, -16.3)
+rotation = Vector3(-1.571, 3.037, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.08, 0.0088, -16.92)
+rotation = Vector3(-1.571, 3.142, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.3, 0.01, -17.54)
+rotation = Vector3(-1.571, 3.246, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_4" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.08, 0.004, -18.16)
+rotation = Vector3(-1.571, 3.037, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_5" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.3, 0.0052, -18.78)
+rotation = Vector3(-1.571, 3.142, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_6" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.08, 0.0064, -19.4)
+rotation = Vector3(-1.571, 3.246, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_7" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.3, 0.0076, -20.02)
+rotation = Vector3(-1.571, 3.037, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_8" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.08, 0.0088, -20.64)
+rotation = Vector3(-1.571, 3.142, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_9" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.3, 0.01, -21.26)
+rotation = Vector3(-1.571, 3.246, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="wall_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(1.494, 1.5, -11.6)
+rotation = Vector3(0, -1.571, 0)
+mesh = 8
+plane_size = Vector2(1.6, 1.6)
+albedo_texture = "res://tex/d_wall.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_wall_n.jpg"
+
+[node name="hand_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-1.494, 1.25, -14.6)
+rotation = Vector3(0, 1.571, -0.2094)
+mesh = 8
+plane_size = Vector2(0.22, 0.28)
+albedo_texture = "res://tex/d_hand.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_hand_n.jpg"
+
+[node name="hand_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-1.494, 1.1, -15.2)
+rotation = Vector3(0, 1.571, -0.5236)
+mesh = 8
+plane_size = Vector2(0.22, 0.28)
+albedo_texture = "res://tex/d_hand.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_hand_n.jpg"
+
+[node name="p_efir" type="MeshInstance3D" parent="Decals"]
+position = Vector3(1.494, 1.65, -17.9)
+rotation = Vector3(0, -1.571, 0.03491)
+mesh = 8
+plane_size = Vector2(0.62, 0.87)
+albedo_texture = "res://tex/p_efir.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="p_missing" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-1.494, 1.6, -23.6)
+rotation = Vector3(0, 1.571, -0.05236)
+mesh = 8
+plane_size = Vector2(0.42, 0.6)
+albedo_texture = "res://tex/p_missing.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="w_run" type="MeshInstance3D" parent="Decals"]
+position = Vector3(1.494, 1.75, -22.6)
+rotation = Vector3(0, -1.571, 0)
+mesh = 8
+plane_size = Vector2(2.2, 1.1)
+albedo_texture = "res://tex/d_w_run.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.35
+
+[node name="p_s_wash" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.25, 2.42, -28.5)
+rotation = Vector3(0, 0, 0)
+mesh = 8
+plane_size = Vector2(1.1, 0.27)
+albedo_texture = "res://tex/p_s_wash.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="L4" type="OmniLight3D" parent="Lights"]
+position = Vector3(4.2, 2.3, -15.4)
+light_color = Color(1, 0.74, 0.44, 1)
+light_energy = 2.6
+omni_range = 6
+light_size = 0.12
+shadow_enabled = false
+
+[node name="bulb_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(4.2, 3, -15.4)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bulb.glb"
+
+[node name="shelf" type="MeshInstance3D" parent="Props"]
+position = Vector3(5.68, 0, -15.2)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf" type="StaticBody3D" parent="Solid"]
+position = Vector3(5.68, 1.1, -15.2)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="table_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.2, 0, -17.55)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/table.glb"
+
+[node name="B_table_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(3.2, 0.39, -17.55)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_table_2"]
+shape = 0
+size = Vector3(1.4, 0.78, 0.7)
+
+[node name="barrel_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.4, 0, -13)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/barrel.glb"
+
+[node name="B_barrel_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(2.4, 0.45, -13)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_barrel_2"]
+shape = 0
+size = Vector3(0.56, 0.9, 0.56)
+
+[node name="barrel_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(3, 0, -12.9)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/barrel.glb"
+
+[node name="B_barrel_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(3, 0.45, -12.9)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_barrel_3"]
+shape = 0
+size = Vector3(0.56, 0.9, 0.56)
+
+[node name="carton_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(5.2, 0, -12.9)
+rotation = Vector3(0, 0.1396, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="B_carton_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(5.2, 0.2, -12.9)
+rotation = Vector3(0, 0.1396, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_carton_3"]
+shape = 0
+size = Vector3(0.55, 0.4, 0.42)
+
+[node name="carton_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(5.15, 0.4, -12.95)
+rotation = Vector3(0, -0.1571, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="bed" type="MeshInstance3D" parent="Props"]
+position = Vector3(4.6, 0, -17.2)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/bed.glb"
+
+[node name="B_bed" type="StaticBody3D" parent="Solid"]
+position = Vector3(4.6, 0.4, -17.2)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_bed"]
+shape = 0
+size = Vector3(0.95, 0.8, 2.05)
+
+[node name="splat2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(4.2, 0.004, -15.8)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.6, 1.6)
+albedo_texture = "res://tex/d_splat2.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat2_n.jpg"
+
+[node name="pool_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(5, 0.0052, -16.4)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.1, 1.1)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="L5" type="SpotLight3D" parent="Lights"]
+position = Vector3(-2, 3.05, -32)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 1, 0.66, 1)
+light_energy = 6.0
+spot_range = 8.5
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-2, 3.19, -32)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="L6" type="SpotLight3D" parent="Lights"]
+position = Vector3(-6.4, 3.05, -38)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 6.5
+spot_range = 8
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-6.4, 3.19, -38)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="L7" type="OmniLight3D" parent="Lights"]
+position = Vector3(2.6, 3.05, -37.4)
+light_color = Color(1, 0.1, 0.06, 1)
+light_energy = 2.2
+omni_range = 5
+light_size = 0.12
+shadow_enabled = false
+
+[node name="bulb_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.6, 3.75, -37.4)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bulb.glb"
+
+[node name="pillar" type="MeshInstance3D" parent="Props"]
+position = Vector3(-5, 0, -34.5)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/pillar.glb"
+
+[node name="B_pillar" type="StaticBody3D" parent="Solid"]
+position = Vector3(-5, 1.6, -34.5)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_pillar"]
+shape = 0
+size = Vector3(0.5, 3.2, 0.5)
+
+[node name="pillar_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-2, 0, -34.5)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/pillar.glb"
+
+[node name="B_pillar_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-2, 1.6, -34.5)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_pillar_2"]
+shape = 0
+size = Vector3(0.5, 3.2, 0.5)
+
+[node name="pillar_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(1, 0, -34.5)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/pillar.glb"
+
+[node name="B_pillar_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(1, 1.6, -34.5)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_pillar_3"]
+shape = 0
+size = Vector3(0.5, 3.2, 0.5)
+
+[node name="rebar" type="MeshInstance3D" parent="Props"]
+position = Vector3(-5.6, 0, -30.1)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/rebar.glb"
+
+[node name="B_rebar" type="StaticBody3D" parent="Solid"]
+position = Vector3(-5.6, 0.9, -30.1)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_rebar"]
+shape = 0
+size = Vector3(0.18, 1.8, 2)
+
+[node name="rebar_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-3.4, 0, -30.1)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/rebar.glb"
+
+[node name="B_rebar_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-3.4, 0.9, -30.1)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_rebar_2"]
+shape = 0
+size = Vector3(0.18, 1.8, 2)
+
+[node name="rebar_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.6, 0, -30.1)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/rebar.glb"
+
+[node name="B_rebar_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(1.6, 0.9, -30.1)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_rebar_3"]
+shape = 0
+size = Vector3(0.18, 1.8, 2)
+
+[node name="rebar_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.2, 0, -38.9)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/rebar.glb"
+
+[node name="B_rebar_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-0.2, 0.9, -38.9)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_rebar_4"]
+shape = 0
+size = Vector3(0.18, 1.8, 2)
+
+[node name="rebar_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-3.4, 0, -38.9)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/rebar.glb"
+
+[node name="B_rebar_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(-3.4, 0.9, -38.9)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_rebar_5"]
+shape = 0
+size = Vector3(0.18, 1.8, 2)
+
+[node name="bath" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.1, 0, -31.6)
+rotation = Vector3(0, 0.06981, 0)
+mesh = 9
+mesh_file = "res://props/bath.glb"
+
+[node name="B_bath" type="StaticBody3D" parent="Solid"]
+position = Vector3(3.1, 0.375, -31.6)
+rotation = Vector3(0, 0.06981, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_bath"]
+shape = 0
+size = Vector3(0.8, 0.75, 1.65)
+
+[node name="bath_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.1, 0, -34.2)
+rotation = Vector3(0, -0.05236, 0)
+mesh = 9
+mesh_file = "res://props/bath.glb"
+
+[node name="B_bath_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(3.1, 0.375, -34.2)
+rotation = Vector3(0, -0.05236, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_bath_2"]
+shape = 0
+size = Vector3(0.8, 0.75, 1.65)
+
+[node name="bath_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.8, 0, -36.5)
+rotation = Vector3(0, 1.536, 0)
+mesh = 9
+mesh_file = "res://props/bath.glb"
+
+[node name="B_bath_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-1.8, 0.375, -36.5)
+rotation = Vector3(0, 1.536, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_bath_3"]
+shape = 0
+size = Vector3(0.8, 0.75, 1.65)
+
+[node name="sink_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-7.2, 0, -29.32)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/sink.glb"
+
+[node name="B_sink_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-7.2, 0.5, -29.32)
+rotation = Vector3(0, 3.142, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_sink_2"]
+shape = 0
+size = Vector3(0.5, 1, 0.5)
+
+[node name="sink_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-4.5, 0, -29.32)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/sink.glb"
+
+[node name="B_sink_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-4.5, 0.5, -29.32)
+rotation = Vector3(0, 3.142, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_sink_3"]
+shape = 0
+size = Vector3(0.5, 1, 0.5)
+
+[node name="sink_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-2.4, 0, -29.32)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/sink.glb"
+
+[node name="B_sink_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-2.4, 0.5, -29.32)
+rotation = Vector3(0, 3.142, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_sink_4"]
+shape = 0
+size = Vector3(0.5, 1, 0.5)
+
+[node name="gurney_body_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-7.3, 0, -33.4)
+rotation = Vector3(0, 0.03491, 0)
+mesh = 9
+mesh_file = "res://props/gurney_body.glb"
+
+[node name="B_gurney_body_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-7.3, 0.5, -33.4)
+rotation = Vector3(0, 0.03491, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_gurney_body_3"]
+shape = 0
+size = Vector3(0.66, 1, 2.1)
+
+[node name="barrel_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.4, 0, -39.4)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/barrel.glb"
+
+[node name="B_barrel_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(3.4, 0.45, -39.4)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_barrel_4"]
+shape = 0
+size = Vector3(0.56, 0.9, 0.56)
+
+[node name="barrel_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.8, 0, -39.5)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/barrel.glb"
+
+[node name="B_barrel_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(2.8, 0.45, -39.5)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_barrel_5"]
+shape = 0
+size = Vector3(0.56, 0.9, 0.56)
+
+[node name="bucket_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-2.7, 0, -35.9)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bucket.glb"
+
+[node name="wheelchair_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(0.4, 0, -31.8)
+rotation = Vector3(0, -0.8727, 0)
+mesh = 9
+mesh_file = "res://props/wheelchair.glb"
+
+[node name="B_wheelchair_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(0.4, 0.45, -31.8)
+rotation = Vector3(0, -0.8727, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_wheelchair_2"]
+shape = 0
+size = Vector3(0.62, 0.9, 0.9)
+
+[node name="pool_4" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-3.4, 0.0064, -32.6)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.5, 1.5)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="pool_5" type="MeshInstance3D" parent="Decals"]
+position = Vector3(1.4, 0.0076, -36.4)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.5, 1.5)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="pool_6" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-6.6, 0.0088, -35.6)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.5, 1.5)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="pool_7" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-1.8, 0.01, -37.4)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.5, 1.5)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="drag_4" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-5.6, 0.004, -37.8)
+rotation = Vector3(-1.571, 0.06981, 0)
+mesh = 8
+plane_size = Vector2(3.4, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="drag_5" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-2.4, 0.0052, -37.4)
+rotation = Vector3(-1.571, 0.1396, 0)
+mesh = 8
+plane_size = Vector2(3.4, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="splat1_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.4, 0.0064, -33)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.8, 1.8)
+albedo_texture = "res://tex/d_splat1.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat1_n.jpg"
+
+[node name="splat3_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(2.4, 0.0076, -33)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.5, 1.5)
+albedo_texture = "res://tex/d_splat3.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat3_n.jpg"
+
+[node name="wall_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-7.994, 1.7, -31.4)
+rotation = Vector3(0, 1.571, 0)
+mesh = 8
+plane_size = Vector2(1.8, 1.8)
+albedo_texture = "res://tex/d_wall.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_wall_n.jpg"
+
+[node name="wall_4" type="MeshInstance3D" parent="Decals"]
+position = Vector3(3.994, 1.6, -36)
+rotation = Vector3(0, -1.571, 0)
+mesh = 8
+plane_size = Vector2(2, 2)
+albedo_texture = "res://tex/d_wall.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_wall_n.jpg"
+
+[node name="w_live" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-2, 2.3, -39.99)
+rotation = Vector3(0, 0, 0)
+mesh = 8
+plane_size = Vector2(3.4, 1.7)
+albedo_texture = "res://tex/d_w_live.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.35
+
+[node name="hand_4" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-4.74, 1.3, -34.5)
+rotation = Vector3(0, 1.571, 0)
+mesh = 8
+plane_size = Vector2(0.22, 0.28)
+albedo_texture = "res://tex/d_hand.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_hand_n.jpg"
+
+[node name="L8" type="SpotLight3D" parent="Lights"]
+position = Vector3(-11.5, 2.86, -38)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 6.5
+spot_range = 7.5
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-11.5, 3, -38)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="L9" type="SpotLight3D" parent="Lights"]
+position = Vector3(-20.5, 2.86, -38)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 6.5
+spot_range = 7.5
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.5, 3, -38)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="bed_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-12.6, 0, -36.95)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/bed.glb"
+
+[node name="B_bed_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-12.6, 0.4, -36.95)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_bed_2"]
+shape = 0
+size = Vector3(0.95, 0.8, 2.05)
+
+[node name="gurney_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.2, 0, -39.05)
+rotation = Vector3(0, 1.588, 0)
+mesh = 9
+mesh_file = "res://props/gurney.glb"
+
+[node name="B_gurney_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-19.2, 0.475, -39.05)
+rotation = Vector3(0, 1.588, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_gurney_2"]
+shape = 0
+size = Vector3(0.66, 0.95, 2.1)
+
+[node name="chair" type="MeshInstance3D" parent="Props"]
+position = Vector3(-22.6, 0, -36.9)
+rotation = Vector3(0, 3.491, 0)
+mesh = 9
+mesh_file = "res://props/chair.glb"
+
+[node name="B_chair" type="StaticBody3D" parent="Solid"]
+position = Vector3(-22.6, 0.25, -36.9)
+rotation = Vector3(0, 3.491, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_chair"]
+shape = 0
+size = Vector3(0.4, 0.5, 0.4)
+
+[node name="carton_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-9, 0, -39.1)
+rotation = Vector3(0, 0.08727, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="B_carton_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-9, 0.2, -39.1)
+rotation = Vector3(0, 0.08727, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_carton_4"]
+shape = 0
+size = Vector3(0.55, 0.4, 0.42)
+
+[node name="barrel_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-14.8, 0, -35.9)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/barrel.glb"
+
+[node name="B_barrel_6" type="StaticBody3D" parent="Solid"]
+position = Vector3(-14.8, 0.45, -35.9)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_barrel_6"]
+shape = 0
+size = Vector3(0.56, 0.9, 0.56)
+
+[node name="cabinet_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-23, 0, -39.27)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/cabinet.glb"
+
+[node name="B_cabinet_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-23, 0.95, -39.27)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_cabinet_2"]
+shape = 0
+size = Vector3(0.92, 1.9, 0.42)
+
+[node name="tv" type="MeshInstance3D" parent="Props"]
+position = Vector3(-23, 1.86, -39.27)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="drag_6" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-11, 0.0088, -38.2)
+rotation = Vector3(-1.571, 0.03491, 0)
+mesh = 8
+plane_size = Vector2(3.4, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="drag_7" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-14.2, 0.01, -38)
+rotation = Vector3(-1.571, -0.05236, 0)
+mesh = 8
+plane_size = Vector2(3.4, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="pool_8" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-16.2, 0.004, -37.7)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.7, 1.7)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="splat4_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-18.6, 0.0052, -38)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.7, 1.7)
+albedo_texture = "res://tex/d_splat4.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat4_n.jpg"
+
+[node name="wall_5" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-15.8, 1.6, -39.49)
+rotation = Vector3(0, 0, 0)
+mesh = 8
+plane_size = Vector2(2, 2)
+albedo_texture = "res://tex/d_wall.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_wall_n.jpg"
+
+[node name="p_smile" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-11, 1.65, -39.49)
+rotation = Vector3(0, 0, -0.03491)
+mesh = 8
+plane_size = Vector2(0.6, 0.84)
+albedo_texture = "res://tex/p_smile.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="p_efir_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-20.4, 1.65, -36.51)
+rotation = Vector3(0, 3.142, 0.03491)
+mesh = 8
+plane_size = Vector2(0.6, 0.84)
+albedo_texture = "res://tex/p_efir.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="hand_5" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-18.2, 1.3, -39.49)
+rotation = Vector3(0, 0, 0.3491)
+mesh = 8
+plane_size = Vector2(0.22, 0.28)
+albedo_texture = "res://tex/d_hand.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_hand_n.jpg"
+
+[node name="p_s_oper" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-24.5, 2.42, -37.75)
+rotation = Vector3(0, 1.571, 0)
+mesh = 8
+plane_size = Vector2(1.1, 0.27)
+albedo_texture = "res://tex/p_s_oper.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="L10" type="SpotLight3D" parent="Lights"]
+position = Vector3(-30.4, 2.45, -38)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(1, 0.96, 0.86, 1)
+light_energy = 12
+spot_range = 7
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="oplamp" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.5, 3.6, -38)
+mesh = 9
+mesh_file = "res://props/oplamp.glb"
+
+[node name="L11" type="OmniLight3D" parent="Lights"]
+position = Vector3(-27, 3.2, -41.6)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 2.6
+omni_range = 5
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-27, 3.34, -41.6)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="autopsy_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.4, 0, -38)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/autopsy.glb"
+
+[node name="B_autopsy_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-30.4, 0.5, -38)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_autopsy_3"]
+shape = 0
+size = Vector3(0.84, 1, 2.12)
+
+[node name="rack_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.3, 0, -37.4)
+rotation = Vector3(0, 1.396, 0)
+mesh = 9
+mesh_file = "res://props/rack.glb"
+
+[node name="B_rack_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-29.3, 0.45, -37.4)
+rotation = Vector3(0, 1.396, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_rack_2"]
+shape = 0
+size = Vector3(0.72, 0.9, 0.44)
+
+[node name="rack_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.6, 0, -38.6)
+rotation = Vector3(0, 1.745, 0)
+mesh = 9
+mesh_file = "res://props/rack.glb"
+
+[node name="B_rack_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-31.6, 0.45, -38.6)
+rotation = Vector3(0, 1.745, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_rack_3"]
+shape = 0
+size = Vector3(0.72, 0.9, 0.44)
+
+[node name="cabinet_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-35.75, 0, -36)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/cabinet.glb"
+
+[node name="B_cabinet_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-35.75, 0.95, -36)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_cabinet_3"]
+shape = 0
+size = Vector3(0.92, 1.9, 0.42)
+
+[node name="cabinet_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-35.75, 0, -37.2)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/cabinet.glb"
+
+[node name="B_cabinet_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-35.75, 0.95, -37.2)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_cabinet_4"]
+shape = 0
+size = Vector3(0.92, 1.9, 0.42)
+
+[node name="screen" type="MeshInstance3D" parent="Props"]
+position = Vector3(-33.6, 0, -40.2)
+rotation = Vector3(0, 0.3491, 0)
+mesh = 9
+mesh_file = "res://props/screen.glb"
+
+[node name="B_screen" type="StaticBody3D" parent="Solid"]
+position = Vector3(-33.6, 0.875, -40.2)
+rotation = Vector3(0, 0.3491, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_screen"]
+shape = 0
+size = Vector3(1.9, 1.75, 0.3)
+
+[node name="screen_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-28, 0, -35)
+rotation = Vector3(0, -0.2443, 0)
+mesh = 9
+mesh_file = "res://props/screen.glb"
+
+[node name="B_screen_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-28, 0.875, -35)
+rotation = Vector3(0, -0.2443, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_screen_2"]
+shape = 0
+size = Vector3(1.9, 1.75, 0.3)
+
+[node name="sink_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29, 0, -33.3)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/sink.glb"
+
+[node name="B_sink_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(-29, 0.5, -33.3)
+rotation = Vector3(0, 3.142, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_sink_5"]
+shape = 0
+size = Vector3(0.5, 1, 0.5)
+
+[node name="sink_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.2, 0, -33.3)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/sink.glb"
+
+[node name="B_sink_6" type="StaticBody3D" parent="Solid"]
+position = Vector3(-30.2, 0.5, -33.3)
+rotation = Vector3(0, 3.142, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_sink_6"]
+shape = 0
+size = Vector3(0.5, 1, 0.5)
+
+[node name="gurney_body_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-26, 0, -34.8)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/gurney_body.glb"
+
+[node name="B_gurney_body_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-26, 0.5, -34.8)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_gurney_body_4"]
+shape = 0
+size = Vector3(0.66, 1, 2.1)
+
+[node name="gurney_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-34.6, 0, -33.9)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/gurney.glb"
+
+[node name="B_gurney_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-34.6, 0.475, -33.9)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_gurney_3"]
+shape = 0
+size = Vector3(0.66, 0.95, 2.1)
+
+[node name="ecorche" type="MeshInstance3D" parent="Props"]
+position = Vector3(-35.1, 0, -42.1)
+rotation = Vector3(0, 0.6981, 0)
+mesh = 9
+mesh_file = "res://models/ecorche.glb"
+
+[node name="skeleton" type="MeshInstance3D" parent="Props"]
+position = Vector3(-33.9, 0, -42.4)
+rotation = Vector3(0, 0.1745, 0)
+mesh = 9
+mesh_file = "res://models/skeleton.glb"
+
+[node name="table_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-26.2, 0, -42.3)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/table.glb"
+
+[node name="B_table_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-26.2, 0.39, -42.3)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_table_3"]
+shape = 0
+size = Vector3(1.4, 0.78, 0.7)
+
+[node name="bucket_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.9, 0, -36.6)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bucket.glb"
+
+[node name="pool_9" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30.2, 0.0064, -38.9)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(2.3, 2.3)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="pool_10" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.1, 0.0076, -37.1)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.6, 1.6)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="splat1_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-29, 0.0088, -39.4)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.7, 1.7)
+albedo_texture = "res://tex/d_splat1.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat1_n.jpg"
+
+[node name="drag_8" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-27.2, 0.01, -37.7)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(3.2, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="splat3_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-32.8, 0.004, -37.6)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.5, 1.5)
+albedo_texture = "res://tex/d_splat3.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat3_n.jpg"
+
+[node name="splat4_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30, 0.0052, -35.4)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.6, 1.6)
+albedo_texture = "res://tex/d_splat4.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat4_n.jpg"
+
+[node name="wall_6" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30.4, 1.7, -33.01)
+rotation = Vector3(0, 3.142, 0)
+mesh = 8
+plane_size = Vector2(2, 2)
+albedo_texture = "res://tex/d_wall.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_wall_n.jpg"
+
+[node name="p_hygiene_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-35.99, 1.7, -39.4)
+rotation = Vector3(0, 1.571, 0.03491)
+mesh = 8
+plane_size = Vector2(0.55, 0.78)
+albedo_texture = "res://tex/p_hygiene.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="w_vera" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-33.2, 2.5, -42.99)
+rotation = Vector3(0, 0, 0)
+mesh = 8
+plane_size = Vector2(2.6, 1.3)
+albedo_texture = "res://tex/d_w_vera.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.35
+
+[node name="p_s_oper_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30.75, 2.42, -43.5)
+rotation = Vector3(0, 3.142, 0)
+mesh = 8
+plane_size = Vector2(1.1, 0.27)
+albedo_texture = "res://tex/p_s_oper.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="L12" type="SpotLight3D" parent="Lights"]
+position = Vector3(-31, 2.86, -46.8)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 6.5
+spot_range = 8
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31, 3, -46.8)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="L13" type="SpotLight3D" parent="Lights"]
+position = Vector3(-31, 2.86, -55)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 1, 0.66, 1)
+light_energy = 5.5
+spot_range = 7.5
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31, 3, -55)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="L14" type="SpotLight3D" parent="Lights"]
+position = Vector3(-31, 2.86, -65.8)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 6.5
+spot_range = 8
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31, 3, -65.8)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="lamp_off_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31, 3, -51)
+mesh = 9
+mesh_file = "res://props/lamp_off.glb"
+
+[node name="lamp_off_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31, 3, -60.4)
+mesh = 9
+mesh_file = "res://props/lamp_off.glb"
+
+[node name="gurney_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.05, 0, -47.6)
+rotation = Vector3(0, -0.03491, 0)
+mesh = 9
+mesh_file = "res://props/gurney.glb"
+
+[node name="B_gurney_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-32.05, 0.475, -47.6)
+rotation = Vector3(0, -0.03491, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_gurney_4"]
+shape = 0
+size = Vector3(0.66, 0.95, 2.1)
+
+[node name="wheelchair_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.1, 0, -50.6)
+rotation = Vector3(0, 3.491, 0)
+mesh = 9
+mesh_file = "res://props/wheelchair.glb"
+
+[node name="B_wheelchair_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-30.1, 0.45, -50.6)
+rotation = Vector3(0, 3.491, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_wheelchair_3"]
+shape = 0
+size = Vector3(0.62, 0.9, 0.9)
+
+[node name="gurney_body_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30, 0, -54.2)
+rotation = Vector3(0, 0.05236, 0)
+mesh = 9
+mesh_file = "res://props/gurney_body.glb"
+
+[node name="B_gurney_body_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(-30, 0.5, -54.2)
+rotation = Vector3(0, 0.05236, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_gurney_body_5"]
+shape = 0
+size = Vector3(0.66, 1, 2.1)
+
+[node name="barrel_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-33, 0, -51)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/barrel.glb"
+
+[node name="B_barrel_7" type="StaticBody3D" parent="Solid"]
+position = Vector3(-33, 0.45, -51)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_barrel_7"]
+shape = 0
+size = Vector3(0.56, 0.9, 0.56)
+
+[node name="carton_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29, 0, -58.5)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="B_carton_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(-29, 0.2, -58.5)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_carton_5"]
+shape = 0
+size = Vector3(0.55, 0.4, 0.42)
+
+[node name="carton_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29, 0.4, -58.5)
+rotation = Vector3(0, 0.4189, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="chair_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.1, 0, -62.6)
+rotation = Vector3(0, 1.047, 0)
+mesh = 9
+mesh_file = "res://props/chair.glb"
+
+[node name="B_chair_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-32.1, 0.25, -62.6)
+rotation = Vector3(0, 1.047, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_chair_2"]
+shape = 0
+size = Vector3(0.4, 0.5, 0.4)
+
+[node name="chair_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.1, 0, -63.3)
+rotation = Vector3(0, 1.92, 0)
+mesh = 9
+mesh_file = "res://props/chair.glb"
+
+[node name="B_chair_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-32.1, 0.25, -63.3)
+rotation = Vector3(0, 1.92, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_chair_3"]
+shape = 0
+size = Vector3(0.4, 0.5, 0.4)
+
+[node name="radiator_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.4, 0, -45.4)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/radiator.glb"
+
+[node name="radiator_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.4, 0, -66.4)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/radiator.glb"
+
+[node name="bed_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32, 0, -59.6)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bed.glb"
+
+[node name="B_bed_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-32, 0.4, -59.6)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_bed_3"]
+shape = 0
+size = Vector3(0.95, 0.8, 2.05)
+
+[node name="cabinet_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.72, 0, -67.8)
+rotation = Vector3(0, -1.571, 0)
+mesh = 9
+mesh_file = "res://props/cabinet.glb"
+
+[node name="B_cabinet_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(-29.72, 0.95, -67.8)
+rotation = Vector3(0, -1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_cabinet_5"]
+shape = 0
+size = Vector3(0.92, 1.9, 0.42)
+
+[node name="drag_9" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31, 0.0064, -45.6)
+rotation = Vector3(-1.571, 1.571, 0)
+mesh = 8
+plane_size = Vector2(3.2, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="drag_10" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30.8, 0.0076, -49)
+rotation = Vector3(-1.571, 1.606, 0)
+mesh = 8
+plane_size = Vector2(3.4, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="pool_11" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30.3, 0.0088, -53.6)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.6, 1.6)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="splat1_4" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.4, 0.01, -57.3)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.7, 1.7)
+albedo_texture = "res://tex/d_splat1.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat1_n.jpg"
+
+[node name="splat3_4" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31, 0.004, -66.8)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.6, 1.6)
+albedo_texture = "res://tex/d_splat3.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat3_n.jpg"
+
+[node name="foot_10" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.3, 0.0052, -58.2)
+rotation = Vector3(-1.571, 3.019, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_11" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.08, 0.0064, -58.82)
+rotation = Vector3(-1.571, 3.142, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_12" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.3, 0.0076, -59.44)
+rotation = Vector3(-1.571, 3.264, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_13" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.08, 0.0088, -60.06)
+rotation = Vector3(-1.571, 3.019, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_14" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.3, 0.01, -60.68)
+rotation = Vector3(-1.571, 3.142, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_15" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.08, 0.004, -61.3)
+rotation = Vector3(-1.571, 3.264, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_16" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.3, 0.0052, -61.92)
+rotation = Vector3(-1.571, 3.019, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_17" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.08, 0.0064, -62.54)
+rotation = Vector3(-1.571, 3.142, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_18" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.3, 0.0076, -63.16)
+rotation = Vector3(-1.571, 3.264, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_19" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.08, 0.0088, -63.78)
+rotation = Vector3(-1.571, 3.019, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_20" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.3, 0.01, -64.4)
+rotation = Vector3(-1.571, 3.142, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="foot_21" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.08, 0.004, -65.02)
+rotation = Vector3(-1.571, 3.264, 0)
+mesh = 8
+plane_size = Vector2(0.13, 0.31)
+albedo_texture = "res://tex/d_foot.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_foot_n.jpg"
+
+[node name="wall_7" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-32.49, 1.6, -56.6)
+rotation = Vector3(0, 1.571, 0)
+mesh = 8
+plane_size = Vector2(2, 2)
+albedo_texture = "res://tex/d_wall.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_wall_n.jpg"
+
+[node name="w_live_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-32.49, 1.8, -64.9)
+rotation = Vector3(0, 1.571, 0)
+mesh = 8
+plane_size = Vector2(3, 1.5)
+albedo_texture = "res://tex/d_w_live.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.35
+
+[node name="p_missing_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-29.51, 1.6, -60.4)
+rotation = Vector3(0, -1.571, 0.06981)
+mesh = 8
+plane_size = Vector2(0.42, 0.6)
+albedo_texture = "res://tex/p_missing.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="p_smile_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-32.49, 1.65, -49)
+rotation = Vector3(0, 1.571, 0.05236)
+mesh = 8
+plane_size = Vector2(0.6, 0.84)
+albedo_texture = "res://tex/p_smile.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="hand_6" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-29.51, 1.3, -47.6)
+rotation = Vector3(0, -1.571, 0.2618)
+mesh = 8
+plane_size = Vector2(0.22, 0.28)
+albedo_texture = "res://tex/d_hand.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_hand_n.jpg"
+
+[node name="wall_8" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-29.51, 1.4, -51.8)
+rotation = Vector3(0, -1.571, 0)
+mesh = 8
+plane_size = Vector2(1.5, 1.5)
+albedo_texture = "res://tex/d_wall.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_wall_n.jpg"
+
+[node name="L15" type="OmniLight3D" parent="Lights"]
+position = Vector3(-25.8, 2.2, -64.2)
+light_color = Color(1, 0.74, 0.44, 1)
+light_energy = 2.4
+omni_range = 6
+light_size = 0.12
+shadow_enabled = false
+
+[node name="bulb_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-25.8, 2.9, -64.2)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bulb.glb"
+
+[node name="bed_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-27.6, 0, -66)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bed.glb"
+
+[node name="B_bed_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-27.6, 0.4, -66)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_bed_4"]
+shape = 0
+size = Vector3(0.95, 0.8, 2.05)
+
+[node name="bed_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-25.4, 0, -66)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bed.glb"
+
+[node name="B_bed_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(-25.4, 0.4, -66)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_bed_5"]
+shape = 0
+size = Vector3(0.95, 0.8, 2.05)
+
+[node name="bed_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24, 0, -62.2)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bed.glb"
+
+[node name="B_bed_6" type="StaticBody3D" parent="Solid"]
+position = Vector3(-24, 0.4, -62.2)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_bed_6"]
+shape = 0
+size = Vector3(0.95, 0.8, 2.05)
+
+[node name="table_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-26.6, 0, -61.45)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/table.glb"
+
+[node name="B_table_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-26.6, 0.39, -61.45)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_table_4"]
+shape = 0
+size = Vector3(1.4, 0.78, 0.7)
+
+[node name="chair_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-26.6, 0, -62.2)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/chair.glb"
+
+[node name="B_chair_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-26.6, 0.25, -62.2)
+rotation = Vector3(0, 3.142, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_chair_4"]
+shape = 0
+size = Vector3(0.4, 0.5, 0.4)
+
+[node name="pool_12" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-27.5, 0.0052, -62.8)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.4, 1.4)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="wall_9" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-28.99, 1.2, -62.2)
+rotation = Vector3(0, 1.571, 0)
+mesh = 8
+plane_size = Vector2(1.5, 1.5)
+albedo_texture = "res://tex/d_wall.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_wall_n.jpg"
+
+[node name="p_missing_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-25, 1.65, -66.99)
+rotation = Vector3(0, 0, 0.03491)
+mesh = 8
+plane_size = Vector2(0.42, 0.6)
+albedo_texture = "res://tex/p_missing.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="p_s_arch" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30.75, 2.42, -69.5)
+rotation = Vector3(0, 0, 0)
+mesh = 8
+plane_size = Vector2(0.9, 0.22)
+albedo_texture = "res://tex/p_s_arch.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="L16" type="SpotLight3D" parent="Lights"]
+position = Vector3(-31, 3.05, -72.6)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(1, 0.74, 0.44, 1)
+light_energy = 5.5
+spot_range = 8
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_12" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31, 3.19, -72.6)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="L17" type="SpotLight3D" parent="Lights"]
+position = Vector3(-35.4, 3.05, -78)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(1, 0.74, 0.44, 1)
+light_energy = 5.0
+spot_range = 7.5
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_13" type="MeshInstance3D" parent="Props"]
+position = Vector3(-35.4, 3.19, -78)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="L18" type="SpotLight3D" parent="Lights"]
+position = Vector3(-26.4, 3.05, -79.4)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 6
+spot_range = 8
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="lamp_14" type="MeshInstance3D" parent="Props"]
+position = Vector3(-26.4, 3.19, -79.4)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/lamp.glb"
+
+[node name="shelf_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-36.2, 0, -73.4)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(-36.2, 1.1, -73.4)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_2"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-34.2, 0, -73.4)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-34.2, 1.1, -73.4)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_3"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30, 0, -73.4)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-30, 1.1, -73.4)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_4"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-28, 0, -73.4)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(-28, 1.1, -73.4)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_5"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-36.2, 0, -75.6)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_6" type="StaticBody3D" parent="Solid"]
+position = Vector3(-36.2, 1.1, -75.6)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_6"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-34.2, 0, -75.6)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_7" type="StaticBody3D" parent="Solid"]
+position = Vector3(-34.2, 1.1, -75.6)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_7"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30, 0, -75.6)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_8" type="StaticBody3D" parent="Solid"]
+position = Vector3(-30, 1.1, -75.6)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_8"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-28, 0, -75.6)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_9" type="StaticBody3D" parent="Solid"]
+position = Vector3(-28, 1.1, -75.6)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_9"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(-36.2, 0, -77.8)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_10" type="StaticBody3D" parent="Solid"]
+position = Vector3(-36.2, 1.1, -77.8)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_10"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(-34.2, 0, -77.8)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_11" type="StaticBody3D" parent="Solid"]
+position = Vector3(-34.2, 1.1, -77.8)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_11"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_12" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30, 0, -77.8)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_12" type="StaticBody3D" parent="Solid"]
+position = Vector3(-30, 1.1, -77.8)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_12"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_13" type="MeshInstance3D" parent="Props"]
+position = Vector3(-28, 0, -77.8)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_13" type="StaticBody3D" parent="Solid"]
+position = Vector3(-28, 1.1, -77.8)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_13"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_14" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.1, 0, -80)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_14" type="StaticBody3D" parent="Solid"]
+position = Vector3(-32.1, 1.1, -80)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_14"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="shelf_15" type="MeshInstance3D" parent="Props"]
+position = Vector3(-37.7, 0, -80.2)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_15" type="StaticBody3D" parent="Solid"]
+position = Vector3(-37.7, 1.1, -80.2)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_15"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="table_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-26.2, 0, -72)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/table.glb"
+
+[node name="B_table_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(-26.2, 0.39, -72)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_table_5"]
+shape = 0
+size = Vector3(1.4, 0.78, 0.7)
+
+[node name="chair_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-26.2, 0, -72.7)
+rotation = Vector3(0, 2.967, 0)
+mesh = 9
+mesh_file = "res://props/chair.glb"
+
+[node name="B_chair_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(-26.2, 0.25, -72.7)
+rotation = Vector3(0, 2.967, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_chair_5"]
+shape = 0
+size = Vector3(0.4, 0.5, 0.4)
+
+[node name="carton_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-25, 0, -74.8)
+rotation = Vector3(0, 0.2443, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="B_carton_6" type="StaticBody3D" parent="Solid"]
+position = Vector3(-25, 0.2, -74.8)
+rotation = Vector3(0, 0.2443, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_carton_6"]
+shape = 0
+size = Vector3(0.55, 0.4, 0.42)
+
+[node name="carton_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.7, 0, -75.4)
+rotation = Vector3(0, 1.047, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="B_carton_7" type="StaticBody3D" parent="Solid"]
+position = Vector3(-24.7, 0.2, -75.4)
+rotation = Vector3(0, 1.047, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_carton_7"]
+shape = 0
+size = Vector3(0.55, 0.4, 0.42)
+
+[node name="barrel_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.5, 0, -77.2)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/barrel.glb"
+
+[node name="B_barrel_8" type="StaticBody3D" parent="Solid"]
+position = Vector3(-24.5, 0.45, -77.2)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_barrel_8"]
+shape = 0
+size = Vector3(0.56, 0.9, 0.56)
+
+[node name="table_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-35.2, 0, -81.4)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/table.glb"
+
+[node name="B_table_6" type="StaticBody3D" parent="Solid"]
+position = Vector3(-35.2, 0.39, -81.4)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_table_6"]
+shape = 0
+size = Vector3(1.4, 0.78, 0.7)
+
+[node name="tv_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-26.4, 0.77, -71.9)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="splat3_5" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.9, 0.0064, -75)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.5, 1.5)
+albedo_texture = "res://tex/d_splat3.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat3_n.jpg"
+
+[node name="pool_13" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-33, 0.0076, -78.9)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.7, 1.7)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="drag_11" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-28.6, 0.0088, -79.8)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(3.4, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="wall_10" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-37.99, 1.7, -75)
+rotation = Vector3(0, 1.571, 0)
+mesh = 8
+plane_size = Vector2(2, 2)
+albedo_texture = "res://tex/d_wall.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_wall_n.jpg"
+
+[node name="w_efir_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31, 2.2, -81.99)
+rotation = Vector3(0, 0, 0)
+mesh = 8
+plane_size = Vector2(3.2, 1.6)
+albedo_texture = "res://tex/d_w_efir.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.35
+
+[node name="p_efir_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-24.01, 1.7, -73.6)
+rotation = Vector3(0, -1.571, 0)
+mesh = 8
+plane_size = Vector2(0.6, 0.84)
+albedo_texture = "res://tex/p_efir.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="L19" type="OmniLight3D" parent="Lights"]
+position = Vector3(-20.2, 2.7, -79.5)
+light_color = Color(1, 0.1, 0.06, 1)
+light_energy = 1.8
+omni_range = 5
+light_size = 0.12
+shadow_enabled = false
+
+[node name="bulb_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.2, 3.4, -79.5)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bulb.glb"
+
+[node name="L20" type="OmniLight3D" parent="Lights"]
+position = Vector3(-12.8, 2.7, -79.5)
+light_color = Color(1, 0.1, 0.06, 1)
+light_energy = 2.0
+omni_range = 5
+light_size = 0.12
+shadow_enabled = false
+
+[node name="bulb_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-12.8, 3.4, -79.5)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bulb.glb"
+
+[node name="tv_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-21.39, 0, -78.24)
+rotation = Vector3(0, 3.217, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-21.4, 0.43, -78.24)
+rotation = Vector3(0, 3.089, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-21.42, 0.86, -78.24)
+rotation = Vector3(0, 3.113, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.84, 0, -78.24)
+rotation = Vector3(0, 3.03, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.86, 0.43, -78.24)
+rotation = Vector3(0, 3.264, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.83, 0.86, -78.24)
+rotation = Vector3(0, 3.077, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.28, 0, -78.24)
+rotation = Vector3(0, 3.257, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.26, 0.43, -78.24)
+rotation = Vector3(0, 3.226, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.28, 0.86, -78.24)
+rotation = Vector3(0, 3.14, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_12" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.71, 0, -78.24)
+rotation = Vector3(0, 3.034, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_13" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.72, 0.43, -78.24)
+rotation = Vector3(0, 3.086, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_14" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.7, 0.86, -78.24)
+rotation = Vector3(0, 3.035, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_15" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.15, 0, -78.24)
+rotation = Vector3(0, 3.232, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_16" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.17, 0.43, -78.24)
+rotation = Vector3(0, 3.238, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_17" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.15, 0.86, -78.24)
+rotation = Vector3(0, 3.024, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_18" type="MeshInstance3D" parent="Props"]
+position = Vector3(-18.59, 0, -78.24)
+rotation = Vector3(0, 3.02, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_19" type="MeshInstance3D" parent="Props"]
+position = Vector3(-18.6, 0.43, -78.24)
+rotation = Vector3(0, 3.126, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_20" type="MeshInstance3D" parent="Props"]
+position = Vector3(-18.61, 0.86, -78.24)
+rotation = Vector3(0, 3.099, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_21" type="MeshInstance3D" parent="Props"]
+position = Vector3(-18.03, 0, -78.24)
+rotation = Vector3(0, 3.097, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_22" type="MeshInstance3D" parent="Props"]
+position = Vector3(-18.05, 0.43, -78.24)
+rotation = Vector3(0, 3.19, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_23" type="MeshInstance3D" parent="Props"]
+position = Vector3(-18.04, 0.86, -78.24)
+rotation = Vector3(0, 3.215, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="B_tvwall" type="StaticBody3D" parent="Solid"]
+position = Vector3(-19.7, 0.7, -78.2)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_tvwall"]
+shape = 0
+size = Vector3(4.1, 1.5, 0.5)
+
+[node name="p_s_efir" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-11.5, 2.42, -79.75)
+rotation = Vector3(0, -1.571, 0)
+mesh = 8
+plane_size = Vector2(1.2, 0.3)
+albedo_texture = "res://tex/p_s_efir.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="drag_12" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-20, 0.01, -79.8)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(3.4, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="drag_13" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-16.6, 0.004, -79.7)
+rotation = Vector3(-1.571, 0.03491, 0)
+mesh = 8
+plane_size = Vector2(3.4, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="splat4_4" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-14.4, 0.0052, -79.6)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.6, 1.6)
+albedo_texture = "res://tex/d_splat4.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat4_n.jpg"
+
+[node name="p_smile_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-15.6, 1.65, -78.01)
+rotation = Vector3(0, 3.142, -0.05236)
+mesh = 8
+plane_size = Vector2(0.6, 0.84)
+albedo_texture = "res://tex/p_smile.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="L21" type="SpotLight3D" parent="Lights"]
+position = Vector3(-2, 4.7, -81)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(1, 0.93, 0.82, 1)
+light_energy = 26
+spot_range = 11
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="L22" type="SpotLight3D" parent="Lights"]
+position = Vector3(-7.6, 4.6, -75)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(0.55, 0.7, 1, 1)
+light_energy = 9
+spot_range = 9
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="L23" type="SpotLight3D" parent="Lights"]
+position = Vector3(3.6, 4.6, -87)
+rotation = Vector3(-1.571, 0, 0)
+light_color = Color(1, 0.45, 0.3, 1)
+light_energy = 9
+spot_range = 9
+spot_angle = 62
+light_size = 0.12
+shadow_enabled = false
+
+[node name="L24" type="OmniLight3D" parent="Lights"]
+position = Vector3(4.6, 2.6, -75)
+light_color = Color(1, 0.1, 0.06, 1)
+light_energy = 3
+omni_range = 6
+light_size = 0.12
+shadow_enabled = false
+
+[node name="curtainwall" type="MeshInstance3D" parent="Props"]
+position = Vector3(-8.9, 0, -89.6)
+mesh = 9
+mesh_file = "res://props/curtainwall.glb"
+
+[node name="curtainwall_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-4.9, 0, -89.6)
+mesh = 9
+mesh_file = "res://props/curtainwall.glb"
+
+[node name="curtainwall_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.9, 0, -89.6)
+mesh = 9
+mesh_file = "res://props/curtainwall.glb"
+
+[node name="curtainwall_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.1, 0, -89.6)
+mesh = 9
+mesh_file = "res://props/curtainwall.glb"
+
+[node name="curtainwall_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(6.7, 0, -74.2)
+rotation = Vector3(0, -1.571, 0)
+mesh = 9
+mesh_file = "res://props/curtainwall.glb"
+
+[node name="curtainwall_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(6.7, 0, -86.6)
+rotation = Vector3(0, -1.571, 0)
+mesh = 9
+mesh_file = "res://props/curtainwall.glb"
+
+[node name="camera" type="MeshInstance3D" parent="Props"]
+position = Vector3(-6.4, 0, -77.6)
+rotation = Vector3(0, 2.356, 0)
+mesh = 9
+mesh_file = "res://props/camera.glb"
+
+[node name="B_camera" type="StaticBody3D" parent="Solid"]
+position = Vector3(-6.4, 0.85, -77.6)
+rotation = Vector3(0, 2.356, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_camera"]
+shape = 0
+size = Vector3(0.7, 1.7, 0.7)
+
+[node name="camera_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.6, 0, -77.2)
+rotation = Vector3(0, -2.443, 0)
+mesh = 9
+mesh_file = "res://props/camera.glb"
+
+[node name="B_camera_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(2.6, 0.85, -77.2)
+rotation = Vector3(0, -2.443, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_camera_2"]
+shape = 0
+size = Vector3(0.7, 1.7, 0.7)
+
+[node name="camera_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.8, 0, -85.2)
+rotation = Vector3(0, -0.6981, 0)
+mesh = 9
+mesh_file = "res://props/camera.glb"
+
+[node name="B_camera_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(2.8, 0.85, -85.2)
+rotation = Vector3(0, -0.6981, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_camera_3"]
+shape = 0
+size = Vector3(0.7, 1.7, 0.7)
+
+[node name="spot" type="MeshInstance3D" parent="Props"]
+position = Vector3(-8.6, 0, -84.8)
+rotation = Vector3(0, 0.8727, 0)
+mesh = 9
+mesh_file = "res://props/spot.glb"
+
+[node name="B_spot" type="StaticBody3D" parent="Solid"]
+position = Vector3(-8.6, 1, -84.8)
+rotation = Vector3(0, 0.8727, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_spot"]
+shape = 0
+size = Vector3(0.6, 2, 0.6)
+
+[node name="spot_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(4.6, 0, -78.4)
+rotation = Vector3(0, -1.745, 0)
+mesh = 9
+mesh_file = "res://props/spot.glb"
+
+[node name="B_spot_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(4.6, 1, -78.4)
+rotation = Vector3(0, -1.745, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_spot_2"]
+shape = 0
+size = Vector3(0.6, 2, 0.6)
+
+[node name="spot_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-8.8, 0, -76)
+rotation = Vector3(0, 2.094, 0)
+mesh = 9
+mesh_file = "res://props/spot.glb"
+
+[node name="B_spot_3" type="StaticBody3D" parent="Solid"]
+position = Vector3(-8.8, 1, -76)
+rotation = Vector3(0, 2.094, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_spot_3"]
+shape = 0
+size = Vector3(0.6, 2, 0.6)
+
+[node name="barrel_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-9.9, 0, -73.2)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/barrel.glb"
+
+[node name="B_barrel_9" type="StaticBody3D" parent="Solid"]
+position = Vector3(-9.9, 0.45, -73.2)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_barrel_9"]
+shape = 0
+size = Vector3(0.56, 0.9, 0.56)
+
+[node name="barrel_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(-9.2, 0, -73)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/barrel.glb"
+
+[node name="B_barrel_10" type="StaticBody3D" parent="Solid"]
+position = Vector3(-9.2, 0.45, -73)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_barrel_10"]
+shape = 0
+size = Vector3(0.56, 0.9, 0.56)
+
+[node name="carton_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(5.6, 0, -73.2)
+rotation = Vector3(0, 0.1745, 0)
+mesh = 9
+mesh_file = "res://props/carton.glb"
+
+[node name="B_carton_8" type="StaticBody3D" parent="Solid"]
+position = Vector3(5.6, 0.2, -73.2)
+rotation = Vector3(0, 0.1745, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_carton_8"]
+shape = 0
+size = Vector3(0.55, 0.4, 0.42)
+
+[node name="shelf_16" type="MeshInstance3D" parent="Props"]
+position = Vector3(-10.7, 0, -87)
+rotation = Vector3(0, 1.571, 0)
+mesh = 9
+mesh_file = "res://props/shelf.glb"
+
+[node name="B_shelf_16" type="StaticBody3D" parent="Solid"]
+position = Vector3(-10.7, 1.1, -87)
+rotation = Vector3(0, 1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_shelf_16"]
+shape = 0
+size = Vector3(2, 2.2, 0.52)
+
+[node name="pillar_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-6, 0, -81)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/pillar.glb"
+
+[node name="B_pillar_4" type="StaticBody3D" parent="Solid"]
+position = Vector3(-6, 1.6, -81)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_pillar_4"]
+shape = 0
+size = Vector3(0.5, 3.2, 0.5)
+
+[node name="pillar_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(2, 0, -81)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/pillar.glb"
+
+[node name="B_pillar_5" type="StaticBody3D" parent="Solid"]
+position = Vector3(2, 1.6, -81)
+rotation = Vector3(0, 0, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_pillar_5"]
+shape = 0
+size = Vector3(0.5, 3.2, 0.5)
+
+[node name="desk" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.2, 0, -73)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/desk.glb"
+
+[node name="B_desk" type="StaticBody3D" parent="Solid"]
+position = Vector3(1.2, 0.5, -73)
+rotation = Vector3(0, 3.142, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_desk"]
+shape = 0
+size = Vector3(2.6, 1, 0.9)
+
+[node name="table_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-2, 0, -88.2)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/table.glb"
+
+[node name="B_table_7" type="StaticBody3D" parent="Solid"]
+position = Vector3(-2, 0.39, -88.2)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_table_7"]
+shape = 0
+size = Vector3(1.4, 0.78, 0.7)
+
+[node name="chair_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-2, 0, -87.3)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/chair.glb"
+
+[node name="B_chair_6" type="StaticBody3D" parent="Solid"]
+position = Vector3(-2, 0.25, -87.3)
+rotation = Vector3(0, 3.142, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_chair_6"]
+shape = 0
+size = Vector3(0.4, 0.5, 0.4)
+
+[node name="gurney_body_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-9.6, 0, -82.8)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/gurney_body.glb"
+
+[node name="B_gurney_body_6" type="StaticBody3D" parent="Solid"]
+position = Vector3(-9.6, 0.5, -82.8)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_gurney_body_6"]
+shape = 0
+size = Vector3(0.66, 1, 2.1)
+
+[node name="pool_14" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-2, 0.0064, -81)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(3.2, 3.2)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="splat1_5" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.4, 0.0076, -79.4)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(2, 2)
+albedo_texture = "res://tex/d_splat1.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat1_n.jpg"
+
+[node name="splat2_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-3.8, 0.0088, -82.6)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(2.2, 2.2)
+albedo_texture = "res://tex/d_splat2.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat2_n.jpg"
+
+[node name="splat3_6" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-1, 0.01, -84.6)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.9, 1.9)
+albedo_texture = "res://tex/d_splat3.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_splat3_n.jpg"
+
+[node name="drag_14" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-8.4, 0.004, -79.8)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(3.4, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="drag_15" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-5.4, 0.0052, -80.2)
+rotation = Vector3(-1.571, 0.1745, 0)
+mesh = 8
+plane_size = Vector2(3.4, 0.8)
+albedo_texture = "res://tex/d_drag.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_drag_n.jpg"
+
+[node name="L25" type="OmniLight3D" parent="Lights"]
+position = Vector3(10.4, 2.1, -80.6)
+light_color = Color(0.6, 0.85, 1, 1)
+light_energy = 2.6
+omni_range = 6
+light_size = 0.12
+shadow_enabled = false
+
+[node name="bulb_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(10.4, 2.8, -80.6)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/bulb.glb"
+
+[node name="desk_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(11.2, 0, -78.7)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/desk.glb"
+
+[node name="B_desk_2" type="StaticBody3D" parent="Solid"]
+position = Vector3(11.2, 0.5, -78.7)
+rotation = Vector3(0, 3.142, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_desk_2"]
+shape = 0
+size = Vector3(2.6, 1, 0.9)
+
+[node name="chair_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(11, 0, -79.7)
+rotation = Vector3(0, 0, 0)
+mesh = 9
+mesh_file = "res://props/chair.glb"
+
+[node name="B_chair_7" type="StaticBody3D" parent="Solid"]
+position = Vector3(11, 0.25, -79.7)
+rotation = Vector3(0, 0, 0)
+collision_layer = 3
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_chair_7"]
+shape = 0
+size = Vector3(0.4, 0.5, 0.4)
+
+[node name="cabinet_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(13.25, 0, -82)
+rotation = Vector3(0, -1.571, 0)
+mesh = 9
+mesh_file = "res://props/cabinet.glb"
+
+[node name="B_cabinet_6" type="StaticBody3D" parent="Solid"]
+position = Vector3(13.25, 0.95, -82)
+rotation = Vector3(0, -1.571, 0)
+collision_layer = 1
+
+[node name="S" type="CollisionShape3D" parent="Solid/B_cabinet_6"]
+shape = 0
+size = Vector3(0.92, 1.9, 0.42)
+
+[node name="tv_24" type="MeshInstance3D" parent="Props"]
+position = Vector3(9.4, 1.35, -78.35)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_25" type="MeshInstance3D" parent="Props"]
+position = Vector3(10.2, 1.35, -78.35)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_26" type="MeshInstance3D" parent="Props"]
+position = Vector3(11, 1.35, -78.35)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_27" type="MeshInstance3D" parent="Props"]
+position = Vector3(11.8, 1.35, -78.35)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="tv_28" type="MeshInstance3D" parent="Props"]
+position = Vector3(12.6, 1.35, -78.35)
+rotation = Vector3(0, 3.142, 0)
+mesh = 9
+mesh_file = "res://props/tv.glb"
+
+[node name="breaker" type="MeshInstance3D" parent="Props"]
+position = Vector3(13.4, 1.1, -80.2)
+rotation = Vector3(0, -1.571, 0)
+mesh = 9
+mesh_file = "res://props/breaker.glb"
+
+[node name="liftcab" type="MeshInstance3D" parent="Props"]
+position = Vector3(10, 0, -85.4)
+mesh = 9
+mesh_file = "res://props/liftcab.glb"
+
+[node name="p_s_lift" type="MeshInstance3D" parent="Decals"]
+position = Vector3(10, 2.42, -83.99)
+rotation = Vector3(0, 0, 0)
+mesh = 8
+plane_size = Vector2(0.7, 0.18)
+albedo_texture = "res://tex/p_s_lift.jpg"
+cast_shadow = false
+roughness = 0.85
+
+[node name="L26" type="OmniLight3D" parent="Lights"]
+position = Vector3(10, 2.1, -85.3)
+light_color = Color(1, 0.95, 0.85, 1)
+light_energy = 1.6
+omni_range = 3.5
+light_size = 0.12
+shadow_enabled = false
+
+[node name="pool_15" type="MeshInstance3D" parent="Decals"]
+position = Vector3(12.4, 0.0064, -83)
+rotation = Vector3(-1.571, 0, 0)
+mesh = 8
+plane_size = Vector2(1.3, 1.3)
+albedo_texture = "res://tex/d_pool.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.1
+normal_texture = "res://tex/d_pool_n.jpg"
+
+[node name="Walls" type="StaticBody3D" parent="Solid"]
+
+[node name="W" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-2, 2.5, -90.25)
+shape = 0
+size = Vector3(19, 5, 0.5)
+
+[node name="W_2" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-11.25, 2.5, -85.25)
+shape = 0
+size = Vector3(0.5, 5, 9.5)
+
+[node name="W_3" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(7.25, 2.5, -86)
+shape = 0
+size = Vector3(0.5, 5, 8)
+
+[node name="W_4" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(10, 2.5, -86.25)
+shape = 0
+size = Vector3(3, 5, 0.5)
+
+[node name="W_5" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(8.75, 2.5, -85)
+shape = 0
+size = Vector3(0.5, 5, 2)
+
+[node name="W_6" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(11.25, 2.5, -85)
+shape = 0
+size = Vector3(0.5, 5, 2)
+
+[node name="W_7" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(8, 2.5, -84.25)
+shape = 0
+size = Vector3(1, 5, 0.5)
+
+[node name="W_8" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(9.25, 2.5, -84.25)
+shape = 0
+size = Vector3(0.5, 5, 0.5)
+
+[node name="W_9" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(10.75, 2.5, -84.25)
+shape = 0
+size = Vector3(0.5, 5, 0.5)
+
+[node name="W_10" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(12.75, 2.5, -84.25)
+shape = 0
+size = Vector3(2.5, 5, 0.5)
+
+[node name="W_11" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(13.75, 2.5, -80.75)
+shape = 0
+size = Vector3(0.5, 5, 6.5)
+
+[node name="W_12" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-31, 2.5, -82.25)
+shape = 0
+size = Vector3(15, 5, 0.5)
+
+[node name="W_13" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-38.25, 2.5, -75.75)
+shape = 0
+size = Vector3(0.5, 5, 12.5)
+
+[node name="W_14" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-23.75, 2.5, -81.25)
+shape = 0
+size = Vector3(0.5, 5, 1.5)
+
+[node name="W_15" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-17.5, 2.5, -81.25)
+shape = 0
+size = Vector3(12, 5, 0.5)
+
+[node name="W_16" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(7.25, 2.5, -76)
+shape = 0
+size = Vector3(0.5, 5, 9)
+
+[node name="W_17" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-23.75, 2.5, -74.25)
+shape = 0
+size = Vector3(0.5, 5, 9.5)
+
+[node name="W_18" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-11.25, 2.5, -75.25)
+shape = 0
+size = Vector3(0.5, 5, 7.5)
+
+[node name="W_19" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-17.5, 2.5, -77.75)
+shape = 0
+size = Vector3(12, 5, 0.5)
+
+[node name="W_20" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(10.5, 2.5, -77.75)
+shape = 0
+size = Vector3(6, 5, 0.5)
+
+[node name="W_21" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-2, 2.5, -71.75)
+shape = 0
+size = Vector3(18, 5, 0.5)
+
+[node name="W_22" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-34.75, 2.5, -69.75)
+shape = 0
+size = Vector3(6.5, 5, 0.5)
+
+[node name="W_23" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-27, 2.5, -69.75)
+shape = 0
+size = Vector3(6, 5, 0.5)
+
+[node name="W_24" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-32.75, 2.5, -61.25)
+shape = 0
+size = Vector3(0.5, 5, 16.5)
+
+[node name="W_25" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-29.25, 2.5, -67)
+shape = 0
+size = Vector3(0.5, 5, 5)
+
+[node name="W_26" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-25.75, 2.5, -67.25)
+shape = 0
+size = Vector3(6.5, 5, 0.5)
+
+[node name="W_27" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-22.75, 2.5, -63.75)
+shape = 0
+size = Vector3(0.5, 5, 6.5)
+
+[node name="W_28" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-29.25, 2.5, -61.25)
+shape = 0
+size = Vector3(0.5, 5, 4.5)
+
+[node name="W_29" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-26, 2.5, -60.75)
+shape = 0
+size = Vector3(6, 5, 0.5)
+
+[node name="W_30" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-28.5, 2.5, -59.25)
+shape = 0
+size = Vector3(1, 5, 0.5)
+
+[node name="W_31" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-28.25, 2.5, -57.5)
+shape = 0
+size = Vector3(0.5, 5, 3)
+
+[node name="W_32" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-29.25, 2.5, -49.75)
+shape = 0
+size = Vector3(0.5, 5, 13.5)
+
+[node name="W_33" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-28.75, 2.5, -56.25)
+shape = 0
+size = Vector3(0.5, 5, 0.5)
+
+[node name="W_34" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-33.75, 2.5, -51.75)
+shape = 0
+size = Vector3(0.5, 5, 3.5)
+
+[node name="W_35" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-33.25, 2.5, -53.25)
+shape = 0
+size = Vector3(0.5, 5, 0.5)
+
+[node name="W_36" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-33, 2.5, -50.25)
+shape = 0
+size = Vector3(1, 5, 0.5)
+
+[node name="W_37" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-32.75, 2.5, -46.5)
+shape = 0
+size = Vector3(0.5, 5, 7)
+
+[node name="W_38" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-36.25, 2.5, -38)
+shape = 0
+size = Vector3(0.5, 5, 11)
+
+[node name="W_39" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-34.5, 2.5, -43.25)
+shape = 0
+size = Vector3(3, 5, 0.5)
+
+[node name="W_40" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-32, 2.5, -43.25)
+shape = 0
+size = Vector3(1, 5, 0.5)
+
+[node name="W_41" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-29.75, 2.5, -43.25)
+shape = 0
+size = Vector3(0.5, 5, 0.5)
+
+[node name="W_42" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-26.75, 2.5, -43.25)
+shape = 0
+size = Vector3(4.5, 5, 0.5)
+
+[node name="W_43" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-24.75, 2.5, -40.75)
+shape = 0
+size = Vector3(0.5, 5, 4.5)
+
+[node name="W_44" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-2, 2.5, -40.25)
+shape = 0
+size = Vector3(13, 5, 0.5)
+
+[node name="W_45" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-16.25, 2.5, -39.75)
+shape = 0
+size = Vector3(16.5, 5, 0.5)
+
+[node name="W_46" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(4.25, 2.5, -34.25)
+shape = 0
+size = Vector3(0.5, 5, 11.5)
+
+[node name="W_47" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-8.25, 2.5, -39)
+shape = 0
+size = Vector3(0.5, 5, 1)
+
+[node name="W_48" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-24.75, 2.5, -34.75)
+shape = 0
+size = Vector3(0.5, 5, 4.5)
+
+[node name="W_49" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-8.25, 2.5, -32.75)
+shape = 0
+size = Vector3(0.5, 5, 8.5)
+
+[node name="W_50" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-20.75, 2.5, -36.25)
+shape = 0
+size = Vector3(7.5, 5, 0.5)
+
+[node name="W_51" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-11.5, 2.5, -36.25)
+shape = 0
+size = Vector3(6, 5, 0.5)
+
+[node name="W_52" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-17.25, 2.5, -35.5)
+shape = 0
+size = Vector3(0.5, 5, 1)
+
+[node name="W_53" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-14.25, 2.5, -35.5)
+shape = 0
+size = Vector3(0.5, 5, 1)
+
+[node name="W_54" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-15.75, 2.5, -35.25)
+shape = 0
+size = Vector3(2.5, 5, 0.5)
+
+[node name="W_55" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-30.5, 2.5, -32.75)
+shape = 0
+size = Vector3(11, 5, 0.5)
+
+[node name="W_56" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-4.25, 2.5, -28.75)
+shape = 0
+size = Vector3(7.5, 5, 0.5)
+
+[node name="W_57" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(2.5, 2.5, -28.75)
+shape = 0
+size = Vector3(3, 5, 0.5)
+
+[node name="W_58" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-1.75, 2.5, -25)
+shape = 0
+size = Vector3(0.5, 5, 7)
+
+[node name="W_59" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(1.75, 2.5, -22)
+shape = 0
+size = Vector3(0.5, 5, 13)
+
+[node name="W_60" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-2.75, 2.5, -20.25)
+shape = 0
+size = Vector3(0.5, 5, 3.5)
+
+[node name="W_61" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-2.25, 2.5, -21.75)
+shape = 0
+size = Vector3(0.5, 5, 0.5)
+
+[node name="W_62" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-2, 2.5, -18.75)
+shape = 0
+size = Vector3(1, 5, 0.5)
+
+[node name="W_63" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-1.75, 2.5, -13.25)
+shape = 0
+size = Vector3(0.5, 5, 10.5)
+
+[node name="W_64" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(4.25, 2.5, -18.25)
+shape = 0
+size = Vector3(4.5, 5, 0.5)
+
+[node name="W_65" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(6.25, 2.5, -15)
+shape = 0
+size = Vector3(0.5, 5, 6)
+
+[node name="W_66" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(1.75, 2.5, -11.25)
+shape = 0
+size = Vector3(0.5, 5, 6.5)
+
+[node name="W_67" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(4, 2.5, -12.25)
+shape = 0
+size = Vector3(4, 5, 0.5)
+
+[node name="W_68" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-5.25, 2.5, -4)
+shape = 0
+size = Vector3(0.5, 5, 9)
+
+[node name="W_69" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-3.5, 2.5, -8.25)
+shape = 0
+size = Vector3(3, 5, 0.5)
+
+[node name="W_70" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-1, 2.5, -8.25)
+shape = 0
+size = Vector3(1, 5, 0.5)
+
+[node name="W_71" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(1.25, 2.5, -8.25)
+shape = 0
+size = Vector3(0.5, 5, 0.5)
+
+[node name="W_72" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(3.25, 2.5, -8.25)
+shape = 0
+size = Vector3(2.5, 5, 0.5)
+
+[node name="W_73" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(4.25, 2.5, -3.75)
+shape = 0
+size = Vector3(0.5, 5, 8.5)
+
+[node name="W_74" type="CollisionShape3D" parent="Solid/Walls"]
+position = Vector3(-0.5, 2.5, 0.25)
+shape = 0
+size = Vector3(9, 5, 0.5)
+
+[node name="Ground" type="StaticBody3D" parent="Solid"]
+position = Vector3(-13, -0.5, -45)
+
+[node name="S" type="CollisionShape3D" parent="Solid/Ground"]
+shape = 0
+size = Vector3(58, 1, 98)
+

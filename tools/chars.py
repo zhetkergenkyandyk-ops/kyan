@@ -153,11 +153,7 @@ def chain(i, r):
     return False
 
 
-_gore = None
-def gore_mat(g):
-    global _gore
-    if _gore is None: _gore = gore_tex.gore_atlas()
-    g.material('gore', tex=_gore[0], nrm=_gore[1], orm=_gore[2], rough=1, metal=1, double=True)
+def gore_mat(g): g.material('gore', tex='uri:../tex/gore_c.jpg', nrm='uri:../tex/gore_n.jpg', orm='uri:../tex/gore_r.jpg', rough=1, metal=1, double=True)
 
 
 # ---------------- общая сборка ----------------
@@ -221,7 +217,9 @@ def shift(m, d): m = m.copy(); m._n = m.N(); m.v = m.v + d; return m
 def copy_mat(a, b, name):
     j = json.loads(json.dumps(a.j['materials'][a.mats[name]]))
     def tx(t):
-        im = a.j['images'][a.j['textures'][t['index']]['source']]; v = a.j['bufferViews'][im['bufferView']]; data = bytes(a.b[v['byteOffset']:v['byteOffset'] + v['byteLength']])
+        im = a.j['images'][a.j['textures'][t['index']]['source']]
+        if 'uri' in im: b.j['images'].append(dict(im)); b.j['textures'].append({'source': len(b.j['images']) - 1, 'sampler': 0}); t['index'] = len(b.j['textures']) - 1; return
+        v = a.j['bufferViews'][im['bufferView']]; data = bytes(a.b[v['byteOffset']:v['byteOffset'] + v['byteLength']])
         im2 = Image.open(io.BytesIO(data)); im2 = im2.resize((min(1024, im2.width),) * 2, Image.LANCZOS) if im2.width > 1024 else im2; f = io.BytesIO(); png = im2.mode == 'RGBA'; im2.save(f, 'PNG' if png else 'JPEG', **({} if png else {'quality': 88}))
         b.j['images'].append({'bufferView': b.view(f.getvalue()), 'mimeType': 'image/png' if png else 'image/jpeg'}); b.j['textures'].append({'source': len(b.j['images']) - 1, 'sampler': 0}); t['index'] = len(b.j['textures']) - 1
     p = j['pbrMetallicRoughness']
