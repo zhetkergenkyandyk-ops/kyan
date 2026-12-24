@@ -94,7 +94,7 @@ def prop(name, x, z, yaw=0, y=0., room='', s=1., solid=True, base='props'):
                 px = X0 + (j + .5) * C; dx, dz = px - x, pz - z
                 if abs(dx) < 3 and abs(dx * c - dz * n) < f[0] * s / 2 + R and abs(dx * n + dz * c) < f[1] * s / 2 + R: walk[i, j] = False
 def decal(name, x, y, z, w, h, face='floor', rot=0.):
-    r = {'floor': (-90, rot, 0), '+z': (0, 0, rot), '-z': (0, 180, rot), '+x': (0, 90, rot), '-x': (0, -90, rot)}[face]; e = {} if name.startswith(('p_', 'w_')) else {}; p = f'res://tex/{name}.jpg' if name.startswith('p_') else f'res://tex/d_{name}.png'; k = dict(transparency=1, alpha_scissor_threshold=.42, roughness=.10 if not name.startswith('w_') else .35) if not name.startswith('p_') else dict(roughness=.85)
+    r = {'floor': (-90, rot, 0), '+z': (0, 0, rot), '-z': (0, 180, rot), '+x': (0, 90, rot), '-x': (0, -90, rot)}[face]; e = {} if name.startswith(('p_', 'w_')) else {}; p = f'res://tex/{name}.jpg' if name.startswith('p_') else f'res://tex/d_{name}.png'; k = dict(transparency=1, alpha_scissor_threshold=.42, roughness=.02 if name == 'water' else .10 if not name.startswith('w_') else .35) if not name.startswith('p_') else dict(roughness=.85)
     if not name.startswith(('p_', 'w_')): k['normal_texture'] = f'res://tex/d_{name}_n.jpg'
     node('MeshInstance3D', name, 'Decals', position=(x, y, z), rotation=tuple(math.radians(a) for a in r), mesh=8, plane_size=(w, h), albedo_texture=p, cast_shadow=False, **k)
 _dy = [0]
@@ -110,7 +110,7 @@ def light(x, y, z, e, rng, c=(1, .93, .80), flick=0., kind='omni', shadow=True, 
 COLD = (.80, .92, 1.); WARM = (1, .74, .44); SICK = (.80, 1, .66); RED = (1, .10, .06)
 def populate():
     # --- морг: пробуждение ---
-    light(-.5, 3.02, -4, 9, 9, COLD, .25, 'spot', True, 'lamp', 90); light(2.8, 2.35, -6.9, 2.2, 5, WARM, 0, 'omni', True, 'bulb'); prop('drawers', -4.62, -2.2, 90); prop('drawers', -4.62, -5.0, 90); prop('tray', -3.2, -5.78, 90); prop('autopsy', .2, -4.3, 90); node('MeshInstance3D', 'corpse', 'Props', position=(.2, .885, -4.3), rotation=(0, math.radians(90), 0), mesh=9, mesh_file='res://models/corpse.glb'); prop('rack', .7, -5.6, 8); prop('autopsy', 1.2, -1.5, 90); prop('sink', 3.68, -4.3, -90, room='morg'); prop('cabinet', 3.75, -2.6, -90); prop('gurney_body', -1.6, -1.2, 86); prop('bucket', 1.15, -4.95, 0, 0, solid=False)
+    light(-3.9, 2.4, -.6, 1.6, 5, (.30, .85, .75), 0, 'omni', False); light(-.5, 3.02, -4, 12, 9, COLD, .25, 'spot', True, 'lamp', 90); light(2.8, 2.35, -6.9, 2.2, 5, WARM, 0, 'omni', True, 'bulb'); prop('drawers', -4.62, -2.2, 90); prop('drawers', -4.62, -5.0, 90); prop('tray', -3.2, -5.78, 90); prop('autopsy', .2, -4.3, 90); node('MeshInstance3D', 'corpse', 'Props', position=(.2, .885, -4.3), rotation=(0, math.radians(90), 0), mesh=9, mesh_file='res://models/corpse.glb'); prop('rack', .7, -5.6, 8); prop('autopsy', 1.2, -1.5, 90); prop('sink', 3.68, -4.3, -90, room='morg'); prop('cabinet', 3.75, -2.6, -90); prop('gurney_body', -1.6, -1.2, 86); prop('bucket', 1.15, -4.95, 0, 0, solid=False)
     fl('pool', .5, -4.7, 1.9); fl('splat1', -.5, -3.5, 1.3); fl('drag', .2, -6.6, 2.9, .8, 88); fl('splat4', 1.9, -3.4, 1.); decal('wall', .2, 1.6, -7.995 + .003, 1.6, 1.6, '+z'); decal('p_hygiene', 3.994, 1.6, -5.6, .55, .78, '-x'); decal('hand', -4.24, 1.2, -5.0, .24, .30, '+x', 10); decal('w_efir', -2.6, 2.0, -7.993, 2.6, 1.3, '+z')
     GAME['start'] = (1.2, -2.55, 0); GAME['items'] += [('radio', 2.75, .5, -6.9), ('knife', .72, .90, -5.62)]; prop('table', 2.8, -7.1, 0); GAME['items'][0] = ('radio', 2.5, .80, -7.05); GAME['items'].append(('pills', 3.15, .765, -7.15)); GAME['doors'].append(('d1', .25, -8.25, 0, 1.5, 'radio', 'Сначала рация: без связи отсюда не выйти')); decal('p_s_morg', .25, 2.42, -8.498, .9, .22, '-z')
     # --- коридор 1 ---
@@ -142,7 +142,7 @@ def populate():
     GAME['enemies'] += [('hunter', -31, -52, 'cleaver', [(-31, -45.4), (-31, -56.8)], 1.0), ('orderly', -31.3, -64, 'club', [(-31.2, -68.2), (-31.2, -59.4)], 1.0), ('runner', -31.3, -61, 'knife', [(-31.3, -61.4), (-31.2, -67.4)], .8)]; GAME['hide'] += [(-33.0, -52.2), (-28.9, -57.4)]
     GAME['doors'] += [('dw', -29.25, -64, 1, 1.0, None, ''), ('d6', -30.75, -69.75, 0, 1.5, None, '')]; light(-25.8, 2.2, -64.2, 2.4, 6, WARM, .3, 'omni', True, 'bulb'); [prop('bed', x, -66.0, 0) for x in (-27.6, -25.4)]; prop('bed', -24.0, -62.2, 0); prop('table', -26.6, -61.45, 0); prop('chair', -26.6, -62.2, 180); GAME['items'] += [('pistol', -26.4, .80, -61.45), ('ammo', -26.9, .76, -61.4), ('pills', -27.0, .765, -61.55), ('bottle', -23.5, .1, -64.6), ('note', -26.55, .765, -61.6)]; GAME['decor'] += [('sit', -27.6, .0, -63.2, 150)]; fl('pool', -27.5, -62.8, 1.4); decal('wall', -28.994, 1.2, -62.2, 1.5, 1.5, '+x'); decal('p_missing', -25, 1.65, -66.994, .42, .6, '+z', 2); decal('p_s_arch', -30.75, 2.42, -69.496, .9, .22, '+z')
     # --- архив ---
-    light(-31, 3.05, -72.6, 5.5, 8, WARM, .15, 'spot', True, 'lamp', 90); light(-35.4, 3.05, -78.0, 5.0, 7.5, WARM, .7, 'spot', True, 'lamp', 90); light(-26.4, 3.05, -79.4, 6, 8, COLD, .2, 'spot', True, 'lamp', 90)
+    light(-31, 3.05, -75.6, 7, 9, WARM, .15, 'spot', True, 'lamp', 90); light(-35.4, 3.05, -78.0, 8.0, 8.5, WARM, .7, 'spot', True, 'lamp', 90); light(-26.4, 3.05, -79.4, 9, 9, COLD, .2, 'spot', True, 'lamp', 90)
     for z in (-73.4, -75.6, -77.8):
         for x in (-36.2, -34.2, -30.0, -28.0): prop('shelf', x, z, 0)
     prop('shelf', -32.1, -80.0, 90); prop('shelf', -37.7, -80.2, 90); prop('table', -26.2, -72, 0); prop('chair', -26.2, -72.7, 170); prop('carton', -25, -74.8, 14); prop('carton', -24.7, -75.4, 60); prop('barrel', -24.5, -77.2); prop('table', -35.2, -81.4, 0); prop('tv', -26.4, -71.9, 0, .77, solid=False); GAME['decor'].append(('screen', -26.456, .982, -71.702, 0)); fl('splat3', -31.9, -75, 1.5); fl('pool', -33, -78.9, 1.7); fl('drag', -28.6, -79.8, 3.4, .8, 0); decal('wall', -37.994, 1.7, -75, 2., 2., '+x'); decal('w_efir', -31, 2.2, -81.994, 3.2, 1.6, '+z'); decal('p_efir', -24.006, 1.7, -73.6, .6, .84, '-x')
@@ -191,6 +191,22 @@ def emergency():
         GAME.setdefault('em', []).append((f'Em{i}', x, z)); node('OmniLight3D', f'Em{i}', 'Lights', position=(x, y, z), light_color=col(*c), light_energy=e * 1.6, omni_range=r, light_size=.08, shadow_enabled=False); node('MeshInstance3D', 'EmB', 'Lights', position=(x, y, z), mesh=2, radius=.035, height=.07, shading_mode=0, albedo_color=col(*c), emission=col(*c), emission_energy=5, cast_shadow=False)
 
 
+def clutter():
+    """обломки штукатурки и бумаги вдоль стен, провода с потолка, лужи воды посреди прохода: без коллизий"""
+    rng = np.random.default_rng(44); N_ = {'morg': (4, 1, 1, 3), 'c1': (13, 5, 5, 7), 'store': (4, 3, 1, 1), 'wash': (9, 0, 3, 12), 'c2': (11, 4, 4, 5), 'oper': (5, 3, 2, 3), 'c3': (16, 7, 7, 8), 'ward': (5, 4, 1, 2), 'arch': (6, 16, 3, 2), 'c4': (8, 3, 4, 4), 'stud': (6, 7, 0, 2), 'ctrl': (2, 5, 2, 0), 'n1': (1, 1, 0, 0), 'n2': (1, 1, 0, 0), 'n3': (1, 1, 0, 0), 'n4': (1, 1, 0, 0)}
+    P = lambda n, x, y, z, s: node('MeshInstance3D', n, 'Props', position=(x, y, z), rotation=(0, rng.uniform(0, 6.28), 0), scale=(s, s, s), mesh=9, mesh_file=f'res://props/{n}.glb')
+    for k, (a, b, c, w) in N_.items():
+        x0, z0, x1, z1, h = ROOMS[k][:5]
+        def edge(m):
+            u = rng.random(); L, W = x1 - x0, z1 - z0
+            if rng.random() < L / (L + W): return x0 + m + u * (L - 2 * m), (z0 + m if rng.random() < .5 else z1 - m)
+            return (x0 + m if rng.random() < .5 else x1 - m), z0 + m + u * (W - 2 * m)
+        for i in range(a): x, z = edge(rng.uniform(.15, .4)); P(('rubble1', 'rubble2', 'rubble2', 'rubble3')[rng.integers(4)], x, 0, z, rng.uniform(.7, 1.2))
+        for i in range(b): x, z = edge(rng.uniform(.3, 1.0)); P(('papers1', 'papers2')[rng.integers(2)], x, .002, z, 1)
+        for i in range(c): P(('wires1', 'wires2')[rng.integers(2)], rng.uniform(x0 + .5, x1 - .5), h + .01, rng.uniform(z0 + .5, z1 - .5), rng.uniform(.8, 1.2))
+        for i in range(w): fl('water', rng.uniform(x0 + .5, x1 - .5), rng.uniform(z0 + .6, z1 - .6), s := rng.uniform(.9, 2.2), s * rng.uniform(.6, 1.1), rng.uniform(0, 360))
+
+
 def parkour():
     """завалы поперёк коридоров: Марк перемахивает с разбега, охотники протискиваются сбоку"""
     for n, x, z, yaw in (('gurney', -.42, -22.7, 90), ('bed', .44, -19.2, 90), ('gurney', -12.4, -37.6, 0), ('bed', -18.2, -38.42, 0), ('bed', -31.42, -58.05, 90), ('gurney', -30.58, -65.6, 90), ('bed', -14.2, -79.9, 0)): prop(n, x, z, yaw)
@@ -228,7 +244,7 @@ def lua(v):
     if isinstance(v, dict): return '{' + ', '.join(f'{k} = {lua(x)}' for k, x in v.items()) + '}'
     return f'{v:.4g}'
 def main(out):
-    parts = shell(f'{out}/level'); populate(); dress_up(); parkour(); emergency(); colliders(); rows = [''.join('#' if grid[i, j] < 0 else '.' if walk[i, j] else 'o' for j in range(NX)) for i in range(NZ)]
+    parts = shell(f'{out}/level'); populate(); dress_up(); parkour(); clutter(); emergency(); colliders(); rows = [''.join('#' if grid[i, j] < 0 else '.' if walk[i, j] else 'o' for j in range(NX)) for i in range(NZ)]
     # проверка: до всех точек можно дойти
     from collections import deque
     cell = lambda x, z: (int((z - Z0) / C), int((x - X0) / C)); s = cell(GAME['start'][0], GAME['start'][1]); seen = {s}; q = deque([s])

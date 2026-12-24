@@ -91,6 +91,52 @@ diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/shaders/pos
      vec2 d = vUV - 0.5; vec2 da = d * asp; vec2 dd = d * dot(da, da) * 4.0 * pc.chromatic * 0.004;
      c.r = src(vUV + dd).r; c.b = src(vUV - dd).b;
    }
+diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/editor/ui.cpp b/src/editor/ui.cpp
+--- a/src/editor/ui.cpp	2026-12-20 20:01:43.000000000 +0000
++++ b/src/editor/ui.cpp	2026-12-24 15:50:51.937876984 +0000
+@@ -2,6 +2,7 @@
+ #include "ui.h"
+ #include "../core/util.h"
+ #include "../gfx/res.h"
++#include "../scene/node.h"
+ #ifndef __ANDROID__
+ #include <imgui_impl_glfw.h>
+ #endif
+@@ -35,6 +36,7 @@
+ ImTextureID tex(uint32_t b) { return (ImTextureID)((uint64_t)b | (1ull << 32)); }
+ ImTextureID texAlpha(uint32_t b) { return (ImTextureID)(uint64_t)b; }
+ 
++ImFont* fontHud2 = nullptr;
+ static void addFonts(float sz) {
+   ImGuiIO& io = ImGui::GetIO(); io.Fonts->Clear();
+   static const ImWchar lat[] = {0x0020, 0x024F, 0x2000, 0x22FF, 0x2190, 0x21FF, 0x25A0, 0x25FF, 0};
+@@ -58,6 +60,14 @@
+   fontTitle = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), sz * 1.45f);
+   fontHud = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), 48.f);   // надписи игры (масштабируются)
+ #undef QF
++  // шрифты самой игры: res://font/title_*.ttf — основной, res://font/mono_*.ttf — для надписей с font_mono
++  auto user = [&](const char* nm, ImFont* def) -> ImFont* {
++    if (project::dir.empty()) return def; ImFont* f = nullptr;
++    for (const char* part : {"_latin.ttf", "_cyrillic.ttf"}) { std::vector<uint8_t> d; if (!fs::readBytes(project::dir + "/font/" + nm + part, d) || d.empty()) continue;
++      void* m = IM_ALLOC(d.size()); memcpy(m, d.data(), d.size()); ImFontConfig c; c.OversampleH = 2; c.OversampleV = 1; c.PixelSnapH = false; c.MergeMode = f != nullptr;
++      ImFont* q = io.Fonts->AddFontFromMemoryTTF(m, (int)d.size(), 48.f, &c, part[1] == 'l' ? lat : cyr); if (!f) f = q; }
++    return f ? f : def; };
++  fontHud = user("title", fontHud); fontHud2 = user("mono", fontHud);
+   io.FontDefault = fontMain;
+   // символы, которых нет в подмножестве Noto Sans: → ✓ ● — рисуем сами
+   struct CG { ImWchar c; int id; float size; }; std::vector<CG> cg;
+diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/editor/ui.h b/src/editor/ui.h
+--- a/src/editor/ui.h	2026-12-20 20:01:43.000000000 +0000
++++ b/src/editor/ui.h	2026-12-24 15:49:47.844788376 +0000
+@@ -16,7 +16,7 @@
+ void applyTheme(float scale);
+ float scale();
+ 
+-extern ImFont* fontMain; extern ImFont* fontBold; extern ImFont* fontMono; extern ImFont* fontTitle; extern ImFont* fontHud;
++extern ImFont* fontHud2; extern ImFont* fontMain; extern ImFont* fontBold; extern ImFont* fontMono; extern ImFont* fontTitle; extern ImFont* fontHud;
+ 
+ struct Icon { ImTextureID tex = 0; ImVec2 uv0, uv1; float w = 0, h = 0; bool ok = false; };
+ Icon icon(const char* name, bool big = false);           // big — 32 px (для крупных значков)
 diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/game/lua_api.cpp b/src/game/lua_api.cpp
 --- a/src/game/lua_api.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ b/src/game/lua_api.cpp	2026-12-24 12:30:33.244912959 +0000
@@ -148,7 +194,25 @@ diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/game/lu
    for (const char* k : {"abs", "floor", "ceil", "sqrt", "sin", "cos", "tan", "asin", "acos", "exp", "log", "min", "max", "fmod"}) { lua_getglobal(L, "math"); lua_getfield(L, -1, k); lua_setfield(L, api, k); lua_pop(L, 1); }
 diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/game/runtime.cpp b/src/game/runtime.cpp
 --- a/src/game/runtime.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ b/src/game/runtime.cpp	2026-12-24 11:48:08.441484561 +0000
++++ b/src/game/runtime.cpp	2026-12-24 15:49:47.847990163 +0000
+@@ -186,7 +186,7 @@
+ 
+ // ---------------- интерфейс поверх игры ----------------
+ namespace hud {
+-ImFont* font = nullptr;
++ImFont* font = nullptr; ImFont* font2 = nullptr;
+ static uint64_t s_armed = 0, s_hover = 0, s_drag = 0, s_focus = 0, s_open = 0;
+ static uint64_t s_hoverTB = 0;
+ static bool s_typingNow = false, s_typingPrev = false;
+@@ -248,7 +248,7 @@
+     if (!n->b("visible")) return;
+     vec4 m = n->c("modulate"); mod = {mod.x * m.x, mod.y * m.y, mod.z * m.z, mod.w * m.w};
+     Rect r = rectOf(n, origin, size, s); o = r.a; z = {r.b.x - r.a.x, r.b.y - r.a.y};
+-    ImFont* f = font ? font : ImGui::GetFont();
++    ImFont* f = font2 && n->type == "Label" && n->b("font_mono") ? font2 : font ? font : ImGui::GetFont();
+     const std::string& ty = n->type;
+     bool hov = interactive && inside(mouse, r);
+     auto clickable = [&]() -> bool {   // нажали и отпустили на этом элементе
 @@ -732,7 +732,7 @@
    rnd::setScale(v, dynamicScale(*this, v)); rnd::setQuality(v, cfg.quality); rnd::setTuning(cfg.tune);
    auto r0 = std::chrono::steady_clock::now();
@@ -158,6 +222,18 @@ diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/game/ru
    if (!frame.hasEnv) { frame.env.bg = 2; vec4 cc = cfg.clearColor; frame.env.clear = {std::pow(cc.x, 2.2f), std::pow(cc.y, 2.2f), std::pow(cc.z, 2.2f)}; frame.env.tonemap = 0; }
    int w, h; rnd::viewSize(v, w, h); cam = rnd::Camera();
    if (frame.camera) {
+diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/game/runtime.h b/src/game/runtime.h
+--- a/src/game/runtime.h	2026-12-20 20:01:43.000000000 +0000
++++ b/src/game/runtime.h	2026-12-24 15:49:47.866770885 +0000
+@@ -61,7 +61,7 @@
+ void draw(ImDrawList* dl, Node* root, ImVec2 origin, ImVec2 size, float scale, bool interactive,
+           const Emit& emit, ImVec2 mouse, bool mouseDown, bool mouseReleased);
+ bool typing();         // в игре печатают в поле ввода (LineEdit) — клавиши не уходят в действия
+-extern ImFont* font;   // крупный шрифт для надписей игры
++extern ImFont* font; extern ImFont* font2;   // крупный шрифт для надписей игры
+ }
+ 
+ struct Runtime {
 diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/gfx/bct.h b/src/gfx/bct.h
 --- a/src/gfx/bct.h	1970-01-01 00:00:00.000000000 +0000
 +++ b/src/gfx/bct.h	2026-12-24 13:16:51.349078098 +0000
@@ -294,13 +370,13 @@ diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/gfx/vk.
  extern std::string deviceName;
 diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/main.cpp b/src/main.cpp
 --- a/src/main.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ b/src/main.cpp	2026-12-24 12:44:49.502417325 +0000
++++ b/src/main.cpp	2026-12-24 15:49:47.867842693 +0000
 @@ -104,7 +104,7 @@
      if (!pp.empty()) logf(slow ? "Электропитание: %s — для ровного кадра (1%% low) лучше «Высокая производительность»" : "Электропитание: %s", pp.c_str()); }
    rnd::init(); classdb::init();
    if (!ui::init(app::win, 1.f, "")) return 3;
 -  game::hud::font = ui::fontHud;
-+  game::hud::font = ui::fontHud; GImGuiTextHookOff++;   // тексты игры — её собственные, переводчик редактора их не трогает
++  game::hud::font = ui::fontHud; game::hud::font2 = ui::fontHud2; GImGuiTextHookOff++;   // тексты игры — её собственные, переводчик редактора их не трогает
    rnd::View* view = rnd::newView(); gpu::Image uiImg;
    auto R = std::make_unique<game::Runtime>(); R->cfg = cfg; R->embedded = false;
    std::string err; std::unique_ptr<Node> sc;
@@ -455,7 +531,7 @@ diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/render/
  };
 diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/scene/node.cpp b/src/scene/node.cpp
 --- a/src/scene/node.cpp	2026-12-20 20:01:43.000000000 +0000
-+++ b/src/scene/node.cpp	2026-12-24 13:26:01.484380438 +0000
++++ b/src/scene/node.cpp	2026-12-24 15:49:47.869647212 +0000
 @@ -119,6 +119,11 @@
      B(c, "animation_autoplay", "Играть сразу", true, "Анимация").visible = meshIs({9});
      F(c, "animation_speed", "Скорость", 1, -16, 16, .01f, "Анимация").visible = meshIs({9});
@@ -477,6 +553,15 @@ diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/scene/n
    { auto& c = def("Marker3D", "Node3D", "Marker3D", "Метка в 3D: удобна для точек появления, целей, путей.", true); (void)c; }
    { auto& c = def("Timer", "Node", "Timer", "Таймер: отсчитывает время и посылает сигнал timeout.", false);
      F(c, "wait_time", "Время ожидания", 1, .001f, 1e6f, .01f).hint = "с"; B(c, "one_shot", "Однократно", false); B(c, "autostart", "Автозапуск", false); c.signals = {"timeout"}; }
+@@ -345,7 +352,7 @@
+     B(c, "visible", "Видимый", true, "Видимость"); C(c, "modulate", "Модуляция", {1, 1, 1, 1}, "Видимость"); }
+   { auto& c = def("Label", "Control", "Label", "Надпись: текст поверх игры (счёт, подсказки, здоровье).", false);
+     P(c, "text", "Текст", PT::Multiline, Var::Str("Текст")); I(c, "font_size", "Размер шрифта", 24, 6, 256);
+-    C(c, "font_color", "Цвет шрифта", {1, 1, 1, 1}); B(c, "outline", "Обводка", true); E(c, "horizontal_alignment", "Выравнивание", "Слева,По центру,Справа", 0);
++    C(c, "font_color", "Цвет шрифта", {1, 1, 1, 1}); B(c, "outline", "Обводка", true); B(c, "font_mono", "Моноширинный", false); E(c, "horizontal_alignment", "Выравнивание", "Слева,По центру,Справа", 0);
+     E(c, "vertical_alignment", "По вертикали", "Сверху,По центру,Снизу", 0, "Текст подробно");
+     F(c, "line_spacing", "Межстрочный интервал", 1.15f, .5f, 4, .01f, "Текст подробно").tip = "Расстояние между строками в долях размера шрифта";
+     C(c, "outline_color", "Цвет обводки", {0, 0, 0, .8f}, "Текст подробно").visible = [](const Node& n) { return n.b("outline"); };
 diff -ruN -x build_spv -x thirdparty -x __pycache__ -x gen_spv.inc a/src/scene/world.cpp b/src/scene/world.cpp
 --- a/src/scene/world.cpp	2026-12-20 20:01:43.000000000 +0000
 +++ b/src/scene/world.cpp	2026-12-24 13:43:38.758141211 +0000

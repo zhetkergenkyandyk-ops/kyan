@@ -31,5 +31,6 @@ def apply(name, rig, H, out):
         ac('death2', 'e_death2_1', .72, 3.0, FS, False)
         ac('stagger', 'e_stagger_1', .12, 1.95, FS)
         ac('hurt', 'e_hurt_1', .30, 1.2, FS)
+        ac('attack2', 'h_swing_1', .46, 1.84, FS)
         if name == 'director': ac('bow', 'd_bow_1', .2, 3., A.ST); ac('taunt', 'd_taunt_1', .3, 4., A.ST)
     have = {c[0] for c in new}; return [c for c in out if c[0] not in have] + new

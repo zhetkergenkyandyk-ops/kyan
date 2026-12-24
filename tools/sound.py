@@ -42,6 +42,14 @@ def fx():
     t = T(.62); br = lambda lo, hi: bp(noise(.62), lo, hi) * np.hanning(len(t)); S('breath', mix(1.6, (br(700, 2600), 0, 1), (br(350, 1500), .75, .8)), .35)
 
 
+def show():
+    """публика «Эфира»: аплодисменты и звон парирования"""
+    s = 3.6; o = np.zeros(int(s * SR)); r = np.random.default_rng(9)
+    for i in range(900): at = min(abs(r.normal(.9, 1.0)), s - .1); f = r.uniform(700, 2400); c = bp(r.standard_normal(int(.035 * SR)), f * .6, f * 1.7) * np.exp(-np.arange(int(.035 * SR)) / SR / r.uniform(.004, .010)); k = int(at * SR); m = min(len(c), len(o) - k); o[k:k + m] += c[:m] * r.uniform(.2, 1)
+    out['applause'] = norm(sat(rev(bp(o, 180, 5200), .9, .4)[:len(o)] * np.minimum(1, (s - T(s)) / 1.6), 1.6), .7)
+    out['clang'] = norm(sum(np.sin(2 * np.pi * f * T(1.1)) * ex(1.1, d) * g for f, d, g in ((1870, .22, 1), (2743, .16, .8), (4120, .10, .6), (6310, .05, .5), (933, .12, .5))) + bp(noise(1.1), 1500, 9000) * ex(1.1, .012) * 2, .9)
+
+
 def beds():
     t = T(25); lf = lambda f, p=0: .5 + .5 * np.sin(2 * np.pi * f * t + p)
     S('amb', loop(sum(np.sin(2 * np.pi * f * t + 3 * np.sin(2 * np.pi * .05 * t + f)) * g * (.4 + .6 * lf(r, f)) for f, g, r in ((41, 1, .04), (43.5, .8, .08), (61.5, .5, .12), (82.7, .25, .08), (164, .05, .16))) + bp(noise(25), 60, 420) * .5 * (.4 + .6 * lf(.08)) + bp(noise(25), 900, 2600) * .035 * lf(.04), 2), .55)
@@ -101,6 +109,6 @@ def save(d, items):
     def w(k): p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-compression_level', '8', f'{d}/{k}.flac'], stdin=subprocess.PIPE); p.communicate((np.clip(items[k], -1, 1) * 32767).astype('<i2').tobytes())
     with ThreadPoolExecutor(4) as e: list(e.map(w, items))
 if __name__ == '__main__':
-    d = sys.argv[1]; fx(); beds(); freedoom(sys.argv[2])
+    d = sys.argv[1]; fx(); show(); beds(); freedoom(sys.argv[2])
     for k in LINES: speech(k)
     save(d, out); L = '\n'.join(f'  {k} = {{ who = "{v[0]}", t = {len(out[k]) / SR:.2f}, text = "{v[1]}" }},' for k, v in LINES.items()); open(os.path.join(d, '..', 'scripts', 'lines.lua'), 'w').write('-- создано tools/sound.py\nreturn {\n' + L + '\n}\n'); print(len(out), 'звуков')

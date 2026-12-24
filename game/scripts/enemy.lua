@@ -10,7 +10,7 @@ local KIND = {
   orderly = { hp = 110, walk = 1.0, run = 3.5, aw = .65, ar = 3.24, dmg = 20, cd = 1.5, r = 1.55, voice = 1 },
   hunter = { hp = 90, walk = 1.2, run = 4.0, aw = 1.16, ar = 3.55, dmg = 17, cd = 1.2, r = 1.5, voice = 2 },
   runner = { hp = 60, walk = 1.35, run = 4.8, aw = 1.31, ar = 3.71, dmg = 12, cd = .85, r = 1.35, voice = 3 },
-  director = { hp = 520, walk = 1.3, run = 4.4, aw = .75, ar = 4.09, dmg = 21, cd = 1.6, r = 1.95, voice = 4 } }
+  director = { hp = 700, walk = 1.3, run = 4.4, aw = .75, ar = 4.09, dmg = 21, cd = 1.6, r = 1.95, voice = 4 } }
 E.KIND = KIND; for k, v in pairs(KIND) do local s = A.speed[k]; v.aw, v.ar = s.walk, s.run end
 local VN = {}
 local CAPS = "cap_head,cap_arm_r,cap_arm_l"
@@ -55,6 +55,11 @@ function E.spawn(kind, x, z, wpn, patrol, pause, tag, idx)
   e.neck = att(m, "neck"); e.chest = att(m, "spine2"); e.head = att(m, "head"); e.armr = att(m, "upperarm_r"); e.arml = att(m, "upperarm_l")
   e.mark = Label3D.new(); e.mark.text = ""; e.mark.font_size = .17; e.mark.max_distance = 22; e.mark.position = Vector3(0, K.hp > 500 and 2.5 or 2.12, 0); b:add_child(e.mark)
   if #patrol > 1 then e.yaw = U.yaw_to(x, z, patrol[1][1], patrol[1][2]) elseif tag == "rush" then e.yaw = math.pi / 2 end
+  e.hp = e.hp * (kind == "director" and 1 or G.DIF.hp)
+  if (kind == "hunter" or kind == "orderly" and VN[kind] % 2 == 1) and tag ~= "rush" then -- нагрудный фонарь
+    local l = SpotLight3D.new(); l.light_color = kind == "hunter" and Color(.86, .94, 1, 1) or Color(1, .86, .62, 1); l.light_energy = 9; l.spot_range = 11; l.spot_angle = 21; l.light_size = .03; l.shadow_enabled = false; l.position = Vector3(.13, 1.36, .24); l.rotation = Vector3(-.10, math.pi, 0); m:add_child(l); e.torch = l
+    local s = MeshInstance3D.new(); s.mesh = 2; s.radius = .026; s.height = .052; s.shading_mode = 0; s.albedo_color = Color(1, 1, 1, 1); s.emission = l.light_color; s.emission_energy = 9; s.cast_shadow = false; s.position = Vector3(.13, 1.36, .20); m:add_child(s); e.lens = s
+  end
   e.home = patrol[1]; if tag == "rush" then e.state = "wait"; end
   b.visible = false; m.rotation = Vector3(0, e.yaw, 0); E.play(e, "idle", 0); E.list[#E.list + 1] = e; G.chars[#G.chars + 1] = b; return e
 end
@@ -82,6 +87,7 @@ end
 function E.alert(e, quiet)
   if e.state == "chase" or e.state == "dead" or e.state == "exec" or e.boss then return end
   e.state = "chase"; e.t = 0; e.see = 1; e.lost = 0; e.path = nil; e.mark.text = "!"; e.mark.font_color = Color(1, .15, .1, 1)
+  if G.sc then G.sc.seen = G.sc.seen + 1 end
   if not quiet then U.ui("alert", .5); bark(e, U.pick("see1", "see2"), "see3") end
   for _, o in ipairs(E.list) do if o ~= e and o.active and (o.state == "patrol" or o.state == "sus" or o.state == "search") and (o.b.position - e.b.position):length() < 9 and U.path(o.b.position.x, o.b.position.z, e.b.position.x, e.b.position.z, 900) then o.state = "sus"; o.sp = G.pl.b.position; o.t = 0; o.path = nil end end
 end
@@ -94,6 +100,19 @@ function E.noise(p, r, kind)
         if ok then if e.state ~= "sus" then bark(e, "hear1", "hear2", kind == "step" and .5 or 1) end; e.state = "sus"; e.sp = Vector3(p.x + randf_range(-.4, .4), 0, p.z + randf_range(-.4, .4)); e.t = 0; e.path = nil; e.mark.text = "?"; e.mark.font_color = Color(1, .85, .3, 1); e.see = math.max(e.see, .25) end end
     end
   end
+end
+-- фонари: качаются, шарят при поиске, тень только у двух ближайших
+function E.torches(dt)
+  local near = {}
+  for _, e in ipairs(E.list) do if e.torch and e.active then
+    if e.state == "dead" or e.state == "exec" then
+      if e.state == "dead" and not e.tdrop then e.tdrop = 5 + randf() * 6; e.torch.position = Vector3(.3, .10, .5); e.torch.rotation = Vector3(.05, randf() * 6.28, 0); e.lens.position = Vector3(.3, .05, .5); e.torch.shadow_enabled = false end
+      if e.tdrop and e.tdrop > 0 then e.tdrop = e.tdrop - dt; local k = e.tdrop < 1.5 and randf() < .5 and .1 or 1; if e.tdrop <= 0 then k = 0; e.lens.visible = false; e.torch.visible = false end; e.torch.light_energy = 3.5 * k end
+    else
+      local t = G.t + (e.idx or 0) * 1.7; local s = e.state == "search" and .55 or e.state == "sus" and .22 or e.state == "chase" and .04 or .16; e.ty = math.sin(t * (e.state == "search" and 1.7 or .8)) * s
+      e.torch.rotation = Vector3(-.10 + math.sin(t * 5.1) * .012, math.pi + e.ty, 0); e.torch.light_energy = 9 * (randf() < .01 and .4 or 1); near[#near + 1] = { dist(e, G.pl.b.position), e }
+    end end end
+  table.sort(near, function(a, b) return a[1] < b[1] end); for i, q in ipairs(near) do local s = i <= 2 and q[1] < 13; if q[2].tsh ~= s then q[2].tsh = s; q[2].torch.shadow_enabled = s end end
 end
 -- ---------- урон ----------
 function E.hidepart(e, part, cap) e.hid[part] = true; local h = {}; for _, p in ipairs { "head", "arm_r", "arm_l" } do if e.hid[p] then h[#h + 1] = p else h[#h + 1] = "cap_" .. p end end; e.m.hidden_parts = table.concat(h, ",") end
@@ -126,6 +145,8 @@ function E.hurt(e, dmg, from, wpn, headshot, spot)
   U.snd(U.pick("e_pain1", "e_pain2"), w, .8); E.alert(e, true); local heavy = wpn == "pipe" or wpn == "axe" or wpn == "bottle" or wpn == "pistol"
   if (e.poise or 0) < G.t then e.hit = E.play(e, heavy and "stagger" or "hurt", .08, 1, false, 0) * .8; e.poise = G.t + (heavy and 1.5 or 1.1); e.atk = nil; e.push = d * (heavy and 1.6 or .8) end
 end
+-- удар отбит: враг открыт для казни
+function E.parried(e) e.atk = nil; e.cd = 1.4; e.hit = 2.0; e.open = G.t + 2.0; e.poise = G.t + 2.2; local q = G.pl.b.position; local p = e.b.position; e.push = Vector3(p.x - q.x, 0, p.z - q.z):normalized() * 1.5; E.play(e, "stagger", .06, .8, false, 0); e.mark.text = "ЛКМ"; e.mark.font_color = Color(1, .8, .2, 1); U.snd(U.pick("e_pain1", "e_pain2"), p + Vector3(0, 1.5, 0), .7) end
 -- ---------- восприятие ----------
 local function sense(e, dt)
   local P = G.pl; if P.dead or P.busy == "exec" then e.see = math.max(e.see - dt * .2, 0); return false end
@@ -135,8 +156,9 @@ local function sense(e, dt)
     if a < cone or d < .9 then
       local vis = P.hidden and (d < 1.35 and 1 or 0) or clamp(P.light * 1.7 + .12, 0, 1)
       if e.state == "chase" then vis = P.hidden and (d < 2.4 and 1 or (e.lost < .6 and .6 or 0)) or 1 end
+      local beam = e.torch and d < 8.5 and U.ang(e.yaw + (e.ty or 0), math.atan(q.x - p.x, q.z - p.z)) < .33; if beam then vis = math.max(vis, .85) end
       if vis > 0 and d < 3.5 + 12 * vis and U.see(Vector3(p.x, 1.55, p.z), Vector3(q.x, P.crouch and 1.05 or 1.5, q.z)) then
-        e.sees = true; local r = vis * (P.crouch and .6 or 1) * (P.running and 1.5 or 1) * clamp(1.9 - d / 7, .25, 1.9) * (a < .6 and 1.2 or .6); e.see = e.see + r * dt * 1.15
+        e.sees = true; if beam then P.beam = G.t end; local r = G.DIF.see * vis * (P.crouch and .6 or 1) * (P.running and 1.5 or 1) * clamp(1.9 - d / 7, .25, 1.9) * (a < .6 and 1.2 or .6); e.see = e.see + r * dt * 1.15
       end
     end
   end
@@ -155,7 +177,7 @@ function E.update(e, dt)
   local act = d < 30 and (e.state ~= "dead" or d < 24); if act ~= e.active then e.active = act; b.visible = act; e.m.visible = act end; if not act then return end
   if e.state == "dead" or e.state == "exec" or e.state == "wait" then return end
   e.want = Vector3(0, -2, 0); e.cd = e.cd - dt
-  if e.hit then e.hit = e.hit - dt; if e.push then e.want = e.push; e.push = e.push * math.max(1 - dt * 5, 0) end; if e.hit <= 0 then e.hit = nil; e.push = nil; e.clip = nil end; b.velocity = Vector3(e.want.x, -2, e.want.z); b:move_and_slide(); return end
+  if e.hit then e.hit = e.hit - dt; if e.push then e.want = e.push; e.push = e.push * math.max(1 - dt * 5, 0) end; if e.hit <= 0 then e.hit = nil; e.push = nil; e.clip = nil; if e.open then e.open = nil; e.mark.text = "!"; e.mark.font_color = Color(1, .15, .1, 1) end end; b.velocity = Vector3(e.want.x, -2, e.want.z); b:move_and_slide(); return end
   if e.boss then e.boss(dt, d, face, go_to, loco); if e.state ~= "dead" then b.velocity = e.want; b:move_and_slide() end return end
   e.th = e.th - dt; if e.th <= 0 then e.th = .1; sense(e, .1); if e.state ~= "chase" then corpse_check(e) end end
   local S = e.state; local run = false
@@ -175,7 +197,8 @@ function E.update(e, dt)
     if e.sees then e.lost = 0; e.lp = P.b.position else e.lost = e.lost + dt end
     if e.atk then
       local a = e.atk; a.t = a.t + dt; if a.t < a.hit then face(e, U.yaw_to(p.x, p.z, P.b.position.x, P.b.position.z), dt, 5); if d > 1.0 then e.want = Vector3(math.sin(e.yaw) * 1.3, -2, math.cos(e.yaw) * 1.3) end end
-      if not a.done and a.t >= a.hit then a.done = true; U.snd("swing", p + Vector3(0, 1.3, 0), .7); if d < e.K.r + .25 and U.ang(e.yaw, U.yaw_to(p.x, p.z, P.b.position.x, P.b.position.z)) < 1 then P.hurt(e.K.dmg, p, e.wpn) end end
+      if not a.done then local w = a.hit - a.t < .34; e.mark.text = w and ((G.parries or 0) < 4 and "ПКМ!" or "!!") or "!"; e.mark.font_color = w and Color(1, 1, 1, 1) or Color(1, .15, .1, 1) elseif e.mark.text ~= "!" then e.mark.text = "!"; e.mark.font_color = Color(1, .15, .1, 1) end
+      if not a.done and a.t >= a.hit then a.done = true; U.snd("swing", p + Vector3(0, 1.3, 0), .7); if d < e.K.r + .25 and U.ang(e.yaw, U.yaw_to(p.x, p.z, P.b.position.x, P.b.position.z)) < 1 then if P.guard(p, e) then E.parried(e); return end; P.hurt(e.K.dmg, p, e.wpn) end end
       if a.t >= a.len then e.atk = nil; e.cd = e.K.cd * randf_range(.7, 1.4); e.clip = nil end
       b.velocity = e.want; b:move_and_slide(); return
     end
@@ -183,6 +206,8 @@ function E.update(e, dt)
     elseif d < e.K.r and e.sees then
       face(e, U.yaw_to(p.x, p.z, P.b.position.x, P.b.position.z), dt, 8)
       if e.cd <= 0 and attackers() < 2 then local n = randi_range(1, 2); local s = e.kind == "runner" and 1.25 or 1; local l = E.play(e, "attack" .. n, .12, s, false, 0); e.atk = { t = 0, hit = (n == 1 and .58 or .52) * l / s * (l > 1.4 and .6 or 1), len = l / s * .92 }; if randf() < .5 then U.snd(e.kind == "runner" and "growl1" or "growl2", p + Vector3(0, 1.5, 0), .6) end end
+    elseif d < 2.9 and e.sees and attackers() >= 1 and U.free(p.x, p.z) then -- ждёт очереди: обходит сбоку
+      face(e, U.yaw_to(p.x, p.z, P.b.position.x, P.b.position.z), dt, 8); e.side = e.side or (randf() < .5 and 1 or -1); local sx, sz = math.cos(e.yaw) * e.side, -math.sin(e.yaw) * e.side; if U.free(p.x + sx * .5, p.z + sz * .5) then local k = d < 1.7 and -.5 or .15; e.want = Vector3(sx * .9 + math.sin(e.yaw) * k, -2, sz * .9 + math.cos(e.yaw) * k) else e.side = -e.side end
     else run = true; local q = e.sees and P.b.position or e.lp or P.b.position; local spd = e.K.run; if d < 2.6 and e.cd > 0 then spd = e.K.walk; run = false end; if go_to(e, q.x, q.z, spd, dt) and not e.sees then e.lost = math.max(e.lost, 3.2) end end
   end
   -- не толпиться

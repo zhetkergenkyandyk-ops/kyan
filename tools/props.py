@@ -164,7 +164,34 @@ def i_radio(g): g.box('black', (0, .0, 0), (.058, .13, .032), .008); g.cyl('blac
 def i_reel(g): g.at((0, .13, 0), rx(90)); [g.lathe('steel', [(.02, y), (.13, y), (.13, y + .003), (.02, y + .003)], 28) for y in (0, .022)]; g.lathe('black', [(.095, .003), (.095, .022)], 28); g.st.pop()
 
 
-NAMES = [k for k, v in list(globals().items()) if callable(v) and getattr(v, '__module__', '') == '__main__' and k not in ('frame', 'wheel', 'cushion', 'sheetover', 'bodybump')]
+def _chunks(g, seed, n, spread, big):
+    from scipy.spatial import ConvexHull
+    rng = np.random.default_rng(seed)
+    for i in range(n):
+        s = big * rng.uniform(.15, 1) ** 2 + .012; P = rng.normal(size=(12, 3)); P /= np.linalg.norm(P, axis=1, keepdims=True); P *= rng.uniform(.6, 1, (12, 1)) * s * [1, .55, .8]; H = ConvexHull(P); a, r = rng.uniform(0, 6.28), spread * rng.uniform(0, 1) ** .7; c = np.array([np.cos(a) * r, -P[:, 1].min() - .006, np.sin(a) * r * .6]); m = 'ceil' if rng.random() < .55 else 'wall_conc'
+        for f, e in zip(H.simplices, H.equations):
+            q = P[f]; f_ = [[0, 1, 2]] if np.cross(q[1] - q[0], q[2] - q[0]) @ e[:3] > 0 else [[0, 2, 1]]; ax = np.argsort(np.abs(e[:3]))[:2]; g.add(m, q + c, [e[:3]] * 3, q[:, ax] + rng.random(2), f_)
+def rubble1(g): _chunks(g, 1, 38, .55, .085)
+def rubble2(g): _chunks(g, 2, 26, .38, .055)
+def rubble3(g): _chunks(g, 5, 60, .85, .14)
+def _sheets(g, seed, n, r):
+    rng = np.random.default_rng(seed)
+    for i in range(n):
+        c = np.array([rng.normal() * r, .004 + i * .0015, rng.normal() * r * .6]); a = rng.uniform(0, 6.28); u, v = np.linspace(-.105, .105, 5), np.linspace(-.148, .148, 6); X, Z = np.meshgrid(u, v); Y = rng.uniform(.0, .03) * ((X * np.cos(a * 3) + Z * np.sin(a * 3)) / .15) ** 2; Q = np.stack([X * np.cos(a) + Z * np.sin(a), Y, -X * np.sin(a) + Z * np.cos(a)], -1) + c; g.grid('paperw' if rng.random() < .8 else 'card', Q[::-1], two=True)
+def papers1(g): _sheets(g, 1, 9, .32)
+def papers2(g): _sheets(g, 4, 16, .55)
+def _wires(g, seed, n, drop):
+    rng = np.random.default_rng(seed)
+    for i in range(n):
+        a, b = rng.uniform(-.5, .5), rng.uniform(-.5, .5); t = np.linspace(0, 1, 14); d = rng.uniform(.4, 1) * drop
+        if rng.random() < .6: P = np.stack([a + (b - a) * t, -d * (1 - (2 * t - 1) ** 2), rng.uniform(-.1, .1) + .1 * np.sin(t * 5 + i)], 1)
+        else: P = np.stack([a + .05 * np.sin(t * 6 + i), -d * 1.3 * t, .06 * np.sin(t * 4 + i * 2)], 1)
+        g.tube('black' if rng.random() < .8 else 'm_red', P, rng.uniform(.004, .009), 6)
+def wires1(g): _wires(g, 1, 7, .5)
+def wires2(g): _wires(g, 7, 5, .8)
+
+
+NAMES = [k for k, v in list(globals().items()) if callable(v) and getattr(v, '__module__', '') == '__main__' and k not in ('frame', 'wheel', 'cushion', '_chunks', '_sheets', '_wires', 'sheetover', 'bodybump')]
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); tot = 0
     for n in NAMES:

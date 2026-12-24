@@ -9,13 +9,15 @@ local D = U.D
 local G = { t = 0, vol = game_get("volume", .9), sens = game_get("sens", 1), chars = {}, dead = {}, alarm = 0 }
 local V = Vector3
 local doors, items, trig, screens, queue = {}, {}, {}, {}, {}
+G.DIF = ({ [0] = { dmg = .55, see = .75, hp = .85 }, { dmg = 1, see = 1, hp = 1 }, { dmg = 1.6, see = 1.3, hp = 1.2 } })[tonumber(game_get("dif", 1)) or 1]
+local function scene0() G.sc = { t = G.t, ex = 0, gore = 0, hurt = 0, seen = 0, par = 0 } end; scene0()
 local env, talk, talkT = nil, nil, 0
 local test
 
 G.surface = function(p) for _, r in ipairs(D.rooms) do if p.x >= r[2] and p.x < r[4] and p.z >= r[3] and p.z < r[5] then local k = r[1]; if k == "arch" or k == "stud" or k == "ward" then return "w" elseif k == "store" or k == "c4" or k == "ctrl" or k == "lift" then return "c" end end end; return "t" end
 local function room(p) for _, r in ipairs(D.rooms) do if p.x >= r[2] and p.x < r[4] and p.z >= r[3] and p.z < r[5] then return r[1] end end end
 -- картинка «плёнки» во время казни
-function G.look(k) env.film_grain = .13 + .12 * k; env.chromatic_aberration = .06 + .04 * k; env.vignette = .42 + .12 * k; env.volumetric_fog_density = .014 - .006 * k; env.adjustment_saturation = .98 + .08 * k; env.adjustment_contrast = 1; env.sharpen = .25; env.motion_blur = .15 end
+function G.look(k) env.film_grain = .13 + .12 * k; env.chromatic_aberration = .06 + .04 * k; env.vignette = .42 + .12 * k; env.volumetric_fog_density = .014 - .006 * k; env.adjustment_saturation = .98 + .08 * k; env.adjustment_contrast = 1; env.sharpen = .25; env.motion_blur = .08 end
 -- реплики: очередь
 function G.say(id, delay, cb) queue[#queue + 1] = { id = id, t = delay or 0, cb = cb } end
 function G.think(txt, delay) queue[#queue + 1] = { txt = txt, t = delay or 0 } end
@@ -32,7 +34,13 @@ local function objective(t) H.obj.text = t; G.obj = t end
 local function save(id)
   if test then return end
   local has = {}; for k in pairs(P.has) do has[#has + 1] = k end; local it = {}; for i, x in ipairs(items) do if x.taken then it[#it + 1] = i end end
-  game_set("cp", id); game_set("cp_has", table.concat(has, ",")); game_set("cp_n", table.concat({ P.hp, P.pills, P.bottles, P.ammo, P.mag, G.kills or 0, G.rating or 0 }, ",")); game_set("cp_w", P.weapon); game_set("cp_items", table.concat(it, ",")); game_set("cp_key", P.keys.key and 1 or 0); game_set("cp_reel", G.reel and 1 or 0); H.toast("Контрольная точка"); if save_data then game_set("save", table.concat({ id, game_get("cp_has"), game_get("cp_n"), P.weapon, game_get("cp_items"), game_get("cp_key"), game_get("cp_reel") }, ";")); local s = load_data() or ""; save_data(game_get("save") .. "\n" .. (s:match("\n([^\n]*)") or "9,5,3,1")) end
+  game_set("cp", id); game_set("cp_has", table.concat(has, ",")); game_set("cp_n", table.concat({ P.hp, P.pills, P.bottles, P.ammo, P.mag, G.kills or 0, G.rating or 0 }, ",")); game_set("cp_w", P.weapon); game_set("cp_items", table.concat(it, ",")); game_set("cp_key", P.keys.key and 1 or 0); game_set("cp_reel", G.reel and 1 or 0); if save_data then game_set("save", table.concat({ id, game_get("cp_has"), game_get("cp_n"), P.weapon, game_get("cp_items"), game_get("cp_key"), game_get("cp_reel") }, ";")); local s = load_data() or ""; save_data(game_get("save") .. "\n" .. (s:match("\n([^\n]*)") or "9,5,3,1")) end
+end
+-- ---------- итоги сцены: сколько звёзд даёт «Эфир» ----------
+local function scene_card(id)
+  local s = G.sc; local n = tonumber(id:sub(2)) or 1; if G.t - s.t < 6 then scene0() return end
+  local k = 1 + math.min(s.ex * .5, 1.5) + math.min(s.gore * .15, .5) + (s.hurt == 0 and 1 or s.hurt < 45 and .5 or 0) + (s.seen == 0 and 1 or s.seen < 3 and .5 or 0) + math.min(s.par * .25, .5); k = math.max(1, math.min(5, math.floor(k + .5))); G.rating = (G.rating or 0) + 50 * k; G.stars = (G.stars or 0) + k
+  H.card(n, k, { { "КАЗНИ", s.ex }, { "ЗАМЕЧЕН", s.seen }, { "УРОН", math.floor(s.hurt) }, { "ОТБИТО", s.par }, { "ВРЕМЯ", string.format("%d:%02d", math.floor((G.t - s.t) / 60), math.floor((G.t - s.t) % 60)) } }); if k >= 4 then U.ui("applause", .5) end; scene0()
 end
 -- порядок отделений: где стоим после каждой точки и какие двери уже открыты
 local CP = { d1 = { .25, -9.3, math.pi, "Найди выход из санатория" }, d2 = { .25, -29.6, math.pi, "Пройди через душевую" }, d3 = { -9.1, -37.75, -math.pi / 2, "Доберись до операционной" }, d4 = { -25.6, -37.75, -math.pi / 2, "Найди ключ от отделения" }, d5 = { -30.75, -44.2, math.pi, "Иди в архив" }, d6 = { -30.75, -70.5, math.pi, "Найди запись Данила" }, d7 = { -22.9, -79.75, math.pi / 2, "Иди в студию" }, d8 = { -10.2, -79.75, math.pi / 2, "Убей Режиссёра" } }
@@ -61,7 +69,7 @@ end
 local EV = {}
 local function door_try(q)
   if q.lock == "radio" and not P.keys.radio or q.lock == "key" and not P.keys.key or q.lock == "boss" and not G.boss_dead or q.lock == "choice" and not G.choice then U.snd("locked", V(q.x, 1.1, q.z), .7); H.toast(q.msg); return end
-  door_open(q, G.kick and .5); if EV[q.id] then EV[q.id]() end; if CP[q.id] then save(q.id); objective(CP[q.id][4]) end
+  door_open(q, G.kick and .5); if EV[q.id] then EV[q.id]() end; if CP[q.id] then save(q.id); scene_card(q.id); objective(CP[q.id][4]) end
 end
 G.doorkick = function(p, fx, fz) for _, q in ipairs(doors) do if not q.open and q.id ~= "dl" then local dx, dz = q.x - p.x, q.z - p.z; local d = math.sqrt(dx * dx + dz * dz); if d < 1.25 and dx * fx + dz * fz > .5 * d and not (q.lock == "radio" and not P.keys.radio or q.lock == "key" and not P.keys.key or q.lock == "boss" and not G.boss_dead or q.lock == "choice") then G.kick = true; door_try(q); G.kick = nil; return true end end end end
 
@@ -108,19 +116,20 @@ function G.boss_start()
   local len = 1
   e.on_hurt = function(dmg, wpn)
     e.pain = (e.pain or 0) + dmg; if e.pain > 120 and mode == "move" then e.pain = 0; stun(1.4) end; if randf() < .3 then U.snd("boss_pain", e.b.position + V(0, 1.8, 0), .7) end
-    if ph == 1 and e.hp < 350 then ph = 2; G.say("r3", 0); for _, l in ipairs(U.lamps) do if l.x > -11 and l.x < 7 and l.z < -72 and l.z > -90 and l.e > 8 then l.f = .8 end end; local a = E.spawn("runner", -9.6, -79.7, "knife", { { -9.6, -79.7 } }, 1); E.alert(a, true); a.active = true; a.b.visible = true
-    elseif ph == 2 and e.hp < 160 then ph = 3; G.say("r5", 0); U.loop("boss", .85); local a = E.spawn("hunter", 5.6, -81.2, "club", { { 5.6, -81.2 } }, 1); E.alert(a, true) end
+    if ph == 1 and e.hp < 470 then ph = 2; G.say("r3", 0); for _, l in ipairs(U.lamps) do if l.x > -11 and l.x < 7 and l.z < -72 and l.z > -90 and l.e > 8 then l.f = .8 end end; local a = E.spawn("runner", -9.6, -79.7, "knife", { { -9.6, -79.7 } }, 1); E.alert(a, true); a.active = true; a.b.visible = true
+    elseif ph == 2 and e.hp < 220 then ph = 3; G.say("r5", 0); U.loop("boss", .85); local a = E.spawn("hunter", 5.6, -81.2, "club", { { 5.6, -81.2 } }, 1); E.alert(a, true) end
     if e.hp <= 0 and mode ~= "kneel" and mode ~= "dying" then e.hp = 1; len = set("kneel", "kneel", 1, false); e.stun = 0; U.snd("boss_die", e.b.position, 1); H.toast("Добей его"); G.finish = true; for _, o in ipairs(E.list) do if o ~= e and o.state ~= "dead" and o.active then E.die(o, "death2", V(0, 0, 1)) end end end
   end
   e.boss = function(dt, d, face, go_to, loco)
-    mt = mt + dt; bp = e.b.position; local q = P.b.position; local yaw = U.yaw_to(bp.x, bp.z, q.x, q.z); H.bossb.visible = mode ~= "intro"; H.bossf.size = Vector2(600 * clamp(e.hp / 520, 0, 1), 10); if e.stun then e.stun = e.stun - dt end
+    mt = mt + dt; bp = e.b.position; local q = P.b.position; local yaw = U.yaw_to(bp.x, bp.z, q.x, q.z); H.bossb.visible = mode ~= "intro"; H.bossf.size = Vector2(600 * clamp(e.hp / 700, 0, 1), 10); if e.stun then e.stun = e.stun - dt end
     if mode == "intro" then if mt > 4.6 then G.cine = nil; G.frozen = false; H.vt = 0; G.look(0); U.loop("boss", .7); set("move"); e.clip = nil end return end
     if mode == "kneel" or mode == "dying" then return end
     if P.dead then E.play(e, "idle", .3) return end
     if mode == "stun" then if e.stun <= 0 then set("move") end return end
+    local w = mode == "attack" and not e.done and e.h1 - mt < .36 and d < e.K.r + .6; e.mark.visible = w; e.mark.text = w and ((G.parries or 0) < 6 and "ПКМ!" or "!!") or ""; e.mark.font_color = Color(1, 1, 1, 1)
     if mode == "attack" then
       if mt < e.h1 then face(e, yaw, dt, ph == 1 and 4 or 5.5); if d > 1.3 then e.want = V(math.sin(e.yaw) * 1.9, -2, math.cos(e.yaw) * 1.9) end
-      elseif not e.done then e.done = true; U.snd("swing", bp + V(0, 1.5, 0), 1, .7); if d < e.K.r + .3 and U.ang(e.yaw, yaw) < .95 then P.hurt(e.K.dmg, bp, "cleaver") else U.snd("metal", bp, .5, .8); if randf() < .3 then G.say("r4", 0) end end end
+      elseif not e.done then e.done = true; U.snd("swing", bp + V(0, 1.5, 0), 1, .7); if d < e.K.r + .3 and U.ang(e.yaw, yaw) < .95 then if P.guard(bp, e) then e.combo = 9; stun(1.7) return end; P.hurt(e.K.dmg, bp, "cleaver") else U.snd("metal", bp, .5, .8); if randf() < .3 then G.say("r4", 0) end end end
       if mt > len then e.combo = (e.combo or 0) + 1; if ph > 1 and e.combo < ph and d < 2.6 then len = set("attack", "attack" .. randi_range(1, 2), 1.15, false) * .85; e.h1 = len * .5 else e.combo = 0; e.cd = ph == 1 and 1.3 or .8; set("move") end end return end
     if mode == "windup" then face(e, yaw, dt, 6); if mt > .95 then set("charge"); e.cy = e.yaw; U.snd("roar", bp + V(0, 1.7, 0), 1) end return end
     if mode == "charge" then
@@ -158,7 +167,7 @@ function G.on_death() Engine.time_scale = .5; H.big.text = ""; get_tree():create
 local K, J = {}, {}
 local function just(n) local d = Input.is_action_pressed(n); local r = d and not K[n]; J[n] = d; return r end
 local function input()
-  local v = Input.get_vector("move_left", "move_right", "move_forward", "move_back"); local m = Input.get_mouse_motion(); local I = { x = v.x, y = v.y, mx = m.x, my = m.y, run = Input.is_action_pressed("sprint"), crouch = just("crouch"), fire = Input.is_action_pressed("fire"), fire_just = just("fire"), aim = Input.is_action_pressed("aim"), use = just("interact"), throw = just("throw"), heal = just("heal"), reload = just("reload"), esc = just("pause"), dodge = just("dodge"), wheel = Input.get_mouse_wheel() or 0 }
+  local v = Input.get_vector("move_left", "move_right", "move_forward", "move_back"); local m = Input.get_mouse_motion(); local I = { x = v.x, y = v.y, mx = m.x, my = m.y, run = Input.is_action_pressed("sprint"), crouch = just("crouch"), fire = Input.is_action_pressed("fire"), fire_just = just("fire"), aim = Input.is_action_pressed("aim"), aim_just = just("aim"), use = just("interact"), throw = just("throw"), heal = just("heal"), reload = just("reload"), esc = just("pause"), dodge = just("dodge"), wheel = Input.get_mouse_wheel() or 0 }
   I.mx = I.mx + (Input.get_action_strength("look_right") - Input.get_action_strength("look_left")) * 14; I.my = I.my + (Input.get_action_strength("look_down") - Input.get_action_strength("look_up")) * 10
   for i = 1, 6 do if just("slot" .. i) then I.slot = i end end; if just("next_weapon") then I.wheel = -1 end; for k, d in pairs(J) do K[k] = d end; return I
 end
@@ -195,7 +204,7 @@ local function use_step(I)
   if G.boss_dead and not G.choice then cand(D.console[1], D.console[2], 1.6, "E — пульт", choice_open) end; if G.choice == "cut" and not G.over then cand(D.lift[1], D.lift[2], 1.0, "E — вверх", escape) end
   if G.finish then local q = G.boss_e.b.position; if (q - p):length() < 2.4 then txt, act = "E или ЛКМ — ДОБИТЬ", G.boss_finish; if I.fire_just then I.use = true end end end
   if P.busy or G.frozen then txt = nil end
-  if txt then H.prompt.text = txt elseif P.T then H.prompt.text = P.weapon == "pistol" and "ЛКМ — казнь" or "Удерживай ЛКМ — казнь" elseif P.ob and not P.running and not P.busy then H.prompt.text = P.ob.top > 1.32 and "Пробел — перелезть" or "Пробел — перемахнуть" else H.prompt.text = "" end
+  if txt then H.prompt.text = txt elseif P.T and P.T.open then H.prompt.text = "ЛКМ — казнить!" elseif P.T then H.prompt.text = P.weapon == "pistol" and "ЛКМ — казнь" or "Удерживай ЛКМ — казнь" elseif P.ob and not P.running and not P.busy then H.prompt.text = P.ob.top > 1.32 and "Пробел — перелезть" or "Пробел — перемахнуть" else H.prompt.text = "" end
   if I.use and txt and act then act() end
 end
 function _process(dt)
@@ -206,12 +215,12 @@ function _process(dt)
   if I.esc and not P.dead and not G.choosing then G.paused = not G.paused; H.pause.visible = G.paused; Input.mouse_mode = G.paused and 0 or 2; Engine.time_scale = G.paused and 0 or 1 end
   if G.pause_cmd then local c = G.pause_cmd; G.pause_cmd = nil; Engine.time_scale = 1; G.paused = false; H.pause.visible = false; Input.mouse_mode = 2; if c == "retry" then get_tree():reload_current_scene() return elseif c == "menu" then get_tree():change_scene_to_file("res://menu.tscn") return end end
   if G.paused then return end
-  P.step(dt, I); P.bottle_step(dt); local al, chase = 0, false; E.bleed(dt); for _, e in ipairs(E.list) do E.update(e, dt); if e.active and e.state ~= "dead" and e.state ~= "wait" then if e.state == "chase" then chase = true; al = 1 else al = math.max(al, math.min(e.see, .95)) end end end; G.alarm = al
+  P.step(dt, I); P.bottle_step(dt); E.torches(dt); local al, chase = 0, false; E.bleed(dt); for _, e in ipairs(E.list) do E.update(e, dt); if e.active and e.state ~= "dead" and e.state ~= "wait" then if e.state == "chase" then chase = true; al = 1 else al = math.max(al, math.min(e.see, .95)) end end end; G.alarm = al
   use_step(I); P.camera(dt, I); F.step(dt, P.b.position); U.lamps_step(dt, P.b.position, G.t); U.loops_step(dt); talk_step(dt); H.step(dt)
   for i = #trig, 1, -1 do local q = trig[i]; local p = P.b.position; if (p.x - q.x) ^ 2 + (p.z - q.z) ^ 2 < q.r ^ 2 then table.remove(trig, i); trigger(q.id) end end
   if G.boss_on then U.loop("chase", 0); U.loop("tense", 0) else U.loop("chase", chase and .62 or 0); U.loop("tense", (not chase and al > .3) and .5 or 0) end
   G.hb = (G.hb or 0) - dt; if (P.hp < 40 or chase) and not P.dead and G.hb <= 0 then G.hb = P.hp < 40 and .8 or .62; U.ui("heart", P.hp < 40 and .8 or .3) end
   G.fart = G.fart - dt; if G.fart <= 0 then G.fart = randf_range(12, 28); local a = randf() * 6.28; U.snd("far" .. randi_range(1, 3), P.b.position + V(math.cos(a) * 9, 2, math.sin(a) * 9), .8) end
   for _, s in ipairs(screens) do local k = s.on and (1.5 + .5 * math.sin(G.t * 17 + s.ph) * math.sin(G.t * 5 + s.ph)) or .01; s.n.albedo_color = Color(k * .8, k * .95, k * 1.1, 1) end
-  local s = math.floor(G.t); H.rec.text = (G.t % 1.4 < .9 and "REC  " or "") .. "ЭФИР  04:44:" .. string.format("%02d", s % 60) .. "    РЕЙТИНГ " .. (G.rating or 0)
+  H.air(G.t, G.rating or 0)
 end

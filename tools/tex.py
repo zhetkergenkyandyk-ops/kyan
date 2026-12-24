@@ -158,7 +158,12 @@ def gore(out):
     import gore_tex; a, b, c = gore_tex.gore_atlas(); [Image.fromarray(x).save(f'{out}/gore_{k}.jpg', quality=90) for x, k in ((a, 'c'), (b, 'n'), (c, 'r'))]
 
 
-ALL = [gore, wall_hosp, wall_tile, wall_conc, floor_tile, floor_white, floor_conc, ceil, m_white, m_green, m_grey, m_red, rust, steel, wood, fabric, sheet, rubber, paper, ceramic, card, curtain, decals, posters]
+def water(out):
+    n = 512; t = T(n); u, v = t.x * 2 - 1, t.y * 2 - 1; a = 1 - ss(.55, .72, np.hypot(u, v) * .8 + (t.f(3, 3, 5, 21) - .5) * 1.1); a *= np.maximum(np.abs(u), np.abs(v)) < .98; c = lerp(C(.030, .034, .030), C(.012, .014, .013), a)
+    Image.fromarray(np.concatenate([to8(c), to8(a * .86)[..., None]], -1)).save(f'{out}/d_water.png'); Image.fromarray(nrm(t.f(5, 5, 3, 8) * .10 + a * .12, 2)).save(f'{out}/d_water_n.jpg', quality=88)
+
+
+ALL = [water, gore, wall_hosp, wall_tile, wall_conc, floor_tile, floor_white, floor_conc, ceil, m_white, m_green, m_grey, m_red, rust, steel, wood, fabric, sheet, rubber, paper, ceramic, card, curtain, decals, posters]
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
     for f in ALL:

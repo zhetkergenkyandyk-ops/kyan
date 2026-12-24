@@ -84,11 +84,19 @@ mesh_file = "res://level/stud.glb"
 mesh = 9
 mesh_file = "res://level/ctrl.glb"
 
-[node name="L0" type="SpotLight3D" parent="Lights"]
+[node name="L0" type="OmniLight3D" parent="Lights"]
+position = Vector3(-3.9, 2.4, -0.6)
+light_color = Color(0.3, 0.85, 0.75, 1)
+light_energy = 1.6
+omni_range = 5
+light_size = 0.12
+shadow_enabled = false
+
+[node name="L1" type="SpotLight3D" parent="Lights"]
 position = Vector3(-0.5, 3.02, -4)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 0.92, 1, 1)
-light_energy = 9
+light_energy = 12
 spot_range = 9
 spot_angle = 62
 light_size = 0.12
@@ -100,7 +108,7 @@ rotation = Vector3(0, 1.571, 0)
 mesh = 9
 mesh_file = "res://props/lamp.glb"
 
-[node name="L1" type="OmniLight3D" parent="Lights"]
+[node name="L2" type="OmniLight3D" parent="Lights"]
 position = Vector3(2.8, 2.35, -6.9)
 light_color = Color(1, 0.74, 0.44, 1)
 light_energy = 2.2
@@ -377,7 +385,7 @@ albedo_texture = "res://tex/p_s_morg.jpg"
 cast_shadow = false
 roughness = 0.85
 
-[node name="L2" type="SpotLight3D" parent="Lights"]
+[node name="L3" type="SpotLight3D" parent="Lights"]
 position = Vector3(0, 2.86, -11.5)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 0.92, 1, 1)
@@ -398,7 +406,7 @@ position = Vector3(0, 3, -16)
 mesh = 9
 mesh_file = "res://props/lamp_off.glb"
 
-[node name="L3" type="SpotLight3D" parent="Lights"]
+[node name="L4" type="SpotLight3D" parent="Lights"]
 position = Vector3(0, 2.86, -22.8)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 1, 0.66, 1)
@@ -758,7 +766,7 @@ albedo_texture = "res://tex/p_s_wash.jpg"
 cast_shadow = false
 roughness = 0.85
 
-[node name="L4" type="OmniLight3D" parent="Lights"]
+[node name="L5" type="OmniLight3D" parent="Lights"]
 position = Vector3(4.2, 2.3, -15.4)
 light_color = Color(1, 0.74, 0.44, 1)
 light_energy = 2.6
@@ -892,7 +900,7 @@ alpha_scissor_threshold = 0.42
 roughness = 0.1
 normal_texture = "res://tex/d_pool_n.jpg"
 
-[node name="L5" type="SpotLight3D" parent="Lights"]
+[node name="L6" type="SpotLight3D" parent="Lights"]
 position = Vector3(-2, 3.05, -32)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 1, 0.66, 1)
@@ -908,7 +916,7 @@ rotation = Vector3(0, 1.571, 0)
 mesh = 9
 mesh_file = "res://props/lamp.glb"
 
-[node name="L6" type="SpotLight3D" parent="Lights"]
+[node name="L7" type="SpotLight3D" parent="Lights"]
 position = Vector3(-6.4, 3.05, -38)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 0.92, 1, 1)
@@ -924,7 +932,7 @@ rotation = Vector3(0, 1.571, 0)
 mesh = 9
 mesh_file = "res://props/lamp.glb"
 
-[node name="L7" type="OmniLight3D" parent="Lights"]
+[node name="L8" type="OmniLight3D" parent="Lights"]
 position = Vector3(2.6, 3.05, -37.4)
 light_color = Color(1, 0.1, 0.06, 1)
 light_energy = 2.2
@@ -1357,7 +1365,7 @@ alpha_scissor_threshold = 0.42
 roughness = 0.1
 normal_texture = "res://tex/d_hand_n.jpg"
 
-[node name="L8" type="SpotLight3D" parent="Lights"]
+[node name="L9" type="SpotLight3D" parent="Lights"]
 position = Vector3(-11.5, 2.86, -38)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 0.92, 1, 1)
@@ -1373,7 +1381,7 @@ rotation = Vector3(0, 1.571, 0)
 mesh = 9
 mesh_file = "res://props/lamp.glb"
 
-[node name="L9" type="SpotLight3D" parent="Lights"]
+[node name="L10" type="SpotLight3D" parent="Lights"]
 position = Vector3(-20.5, 2.86, -38)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 0.92, 1, 1)
@@ -1584,7 +1592,7 @@ albedo_texture = "res://tex/p_s_oper.jpg"
 cast_shadow = false
 roughness = 0.85
 
-[node name="L10" type="SpotLight3D" parent="Lights"]
+[node name="L11" type="SpotLight3D" parent="Lights"]
 position = Vector3(-30.4, 2.45, -38)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(1, 0.96, 0.86, 1)
@@ -1599,7 +1607,7 @@ position = Vector3(-30.5, 3.6, -38)
 mesh = 9
 mesh_file = "res://props/oplamp.glb"
 
-[node name="L11" type="OmniLight3D" parent="Lights"]
+[node name="L12" type="OmniLight3D" parent="Lights"]
 position = Vector3(-27, 3.2, -41.6)
 light_color = Color(0.8, 0.92, 1, 1)
 light_energy = 2.6
@@ -1924,7 +1932,7 @@ albedo_texture = "res://tex/p_s_oper.jpg"
 cast_shadow = false
 roughness = 0.85
 
-[node name="L12" type="SpotLight3D" parent="Lights"]
+[node name="L13" type="SpotLight3D" parent="Lights"]
 position = Vector3(-31, 2.86, -46.8)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 0.92, 1, 1)
@@ -1940,7 +1948,7 @@ rotation = Vector3(0, 0, 0)
 mesh = 9
 mesh_file = "res://props/lamp.glb"
 
-[node name="L13" type="SpotLight3D" parent="Lights"]
+[node name="L14" type="SpotLight3D" parent="Lights"]
 position = Vector3(-31, 2.86, -55)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 1, 0.66, 1)
@@ -1956,7 +1964,7 @@ rotation = Vector3(0, 0, 0)
 mesh = 9
 mesh_file = "res://props/lamp.glb"
 
-[node name="L14" type="SpotLight3D" parent="Lights"]
+[node name="L15" type="SpotLight3D" parent="Lights"]
 position = Vector3(-31, 2.86, -65.8)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 0.92, 1, 1)
@@ -2404,7 +2412,7 @@ alpha_scissor_threshold = 0.42
 roughness = 0.1
 normal_texture = "res://tex/d_wall_n.jpg"
 
-[node name="L15" type="OmniLight3D" parent="Lights"]
+[node name="L16" type="OmniLight3D" parent="Lights"]
 position = Vector3(-25.8, 2.2, -64.2)
 light_color = Color(1, 0.74, 0.44, 1)
 light_energy = 2.4
@@ -2535,28 +2543,28 @@ albedo_texture = "res://tex/p_s_arch.jpg"
 cast_shadow = false
 roughness = 0.85
 
-[node name="L16" type="SpotLight3D" parent="Lights"]
-position = Vector3(-31, 3.05, -72.6)
+[node name="L17" type="SpotLight3D" parent="Lights"]
+position = Vector3(-31, 3.05, -75.6)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(1, 0.74, 0.44, 1)
-light_energy = 5.5
-spot_range = 8
+light_energy = 7
+spot_range = 9
 spot_angle = 62
 light_size = 0.12
 shadow_enabled = false
 
 [node name="lamp_12" type="MeshInstance3D" parent="Props"]
-position = Vector3(-31, 3.19, -72.6)
+position = Vector3(-31, 3.19, -75.6)
 rotation = Vector3(0, 1.571, 0)
 mesh = 9
 mesh_file = "res://props/lamp.glb"
 
-[node name="L17" type="SpotLight3D" parent="Lights"]
+[node name="L18" type="SpotLight3D" parent="Lights"]
 position = Vector3(-35.4, 3.05, -78)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(1, 0.74, 0.44, 1)
-light_energy = 5.0
-spot_range = 7.5
+light_energy = 8.0
+spot_range = 8.5
 spot_angle = 62
 light_size = 0.12
 shadow_enabled = false
@@ -2567,12 +2575,12 @@ rotation = Vector3(0, 1.571, 0)
 mesh = 9
 mesh_file = "res://props/lamp.glb"
 
-[node name="L18" type="SpotLight3D" parent="Lights"]
+[node name="L19" type="SpotLight3D" parent="Lights"]
 position = Vector3(-26.4, 3.05, -79.4)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.8, 0.92, 1, 1)
-light_energy = 6
-spot_range = 8
+light_energy = 9
+spot_range = 9
 spot_angle = 62
 light_size = 0.12
 shadow_enabled = false
@@ -2957,7 +2965,7 @@ albedo_texture = "res://tex/p_efir.jpg"
 cast_shadow = false
 roughness = 0.85
 
-[node name="L19" type="OmniLight3D" parent="Lights"]
+[node name="L20" type="OmniLight3D" parent="Lights"]
 position = Vector3(-20.2, 2.7, -79.5)
 light_color = Color(1, 0.1, 0.06, 1)
 light_energy = 1.8
@@ -2971,7 +2979,7 @@ rotation = Vector3(0, 0, 0)
 mesh = 9
 mesh_file = "res://props/bulb.glb"
 
-[node name="L20" type="OmniLight3D" parent="Lights"]
+[node name="L21" type="OmniLight3D" parent="Lights"]
 position = Vector3(-12.8, 2.7, -79.5)
 light_color = Color(1, 0.1, 0.06, 1)
 light_energy = 2.0
@@ -3173,7 +3181,7 @@ albedo_texture = "res://tex/p_smile.jpg"
 cast_shadow = false
 roughness = 0.85
 
-[node name="L21" type="SpotLight3D" parent="Lights"]
+[node name="L22" type="SpotLight3D" parent="Lights"]
 position = Vector3(-2, 4.7, -81)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(1, 0.93, 0.82, 1)
@@ -3183,7 +3191,7 @@ spot_angle = 62
 light_size = 0.12
 shadow_enabled = false
 
-[node name="L22" type="SpotLight3D" parent="Lights"]
+[node name="L23" type="SpotLight3D" parent="Lights"]
 position = Vector3(-7.6, 4.6, -75)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(0.55, 0.7, 1, 1)
@@ -3193,7 +3201,7 @@ spot_angle = 62
 light_size = 0.12
 shadow_enabled = false
 
-[node name="L23" type="SpotLight3D" parent="Lights"]
+[node name="L24" type="SpotLight3D" parent="Lights"]
 position = Vector3(3.6, 4.6, -87)
 rotation = Vector3(-1.571, 0, 0)
 light_color = Color(1, 0.45, 0.3, 1)
@@ -3203,7 +3211,7 @@ spot_angle = 62
 light_size = 0.12
 shadow_enabled = false
 
-[node name="L24" type="OmniLight3D" parent="Lights"]
+[node name="L25" type="OmniLight3D" parent="Lights"]
 position = Vector3(4.6, 2.6, -75)
 light_color = Color(1, 0.1, 0.06, 1)
 light_energy = 3
@@ -3555,7 +3563,7 @@ alpha_scissor_threshold = 0.42
 roughness = 0.1
 normal_texture = "res://tex/d_drag_n.jpg"
 
-[node name="L25" type="OmniLight3D" parent="Lights"]
+[node name="L26" type="OmniLight3D" parent="Lights"]
 position = Vector3(10.4, 2.1, -80.6)
 light_color = Color(0.6, 0.85, 1, 1)
 light_energy = 2.6
@@ -3664,7 +3672,7 @@ albedo_texture = "res://tex/p_s_lift.jpg"
 cast_shadow = false
 roughness = 0.85
 
-[node name="L26" type="OmniLight3D" parent="Lights"]
+[node name="L27" type="OmniLight3D" parent="Lights"]
 position = Vector3(10, 2.1, -85.3)
 light_color = Color(1, 0.95, 0.85, 1)
 light_energy = 1.6
@@ -4325,6 +4333,1910 @@ collision_layer = 3
 [node name="S" type="CollisionShape3D" parent="Solid/B_bed_10"]
 shape = 0
 size = Vector3(0.95, 0.8, 2.05)
+
+[node name="rubble2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-2.59, 0, -0.1806)
+rotation = Vector3(0, 1.024, 0)
+scale = Vector3(1.129, 1.129, 1.129)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble1" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.766, 0, -2.662)
+rotation = Vector3(0, 5.901, 0)
+scale = Vector3(0.9057, 0.9057, 0.9057)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble1_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.276, 0, -0.3817)
+rotation = Vector3(0, 1.238, 0)
+scale = Vector3(0.9619, 0.9619, 0.9619)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble3" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.474, 0, -0.1952)
+rotation = Vector3(0, 1.892, 0)
+scale = Vector3(0.8017, 0.8017, 0.8017)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="papers2" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.016, 0.002, -5.347)
+rotation = Vector3(0, 0.9204, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="wires1" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.677, 3.21, -4.325)
+rotation = Vector3(0, 1.329, 0)
+scale = Vector3(0.9152, 0.9152, 0.9152)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="water" type="MeshInstance3D" parent="Decals"]
+position = Vector3(3.369, 0.0076, -3.005)
+rotation = Vector3(-1.571, 5.733, 0)
+mesh = 8
+plane_size = Vector2(1.58, 1.038)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_2" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-1.838, 0.0088, -2.023)
+rotation = Vector3(-1.571, 6.145, 0)
+mesh = 8
+plane_size = Vector2(2.077, 1.46)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_3" type="MeshInstance3D" parent="Decals"]
+position = Vector3(2.654, 0.01, -3.55)
+rotation = Vector3(-1.571, 4.547, 0)
+mesh = 8
+plane_size = Vector2(1.842, 1.36)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble3_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.242, 0, -21.9)
+rotation = Vector3(0, 1.701, 0)
+scale = Vector3(1.126, 1.126, 1.126)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble2_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.298, 0, -22.02)
+rotation = Vector3(0, 4.355, 0)
+scale = Vector3(0.9187, 0.9187, 0.9187)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble3_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.101, 0, -23.61)
+rotation = Vector3(0, 0.742, 0)
+scale = Vector3(1.001, 1.001, 1.001)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble2_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.271, 0, -22.92)
+rotation = Vector3(0, 0.2553, 0)
+scale = Vector3(0.7237, 0.7237, 0.7237)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble1_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.156, 0, -14.95)
+rotation = Vector3(0, 3.435, 0)
+scale = Vector3(1.051, 1.051, 1.051)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble1_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.5996, 0, -8.89)
+rotation = Vector3(0, 2.951, 0)
+scale = Vector3(0.9113, 0.9113, 0.9113)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble2_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.171, 0, -24.63)
+rotation = Vector3(0, 5.435, 0)
+scale = Vector3(1.152, 1.152, 1.152)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.282, 0, -12.71)
+rotation = Vector3(0, 4.734, 0)
+scale = Vector3(0.8318, 0.8318, 0.8318)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble3_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.139, 0, -25.15)
+rotation = Vector3(0, 0.62, 0)
+scale = Vector3(0.7493, 0.7493, 0.7493)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble1_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.234, 0, -25.97)
+rotation = Vector3(0, 3.892, 0)
+scale = Vector3(0.9113, 0.9113, 0.9113)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble3_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.141, 0, -12.25)
+rotation = Vector3(0, 1.255, 0)
+scale = Vector3(0.7599, 0.7599, 0.7599)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble2_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(1.329, 0, -23.96)
+rotation = Vector3(0, 5.316, 0)
+scale = Vector3(1.112, 1.112, 1.112)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.12, 0, -24.5)
+rotation = Vector3(0, 5.454, 0)
+scale = Vector3(0.7684, 0.7684, 0.7684)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="papers1" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.7532, 0.002, -14.65)
+rotation = Vector3(0, 6.236, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.8561, 0.002, -21.42)
+rotation = Vector3(0, 1.018, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(0.7797, 0.002, -16.27)
+rotation = Vector3(0, 5.904, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.9386, 0.002, -25.69)
+rotation = Vector3(0, 4.645, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.175, 0.002, -12.1)
+rotation = Vector3(0, 0.03635, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="wires2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.08948, 3.01, -12.56)
+rotation = Vector3(0, 4.377, 0)
+scale = Vector3(0.8183, 0.8183, 0.8183)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="wires1_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.9655, 3.01, -17.89)
+rotation = Vector3(0, 4.895, 0)
+scale = Vector3(0.9137, 0.9137, 0.9137)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires1_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(0.7001, 3.01, -13.6)
+rotation = Vector3(0, 3.434, 0)
+scale = Vector3(1.19, 1.19, 1.19)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires1_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.559, 3.01, -13.89)
+rotation = Vector3(0, 0.1364, 0)
+scale = Vector3(1.014, 1.014, 1.014)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires1_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.5206, 3.01, -14.87)
+rotation = Vector3(0, 1.048, 0)
+scale = Vector3(1.157, 1.157, 1.157)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="water_4" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.09745, 0.004, -16.03)
+rotation = Vector3(-1.571, 2.943, 0)
+mesh = 8
+plane_size = Vector2(1.992, 2.068)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_5" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.6548, 0.0052, -24.22)
+rotation = Vector3(-1.571, 0.3851, 0)
+mesh = 8
+plane_size = Vector2(1.734, 1.477)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_6" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.9049, 0.0064, -15.49)
+rotation = Vector3(-1.571, 3.025, 0)
+mesh = 8
+plane_size = Vector2(1.956, 1.539)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_7" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.3086, 0.0076, -24.29)
+rotation = Vector3(-1.571, 3.534, 0)
+mesh = 8
+plane_size = Vector2(2.092, 2.164)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_8" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.3171, 0.0088, -22.41)
+rotation = Vector3(-1.571, 0.2808, 0)
+mesh = 8
+plane_size = Vector2(1.07, 1.018)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_9" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.2103, 0.01, -13.77)
+rotation = Vector3(-1.571, 3.953, 0)
+mesh = 8
+plane_size = Vector2(0.9071, 0.8279)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_10" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-0.8254, 0.004, -14.28)
+rotation = Vector3(-1.571, 1.675, 0)
+mesh = 8
+plane_size = Vector2(1.172, 0.9643)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble1_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(5.823, 0, -13.77)
+rotation = Vector3(0, 1.734, 0)
+scale = Vector3(0.9252, 0.9252, 0.9252)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble2_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.322, 0, -15.94)
+rotation = Vector3(0, 1.644, 0)
+scale = Vector3(1.121, 1.121, 1.121)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.592, 0, -17.8)
+rotation = Vector3(0, 1.59, 0)
+scale = Vector3(0.931, 0.931, 0.931)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.812, 0, -17.6)
+rotation = Vector3(0, 1.467, 0)
+scale = Vector3(0.923, 0.923, 0.923)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="papers2_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.461, 0.002, -14.25)
+rotation = Vector3(0, 0.7945, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.564, 0.002, -17.63)
+rotation = Vector3(0, 1.061, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(5.152, 0.002, -15.95)
+rotation = Vector3(0, 3.788, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="wires2_2" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.345, 3.01, -17.24)
+rotation = Vector3(0, 5.149, 0)
+scale = Vector3(1.095, 1.095, 1.095)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="water_11" type="MeshInstance3D" parent="Decals"]
+position = Vector3(3.319, 0.0052, -16.17)
+rotation = Vector3(-1.571, 0.2503, 0)
+mesh = 8
+plane_size = Vector2(1.972, 1.197)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble2_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(-3.351, 0, -39.64)
+rotation = Vector3(0, 4.292, 0)
+scale = Vector3(0.8406, 0.8406, 0.8406)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble1_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.82, 0, -30.53)
+rotation = Vector3(0, 5.301, 0)
+scale = Vector3(1.077, 1.077, 1.077)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble1_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.6952, 0, -29.18)
+rotation = Vector3(0, 0.685, 0)
+scale = Vector3(0.7853, 0.7853, 0.7853)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble3_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.76, 0, -36.38)
+rotation = Vector3(0, 0.4318, 0)
+scale = Vector3(0.8581, 0.8581, 0.8581)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble3_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-4.187, 0, -39.67)
+rotation = Vector3(0, 2.588, 0)
+scale = Vector3(0.7691, 0.7691, 0.7691)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble1_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-6.661, 0, -39.63)
+rotation = Vector3(0, 5.325, 0)
+scale = Vector3(1.124, 1.124, 1.124)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble2_12" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.786, 0, -30.43)
+rotation = Vector3(0, 3.948, 0)
+scale = Vector3(1.186, 1.186, 1.186)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_13" type="MeshInstance3D" parent="Props"]
+position = Vector3(-7.746, 0, -34.73)
+rotation = Vector3(0, 1.345, 0)
+scale = Vector3(0.9441, 0.9441, 0.9441)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble1_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.107, 0, -39.72)
+rotation = Vector3(0, 1.152, 0)
+scale = Vector3(1.072, 1.072, 1.072)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="wires1_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-1.017, 3.41, -34.55)
+rotation = Vector3(0, 0.7858, 0)
+scale = Vector3(0.8126, 0.8126, 0.8126)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires1_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(0.9817, 3.41, -35.06)
+rotation = Vector3(0, 1.663, 0)
+scale = Vector3(0.907, 0.907, 0.907)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires1_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-0.08215, 3.41, -32.43)
+rotation = Vector3(0, 3.007, 0)
+scale = Vector3(1.06, 1.06, 1.06)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="water_12" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-3.022, 0.0064, -36.75)
+rotation = Vector3(-1.571, 0.2321, 0)
+mesh = 8
+plane_size = Vector2(1.19, 1.254)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_13" type="MeshInstance3D" parent="Decals"]
+position = Vector3(0.01888, 0.0076, -37.18)
+rotation = Vector3(-1.571, 6.023, 0)
+mesh = 8
+plane_size = Vector2(1.499, 1.608)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_14" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-4.775, 0.0088, -38.94)
+rotation = Vector3(-1.571, 5.216, 0)
+mesh = 8
+plane_size = Vector2(2.162, 2.021)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_15" type="MeshInstance3D" parent="Decals"]
+position = Vector3(1.628, 0.01, -35.01)
+rotation = Vector3(-1.571, 1.526, 0)
+mesh = 8
+plane_size = Vector2(1.685, 1.198)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_16" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-1.753, 0.004, -30.84)
+rotation = Vector3(-1.571, 3.022, 0)
+mesh = 8
+plane_size = Vector2(1.413, 1.066)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_17" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-6.234, 0.0052, -34.23)
+rotation = Vector3(-1.571, 4.972, 0)
+mesh = 8
+plane_size = Vector2(1.827, 1.529)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_18" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-5.258, 0.0064, -32.17)
+rotation = Vector3(-1.571, 4.739, 0)
+mesh = 8
+plane_size = Vector2(1.972, 1.895)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_19" type="MeshInstance3D" parent="Decals"]
+position = Vector3(1.68, 0.0076, -38.93)
+rotation = Vector3(-1.571, 2.317, 0)
+mesh = 8
+plane_size = Vector2(1.504, 1.337)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_20" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-2.675, 0.0088, -30.21)
+rotation = Vector3(-1.571, 5.543, 0)
+mesh = 8
+plane_size = Vector2(0.9376, 1.028)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_21" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-5.761, 0.01, -34.84)
+rotation = Vector3(-1.571, 3.549, 0)
+mesh = 8
+plane_size = Vector2(1.969, 1.517)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_22" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-3.261, 0.004, -30.37)
+rotation = Vector3(-1.571, 2.718, 0)
+mesh = 8
+plane_size = Vector2(1.419, 1.17)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_23" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-1.678, 0.0052, -30.31)
+rotation = Vector3(-1.571, 3.626, 0)
+mesh = 8
+plane_size = Vector2(1.673, 1.02)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble2_14" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.34, 0, -38.71)
+rotation = Vector3(0, 0.8391, 0)
+scale = Vector3(1.192, 1.192, 1.192)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_15" type="MeshInstance3D" parent="Props"]
+position = Vector3(-18.56, 0, -36.72)
+rotation = Vector3(0, 5.42, 0)
+scale = Vector3(0.8369, 0.8369, 0.8369)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble3_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-23.22, 0, -39.24)
+rotation = Vector3(0, 3.426, 0)
+scale = Vector3(0.9065, 0.9065, 0.9065)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble2_16" type="MeshInstance3D" parent="Props"]
+position = Vector3(-8.693, 0, -39.16)
+rotation = Vector3(0, 2.137, 0)
+scale = Vector3(1.078, 1.078, 1.078)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_17" type="MeshInstance3D" parent="Props"]
+position = Vector3(-15.13, 0, -36.84)
+rotation = Vector3(0, 3.969, 0)
+scale = Vector3(0.9014, 0.9014, 0.9014)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_18" type="MeshInstance3D" parent="Props"]
+position = Vector3(-16.1, 0, -39.2)
+rotation = Vector3(0, 2.918, 0)
+scale = Vector3(0.725, 0.725, 0.725)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble1_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(-12.88, 0, -39.31)
+rotation = Vector3(0, 2.825, 0)
+scale = Vector3(0.7705, 0.7705, 0.7705)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble3_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-14.81, 0, -36.86)
+rotation = Vector3(0, 2.255, 0)
+scale = Vector3(0.9985, 0.9985, 0.9985)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble3_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(-9.1, 0, -39.17)
+rotation = Vector3(0, 4.078, 0)
+scale = Vector3(1.107, 1.107, 1.107)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble2_19" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.55, 0, -36.81)
+rotation = Vector3(0, 0.9313, 0)
+scale = Vector3(0.8521, 0.8521, 0.8521)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble3_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(-23.61, 0, -39.33)
+rotation = Vector3(0, 5.143, 0)
+scale = Vector3(0.8211, 0.8211, 0.8211)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="papers1_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-8.933, 0.002, -38.33)
+rotation = Vector3(0, 4.49, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.04, 0.002, -37.06)
+rotation = Vector3(0, 0.07711, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-23.38, 0.002, -37.43)
+rotation = Vector3(0, 5.386, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-9.48, 0.002, -39.02)
+rotation = Vector3(0, 0.7731, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="wires2_3" type="MeshInstance3D" parent="Props"]
+position = Vector3(-23.06, 3.01, -37.29)
+rotation = Vector3(0, 5.528, 0)
+scale = Vector3(1.124, 1.124, 1.124)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="wires1_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-9.171, 3.01, -37.68)
+rotation = Vector3(0, 1.466, 0)
+scale = Vector3(0.8133, 0.8133, 0.8133)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires1_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(-15.25, 3.01, -38.05)
+rotation = Vector3(0, 2.464, 0)
+scale = Vector3(1.173, 1.173, 1.173)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires1_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(-23.09, 3.01, -38.95)
+rotation = Vector3(0, 3.989, 0)
+scale = Vector3(1.124, 1.124, 1.124)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="water_24" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-21.14, 0.0064, -37.27)
+rotation = Vector3(-1.571, 5.784, 0)
+mesh = 8
+plane_size = Vector2(1.627, 1.47)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_25" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-23.24, 0.0076, -37.38)
+rotation = Vector3(-1.571, 3.4, 0)
+mesh = 8
+plane_size = Vector2(2.171, 1.604)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_26" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-17.65, 0.0088, -38.78)
+rotation = Vector3(-1.571, 0.9857, 0)
+mesh = 8
+plane_size = Vector2(1.556, 1.63)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_27" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-20.79, 0.01, -37.92)
+rotation = Vector3(-1.571, 2.844, 0)
+mesh = 8
+plane_size = Vector2(0.958, 0.6926)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_28" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-12.49, 0.004, -38.39)
+rotation = Vector3(-1.571, 5.347, 0)
+mesh = 8
+plane_size = Vector2(1.111, 0.7076)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble3_12" type="MeshInstance3D" parent="Props"]
+position = Vector3(-33.33, 0, -42.66)
+rotation = Vector3(0, 1.364, 0)
+scale = Vector3(0.8796, 0.8796, 0.8796)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble3_13" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.33, 0, -33.38)
+rotation = Vector3(0, 4.42, 0)
+scale = Vector3(0.9283, 0.9283, 0.9283)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble2_20" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.51, 0, -33.2)
+rotation = Vector3(0, 0.7033, 0)
+scale = Vector3(0.7408, 0.7408, 0.7408)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_21" type="MeshInstance3D" parent="Props"]
+position = Vector3(-27.06, 0, -42.62)
+rotation = Vector3(0, 3.76, 0)
+scale = Vector3(0.7945, 0.7945, 0.7945)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_22" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.87, 0, -42.78)
+rotation = Vector3(0, 4.179, 0)
+scale = Vector3(0.9415, 0.9415, 0.9415)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="papers1_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.99, 0.002, -33.85)
+rotation = Vector3(0, 5.951, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-25.3, 0.002, -39.61)
+rotation = Vector3(0, 2.333, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(-35.66, 0.002, -42.68)
+rotation = Vector3(0, 0.09555, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="wires1_12" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.3, 3.61, -37.55)
+rotation = Vector3(0, 2.977, 0)
+scale = Vector3(1.154, 1.154, 1.154)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires1_13" type="MeshInstance3D" parent="Props"]
+position = Vector3(-28.63, 3.61, -35.29)
+rotation = Vector3(0, 4.531, 0)
+scale = Vector3(0.9293, 0.9293, 0.9293)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="water_29" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-28.58, 0.0052, -41.55)
+rotation = Vector3(-1.571, 1.374, 0)
+mesh = 8
+plane_size = Vector2(1.953, 1.545)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_30" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-33.93, 0.0064, -34.17)
+rotation = Vector3(-1.571, 5.177, 0)
+mesh = 8
+plane_size = Vector2(1.266, 1.25)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_31" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-26.15, 0.0076, -37.05)
+rotation = Vector3(-1.571, 0.4456, 0)
+mesh = 8
+plane_size = Vector2(1.135, 0.7372)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble2_23" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.17, 0, -48.92)
+rotation = Vector3(0, 2.025, 0)
+scale = Vector3(0.7169, 0.7169, 0.7169)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_24" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.76, 0, -60.58)
+rotation = Vector3(0, 2.181, 0)
+scale = Vector3(0.9034, 0.9034, 0.9034)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble3_14" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.13, 0, -68.32)
+rotation = Vector3(0, 1.118, 0)
+scale = Vector3(1.137, 1.137, 1.137)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble1_12" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.24, 0, -59.44)
+rotation = Vector3(0, 4.268, 0)
+scale = Vector3(1.02, 1.02, 1.02)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble2_25" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.35, 0, -61.14)
+rotation = Vector3(0, 4.582, 0)
+scale = Vector3(0.8681, 0.8681, 0.8681)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble3_15" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.7, 0, -44.56)
+rotation = Vector3(0, 4.784, 0)
+scale = Vector3(0.7792, 0.7792, 0.7792)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble2_26" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.75, 0, -59.72)
+rotation = Vector3(0, 0.07075, 0)
+scale = Vector3(0.7389, 0.7389, 0.7389)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble3_16" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.7, 0, -51)
+rotation = Vector3(0, 3.102, 0)
+scale = Vector3(1.177, 1.177, 1.177)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble1_13" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.17, 0, -66.04)
+rotation = Vector3(0, 4.807, 0)
+scale = Vector3(1.149, 1.149, 1.149)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble3_17" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.71, 0, -46.51)
+rotation = Vector3(0, 4.735, 0)
+scale = Vector3(0.7598, 0.7598, 0.7598)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble1_14" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.14, 0, -54.27)
+rotation = Vector3(0, 4.425, 0)
+scale = Vector3(0.7466, 0.7466, 0.7466)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble2_27" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.82, 0, -69.1)
+rotation = Vector3(0, 1.267, 0)
+scale = Vector3(0.9476, 0.9476, 0.9476)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble3_18" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.32, 0, -52.74)
+rotation = Vector3(0, 1.278, 0)
+scale = Vector3(1.13, 1.13, 1.13)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble1_15" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.3, 0, -57.02)
+rotation = Vector3(0, 2.834, 0)
+scale = Vector3(0.8585, 0.8585, 0.8585)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble3_19" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.82, 0, -47.39)
+rotation = Vector3(0, 1.944, 0)
+scale = Vector3(1.067, 1.067, 1.067)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble3_20" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.32, 0, -65.37)
+rotation = Vector3(0, 0.2212, 0)
+scale = Vector3(1.163, 1.163, 1.163)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="papers1_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.67, 0.002, -63.7)
+rotation = Vector3(0, 3.418, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.44, 0.002, -46.43)
+rotation = Vector3(0, 3.788, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.96, 0.002, -63.45)
+rotation = Vector3(0, 0.2273, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.82, 0.002, -68.97)
+rotation = Vector3(0, 1.162, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.49, 0.002, -66.18)
+rotation = Vector3(0, 3.256, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_12" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.2, 0.002, -68.96)
+rotation = Vector3(0, 1.702, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.86, 0.002, -65.61)
+rotation = Vector3(0, 4.819, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="wires1_14" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.25, 3.01, -48.03)
+rotation = Vector3(0, 1.723, 0)
+scale = Vector3(0.826, 0.826, 0.826)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires2_4" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.31, 3.01, -54.99)
+rotation = Vector3(0, 0.02323, 0)
+scale = Vector3(1.163, 1.163, 1.163)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="wires2_5" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.09, 3.01, -55.94)
+rotation = Vector3(0, 3.504, 0)
+scale = Vector3(1.184, 1.184, 1.184)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="wires2_6" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.49, 3.01, -50.87)
+rotation = Vector3(0, 4.968, 0)
+scale = Vector3(0.8829, 0.8829, 0.8829)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="wires2_7" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.33, 3.01, -50.33)
+rotation = Vector3(0, 4.448, 0)
+scale = Vector3(0.8741, 0.8741, 0.8741)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="wires1_15" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.63, 3.01, -55.13)
+rotation = Vector3(0, 2.437, 0)
+scale = Vector3(0.8409, 0.8409, 0.8409)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires2_8" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.68, 3.01, -62.91)
+rotation = Vector3(0, 4.624, 0)
+scale = Vector3(1.158, 1.158, 1.158)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="water_32" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.87, 0.0088, -56.76)
+rotation = Vector3(-1.571, 1.381, 0)
+mesh = 8
+plane_size = Vector2(1.914, 1.238)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_33" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.36, 0.01, -59.96)
+rotation = Vector3(-1.571, 3.2, 0)
+mesh = 8
+plane_size = Vector2(0.9224, 0.736)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_34" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.35, 0.004, -62.49)
+rotation = Vector3(-1.571, 4.652, 0)
+mesh = 8
+plane_size = Vector2(1.087, 1.074)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_35" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30.29, 0.0052, -63.31)
+rotation = Vector3(-1.571, 2.958, 0)
+mesh = 8
+plane_size = Vector2(1.622, 1.51)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_36" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30.86, 0.0064, -58.8)
+rotation = Vector3(-1.571, 4.143, 0)
+mesh = 8
+plane_size = Vector2(1.007, 1.036)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_37" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-31.42, 0.0076, -66.32)
+rotation = Vector3(-1.571, 1.946, 0)
+mesh = 8
+plane_size = Vector2(1.869, 1.499)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_38" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30.84, 0.0088, -58.45)
+rotation = Vector3(-1.571, 1.097, 0)
+mesh = 8
+plane_size = Vector2(1.695, 1.846)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_39" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-30.05, 0.01, -52.12)
+rotation = Vector3(-1.571, 4.325, 0)
+mesh = 8
+plane_size = Vector2(1.278, 1.349)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble1_16" type="MeshInstance3D" parent="Props"]
+position = Vector3(-23.17, 0, -61.31)
+rotation = Vector3(0, 0.8476, 0)
+scale = Vector3(0.8819, 0.8819, 0.8819)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble3_21" type="MeshInstance3D" parent="Props"]
+position = Vector3(-25.11, 0, -61.32)
+rotation = Vector3(0, 4.779, 0)
+scale = Vector3(0.9534, 0.9534, 0.9534)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble3_22" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.48, 0, -61.27)
+rotation = Vector3(0, 1.027, 0)
+scale = Vector3(1.187, 1.187, 1.187)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble1_17" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.99, 0, -66.82)
+rotation = Vector3(0, 0.1567, 0)
+scale = Vector3(0.997, 0.997, 0.997)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble2_28" type="MeshInstance3D" parent="Props"]
+position = Vector3(-28.75, 0, -61.29)
+rotation = Vector3(0, 5.496, 0)
+scale = Vector3(1.197, 1.197, 1.197)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="papers2_13" type="MeshInstance3D" parent="Props"]
+position = Vector3(-28.43, 0.002, -63.03)
+rotation = Vector3(0, 5.749, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_12" type="MeshInstance3D" parent="Props"]
+position = Vector3(-27.21, 0.002, -61.42)
+rotation = Vector3(0, 0.3042, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_13" type="MeshInstance3D" parent="Props"]
+position = Vector3(-25.65, 0.002, -66.49)
+rotation = Vector3(0, 0.658, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_14" type="MeshInstance3D" parent="Props"]
+position = Vector3(-28.34, 0.002, -66.61)
+rotation = Vector3(0, 2.609, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="wires1_16" type="MeshInstance3D" parent="Props"]
+position = Vector3(-25.64, 3.01, -61.69)
+rotation = Vector3(0, 4.347, 0)
+scale = Vector3(1.039, 1.039, 1.039)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="water_40" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-24.51, 0.004, -65.77)
+rotation = Vector3(-1.571, 1.615, 0)
+mesh = 8
+plane_size = Vector2(1.467, 1.117)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_41" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-28.03, 0.0052, -63.46)
+rotation = Vector3(-1.571, 5.985, 0)
+mesh = 8
+plane_size = Vector2(1.486, 1.175)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble2_29" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.28, 0, -76.47)
+rotation = Vector3(0, 2.847, 0)
+scale = Vector3(0.8193, 0.8193, 0.8193)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble1_18" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.24, 0, -81.47)
+rotation = Vector3(0, 3.703, 0)
+scale = Vector3(0.947, 0.947, 0.947)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble1_19" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.11, 0, -70.2)
+rotation = Vector3(0, 4.486, 0)
+scale = Vector3(0.8719, 0.8719, 0.8719)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble1_20" type="MeshInstance3D" parent="Props"]
+position = Vector3(-25.95, 0, -70.21)
+rotation = Vector3(0, 1.131, 0)
+scale = Vector3(1.174, 1.174, 1.174)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble1_21" type="MeshInstance3D" parent="Props"]
+position = Vector3(-35.83, 0, -81.73)
+rotation = Vector3(0, 2.412, 0)
+scale = Vector3(0.8377, 0.8377, 0.8377)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble2_30" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.42, 0, -70.25)
+rotation = Vector3(0, 1.046, 0)
+scale = Vector3(1.022, 1.022, 1.022)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="papers1_14" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.31, 0.002, -81.55)
+rotation = Vector3(0, 2.421, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_15" type="MeshInstance3D" parent="Props"]
+position = Vector3(-36.34, 0.002, -70.86)
+rotation = Vector3(0, 2.753, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_16" type="MeshInstance3D" parent="Props"]
+position = Vector3(-36.08, 0.002, -70.34)
+rotation = Vector3(0, 2.412, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_17" type="MeshInstance3D" parent="Props"]
+position = Vector3(-37.62, 0.002, -81.42)
+rotation = Vector3(0, 3.637, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_18" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.9, 0.002, -70.79)
+rotation = Vector3(0, 5.981, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_19" type="MeshInstance3D" parent="Props"]
+position = Vector3(-30.98, 0.002, -70.54)
+rotation = Vector3(0, 4.925, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_20" type="MeshInstance3D" parent="Props"]
+position = Vector3(-27.77, 0.002, -81.5)
+rotation = Vector3(0, 4.689, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_15" type="MeshInstance3D" parent="Props"]
+position = Vector3(-31.41, 0.002, -70.67)
+rotation = Vector3(0, 3.215, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_16" type="MeshInstance3D" parent="Props"]
+position = Vector3(-26.86, 0.002, -70.52)
+rotation = Vector3(0, 5.615, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_17" type="MeshInstance3D" parent="Props"]
+position = Vector3(-28.26, 0.002, -81.45)
+rotation = Vector3(0, 2.121, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_21" type="MeshInstance3D" parent="Props"]
+position = Vector3(-37.1, 0.002, -81.55)
+rotation = Vector3(0, 4.501, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_18" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.99, 0.002, -70.75)
+rotation = Vector3(0, 4.195, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_22" type="MeshInstance3D" parent="Props"]
+position = Vector3(-37.69, 0.002, -79.36)
+rotation = Vector3(0, 0.6916, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_19" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.58, 0.002, -74.08)
+rotation = Vector3(0, 0.9051, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_20" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.9, 0.002, -78.72)
+rotation = Vector3(0, 4.284, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_21" type="MeshInstance3D" parent="Props"]
+position = Vector3(-24.31, 0.002, -78.33)
+rotation = Vector3(0, 2.159, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="wires1_17" type="MeshInstance3D" parent="Props"]
+position = Vector3(-33.7, 3.41, -71.59)
+rotation = Vector3(0, 1.213, 0)
+scale = Vector3(0.8732, 0.8732, 0.8732)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires2_9" type="MeshInstance3D" parent="Props"]
+position = Vector3(-35.7, 3.41, -73.3)
+rotation = Vector3(0, 2.634, 0)
+scale = Vector3(1.197, 1.197, 1.197)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="wires1_18" type="MeshInstance3D" parent="Props"]
+position = Vector3(-26.61, 3.41, -70.64)
+rotation = Vector3(0, 5.233, 0)
+scale = Vector3(0.8717, 0.8717, 0.8717)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="water_42" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-36.97, 0.0064, -75.96)
+rotation = Vector3(-1.571, 1.492, 0)
+mesh = 8
+plane_size = Vector2(1.912, 1.835)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_43" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-29.83, 0.0076, -80.32)
+rotation = Vector3(-1.571, 0.02402, 0)
+mesh = 8
+plane_size = Vector2(1.08, 0.8204)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble2_31" type="MeshInstance3D" parent="Props"]
+position = Vector3(-13.94, 0, -78.39)
+rotation = Vector3(0, 0.4758, 0)
+scale = Vector3(0.9707, 0.9707, 0.9707)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_32" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.04, 0, -78.25)
+rotation = Vector3(0, 0.5989, 0)
+scale = Vector3(0.9835, 0.9835, 0.9835)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_33" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.57, 0, -80.85)
+rotation = Vector3(0, 2.922, 0)
+scale = Vector3(0.8466, 0.8466, 0.8466)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble3_23" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.39, 0, -80.81)
+rotation = Vector3(0, 1.091, 0)
+scale = Vector3(0.8348, 0.8348, 0.8348)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble2_34" type="MeshInstance3D" parent="Props"]
+position = Vector3(-12.8, 0, -80.77)
+rotation = Vector3(0, 1.177, 0)
+scale = Vector3(0.8505, 0.8505, 0.8505)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_35" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.18, 0, -78.35)
+rotation = Vector3(0, 4.593, 0)
+scale = Vector3(0.7638, 0.7638, 0.7638)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_36" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.21, 0, -80.6)
+rotation = Vector3(0, 5.434, 0)
+scale = Vector3(0.7956, 0.7956, 0.7956)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_37" type="MeshInstance3D" parent="Props"]
+position = Vector3(-22.45, 0, -78.29)
+rotation = Vector3(0, 0.9423, 0)
+scale = Vector3(1.072, 1.072, 1.072)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="papers2_23" type="MeshInstance3D" parent="Props"]
+position = Vector3(-12.24, 0.002, -78.95)
+rotation = Vector3(0, 3.519, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_22" type="MeshInstance3D" parent="Props"]
+position = Vector3(-11.83, 0.002, -78.43)
+rotation = Vector3(0, 2.403, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_23" type="MeshInstance3D" parent="Props"]
+position = Vector3(-15.16, 0.002, -80.51)
+rotation = Vector3(0, 2.159, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="wires1_19" type="MeshInstance3D" parent="Props"]
+position = Vector3(-14.34, 3.01, -79.68)
+rotation = Vector3(0, 3.709, 0)
+scale = Vector3(0.9841, 0.9841, 0.9841)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="wires2_10" type="MeshInstance3D" parent="Props"]
+position = Vector3(-20.28, 3.01, -79.29)
+rotation = Vector3(0, 4.141, 0)
+scale = Vector3(0.9015, 0.9015, 0.9015)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="wires2_11" type="MeshInstance3D" parent="Props"]
+position = Vector3(-19.29, 3.01, -78.67)
+rotation = Vector3(0, 3.873, 0)
+scale = Vector3(1.193, 1.193, 1.193)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="wires2_12" type="MeshInstance3D" parent="Props"]
+position = Vector3(-22.29, 3.01, -79.6)
+rotation = Vector3(0, 3.279, 0)
+scale = Vector3(0.9641, 0.9641, 0.9641)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="water_44" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-20.75, 0.0088, -78.82)
+rotation = Vector3(-1.571, 5.081, 0)
+mesh = 8
+plane_size = Vector2(1.067, 0.9281)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_45" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-20.62, 0.01, -79.87)
+rotation = Vector3(-1.571, 4.033, 0)
+mesh = 8
+plane_size = Vector2(1.791, 1.458)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_46" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-19.22, 0.004, -78.73)
+rotation = Vector3(-1.571, 3.699, 0)
+mesh = 8
+plane_size = Vector2(2.119, 1.496)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_47" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-15.51, 0.0052, -80.21)
+rotation = Vector3(-1.571, 4.102, 0)
+mesh = 8
+plane_size = Vector2(1.419, 1.509)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble3_24" type="MeshInstance3D" parent="Props"]
+position = Vector3(3.583, 0, -72.29)
+rotation = Vector3(0, 5.861, 0)
+scale = Vector3(0.934, 0.934, 0.934)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble1_22" type="MeshInstance3D" parent="Props"]
+position = Vector3(2.726, 0, -72.2)
+rotation = Vector3(0, 2.039, 0)
+scale = Vector3(0.9282, 0.9282, 0.9282)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble3_25" type="MeshInstance3D" parent="Props"]
+position = Vector3(0.3751, 0, -89.82)
+rotation = Vector3(0, 2.746, 0)
+scale = Vector3(0.8378, 0.8378, 0.8378)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble1_23" type="MeshInstance3D" parent="Props"]
+position = Vector3(-3.387, 0, -72.18)
+rotation = Vector3(0, 2.988, 0)
+scale = Vector3(1.106, 1.106, 1.106)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="rubble3_26" type="MeshInstance3D" parent="Props"]
+position = Vector3(-7.967, 0, -72.28)
+rotation = Vector3(0, 0.8584, 0)
+scale = Vector3(0.9262, 0.9262, 0.9262)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="rubble2_38" type="MeshInstance3D" parent="Props"]
+position = Vector3(-10.74, 0, -76.67)
+rotation = Vector3(0, 1.117, 0)
+scale = Vector3(0.9464, 0.9464, 0.9464)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="papers1_24" type="MeshInstance3D" parent="Props"]
+position = Vector3(6.61, 0.002, -82.98)
+rotation = Vector3(0, 5.539, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_25" type="MeshInstance3D" parent="Props"]
+position = Vector3(6.063, 0.002, -80.35)
+rotation = Vector3(0, 3.458, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_26" type="MeshInstance3D" parent="Props"]
+position = Vector3(6.414, 0.002, -85.76)
+rotation = Vector3(0, 3.153, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers2_24" type="MeshInstance3D" parent="Props"]
+position = Vector3(6.646, 0.002, -80.98)
+rotation = Vector3(0, 2.507, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_25" type="MeshInstance3D" parent="Props"]
+position = Vector3(6.167, 0.002, -73.47)
+rotation = Vector3(0, 5.018, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_26" type="MeshInstance3D" parent="Props"]
+position = Vector3(6.29, 0.002, -78.87)
+rotation = Vector3(0, 5.701, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_27" type="MeshInstance3D" parent="Props"]
+position = Vector3(-10.56, 0.002, -72.96)
+rotation = Vector3(0, 1.72, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="water_48" type="MeshInstance3D" parent="Decals"]
+position = Vector3(-9.801, 0.0064, -74.7)
+rotation = Vector3(-1.571, 3.72, 0)
+mesh = 8
+plane_size = Vector2(1.441, 1.326)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="water_49" type="MeshInstance3D" parent="Decals"]
+position = Vector3(3.762, 0.0076, -88.86)
+rotation = Vector3(-1.571, 3.16, 0)
+mesh = 8
+plane_size = Vector2(1.095, 0.7384)
+albedo_texture = "res://tex/d_water.png"
+cast_shadow = false
+transparency = 1
+alpha_scissor_threshold = 0.42
+roughness = 0.02
+normal_texture = "res://tex/d_water_n.jpg"
+
+[node name="rubble2_39" type="MeshInstance3D" parent="Props"]
+position = Vector3(13.22, 0, -80.85)
+rotation = Vector3(0, 5.326, 0)
+scale = Vector3(0.9747, 0.9747, 0.9747)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="rubble2_40" type="MeshInstance3D" parent="Props"]
+position = Vector3(13.13, 0, -83.45)
+rotation = Vector3(0, 3.871, 0)
+scale = Vector3(0.8358, 0.8358, 0.8358)
+mesh = 9
+mesh_file = "res://props/rubble2.glb"
+
+[node name="papers2_27" type="MeshInstance3D" parent="Props"]
+position = Vector3(12.83, 0.002, -80.85)
+rotation = Vector3(0, 6.07, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_28" type="MeshInstance3D" parent="Props"]
+position = Vector3(8.862, 0.002, -78.56)
+rotation = Vector3(0, 5.299, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers2_29" type="MeshInstance3D" parent="Props"]
+position = Vector3(13.07, 0.002, -81.2)
+rotation = Vector3(0, 0.9202, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="papers1_28" type="MeshInstance3D" parent="Props"]
+position = Vector3(7.83, 0.002, -80.42)
+rotation = Vector3(0, 0.5315, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="papers1_29" type="MeshInstance3D" parent="Props"]
+position = Vector3(12.61, 0.002, -80.52)
+rotation = Vector3(0, 1.603, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="wires2_13" type="MeshInstance3D" parent="Props"]
+position = Vector3(11.05, 2.81, -79.83)
+rotation = Vector3(0, 4.424, 0)
+scale = Vector3(0.9516, 0.9516, 0.9516)
+mesh = 9
+mesh_file = "res://props/wires2.glb"
+
+[node name="wires1_20" type="MeshInstance3D" parent="Props"]
+position = Vector3(11.2, 2.81, -83.39)
+rotation = Vector3(0, 6.105, 0)
+scale = Vector3(1.198, 1.198, 1.198)
+mesh = 9
+mesh_file = "res://props/wires1.glb"
+
+[node name="rubble3_27" type="MeshInstance3D" parent="Props"]
+position = Vector3(-2.249, 0, -20.63)
+rotation = Vector3(0, 5.325, 0)
+scale = Vector3(0.9743, 0.9743, 0.9743)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="papers1_30" type="MeshInstance3D" parent="Props"]
+position = Vector3(-2.067, 0.002, -20.63)
+rotation = Vector3(0, 2.107, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="rubble3_28" type="MeshInstance3D" parent="Props"]
+position = Vector3(-16.09, 0, -36.33)
+rotation = Vector3(0, 4.238, 0)
+scale = Vector3(0.9283, 0.9283, 0.9283)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="papers1_31" type="MeshInstance3D" parent="Props"]
+position = Vector3(-16.2, 0.002, -36.26)
+rotation = Vector3(0, 3.975, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
+
+[node name="rubble3_29" type="MeshInstance3D" parent="Props"]
+position = Vector3(-33.14, 0, -52.01)
+rotation = Vector3(0, 5.204, 0)
+scale = Vector3(0.7761, 0.7761, 0.7761)
+mesh = 9
+mesh_file = "res://props/rubble3.glb"
+
+[node name="papers2_30" type="MeshInstance3D" parent="Props"]
+position = Vector3(-32.82, 0.002, -51.96)
+rotation = Vector3(0, 0.2563, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers2.glb"
+
+[node name="rubble1_24" type="MeshInstance3D" parent="Props"]
+position = Vector3(-28.69, 0, -58.57)
+rotation = Vector3(0, 0.2777, 0)
+scale = Vector3(0.8432, 0.8432, 0.8432)
+mesh = 9
+mesh_file = "res://props/rubble1.glb"
+
+[node name="papers1_32" type="MeshInstance3D" parent="Props"]
+position = Vector3(-29.22, 0.002, -57.47)
+rotation = Vector3(0, 0.4976, 0)
+scale = Vector3(1, 1, 1)
+mesh = 9
+mesh_file = "res://props/papers1.glb"
 
 [node name="Em0" type="OmniLight3D" parent="Lights"]
 position = Vector3(-1.35, 2.3, -16.3)
