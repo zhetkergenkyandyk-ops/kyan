@@ -490,6 +490,7 @@ function W.camera(dt, t, mode, snap)
   else
     p, a, f = V(0, 2.75, 5.6), V(0, .74, -.6), 41
     if mode == "menu" then p, a = V(-.7 + math.sin(t * .21) * .9, 2.55 + math.sin(t * .34) * .12, 6.0), V(-.35, 1.0, -.8) end
+    if mode == "play" then a = V(0, .48, -.6) end    -- стойка повыше: снизу большой поднос
     if mode == "result" then p, a = V(.5, 2.6, 5.5), V(.88, .9, -.6) end
     local sw, sh = screen_size()
     if sw > sh * 1.9 then f = f - 1.6 end      -- на длинных экранах над стеной не должно проглядывать небо

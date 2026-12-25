@@ -61,12 +61,6 @@ local function stars(par, a, x, y, s)
 end
 function U.fmt(n) local s = tostring(floor(n)); local r = s:reverse():gsub("(%d%d%d)", "%1 "):reverse(); return (r:gsub("^ ", "")) end
 
--- пока на полках мало товаров, поднос низкий и не закрывает кафе
-function U.tray_rows(n)
-  local h = n > 1 and 210 or 130
-  U.tray.size = Vector2(956, h)
-end
-
 -- ряд значков ингредиентов
 local function icons(par, a, x, y, s, n)
   local l = {}; for i = 1, n do l[i] = img(par, "i_coffee", a, x + (i - 1) * s * 1.02, y, s, s) end; return l
@@ -137,31 +131,32 @@ function U.build(host, G)
     U.o_tags[i] = {b = b, bg = bg, t = text(b, "", 18, 4, 0, -1, 108, 40)}
   end
   local pb2 = box(U.order, 7, 0, -14, 334, 18); nine(pb2, "pill", 9, 0, 0, 334, 18, Color(.82, .74, .66), 60); U.o_pat = nine(pb2, "pill", 3, 2, 0, 330, 14, C.grn, 60)
-  U.tray = box(s, 7, 0, -8, 956, 208)
-  U.t_bg = nine(U.tray, "card", 9, 0, 0, 956, 208, Color(1, .96, .89, .97), 40)
-  U.t_info = text(U.tray, "", 21, 0, 22, -32, 912, 28)
+  -- поднос: полки сверху, под ними товары в два ряда по шесть, справа — стакан
+  U.tray = box(s, 7, 0, -8, 962, 280)
+  U.t_bg = nine(U.tray, "card", 9, 0, 0, 962, 280, Color(1, .96, .89, .97), 40)
+  U.t_info = text(U.tray, "", 22, 0, 22, -32, 918, 30)
   U.t_tabs = {}
   for i, h in ipairs(D.SHELVES) do
-    U.t_tabs[i] = button(U.tray, 0, 12 + (i - 1) * 113, 6, 110, 30, C.sand, h.name, nil, function() G.shelf(i) end, 17)
+    U.t_tabs[i] = button(U.tray, 0, 14 + (i - 1) * 126, 8, 122, 40, C.sand, h.name, nil, function() G.shelf(i) end, 19)
   end
   U.cells = {}
   for i = 1, 12 do
-    local b = box(U.tray, 0, 0, 0, 78, 80)
-    local bg = nine(b, "btn", 9, 0, 0, 78, 80, C.sand)
-    local pic = img(b, "i_coffee", 4, 0, -9, 48, 48)
-    local lab = ink(b, "", 13, 7, 0, -6, 78, 18)
-    local n = text(b, "", 19, 2, 0, -2, 30, 26, C.yel)
-    local stb = nine(b, "pill", 0, -2, -3, 28, 22, C.dark, 60)
-    local stn = text(b, "", 14, 0, -2, -4, 28, 22)
-    local hit = ctl("Button", b, 9, 0, 0, 78, 80); hit.text = ""; hit.border_width = 0; hit.corner_radius = 22
+    local b = box(U.tray, 0, 0, 0, 118, 104)
+    local bg = nine(b, "btn", 9, 0, 0, 118, 104, C.sand)
+    local pic = img(b, "i_coffee", 4, 0, -12, 66, 66)
+    local lab = ink(b, "", 16, 7, 0, -8, 118, 22)
+    local n = text(b, "", 26, 2, -2, -2, 40, 32, C.yel)
+    local stb = nine(b, "pill", 0, -2, -3, 34, 26, C.dark, 60)
+    local stn = text(b, "", 17, 0, -2, -4, 34, 26)
+    local hit = ctl("Button", b, 9, 0, 0, 118, 104); hit.text = ""; hit.border_width = 0; hit.corner_radius = 26
     hit.color_normal = Color(1, 1, 1, 0); hit.color_hover = Color(1, 1, 1, .12); hit.color_pressed = Color(.2, 0, .2, .2)
     hit:connect("pressed", function() G.ing_cell(i) end)
     U.cells[i] = {root = b, bg = bg, pic = pic, lab = lab, n = n, st = stn, stb = stb}
   end
-  U.t_temp = button(U.tray, 0, 0, 0, 162, 46, C.red, "Горячий", "i_hot", G.temp, 17)
+  U.t_temp = button(U.tray, 0, 0, 0, 172, 66, C.red, "Горячий", "i_hot", G.temp, 19)
   U.t_templab = U.t_temp.label
-  U.t_mix = button(U.tray, 8, -12, -10, 162, 62, C.grn, "Смешать!", nil, G.mix, 24)
-  U.t_clear = button(U.tray, 0, 0, 0, 54, 36, C.yel, nil, "retry", G.clear)
+  U.t_mix = button(U.tray, 8, -14, -12, 172, 116, C.grn, "Смешать!", nil, G.mix, 28)
+  U.t_clear = button(U.tray, 0, 0, 0, 172, 48, C.gray, "Вылить", "retry", G.clear, 19)
   U.hint = text(s, "", 28, 1, 0, 90, 640, 80); U.hint.autowrap = true
   U.floats = {}
   for i = 1, 6 do U.floats[i] = text(U.root, "", 34, 4, 0, 0, 600, 44); U.floats[i].visible = false end
@@ -327,9 +322,9 @@ function U.layout()
   U.logo.anchor = 0; U.logo.position = Vector2(20 + side, 120); U.logo.size = Vector2(400, 216)
   U.m_play.root.anchor = 7; U.m_play.root.position = Vector2(0, -108); U.m_row.position = Vector2(0, -20)
   U.tray.position = Vector2(0, -8)
-  for i, c in ipairs(U.cells) do local col, row = (i - 1) % 9, (i - 1) // 9; c.root.position = Vector2(12 + col * 84, 40 + row * 82) end
-  U.t_temp.root.position = Vector2(782, 8); U.t_clear.root.position = Vector2(712, 4)
-  U.t_info.position = Vector2(22, -32); U.t_info.size = Vector2(912, 28)
+  for i, c in ipairs(U.cells) do local col, row = (i - 1) % 6, (i - 1) // 6; c.root.position = Vector2(14 + col * 126, 56 + row * 110) end
+  U.t_temp.root.position = Vector2(776, 10); U.t_clear.root.position = Vector2(776, 86)
+  U.t_info.position = Vector2(22, -32); U.t_info.size = Vector2(918, 30)
   U.restock.root.position = Vector2(-138 - side, 16)
   U.order.position = Vector2(20 + side, 86); U.r_panel.anchor = 5; U.r_panel.position = Vector2(-20 - side, 36)
   U.hint.position = Vector2(180, 90); U.hint.size = Vector2(520, 110)

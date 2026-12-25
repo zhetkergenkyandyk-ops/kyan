@@ -114,9 +114,13 @@ local function any(l) return l[rnd(#l)] end
 -- котик одет в то, что выбрано в «Нарядах»; шляпа из «Кафе» и вещь на голову друг друга заменяют
 local function dress_cat() W.hat(S.hat); W.wear({head = S.wear_head, face = S.wear_face, neck = S.wear_neck}) end
 local function decorate() W.decor(function(id) return own("d_" .. id) end); W.hall_decor(function(id) return own("h_" .. id) end) end
--- на подносе только то, что уже есть в кафе: закрытое видно на складе
+-- на подносе вся полка: сперва открытое, дальше замочки (нажми — скажет, как открыть)
 local function tray_list()
-  local l = {}; for _, g in ipairs(D.ON[D.SHELVES[page.shelf].id]) do if unlocked(g) then l[#l + 1] = g end end
+  local l, closed = {}, {}
+  for _, g in ipairs(D.ON[D.SHELVES[page.shelf].id]) do
+    local t = unlocked(g) and l or closed; t[#t + 1] = g
+  end
+  for _, g in ipairs(closed) do l[#l + 1] = g end
   return l
 end
 -- чем товар подходит к заказу: цвет вкуса, который просит гость
@@ -128,23 +132,25 @@ local function fits(g)
 end
 local function refresh_tray()
   local list = tray_list()
-  local rows = 1
   for i, t in ipairs(U.t_tabs) do
-    local count = 0; for _, g in ipairs(D.ON[D.SHELVES[i].id]) do if unlocked(g) then count = count + 1 end end
-    t.root.visible = count > 0; t.bg.color = page.shelf == i and U.C.yel or U.C.sand
-    if count > 9 then rows = 2 end
+    local any_open = false; for _, g in ipairs(D.ON[D.SHELVES[i].id]) do any_open = any_open or unlocked(g) end
+    t.root.visible = any_open; t.bg.color = page.shelf == i and U.C.yel or U.C.sand
   end
-  U.tray_rows(rows)
   for i, c in ipairs(U.cells) do
     local g = list[i]; c.root.visible = g ~= nil
-    if g then
+    if g and not unlocked(g) then
+      c.bg.color = Color(.93, .87, .8, .55); c.pic.texture = "res://assets/ui/lock.png"; c.pic.modulate = Color(.45, .3, .45, .4)
+      c.lab.text = ""; c.n.text = ""; c.st.visible = false; c.stb.visible = false
+    elseif g then
       local k = 0; for _, id in ipairs(pot.ids) do if id == g.id then k = k + 1 end end
       local left = K.have(g.id) - k
       local tag = fits(g)
       c.bg.color = k > 0 and U.rgb(g.color) or tag and Color(.5 + tag[1] * .5, .5 + tag[2] * .5, .5 + tag[3] * .5) or U.C.cream
       c.pic.texture = "res://assets/ui/i_" .. g.id .. ".png"
-      c.lab.text = g.name; c.lab.font_size = utf8.len(g.name) > 11 and 12 or 15
+      c.lab.text = g.name; c.lab.font_size = utf8.len(g.name) > 11 and 13 or 17
       c.pic.modulate = (left <= 0 and k == 0) and Color(.55, .5, .55, .6) or Color(1, 1, 1, 1)
+      local dark = k > 0 and g.color[1] * .3 + g.color[2] * .59 + g.color[3] * .11 < .55    -- на тёмной ячейке подпись светлая
+      c.lab.font_color = dark and U.C.white or U.C.ink
       c.n.text = k > 0 and ("×" .. k) or ""
       c.st.visible = left <= 2; c.stb.visible = left <= 2; c.st.text = tostring(floor(math.max(0, left))); c.stb.color = left <= 0 and U.C.red or U.C.yel
     end
