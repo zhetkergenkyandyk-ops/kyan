@@ -820,6 +820,7 @@ void Planet::draw(Frame& f, float time) {
 
 void Planet::collide(vec3& p, float radius) const {
   float cs = CHUNK * CELL; int cx = (int)std::floor((p.x + HALF) / cs), cz = (int)std::floor((p.z + HALF) / cs);
+  if (scatter.size() < (size_t)NCH * NCH) return;   // растения ещё не расставлены (прогон без графики)
   for (int j = cz - 1; j <= cz + 1; j++) for (int i = cx - 1; i <= cx + 1; i++) {
     if (i < 0 || j < 0 || i >= NCH || j >= NCH) continue;
     for (const Inst& in : scatter[(size_t)j * NCH + i]) {

@@ -3,7 +3,7 @@
 #include "base.h"
 #include <array>
 
-enum Res { R_IRON, R_COPPER, R_SILICON, R_TUNGSTEN, R_TITANIUM, R_ICE, R_DEUTERIUM, R_CARBON, R_POLYMER, R_LEAD, R_URANIUM, R_COUNT };
+enum Res { R_IRON, R_COPPER, R_SILICON, R_TUNGSTEN, R_TITANIUM, R_ICE, R_DEUTERIUM, R_CARBON, R_POLYMER, R_LEAD, R_URANIUM, R_BIOMASS, R_COUNT };
 const char* resName(int r);
 vec3 resColor(int r);
 

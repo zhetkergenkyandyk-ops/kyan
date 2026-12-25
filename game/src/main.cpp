@@ -28,6 +28,37 @@ static std::string exeDirectory(const char* argv0) {
   std::string s = buf; size_t k = s.find_last_of("/\\"); return k == std::string::npos ? "." : s.substr(0, k);
 }
 
+static vec3 aheadOf(float yaw) { return {-std::sin(yaw), 0, -std::cos(yaw)}; }
+static void aimAt(Game& g, vec3 to) { vec3 d = to - g.eyeWorld(); g.yaw = std::atan2(-d.x, -d.z); g.pitch = std::atan2(d.y, std::sqrt(d.x * d.x + d.z * d.z)); }
+static vec3 centreOf(const Game& g, const Beast& b) {
+  const BeastKind& k = g.fauna.kinds[b.kind]; mat4 M = g.fauna.drawMatrix(b); if (b.bones.size() > 1) M = M * b.bones[1];
+  return (M * vec4((k.bones[1].a + k.bones[1].b) * .5f, 1)).xyz();
+}
+// ставит человека на сухое ровное место поодаль от корабля, лицом от него
+static void openSpot(Game& g, float r) {
+  const Planet& P = *g.planet;
+  for (int k = 0; k < 144; k++) {   // сперва ищем место без деревьев, перебирая и расстояния
+    float a = g.shipYaw + k * TAU / 24; if (k % 24 == 0 && k) r += k < 96 ? 9.f : -12.f; vec3 d = aheadOf(a), p = P.landing + d * r, q = p + d * 8.f;
+    float h = P.height(p.x, p.z), h2 = P.height(q.x, q.z);
+    if ((P.water && std::min(h, h2) < P.waterLevel + .3f) || P.normal(p.x, p.z).y < .93f || std::fabs(h2 - h) > 1.5f) continue;
+    vec3 side{d.z, 0, -d.x}; bool wood = false;
+    for (float u = -3; u <= 15 && !wood; u += 3) for (float v = -9; v <= 9 && !wood; v += 4.5f) { vec3 c = p + d * u + side * v; c.y = P.height(c.x, c.z); vec3 was = c; P.collide(c, 3.5f); wood = length(c - was) > .01f; }
+    if (wood && k < 120) continue;
+    g.pos = {p.x, h, p.z}; g.yaw = a; g.pitch = -.08f; g.vel = vec3(0); return;
+  }
+}
+// ставит зверя в dist метрах перед человеком; turn — разворот от «лицом к человеку»
+static void putAhead(Game& g, Beast& b, float dist, float turn, float side = 0) {
+  vec3 f = aheadOf(g.yaw), r{std::cos(g.yaw), 0, -std::sin(g.yaw)}, p = g.pos + f * dist + r * side;
+  p.y = g.planet->height(p.x, p.z);
+  b.pos = b.home = b.goal = p; b.yaw = std::atan2(-f.x, -f.z) + turn; b.fresh = b.snap = true; b.state = BS_IDLE; b.timer = 1e6f; b.think = 1e9f; b.target = -2; b.lie = b.crouch = b.head = 0;
+}
+static Beast* pickBeast(Game& g, int tactic, const Beast* skip = nullptr) {
+  for (Beast& b : g.fauna.beasts) if (&b != skip && b.alive() && g.fauna.kinds[b.kind].tactic == tactic) return &b;
+  for (Beast& b : g.fauna.beasts) if (&b != skip && b.alive() && g.fauna.kinds[b.kind].diet != 2) return &b;
+  return nullptr;
+}
+
 // --scene flow: сквозной прогон без игрока — посадка, выход, добыча, взлёт, перелёт, прыжок, сохранение
 struct Flow {
   int step = 0; float wait = 0; int errors = 0, iron = 0; bool done = false;
@@ -46,7 +77,46 @@ struct Flow {
         int res = d->res; int before = g.sys.inv[res];
         g.pos = d->pos + vec3(0, 0, 1.6f); g.pos.y = g.planet->height(g.pos.x, g.pos.z); g.vel = vec3(0);
         for (int i = 0; i < 24; i++) { vec3 to = d->pos + vec3(0, .35f, 0) - g.eyeWorld(); g.yaw = std::atan2(-to.x, -to.z); g.pitch = std::atan2(to.y, std::sqrt(to.x * to.x + to.z * to.z)); Controls c; c.fire = true; tick(c); }
-        check(g.sys.inv[res] > before, "добыли ресурс буром"); step++; } break;
+        check(g.sys.inv[res] > before, "добыли ресурс буром"); step = 100; } break;
+      case 100: {
+        for (int i = 0; i < R_COUNT; i++) g.sys.inv[i] += 10;
+        for (int i = 0; i < G_COUNT; i++) g.sys.craftGear(i);
+        check(g.sys.gear[0] && g.sys.gear[1] && g.sys.gear[2] && g.sys.nails > 0 && g.sys.shells > 0, "собрали копьё, гвоздемёт и картечницу");
+        Beast* b = pickBeast(g, TC_HERD); check(b != nullptr, "на планете есть травоядное"); if (!b) { step++; break; }
+        openSpot(g, 45); putAhead(g, *b, 6, 1.4f); tick(none);
+        { Controls c; c.slot = 4; tick(c); } tick(none);
+        check(g.held == H_SHOTGUN, "взяли картечницу");
+        for (int i = 0; i < 80 && b->state != BS_DEAD; i++) {
+          if (length(b->pos - g.pos) > 12) putAhead(g, *b, 6, 1.4f);
+          aimAt(g, centreOf(g, *b)); Controls c; c.fire = c.firePressed = i % 5 == 0; tick(c);
+        }
+        check(b->state == BS_DEAD, "картечница убивает зверя"); for (int i = 0; i < 8; i++) tick(none); check(g.gore.splatCount() > 10, "на земле осталась кровь");
+        int before = g.sys.inv[R_BIOMASS];
+        { vec3 to = b->pos - g.pos; to.y = 0; g.pos = b->pos - normalize(to) * 1.7f; g.pos.y = g.planet->height(g.pos.x, g.pos.z); }
+        for (int i = 0; i < 40; i++) { if (b->gone) break; aimAt(g, centreOf(g, *b)); Controls c; c.use = true; tick(c); }
+        check(g.sys.inv[R_BIOMASS] > before, "разделали тушу на биомассу");
+        float fuel = g.sys.fuel = 40; check(g.sys.refine(R_BIOMASS) && g.sys.fuel > fuel, "биомасса стала топливом");
+        Beast* p = pickBeast(g, TC_STALKER);
+        if (p) {
+          openSpot(g, 45); putAhead(g, *p, 8, 1.2f); size_t known = g.sys.bestiary.size();
+          { Controls c; c.scan = true; tick(c); }
+          for (int i = 0; i < 12; i++) { aimAt(g, centreOf(g, *p)); tick(none); }
+          check(g.held == H_SCANNER && g.sys.bestiary.size() > known && g.scan.progress >= 1, "сканер опознал зверя");
+          { Controls c; c.scan = true; tick(c); } check(g.held == H_SHOTGUN, "сканер убран, оружие вернулось");
+          { Controls c; c.slot = 3; tick(c); } tick(none); int nails = g.sys.nails; float hp = p->hp;
+          for (int i = 0; i < 20 && p->alive(); i++) { aimAt(g, centreOf(g, *p)); Controls c; c.fire = true; tick(c); }
+          check(g.sys.nails < nails && p->hp < hp, "гвоздемёт ранит");
+          { Controls c; c.flare = true; tick(c); } check(!g.fauna.flares.empty(), "сигнальный огонь брошен");
+          // нападение: хищник рядом и охотится на человека
+          Beast* a = pickBeast(g, TC_PACK, p);
+          if (a) {
+            g.fauna.flares.clear(); openSpot(g, 45); putAhead(g, *a, 5, 0); a->think = 0; a->target = -1; a->state = BS_CHASE; a->hunger = 1;
+            float low = 100; bool warned = false;
+            for (int i = 0; i < 80; i++) { g.sys.health = 100; g.update(.1f, none); low = std::min(low, g.sys.health); warned |= g.hunters > 0; }
+            check(warned && low < 100, "хищник нападает и кусает");
+          }
+        }
+        step = 5; } break;
       case 5: g.enterShip(); g.sys.fuel = 90; g.sys.fault[F_NOZZLE] = false; g.seated = true; g.takeoff(); check(g.loc == LOC_TAKEOFF, "взлёт"); step++; break;
       case 6: for (int i = 0; i < 8 && g.loc == LOC_TAKEOFF; i++) tick(none); if (g.loc == LOC_ORBIT) { check(true, "на орбите"); step++; } break;
       case 7: { int to = (g.pidx + 1) % (int)g.system.planets.size(); g.travel(to, false); check(g.loc == LOC_TRANSIT, "перелёт к соседней планете"); step++; } break;
@@ -76,6 +146,7 @@ static void saveShot(gpu::Image& img, const std::string& path) {
 struct Shot {
   std::string file, scene = "menu"; int frames = 12, planet = -1, w = 1600, h = 900;
   float yaw = 1e9f, pitch = 1e9f, tod = -1, dist = 6; bool noUi = false; int biome = -1, diet = 0, walk = -1; float run = 0;
+  int tactic = -1, held = H_DRILL; float sim = -1; bool record = false;
 };
 
 // проверка походки: зверь идёт (или бежит при --run) N кадров по 1/60; считаем, скользят ли опорные лапы и касаются ли земли
@@ -85,8 +156,8 @@ static const Beast* walkTest(Game& g, Beast& b, const Shot& s) {
   double slip = 0, gap = 0, speed = 0, tilt = 0, roll = 0; int ns = 0, n = 0;
   for (int f = 0; f < s.walk; f++) {
     vec3 fwd{std::sin(b.yaw), 0, std::cos(b.yaw)};
-    b.state = s.run > 0 && k.diet == 0 ? 2 : 1; b.timer = 100; b.goal = b.pos + fwd * 30.f; b.home = b.pos;
-    g.fauna.update(*g.planet, 1 / 60.f, b.pos, false);
+    b.state = s.run <= 0 ? BS_WALK : k.diet == 0 ? BS_FLEE : BS_CHASE; b.timer = 100; b.think = 1e9f; b.stamina = 1; b.target = -2; b.goal = b.pos + fwd * 30.f; b.home = b.pos;
+    Prey me; me.pos = b.pos; g.fauna.update(*g.planet, 1 / 60.f, me, false);
     bool measure = f > s.walk / 3;
     for (size_t i = 0; i < k.leg.size(); i++) {
       const auto& lg = k.leg[i]; vec3 w = (b.M * (b.bones[(size_t)lg.bone + 1] * vec4(lg.foot, 1))).xyz();
@@ -98,6 +169,20 @@ static const Beast* walkTest(Game& g, Beast& b, const Shot& s) {
   }
   if (ns) printf("походка: ног %d, скорость %.2f м/с, скольжение опорной лапы %.3f м/с, отрыв от земли %.3f м (бедро %.2f м), тангаж %.3f, крен %.3f рад\n", k.legs, speed / n, slip / ns, gap / ns, k.hipY, tilt / n, roll / n);
   return &b;
+}
+
+// --scene fight --record: «игрок» отбивается картечницей от стаи — для ролика и проверки глазами
+static void autoFight(Game& g, int frame) {
+  const Beast* target = nullptr; float best = 1e9f;
+  for (const Beast& b : g.fauna.beasts) if (b.alive() && b.target == -1) { float d = length(b.pos - g.pos); if (d < best) { best = d; target = &b; } }
+  static const Beast* last = nullptr; if (target) last = target;
+  Controls c; g.sys.health = 85;
+  if (last) {
+    vec3 d = centreOf(g, *last) - g.eyeWorld(); float yaw = std::atan2(-d.x, -d.z), pitch = std::atan2(d.y, std::sqrt(d.x * d.x + d.z * d.z));
+    float dy = std::fmod(yaw - g.yaw + 3 * PI, TAU) - PI; g.yaw += dy * .3f; g.pitch += (pitch - g.pitch) * .3f;
+    if (target && best < 7.5f && std::fabs(dy) < .12f && frame > 10) c.fire = c.firePressed = true;
+  }
+  g.update(1 / 20.f, c);
 }
 
 // расставляет игру в нужное для снимка положение
@@ -121,6 +206,49 @@ static void stage(Game& g, const Shot& s) {
   else if (s.scene == "map") { g.panel = P_GALAXY; }
   else if (s.scene == "eva") { g.exitShip(); g.pos = {-9, 4, 9}; g.yaw = -.85f; g.pitch = -.18f; }
   else if (s.scene == "warp") { g.pos = {0, 0, -1.6f}; g.sys.fault[F_LAMP] = false; g.travel((g.pidx + 1) % (int)g.system.planets.size(), true); g.transT = 3; g.pitch = -.08f; }
+  else if (s.scene == "arms" || s.scene == "scan" || s.scene == "gore" || s.scene == "hunt" || s.scene == "fight") {
+    g.buildSurface(); g.loc = LOC_SURFACE; g.sys.fault[F_LAMP] = false; if (s.tod >= 0) g.dayBase = s.tod;
+    g.exitShip(); openSpot(g, s.dist > 20 ? s.dist : 34);
+    Controls none; for (int i = 0; i < 6; i++) g.update(1 / 30.f, none);
+    g.sys.gear[0] = g.sys.gear[1] = g.sys.gear[2] = true; g.sys.nails = 40; g.sys.shells = 12;
+    int tactic = s.tactic >= 0 ? s.tactic : s.scene == "gore" ? TC_HERD : TC_PACK;
+    float dist = s.dist > 20 || s.dist == 6 ? 5 : s.dist;
+    Beast* b = pickBeast(g, tactic);
+    if (s.scene == "arms") { Controls c; c.slot = s.held + 1; if (s.held == H_SCANNER) c.scan = true, c.slot = 0; g.update(1 / 30.f, c); if (b) putAhead(g, *b, dist + 3, 1.3f, .6f); for (int i = 0; i < 20; i++) g.update(1 / 30.f, none); }
+    if (b && s.scene == "scan") {
+      putAhead(g, *b, dist, 1.25f, -.8f); { Controls c; c.scan = true; g.update(1 / 30.f, c); }
+      for (int i = 0; i < 70; i++) { aimAt(g, centreOf(g, *b)); g.update(1 / 30.f, none); }
+      g.yaw -= .14f;
+    }
+    if (b && s.scene == "gore") {
+      putAhead(g, *b, dist, 1.3f); { Controls c; c.slot = s.held == H_DRILL ? 4 : s.held + 1; g.update(1 / 30.f, c); }
+      for (int i = 0; i < 20; i++) g.update(1 / 30.f, none);
+      for (int shot = 0; shot < 12 && b->state != BS_DEAD; shot++) {
+        aimAt(g, centreOf(g, *b)); Controls c; c.fire = c.firePressed = true; g.update(1 / 30.f, c);
+        for (int i = 0; i < 34 && b->state != BS_DEAD; i++) g.update(1 / 30.f, none);
+      }
+      int wait = s.sim >= 0 ? (int)(s.sim * 30) : 150;
+      for (int i = 0; i < wait; i++) { aimAt(g, centreOf(g, *b) + vec3(0, .1f, 0)); g.update(1 / 30.f, none); }
+    }
+    if (b && s.scene == "fight") {
+      Controls c; c.slot = 4; g.update(1 / 30.f, c); for (int i = 0; i < 20; i++) g.update(1 / 30.f, none);
+      int n = 0;
+      for (Beast& o : g.fauna.beasts) if (o.alive() && o.kind == b->kind && n < 3) {
+        putAhead(g, o, 10.f + n * 3.5f, 0, (n == 0 ? .5f : n == 1 ? -3.f : 3.2f)); o.think = 0; o.target = -1; o.state = BS_CHASE; o.hunger = 1; o.cool = n * .7f; n++;
+      }
+      aimAt(g, centreOf(g, *b));
+    }
+    if (b && s.scene == "hunt") {
+      int n = 0;
+      for (Beast& o : g.fauna.beasts) if (o.alive() && o.kind == b->kind && n < 3) {
+        putAhead(g, o, 7.f + n * 2.2f, 0, (n == 0 ? 0 : n == 1 ? -3.4f : 3.6f)); o.think = 0; o.target = -1; o.state = BS_CHASE; o.hunger = 1; o.cool = n * .5f; n++;
+      }
+      int steps = (int)((s.sim >= 0 ? s.sim : .7f) * 30);
+      for (int i = 0; i < steps; i++) { g.sys.health = 80; aimAt(g, centreOf(g, *b)); g.update(1 / 30.f, none); }
+      printf("охотников: %d, ближайший %.1f м\n", g.hunters, g.threatDist);
+    }
+    if (b) printf("зверь: %s (%s), состояние: %s\n", g.fauna.kinds[b->kind].name.c_str(), g.fauna.kinds[b->kind].role.c_str(), stateName(b->state));
+  }
   else if (s.scene == "surface" || s.scene == "window" || s.scene == "ship" || s.scene == "creature") {
     g.buildSurface(); g.loc = LOC_SURFACE; g.sys.fault[F_LAMP] = false;
     if (s.tod >= 0) g.dayBase = s.tod;
@@ -130,8 +258,9 @@ static void stage(Game& g, const Shot& s) {
       if (s.scene == "surface") { g.pos = (g.shipMatrix() * vec4(0, 0, -11, 1)).xyz(); g.pos.y = g.planet->height(g.pos.x, g.pos.z); g.yaw = g.shipYaw; g.pitch = .02f; }
       if (s.scene == "ship") { g.pos = (g.shipMatrix() * vec4(-13, 0, -11, 1)).xyz(); g.pos.y = g.planet->height(g.pos.x, g.pos.z) + .2f; g.yaw = g.shipYaw - 2.27f; g.pitch = .04f; }
       if (s.scene == "creature") {
-        for (int i = 0; i < 30; i++) g.fauna.update(*g.planet, .1f, g.planet->landing, false);
-        const Beast* b = nullptr; for (const Beast& k : g.fauna.beasts) if (g.fauna.kinds[k.kind].diet == s.diet) { b = &k; break; }
+        Prey me; me.pos = g.planet->landing;
+        for (int i = 0; i < 30; i++) g.fauna.update(*g.planet, .1f, me, false);
+        const Beast* b = nullptr; for (const Beast& k : g.fauna.beasts) if (s.tactic >= 0 ? g.fauna.kinds[k.kind].tactic == s.tactic : g.fauna.kinds[k.kind].diet == s.diet) { b = &k; break; }
         if (!b && !g.fauna.beasts.empty()) b = &g.fauna.beasts[0];
         if (b && s.walk >= 0) b = walkTest(g, const_cast<Beast&>(*b), s);
         if (b) {
@@ -170,6 +299,10 @@ int main(int argc, char** argv) {
     else if (a == "--no-ui") shot.noUi = true;
     else if (a == "--biome") shot.biome = atoi(next().c_str());
     else if (a == "--diet") shot.diet = atoi(next().c_str());
+    else if (a == "--tactic") shot.tactic = atoi(next().c_str());
+    else if (a == "--held") shot.held = clampi(atoi(next().c_str()), 0, H_COUNT - 1);
+    else if (a == "--sim") shot.sim = (float)atof(next().c_str());
+    else if (a == "--record") shot.record = true;
   }
   bool test = !shot.file.empty();
   if (!app::create(test ? shot.w : 1600, test ? shot.h : 900, fullscreen && !test, test, "Дрейф")) { fprintf(stderr, "Не удалось открыть окно\n"); return 1; }
@@ -217,6 +350,8 @@ int main(int argc, char** argv) {
         c.vert = (in.down(K_SPACE) ? 1.f : 0) - (in.down(K_LCTRL) ? 1.f : 0);
         c.run = in.down(K_LSHIFT); c.jump = in.pressed(K_SPACE); c.use = in.down(K_E); c.usePressed = in.pressed(K_E);
         c.fire = in.mdown(0); c.firePressed = in.mpressed(0); c.scan = in.pressed(K_F); c.lamp = in.pressed(K_L);
+        c.crouch = in.down(K_LCTRL) || in.down(K_C); c.flare = in.pressed(K_G);
+        for (int i = 0; i < 4; i++) if (in.pressed(K_1 + i)) c.slot = i + 1;
       }
     }
     VkCommandBuffer cmd = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);
@@ -226,7 +361,8 @@ int main(int argc, char** argv) {
     bool landNow = g.pendingLand && f > 0;
     if (flowing) flow.run(g);
     else if (!test) g.update(dt, c);
-    else if (f > 0) { Controls none; float t = g.transT; g.update(shot.scene == "creature" && shot.walk < 0 ? 1 / 30.f : 1e-4f, none); if (shot.scene == "warp") g.transT = t; g.noticeT = 0; g.fade = 0; }
+    else if (shot.record) { autoFight(g, f); g.noticeT = 0; g.fade = 0; }
+    else if (f > 0) { Controls none; float t = g.transT; bool live = (shot.scene == "creature" && shot.walk < 0) || shot.scene == "scan"; g.update(live ? 1 / 30.f : 1e-4f, none); if (shot.scene == "warp") g.transT = t; g.noticeT = 0; g.fade = 0; }
     else g.update(1e-4f, Controls());
     g.compose(frame, dt);
     rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y));
@@ -242,6 +378,7 @@ int main(int argc, char** argv) {
     if (g.pendingAction) { g.runPending(); last = app::time(); }
     f++;
     if (flowing && !flow.done && f < 400) continue;
+    if (test && shot.record && f > 2) { gpu::waitIdle(); char n[32]; snprintf(n, sizeof n, "_%03d.png", f - 3); saveShot(uiImg, shot.file + n); }
     if (test && f >= (flowing ? 0 : shot.frames)) { gpu::waitIdle(); saveShot(uiImg, shot.file); break; }
   }
   if (!test && g.screen == SCR_PLAY) g.save();

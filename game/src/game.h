@@ -1,6 +1,8 @@
 // Состояние игры: где корабль, где человек, перелёты, взаимодействие, сохранение.
 #pragma once
+#include "arms.h"
 #include "audio.h"
+#include "gore.h"
 #include "life.h"
 #include "planet.h"
 #include "ship.h"
@@ -16,6 +18,15 @@ struct Controls {   // ввод одного кадра (в тестовых с�
   float mx = 0, my = 0, move = 0, strafe = 0, vert = 0, wheel = 0;
   bool run = false, jump = false, use = false, usePressed = false, fire = false, firePressed = false;
   bool scan = false, tab = false, esc = false, lamp = false;
+  bool crouch = false, flare = false;
+  int slot = 0;                        // 1..4 — выбрать инструмент
+};
+
+// что сейчас на экране сканера
+struct ScanInfo {
+  int beast = -1; uint32_t life = 0;
+  float progress = 0, linger = 0, dist = 0;
+  std::string other;                   // не зверь: месторождение
 };
 
 struct Game {
@@ -33,6 +44,13 @@ struct Game {
   uint32_t seenEvent = 0; int navSel = 0; bool haveStar = false; int starX = 0, starY = 0;
   Rng rng{12};
   std::map<uint64_t, float> mined;     // остаток в разработанных месторождениях
+  Gore gore; Arms arms;
+  int held = H_DRILL, weapon = H_DRILL;           // что в руках; weapon — к чему вернуться после сканера
+  float attackCool = 0, strikeIn = 0, swing = 0, kick = 0, flash = 0, raise = 1, crouchK = 0, noise = 3, beepT = 0, harvestT = 0, hitT = 0, safeT = 0;
+  bool hitKill = false, working = false, crouch = false;
+  float infoT = 0, slotT = 0;                    // сколько ещё показывать сведения о планете и ряд инструментов
+  ScanInfo scan;
+  int hunters = 0, threatKind = -1; float threatDist = 1e9f; vec3 threatPos;
   Particles streaks, thrustDust;
   float fov = 72;
 
@@ -47,6 +65,9 @@ struct Game {
   // действия (используются интерфейсом и тестами)
   void land();                          // генерирует поверхность и начинает спуск
   void buildSurface();                  // мир под текущей планетой
+  void dropWorld();                     // убрать поверхность и всё, что на ней
+  Prey prey() const;
+  void select(int item);
   void takeoff();
   void travel(int planet, bool warpDrive);
   void jump(int x, int y);
@@ -63,6 +84,10 @@ struct Game {
 private:
   void walk(float dt, const Controls& in);
   void interact(float dt, const Controls& in);
+  void combat(float dt, const Controls& in, bool drillFree);
+  void strike(float range, float damage, float stun, vec3 dir, float fatten);
+  Arms::Pose pose() const;
+  std::vector<Arms::Blip> blips(float range) const;
   void arrive(int planet);
   void die(const std::string& why);
   uint64_t depKey(int id) const;

@@ -1,7 +1,7 @@
 // Звук синтезируется на лету: гул реактора, насосы, щелчки, дыхание в скафандре, ветер, двигатели, бур, крики. Без музыки и голосов.
 #pragma once
 
-enum Sfx { SFX_CLICK, SFX_LAMP, SFX_STEP, SFX_STEP_METAL, SFX_PICK, SFX_DRILL_HIT, SFX_CRAFT, SFX_ERROR, SFX_ALARM, SFX_DOOR, SFX_IMPACT, SFX_HURT, SFX_CALL, SFX_SUIT, SFX_COUNT };
+enum Sfx { SFX_CLICK, SFX_LAMP, SFX_STEP, SFX_STEP_METAL, SFX_PICK, SFX_DRILL_HIT, SFX_CRAFT, SFX_ERROR, SFX_ALARM, SFX_DOOR, SFX_IMPACT, SFX_HURT, SFX_CALL, SFX_SUIT, SFX_GROWL, SFX_ROAR, SFX_SHOT, SFX_BOOM, SFX_BEEP, SFX_FLESH, SFX_SWISH, SFX_COUNT };
 
 namespace audio {
 struct State {

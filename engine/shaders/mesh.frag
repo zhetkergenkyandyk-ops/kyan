@@ -314,7 +314,11 @@ void main() {
   float ao = terr ? 1.0 : mix(1.0, orm.r, rmac.w);
   // геометрическое сглаживание бликов (меньше мерцания на мелких деталях)
   vec3 dn = fwidth(N); rough = max(rough, min(sqrt(dot(dn, dn)) * 0.35, 0.6));
-  if (inst[vI].flags.z == 4) skinDetail(N, a.rgb, rough);
+  if (inst[vI].flags.z == 4) {
+    skinDetail(N, a.rgb, rough);
+    float wet = clamp(1.0 - vCol.a, 0.0, 1.0);   // свежая кровь на шкуре: гладкая и блестящая
+    rough = mix(rough, 0.11, wet); N = normalize(mix(N, normalize(vN), wet * 0.6));
+  }
   if ((gFlags & 512) != 0) {   // снег лежит на всём, что смотрит вверх
     float sn = smoothstep(0.30, 0.72, N.y + (tNoise(vWP.xz * 5.0) - 0.5) * 0.55 + (tNoise(vWP.xz * 23.0) - 0.5) * 0.25);
     a.rgb = mix(a.rgb, vec3(0.72, 0.77, 0.86), sn * 0.92); rough = mix(rough, 0.65, sn); metal *= 1.0 - sn;

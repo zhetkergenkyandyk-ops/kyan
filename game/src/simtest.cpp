@@ -1,6 +1,8 @@
 // --simtest: проверка логики без видеокарты — стартовая система проходима, ремонт работает, долгая игра не ломает числа.
+#include "eco.h"
 #include "gait.h"
 #include "galaxy.h"
+#include "ragdoll.h"
 #include "systems.h"
 #include <cmath>
 #include <cstdio>
@@ -9,8 +11,78 @@ static const float GAIT_NET[gait::NW] = {
 #include "gait_weights.inc"
 };
 
+static float flatLen(vec3 v) { return std::sqrt(v.x * v.x + v.z * v.z); }
 static int fails = 0;
 #define CHECK(c, what) do { if (!(c)) { printf("ОШИБКА: %s\n", what); fails++; } } while (0)
+
+// долгая жизнь планеты: человек бродит вокруг корабля, звери живут своей жизнью
+static void ecoTest(const SystemDesc& sys, int idx, int& deaths) {
+  Planet P; P.generate(sys, idx);
+  Ecosystem e; e.spawn(P);
+  const PlanetDesc& d = P.desc;
+  int tactics[TC_COUNT] = {}; for (const BeastKind& k : e.kinds) tactics[k.tactic]++;
+  int predators = e.alive(1), herbs = e.alive(0), atStart = (int)e.beasts.size();
+  Prey me; me.outside = true; me.health = 100; vec3 goal = P.landing; Rng r(31);
+  const float dt = 1 / 20.f; float minutes = 30, damage = 0, huntedTime = 0, firstHit = -1; int attacks = 0, maxAlive = 0; bool bad = false;
+  float lastHit = -100; int encounters = 0, biggest = 0;
+  me.pos = P.landing + vec3(30, 0, 0);
+  for (int i = 0; i < (int)(minutes * 60 / dt); i++) {
+    float t = i * dt;
+    // человек: идёт к случайной точке в 40–220 м от корабля; раненый и преследуемый — бежит домой
+    bool hurt = me.health < 45;
+    if (flatLen(goal - me.pos) < 3 || (i % 900) == 0) { float a = r.range(0, TAU), q = r.range(40, 220); goal = P.landing + vec3(std::cos(a) * q, 0, std::sin(a) * q); }
+    vec3 to = (hurt ? P.landing : goal) - me.pos; to.y = 0; float l = length(to);
+    float speed = hurt ? 5.6f : 2.2f;
+    if (l > .5f) { vec3 dir = to * (1 / l); vec3 n = me.pos + dir * (speed * dt); if (!(P.water && P.height(n.x, n.z) < P.waterLevel - .8f)) me.pos = n; else goal = me.pos; me.look = dir; }
+    me.pos.y = P.height(me.pos.x, me.pos.z); me.noise = hurt ? 18.f : 8.f;
+    bool night = std::fmod(t, 600.f) > 390;
+    Ecosystem::Events ev = e.update(P, dt, me, night);
+    if (ev.damage > 0) { damage += ev.damage; me.health -= ev.damage; attacks++; if (firstHit < 0) firstHit = t; if (t - lastHit > 30) encounters++; lastHit = t; }
+    if (ev.hunters) huntedTime += dt;
+    biggest = std::max(biggest, ev.hunters);
+    if (me.health <= 0) { deaths++; me.health = 100; me.pos = P.landing + vec3(20, 0, 0); }
+    if (flatLen(me.pos - P.landing) < 16) me.health = std::min(100.f, me.health + 3 * dt);
+    else if (!ev.hunters) me.health = std::min(100.f, me.health + .2f * dt);
+    e.calls.clear(); e.blood.clear();
+    if (i % 400 == 0) { maxAlive = std::max(maxAlive, e.alive(0) + e.alive(1)); for (const Beast& b : e.beasts) if (!b.gone && !std::isfinite(b.pos.x + b.pos.y + b.pos.z + b.hp + b.M.m[12])) bad = true; }
+  }
+  printf("  %-14s %-12s видов %zu (стая %d, засада %d, гигант %d, ночные %d, пикирующие %d), хищников %d, травоядных %d\n", d.name.c_str(), biomeName(d.biome), e.kinds.size(), tactics[TC_PACK], tactics[TC_STALKER], tactics[TC_APEX], tactics[TC_NIGHT], tactics[TC_DIVER], predators, herbs);
+  printf("     %.0f мин: нападений %d (укусов %d, урон %.0f), первый укус на %.0f-й с, под охотой %.0f%% времени, разом до %d; охот %d, смертей зверей %d, рождений %d, особей %d→%zu\n",
+         minutes, encounters, attacks, damage, firstHit, huntedTime / (minutes * 60) * 100, biggest, e.statHunts, e.statKills, e.statBirths, atStart, e.beasts.size());
+  CHECK(!bad, "числа экосистемы остаются конечными");
+  CHECK(predators >= 1, "на живой планете есть хищники");
+  CHECK(encounters >= 3, "хищники иногда нападают");
+  CHECK(huntedTime < minutes * 60 * .4f, "но не травят без передышки");
+  CHECK(firstHit < 0 || firstHit > 45, "после посадки есть время осмотреться");
+  CHECK(e.statKills > 0, "хищники охотятся");
+  CHECK(maxAlive <= atStart * 2 && (int)e.beasts.size() <= atStart * 2, "поголовье не растёт без конца");
+}
+
+// регдолл: убитый зверь падает, укладывается на землю и замирает, не разваливаясь
+static void ragdollTest(const SystemDesc& sys, int idx) {
+  Planet P; P.generate(sys, idx);
+  Ecosystem e; e.spawn(P);
+  Prey me; me.pos = P.landing; int n = 0, slept = 0; float worst = 0, height = 0; bool bad = false;
+  for (int i = 0; i < 20; i++) e.update(P, .05f, me, false);
+  for (int i = 0; i < (int)e.beasts.size(); i++) {
+    if (!e.beasts[i].alive()) continue;
+    Ecosystem::Hit h; h.beast = i; h.bone = 1;
+    h.point = (e.drawMatrix(e.beasts[i]) * e.beasts[i].bones[1] * vec4(e.kinds[e.beasts[i].kind].bones[1].a, 1)).xyz();
+    e.wound(h, vec3(1, 0, 0), 9999, 0, true, me); n++;
+  }
+  for (int i = 0; i < 20 * 14; i++) { e.update(P, .05f, me, false); e.blood.clear(); e.calls.clear(); }
+  for (const Beast& b : e.beasts) {
+    if (b.gone || b.state != BS_DEAD || !b.rag) continue;
+    const Ragdoll& g = *b.rag; slept += g.asleep;
+    for (const vec3& q : g.p) { if (!std::isfinite(q.x + q.y + q.z)) bad = true; else height = std::max(height, q.y - std::max(P.height(q.x, q.z), P.water ? P.waterLevel : -1e9f) - (e.kinds[b.kind].bodyR + e.kinds[b.kind].legLen) * b.scale() * 1.6f); }
+    for (const Ragdoll::Link& c : g.links) if (c.k >= .9f) { float l = length(g.p[c.a] - g.p[c.b]); worst = std::max(worst, std::fabs(l - clampf(l, c.lo, c.hi)) / std::max(c.hi, .1f)); }
+  }
+  printf("Регдолл: туш %d, улеглись %d, наибольшее растяжение связей %.0f%%, выше своего роста над землёй %.2f м\n", n, slept, worst * 100, std::max(0.f, height));
+  CHECK(!bad, "регдолл не взрывается");
+  CHECK(n > 0 && slept >= n * 9 / 10, "туши укладываются и замирают");
+  CHECK(worst < .25f, "тело не растягивается");
+  CHECK(height < .3f, "мёртвые не висят в воздухе");
+}
 
 int simTest() {
   galaxy::seed = 7;
@@ -69,6 +141,14 @@ int simTest() {
   }
   printf("Нейросеть походки: %d прогонов, неудачных %d, средняя ошибка скорости %.3f\n", gaitRuns, gaitBad, gaitErr / gaitRuns);
   CHECK(gaitBad == 0, "звери ходят и бегают, не падая");
+  // экосистема на настоящем рельефе стартовой системы
+  printf("Экосистема:\n"); int deaths = 0;
+  for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].landable() && s.planets[i].life > .05f) ecoTest(s, i, deaths);
+  printf("  погиб бы безоружный бродяга: %d раз\n", deaths);
+  for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].biome == B_FOREST) ragdollTest(s, i);
+  // сохранение снаряжения и изученных видов
+  { Systems a; a.gear[1] = true; a.nails = 17; a.flares = 5; a.bestiary = {11u, 22u}; a.inv[R_BIOMASS] = 4;
+    Systems b; CHECK(b.load(a.save()) && b.gear[1] && !b.gear[0] && b.nails == 17 && b.flares == 5 && b.bestiary.count(22u) && b.inv[R_BIOMASS] == 4, "снаряжение и бестиарий сохраняются"); }
   printf(fails ? "ИТОГ: ошибок %d\n" : "ИТОГ: всё в порядке\n", fails);
   return fails ? 1 : 0;
 }

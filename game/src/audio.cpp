@@ -50,6 +50,21 @@ static float voiceSample(Voice& v) {
       s = lpf(v.lp, s, 2200);
     } break;
     case SFX_SUIT: len = .5f; s = lpf(v.lp, n, 1800) * env(t, .08f, .12f) * .4f; break;
+    case SFX_GROWL: {   // низкое горловое рычание с дрожью
+      len = 1.1f; float f = 78 * v.pitch * (1 + .08f * std::sin(t * 9) + (n * .06f));
+      float a = osc(f), saw = v.ph * 2 - 1, rattle = .45f + .55f * std::pow(.5f + .5f * std::sin(t * TWO_PI * 27 * (1 + .1f * std::sin(t * 5))), 2.f);
+      s = lpf(v.lp, std::tanh((a * .6f + saw + lpf(v.lp2, n, 900) * 1.8f) * 2.2f), 1100 * v.pitch) * rattle * std::sin(3.14159f * std::fmin(t / len, 1.f)) * .55f;
+    } break;
+    case SFX_ROAR: {
+      len = 2.1f; float f = 105 * v.pitch * (1 + .55f * std::sin(3.14159f * std::fmin(t / len, 1.f)) + .12f * n);
+      float a = osc(f), saw = v.ph * 2 - 1, hoarse = lpf(v.lp2, n, 1800);
+      s = lpf(v.lp, std::tanh((a + saw * .8f + std::sin(v.ph * TWO_PI * 1.49f) * .5f + hoarse * 2.4f) * 3.f), 1700 * v.pitch) * env(t, .12f, .9f) * std::fmin(1.f, (len - t) * 2.5f) * .8f;
+    } break;
+    case SFX_SHOT: len = .3f; s = lpf(v.lp, n, 4200) * env(t, .0008f, .016f) * 1.3f + osc(190 * v.pitch * std::exp(-t * 14)) * env(t, .001f, .05f) * .8f; break;
+    case SFX_BOOM: len = 1.1f; s = std::tanh(lpf(v.lp, n, 2600 * std::exp(-t * 6) + 220) * env(t, .0008f, .12f) * 6 + osc(70 * std::exp(-t * 3)) * env(t, .002f, .2f) * 1.6f + (t > .55f && t < .6f ? n * .3f : 0) + (t > .72f && t < .76f ? n * .25f : 0)); break;
+    case SFX_BEEP: len = .09f; s = osc(1250 * v.pitch) * env(t, .002f, .035f) * .35f; break;
+    case SFX_FLESH: len = .35f; s = lpf(v.lp, n, 900 * v.pitch) * env(t, .002f, .035f) * 2.6f + lpf(v.lp2, n, 3500) * env(t, .012f, .06f) * .5f * (.5f + .5f * std::sin(t * 260)) + osc(85 - t * 90) * env(t, .002f, .07f) * .7f; break;
+    case SFX_SWISH: len = .3f; { float w = std::sin(3.14159f * std::fmin(t / len, 1.f)); s = (lpf(v.lp, n, 400 + 2600 * w) - lpf(v.lp2, n, 300)) * w * w * .9f; } break;
     default: break;
   }
   v.t += 1.f / SR;

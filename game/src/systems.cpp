@@ -30,6 +30,29 @@ const UpgradeDef& upgradeDef(int u) {
   return d[u];
 }
 
+const GearDef& gearDef(int g) {
+  static const GearDef d[G_COUNT] = {
+    {"Копьё", "ближний бой, 3 метра: тихо и без патронов", {{R_IRON, 2}, {R_CARBON, 1}, {0, 0}}, 1},
+    {"Гвоздемёт", "стреляет на 60 м, очередью", {{R_IRON, 2}, {R_COPPER, 2}, {R_POLYMER, 1}}, 1},
+    {"Картечница", "в упор валит и отбрасывает", {{R_TITANIUM, 2}, {R_IRON, 2}, {R_COPPER, 1}}, 1},
+    {"Гвозди ×20", "заряд для гвоздемёта", {{R_IRON, 1}, {0, 0}, {0, 0}}, 20},
+    {"Картечь ×6", "заряд для картечницы", {{R_IRON, 1}, {R_CARBON, 1}, {0, 0}}, 6},
+    {"Сигнальные огни ×2", "отпугивают хищников, клавиша G", {{R_CARBON, 1}, {0, 0}, {0, 0}}, 2},
+  };
+  return d[g];
+}
+bool Systems::craftGear(int g) {
+  const GearDef& d = gearDef(g);
+  if (g < 3 && gear[g]) return false;
+  if (!canPay(d.need)) return false;
+  pay(d.need);
+  if (g < 3) { gear[g] = true; if (g == G_NAILER) nails += 12; if (g == G_SHOTGUN) shells += 4; }
+  else if (g == G_NAILS) nails += d.amount;
+  else if (g == G_SHELLS) shells += d.amount;
+  else flares += d.amount;
+  say(std::string("Собрано: ") + d.name); return true;
+}
+
 void Systems::breakPart(int f) {
   if (fault[f]) return;
   fault[f] = true; known[f] = false;
@@ -53,7 +76,7 @@ bool Systems::upgrade(int u) {
   pay(d.need); up[u]++; say(std::string("Улучшено: ") + d.name); return true;
 }
 bool Systems::refine(int res) {
-  float yield = res == R_DEUTERIUM ? 30 : res == R_ICE ? 12 : res == R_CARBON ? 5 : res == R_URANIUM ? 45 : 0;
+  float yield = res == R_DEUTERIUM ? 30 : res == R_ICE ? 12 : res == R_CARBON ? 5 : res == R_URANIUM ? 45 : res == R_BIOMASS ? 8 : 0;
   if (yield == 0 || inv[res] <= 0 || fuel >= fuelCap() - 1) return false;
   inv[res]--; fuel = std::min(fuelCap(), fuel + yield); heat = std::min(100.f, heat + 3); say(std::string("Переработано в топливо: ") + resName(res)); return true;
 }
@@ -138,6 +161,8 @@ std::string Systems::save() const {
   o << "fault"; for (bool v : fault) o << ' ' << v; o << '\n';
   o << "known"; for (bool v : known) o << ' ' << v; o << '\n';
   o << "up"; for (int v : up) o << ' ' << v; o << '\n';
+  o << "gear " << gear[0] << ' ' << gear[1] << ' ' << gear[2] << ' ' << nails << ' ' << shells << ' ' << flares << '\n';
+  o << "known_species"; for (uint32_t v : bestiary) o << ' ' << v; o << '\n';
   return o.str();
 }
 bool Systems::load(const std::string& text) {
@@ -150,6 +175,8 @@ bool Systems::load(const std::string& text) {
     else if (k == "fault") for (bool& v : fault) s >> v;
     else if (k == "known") for (bool& v : known) s >> v;
     else if (k == "up") for (int& v : up) s >> v;
+    else if (k == "gear") s >> gear[0] >> gear[1] >> gear[2] >> nails >> shells >> flares;
+    else if (k == "known_species") { uint32_t v; bestiary.clear(); while (s >> v) bestiary.insert(v); }
   }
   return got > 0;
 }

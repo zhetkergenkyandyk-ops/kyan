@@ -14,14 +14,6 @@ static void text(ImDrawList* d, ImVec2 p, float size, ImU32 col, const std::stri
 }
 static ImVec2 textSize(float size, const std::string& t, float wrap = 0) { return ui::fontHud->CalcTextSizeA(size * S, 1e6f, wrap * S, t.c_str()); }
 
-static void bar(ImDrawList* d, ImVec2 p, float w, const char* label, float v, float vmax, ImU32 col) {
-  float k = saturate(v / vmax); if (k < .2f) col = rgba(1.f, .25f, .18f);
-  text(d, p, 14, rgba(.8f, .9f, 1.f, .9f), label);
-  char b[16]; snprintf(b, sizeof b, "%d", (int)std::ceil(v)); text(d, {p.x + w * S, p.y}, 14, col, b, 2);
-  float y = p.y + 19 * S; d->AddRectFilled({p.x, y}, {p.x + w * S, y + 5 * S}, rgba(0, 0, 0, .5f), 3 * S);
-  d->AddRectFilled({p.x, y}, {p.x + w * S * k, y + 5 * S}, col, 3 * S);
-}
-
 static bool button(const char* label, float w, bool enabled = true) {
   ImGui::BeginDisabled(!enabled); bool r = ImGui::Button(label, {w * S, 34 * S}); ImGui::EndDisabled();
   if (r) audio::play(SFX_CLICK, .6f);
@@ -78,63 +70,138 @@ void Game::uiMenu() {
 static const char* HELP =
   "WASD — ходить          Мышь — смотреть\n"
   "Shift — бежать           Пробел — прыжок / вверх в космосе\n"
-  "Ctrl — вниз в космосе    E — действие (удерживать: чинить)\n"
-  "ЛКМ — бур (добыча и самозащита)\n"
-  "F — сканер: что передо мной и какова планета\n"
+  "Ctrl / C — присесть (тише) / вниз в космосе\n"
+  "E — действие (удерживать: чинить, разделывать тушу)\n"
+  "1 бур · 2 копьё · 3 гвоздемёт · 4 картечница\n"
+  "ЛКМ — удар / выстрел       G — сигнальный огонь\n"
+  "F — сканер (в нём ЛКМ — анализ планеты)\n"
   "L — фонарь            Tab — состояние корабля\n"
   "Esc — пауза            F11 — полный экран\n\n"
   "Что-то сломалось: подойдите, удерживайте E для диагностики,\n"
   "добудьте сырьё, соберите деталь на верстаке, установите.\n"
-  "Топливо делается у двигателя из льда, дейтерия, урана или углерода.";
+  "Топливо: лёд, дейтерий, уран, углерод — или биомасса из туш.\n"
+  "Хищники не подходят к самому кораблю и боятся сигнального огня.";
 
 void Game::uiHud() {
   ImGuiIO& io = ImGui::GetIO(); ImDrawList* d = ImGui::GetBackgroundDrawList(); ImVec2 sz = io.DisplaySize; ImVec2 c{sz.x * .5f, sz.y * .5f};
-  bool outside = who != IN_SHIP;
+  bool outside = who != IN_SHIP, scanning = who == ON_FOOT && held == H_SCANNER;
   if (outside) {
-    // стекло шлема: затемнение по краям и ободок
-    for (int i = 0; i < 4; i++) {   // мягкое затемнение: четыре вложенных слоя
-      float ex = sz.x * (.04f + i * .045f), ey = sz.y * (.06f + i * .055f); ImU32 k = rgba(0, 0, 0, .22f), o = rgba(0, 0, 0, 0);
+    // стекло шлема: лёгкое затемнение по краям
+    for (int i = 0; i < 3; i++) {
+      float ex = sz.x * (.04f + i * .04f), ey = sz.y * (.05f + i * .05f); ImU32 k = rgba(0, 0, 0, .17f), o = rgba(0, 0, 0, 0);
       d->AddRectFilledMultiColor({0, 0}, {ex, sz.y}, k, o, o, k); d->AddRectFilledMultiColor({sz.x - ex, 0}, sz, o, k, k, o);
       d->AddRectFilledMultiColor({0, 0}, {sz.x, ey}, k, k, o, o); d->AddRectFilledMultiColor({0, sz.y - ey}, sz, o, o, k, k);
     }
     float r = std::sqrt(c.x * c.x + c.y * c.y);
-    d->AddCircle(c, r * .985f, rgba(.015f, .018f, .022f, 1), 160, r * .13f);
-    d->AddCircle(c, r * .918f, rgba(.55f, .75f, .85f, .18f), 160, 2 * S);
-    d->AddBezierCubic({sz.x * .16f, sz.y * .2f}, {sz.x * .3f, sz.y * .07f}, {sz.x * .45f, sz.y * .05f}, {sz.x * .56f, sz.y * .06f}, rgba(1, 1, 1, .09f), 7 * S);
-    float bx = sz.x * .11f, by = sz.y - 190 * S;
-    bar(d, {bx, by}, 210, "Кислород скафандра", sys.suitO2, sys.suitCap(), rgba(.35f, .8f, 1.f));
-    bar(d, {bx, by + 36 * S}, 210, "Здоровье", sys.health, 100, rgba(.45f, 1.f, .55f));
-    bar(d, {bx, by + 72 * S}, 210, "Фильтр", sys.filter, 100, rgba(1.f, .8f, .3f));
-    const PlanetDesc& p = here(); char b[200];
+    d->AddCircle(c, r * 1.02f, rgba(.012f, .015f, .02f, 1), 160, r * .1f);
+    // показатели скафандра — только те, за которыми сейчас надо следить
+    const PlanetDesc& p = here(); bool bad = who == EVA || !p.breathable();
+    float y = sz.y - 46 * S;
+    auto gauge = [&](const char* label, float v, float vmax, ImU32 col) {
+      float k = saturate(v / vmax); if (k < .25f) col = rgba(1.f, .25f, .18f, .75f + .25f * std::sin(time * 7));
+      float x = 40 * S;
+      text(d, {x, y - 8 * S}, 13, rgba(.82f, .9f, 1.f, .9f), label);
+      d->AddRectFilled({x + 34 * S, y - 2 * S}, {x + 164 * S, y + 3 * S}, rgba(0, 0, 0, .45f), 3 * S);
+      d->AddRectFilled({x + 34 * S, y - 2 * S}, {x + 34 * S + 130 * S * k, y + 3 * S}, col, 3 * S);
+      y -= 22 * S;
+    };
+    if (sys.filter < 99 || p.toxin > .004f) gauge("ФЛ", sys.filter, 100, rgba(1.f, .8f, .3f, .9f));
+    if (bad || sys.suitO2 < sys.suitCap() - 1) gauge("O2", sys.suitO2, sys.suitCap(), rgba(.35f, .8f, 1.f, .9f));
+    if (sys.health < 99.5f) gauge("HP", sys.health, 100, rgba(.45f, 1.f, .55f, .9f));
+    char b[200];
     if (who == ON_FOOT && planet) {
-      float t = planet->temperature(pos.x, pos.z) - (std::sin((dayT() - .25f) * TAU) < 0 ? 14 : 0);
-      snprintf(b, sizeof b, "%s · %.0f °C · %.2f атм · %.2f g", p.name.c_str(), t, p.pressure, p.gravity / 9.81f);
-      text(d, {sz.x * .11f, 70 * S}, 15, rgba(.75f, .9f, 1.f, .9f), b);
-      text(d, {sz.x * .11f, 92 * S}, 13, p.breathable() ? rgba(.5f, 1.f, .6f, .9f) : p.toxin > .004f ? rgba(1.f, .85f, .25f, .95f) : rgba(1.f, .6f, .4f, .9f),
-           p.breathable() ? "Воздух пригоден" : p.toxin > .004f ? "Атмосфера ядовита" : "Дышать нельзя");
+      if (infoT > 0 && panel == P_NONE) {   // сведения о планете — только что вышли
+        float a = saturate(infoT), t = planet->temperature(pos.x, pos.z) - (std::sin((dayT() - .25f) * TAU) < 0 ? 14 : 0);
+        snprintf(b, sizeof b, "%s · %.0f °C · %.2f g · %s", p.name.c_str(), t, p.gravity / 9.81f, p.breathable() ? "воздух пригоден" : p.toxin > .004f ? "воздух ядовит" : "дышать нельзя");
+        text(d, {40 * S, 34 * S}, 14, rgba(.82f, .92f, 1.f, .9f * a), b);
+      }
       vec3 to = planet->landing - pos; float dist = std::sqrt(to.x * to.x + to.z * to.z);
-      if (dist > 25) { float ang = std::atan2(-to.x, -to.z) - yaw; while (ang > PI) ang -= TAU; while (ang < -PI) ang += TAU;
-        snprintf(b, sizeof b, "Корабль: %d м, %s", (int)dist, std::fabs(ang) < .35f ? "прямо" : std::fabs(ang) > 2.6f ? "позади" : ang > 0 ? "слева" : "справа"); text(d, {c.x, 62 * S}, 16, rgba(1.f, .75f, .35f, .95f), b, 1); }
+      if (dist > 45) {   // метка корабля: стрелка в сторону дома
+        float ang = std::atan2(-to.x, -to.z) - yaw; while (ang > PI) ang -= TAU; while (ang < -PI) ang += TAU;
+        ImVec2 q{c.x, 40 * S}; float a = -ang, ux = std::sin(a), uy = -std::cos(a);
+        d->AddTriangleFilled({q.x + ux * 9 * S, q.y + uy * 9 * S}, {q.x - ux * 5 * S - uy * 6 * S, q.y - uy * 5 * S + ux * 6 * S}, {q.x - ux * 5 * S + uy * 6 * S, q.y - uy * 5 * S - ux * 6 * S}, rgba(.5f, .75f, 1.f, .85f));
+        snprintf(b, sizeof b, "%d м", (int)dist); text(d, {c.x, 52 * S}, 12, rgba(.7f, .85f, 1.f, .8f), b, 1);
+      }
     } else {
-      float tether = length(pos - vec3(0, 1.2f, 5.4f)); snprintf(b, sizeof b, "Трос %.0f / 25 м", tether); text(d, {c.x, 62 * S}, 16, rgba(.75f, .9f, 1.f, .9f), b, 1);
+      float tether = length(pos - vec3(0, 1.2f, 5.4f)); snprintf(b, sizeof b, "Трос %.0f / 25 м", tether); text(d, {c.x, 40 * S}, 13, rgba(.75f, .9f, 1.f, .85f), b, 1);
     }
-  } else if (panel == P_NONE) {
-    text(d, {24 * S, sz.y - 34 * S}, 12, rgba(.65f, .75f, .85f, .55f), "Tab — состояние · F — сканер · Esc — пауза", 0, 0, false);
+  } else if (panel == P_NONE && seated) {
+    text(d, {24 * S, sz.y - 34 * S}, 12, rgba(.65f, .75f, .85f, .55f), "Tab — состояние · Esc — пауза", 0, 0, false);
+  }
+  if (who == ON_FOOT && planet && panel == P_NONE) {
+    // что в руках и сколько зарядов — одной строкой в углу
+    const char* names[] = {"Бур", "Копьё", "Гвоздемёт", "Картечница", "Сканер"};
+    std::string now = names[held];
+    if (held == H_NAILER) now += "  " + std::to_string(sys.nails);
+    if (held == H_SHOTGUN) now += "  " + std::to_string(sys.shells);
+    text(d, {sz.x - 40 * S, sz.y - 56 * S}, 17, rgba(.93f, .97f, 1.f, .92f), now, 2);
+    text(d, {sz.x - 40 * S, sz.y - 34 * S}, 12, rgba(1.f, .66f, .4f, .8f), "G · огни " + std::to_string(sys.flares), 2);
+    if (slotT > 0) {   // ряд инструментов появляется при смене и гаснет
+      float a = saturate(slotT), w = 96 * S, x = c.x - w * 2.5f, y = sz.y - 48 * S;
+      for (int i = 0; i < 5; i++) {
+        bool have = i == H_DRILL || i == H_SCANNER || sys.gear[i - 1], on = held == i;
+        std::string label = (i == 4 ? std::string("F") : std::to_string(i + 1)) + "  " + (i == 3 ? "Картечь" : names[i]);
+        text(d, {x + w * .5f, y}, 12, on ? rgba(1.f, .72f, .3f, a) : rgba(.85f, .92f, 1.f, (have ? .75f : .28f) * a), label, 1);
+        if (on) d->AddRectFilled({x + 14 * S, y + 19 * S}, {x + w - 14 * S, y + 21 * S}, rgba(1.f, .65f, .2f, a), 1 * S);
+        x += w;
+      }
+    }
+    // угроза: дуга со стороны хищника и расстояние
+    if (hunters && threatDist < 60) {
+      vec3 fw{-std::sin(yaw), 0, -std::cos(yaw)}, rt{std::cos(yaw), 0, -std::sin(yaw)}, v = threatPos - pos;
+      float ang = std::atan2(dot(v, rt), dot(v, fw)), a = ang - PI * .5f, near_ = saturate(1 - threatDist / 60), pulse = .8f + .2f * std::sin(time * (5 + near_ * 9)), R = sz.y * .24f;
+      ImU32 red = rgba(1.f, .2f, .1f, (.4f + .55f * near_) * pulse);
+      d->PathArcTo(c, R, a - .16f, a + .16f, 20); d->PathStroke(red, 0, (3 + near_ * 5) * S);
+      char b[32]; snprintf(b, sizeof b, "%d м", (int)threatDist);
+      text(d, {c.x + std::cos(a) * (R + 26 * S), c.y + std::sin(a) * (R + 26 * S) - 9 * S}, 16, red, b, 1);
+    }
+  }
+  if (hitT > 0) {
+    float a = saturate(hitT / .2f), r0 = 6 * S, r1 = (hitKill ? 15 : 11) * S; ImU32 col = hitKill ? rgba(1.f, .2f, .15f, a) : rgba(1.f, 1.f, 1.f, a);
+    for (int i = 0; i < 4; i++) { float sx = i & 1 ? 1.f : -1.f, sy = i & 2 ? 1.f : -1.f; d->AddLine({c.x + sx * r0, c.y + sy * r0}, {c.x + sx * r1, c.y + sy * r1}, col, 2 * S); }
+  }
+  // сканер: короткая карточка у края
+  if (scanning && panel == P_NONE && planet && scanT <= 0) {
+    float w = 280 * S, x = sz.x - 40 * S - w, y = sz.y * .16f;
+    bool target = scan.beast >= 0 && scan.beast < (int)fauna.beasts.size() && fauna.beasts[scan.beast].life == scan.life && !fauna.beasts[scan.beast].gone;
+    if (target) {
+      const Beast& b = fauna.beasts[scan.beast]; const BeastKind& k = fauna.kinds[b.kind];
+      bool done = scan.progress >= 1; float thr = k.threat();
+      float ah = done ? textSize(14, k.advice, 252).y : 0, h = done ? 102 * S + ah : 56 * S;
+      d->AddRectFilled({x, y}, {x + w, y + h}, rgba(.008f, .045f, .075f, .72f), 8 * S);
+      d->AddRectFilled({x, y}, {x + 3 * S, y + h}, done && thr >= .3f ? rgba(1.f, .35f, .25f) : rgba(.3f, .85f, 1.f), 2 * S);
+      float cx = x + 14 * S, cy = y + 8 * S;
+      text(d, {cx, cy}, 18, rgba(.94f, .98f, 1.f), done ? k.name : "Анализ…");
+      if (!done) {
+        d->AddRectFilled({cx, y + 40 * S}, {x + w - 14 * S, y + 44 * S}, rgba(0, 0, 0, .5f), 2 * S);
+        d->AddRectFilled({cx, y + 40 * S}, {cx + (w - 28 * S) * scan.progress, y + 44 * S}, rgba(.3f, .85f, 1.f), 2 * S);
+        d->AddCircle(c, (30 - 14 * scan.progress) * S, rgba(.4f, .9f, 1.f, .8f), 4, 1.5f * S);
+      } else {
+        for (int i = 0; i < 5; i++) d->AddCircleFilled({x + w - (62 - i * 11) * S, cy + 12 * S}, 3.5f * S, i < (int)std::ceil(thr * 5) ? rgba(1.f, .7f - i * .12f, .15f) : rgba(.3f, .36f, .42f, .8f));
+        cy += 24 * S;
+        text(d, {cx, cy}, 14, thr >= .3f ? rgba(1.f, .55f, .4f) : rgba(.55f, 1.f, .65f), k.role); cy += 21 * S;
+        float hp = saturate(b.hp / (k.hp * (.5f + .5f * b.age)));
+        d->AddRectFilled({cx, cy}, {x + w - 14 * S, cy + 3 * S}, rgba(0, 0, 0, .55f), 2 * S);
+        d->AddRectFilled({cx, cy}, {cx + (w - 28 * S) * hp, cy + 3 * S}, hp < .35f ? rgba(1.f, .3f, .2f) : rgba(.4f, 1.f, .55f), 2 * S); cy += 9 * S;
+        std::string line = std::string(b.state == BS_DEAD ? "мёртв" : b.stun > 0 ? "оглушён" : stateName(b.state)) + " · " + std::to_string((int)scan.dist) + " м · биомасса " + std::to_string(b.state == BS_DEAD ? (int)std::round(b.meat) : k.meat);
+        text(d, {cx, cy}, 14, rgba(.84f, .92f, 1.f), line); cy += 22 * S;
+        text(d, {cx, cy}, 14, rgba(1.f, .82f, .5f), k.advice, 0, 252);
+      }
+    } else text(d, {sz.x - 40 * S, y}, 13, rgba(.75f, .9f, 1.f, .8f), scan.other.empty() ? "ЛКМ — анализ планеты" : scan.other, 2);
   }
   // прицел и подсказка
   if (panel == P_NONE && !(who == IN_SHIP && seated)) d->AddCircleFilled(c, 2.2f * S, rgba(1, 1, 1, .7f));
   if (!prompt.empty() && panel == P_NONE) {
-    ImVec2 ts = textSize(17, prompt, 620); ImVec2 p{c.x - ts.x * .5f, sz.y * .68f};
-    d->AddRectFilled({p.x - 14 * S, p.y - 9 * S}, {p.x + ts.x + 14 * S, p.y + ts.y + 9 * S}, rgba(.01f, .04f, .07f, .72f), 6 * S);
-    text(d, p, 17, rgba(.92f, .97f, 1.f), prompt, 0, 620);
+    ImVec2 ts = textSize(15, prompt, 620); ImVec2 p{c.x - ts.x * .5f, sz.y * .62f};
+    d->AddRectFilled({p.x - 11 * S, p.y - 6 * S}, {p.x + ts.x + 11 * S, p.y + ts.y + 6 * S}, rgba(.01f, .04f, .07f, .6f), 5 * S);
+    text(d, p, 15, rgba(.92f, .97f, 1.f), prompt, 0, 620);
   }
   if (hold > .01f) {
     d->PathArcTo(c, 20 * S, -PI * .5f, -PI * .5f + TAU * saturate(hold), 48); d->PathStroke(rgba(1.f, .6f, .15f), 0, 4 * S);
   }
   if (noticeT > 0 && !notice.empty()) {
-    float a = saturate(noticeT); ImVec2 ts = textSize(17, notice, 800); ImVec2 p{c.x - ts.x * .5f, outside ? 100 * S : 34 * S};
-    d->AddRectFilled({p.x - 16 * S, p.y - 8 * S}, {p.x + ts.x + 16 * S, p.y + ts.y + 8 * S}, rgba(.01f, .03f, .05f, .6f * a), 6 * S);
-    text(d, p, 17, rgba(1.f, .88f, .65f, a), notice, 0, 800);
+    float a = saturate(noticeT); ImVec2 ts = textSize(14, notice, 800); ImVec2 p{c.x - ts.x * .5f, outside ? 80 * S : 34 * S};
+    text(d, p, 14, rgba(1.f, .88f, .65f, a), notice, 0, 800);
   }
   if (scanT > 0 && !scanText.empty()) {
     float a = saturate(scanT); ImVec2 ts = textSize(15, scanText, 430); float x = sz.x - ts.x - (outside ? sz.x * .09f : 40 * S), y = sz.y * .2f;
@@ -283,6 +350,20 @@ void Game::uiPanels() {
           }
           ImGui::EndChild(); ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("Оружие")) {
+          ImGui::BeginChild("gear", {0, -44 * S});
+          for (int g = 0; g < G_COUNT; g++) {
+            const GearDef& gd = gearDef(g); ImGui::PushID(200 + g);
+            bool have = g < 3 && sys.gear[g];
+            if (button(have ? "Готово" : "Собрать", 110, !have && sys.canPay(gd.need))) { if (sys.craftGear(g)) audio::play(SFX_CRAFT, 1, g < 3 ? .8f : 1.2f); }
+            ImGui::SameLine(); ImGui::BeginGroup();
+            int has = g == G_NAILS ? sys.nails : g == G_SHELLS ? sys.shells : g == G_FLARES ? sys.flares : -1;
+            if (has >= 0) ImGui::Text("%s  (есть: %d) — %s", gd.name, has, gd.info); else ImGui::Text("%s — %s", gd.name, gd.info);
+            ImGui::TextDisabled("%s", costText(gd.need, sys.inv).c_str());
+            ImGui::EndGroup(); ImGui::PopID();
+          }
+          ImGui::EndChild(); ImGui::EndTabItem();
+        }
         if (ImGui::BeginTabItem("Медицина")) {
           ImGui::Text("Здоровье %.0f%%", sys.health);
           if (button("Обработать раны (Углерод 1, Полимеры 1)", 420, sys.inv[R_CARBON] > 0 && sys.inv[R_POLYMER] > 0 && sys.health < 99)) sys.patchHealth();
@@ -304,8 +385,8 @@ void Game::uiPanels() {
       } else if (panel == P_ENGINE) {
         ImGui::Text("Топливо: %.0f / %.0f · нагрев %.0f%%", sys.fuel, sys.fuelCap(), sys.heat);
         ImGui::Separator(); cargo(sys.inv);
-        const int fr[] = {R_DEUTERIUM, R_ICE, R_CARBON, R_URANIUM}; const int gain[] = {30, 12, 5, 45};
-        for (int i = 0; i < 4; i++) { snprintf(b, sizeof b, "%s → топливо +%d", resName(fr[i]), gain[i]); if (button(b, 420, sys.inv[fr[i]] > 0 && sys.fuel < sys.fuelCap() - 1)) { sys.refine(fr[i]); audio::play(SFX_CRAFT, .7f, .6f); } }
+        const int fr[] = {R_BIOMASS, R_DEUTERIUM, R_ICE, R_CARBON, R_URANIUM}; const int gain[] = {8, 30, 12, 5, 45};
+        for (int i = 0; i < 5; i++) { snprintf(b, sizeof b, "%s → топливо +%d", resName(fr[i]), gain[i]); if (button(b, 420, sys.inv[fr[i]] > 0 && sys.fuel < sys.fuelCap() - 1)) { sys.refine(fr[i]); audio::play(SFX_CRAFT, .7f, .6f); } }
       } else {
         ImGui::Text("Батарея: %.0f%%", sys.power);
         ImGui::Text("Солнечные панели: %s", sys.fault[F_PANEL] ? "повреждены" : "работают");
@@ -347,7 +428,7 @@ void Game::drawUi() {
   ImDrawList* d = ImGui::GetBackgroundDrawList(); ImVec2 sz = io.DisplaySize; ImVec2 c{sz.x * .5f, sz.y * .5f};
   if (screen == SCR_MENU) {
     uiMenu();
-    if (panel == P_HELP) { if (beginPanel("УПРАВЛЕНИЕ", 640, 420)) { ImGui::TextUnformatted(HELP); if (button("Закрыть", 160)) panel = P_NONE; } endPanel(); }
+    if (panel == P_HELP) { if (beginPanel("УПРАВЛЕНИЕ", 660, 520)) { ImGui::TextUnformatted(HELP); if (button("Закрыть", 160)) panel = P_NONE; } endPanel(); }
     return;
   }
   if (screen == SCR_DEAD) {
@@ -359,7 +440,7 @@ void Game::drawUi() {
     return;
   }
   uiHud();
-  if (panel == P_HELP) { if (beginPanel("УПРАВЛЕНИЕ", 640, 420)) { ImGui::TextUnformatted(HELP); if (button("Назад", 160)) panel = P_PAUSE; } endPanel(); }
+  if (panel == P_HELP) { if (beginPanel("УПРАВЛЕНИЕ", 660, 520)) { ImGui::TextUnformatted(HELP); if (button("Назад", 160)) panel = P_PAUSE; } endPanel(); }
   else uiPanels();
   if (pendingLand) { d = ImGui::GetForegroundDrawList(); d->AddRectFilled({0, 0}, sz, rgba(.01f, .02f, .035f, .92f)); text(d, {c.x, c.y - 30 * S}, 28, rgba(.8f, .92f, 1.f), "Вход в атмосферу…", 1); text(d, {c.x, c.y + 14 * S}, 16, rgba(.5f, .7f, .85f), "Расчёт рельефа, влаги, почвы и жизни на " + here().name, 1); }
   if (fade > 0) ImGui::GetForegroundDrawList()->AddRectFilled({0, 0}, sz, rgba(0, 0, 0, saturate(fade / 1.6f)));

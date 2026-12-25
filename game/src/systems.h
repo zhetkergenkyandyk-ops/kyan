@@ -2,11 +2,16 @@
 #pragma once
 #include "galaxy.h"
 #include <functional>
+#include <set>
 
 enum Fault { F_LAMP, F_PUMP, F_FILTER, F_PANEL, F_COOLANT, F_NOZZLE, F_BREACH, F_WIRING, F_REGULATOR, F_COUNT };
 enum Upgrade { U_TANK, U_ENGINE, U_RADIATOR, U_PANELS, U_ARMOR, U_SUITFILTER, U_SUITTHERMO, U_BOTTLE, U_WARP, U_COUNT };
 
 struct Cost { int res, n; };
+// снаряжение, которое собирают на верстаке
+enum Gear { G_SPEAR, G_NAILER, G_SHOTGUN, G_NAILS, G_SHELLS, G_FLARES, G_COUNT };
+struct GearDef { const char *name, *info; Cost need[3]; int amount; };
+const GearDef& gearDef(int g);
 struct FaultDef { const char *name, *where, *part, *symptom; Cost need[3]; bool outside; };
 struct UpgradeDef { const char *name, *gain, *price; Cost need[3]; int max; };
 const FaultDef& faultDef(int f);
@@ -19,6 +24,9 @@ struct Systems {
   int parts[F_COUNT] = {};
   bool fault[F_COUNT] = {}, known[F_COUNT] = {};
   int up[U_COUNT] = {};
+  bool gear[3] = {};                  // копьё, гвоздемёт, картечница
+  int nails = 0, shells = 0, flares = 3;
+  std::set<uint32_t> bestiary;        // виды, уже отсканированные
   std::string lastEvent;      // короткое сообщение для экрана
   uint32_t eventNo = 0;
 
@@ -33,6 +41,7 @@ struct Systems {
   bool canPay(const Cost* c) const;
   void pay(const Cost* c);
   bool craft(int f);          // деталь на верстаке
+  bool craftGear(int g);      // оружие и боеприпасы
   bool install(int f);        // установить деталь на место
   bool upgrade(int u);
   bool refine(int res);       // сырьё → топливо
