@@ -368,8 +368,10 @@ D.FLOORS = {
   [3] = {name = "Крыша",       title = "3 этаж · Крыша под небом", price = 3500,  stars = 700,  bonus = 1.4, table = "tb_t3", room = 5, tables = {900, 1400, 2000},  text = "Гирлянды и огни города"},
   [4] = {name = "Зимний сад",  title = "4 этаж · Зимний сад",    price = 6000,  stars = 1400, bonus = 1.6, table = "tb_t2", room = 6, tables = {1400, 2000, 2800}, text = "Ёлки, снег и фонтанчик"},
   [5] = {name = "Лунный джаз", title = "5 этаж · Лунный джаз",   price = 10000, stars = 2200, bonus = 1.8, table = "tb_t3", room = 7, tables = {2200, 3000, 4000}, text = "Пианино, неон и полная луна"},
+  [6] = {name = "Пляж",        title = "6 этаж · Пляж",          price = 16000, stars = 3000, bonus = 2.0, table = "tb_t2", room = 8, tables = {3000, 4000, 5000}, text = "Море, пальмы и факелы"},
+  [7] = {name = "Космос",      title = "7 этаж · Космическая станция", price = 25000, stars = 4000, bonus = 2.3, table = "tb_t3", room = 9, tables = {4000, 5500, 7000}, text = "Иллюминаторы и планеты"},
 }
-D.TOP = 5                               -- самый верхний этаж
+D.TOP = 7                               -- самый верхний этаж
 -- бариста: speed — секунд на один напиток, wage — зарплата в конце дня
 D.BARISTAS = {
   {id = "b1", name = "Рыжик",   price = 600,  stars = 300,  speed = 8,   wage = 8,  text = "Старательный, но неторопливый"},
@@ -405,7 +407,26 @@ D.ACC = {
   {id = "pirate", name = "Треуголка", slot = "head", price = 1100, stars = 1450},
   {id = "santa", name = "Новогодний колпак", slot = "head", price = 1300, stars = 1650},
   {id = "tiara", name = "Тиара", slot = "head", price = 2600, stars = 2000},
+  {id = "clownnose", name = "Клоунский нос", slot = "face", price = 90, stars = 12},
+  {id = "bell", name = "Колокольчик", slot = "neck", price = 130, stars = 20},
+  {id = "helmet", name = "Каска строителя", slot = "head", price = 200, stars = 40},
+  {id = "lei", name = "Гавайские бусы", slot = "neck", price = 240, stars = 90},
+  {id = "bunny", name = "Заячьи ушки", slot = "head", price = 280, stars = 140},
+  {id = "glasses3d", name = "3D-очки", slot = "face", price = 340, stars = 190},
+  {id = "tie", name = "Галстук", slot = "neck", price = 400, stars = 260},
+  {id = "frogcap", name = "Шапка-лягушка", slot = "head", price = 480, stars = 330},
+  {id = "cowboy", name = "Шляпа ковбоя", slot = "head", price = 560, stars = 450},
+  {id = "starglasses", name = "Очки-звёзды", slot = "face", price = 640, stars = 560},
+  {id = "grad", name = "Шапочка учёного", slot = "head", price = 720, stars = 700},
+  {id = "mask", name = "Маска супергероя", slot = "face", price = 850, stars = 820},
+  {id = "sombrero", name = "Сомбреро", slot = "head", price = 1000, stars = 950},
+  {id = "antlers", name = "Оленьи рожки", slot = "head", price = 1200, stars = 1100},
+  {id = "viking", name = "Шлем викинга", slot = "head", price = 1400, stars = 1350},
+  {id = "cape", name = "Плащ супергероя", slot = "neck", price = 1700, stars = 1500},
+  {id = "wizard", name = "Колпак волшебника", slot = "head", price = 2000, stars = 1750},
+  {id = "halo", name = "Нимб", slot = "head", price = 3200, stars = 2600},
 }
+table.sort(D.ACC, function(a, b) return a.price < b.price end)
 D.ACC_BY = {}; for _, a in ipairs(D.ACC) do D.ACC_BY[a.id] = a end
 D.SLOTS = {head = "на голову", face = "на мордочку", neck = "на шею"}
 -- у кого на голове или на шее уже что-то своё — туда ничего не добавляем
@@ -443,5 +464,39 @@ D.DECOR = {
   {id = "gramophone", name = "Граммофон", price = 1900, stars = 1100, pos = {-4.55, 0, -1.25}, s = 1.05},
   {id = "disco", name = "Диско-шар", price = 2400, stars = 1300, pos = {1.7, 3.05, -1.7}, s = 1.25},
   {id = "trophy", name = "Кубок лучшей кофейни", price = 3000, stars = 1700, pos = {0.02, 3.34, -3.08}, s = 1.0},
+  {id = "cookies", name = "Банка печенья", price = 200, stars = 20, pos = {2.45, 1.01, -0.2}, s = 0.8},
+  {id = "kitten", name = "Спящий котёнок", price = 420, stars = 90, pos = {2.35, 0, 1.15}, s = 1},
+  {id = "herbs", name = "Сушёные травы", price = 480, stars = 130, pos = {-3.35, 3.22, -2.95}, s = 1},
+  {id = "rug", name = "Коврик-лапка", price = 560, stars = 200, pos = {0.9, 0.002, 1.5}, s = 1},
+  {id = "grinder", name = "Кофейная мельница", price = 650, stars = 260, pos = {-1.5, 1.01, -0.1}, s = 0.85},
+  {id = "fishsign", name = "Вывеска-рыбка", price = 750, stars = 350, pos = {1.5, 0.48, 0.52}, s = 0.9},
+  {id = "hangplant", name = "Подвесной цветок", price = 850, stars = 430, pos = {3.45, 2.55, -1.3}, s = 1},
+  {id = "umbrella", name = "Стойка с зонтами", price = 950, stars = 520, pos = {-3.6, 0, 0.9}, s = 1},
+  {id = "garland", name = "Гирлянда на стойке", price = 1150, stars = 650, pos = {0, 0.9, 0.52}, s = 1},
+  {id = "samovar", name = "Самовар", price = 1500, stars = 900, pos = {-2.4, 1.01, -0.14}, s = 0.8},
+  {id = "moonlamp", name = "Лампа-луна", price = 2100, stars = 1200, pos = {-1.25, 2.95, -1.9}, s = 0.8},
+  {id = "jukebox", name = "Музыкальный автомат", price = 3500, stars = 1800, pos = {4.2, 0, -0.3}, s = 0.92},
+}
+table.sort(D.DECOR, function(a, b) return a.price < b.price end)
+-- вещи для залов: стоят на своём этаже f, каждая поднимает там цены и чаевые на 5%
+D.HDECOR = {
+  {id = "gnome", name = "Садовый гном", f = 2, price = 700, stars = 170, pos = {-3.7, 0, 1.7}, s = 1, ry = 0},
+  {id = "sunflowers", name = "Подсолнухи", f = 2, price = 900, stars = 220, pos = {-4.25, 0, -0.6}, s = 1, ry = 0},
+  {id = "swing", name = "Садовые качели", f = 2, price = 1600, stars = 350, pos = {4.3, 0, -0.5}, s = 1, ry = -0.35},
+  {id = "bbq", name = "Мангал", f = 3, price = 1800, stars = 750, pos = {4.2, 0, -0.8}, s = 1, ry = -0.3},
+  {id = "telescope", name = "Телескоп", f = 3, price = 2400, stars = 900, pos = {-4.1, 0, -0.8}, s = 1, ry = 0.3},
+  {id = "hammock", name = "Гамак", f = 3, price = 3000, stars = 1000, pos = {-3.9, 0, 1.8}, s = 1, ry = 0},
+  {id = "snowman", name = "Снеговик", f = 4, price = 2800, stars = 1450, pos = {4.2, 0, -0.6}, s = 1, ry = -0.3},
+  {id = "xmastree", name = "Нарядная ёлка", f = 4, price = 3600, stars = 1600, pos = {-4, 0, 1.4}, s = 1, ry = 0},
+  {id = "fireplace", name = "Камин", f = 4, price = 4500, stars = 1800, pos = {3.75, 0, -2.95}, s = 1, ry = 0},
+  {id = "mic", name = "Ретро-микрофон", f = 5, price = 4000, stars = 2250, pos = {-3.9, 0, 0.7}, s = 1, ry = 0},
+  {id = "drums", name = "Барабаны", f = 5, price = 5000, stars = 2400, pos = {-4.1, 0, -1.9}, s = 1, ry = 0.35},
+  {id = "contrabass", name = "Контрабас", f = 5, price = 6000, stars = 2600, pos = {4.3, 0, -0.4}, s = 1, ry = -0.4},
+  {id = "surfboard", name = "Доска для сёрфинга", f = 6, price = 5000, stars = 3050, pos = {-4.4, 0, -1.9}, s = 1, ry = 0.3},
+  {id = "sandcastle", name = "Песочный замок", f = 6, price = 6500, stars = 3200, pos = {-3.9, 0, 1.5}, s = 1, ry = 0},
+  {id = "beachchair", name = "Шезлонг с зонтом", f = 6, price = 8000, stars = 3400, pos = {4.3, 0, -0.5}, s = 1, ry = -0.3},
+  {id = "planetlamp", name = "Светильник-планета", f = 7, price = 7000, stars = 4100, pos = {-3.9, 0, 1.3}, s = 1, ry = 0},
+  {id = "robot", name = "Робот-помощник", f = 7, price = 8500, stars = 4300, pos = {4.1, 0, -0.2}, s = 1, ry = -0.3},
+  {id = "rocket", name = "Ракета", f = 7, price = 9000, stars = 4500, pos = {-4.1, 0, -1.9}, s = 1, ry = 0},
 }
 return D

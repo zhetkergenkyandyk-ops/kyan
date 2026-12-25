@@ -49,6 +49,13 @@ function H.pick(want)
   return best
 end
 
+-- вещи в зале: каждая добавляет 5% к ценам и чаевым на этом этаже
+function H.cozy(f)
+  local k = 1
+  for _, d in ipairs(D.HDECOR) do if d.f == f and own("h_" .. d.id) then k = k + .05 end end
+  return k
+end
+
 -- подать напиток; возвращает выручку или nil, если на складе пусто
 function H.serve(f, i, news, byhand)
   local g = H.floor[f].seats[i].g
@@ -57,8 +64,8 @@ function H.serve(f, i, news, byhand)
   if not x then return nil end
   K.take(x.id)
   local tags = {}; for _, k in ipairs(x.tags) do tags[k] = true end
-  local price = floor((x.cost + D.ECON.hall) * D.FLOORS[f].bonus * math.min(E.news(tags, news), D.ECON.cap) * (own("machine") and D.ECON.machine or 1) * E.cozy() + .5)
-  local tip = floor(g.pat * 2 * (own("radio") and D.ECON.radio or 1) * (byhand and 2 or 1) * E.cozy() + .5)
+  local price = floor((x.cost + D.ECON.hall) * D.FLOORS[f].bonus * math.min(E.news(tags, news), D.ECON.cap) * (own("machine") and D.ECON.machine or 1) * E.cozy() * H.cozy(f) + .5)
+  local tip = floor(g.pat * 2 * (own("radio") and D.ECON.radio or 1) * (byhand and 2 or 1) * E.cozy() * H.cozy(f) + .5)
   S.stars = S.stars + 1
   g.state = "happy"; g.t = 0
   S.coins = S.coins + price + tip; S.made = S.made + 1

@@ -92,6 +92,7 @@ end
 
 -- ---------- комната и время суток ----------
 local key = 0                           -- какая комната сейчас загружена
+local show_hdec                         -- объявлена заранее: нужна в W.view
 local function paint()
   local p = D.PHASES[W.phase].id
   for k, n in pairs(room) do n.albedo_texture = ROOM .. "l" .. key .. "_" .. p .. "_" .. k .. ".jpg" end
@@ -102,6 +103,18 @@ local function load_room(l)
   for k, n in pairs(room) do n.mesh_file = ROOM .. "l" .. l .. "_" .. k .. ".glb" end
   paint()
 end
+-- вещи в залах: видны только на своём этаже
+local hdec = {}
+function show_hdec() for _, x in pairs(hdec) do x.n.visible = x.f == W.floor end end
+function W.hall_decor(has)
+  for _, d in ipairs(D.HDECOR) do
+    if not hdec[d.id] and has(d.id) then
+      local n = thing("h_" .. d.id, hall.root, V(d.pos[1], d.pos[2], d.pos[3])); n.scale = V(d.s, d.s, d.s); n.rotation = V(0, d.ry, 0)
+      hdec[d.id] = {n = n, f = d.f}
+    end
+  end
+  show_hdec()
+end
 function W.set_level(l)
   W.level = l
   if W.floor == 1 then load_room(l) end
@@ -109,6 +122,7 @@ end
 function W.view(f)
   if W.floor ~= f then W.jump = true end
   W.floor = f
+  show_hdec()
   front.visible = f == 1; hall.root.visible = f ~= 1
   if f == 1 then load_room(W.level)
   else
@@ -164,6 +178,9 @@ function W.decor(has)
 end
 local function decor_update(t)
   if decor.disco then decor.disco.rotation = V(0, t * .7, 0) end
+  if decor.moonlamp then decor.moonlamp.rotation = V(0, 0, math.sin(t * .8) * .06) end
+  if decor.hangplant then decor.hangplant.rotation = V(0, math.sin(t * .35) * .3, math.sin(t * .9) * .025) end
+  if decor.kitten then decor.kitten.scale = V(1, 1 + math.sin(t * 1.7) * .025, 1) end
   if decor.mobile then decor.mobile.rotation = V(0, math.sin(t * .4) * .5, math.sin(t * .9) * .04) end
   if decor.balloons then decor.balloons.rotation = V(0, math.sin(t * .5) * .2, math.sin(t * 1.1) * .035) end
   if decor.neon then local k = 1.1 * (1 + math.sin(t * 3) * .04); decor.neon.scale = V(k, k, k) end

@@ -113,7 +113,7 @@ end
 local function any(l) return l[rnd(#l)] end
 -- котик одет в то, что выбрано в «Нарядах»; шляпа из «Кафе» и вещь на голову друг друга заменяют
 local function dress_cat() W.hat(S.hat); W.wear({head = S.wear_head, face = S.wear_face, neck = S.wear_neck}) end
-local function decorate() W.decor(function(id) return own("d_" .. id) end) end
+local function decorate() W.decor(function(id) return own("d_" .. id) end); W.hall_decor(function(id) return own("h_" .. id) end) end
 -- на подносе только то, что уже есть в кафе: закрытое видно на складе
 local function tray_list()
   local l = {}; for _, g in ipairs(D.ON[D.SHELVES[page.shelf].id]) do if unlocked(g) then l[#l + 1] = g end end
@@ -525,6 +525,11 @@ local function shop_list()
       local F = D.FLOORS[f]
       l[#l + 1] = {id = "floor" .. f, floor = f, name = floor(f) .. " этаж: " .. F.name, text = F.text .. ". Напитки здесь дороже на " .. floor((F.bonus - 1) * 100 + .5) .. "%",
         price = F.price, stars = F.stars, icon = "i_floors", done = H.open(f), locked = not H.open(f - 1)}
+      for _, d in ipairs(D.HDECOR) do                   -- под каждым залом его вещи
+        if d.f == f then
+          l[#l + 1] = {id = "h_" .. d.id, hdec = d, name = d.name, text = F.name .. ": цены в зале +5%", price = d.price, stars = d.stars, icon = "i_h_" .. d.id, done = own("h_" .. d.id), locked = not H.open(f)}
+        end
+      end
     end
     return l
   end
@@ -538,11 +543,11 @@ local function shop_list()
   return l
 end
 local function shop_fill()
-  local l = shop_list(); local pages = math.max(1, (#l + 3) // 4); page.shop = clamp(page.shop, 1, pages)
+  local l = shop_list(); local pages = math.max(1, (#l + 7) // 8); page.shop = clamp(page.shop, 1, pages)
   for i, b in ipairs(U.h_tabs) do b.bg.color = page.stab == i and U.C.yel or U.C.gray end
   U.h_page.text = floor(page.shop) .. " / " .. floor(pages)
   for i, r in ipairs(U.h_rows) do
-    local x = l[(page.shop - 1) * 4 + i]; r.root.visible = x ~= nil
+    local x = l[(page.shop - 1) * 8 + i]; r.root.visible = x ~= nil
     if x then
       r.pic.texture = "res://assets/ui/" .. x.icon .. ".png"; r.pic.modulate = x.icon:sub(1, 2) == "i_" and U.C.white or U.C.pur
       r.name.text = x.name; r.desc.text = x.text
@@ -551,8 +556,8 @@ local function shop_fill()
       local worn = x.hat and S.hat == x.id or x.acc and S["wear_" .. x.acc.slot] == x.acc.id
       local wears = x.hat or x.acc
       local need = not have and not x.locked and x.stars ~= nil and S.stars < x.stars
-      r.btn.label.text = x.locked and (x.floor and ("Сначала " .. floor(x.floor - 1) .. " эт.") or "Нужен зал") or need and U.fmt(x.stars) or not have and U.fmt(x.price) or wears and (worn and "Снять" or "Надеть") or x.barista and "В команде" or x.table_ and "Все стоят" or x.floor and "Твой зал" or "Куплено"
-      r.btn.label.font_size = x.locked and 19 or 25
+      r.btn.label.text = x.locked and (x.floor and ("Сначала " .. floor(x.floor - 1) .. " эт.") or x.hdec and ("Нужен " .. floor(x.hdec.f) .. " эт.") or "Нужен зал") or need and U.fmt(x.stars) or not have and U.fmt(x.price) or wears and (worn and "Снять" or "Надеть") or x.barista and "В команде" or x.table_ and "Все стоят" or x.floor and "Твой зал" or "Куплено"
+      r.btn.label.font_size = x.locked and 15 or 19
       r.btn.icon.visible = not have and not x.locked and not need
       r.star.visible = need
       if need then r.desc.text = x.text .. ". Откроется за звёзды" end
@@ -597,7 +602,7 @@ function G.buy(i)
   else
     S["own_" .. x.id] = 1
     if x.hat or x.acc then put_on(x)
-    elseif x.dec then decorate(); A.play("magic", -8)
+    elseif x.dec or x.hdec then decorate(); A.play("magic", -8)
     else
       novelties()
       if x.id == "level2" or x.id == "level3" then
@@ -834,7 +839,7 @@ function _ready()
   if dbg.rich then S.coins = dbg.rich end
   if dbg.stars then S.stars = dbg.stars end
   if dbg.shelf then page.shelf = dbg.shelf end
-  if dbg.decor then for _, d in ipairs(D.DECOR) do S["own_d_" .. d.id] = 1 end end
+  if dbg.decor then for _, d in ipairs(D.DECOR) do S["own_d_" .. d.id] = 1 end; for _, d in ipairs(D.HDECOR) do S["own_h_" .. d.id] = 1 end end
   if bot and not dbg.tut then S.tut = 99 end
   if dbg.tut then S.tut = dbg.tut end
   K.refresh()

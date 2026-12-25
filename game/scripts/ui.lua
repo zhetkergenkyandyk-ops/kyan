@@ -216,23 +216,24 @@ function U.build(host, G)
   button(p, 8, -26, -24, 150, 52, C.red, "Закрыть", nil, G.back, 21)
 
   -- магазин
-  s = screen("shop"); p = panel(s, 690, 660, "Ремонт и покупки", C.blu, .6); U.h_panel = p
+  s = screen("shop"); p = panel(s, 880, 610, "Ремонт и покупки", C.blu, .6); U.h_panel = p
   U.h_tabs = {}
   for i, n in ipairs{"Кафе", "Наряды", "Декор", "Команда", "Залы"} do
     local at = i == 5 and 1 or i + 1          -- «Залы» стоят первыми
     U.h_tabs[i] = button(p, 1, (at - 3) * 130, 54, 122, 46, C.gray, n, nil, function() G.shop_tab(i) end, 19)
   end
-  U.h_rows = {}
-  for i = 1, 4 do
-    local b = box(p, 1, 0, 118 + (i - 1) * 108, 644, 102); nine(b, "pill", 9, 0, 0, 644, 102, C.sand, 60)
-    local r = {root = b, pic = img(b, "home", 3, 16, 0, 72, 72), name = ink(b, "", 23, 0, 100, 10, 350, 34, C.ink, 0), desc = ink(b, "", 16, 0, 100, 44, 344, 54, C.dim, 0)}
-    r.btn = button(b, 5, -12, 0, 144, 56, C.grn, "0", "i_coin", function() G.buy(i) end, 20)
-    r.star = img(r.btn.root, "star", 3, 16, -4, 44, 44, C.yel); r.star.visible = false; r.btn.root:move_child(r.btn.hit, -1)
+  U.h_rows = {}                              -- восемь карточек в две колонки: меньше листать
+  for i = 1, 8 do
+    local col, row = (i - 1) % 2, (i - 1) // 2
+    local b = box(p, 0, 12 + col * 432, 112 + row * 103, 424, 99); nine(b, "pill", 9, 0, 0, 424, 99, C.sand, 56)
+    local r = {root = b, pic = img(b, "home", 3, 12, 0, 70, 70), name = ink(b, "", 18, 0, 90, 5, 196, 44, C.ink, 0), desc = ink(b, "", 13, 0, 90, 49, 190, 46, C.dim, 0)}
+    r.btn = button(b, 5, -10, 0, 124, 46, C.grn, "0", "i_coin", function() G.buy(i) end, 19)
+    r.star = img(r.btn.root, "star", 3, 10, -3, 32, 32, C.yel); r.star.visible = false; r.btn.root:move_child(r.btn.hit, -1)
     U.h_rows[i] = r
   end
-  U.h_prev = button(p, 6, 26, -24, 68, 52, C.blu, "‹", nil, function() G.shop_page(-1) end, 36)
-  U.h_next = button(p, 6, 102, -24, 68, 52, C.blu, "›", nil, function() G.shop_page(1) end, 36)
-  U.h_page = ink(p, "", 22, 7, 10, -46, 120, 30, C.dim)
+  U.h_prev = button(p, 6, 26, -20, 68, 46, C.blu, "‹", nil, function() G.shop_page(-1) end, 34)
+  U.h_next = button(p, 6, 102, -20, 68, 46, C.blu, "›", nil, function() G.shop_page(1) end, 34)
+  U.h_page = ink(p, "", 22, 7, 0, -28, 140, 30, C.dim)
   U.h_coins, U.h_coinbox = chip(s, 0, 16, 14, 190, "i_coin")
   U.h_stars, U.h_starbox = chip(s, 0, 214, 14, 140, "star")
   button(p, 8, -26, -24, 140, 52, C.red, "Готово", nil, G.back, 21)

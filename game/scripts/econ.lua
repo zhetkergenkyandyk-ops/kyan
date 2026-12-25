@@ -39,6 +39,7 @@ function M.unlocked_between(a, b)
   if (S.floors or 1) >= 2 then for _, x in ipairs(D.BARISTAS) do add("Бариста " .. x.name, x.stars, S["barista_" .. x.id] == 1) end end
   for _, x in ipairs(D.ACC) do add(x.name, x.stars, own("a_" .. x.id)) end
   for _, x in ipairs(D.DECOR) do add(x.name, x.stars, own("d_" .. x.id)) end
+  for _, x in ipairs(D.HDECOR) do if (S.floors or 1) >= x.f then add(x.name, x.stars, own("h_" .. x.id)) end end
   return l
 end
 
