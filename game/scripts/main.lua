@@ -9,6 +9,7 @@ local K = require("scripts/stock")
 local H = require("scripts/halls")
 local M = require("scripts/econ")
 local Paper = require("scripts/paper")
+local Tut = require("scripts/tutor")
 local function V(x, y, z) return Vector3(x, y, z) end
 
 local G = {}
@@ -19,14 +20,14 @@ local cust = nil                      -- текущий гость
 local pot = {ids = {}, ice = false}   -- что в стакане
 local lab = false
 local last = nil                      -- последний напиток (для карточки результата)
-local page = {book = 1, tab = 1, shop = 1, stab = 1}
+local page = {book = 1, tab = 1, shop = 1, stab = 1, shelf = 1}
 local viewf = 1                        -- этаж, на котором сейчас игрок
 local bot, dbg = nil, {}
 local rnd = math.random
 
 local function own(id) return S["own_" .. id] == 1 end
 local function found(id) return S["found_" .. id] == 1 end
-local function unlocked(g) return not g.need or own(g.need) end
+local function unlocked(g) return K.open(g) end
 local function level() return D.LEVELS[S.level] end
 
 -- ---------- случайность по дню: новости не меняются от перезапуска ----------
@@ -97,6 +98,14 @@ local function my_find(ids, ice)
 end
 
 -- ---------- обновление интерфейса ----------
+local EQUIP = {whisk = "взбиватель", freezer = "морозильник", magic = "волшебный шкаф", portal = "лунный портал"}
+local function lockline(g) if g.need and not own(g.need) then return EQUIP[g.need] end; return floor(g.stars) .. " звёзд" end
+-- открылись новые товары: показать, что появилось
+local function novelties()
+  local new = K.refresh()
+  if #new == 0 then return end
+  U.float(#new == 1 and ("Новый товар: " .. new[1].name .. "!") or ("Новых товаров на полках: " .. #new .. "!"), U.C.yel, 0, 130); A.play("magic", -9)
+end
 local function money()
   local c = U.fmt(S.coins); U.m_coins.text = c; U.s_coins.text = c; U.h_coins.text = c; U.a_coins.text = c; U.w_coins.text = c
   local z = U.fmt(S.stars); U.m_stars.text = z; U.s_stars.text = z; U.h_stars.text = z
@@ -105,26 +114,49 @@ local function any(l) return l[rnd(#l)] end
 -- котик одет в то, что выбрано в «Нарядах»; шляпа из «Кафе» и вещь на голову друг друга заменяют
 local function dress_cat() W.hat(S.hat); W.wear({head = S.wear_head, face = S.wear_face, neck = S.wear_neck}) end
 local function decorate() W.decor(function(id) return own("d_" .. id) end) end
+-- на подносе только то, что уже есть в кафе: закрытое видно на складе
+local function tray_list()
+  local l = {}; for _, g in ipairs(D.ON[D.SHELVES[page.shelf].id]) do if unlocked(g) then l[#l + 1] = g end end
+  return l
+end
+-- чем товар подходит к заказу: цвет вкуса, который просит гость
+local function fits(g)
+  local w = not lab and cust and cust.shown and cust.wish
+  if not w then return end
+  if w.recipe then for _, id in ipairs(w.recipe.ing) do if id == g.id then return D.TAGS[g.tags[1]].color end end; return end
+  for _, k in ipairs(w.tastes) do for _, x in ipairs(g.tags) do if x == k then return D.TAGS[k].color end end end
+end
 local function refresh_tray()
-  for _, c in ipairs(U.cells) do
-    local g = D.BY[c.id]; local open = unlocked(g)
-    local k = 0; for _, id in ipairs(pot.ids) do if id == c.id then k = k + 1 end end
-    c.bg.color = not open and U.C.gray or k > 0 and U.rgb(g.color) or U.C.sand
-    local left = K.have(c.id) - k
-    c.pic.visible = open; c.lock.visible = not open; c.lab.text = open and g.name or "?"; c.lab.font_size = #g.name > 20 and 12 or 15
-    c.pic.modulate = (open and left <= 0 and k == 0) and Color(.55, .5, .55, .6) or Color(1, 1, 1, 1)
-    c.n.text = k > 0 and ("×" .. k) or ""
-    c.st.visible = open; c.stb.visible = open; c.st.text = tostring(left); c.stb.color = left <= 0 and U.C.red or left <= 3 and U.C.yel or U.C.dark
+  local list = tray_list()
+  local rows = 1
+  for i, t in ipairs(U.t_tabs) do
+    local count = 0; for _, g in ipairs(D.ON[D.SHELVES[i].id]) do if unlocked(g) then count = count + 1 end end
+    t.root.visible = count > 0; t.bg.color = page.shelf == i and U.C.yel or U.C.sand
+    if count > 9 then rows = 2 end
+  end
+  U.tray_rows(rows)
+  for i, c in ipairs(U.cells) do
+    local g = list[i]; c.root.visible = g ~= nil
+    if g then
+      local k = 0; for _, id in ipairs(pot.ids) do if id == g.id then k = k + 1 end end
+      local left = K.have(g.id) - k
+      local tag = fits(g)
+      c.bg.color = k > 0 and U.rgb(g.color) or tag and Color(.5 + tag[1] * .5, .5 + tag[2] * .5, .5 + tag[3] * .5) or U.C.cream
+      c.pic.texture = "res://assets/ui/i_" .. g.id .. ".png"
+      c.lab.text = g.name; c.lab.font_size = utf8.len(g.name) > 11 and 12 or 15
+      c.pic.modulate = (left <= 0 and k == 0) and Color(.55, .5, .55, .6) or Color(1, 1, 1, 1)
+      c.n.text = k > 0 and ("×" .. k) or ""
+      c.st.visible = left <= 2; c.stb.visible = left <= 2; c.st.text = tostring(floor(math.max(0, left))); c.stb.color = left <= 0 and U.C.red or U.C.yel
+    end
   end
   U.t_temp.bg.color = pot.ice and U.C.blu or U.C.red; U.t_templab.text = pot.ice and "Со льдом" or "Горячий"
   U.t_temp.icon.texture = "res://assets/ui/" .. (pot.ice and "i_ice" or "i_hot") .. ".png"
-  local cost, names = 0, {}
-  for _, id in ipairs(pot.ids) do cost = cost + D.BY[id].cost; names[#names + 1] = D.BY[id].name end
-  U.t_info.text = #names == 0 and "Выбери до трёх ингредиентов — что получится?" or (table.concat(names, " + ") .. "   (себестоимость " .. cost .. ")")
+  local names = {}
+  for _, id in ipairs(pot.ids) do names[#names + 1] = D.BY[id].name end
+  U.t_info.text = table.concat(names, " + ")
   U.lift_badge()
-  U.s_supply.bg.color = K.low() and U.C.red or U.C.yel
   U.t_mix.bg.color = #pot.ids > 0 and U.C.grn or U.C.gray; U.t_mix.label.text = lab and "Смешать!" or "Подать!"
-  U.t_clear.bg.color = #pot.ids > 0 and U.C.yel or U.C.gray
+  U.t_clear.root.visible = #pot.ids > 0
 end
 local function clear_pot() pot.ids = {}; W.cup_clear(); refresh_tray() end
 
@@ -163,6 +195,7 @@ local function show_order()
   else for _, k in ipairs(w.tastes) do l[#l + 1] = {D.TAGS[k].name, D.TAGS[k].color} end; if w.temp then l[#l + 1] = {D.TAGS[w.temp].name, D.TAGS[w.temp].color} end end
   for i, b in ipairs(U.o_tags) do b.b.visible = l[i] ~= nil; if l[i] then b.t.text = l[i][1]; b.bg.color = U.rgb(l[i][2]); b.t.font_size = (utf8.len(l[i][1]) or 9) > 9 and 15 or 18 end end
   cust.shown = true; U.order.visible = true; U.pop(U.order, -30)
+  if st == "serve" then refresh_tray() end
 end
 local function next_guest()
   if day.left <= 0 then
@@ -183,9 +216,9 @@ local function next_guest()
 end
 
 local function hint()
-  if S.day > 1 or lab then U.hint.text = ""; return end
-  if day.served == 0 then U.hint.text = #pot.ids == 0 and "Гость хочет сладкого: нажми на Мёд или Шоколад" or "Теперь жми «Подать!»"
-  elseif day.served == 1 then U.hint.text = "Вверху кнопка с газетой: смотри, что сегодня скупают"
+  if S.day > 1 or lab or Tut.active() then U.hint.text = ""; return end
+  if day.served == 0 then U.hint.text = #pot.ids == 0 and "Гость хочет сладкого: на полке «Сладости» есть мёд и шоколад" or "Теперь жми «Подать!»"
+  elseif day.served == 1 then U.hint.text = "Газета на стойке: нажми и посмотри, что скупают"
   elseif day.served == 2 then U.hint.text = "Пробуй сочетания: есть " .. #D.SECRETS .. " секретных рецептов!"
   else U.hint.text = "" end
 end
@@ -195,15 +228,16 @@ local function lift_show()
 end
 local function enter_serve()
   st = "serve"; viewf = 1; W.view(1); U.show("serve"); U.order.visible = not lab and cust ~= nil and cust.shown == true and cust.wish ~= nil
-  U.s_book.root.visible = true; U.s_news.root.visible = true; clockline(); money(); refresh_tray(); hint(); lift_show()
+  U.s_book.root.visible = true; clockline(); money(); refresh_tray(); hint(); lift_show()
 end
 
 function G.open_day()
+  Tut.event("open")
   if day.active then A.play("paper"); st = "news"; G.fill_news(); U.show("news"); return end
   day = {phase = 1, left = 0, served = 0, earned = 0, stars = 0, new = 0, hall = 0, active = true}
   page.news = 1
   day.news, day.rand = news_for(S.day); day.rumor = rumor(day.rand); day.stars0 = S.stars
-  K.arrive(); K.morning(); H.reset()
+  K.morning(); novelties(); H.reset()
   cust = nil; lab = false; W.guest_hide(); W.cup_clear(); pot.ids = {}
   W.set_phase(1); st = "news"; G.fill_news(); U.show("news"); U.pop(U.n_panel, 60); A.play("paper"); A.music("m_morning")
 end
@@ -239,6 +273,7 @@ function G.news_tab(i) page.news = i; G.fill_news(); A.play("paper", -8) end
 function G.start_day()
   if st == "peek" then G.close_news(); return end
   if st ~= "news" then return end
+  Tut.event("start")
   local resume = day.started
   lab = false; enter_serve(); A.music(D.PHASES[day.phase].music); W.set_phase(day.phase)
   if not resume then day.started = true; day.left = level().guests; next_guest(); U.say("Доброе утро!", "Кафе открыто", U.C.yel, 1); A.play("meow", -6)
@@ -248,6 +283,7 @@ end
 function G.peek_news()
   local from = st
   if from ~= "serve" and from ~= "hall" and from ~= "menu" and from ~= "dayend" or from == "serve" and lab then return end
+  Tut.event("paper")
   back.peek = from; st = "peek"; page.news = 1; G.fill_news()
   U.show("news")          -- только газета: экраны зала рисуются поверх и перехватывали бы кнопки
   U.lift_set(false); U.pop(U.n_panel, 60); A.play("paper")
@@ -261,23 +297,35 @@ function G.lab()
   if st == "serve" then return end
   lab = true; back.lab = day.active and st == "news" and "news" or st == "dayend" and "dayend" or "menu"
   W.guest_hide(); W.cup_clear(); pot.ids = {}; enter_serve(); U.lift_set(false)
-  U.order.visible = false; U.s_news.root.visible = false; U.hint.text = ""
+  U.order.visible = false; U.hint.text = ""
   U.say("Опыты!", "Новый секретный рецепт = +" .. D.ECON.lab .. " монет", U.C.pink, 1.2); A.play("meow2", -7)
 end
 
+function G.shelf(i)
+  if st ~= "serve" and st ~= "supply" then return end
+  page.shelf = i; A.play("button", -14)
+  if st == "serve" then refresh_tray() else G.supply_fill() end
+end
+function G.ing_cell(i) local g = tray_list()[i]; if g then G.ing(g.id) end end
 function G.ing(id)
   if st ~= "serve" then return end
   local g = D.BY[id]
-  if not unlocked(g) then A.play("meh", -8); U.float("Купи в разделе «Ремонт»", U.C.white, 0, 40); return end
+  if not unlocked(g) then
+    A.play("meh", -8); U.float(g.name .. (g.need and not own(g.need) and (": нужен " .. EQUIP[g.need] .. " (меню → Кафе)") or (": откроется за " .. floor(g.stars) .. " звёзд")), U.C.white, 0, 40); return
+  end
   if not lab and (not cust or not U.order.visible) then return end
   if K.rescue() then U.float("Соседи одолжили продуктов", U.C.yel, 0, 80); refresh_tray() end
   local used = 0; for _, x in ipairs(pot.ids) do if x == id then used = used + 1 end end
-  if #pot.ids < 3 and K.have(id) - used <= 0 then A.play("meh", -8); U.float(g.name .. ": кончилось! Загляни на склад", U.C.white, 0, 40); return end
+  if #pot.ids < 3 and K.have(id) - used <= 0 then          -- пусто: сразу открываем склад на этой полке
+    A.play("meh", -8); U.float(g.name .. ": кончилось!", U.C.white, 0, 40); if not lab then G.supply() end; return
+  end
   if #pot.ids >= 3 then
     for i, x in ipairs(pot.ids) do if x == id then table.remove(pot.ids, i); W.cup_clear(); for _, y in ipairs(pot.ids) do W.cup_add(D.BY[y].color) end; refresh_tray(); return end end
     A.play("meh", -8); U.float("Стакан полон", U.C.white, 0, 40); return
   end
   pot.ids[#pot.ids + 1] = id; W.cup_temp(pot.ice); W.cup_add(g.color); W.cat("pour", .5); A.play("drop", -5, 1 + #pot.ids * .14); refresh_tray(); hint()
+  U.t_info.text = U.t_info.text .. "  ·  " .. D.TAGS[g.tags[1]].name .. (g.tags[2] and (", " .. D.TAGS[g.tags[2]].name) or "")
+  Tut.event("ing")
 end
 function G.temp() if st ~= "serve" then return end; pot.ice = not pot.ice; W.cup_temp(pot.ice); A.play("drop", -8, pot.ice and 1.6 or .7); refresh_tray() end
 function G.clear() if st ~= "serve" or #pot.ids == 0 then return end; clear_pot(); A.play("pour", -9, .8); hint() end
@@ -285,6 +333,7 @@ function G.clear() if st ~= "serve" or #pot.ids == 0 then return end; clear_pot(
 function G.mix()
   if st ~= "serve" or #pot.ids == 0 then if st == "serve" then A.play("meh", -8) end; return end
   if not lab and (not cust or not U.order.visible) then return end
+  Tut.event("mix")
   st = "mixing"; W.cat("mix", 1.1); W.cup_shake(1.0); A.play("shake", -4); U.hint.text = ""
   self:get_tree():create_timer(1.1, function() G.finish_mix() end)
 end
@@ -345,12 +394,14 @@ function G.finish_mix()
   U.r_fav.label.text = mine and "В книге" or "В книгу"
   if new then A.play("magic", -4); U.blink(Color(.8, .6, 1), .45); W.burst("party", V(.8, 2, .3)) elseif stars and stars < 1 then A.play("yuck", -7) elseif not stars or stars >= 2 then A.play("good", -7) else A.play("meh", -7) end
   if earn > 0 then A.play("coin", -8) end
+  novelties()
   if stars and stars >= 2 then self:get_tree():create_timer(.5, function() A.play("purr", -5) end) end
 end
 function G.next()
   if st ~= "result" then return end
+  Tut.event("next")
   U.tray.visible = true; clear_pot(); st = "serve"
-  if lab then enter_serve(); U.order.visible = false; U.s_news.root.visible = false; return end
+  if lab then enter_serve(); U.order.visible = false; return end
   W.guest_leave(); enter_serve(); U.order.visible = false
   st = "wait"; self:get_tree():create_timer(.85, function() if st == "wait" then st = "serve"; next_guest(); hint() end end)
 end
@@ -454,13 +505,11 @@ end
 -- ---------- магазин: кафе, наряды, декор, этажи и команда ----------
 local function team_list()
   local l = {}
-  for f = 2, 3 do
+  for f = 2, D.TOP do
     local F = D.FLOORS[f]
-    if not H.open(f) then
-      if H.open(f - 1) then l[#l + 1] = {id = "floor" .. f, floor = f, name = f .. " этаж: " .. F.name, text = "Новый зал, первый столик в подарок", price = F.price, stars = F.stars, icon = "i_floors"} end
-    else
+    if H.open(f) then
       local n = H.tables(f)
-      l[#l + 1] = {id = "table" .. f, table_ = f, name = "Столик: " .. F.name, text = "Сейчас " .. n .. " из 4", price = F.tables[n], icon = "i_box", done = n >= 4}
+      l[#l + 1] = {id = "table" .. f, table_ = f, name = "Столик: " .. F.name, text = "Сейчас " .. floor(n) .. " из 4", price = F.tables[n], icon = "i_box", done = n >= 4}
     end
   end
   for _, b in ipairs(D.BARISTAS) do
@@ -471,6 +520,14 @@ end
 local function shop_list()
   if page.stab == 4 then return team_list() end
   local l = {}
+  if page.stab == 5 then
+    for f = 2, D.TOP do
+      local F = D.FLOORS[f]
+      l[#l + 1] = {id = "floor" .. f, floor = f, name = floor(f) .. " этаж: " .. F.name, text = F.text .. ". Напитки здесь дороже на " .. floor((F.bonus - 1) * 100 + .5) .. "%",
+        price = F.price, stars = F.stars, icon = "i_floors", done = H.open(f), locked = not H.open(f - 1)}
+    end
+    return l
+  end
   if page.stab == 2 then
     for _, a in ipairs(D.ACC) do l[#l + 1] = {id = "a_" .. a.id, acc = a, name = a.name, text = "Наряд для котика " .. D.SLOTS[a.slot], price = a.price, stars = a.stars, icon = "i_a_" .. a.id} end
   elseif page.stab == 3 then
@@ -489,12 +546,12 @@ local function shop_fill()
     if x then
       r.pic.texture = "res://assets/ui/" .. x.icon .. ".png"; r.pic.modulate = x.icon:sub(1, 2) == "i_" and U.C.white or U.C.pur
       r.name.text = x.name; r.desc.text = x.text
-      local team = page.stab == 4
+      local team = page.stab >= 4
       local have = team and x.done or not team and own(x.id)
       local worn = x.hat and S.hat == x.id or x.acc and S["wear_" .. x.acc.slot] == x.acc.id
       local wears = x.hat or x.acc
       local need = not have and not x.locked and x.stars ~= nil and S.stars < x.stars
-      r.btn.label.text = x.locked and "Нужен зал" or need and U.fmt(x.stars) or not have and U.fmt(x.price) or wears and (worn and "Снять" or "Надеть") or x.barista and "В команде" or x.table_ and "Все стоят" or "Куплено"
+      r.btn.label.text = x.locked and (x.floor and ("Сначала " .. floor(x.floor - 1) .. " эт.") or "Нужен зал") or need and U.fmt(x.stars) or not have and U.fmt(x.price) or wears and (worn and "Снять" or "Надеть") or x.barista and "В команде" or x.table_ and "Все стоят" or x.floor and "Твой зал" or "Куплено"
       r.btn.label.font_size = x.locked and 19 or 25
       r.btn.icon.visible = not have and not x.locked and not need
       r.star.visible = need
@@ -523,7 +580,7 @@ end
 function G.buy(i)
   if st ~= "shop" then return end
   local x = U.h_rows[i].x; if not x then return end
-  if page.stab ~= 4 and own(x.id) then
+  if page.stab < 4 and own(x.id) then
     if x.hat or x.acc then put_on(x); SV.store(); shop_fill() end
     return
   end
@@ -532,7 +589,7 @@ function G.buy(i)
   if S.coins < x.price then A.play("meh", -6); U.float("Не хватает " .. U.fmt(x.price - S.coins), U.C.white, 0, 60); return end
   S.coins = S.coins - x.price; A.play("buy", -5); A.play("meow2", -8)
   if x.floor then
-    S.floors = x.floor; S["tables_" .. x.floor] = 1; U.blink(Color(1, .9, .6), .9); U.say(D.FLOORS[x.floor].title .. "!", "Найми бариста, и они обслужат гостей сами", U.C.yel, 1.6); A.play("magic", -5)
+    S.floors = x.floor; S["tables_" .. x.floor] = 1; U.blink(Color(1, .9, .6), .9); U.say(D.FLOORS[x.floor].title .. "!", day.active and "Жми кнопку этажа справа в кафе" or "Откроется в кафе: кнопка этажа справа", U.C.yel, 1.6); A.play("magic", -5)
   elseif x.table_ then
     S["tables_" .. x.table_] = H.tables(x.table_) + 1
   elseif x.barista then
@@ -542,7 +599,7 @@ function G.buy(i)
     if x.hat or x.acc then put_on(x)
     elseif x.dec then decorate(); A.play("magic", -8)
     else
-      K.gift(x.id)
+      novelties()
       if x.id == "level2" or x.id == "level3" then
         S.level = x.id == "level2" and 2 or 3; W.set_level(S.level); U.blink(Color(1, .9, .6), .9); U.say(D.LEVELS[S.level].name .. "!", "Как красиво стало", U.C.yel, 1.3); A.play("magic", -5)
       end
@@ -552,26 +609,33 @@ function G.buy(i)
 end
 
 -- ---------- склад ----------
-local function working() return day.active and (back.supply == "serve" or back.supply == "hall") end
+local function today_news() return day.active and day.news or (news_for(S.day)) end
 local function supply_fill()
-  local news = day.active and day.news or nil
+  local news = today_news()
+  local list = D.ON[D.SHELVES[page.shelf].id]
+  for i, t in ipairs(U.a_tabs) do t.bg.color = page.shelf == i and U.C.yel or U.C.sand end
   for i, c in ipairs(U.a_cells) do
-    local g = D.ING[i]; local open = unlocked(g)
-    local have, come, room = K.have(g.id), K.coming(g.id), K.room(g.id)
-    c.pic.visible = open; c.lock.visible = not open
-    c.name.text = open and g.name or "?"; c.name.font_size = #g.name > 20 and 14 or 17
-    c.count.text = open and (have .. "/" .. K.cap() .. (come > 0 and (" +" .. come) or "")) or ""
-    c.count.font_color = have <= 1 and U.C.red or have <= 3 and Color(.85, .5, 0) or U.C.ink
-    c.price.text = not open and "" or room <= 0 and "полно" or ("+" .. math.min(5, room) .. " за " .. K.price(g.id, news))
-    c.price.font_color = open and K.hot(g.id, news) and U.C.red or U.C.dim
-    c.bg.color = not open and U.C.gray or (room > 0 and S.coins >= K.price(g.id, news)) and U.C.cream or U.C.sand
+    local g = list[i]; c.root.visible = g ~= nil
+    if g then
+      local open = unlocked(g)
+      local have, come, room = K.have(g.id), K.coming(g.id), K.room(g.id)
+      c.pic.texture = "res://assets/ui/i_" .. g.id .. ".png"
+      c.pic.modulate = open and Color(1, 1, 1, 1) or Color(.35, .28, .4, .55); c.lock.visible = not open
+      c.name.text = g.name; c.name.font_size = utf8.len(g.name) > 13 and 14 or 17
+      c.count.text = open and (floor(have) .. "/" .. floor(K.cap()) .. (come > 0 and (" +" .. floor(come)) or "")) or lockline(g)
+      c.count.font_size = open and 21 or 16
+      c.count.font_color = not open and U.C.dim or have <= 1 and U.C.red or have <= 3 and Color(.85, .5, 0) or U.C.ink
+      c.price.text = not open and "" or room <= 0 and "полно" or ("+" .. floor(math.min(5, room)) .. " за " .. floor(K.price(g.id, news)))
+      c.price.font_color = open and K.hot(g.id, news) and U.C.red or U.C.dim
+      c.bg.color = not open and U.C.gray or (room > 0 and S.coins >= K.price(g.id, news)) and U.C.cream or U.C.sand
+    end
   end
   local n = K.total()
-  U.a_info.text = n > 0 and ("Курьер в пути: " .. n .. " шт., приедет через " .. math.max(1, math.ceil(K.timer)) .. " с")
-    or working() and "Днём поставку везёт курьер. Красная цена — сегодня это все скупают." or "Вне смены привозят сразу. Красная цена — сегодня это все скупают."
+  U.a_info.text = n > 0 and ("Курьер в пути: " .. floor(n) .. " шт., приедет через " .. floor(K.eta()) .. " с") or ("Заказ едет " .. floor(K.delivery()) .. " с. Красная цена — сегодня это все скупают.")
   U.a_auto.root.visible = own("manager"); U.a_auto.label.text = S.auto == 1 and "Завхоз: вкл" or "Завхоз: выкл"; U.a_auto.bg.color = S.auto == 1 and U.C.grn or U.C.gray
   money()
 end
+function G.supply_fill() supply_fill() end
 function G.supply()
   if st ~= "menu" and st ~= "news" and st ~= "dayend" and st ~= "serve" and st ~= "hall" then return end
   if lab then return end
@@ -580,21 +644,59 @@ function G.supply()
 end
 function G.order(i)
   if st ~= "supply" then return end
-  local g = D.ING[i]; if not unlocked(g) then A.play("meh", -8); U.float("Сначала купи оборудование", U.C.white, 0, 60); return end
-  local ok, why = K.order(g.id, day.active and day.news, not working())
+  local g = D.ON[D.SHELVES[page.shelf].id][i]; if not g then return end
+  if not unlocked(g) then A.play("meh", -8); U.float("Откроется: " .. lockline(g), U.C.white, 0, 60); return end
+  local ok, why = K.order(g.id, today_news())
   if ok then A.play("coin", -8) else A.play("meh", -8); U.float(why == "full" and "Полка полна" or "Не хватает монет", U.C.white, 0, 60) end
   SV.store(); supply_fill()
 end
-function G.order_all()
-  if st ~= "supply" then return end
-  local news, spent, any = day.active and day.news, 0, false
-  for _ = 1, 8 do
-    for _, g in ipairs(D.ING) do if unlocked(g) and K.have(g.id) + K.coming(g.id) < 8 then local ok, c = K.order(g.id, news, not working()); if ok then spent = spent + c; any = true end end end
+-- одна кнопка на всё: в меню, за стойкой, в залах и на складе
+local restockT = 0
+local function restock_button()
+  local _, cost, count, short = K.plan(today_news())
+  local b = U.restock
+  local coming = K.total()
+  local text, col
+  if count > 0 then text, col = "Пополнить · " .. floor(cost), K.low() and U.C.red or U.C.grn
+  elseif coming > 0 then text, col = "Курьер: " .. floor(K.eta()) .. " с", U.C.blu
+  elseif short > 0 then text, col = "Нужны монеты", U.C.gray
+  else text, col = "Склад полон", U.C.gray end
+  b.label.text = text; b.bg.color = col
+  U.a_all.label.text = count > 0 and ("Пополнить всё · " .. floor(cost)) or text; U.a_all.bg.color = count > 0 and U.C.grn or col
+end
+function G.restock()
+  if st ~= "menu" and st ~= "serve" and st ~= "hall" and st ~= "supply" then return end
+  local spent, count = K.restock(today_news())
+  if count > 0 then
+    A.play("buy", -6); U.float("Заказано " .. floor(count) .. " шт. за " .. floor(spent) .. " · курьер через " .. floor(K.eta()) .. " с", U.C.yel, 0, 60); Tut.event("restock")
+  else
+    local _, _, _, short = K.plan(today_news())
+    A.play("meh", -8); U.float(short > 0 and "Не хватает монет" or K.total() > 0 and ("Всё уже едет: " .. floor(K.eta()) .. " с") or "Все полки полные", U.C.white, 0, 60)
   end
-  if any then A.play("buy", -6); U.float("Заказано на " .. spent, U.C.yel, 0, 60) else A.play("meh", -8); U.float(S.coins < 10 and "Не хватает монет" or "Всего хватает", U.C.white, 0, 60) end
-  SV.store(); supply_fill()
+  restockT = 0; SV.store(); money()
+  if st == "supply" then supply_fill() elseif st == "serve" then refresh_tray() end
 end
 function G.auto_toggle() S.auto = 1 - S.auto; SV.store(); supply_fill() end
+local supplyT = 0
+local function delivery_tick(dt)
+  if st == "load" or st == "pause" or st == "settings" then return end
+  local n = K.update(dt)
+  if n > 0 then
+    U.float("Поставка приехала: " .. floor(n) .. " шт.", U.C.white, 0, 80); A.play("bell", -10); SV.store(); restockT = 0
+    if st == "serve" then refresh_tray() elseif st == "supply" then supply_fill() end
+  end
+  if day.active and day.started and not lab then
+    supplyT = supplyT - dt
+    if supplyT <= 0 then
+      supplyT = 1
+      local before = K.total(); K.auto(day.news); if K.total() ~= before then money(); if st == "serve" then refresh_tray() end end
+    end
+  end
+  restockT = restockT - dt
+  local show = st == "hall" or st == "serve" and not lab
+  U.restock.root.visible = show
+  if restockT <= 0 then restockT = .4; if show or st == "supply" then restock_button() end; if st == "supply" then supply_fill() end end
+end
 
 -- ---------- этажи ----------
 function G.floor(f)
@@ -634,15 +736,11 @@ local function halls_tick(dt)
       U.lift_badge()
     end
   end
-  local n = K.update(dt)
-  if n > 0 then U.float("Поставка приехала: " .. n .. " шт.", U.C.white, 0, 80); A.play("bell", -10); SV.store(); if st == "serve" then refresh_tray() elseif st == "supply" then supply_fill() end end
-  local before = K.total(); K.auto(day.news); if K.total() ~= before then money(); if st == "serve" then refresh_tray() end end
-  if st == "supply" and K.total() > 0 then supply_fill() end
 end
 
 -- ---------- общие экраны ----------
 function G.back()
-  if st == "book" then st = back.book; if st == "serve" then enter_serve(); U.s_news.root.visible = not lab else st = "menu"; U.show("menu") end
+  if st == "book" then st = back.book; if st == "serve" then enter_serve() else st = "menu"; U.show("menu") end
   elseif st == "shop" then st = back.shop; if st == "news" then G.fill_news() end; U.show(st); if st == "hall" then lift_show() end
   elseif st == "supply" then
     st = back.supply
@@ -653,9 +751,10 @@ function G.back()
 end
 function G.menu()
   U.hush(); st = "menu"; lab = false; cust = day.active and cust or nil; W.guest_hide(); W.cup_clear(); pot.ids = {}; viewf = 1; W.view(1); U.lift_set(false)
-  U.show("menu"); U.pop(U.logo, -40); U.pop(U.m_play.root, 50); U.pop(U.m_row, 50); money(); SV.store(); A.music("m_menu")
+  U.show("menu"); U.layout()   -- сперва на места: иначе повторный «вылет» сдвигает кнопки
+  U.pop(U.logo, -40); U.pop(U.m_play.root, 50); U.pop(U.m_row, 50); money(); SV.store(); A.music("m_menu")
   U.m_play.label.text = day.active and "Вернуться в кафе" or ("Открыть кафе · день " .. S.day)
-  U.m_play.label.font_size = 36
+  U.m_play.label.font_size = 24
 end
 function G.pause()
   if st ~= "serve" and st ~= "hall" then return end
@@ -679,6 +778,9 @@ function G.settings_fill()
   U.s_mus.label.text = S.music == 1 and "Музыка: вкл" or "Музыка: выкл"; U.s_mus.bg.color = S.music == 1 and U.C.grn or U.C.gray
   U.s_gfx.label.text = S.gfx == 1 and "Графика: красиво" or "Графика: быстро"
 end
+function G.tut_ok() Tut.ok(); A.play("button", -10) end
+function G.tut_skip() Tut.skip(); hint() end
+function G.tut_again() Tut.reset(); U.float("Обучение начнётся с меню", U.C.yel, 0, 60) end
 function G.toggle(k) S[k] = 1 - S[k]; A.on = S.sound == 1; A.mus = S.music == 1; W.gfx(S.gfx == 1); SV.store(); G.settings_fill() end
 
 -- ---------- робот для проверки (файл bot в папке сохранений) ----------
@@ -689,7 +791,8 @@ local function touch()
   if down and not wasDown and (st == "menu" or st == "serve") then
     local m = Input.get_mouse_position()
     local function near(what, r) local p = W.screen(what); return math.abs(m.x - p.x) < r * U.k and math.abs(m.y - p.y) < r * 1.1 * U.k end
-    if near("cat", 95) then W.pet(); A.play("purr", -4); A.play(({"meow", "meow2", "meow3"})[rnd(3)], -12, 1.1 + rnd() * .3); U.bubble(D.PURR[rnd(#D.PURR)], W.screen("cat") - Vector2(-150 * U.k, 40 * U.k), 1.6)
+    if near("paper", 66) then G.peek_news()
+    elseif near("cat", 95) then W.pet(); A.play("purr", -4); A.play(({"meow", "meow2", "meow3"})[rnd(3)], -12, 1.1 + rnd() * .3); U.bubble(D.PURR[rnd(#D.PURR)], W.screen("cat") - Vector2(-150 * U.k, 40 * U.k), 1.6)
     elseif st == "serve" and cust and cust.wish and near("guest", 90) then W.guest_poke(); U.bubble(rnd() < .5 and any(cust.who.hi) or any(D.CHAT), W.screen("guest") + Vector2(215 * U.k, 90 * U.k), 1.8); A.play("meow2", -10, .8) end
   end
   wasDown = down
@@ -708,7 +811,7 @@ local function autoplay(dt)
       elseif w.recipe then for _, id in ipairs(w.recipe.ing) do G.ing(id) end
       else for _, k in ipairs(w.tastes) do for _, g in ipairs(D.ING) do if unlocked(g) and g.tags[1] == k and K.have(g.id) > 0 then G.ing(g.id); break end end end end
       if #pot.ids == 0 then for _, g in ipairs(D.ING) do if unlocked(g) and K.have(g.id) > 0 then G.ing(g.id); break end end end
-      if #pot.ids == 0 then G.supply(); G.order_all(); G.back() end
+      if #pot.ids == 0 then G.restock() end
     elseif dbg.hold ~= 1 then G.mix() end
   elseif st == "result" then print(string.format("гость: %s | %s | %s | монет %d", cust and cust.id or "-", last.name, U.r_calc.text, S.coins)); if dbg.hold ~= 2 then G.next() end
   elseif st == "dayend" then print("день закрыт: " .. day.earned); if dbg.hold ~= 3 then G.next_day() end
@@ -725,13 +828,16 @@ function _ready()
   local b = load_text("bot"); if b then for k, v in b:gmatch("(%w+)=(%w+)") do dbg[k] = tonumber(v) or v end; bot = dbg.bot == 1; if dbg.seed then math.randomseed(dbg.seed); S.seed = dbg.seed end end
   U.host = self; U.snd = function(n) A.play(n, -10) end; A.on = S.sound == 1; A.mus = S.music == 1
   W.init(self); A.init(self); U.build(self, G)
-  K.init()
   -- для проверки: floors=3 tables=4 staff=4 открывают всё сразу
-  if dbg.floors then S.floors = dbg.floors; S.tables_2 = dbg.tables or 4; S.tables_3 = dbg.tables or 4 end
+  if dbg.floors then S.floors = dbg.floors; for f = 2, D.TOP do S["tables_" .. f] = dbg.tables or 4 end end
   if dbg.staff then for i = 1, dbg.staff do S["barista_b" .. i] = 1 end end
   if dbg.rich then S.coins = dbg.rich end
   if dbg.stars then S.stars = dbg.stars end
+  if dbg.shelf then page.shelf = dbg.shelf end
   if dbg.decor then for _, d in ipairs(D.DECOR) do S["own_d_" .. d.id] = 1 end end
+  if bot and not dbg.tut then S.tut = 99 end
+  if dbg.tut then S.tut = dbg.tut end
+  K.refresh()
   if dbg.head then S.wear_head = dbg.head; S.hat = "" end; if dbg.face then S.wear_face = dbg.face end; if dbg.neck then S.wear_neck = dbg.neck end
   W.set_level(S.level); W.set_phase(1); dress_cat(); decorate(); W.gfx(S.gfx == 1)
   U.show("load"); A.music("m_menu")
@@ -749,7 +855,8 @@ function _process(dt)
     W.camera(dt, t, "menu", true)
     if loadn >= 8 then
       W.set_phase(dbg.phase or 3); G.menu()
-      if dbg.screen == "news" then G.open_day() elseif dbg.screen == "book" then G.book() elseif dbg.screen == "shop" then G.shop() elseif dbg.screen == "lab" then G.lab() elseif dbg.screen == "settings" then G.settings() elseif dbg.screen == "supply" then G.supply() elseif dbg.screen == "team" then G.shop(2) elseif dbg.screen == "guests" then for _, g in ipairs(D.GUESTS) do if rnd() < .7 then S["seen_" .. g.id] = 1 end end; G.book(); G.book_tab(3) elseif bot then G.open_day() end
+      if dbg.screen == "news" then G.open_day() elseif dbg.screen == "book" then G.book() elseif dbg.screen == "shop" then G.shop() elseif dbg.screen == "lab" then G.lab() elseif dbg.screen == "settings" then G.settings() elseif dbg.screen == "supply" then G.supply() elseif dbg.screen == "team" then G.shop(4) elseif dbg.screen == "guests" then for _, g in ipairs(D.GUESTS) do if rnd() < .7 then S["seen_" .. g.id] = 1 end end; G.book(); G.book_tab(3) elseif bot then G.open_day() end
+      if dbg.screen == "menu" then G.menu() end
       if dbg.tab then G.shop(dbg.tab); if dbg.page then G.shop_page(dbg.page - 1) end end
       if dbg.buy then G.buy(dbg.buy) end
       if dbg.paper then G.menu(); G.peek_news(); if dbg.paper > 1 then G.news_tab(dbg.paper) end end
@@ -762,15 +869,15 @@ function _process(dt)
       local p = (floor(t / 7) + 2) % 4 + 1
       if p ~= W.phase then W.set_phase(p); U.blink(U.rgb(D.PHASES[p].hor), .35) end
     end
-    U.m_time.text = D.PHASES[W.phase].name
-    local s = 1 + math.sin(t * 3) * .02; U.m_play.root.size = Vector2(440 * s, 118 * s)
+    local s = 1 + math.sin(t * 3) * .02; U.m_play.root.size = Vector2(320 * s, 76 * s)
   end
-  if (st == "serve" or st == "hall") and not lab and cust and cust.wish and cust.shown then
+  if (st == "serve" or st == "hall") and not lab and cust and cust.wish and cust.shown and not Tut.active() then
     cust.pat = math.max(0, cust.pat - dt / (own("cushion") and 70 or 45) * (st == "hall" and .4 or 1))
     if cust.pat < .55 and not cust.chat and st == "serve" then cust.chat = true; U.bubble(any(D.CHAT), W.screen("guest") + Vector2(215 * U.k, 90 * U.k), 2.6) end
     U.bar(U.o_pat, 330, 14, cust.pat); U.o_pat.color = cust.pat > .5 and U.C.grn or cust.pat > .2 and U.C.yel or U.C.red
   end
-  halls_tick(dt)
+  halls_tick(dt); delivery_tick(dt)
+  Tut.update(dt, st, st ~= "serve" or not lab and U.order.visible, W.screen)
   if viewf ~= 1 then W.hall_update(dt, t, H); U.hall_update(W, H, viewf) end
   if dbg.view and st == "serve" and day.started and dbg.view > 1 then G.floor(dbg.view) end
   if Input.is_action_just_pressed("pause") then
@@ -779,7 +886,7 @@ function _process(dt)
   if Input.is_action_just_pressed("accept") then
     if st == "menu" then G.open_day() elseif st == "news" or st == "peek" then G.start_day() elseif st == "serve" then G.mix() elseif st == "result" then G.next() end
   end
-  if st == "serve" then for i = 1, 9 do if Input.is_action_just_pressed("ing" .. i) then G.ing(D.ING[i].id) end end; if Input.is_action_just_pressed("temp") then G.temp() end end
+  if st == "serve" then for i = 1, 9 do if Input.is_action_just_pressed("ing" .. i) then G.ing_cell(i) end end; if Input.is_action_just_pressed("temp") then G.temp() end end
   if bot then autoplay(dt) else touch() end
   local mode = (st == "menu" and "menu") or (st == "result" and "result") or "play"
   W.camera(dt, t, mode)

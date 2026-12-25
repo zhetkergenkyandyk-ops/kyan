@@ -17,29 +17,88 @@ D.TAGS = {
 }
 D.TASTES = {"bitter", "sweet", "sour", "spicy", "fresh", "creamy", "fishy", "magic"}
 
--- ингредиенты; need — какое оборудование открывает
+-- ингредиенты лежат на шести полках. Открываются по-разному:
+--   без пометок — с первого дня; stars — когда набрано столько звёзд; need — когда куплено оборудование.
+-- free — самые простые: молочник бесплатно доливает их каждое утро
+D.SHELVES = {{id = "bar", name = "Напитки", icon = "coffee"}, {id = "fruit", name = "Фрукты", icon = "apple"}, {id = "herb", name = "Травы", icon = "mint"}, {id = "sweet", name = "Сладости", icon = "cookie"}, {id = "sea", name = "Море", icon = "fish"}, {id = "magic", name = "Чудеса", icon = "star"}}
 D.ING = {
-  {id = "coffee",   name = "Кофе",      color = c(112, 66, 36),  cost = 3, tags = {"bitter"}},
-  {id = "milk",     name = "Молоко",    color = c(250, 242, 228), cost = 2, tags = {"creamy"}},
-  {id = "honey",    name = "Мёд",       color = c(255, 178, 40), cost = 3, tags = {"sweet"}},
-  {id = "lemon",    name = "Лимон",     color = c(252, 226, 72), cost = 2, tags = {"sour"}},
-  {id = "mint",     name = "Мята",      color = c(98, 214, 140), cost = 2, tags = {"fresh"}},
-  {id = "chili",    name = "Перчик",    color = c(236, 66, 44),  cost = 3, tags = {"spicy"}},
-  {id = "choco",    name = "Шоколад",   color = c(138, 76, 46),  cost = 3, tags = {"sweet", "bitter"}},
-  {id = "fish",     name = "Рыбка",     color = c(120, 186, 220), cost = 4, tags = {"fishy"}},
-  {id = "cream",    name = "Сливки",    color = c(255, 240, 214), cost = 4, tags = {"creamy", "sweet"}, need = "whisk"},
-  {id = "matcha",   name = "Матча",     color = c(154, 204, 78), cost = 4, tags = {"bitter", "fresh"}, need = "whisk"},
-  {id = "icecream", name = "Пломбир",   color = c(255, 228, 188), cost = 5, tags = {"sweet", "creamy"}, need = "freezer"},
-  {id = "berry",    name = "Клубника",  color = c(255, 92, 132), cost = 4, tags = {"sweet", "sour"}, need = "freezer"},
-  {id = "star",     name = "Звёздная пыль", color = c(178, 122, 255), cost = 8, tags = {"magic"}, need = "magic"},
-  {id = "moon",     name = "Лунное молоко", color = c(190, 232, 255), cost = 8, tags = {"magic", "creamy"}, need = "magic"},
-  {id = "banana",   name = "Банан",     color = c(255, 224, 96), cost = 3, tags = {"sweet"}},
-  {id = "ginger",   name = "Имбирь",    color = c(236, 176, 88), cost = 3, tags = {"spicy", "fresh"}},
-  {id = "caramel",  name = "Карамель",  color = c(224, 146, 40), cost = 4, tags = {"sweet", "creamy"}, need = "whisk"},
-  {id = "coconut",  name = "Кокос",     color = c(246, 246, 236), cost = 4, tags = {"creamy", "fresh"}, need = "freezer"},
+  {id = "coffee", name = "Кофе", shelf = "bar", color = c(112, 66, 36), cost = 3, tags = {"bitter"}, free = true},
+  {id = "milk", name = "Молоко", shelf = "bar", color = c(250, 242, 228), cost = 2, tags = {"creamy"}, free = true},
+  {id = "tea", name = "Чёрный чай", shelf = "bar", color = c(172, 92, 40), cost = 2, tags = {"bitter"}},
+  {id = "cocoa", name = "Какао", shelf = "bar", color = c(150, 96, 70), cost = 3, tags = {"bitter", "creamy"}},
+  {id = "soda", name = "Газировка", shelf = "bar", color = c(150, 220, 255), cost = 2, tags = {"sweet", "fresh"}},
+  {id = "greentea", name = "Зелёный чай", shelf = "bar", color = c(178, 204, 96), cost = 3, tags = {"fresh", "bitter"}, stars = 15},
+  {id = "kvass", name = "Квас", shelf = "bar", color = c(150, 88, 34), cost = 3, tags = {"sour", "fresh"}, stars = 80},
+  {id = "kefir", name = "Кефир", shelf = "bar", color = c(240, 244, 236), cost = 3, tags = {"sour", "creamy"}, stars = 140},
+  {id = "oatmilk", name = "Овсяное молоко", shelf = "bar", color = c(232, 214, 180), cost = 3, tags = {"creamy"}, stars = 280},
+  {id = "hibiscus", name = "Каркаде", shelf = "bar", color = c(196, 30, 70), cost = 4, tags = {"sour"}, stars = 440},
+  {id = "cream", name = "Сливки", shelf = "bar", color = c(255, 240, 214), cost = 4, tags = {"creamy", "sweet"}, need = "whisk"},
+  {id = "matcha", name = "Матча", shelf = "bar", color = c(154, 204, 78), cost = 4, tags = {"bitter", "fresh"}, need = "whisk"},
+  {id = "lemon", name = "Лимон", shelf = "fruit", color = c(252, 226, 72), cost = 2, tags = {"sour"}, free = true},
+  {id = "banana", name = "Банан", shelf = "fruit", color = c(255, 224, 96), cost = 3, tags = {"sweet"}},
+  {id = "orange", name = "Апельсин", shelf = "fruit", color = c(255, 150, 30), cost = 3, tags = {"sweet", "sour"}},
+  {id = "apple", name = "Яблоко", shelf = "fruit", color = c(224, 60, 56), cost = 2, tags = {"sweet", "fresh"}},
+  {id = "peach", name = "Персик", shelf = "fruit", color = c(255, 170, 130), cost = 3, tags = {"sweet"}, stars = 25},
+  {id = "grape", name = "Виноград", shelf = "fruit", color = c(140, 80, 200), cost = 3, tags = {"sweet"}, stars = 55},
+  {id = "cherry", name = "Вишня", shelf = "fruit", color = c(190, 20, 54), cost = 4, tags = {"sour", "sweet"}, stars = 100},
+  {id = "kiwi", name = "Киви", shelf = "fruit", color = c(130, 190, 50), cost = 4, tags = {"sour", "fresh"}, stars = 220},
+  {id = "watermelon", name = "Арбуз", shelf = "fruit", color = c(255, 84, 96), cost = 4, tags = {"fresh", "sweet"}, stars = 310},
+  {id = "pineapple", name = "Ананас", shelf = "fruit", color = c(250, 200, 40), cost = 4, tags = {"sweet", "sour"}, stars = 650},
+  {id = "berry", name = "Клубника", shelf = "fruit", color = c(255, 92, 132), cost = 4, tags = {"sweet", "sour"}, need = "freezer"},
+  {id = "coconut", name = "Кокос", shelf = "fruit", color = c(246, 246, 236), cost = 4, tags = {"creamy", "fresh"}, need = "freezer"},
+  {id = "mint", name = "Мята", shelf = "herb", color = c(98, 214, 140), cost = 2, tags = {"fresh"}, free = true},
+  {id = "chili", name = "Перчик", shelf = "herb", color = c(236, 66, 44), cost = 3, tags = {"spicy"}, free = true},
+  {id = "ginger", name = "Имбирь", shelf = "herb", color = c(236, 176, 88), cost = 3, tags = {"spicy", "fresh"}},
+  {id = "cinnamon", name = "Корица", shelf = "herb", color = c(178, 100, 48), cost = 3, tags = {"spicy", "sweet"}},
+  {id = "basil", name = "Базилик", shelf = "herb", color = c(70, 160, 70), cost = 3, tags = {"fresh"}, stars = 35},
+  {id = "vanilla", name = "Ваниль", shelf = "herb", color = c(240, 218, 160), cost = 4, tags = {"sweet", "creamy"}, stars = 70},
+  {id = "cucumber", name = "Огурчик", shelf = "herb", color = c(140, 206, 110), cost = 2, tags = {"fresh"}, stars = 125},
+  {id = "lavender", name = "Лаванда", shelf = "herb", color = c(170, 140, 230), cost = 4, tags = {"fresh"}, stars = 200},
+  {id = "pepper", name = "Чёрный перец", shelf = "herb", color = c(86, 70, 66), cost = 3, tags = {"spicy"}, stars = 260},
+  {id = "rose", name = "Лепестки роз", shelf = "herb", color = c(255, 130, 170), cost = 5, tags = {"sweet", "fresh"}, stars = 400},
+  {id = "clove", name = "Гвоздика", shelf = "herb", color = c(140, 70, 40), cost = 4, tags = {"spicy", "bitter"}, stars = 600},
+  {id = "wasabi", name = "Васаби", shelf = "herb", color = c(168, 214, 80), cost = 5, tags = {"spicy", "fresh"}, stars = 980},
+  {id = "honey", name = "Мёд", shelf = "sweet", color = c(255, 178, 40), cost = 3, tags = {"sweet"}, free = true},
+  {id = "choco", name = "Шоколад", shelf = "sweet", color = c(138, 76, 46), cost = 3, tags = {"sweet", "bitter"}, free = true},
+  {id = "sugar", name = "Сахар", shelf = "sweet", color = c(250, 250, 255), cost = 2, tags = {"sweet"}},
+  {id = "cookie", name = "Печенька", shelf = "sweet", color = c(214, 160, 86), cost = 3, tags = {"sweet"}},
+  {id = "jam", name = "Варенье", shelf = "sweet", color = c(176, 24, 80), cost = 3, tags = {"sweet", "sour"}, stars = 45},
+  {id = "syrup", name = "Кленовый сироп", shelf = "sweet", color = c(196, 110, 24), cost = 4, tags = {"sweet"}, stars = 115},
+  {id = "waffle", name = "Вафелька", shelf = "sweet", color = c(234, 180, 90), cost = 3, tags = {"sweet"}, stars = 180},
+  {id = "condensed", name = "Сгущёнка", shelf = "sweet", color = c(255, 236, 196), cost = 4, tags = {"sweet", "creamy"}, stars = 340},
+  {id = "marshmallow", name = "Зефир", shelf = "sweet", color = c(255, 200, 216), cost = 4, tags = {"sweet", "creamy"}, stars = 520},
+  {id = "lollipop", name = "Леденец", shelf = "sweet", color = c(255, 90, 160), cost = 4, tags = {"sweet"}, stars = 700},
+  {id = "caramel", name = "Карамель", shelf = "sweet", color = c(224, 146, 40), cost = 4, tags = {"sweet", "creamy"}, need = "whisk"},
+  {id = "icecream", name = "Пломбир", shelf = "sweet", color = c(255, 228, 188), cost = 5, tags = {"sweet", "creamy"}, need = "freezer"},
+  {id = "fish", name = "Рыбка", shelf = "sea", color = c(120, 186, 220), cost = 4, tags = {"fishy"}, free = true},
+  {id = "shrimp", name = "Креветка", shelf = "sea", color = c(255, 144, 116), cost = 4, tags = {"fishy"}},
+  {id = "cheese", name = "Сыр", shelf = "sea", color = c(255, 206, 70), cost = 3, tags = {"creamy"}},
+  {id = "crab", name = "Крабик", shelf = "sea", color = c(240, 84, 60), cost = 5, tags = {"fishy"}, stars = 90},
+  {id = "seaweed", name = "Водоросли", shelf = "sea", color = c(50, 128, 80), cost = 3, tags = {"fishy", "fresh"}, stars = 160},
+  {id = "sprat", name = "Шпротик", shelf = "sea", color = c(190, 150, 90), cost = 4, tags = {"fishy", "bitter"}, stars = 240},
+  {id = "olive", name = "Оливка", shelf = "sea", color = c(130, 146, 50), cost = 4, tags = {"bitter"}, stars = 370},
+  {id = "squid", name = "Кальмар", shelf = "sea", color = c(236, 190, 214), cost = 5, tags = {"fishy"}, stars = 480},
+  {id = "pickle", name = "Огуречный рассол", shelf = "sea", color = c(176, 196, 96), cost = 3, tags = {"sour", "fishy"}, stars = 560},
+  {id = "caviar", name = "Икра", shelf = "sea", color = c(255, 110, 40), cost = 7, tags = {"fishy"}, stars = 760},
+  {id = "oyster", name = "Устрица", shelf = "sea", color = c(196, 206, 216), cost = 7, tags = {"fishy", "creamy"}, stars = 830},
+  {id = "unagi", name = "Угорь", shelf = "sea", color = c(150, 86, 44), cost = 7, tags = {"fishy", "sweet"}, stars = 900},
+  {id = "star", name = "Звёздная пыль", shelf = "magic", color = c(178, 122, 255), cost = 8, tags = {"magic"}, need = "magic"},
+  {id = "moon", name = "Лунное молоко", shelf = "magic", color = c(190, 232, 255), cost = 8, tags = {"magic", "creamy"}, need = "magic"},
+  {id = "rainbow", name = "Радуга", shelf = "magic", color = c(255, 140, 190), cost = 10, tags = {"magic", "sweet"}, need = "magic"},
+  {id = "cloud", name = "Облачко", shelf = "magic", color = c(226, 238, 255), cost = 8, tags = {"magic", "creamy"}, need = "magic"},
+  {id = "sunbeam", name = "Солнечный луч", shelf = "magic", color = c(255, 226, 90), cost = 9, tags = {"magic", "sour"}, need = "magic"},
+  {id = "dew", name = "Лунная роса", shelf = "magic", color = c(150, 244, 226), cost = 9, tags = {"magic", "fresh"}, need = "magic"},
+  {id = "phoenix", name = "Перо феникса", shelf = "magic", color = c(255, 110, 30), cost = 11, tags = {"magic", "spicy"}, need = "portal"},
+  {id = "scale", name = "Чешуя русалки", shelf = "magic", color = c(70, 210, 200), cost = 11, tags = {"magic", "fishy"}, need = "portal"},
+  {id = "clover", name = "Клевер удачи", shelf = "magic", color = c(70, 190, 90), cost = 10, tags = {"magic", "fresh"}, need = "portal"},
+  {id = "crystal", name = "Кристалл", shelf = "magic", color = c(130, 200, 255), cost = 12, tags = {"magic", "sour"}, need = "portal"},
+  {id = "fairy", name = "Пыльца фей", shelf = "magic", color = c(255, 170, 240), cost = 11, tags = {"magic", "sweet"}, need = "portal"},
+  {id = "void", name = "Тёмная материя", shelf = "magic", color = c(70, 40, 130), cost = 12, tags = {"magic", "bitter"}, need = "portal"},
 }
 D.BY = {}
-for i, g in ipairs(D.ING) do D.BY[g.id] = g; g.order = i end
+D.ON = {}                              -- товары по полкам
+for _, h in ipairs(D.SHELVES) do D.ON[h.id] = {} end
+for i, g in ipairs(D.ING) do D.BY[g.id] = g; g.order = i; local l = D.ON[g.shelf]; l[#l + 1] = g end
 
 -- секретные рецепты. ing — состав; t — обязательная температура (если есть)
 local function R(id, name, ing, text, t) return {id = id, name = name, ing = ing, text = text, t = t} end
@@ -94,11 +153,52 @@ D.SECRETS = {
   R("nebula",   "Туманность", {"star", "moon", "berry"}, "Внутри крутятся галактики."),
   R("dragonmilk", "Молоко дракона", {"moon", "chili", "honey"}, "Дышать огнём — по желанию.", "hot"),
   R("party",    "Праздничный салют", {"star", "banana", "icecream"}, "Конфетти из ушей."),
+  -- рецепты из новых товаров
+  R("brit", "Чай по-королевски", {"tea", "milk", "sugar"}, "Мизинчик сам отставляется.", "hot"),
+  R("icedtea", "Холодный чай с персиком", {"tea", "peach"}, "Лето в стакане с крышечкой.", "cold"),
+  R("nightcocoa", "Какао с облаками", {"cocoa", "marshmallow"}, "Зефирки плавают как лодочки.", "hot"),
+  R("pinocchio", "Апельсиновое солнце", {"orange", "honey", "ginger"}, "Щекочет нос и настроение."),
+  R("grandpa", "Дедушкин квас", {"kvass", "mint"}, "Отдаёт деревней и гармошкой.", "cold"),
+  R("applepie", "Жидкий яблочный пирог", {"apple", "cinnamon", "sugar"}, "Бабушка одобрительно кивает.", "hot"),
+  R("gardener", "Грядка в стакане", {"cucumber", "mint", "basil"}, "Пахнет дачей и лейкой.", "cold"),
+  R("parisian", "Парижская мечта", {"lavender", "vanilla", "milk"}, "Хочется берет и круассан.", "hot"),
+  R("princess", "Чай принцессы", {"rose", "berry", "sugar"}, "Корона появляется сама."),
+  R("cherrybomb", "Вишнёвая бомбочка", {"cherry", "soda", "syrup"}, "Пузырьки атакуют!", "cold"),
+  R("hawaii", "Алоха", {"pineapple", "coconut", "banana"}, "Появляется желание танцевать.", "cold"),
+  R("greenlight", "Зелёный светофор", {"kiwi", "apple", "cucumber"}, "Можно переходить дорогу."),
+  R("melonsea", "Арбузный заплыв", {"watermelon", "mint", "soda"}, "Корки выплюнуть не забудь.", "cold"),
+  R("winegum", "Виноградный сюрприз", {"grape", "lollipop", "soda"}, "Язык стал фиолетовым.", "cold"),
+  R("breakfast", "Завтрак сонного кота", {"waffle", "syrup", "milk"}, "Глаза открываются по одному.", "hot"),
+  R("milkyway", "Молочная река", {"condensed", "milk", "cocoa"}, "Берега кисельные прилагаются."),
+  R("oatcookie", "Овсяное печенье", {"oatmilk", "cookie", "honey"}, "Крошки в усах гарантированы."),
+  R("yoghurt", "Утренний лассс", {"kefir", "peach", "honey"}, "Живот говорит спасибо.", "cold"),
+  R("firetea", "Пожарный чай", {"tea", "pepper", "ginger"}, "Пар из ушей, зато не холодно.", "hot"),
+  R("christmas", "Ёлочный пунш", {"clove", "cinnamon", "orange"}, "Хочется мандаринок и подарков.", "hot"),
+  R("samurai", "Самурайский удар", {"wasabi", "greentea"}, "Глаза на лоб, дух в порядке."),
+  R("beach", "Морской бриз", {"seaweed", "cucumber", "lemon"}, "Слышны чайки.", "cold"),
+  R("sushi", "Суши в чашке", {"unagi", "seaweed", "wasabi"}, "Палочки не нужны."),
+  R("fisherman", "Улов рыбака", {"shrimp", "crab", "squid"}, "Сеть прилагается."),
+  R("rich", "Завтрак миллионера", {"caviar", "cream", "moon"}, "Пахнет яхтой."),
+  R("pearl", "Жемчужный суп", {"oyster", "milk", "pepper"}, "Внутри кто-то блестит.", "hot"),
+  R("pizza", "Жидкая пицца", {"cheese", "olive", "basil"}, "Итальянцы в обмороке.", "hot"),
+  R("saltycat", "Котий рассол", {"pickle", "sprat"}, "Мяу после праздника.", "cold"),
+  R("mouse", "Мышиная мечта", {"cheese", "honey", "waffle"}, "Из норки уже выглядывают."),
+  R("grape2", "Варенье в облаках", {"jam", "cream", "tea"}, "Ложка сладко прилипла."),
+  R("sweetdream", "Леденцовый сон", {"lollipop", "vanilla", "milk"}, "Снится конфетный дождь.", "hot"),
+  R("icequeen", "Снежная королева", {"crystal", "icecream", "mint"}, "Иней на ресницах.", "cold"),
+  R("skyride", "Полёт на облаке", {"cloud", "rainbow", "milk"}, "Ноги не касаются пола."),
+  R("sunny", "Солнечный зайчик", {"sunbeam", "orange", "honey"}, "По стенам скачут блики."),
+  R("morningdew", "Роса на траве", {"dew", "greentea", "mint"}, "Слышно, как растёт трава.", "cold"),
+  R("firebird", "Жар-птица", {"phoenix", "chili", "cocoa"}, "Осторожно: перья в пламени.", "hot"),
+  R("siren", "Песня сирены", {"scale", "moon", "seaweed"}, "Тянет запеть и уплыть."),
+  R("lucky", "Счастливый билет", {"clover", "dew", "honey"}, "Монетка в кармане гарантирована."),
+  R("tinker", "Фейский бал", {"fairy", "rose", "cream"}, "Крылья чешутся."),
+  R("cosmos", "Глубокий космос", {"void", "star", "cocoa"}, "На дне видна галактика.", "hot"),
 }
 
 -- смешные имена для своих напитков
 D.ADJ = {"Пушистый", "Подозрительный", "Кудрявый", "Мятежный", "Полосатый", "Застенчивый", "Космический", "Бабушкин", "Ночной", "Прыгучий", "Ворчливый", "Тёплый", "Секретный", "Лунный", "Шустрый", "Задумчивый"}
-D.NOUN = {"хвостик", "сюрприз", "коктейль", "пузырь", "компот", "ураган", "усач", "котёл", "глоток", "шторм", "пират", "туман", "мурчалка", "эксперимент", "фонтан", "бублик"}
+D.NOUN = {"хвостик", "сюрприз", "коктейль", "пузырь", "компот", "ураган", "усач", "котёл", "глоток", "шторм", "пират", "туман", "мурлыка", "эксперимент", "фонтан", "бублик"}
 
 -- новости: что город сегодня скупает (up) и что лежит на полках (down)
 D.NEWS = {
@@ -253,9 +353,10 @@ D.SHOP = {
   {id = "pantry",  name = "Большая кладовка",     text = "На складе помещается 40, а не 20",  price = 450,  stars = 120,  icon = "i_box"},
   {id = "freezer", name = "Морозильник",      text = "Открывает пломбир, клубнику и кокос", price = 550,  stars = 150,  icon = "i_icecream"},
   {id = "level2",  name = "Ремонт: уютное кафе",      text = "Новый зал, гости платят на 20% больше", price = 800, stars = 200, icon = "home"},
-  {id = "courier", name = "Кот-курьер на самокате",       text = "Поставки днём приезжают за 6 секунд", price = 600, stars = 260,  icon = "i_box"},
+  {id = "courier", name = "Кот-курьер на самокате",       text = "Поставки за 20 секунд вместо минуты", price = 600, stars = 260,  icon = "i_box"},
   {id = "witch",   name = "Шляпа ведьмы",     text = "Шляпка для котика",         price = 1000, stars = 450,  icon = "cup", hat = true},
-  {id = "magic",   name = "Волшебный шкаф",   text = "Звёздная пыль и лунное молоко", price = 1600, stars = 550, icon = "i_moon"},
+  {id = "magic",   name = "Волшебный шкаф",   text = "Шесть волшебных товаров", price = 1600, stars = 550, icon = "i_moon"},
+  {id = "portal",  name = "Лунный портал",    text = "Ещё шесть волшебных товаров",   price = 3000, stars = 1200, icon = "i_phoenix", after = "magic"},
   {id = "machine", name = "Турбо-кофемашина",  text = "Все напитки дороже на 15%",       price = 2000, stars = 650,  icon = "i_coffee"},
   {id = "manager", name = "Кот-завхоз",     text = "Сам дозаказывает то, что кончается",    price = 1500, stars = 700,  icon = "i_box"},
   {id = "level3",  name = "Ремонт: волшебное кафе", text = "Неон и гирлянды: больше гостей и денег",   price = 3500, stars = 850,  icon = "star", after = "level2"},
@@ -263,9 +364,12 @@ D.SHOP = {
 }
 -- этажи: столики гостей, которых обслуживают бариста (или сам игрок)
 D.FLOORS = {
-  [2] = {name = "Терраса", title = "2 этаж · Терраса", price = 1200, stars = 300,  bonus = 1.2, table = "tb_t2", room = 4, tables = {350, 550, 800}},
-  [3] = {name = "Крыша",   title = "3 этаж · Крыша под небом",   price = 4500, stars = 1100, bonus = 1.6, table = "tb_t3", room = 5, tables = {900, 1400, 2000}},
+  [2] = {name = "Терраса",     title = "2 этаж · Терраса",       price = 900,   stars = 150,  bonus = 1.2, table = "tb_t2", room = 4, tables = {350, 550, 800},    text = "Цветы, окна и вид на крыши"},
+  [3] = {name = "Крыша",       title = "3 этаж · Крыша под небом", price = 3500,  stars = 700,  bonus = 1.4, table = "tb_t3", room = 5, tables = {900, 1400, 2000},  text = "Гирлянды и огни города"},
+  [4] = {name = "Зимний сад",  title = "4 этаж · Зимний сад",    price = 6000,  stars = 1400, bonus = 1.6, table = "tb_t2", room = 6, tables = {1400, 2000, 2800}, text = "Ёлки, снег и фонтанчик"},
+  [5] = {name = "Лунный джаз", title = "5 этаж · Лунный джаз",   price = 10000, stars = 2200, bonus = 1.8, table = "tb_t3", room = 7, tables = {2200, 3000, 4000}, text = "Пианино, неон и полная луна"},
 }
+D.TOP = 5                               -- самый верхний этаж
 -- бариста: speed — секунд на один напиток, wage — зарплата в конце дня
 D.BARISTAS = {
   {id = "b1", name = "Рыжик",   price = 600,  stars = 300,  speed = 8,   wage = 8,  text = "Старательный, но неторопливый"},

@@ -3,7 +3,7 @@ local D = require("scripts/data")
 local S = require("scripts/save").data
 local K = require("scripts/stock")
 local E = require("scripts/econ")
-local H = {floor = {[2] = {seats = {}}, [3] = {seats = {}}}, work = {}}
+local H = {floor = {}, work = {}}
 local rnd = math.random
 
 local function own(id) return S["own_" .. id] == 1 end
@@ -12,10 +12,12 @@ function H.tables(f) return H.open(f) and (S["tables_" .. f] or 0) or 0 end
 function H.hired(b) return S["barista_" .. b] == 1 end
 -- бариста расходятся по этажам поровну
 function H.staff()
-  local at, n = {}, {[2] = 0, [3] = 0}
+  local at, n = {}, {}
+  for f = 2, D.TOP do n[f] = 0 end
   for _, b in ipairs(D.BARISTAS) do
     if H.hired(b.id) and H.open(2) then
-      local f = (H.open(3) and n[3] < n[2]) and 3 or 2
+      local f = 2
+      for k = 3, D.TOP do if H.open(k) and n[k] < n[f] then f = k end end
       n[f] = n[f] + 1; at[#at + 1] = {b = b, f = f, n = n[f]}
     end
   end
@@ -24,8 +26,11 @@ end
 function H.wages() local w = 0; for _, a in ipairs(H.staff()) do w = w + a.b.wage end; return w end
 
 function H.reset()
-  H.floor = {[2] = {seats = {}, came = 0}, [3] = {seats = {}, came = 0}}; H.work = {}
-  for f = 2, 3 do for i = 1, 4 do H.floor[f].seats[i] = {next = 1 + i * 1.5 + rnd() * 3} end end
+  H.floor = {}; H.work = {}
+  for f = 2, D.TOP do
+    H.floor[f] = {seats = {}, came = 0}
+    for i = 1, 4 do H.floor[f].seats[i] = {next = 1 + i * 1.5 + rnd() * 3} end
+  end
 end
 H.reset()
 
@@ -63,7 +68,7 @@ end
 -- tastes: какие вкусы вообще можно приготовить; guests: кто заходит
 function H.update(dt, news, tastes)
   local ev = {}
-  for f = 2, 3 do
+  for f = 2, D.TOP do
     for i = 1, H.tables(f) do
       local s = H.floor[f].seats[i]
       local g = s.g

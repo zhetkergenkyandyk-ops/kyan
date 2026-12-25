@@ -34,7 +34,8 @@ function M.unlocked_between(a, b)
   local l = {}
   local function add(name, stars, have) if not have and stars > a and stars <= b then l[#l + 1] = name end end
   for _, x in ipairs(D.SHOP) do add(x.name, x.stars, own(x.id)) end
-  for f = 2, 3 do add(D.FLOORS[f].title, D.FLOORS[f].stars, (S.floors or 1) >= f) end
+  for _, g in ipairs(D.ING) do if g.stars then add("товар «" .. g.name .. "»", g.stars, false) end end
+  for f = 2, D.TOP do add(D.FLOORS[f].title, D.FLOORS[f].stars, (S.floors or 1) >= f) end
   if (S.floors or 1) >= 2 then for _, x in ipairs(D.BARISTAS) do add("Бариста " .. x.name, x.stars, S["barista_" .. x.id] == 1) end end
   for _, x in ipairs(D.ACC) do add(x.name, x.stars, own("a_" .. x.id)) end
   for _, x in ipairs(D.DECOR) do add(x.name, x.stars, own("d_" .. x.id)) end

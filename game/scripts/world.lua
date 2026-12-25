@@ -2,6 +2,7 @@
 local D = require("scripts/data")
 local W = {level = 0, phase = 1, floor = 1}
 local front, hall                       -- стойка (1 этаж) и зал наверху
+local paper
 local host
 local function V(x, y, z) return Vector3(x, y, z) end
 local rnd = math.random
@@ -65,6 +66,9 @@ function W.init(h)
   cat.brows = ch("cat_brows", cat.head, V(0, .59, .39))
   cat.paws = {ch("cat_paw", cat.root, V(-.27, .62, .1)), ch("cat_paw", cat.root, V(.27, .62, .1))}
   cat.hats = {}
+
+  -- свежая газета на стойке: по нажатию открывается
+  paper = thing("paper", front, V(-.5, COUNTER, .2)); paper.rotation = V(0, .2, 0)
 
   guest.root = node("Node3D", "Guest", front); guest.root.visible = false; guest.sets = {}
 
@@ -310,7 +314,7 @@ local function guest_update(dt, t)
 end
 -- точки для подсказок и поглаживания (координаты экрана)
 function W.screen(what)
-  local p = what == "cat" and (cat.root.position + V(0, 1.2, .3)) or V(gx, 1.6, 1.2)
+  local p = what == "cat" and (cat.root.position + V(0, 1.2, .3)) or what == "paper" and (paper.position + V(0, .06, 0)) or V(gx, 1.6, 1.2)
   return W.cam:unproject_position(p)
 end
 

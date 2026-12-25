@@ -312,10 +312,10 @@ index dfab89a..5d0f65f 100644
    bool framePacing = true; // ровный шаг времени: при ограничении кадров время кадра для анимации и физики — ровно период (дрожание часов не дёргает движение)
 diff --git a/src/gfx/gles.cpp b/src/gfx/gles.cpp
 new file mode 100644
-index 0000000..5a17888
+index 0000000..0cf3312
 --- /dev/null
 +++ b/src/gfx/gles.cpp
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,248 @@
 +// Quanta: слой gpu:: поверх OpenGL ES 3.0 — для телефонов (вместо Vulkan: работает на любом Android, без сложных драйверных возможностей).
 +// Дескрипторы Vulkan здесь — просто номера объектов GL: буферы, текстуры; «bindless»-индекс — номер в таблице текстур.
 +#include "vk.h"
@@ -327,6 +327,7 @@ index 0000000..5a17888
 +#include <cstring>
 +#include <algorithm>
 +#ifdef __ANDROID__
++#include <dlfcn.h>
 +#include <android/native_window.h>
 +#include "../platform/app.h"
 +#include "../platform/android.h"
@@ -364,6 +365,8 @@ index 0000000..5a17888
 +  if (s_surf == EGL_NO_SURFACE) { logf("GLES: поверхность окна не создана (0x%x)", eglGetError()); return false; }
 +  if (!eglMakeCurrent(s_dpy, s_surf, s_surf, s_ctx)) { logf("GLES: контекст не включается (0x%x)", eglGetError()); return false; }
 +  eglSwapInterval(s_dpy, 1);
++  // экраны 90/120 Гц просим работать на 60 (Android 11+): вместе с ограничителем кадры идут ровно
++  { typedef int32_t (*SetRate)(ANativeWindow*, float, int8_t); static SetRate rate = (SetRate)dlsym(RTLD_DEFAULT, "ANativeWindow_setFrameRate"); if (rate) rate(nw, 60.f, 0); }
 +  return true;
 +}
 +#elif defined(__EMSCRIPTEN__)
@@ -601,7 +604,7 @@ index fbe7b1e..121782b 100644
    n = (n + 255) / 256 * 256;
    if (s_geo.empty() || s_geoUsed + n > s_geo.back()->size) {
 diff --git a/src/platform/android_main.cpp b/src/platform/android_main.cpp
-index 1308cce..51aec8e 100644
+index 1308cce..54e6565 100644
 --- a/src/platform/android_main.cpp
 +++ b/src/platform/android_main.cpp
 @@ -14,10 +14,19 @@
@@ -701,7 +704,7 @@ index 1308cce..51aec8e 100644
    while (!app::shouldClose()) {
      app::poll();
      if (app::minimized()) {   // свёрнуто: звук на паузу, кадры не рисуются
-@@ -96,21 +142,49 @@ static int runGameAndroid(const std::string& cfgText) {
+@@ -96,21 +142,50 @@ static int runGameAndroid(const std::string& cfgText) {
        rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt);
        dl->AddImage(ui::tex(rnd::viewTex(view)), {0, 0}, sz); R->drawHud(dl, {0, 0}, sz);
        app::drawTouchControls(ImGui::GetForegroundDrawList());
@@ -716,6 +719,7 @@ index 1308cce..51aec8e 100644
      ui::render(c, uiImg, {0, 0, 0, 1});
 -    gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
 +    gpu::endFrame(uiImg); meshes::nextFrame(); world::tick(); s_frameNo++;
++    app::pace(cfg.targetFps);   // не больше targetFps (60) и на экранах 90/120 Гц: телефон не греется и не садит батарею
    }
    gpu::waitIdle(); gpu::savePipelineCache(); R.reset(); return 0;
  }

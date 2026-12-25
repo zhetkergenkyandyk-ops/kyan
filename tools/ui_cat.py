@@ -42,3 +42,10 @@ y,x=np.mgrid[0:128,0:128];r=np.hypot(x-63.5,y-63.5)/63.5
 def dot(n,a,rgb):
     im=np.zeros((128,128,4),np.uint8);im[...,:3]=rgb;im[...,3]=(np.clip(1-r,0,1)**1.5*a).astype(np.uint8);Image.fromarray(im).save(U+n)
 dot('blob.png',190,(30,10,30));dot('steam.png',150,(255,255,255))
+
+# рамка обучения: вокруг того, на что сейчас надо нажать
+from PIL import ImageDraw as _D
+S=4;n=128;im=Image.new('RGBA',(n*S,n*S),(0,0,0,0));d=_D.Draw(im)
+d.rounded_rectangle((8*S,8*S,(n-8)*S,(n-8)*S),radius=30*S,outline=(255,255,255,90),width=16*S)
+d.rounded_rectangle((11*S,11*S,(n-11)*S,(n-11)*S),radius=27*S,outline=(255,255,255,255),width=9*S)
+im.resize((n,n),Image.LANCZOS).save(U+'ring.png')

@@ -42,7 +42,9 @@ ST=[dict(wall='d8c3a5',wall2='b98f68',trim='8a6446',floor=('a9764a','99663f','b5
     dict(wall='f6dcc0',wall2='3f8f86',trim='fff1dc',floor=('c98a55','bb7c4a','d69a63'),top='5a3626',front='2f8a7d',accent='ff8a5c'),
     dict(wall='3c3470',wall2='241f4e',trim='f2c14e',floor=('2b2b55','e9dcc8','2b2b55'),top='f0e6f2',front='5b2a66',accent='ff6fb5'),
     dict(wall='cfe6da',wall2='2f8a7d',trim='fff1dc',floor=('c98a55','bb7c4a','d69a63'),top='5a3626',front='e8734f',accent='ff8a5c'),       # 4: терраса
-    dict(wall='b8604a',wall2='8a4436',trim='f2d8b0',floor=('c8765a','a85a48','d8a080'),top='f0e6f2',front='3b2a6e',accent='f2c14e')][L-1]   # 5: крыша
+    dict(wall='b8604a',wall2='8a4436',trim='f2d8b0',floor=('c8765a','a85a48','d8a080'),top='f0e6f2',front='3b2a6e',accent='f2c14e'),   # 5: крыша
+    dict(wall='e8f0ea',wall2='a85a48',trim='f6fbf6',floor=('e8dcc0','7fb59a','e8dcc0'),top='f0e6f2',front='3f8f6a',accent='ff8fb0'),       # 6: зимний сад
+    dict(wall='2a2f5e',wall2='5a2a3a',trim='d9a94e',floor=('6b3a2a','5a2f22','7a4632'),top='2b1a2e',front='7a2438',accent='f2c14e')][L-1]   # 7: лунный джаз
 
 # ---------- пол ----------
 def floor():
@@ -309,6 +311,124 @@ def rooftop():
     for s_ in(-1,1): A(cyl((s_*.85,1.4,-3.32),.03,1.0,'3b2f45',seg=8))
     A(cyl((0,.012,-.3),1.5,.022,'3b2a6e',seg=48)); A(cyl((0,.026,-.3),1.2,.012,'f2c14e',seg=48)); A(cyl((0,.036,-.3),1.05,.01,'5b35a0',seg=48))
 
+def pine(x,y,z,s):      # ёлка в снегу за стеклом
+    A(cyl((x,y+.25*s,z),.09*s,.5*s,'6b4a33',seg=8))
+    for i in range(3):
+        yy=y+(.7+i*.5)*s; r=(.8-i*.18)*s
+        A(cyl((x,yy,z),r,.75*s,'2f6f52',r2=.02,seg=12)); A(cyl((x,yy+.22*s,z),r*.52,.33*s,'f4f9ff',r2=.01,seg=12))
+def winter():
+    _dst[0]='s'
+    for i in range(-8,8):
+        for k in range(-5,7):
+            A(box((i*.7+.35,-.06,k*.7+.35),(.68,.12,.68),ST['floor'][(i+k)%2],.01,seg=1))
+    A(box((0,-.2,.6),(11.4,.1,8.4),'5a3d2b',0))
+    A(box((0,-1.2,-10),(40,.2,13),'eef5ff',0))
+    for i in range(11):
+        x=-10+i*2.0+rnd.uniform(-.5,.5); pine(x,-1.1,-6.6+rnd.uniform(-1.2,.6),rnd.uniform(.8,1.5))
+    for i in range(9): A(ball((-9+i*2.3,-1.9+rnd.random()*.5,-10.5),rnd.uniform(1.6,2.4),'e4eefc',(1.4,.8,1),sub=2))
+    for i in range(130): A(ball((rnd.uniform(-7,7),rnd.uniform(.3,4.0),rnd.uniform(-7.5,-4.4)),rnd.uniform(.012,.03),'ffffff',emit=.8,sub=1))
+    zc=-3.4; t=ST['trim']
+    def brick(x0,x1,z,h,d):
+        A(fx.paint(box(((x0+x1)/2,h/2,z),(x1-x0,h,d),ST['wall2'],.02),fx.tex('plaster',ST['wall2'])))
+        for r in range(int(h/.16)):
+            x=x0+(r%2)*.16
+            while x<x1-.3: A(box((x+.15,.09+r*.16,z+d/2),(.28,.12,.02),rnd.choice(['b5583f','c4674a','a84d38']),.008,seg=1)); x+=.32
+    brick(-5.6,5.6,zc,.8,.3); A(box((0,.84,zc+.06),(11.3,.09,.42),t,.02))
+    xs=[-5.5,-3.3,-1.1,1.1,3.3,5.5]
+    for x in xs: A(box((x,1.9,zc),(.11,2.2,.16),t,.02))
+    for x0,x1 in zip(xs,xs[1:]):
+        cx=(x0+x1)/2; r=(x1-x0)/2
+        A(tube([(cx-math.cos(math.pi*i/14)*r,2.75+math.sin(math.pi*i/14)*.62,zc) for i in range(15)],.055,t))
+        A(box((cx,2.72,zc),(x1-x0,.07,.1),t,.012)); A(box((cx,1.75,zc),(x1-x0,.05,.08),t,.01)); A(box((cx,1.78,zc),(.05,1.9,.07),t,.01))
+    A(box((0,3.5,zc),(11.4,.3,.3),t,.03))
+    for s_ in(-1,1):
+        X=s_*5.55
+        A(fx.paint(box((X,.4,.6),(.3,.8,8.2),ST['wall2'],.02),fx.tex('plaster',ST['wall2']))); A(box((X-s_*.04,.84,.6),(.42,.09,8.2),t,.02))
+        for z in(-3.3,-1.4,.5,2.4,4.3): A(box((X,2.2,z),(.14,2.8,.11),t,.02))
+        for y in(2.3,3.55): A(box((X,y,.6),(.1,.08,8.2),t,.012))
+    _dst[0]='p'; service_bar(ST['front'],ST['top'])
+    A(box((0,.45,-2.68),(2.0,.46,.05),'f6fbf6',.04)); text3d('ЗИМНИЙ САД',(0,.45,-2.64),.23,'2f6f52',.4)
+    for x,zz,sc in((-4.95,-2.75,2.5),(4.95,-2.75,2.2),(-5.0,2.2,2.3),(5.0,2.6,2.4),(-2.35,-3.05,1.1),(2.35,-3.05,1.1),(5.0,.3,1.6)): plant(x,0,zz,sc)
+    for x in(-3.3,-1.1,1.1,3.3): plant(x,3.05,-3.15,.9,True)
+    # фонтанчик слева
+    fx0,fz=-4.2,-1.4
+    A(cyl((fx0,.2,fz),.75,.4,'d8cfc0',r2=.82,bev=.04,seg=32)); A(cyl((fx0,.41,fz),.66,.03,'7fd4f0',seg=32,rough=.1,emit=.25))
+    A(cyl((fx0,.75,fz),.09,.7,'d8cfc0',bev=.02)); A(cyl((fx0,1.14,fz),.3,.1,'d8cfc0',r2=.4,bev=.02,seg=24)); A(ball((fx0,1.34,fz),.13,'a8e8ff',(1,1.3,1),emit=.6))
+    for i in range(10):
+        a=i*math.tau/10
+        A(tube([(fx0+math.cos(a)*.06,1.38,fz+math.sin(a)*.06),(fx0+math.cos(a)*.3,1.4,fz+math.sin(a)*.3),(fx0+math.cos(a)*.46,.55,fz+math.sin(a)*.46)],.012,'cdf2ff'))
+    A(cyl((0,.012,-.3),1.5,.022,'3f8f6a',seg=48)); A(cyl((0,.026,-.3),1.2,.012,'f2e8c8',seg=48)); A(cyl((0,.036,-.3),.8,.01,'ff8fb0',seg=48))
+    string_lights(3.3,-3.05)
+    for x in(-2.3,2.3): pendant(x,2.75,-.9,'ffcf7a','3f8f6a'); pendant(x,2.95,1.2,'ffcf7a','3f8f6a')
+    lamps.append(((0,2.6,-2.6),'ffc870',.6))
+    hidden.append(box((0,3.95,.3),(11.6,.12,7.6),'f0e2d0',0))
+def jazz():
+    _dst[0]='s'
+    z=-3.4
+    while z<4.6:
+        x=-5.6-rnd.random()
+        while x<5.6:
+            w=rnd.uniform(1.2,2.4); A(fx.paint(box((x+w/2,-.06,z+.2),(w-.02,.12,.38),ST['floor'][0],.01,seg=1),fx.tex('wood',rnd.choice(ST['floor']),rough=.4))); x+=w
+        z+=.4
+    A(box((0,-.2,.6),(11.4,.1,8.4),'3a2418',0))
+    zc=-3.4; t=ST['trim']
+    def seg(x0,x1,y0,y1,z=zc): A(fx.paint(box(((x0+x1)/2,(y0+y1)/2,z),(x1-x0,y1-y0,.3),ST['wall'],0),fx.tex('stars',ST['wall'],'ffd76a')))
+    wx,wy,wr=-2.6,2.2,1.05      # круглое окно с луной
+    seg(-5.6,wx-wr,0,3.7); seg(wx+wr,5.6,0,3.7); seg(wx-wr,wx+wr,0,wy-wr); seg(wx-wr,wx+wr,wy+wr,3.7)
+    for i in range(24):          # углы квадрата вокруг круга
+        a=(i+.5)*math.tau/24
+        for k in range(3):
+            r=wr+.08+k*.12
+            px,py=wx+math.cos(a)*r,wy+math.sin(a)*r
+            if abs(px-wx)<wr and abs(py-wy)<wr: A(box((px,py,zc-.02),(.3,.14,.26),ST['wall'],0,rot=(0,0,a+math.pi/2)))
+    A(tube([(wx+math.cos(a)*wr,wy+math.sin(a)*wr,zc+.18) for a in[math.tau*i/32 for i in range(33)]],.09,t))
+    A(box((wx,wy,zc+.1),(wr*2,.05,.05),t,.01)); A(box((wx,wy,zc+.1),(.05,wr*2,.05),t,.01))
+    A(box((wx,wy,zc-2.2),(5.5,4.5,.1),'121846',0))
+    A(ball((wx+.42,wy+.38,zc-1.6),.45,'fff2c0',emit=3.0,sub=3)); A(ball((wx+.6,wy+.5,zc-1.2),.38,'121846',sub=3))
+    for i in range(60): A(ball((wx+rnd.uniform(-2.3,2.3),wy+rnd.uniform(-1.7,1.9),zc-2.1),rnd.uniform(.012,.03),'ffffff',emit=3,sub=1))
+    for i in range(7):
+        w=rnd.uniform(.45,.75); h=rnd.uniform(.6,1.5); x=wx-1.7+i*.55
+        A(box((x,wy-1.5+h/2,zc-1.0-(i%2)*.4),(w,h,.3),'232a5a',.02,seg=1))
+        for k in range(3):
+            if rnd.random()<.7: A(box((x,wy-1.5+.2+k*.3,zc-.83-(i%2)*.4),(.1,.14,.02),'ffd98a',0,emit=2))
+    A(box((0,.5,zc+.18),(11.2,1.0,.06),ST['wall2'],0)); A(box((0,1.04,zc+.22),(11.2,.08,.1),t,.02))
+    x=-5.4
+    while x<5.5: A(box((x,.5,zc+.23),(.05,.86,.03),'3a1a26',.008,seg=1)); x+=.45
+    for s_ in(-1,1):
+        X=s_*5.55
+        A(fx.paint(box((X,1.85,.6),(.3,3.7,8.2),ST['wall'],0),fx.tex('plaster',ST['wall'])))
+        A(box((X-s_*.18,.5,.6),(.06,1.0,8.2),ST['wall2'],0)); A(box((X-s_*.22,1.04,.6),(.1,.08,8.2),t,.02))
+        for k in range(9):      # бархатные занавеси
+            A(tube([(X-s_*(.3+(k%2)*.12),3.55,-3.0+k*.17),(X-s_*(.34+(k%2)*.12),2.0,-3.0+k*.19),(X-s_*(.3+(k%2)*.14),.1,-3.0+k*.17)],.11,'a8243c',taper=(.9,.7,1.1)))
+    _dst[0]='p'; service_bar(ST['front'],ST['top'])
+    A(box((0,.45,-2.68),(2.3,.46,.05),'2b1a2e',.04)); text3d('ЛУННЫЙ ДЖАЗ',(0,.45,-2.64),.23,'ffd27a',2.5)
+    # пианино справа
+    px,pz=4.1,-2.45
+    A(box((px,.85,pz),(1.7,1.55,.55),'1c1420',.05,rough=.2,spec=.6)); A(box((px,.82,pz+.36),(1.7,.12,.3),'1c1420',.02,rough=.2,spec=.6))
+    for i in range(17): A(box((px-.76+i*.095,.9,pz+.42),(.085,.035,.2),'fdf6ea',.004))
+    for i in range(16):
+        if i%7 not in(2,6): A(box((px-.715+i*.095,.93,pz+.37),(.05,.04,.11),'14101a',.004))
+    A(box((px,1.66,pz),(1.8,.08,.62),'2b1f30',.02,rough=.2,spec=.6))
+    A(cyl((px-.45,1.85,pz),.09,.3,'ff8fb0',r2=.13,bev=.01))
+    for k in range(5): A(ball((px-.45+rnd.uniform(-.1,.1),2.05+rnd.random()*.12,pz+rnd.uniform(-.08,.08)),.07,rnd.choice(['ff5a7a','fff1dc','ffd34d']),sub=2))
+    # пластинки и саксофон на стене
+    for x,y,c in((1.9,2.55,'e8434f'),(2.65,2.95,'4fb3a5'),(3.4,2.5,'f2c14e'),(4.15,2.95,'b99aff')):
+        A(cyl((x,y,zc+.18),.33,.03,'14101a',rot=(math.pi/2,0,0),seg=32,rough=.25,spec=.5)); A(cyl((x,y,zc+.2),.12,.02,c,rot=(math.pi/2,0,0),seg=24)); A(cyl((x,y,zc+.215),.025,.02,'fdf6ea',rot=(math.pi/2,0,0)))
+    A(tube([(-4.55,2.55,zc+.24),(-4.55,1.75,zc+.24),(-4.42,1.5,zc+.24),(-4.2,1.5,zc+.24),(-4.08,1.72,zc+.24),(-4.05,1.98,zc+.24)],.085,'e8b23c',taper=(.35,.6,.9,1.0,1.2,1.7)))
+    A(tube([(-4.55,2.55,zc+.24),(-4.75,2.66,zc+.24)],.028,'2b1a2e'))
+    for k in range(4): A(ball((-4.45,2.3-k*.18,zc+.26),.04,'fff2c0',sub=2))
+    text3d('ДЖАЗ',(0,2.9,zc+.2),.55,'ff7fc4',5.0)
+    for i,(nx,ny) in enumerate(((-1.15,2.55),(1.2,2.45),(1.0,3.3),(-1.0,3.3))):
+        A(ball((nx,ny,zc+.2),.07,'7ee8ff',(1.2,.9,.6),emit=4)); A(tube([(nx+.07,ny,zc+.2),(nx+.07,ny+.3,zc+.2),(nx+.17,ny+.22,zc+.2)],.018,'7ee8ff',emit=4))
+    lamps.append(((0,2.8,-2.8),'ff7fc4',.8)); lamps.append(((wx,2.3,-2.8),'8fb8ff',.6))
+    for x,zz in((-4.9,1.6),(4.9,1.6)):
+        A(cyl((x,.75,zz),.035,1.5,'d9a94e',seg=8,metal=.6,rough=.3)); A(cyl((x,1.62,zz),.3,.3,'f2c14e',r2=.14,cap=False)); A(ball((x,1.54,zz),.11,'ffd68a',emit=4,sub=2)); lamps.append(((x,1.4,zz),'ffc870',.9))
+    for x,zz,sc in((-5.0,-2.7,2.0),(2.5,-3.05,.9),(5.0,2.9,1.7),(-5.0,2.9,1.7)): plant(x,0,zz,sc)
+    string_lights(3.45,-3.0)
+    A(cyl((0,.012,-.3),1.5,.022,'a8243c',seg=48)); A(cyl((0,.026,-.3),1.25,.012,'d9a94e',seg=48)); A(cyl((0,.036,-.3),1.1,.01,'3b2a6e',seg=48))
+    for x in(-2.3,2.3): pendant(x,2.85,-.9,'ffd68a','a8243c'); pendant(x,3.0,1.2,'ffd68a','a8243c')
+    hidden.append(box((0,3.95,.3),(11.6,.12,7.6),'3a2a4a',0))
+
 # ---------- развёртка ----------
 def prepare(objs,name):
     o=join(objs,name); me=o.data
@@ -382,6 +502,8 @@ def develop(c,exp):
 CITY_EMIT=1.0
 if L==4: terrace()
 elif L==5: rooftop()
+elif L==6: winter()
+elif L==7: jazz()
 else: build()
 atl={'shell':prepare(shell,'shell'),'props':prepare(props,'props')}
 sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.render.threads_mode='FIXED'; sc.render.threads=3; sc.cycles.max_bounces=5; sc.cycles.diffuse_bounces=4
@@ -389,6 +511,11 @@ sc.cycles.sample_clamp_indirect=6; sc.view_settings.view_transform='Standard'
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True
 cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co
 os.makedirs(OUT,exist_ok=True)
+if os.environ.get('PREVIEW'):      # быстрый взгляд на зал с игровой камеры, без запекания
+    set_light(PHASES[0]); cam.sensor_fit='VERTICAL'; cam.angle_y=math.radians(41)
+    co.location=B((0,4.3,7.6)); co.rotation_euler=(B((0,4.3,7.6))-B((0,.55,-.8))).to_track_quat('Z','Y').to_euler()
+    for o in hidden: o.hide_render=True
+    r=sc.render; r.resolution_x=960; r.resolution_y=540; sc.cycles.samples=SPP; r.filepath=OUT+f'/preview{L}.png'; bpy.ops.render.render(write_still=True); sys.exit(0)
 for ph in PHASES:
     set_light(ph)
     for name,o in atl.items():
