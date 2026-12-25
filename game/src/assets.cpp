@@ -118,6 +118,7 @@ const Model* model(const std::string& name) {
       mat.rough = 1; mat.metal = def.orm != "-" ? 1.f : 0.f;
       if (flags & 1) { mat.flags |= 1 | 64; mat.alphaCut = .45f; }
       if (flags & 2) mat.doubleSided = true;
+      if (flags & 8) { mat.flags |= 32; mat.wind = .14f; }   // качается на ветру (вес — в альфе вершин)
       if (flags & 4) { part.blend = true; mat.flags |= 16; mat.albedo.w = .25f; mat.rough = .05f; }
       part.mat = mat; var.parts.push_back(std::move(part));
     }
@@ -266,7 +267,7 @@ rnd::Draw& Frame::add(const GpuMesh* m, const mat4& M, const rnd::Material& mat,
   d.buf = m->buf.buf; d.iOff = m->iOff; d.count = m->count; d.M = M; d.prevM = M; d.mat = mat; d.castShadow = shadow; d.box = xbox(m->box, M);
   return d;
 }
-void Frame::addModel(const assets::Model* m, int variant, const mat4& M, vec3 tint, float lodScale, bool shadow, const rnd::Material* over) {
+void Frame::addModel(const assets::Model* m, int variant, const mat4& M, vec3 tint, float lodScale, bool shadow, const rnd::Material* over, bool leafTint) {
   if (!m || m->vars.empty()) return;
   const assets::Variant& v = m->vars[(size_t)variant % m->vars.size()];
   float size = length(v.box.hi - v.box.lo) * .5f * length(M.col(0));
@@ -277,7 +278,8 @@ void Frame::addModel(const assets::Model* m, int variant, const mat4& M, vec3 ti
     int l = rel < 14 ? 0 : rel < 45 ? 1 : 2;
     while (l > 0 && (!p.lod[l] || !p.lod[l]->count)) l--;
     rnd::Material mat = over ? *over : p.mat;
-    mat.albedo.x *= tint.x; mat.albedo.y *= tint.y; mat.albedo.z *= tint.z;
+    if (!leafTint || (mat.flags & 64)) { mat.albedo.x *= tint.x; mat.albedo.y *= tint.y; mat.albedo.z *= tint.z; }
+    if (snow) mat.flags |= 512;
     add(p.lod[l].get(), M, mat, shadow && !p.blend && rel < 70);
   }
 }

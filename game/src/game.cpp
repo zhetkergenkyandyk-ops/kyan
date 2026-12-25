@@ -50,6 +50,7 @@ void Game::buildSurface() {
   fauna.clear(); planet.reset(); meshes::collect();
   planet = std::make_unique<Planet>();
   planet->generate(system, pidx);
+  planet->detail = quality <= 0 ? .4f : quality == 1 ? .6f : quality == 2 ? .8f : 1.f;
   planet->buildMeshes();
   fauna.spawn(*planet);
   for (auto& d : planet->deposits) { auto it = mined.find(depKey(d.id)); if (it != mined.end()) d.amount = it->second; }
@@ -308,7 +309,9 @@ std::string Game::planetReport() const {
     p.humidity * 100, p.water * 100, p.soil.name.c_str(), p.soil.ph, p.soil.organic * 100, loc == LOC_SURFACE && who == ON_FOOT ? " здесь" : "", local * 100,
     fert > 0 ? (std::string(" · плодородие ") + std::to_string((int)(fert * 100)) + "%").c_str() : "", p.radiation * 100, p.wind,
     p.life <= .02f ? "не обнаружена" : p.life < .25f ? "скудная" : p.life < .6f ? "умеренная" : "буйная", res.empty() ? "не найдены" : res.c_str());
-  return b;
+  std::string out = b;
+  if (loc == LOC_SURFACE && planet && !planet->floraTraits.empty()) out += "\n\nРастения:\n" + planet->floraTraits;
+  return out;
 }
 
 vec3 Game::eyeWorld() const {

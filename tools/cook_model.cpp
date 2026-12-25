@@ -40,6 +40,8 @@ static uint32_t findRoot(std::vector<uint32_t>& u, uint32_t x) { while (u[x] != 
 
 // Листва: сетка из тысяч отдельных листьев не упрощается по рёбрам. Убираем часть листьев целиком,
 // а оставшиеся немного увеличиваем, чтобы крона не редела на вид.
+static bool gPlant = false;   // наземные растения: листья растут от основания, нормали смотрят вверх
+
 static void thinFoliage(Part& p, size_t targetTris) {
   std::vector<uint32_t> u(p.v.size()); std::iota(u.begin(), u.end(), 0u);
   std::unordered_map<std::string, uint32_t> pos;
@@ -57,6 +59,7 @@ static void thinFoliage(Part& p, size_t targetTris) {
     acc += keep * (float)(c->size() / 3); if (acc < 1) continue;
     float cx = 0, cy = 0, cz = 0; for (uint32_t x : *c) { cx += p.v[x].px; cy += p.v[x].py; cz += p.v[x].pz; }
     float n = (float)c->size(); cx /= n; cy /= n; cz /= n;
+    if (gPlant) for (uint32_t x : *c) cy = std::min(cy, p.v[x].py);   // травинка растёт из своего корня
     for (uint32_t x : *c) if (!moved[x]) { moved[x] = 1; Vertex& v = p.v[x]; v.px = cx + (v.px - cx) * grow; v.py = cy + (v.py - cy) * grow; v.pz = cz + (v.pz - cz) * grow; }
     out.insert(out.end(), c->begin(), c->end()); acc -= (float)(c->size() / 3);
   }
@@ -82,6 +85,7 @@ int main(int argc, char** argv) {
   if (argc < 6) { fprintf(stderr, "cook_model <gltf> <out> <name> <budget> <split>\n"); return 2; }
   const char* in = argv[1]; const char* outPath = argv[2]; std::string name = argv[3];
   size_t budget = (size_t)atoi(argv[4]); bool split = atoi(argv[5]) != 0;
+  gPlant = argc > 6 && atoi(argv[6]) != 0;
   cgltf_options opt{}; cgltf_data* d = nullptr;
   if (cgltf_parse_file(&opt, in, &d) != cgltf_result_success || cgltf_load_buffers(&opt, d, in) != cgltf_result_success || cgltf_validate(d) != cgltf_result_success) { fprintf(stderr, "плохой glTF: %s\n", in); return 1; }
 
@@ -132,7 +136,13 @@ int main(int argc, char** argv) {
     for (auto& kv : var.parts) {
       Part& p = kv.second; weld(p);
       const cgltf_material* m = d->materials_count ? &d->materials[p.mat] : nullptr;
-      bool mask = m && m->alpha_mode == cgltf_alpha_mode_mask, blend = m && m->alpha_mode == cgltf_alpha_mode_blend, dbl = m && m->double_sided;
+      if (gPlant) for (auto& v : p.v) {   // свет на траве — как на луге, а не как на отдельных пластинках
+        float h = std::clamp(v.py / std::max(hi[1] - by, .01f), 0.f, 1.f);
+        float nx = v.nx * .35f, ny = v.ny * .35f + .75f, nz = v.nz * .35f, l = std::sqrt(nx * nx + ny * ny + nz * nz);
+        v.nx = nx / l; v.ny = ny / l; v.nz = nz / l;
+        v.col[0] = v.col[1] = v.col[2] = (uint8_t)(255 * (.55f + .45f * std::sqrt(h))); v.col[3] = (uint8_t)(255 * h * h);
+      }
+      bool mask = m && (m->alpha_mode == cgltf_alpha_mode_mask || (gPlant && m->alpha_mode != cgltf_alpha_mode_opaque) || gPlant), blend = m && m->alpha_mode == cgltf_alpha_mode_blend, dbl = m && m->double_sided;
       size_t share = std::max<size_t>(64, budget * (p.i.size() / 3) / std::max<size_t>(tris, 1));
       if (mask) thinFoliage(p, share);
       std::vector<uint32_t> l0 = simplify(p, p.i, share, !mask);
@@ -145,7 +155,7 @@ int main(int argc, char** argv) {
       for (auto* l : {&l0, &l1, &l2}) for (auto& x : *l) { if (remap[x] == ~0u) { remap[x] = (uint32_t)used.size(); used.push_back(p.v[x]); } x = remap[x]; }
       std::string key = name + "_" + std::to_string(p.mat);
       char kb[48] = {0}; snprintf(kb, sizeof kb, "%s", key.c_str()); fwrite(kb, 1, 48, f);
-      put(f, (uint32_t)((mask ? 1u : 0u) | (dbl ? 2u : 0u) | (blend ? 4u : 0u)));
+      put(f, (uint32_t)((mask ? 1u : 0u) | (dbl || gPlant ? 2u : 0u) | (blend && !gPlant ? 4u : 0u) | (gPlant ? 8u : 0u)));
       put(f, (uint32_t)used.size()); fwrite(used.data(), sizeof(Vertex), used.size(), f);
       for (auto* l : {&l0, &l1, &l2}) { put(f, (uint32_t)l->size()); fwrite(l->data(), 4, l->size(), f); }
       totalOut += l0.size() / 3;
@@ -155,7 +165,7 @@ int main(int argc, char** argv) {
   for (size_t k = 0; k < d->materials_count; k++) {
     const cgltf_material& m = d->materials[k];
     auto uri = [](const cgltf_texture_view& tv) -> const char* { return tv.texture && tv.texture->image && tv.texture->image->uri ? tv.texture->image->uri : "-"; };
-    printf("MAT\t%s_%zu\t%d\t%s\t%s\t%s\t%.4f\t%.4f\t%.4f\t%.4f\n", name.c_str(), k, m.alpha_mode == cgltf_alpha_mode_mask ? 1 : 0,
+    printf("MAT\t%s_%zu\t%d\t%s\t%s\t%s\t%.4f\t%.4f\t%.4f\t%.4f\n", name.c_str(), k, gPlant || m.alpha_mode == cgltf_alpha_mode_mask ? 1 : 0,
            m.has_pbr_metallic_roughness ? uri(m.pbr_metallic_roughness.base_color_texture) : "-", uri(m.normal_texture),
            m.has_pbr_metallic_roughness ? uri(m.pbr_metallic_roughness.metallic_roughness_texture) : "-",
            m.has_pbr_metallic_roughness ? m.pbr_metallic_roughness.base_color_factor[0] : 1.f, m.has_pbr_metallic_roughness ? m.pbr_metallic_roughness.base_color_factor[1] : 1.f,

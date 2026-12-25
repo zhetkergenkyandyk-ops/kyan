@@ -1,6 +1,7 @@
 // Живность: строение тела выводится из условий планеты (гравитация, плотность воздуха, влага, холод, жара, радиация),
 // сетка — сглаженная поверхность вокруг скелета, походка и повадки считаются на лету.
 #pragma once
+#include "gait.h"
 #include "planet.h"
 
 struct Bone { vec3 a, b; float ra = .1f, rb = .1f; };
@@ -15,12 +16,14 @@ struct BeastKind {
   std::unique_ptr<GpuMesh> skin, gloss, glow;
   rnd::Material skinMat, glossMat, glowMat;
   float voice = 1;                    // высота голоса
+  gait::Body body;                    // пропорции для походки
 };
 
 struct Beast {
   int kind = 0; vec3 pos, goal, home; float yaw = 0, pitch = 0, speed = 0, phase = 0, timer = 0, head = 0, call = 5, bite = 0, hp = 30, t = 0;
   int state = 0;                      // 0 стоит/ест, 1 идёт, 2 убегает, 3 гонится, 4 мёртв
   std::vector<mat4> bones; mat4 M, prevM; bool fresh = true;
+  gait::State gait; float acc = 0;    // физика походки под управлением нейросети
 };
 
 struct Fauna {

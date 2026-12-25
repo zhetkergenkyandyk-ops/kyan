@@ -41,11 +41,12 @@ struct Frame {
   std::vector<rnd::Draw> draws;
   std::vector<rnd::Light> lights;
   std::vector<rnd::Emitter> emitters;
+  bool snow = false;   // модели, добавленные при этом признаке, припорошены снегом
   rnd::Env env; rnd::Sun sun; rnd::Camera cam;
   vec3 eye() const { return cam.pos; }
   rnd::Draw& add(const GpuMesh* m, const mat4& M, const rnd::Material& mat, bool shadow = true);
   // модель с уровнями детализации по расстоянию
-  void addModel(const assets::Model* m, int variant, const mat4& M, vec3 tint = {1, 1, 1}, float lodScale = 1, bool shadow = true, const rnd::Material* over = nullptr);
+  void addModel(const assets::Model* m, int variant, const mat4& M, vec3 tint = {1, 1, 1}, float lodScale = 1, bool shadow = true, const rnd::Material* over = nullptr, bool leafTint = false);
   void light(vec3 pos, vec3 color, float energy, float range, bool shadow = false, uint64_t id = 0);
 };
 

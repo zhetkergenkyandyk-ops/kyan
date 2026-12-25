@@ -3,6 +3,11 @@
 #include "gfx/res.h"
 #include <algorithm>
 
+// веса нейросети походки (обучает tools/train_gait.cpp)
+static const float GAIT_NET[gait::NW] = {
+#include "gait_weights.inc"
+};
+
 // ---------------- шум 3D ----------------
 static float hash3(int x, int y, int z, uint32_t s) { return (hashU((uint32_t)x * 73856093u ^ hashU((uint32_t)y * 19349663u ^ hashU((uint32_t)z * 83492791u ^ s))) >> 8) / 16777216.f; }
 static float vnoise3(vec3 p, uint32_t s) {
@@ -181,6 +186,8 @@ static BeastKind makeKind(const PlanetDesc& d, int diet, uint32_t seed) {
     bone(t0, t1, bodyR * .55f, bodyR * .3f);
     bone(t1, t2, bodyR * .3f, bodyR * .16f);
     bone(t2, t3, bodyR * .16f, bodyR * .05f);
+    if (dry && diet == 0) { k.bones[0].rb *= 1.18f; k.bones[1].ra *= 1.3f; }   // горб с запасом воды и жира
+    if (d.pressure < .6f) k.bones[1].rb *= 1.25f;                              // бочкообразная грудь: большие лёгкие
     // ноги
     int pairs = k.legs / 2;
     for (int p = 0; p < pairs; p++) for (int s = -1; s <= 1; s += 2) {
@@ -190,7 +197,7 @@ static BeastKind makeKind(const PlanetDesc& d, int diet, uint32_t seed) {
       lg.foot = {s * (bodyR * .9f + (k.legs == 6 ? legLen * .45f : legR)), legR * .55f, z + (k.legs == 2 ? legR : 0) + (k.legs == 6 ? (p - 1) * legLen * .22f : 0)};
       bool hind = pairs == 1 || p == 0;
       lg.pole = k.legs == 6 ? normalize(vec3((float)s, 1.1f, 0)) : normalize(vec3(s * .12f, 0, hind ? 1.f : -1.f));
-      float dist = length(lg.foot - lg.hip), tot = std::max(dist * 1.14f, legLen * (k.legs == 6 ? 1.3f : 1.f));
+      float dist = length(lg.foot - lg.hip), tot = std::max(dist * 1.24f, legLen * (k.legs == 6 ? 1.3f : 1.f));
       lg.l1 = tot * .52f; lg.l2 = tot * .48f;
       lg.phase = k.legs == 2 ? (s < 0 ? 0 : .5f) : k.legs == 4 ? (((p == 0) == (s < 0)) ? 0 : .5f) : (((p % 2 == 0) == (s < 0)) ? 0 : .5f);
       // колено в позе привязки
@@ -201,27 +208,62 @@ static BeastKind makeKind(const PlanetDesc& d, int diet, uint32_t seed) {
       bone(lg.foot, lg.foot + vec3(0, -legR * .15f, legR * 1.6f), legR * .62f, legR * .42f);
       k.leg.push_back(lg);
     }
+    float L2 = std::max(k.hipY, .1f), span = pairs == 1 ? L * .5f : (k.leg.back().hip.z - k.leg.front().hip.z) * .5f;
+    k.body.legs = k.legs;
+    k.body.a = clampf(span / L2, k.legs == 2 ? .15f : k.legs == 4 ? .3f : .45f, k.legs == 2 ? .5f : k.legs == 4 ? 1.0f : 1.1f);
+    k.body.w = clampf(std::fabs(k.leg[0].foot.x) / L2, .18f, .5f);
   }
 
   // окраска: под цвет местности, хищники контрастнее
   SkinDef sk; sk.seed = seed; sk.height = std::max(k.hipY, .3f);
   vec3 ground = d.biome == B_ICE ? vec3(.72f, .76f, .8f) : d.biome == B_DESERT ? vec3(.62f, .46f, .28f) : d.biome == B_TOXIC ? vec3(.35f, .26f, .45f) : d.biome == B_VOLCANIC ? vec3(.12f, .09f, .08f) : d.biome == B_STEPPE ? vec3(.55f, .42f, .22f) : vec3(.28f, .25f, .16f);
   vec3 own = hsv(r.f(), r.range(.3f, .75f), r.range(.25f, .65f));
-  sk.base = srgbToLin(lerp(own, ground, diet == 2 ? .2f : .55f));
+  if (cold) ground = vec3(.74f, .77f, .80f);
+  sk.base = srgbToLin(lerp(own, ground, cold ? .8f : diet == 2 ? .2f : d.biome == B_DESERT ? .78f : .55f));   // в мороз мех белёсый — маскировка на снегу
   sk.back = sk.base * r.range(.35f, .7f);
   sk.belly = srgbToLin(lerp(ground, vec3(.85f, .80f, .68f), .6f));
   sk.pattern = diet == 1 ? sk.base * .14f : r.chance(.5f) ? sk.base * .35f : srgbToLin(hsv(r.f(), .65f, .7f));
+  if (cold || d.biome == B_DESERT) sk.pattern = sk.base * .42f;   // на снегу и на песке пятна блёклые
   sk.style = diet == 1 ? 1 : r.irange(0, 3); sk.freq = r.range(3, 7) / size;
   sk.bumpFreq = (cold ? 38.f : dry ? 24.f : 32.f) / size; sk.bump = (cold ? .028f : dry ? .012f : wet ? .002f : .006f) * size;
-  MeshData skin = surface(k.bones, sk, diet == 2 ? 70 : 128);
+  MeshData skin = surface(k.bones, sk, diet == 2 ? 90 : 160);
 
   MeshData gloss, glow;
+  vec3 iris = srgbToLin(diet == 1 ? hsv(r.range(.08f, .15f), .9f, .85f) : hsv(r.range(.05f, .13f), .75f, .42f));
   int headBone = 3; const Bone hd = k.bones[headBone];
-  float eyeR = headR * (irr ? .2f : toxic ? .24f : r.range(.17f, .27f));
+  bool dim = d.orbitAU > 1.8f;   // далёкое солнце — большие глаза
+  float eyeR = headR * (irr ? .2f : toxic ? .24f : r.range(.17f, .27f)) * (dim ? 1.45f : 1);
   int eyePairs = toxic && r.chance(.5f) ? 2 : 1;
   for (int e = 0; e < eyePairs; e++) for (int s = -1; s <= 1; s += 2) {
     vec3 p = lerp(hd.a, hd.b, .34f + e * .26f) + vec3(s * lerpf(hd.ra, hd.rb, .34f + e * .26f) * (.82f - e * .04f), lerpf(hd.ra, hd.rb, .34f) * (.42f + e * .1f), 0);
-    rigid(irr || d.biome == B_VOLCANIC ? glow : gloss, mg::ellipsoid(vec3(eyeR * (1 - e * .35f)), 14, 10), translate(p), irr || d.biome == B_VOLCANIC ? vec3(1) : vec3(.015f, .012f, .01f), headBone);
+    float er = eyeR * (1 - e * .35f); bool lum = irr || d.biome == B_VOLCANIC;
+    rigid(lum ? glow : gloss, mg::ellipsoid(vec3(er), 18, 14), translate(p), lum ? vec3(1) : iris, headBone);
+    vec3 look = normalize(vec3((float)s, .08f, .55f));
+    rigid(gloss, mg::ellipsoid({er * .42f, er * (diet == 1 ? .66f : .46f), er * (diet == 1 ? .2f : .46f)}, 14, 10), translate(p + look * (er * .78f)), vec3(.004f, .003f, .003f), headBone);
+    std::vector<vec3> lid; std::vector<float> lr;
+    for (int i = 0; i <= 8; i++) { float a = -1.35f + i * .34f; lid.push_back(p + vec3(s * er * .5f * std::cos(a * .5f), er * (.62f + .45f * std::cos(a)), er * 1.12f * std::sin(a))); lr.push_back(er * (.26f - .02f * std::abs(i - 4))); }
+    rigid(skin, mg::tube(lid, lr, 7), mat4(), sk.back, headBone);
+  }
+  // ноздри, рот и уши
+  {
+    float hr = hd.rb; vec3 nose = hd.b;
+    for (int s = -1; s <= 1; s += 2) rigid(gloss, mg::ellipsoid({hr * .14f, hr * .11f, hr * .1f}, 8, 6), translate(nose + vec3(s * hr * .42f, hr * .25f, hr * .86f)), vec3(.012f, .008f, .007f), headBone);
+    if (diet != 2) for (int s = -1; s <= 1; s += 2) {
+      std::vector<vec3> path; std::vector<float> rad;
+      for (int i = 0; i <= 8; i++) { float u = i / 8.f; vec3 c = lerp(hd.a, hd.b, .42f + .6f * u); float rr = lerpf(hd.ra, hd.rb, .42f + .6f * u); path.push_back(c + vec3(s * rr * (u > .98f ? .3f : .93f), -rr * (.36f + .06f * std::sin(u * 3)), 0)); rad.push_back(headR * .035f); }
+      rigid(gloss, mg::tube(path, rad, 5), mat4(), sk.back * .25f, headBone);
+    }
+    if (diet != 2 && !(wet && !cold) && r.chance(.8f)) {
+      float el = headR * r.range(.9f, 2.1f) * (hot ? 1.5f : cold ? .65f : 1);   // в жару уши крупнее — отдают тепло
+      for (int s = -1; s <= 1; s += 2) {
+        vec3 base = hd.a + vec3(s * hd.ra * .68f, hd.ra * .66f, -headR * .1f), dir = normalize(vec3(s * .55f, .8f, -.35f));
+        std::vector<vec3> path; std::vector<float> rad;
+        for (int i = 0; i <= 7; i++) { float u = i / 7.f; path.push_back(base + dir * (el * u) + vec3(0, 0, -el * .22f * u * u)); rad.push_back(el * .17f * std::sin(PI * (.22f + .78f * u)) + .003f); }
+        MeshData ear = mg::tube(path, rad, 10);
+        for (auto& v : ear.v) { vec3 q{v.px, v.py, v.pz}; float t = std::max(0.f, dot(q - base, dir)); vec3 c = base + dir * t; q.z = c.z - el * .22f * (t / el) * (t / el) + (q.z - c.z) * .38f; v.pz = q.z; }
+        rigid(skin, ear, mat4(), lerp(sk.base, sk.back, .4f), headBone);
+      }
+    }
   }
   if (diet != 2) {
     // рога или клыки
@@ -294,10 +336,31 @@ static BeastKind makeKind(const PlanetDesc& d, int diet, uint32_t seed) {
     }
   }
 
+  if (cold && diet != 2) {
+    Rng fr(seed ^ 0xF0Bu); size_t n = skin.v.size(); skin.v.reserve(n + n * 2); float len = .075f * size;
+    for (size_t i = 0; i < n; i++) {
+      if (!fr.chance(.55f)) continue;
+      Vertex v = skin.v[i]; vec3 p{v.px, v.py, v.pz}, nn{v.nx, v.ny, v.nz};
+      if (p.y < k.hipY * .35f) continue;   // голени без шерсти
+      vec3 dir = normalize(nn * .55f + vec3(fr.range(-.25f, .25f), -.35f + fr.range(-.15f, .15f), -.8f));
+      vec3 side = normalize(cross(dir, nn) + vec3(1e-4f, 0, 0)) * (.0085f * size);
+      float l = len * fr.range(.6f, 1.4f) * (v.j[0] == 3 || v.j[0] == 4 ? .32f : 1);   // на морде короче
+      uint32_t base = (uint32_t)skin.v.size();
+      Vertex a = v, b = v, c = v; a.px = p.x + side.x; a.py = p.y + side.y; a.pz = p.z + side.z; b.px = p.x - side.x; b.py = p.y - side.y; b.pz = p.z - side.z;
+      vec3 tip = p + dir * l; c.px = tip.x; c.py = tip.y; c.pz = tip.z;
+      for (int q = 0; q < 3; q++) c.col[q] = (uint8_t)std::min(255.f, c.col[q] * 1.35f + 8);
+      skin.v.push_back(a); skin.v.push_back(b); skin.v.push_back(c);
+      skin.i.insert(skin.i.end(), {base, base + 1, base + 2, base, base + 2, base + 1}); skin.box.add(tip);
+    }
+  }
   k.skin = upload(skin);
   if (!gloss.i.empty()) { mg::finish(gloss); k.gloss = upload(gloss); }
   if (!glow.i.empty()) { mg::finish(glow); k.glow = upload(glow); }
   k.skinMat = rnd::Material(); k.skinMat.flags = 8; k.skinMat.rough = wet ? .34f : cold ? .85f : dry ? .68f : .55f; k.skinMat.doubleSided = diet == 2;
+  // детали кожи в шейдере: 0 чешуя, 1 мех, 2 влажная, 3 морщинистая шкура
+  k.skinMat.kind = 4;
+  int hide = cold ? 1 : wet ? 2 : dry ? 0 : (int)(hashU(seed ^ 0x51u) % 2) * 3;
+  k.skinMat.refract = (hide * 250 + clampi((int)(size * 100), 1, 249)) * .001f + .0002f;
   k.glossMat = rnd::Material(); k.glossMat.flags = 8; k.glossMat.rough = .16f;
   vec3 gc = srgbToLin(hsv(r.f(), .7f, 1));
   k.glowMat = rnd::Material(); k.glowMat.flags = 8; k.glowMat.albedo = vec4(gc, 1); k.glowMat.emission = gc * 3.f; k.glowMat.rough = .3f;
@@ -317,10 +380,14 @@ static BeastKind makeKind(const PlanetDesc& d, int diet, uint32_t seed) {
     else if (g < .8f) add("длинные тонкие ноги и крупный рост — слабая гравитация");
     else add(std::to_string(k.legs) + (k.legs == 4 ? " ноги" : k.legs == 2 ? " ноги, хвост как противовес" : " ног"));
   }
-  if (cold) add("густой покров и плотное тело — сберегают тепло");
+  if (cold) add("густой белёсый мех и плотное тело — сберегают тепло");
+  if (cold && diet != 2) add("маленькие уши и короткий хвост — меньше мёрзнут");
+  if (dry && diet == 0) add("горб с запасом воды и жира");
+  if (d.pressure < .6f && diet != 2) add("широкая грудь — воздух разрежён");
+  if (dim) add("крупные глаза — солнце далеко");
   if (hot) add("гребень на спине отдаёт лишнее тепло");
   if (wet) add("гладкая влажная кожа — воздух насыщен влагой");
-  if (dry) add("сухая чешуя бережёт воду");
+  if (dry && !cold) add("сухая чешуя бережёт воду");
   if (toxic) add("жаберные фильтры на шее — воздух ядовит");
   if (irr) add("светящиеся органы и глаза — сильная радиация");
   if (d.biome == B_VOLCANIC) add("тёмная жаростойкая шкура");
@@ -411,34 +478,44 @@ void Fauna::pose(const Planet& p, Beast& b) {
     chain(5, 7, -1, std::sin(b.t * 1.7f) * .08f, std::sin(b.phase - 1.6f) * .09f);
   } else {
     float moving = sstep(.05f, .6f, b.speed), run = sstep(k.speed * 1.2f, k.run, b.speed);
-    float bob = std::sin(b.phase * TAU * 2) * .025f * k.size * moving + std::sin(b.t * 1.6f) * .006f * k.size;
-    for (size_t i = 0; i < 2; i++) { A[i].y += bob; B[i].y += bob; }
+    const gait::State& s = b.gait; float L = std::max(k.hipY, .1f);
+    float dz = (s.z - .91f) * L + std::sin(b.t * 1.6f) * .006f * k.size;   // подъём тела и дыхание
+    float cp = std::cos(clampf(s.pitch, -.45f, .45f)), sp = std::sin(clampf(s.pitch, -.45f, .45f));
+    float cr = std::cos(clampf(s.roll, -.35f, .35f)), sr = std::sin(clampf(s.roll, -.35f, .35f));
+    vec3 pivot(0, k.hipY, 0);
+    auto carry = [&](vec3 q) {   // точка тела с учётом тангажа, крена и высоты
+      vec3 d = q - pivot; d = {d.x, d.y * cp + d.z * sp, d.z * cp - d.y * sp};
+      d = {d.x * cr - d.y * sr, d.y * cr + d.x * sr, d.z};
+      return pivot + d + vec3(0, dz, 0);
+    };
     // шея опускается к траве, когда животное пасётся
     float graze = b.head;
     float headYaw = std::sin(b.t * .6f) * .16f * (1 - moving);
     vec3 n0 = B[1];
     vec3 nd = k.bones[2].b - k.bones[2].a; float nl = length(nd);
     float down = 0; if (graze > 0) { float reach = std::max(0.f, n0.y - .12f * k.size); down = graze * (std::asin(clampf(reach / (nl + length(k.bones[3].b - k.bones[3].a) + .01f), 0, 1)) + std::atan2(nd.y, nd.z)); }
+    down += s.pitch * .6f;   // голова держится ровнее тела
     A[2] = n0; B[2] = n0 + turnAbout(nd, vec3(0), headYaw, down);
     for (int i = 3; i <= 4; i++) {
       vec3 rel = k.bones[i].a - k.bones[2].b; A[i] = B[2] + turnAbout(rel, vec3(0), headYaw * 1.4f, down * .9f);
       B[i] = A[i] + turnAbout(k.bones[i].b - k.bones[i].a, vec3(0), headYaw * 1.4f, down * .9f + (i == 4 ? b.bite * .9f : 0));
     }
-    chain(5, 7, 0, std::sin(b.t * (1.4f + run * 4) + 1) * .14f, std::sin(b.t * .9f) * .05f - run * .08f);
+    // хвост отстаёт от тела
+    chain(5, 7, 0, std::sin(b.t * (1.4f + run * 4) + 1) * .14f - clampf(s.droll * .12f, -.2f, .2f), std::sin(b.t * .9f) * .05f - run * .08f - clampf(s.dpitch * .1f, -.2f, .2f));
+    std::vector<uint8_t> isLeg(n, 0); for (auto& lg : k.leg) for (int j = 0; j < 3; j++) isLeg[(size_t)lg.bone + j] = 1;
+    for (size_t i = 0; i < n; i++) if (!isLeg[i]) { A[i] = carry(A[i]); B[i] = carry(B[i]); }
     // ноги: в опоре стопа неподвижна относительно земли, в переносе — дугой вперёд
     mat4 inv = inverse(b.M);
-    float stance = lerpf(.64f, .45f, run);
-    for (auto& lg : k.leg) {
-      float ph = b.phase + lg.phase; ph -= std::floor(ph);
-      float z, y = 0;
-      if (ph < stance) z = lerpf(.5f, -.5f, ph / stance);
-      else { float s = (ph - stance) / (1 - stance); z = lerpf(-.5f, .5f, s * s * (3 - 2 * s)); y = std::sin(PI * s) * k.stride * (.16f + run * .12f); }
-      vec3 foot = lg.foot + vec3(0, y * moving, z * k.stride * stance * moving);
+    for (size_t li = 0; li < k.leg.size(); li++) {
+      auto& lg = k.leg[li];
+      // физика идёт равными шагами и отстаёт от кадра на остаток acc — доводим опорную стопу, чтобы не скользила
+      float lag = s.stance[li] ? s.v * b.acc : 0.f;
+      vec3 foot = lg.foot + vec3(0, s.lift[li] * L, (s.fx[li] - lag - k.body.hipX((int)li)) * L);
       vec3 w = (b.M * vec4(foot.x, 0, foot.z, 1)).xyz();
       float gy = p.height(w.x, w.z);
       vec3 local = (inv * vec4(w.x, gy, w.z, 1)).xyz();
       foot.y += clampf(local.y, -k.hipY * .4f, k.hipY * .4f);
-      vec3 hip = lg.hip + vec3(0, bob, 0);
+      vec3 hip = carry(lg.hip);
       vec3 d = foot - hip; float dist = clampf(length(d), std::fabs(lg.l1 - lg.l2) + .01f, lg.l1 + lg.l2 - .002f); vec3 dir = normalize(d);
       float a = (lg.l1 * lg.l1 - lg.l2 * lg.l2 + dist * dist) / (2 * dist), h = std::sqrt(std::max(0.f, lg.l1 * lg.l1 - a * a));
       vec3 knee = hip + dir * a + normalize(lg.pole - dir * dot(lg.pole, dir)) * h, end = hip + dir * dist;
@@ -518,18 +595,38 @@ float Fauna::update(const Planet& p, float dt, vec3 player, bool outside) {
       }
       if (b.state == 1) { dest = b.goal; want = k.speed; if (length(vec3(dest.x - b.pos.x, 0, dest.z - b.pos.z)) < 1) { b.state = 0; b.timer = rng.range(3, 11); want = 0; } }
     }
-    b.speed += clampf(want - b.speed, -dt * 8, dt * 4);
+    float L = std::max(k.hipY, .1f), g = std::max(p.desc.gravity, 1.f), unitT = std::sqrt(L / g), unitV = std::sqrt(g * L);
+    if (b.fresh) { gait::reset(k.body, b.gait); b.gait.phase = rng.f(); b.acc = 0; b.speed = 0; }
+    float yaw0 = b.yaw;
     vec3 dir{dest.x - b.pos.x, 0, dest.z - b.pos.z};
     if (length(dir) > .2f && (want > 0 || b.state == 3)) { float da = angDiff(std::atan2(dir.x, dir.z), b.yaw); float rate = (b.state >= 2 ? 3.5f : 1.6f) * dt; b.yaw += clampf(da, -rate, rate); }
+    float dyaw = angDiff(b.yaw, yaw0);
+    // тело на ногах: нейросеть решает, как переставлять лапы, чтобы идти с нужной скоростью и не раскачиваться;
+    // ускорение, торможение и крен на повороте получаются из физики
+    gait::Cmd cmd; cmd.v = clampf(want / unitV, 0.f, 2.0f);
+    if (dP < 160) {
+      cmd.turn = dt > 0 ? clampf(b.speed * dyaw / dt / g, -.25f, .25f) : 0.f;
+      gait::State& s = b.gait;
+      for (int i = 0; i < k.legs; i++) {
+        const auto& lg = k.leg[(size_t)i];
+        if (s.stance[i]) s.fx[i] += dyaw * lg.foot.x / L;   // опорная стопа стоит на месте, пока тело поворачивается
+        vec4 local(lg.foot.x, 0, lg.foot.z + (s.fx[i] - k.body.hipX(i)) * L, 1);
+        vec3 w = (b.M * local).xyz();
+        cmd.gz[i] = clampf((p.height(w.x, w.z) - w.y) / L, -.22f, .22f);
+      }
+      b.acc += std::min(dt, .2f) / unitT;
+      for (int n = 0; n < 48 && b.acc >= gait::STEP; n++, b.acc -= gait::STEP) gait::step(k.body, s, cmd, GAIT_NET);
+      if (!(std::fabs(s.pitch) < .7f && std::fabs(s.roll) < .7f && s.z > .45f && s.z < 1.45f)) { float v = s.v, ph = s.phase; gait::reset(k.body, s); s.v = v; s.phase = ph; }
+    } else b.gait.v += clampf(cmd.v - b.gait.v, -dt / unitT * .4f, dt / unitT * .4f);   // далеко — без физики
+    b.speed = b.gait.v * unitV;
     vec3 fwd{std::sin(b.yaw), 0, std::cos(b.yaw)};
     vec3 next = b.pos + fwd * (b.speed * dt);
     float ny = p.height(next.x, next.z);
     bool blocked = (p.water && ny < p.waterLevel + .15f) || std::fabs(next.x) > 990 || std::fabs(next.z) > 990 || p.normal(next.x, next.z).y < .68f || (k.diet == 1 && b.state == 3 && (next.x - p.landing.x) * (next.x - p.landing.x) + (next.z - p.landing.z) * (next.z - p.landing.z) < 18 * 18);
-    if (blocked) { b.yaw += 2.2f * dt + .15f; b.speed *= .5f; b.goal = b.home; }
+    if (blocked) { b.yaw += 2.2f * dt + .15f; b.speed *= .5f; b.gait.v *= .5f; b.goal = b.home; }
     else b.pos = {next.x, ny, next.z};
     // не проходить сквозь человека
     if (outside) { vec3 d{b.pos.x - player.x, 0, b.pos.z - player.z}; float l = length(d), minD = k.bodyLen * .5f + .5f; if (l < minD && l > .01f) b.pos += d * ((minD - l) / l); }
-    b.phase += b.speed * dt / (k.stride / lerpf(.64f, .45f, sstep(k.speed * 1.2f, k.run, b.speed))) ; b.phase -= std::floor(b.phase);
     float grazeT = (k.diet == 0 && b.state == 0 && std::sin(b.t * .45f + (float)idx) > -.2f) ? 1.f : 0.f;
     b.head += clampf(grazeT - b.head, -dt * 1.2f, dt * .7f);
     float half = k.bodyLen * .5f;

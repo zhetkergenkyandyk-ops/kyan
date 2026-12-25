@@ -34,8 +34,8 @@ float Planet::rawHeight(float x, float z) const {
     case B_FOREST: hh = base * 44 + rid * mask * 115 + det * 1.6f; break;
     case B_STEPPE: hh = base * 26 + rid * mask * mask * 55 + det * 1.1f; break;
     case B_DESERT: {
-      float mesa = fbm2(wx / 300, wz / 300, 4, s + 9);
-      float terr = sstep(.16f, .24f, mesa) * 38 + sstep(.34f, .40f, mesa) * 34;
+      float mesa = fbm2(wx / 300, wz / 300, 4, s + 9) + fbm2(x / 34, z / 34, 3, s + 12) * .028f - std::pow(1 - std::fabs(fbm2(x / 62, z / 62, 3, s + 13)), 6.f) * .03f;
+      float terr = sstep(.165f, .190f, mesa) * 24 + sstep(.215f, .232f, mesa) * 17 + sstep(.335f, .358f, mesa) * 22 + sstep(.392f, .405f, mesa) * 13;
       float wa = desc.windDir * PI / 180, along = x * std::cos(wa) + z * std::sin(wa);
       float ph = along / 17 + fbm2(x / 90, z / 90, 3, s + 10) * 5;
       float dune = std::pow(.5f + .5f * std::sin(ph), 1.8f) * sstep(-.1f, .25f, fbm2(x / 260, z / 260, 2, s + 11));
@@ -182,6 +182,7 @@ void Planet::palette() {
       bool red = r.chance(.45f) && !home;
       layers[0] = red ? "sand_red" : "sand"; layers[1] = "rock"; layers[2] = red ? "red_cracked" : "cracked"; layers[3] = "gravel";
       tiles[0] = 5; tintB = red ? vec3(1.f, .66f, .5f) : vec3(1.f, .82f, .62f); tintD = tintB;
+      tintA = red ? vec3(.90f, .66f, .52f) : vec3(.84f, .68f, .49f); tintC = tintA * vec3(.95f, .93f, .9f);
     } break;
     case B_ICE:
       layers[0] = "snow"; layers[1] = "rock_gray"; layers[2] = "ice"; layers[3] = "gravel"; roughs[0] = .55f; roughs[2] = .18f;
@@ -302,6 +303,9 @@ void Planet::buildMeshes() {
     mat.uv = {1 / (tiles[0] * tileScale), 1 / (tiles[1] * tileScale), 1 / (tiles[2] * tileScale), 1 / (tiles[3] * tileScale)};
     mat.rough = roughs[0]; mat.metal = roughs[1]; mat.alphaCut = roughs[2]; mat.aoK = roughs[3];
     mat.albedo = {2, std::cos(36 * PI / 180), .05f, 1.0f};
+    // особенности рельефа для шейдера: 1 — рябь на ровном, 2 — пласты на обрывах
+    int style = (desc.biome == B_DESERT ? 1 : 0) | (desc.biome == B_ICE ? 5 : 0) | (desc.biome == B_DESERT || desc.biome == B_BARREN || desc.biome == B_VOLCANIC || desc.biome == B_STEPPE || desc.biome == B_ICE || desc.biome == B_FOREST || desc.biome == B_OCEAN ? 2 : 0);
+    mat.refract = style * .1f + .0005f;
     auto pk = [](vec3 c) { return (float)((int)(saturate(c.x) * 255 + .5f) + 256 * (int)(saturate(c.y) * 255 + .5f) + 65536 * (int)(saturate(c.z) * 255 + .5f)); };
     mat.emission = {pk(tintA), pk(tintB), pk(tintC)}; mat.normalScale = pk(tintD);
     return mat;
@@ -311,9 +315,9 @@ void Planet::buildMeshes() {
     plane = upload(waterGrid(waterLevel));
     if (lava) {
       const assets::TexSet& t = assets::tex("lava");
-      waterMat = rnd::Material(); waterMat.tAlb = t.col; waterMat.tNrm = t.nrm; waterMat.tEm = t.em; waterMat.emission = {5.5f, 5.5f, 5.5f}; waterMat.rough = .75f; waterMat.normalScale = 1; waterMat.flags = 8;
+      waterMat = rnd::Material(); waterMat.tAlb = t.col; waterMat.tNrm = t.nrm; waterMat.tEm = t.em; waterMat.emission = {5.5f, 5.5f, 5.5f}; waterMat.rough = .75f; waterMat.normalScale = 1; waterMat.flags = 8; waterMat.kind = 3;
     } else if (desc.tempC < -6) {   // замёрзшее море
-      waterMat = assets::pbr("ice", {.82f, .9f, 1.f}, .6f); waterMat.uv = {2, 2, 0, 0};
+      waterMat = assets::pbr("ice", {.82f, .9f, 1.f}, .6f); waterMat.uv = {2, 2, 0, 0}; waterMat.kind = 3;   // без клетки от повтора плитки
     } else {
       waterMat = rnd::Material(); waterMat.kind = 1; waterMat.flags = 16; waterMat.rough = .06f; waterMat.refract = .5f; waterMat.doubleSided = true;
       vec3 c = desc.biome == B_TOXIC ? vec3(.36f, .48f, .06f) : desc.biome == B_OCEAN ? vec3(.04f, .30f, .42f) : vec3(.08f, .26f, .28f);
@@ -332,9 +336,8 @@ void Planet::freeMeshes() {
   for (auto& c : chunks) for (auto& l : c.lod) rel(l);
   rel(farRing); rel(plane);
   for (auto& s : species) for (auto& p : s.mesh) for (auto& m : p) rel(m);
-  for (auto& g : grass) rel(g);
   for (auto& c : crystal) rel(c);
-  chunks.clear(); species.clear(); scatter.clear(); grass.clear(); tufts.clear(); deposits.clear();
+  chunks.clear(); species.clear(); scatter.clear(); tufts.clear(); deposits.clear();
 }
 
 // ---------------- инопланетная флора ----------------
@@ -421,29 +424,14 @@ void Planet::buildFlora() {
   auto addModel = [&](const char* name, float density, float view, float mMin, float mMax, float s0, float s1, vec3 tint = {1, 1, 1}, bool shadow = true, float sink = 0, float slope = .75f) {
     const assets::Model* m = assets::model(name); if (!m) return;
     Species sp; sp.kind = 0; sp.model = m; sp.view = view; sp.tint = tint; sp.shadow = shadow; sp.sink = sink; sp.nvars = (int)m->vars.size();
+    for (const char* n : {"fern", "shrub_a", "shrub_b", "nettle", "weed", "iceplant", "rooibos", "quiver_tree", "succulent"}) if (std::string(name) == n) sp.living = true;
     species.push_back(std::move(sp)); rules.push_back({density, mMin, mMax, slope, s0, s1});
   };
-  auto addTree = [&](int type, float height, float density, float mMin, float mMax) {
-    Species sp; sp.kind = 1; sp.view = 520; sp.nparts = 2; sp.nvars = 3;
-    veg::TreeParams tp; tp.type = type; tp.height = height; tp.trunk = height * (type == 1 ? .022f : .028f);
-    tp.leaf = leaf; tp.leaf2 = leaf2; if (type == 1) { tp.leaf = leaf * .55f; tp.leaf2 = leaf2 * .6f; }
-    if (type == 2) { tp.bark = {.72f, .70f, .66f}; tp.leaf = lerp(leaf, leaf2, .6f); }
-    std::unique_ptr<GpuMesh> crowns[3][3];
-    for (int v = 0; v < 3; v++) {
-      tp.seed = (int)(desc.seed % 1000) + v * 17 + type * 101;
-      for (int l = 0; l < 3; l++) {
-        MeshData wood, leaves; veg::tree(tp, l, wood, leaves);
-        sp.mesh[v][l] = upload(wood); crowns[v][l] = upload(leaves);
-      }
-    }
-    rnd::Material bark; bark.tAlb = veg::barkTexture(type); bark.tNrm = veg::barkNormal(type); bark.normalScale = 1; bark.flags = 8 | 32; bark.rough = .92f; bark.wind = .045f * height;
-    rnd::Material lf; lf.tAlb = veg::leafTexture(type); lf.flags = 1 | 8 | 32 | 64; lf.alphaCut = .5f; lf.rough = .68f; lf.doubleSided = true; lf.wind = bark.wind;
-    sp.mat[0] = bark;
-    species.push_back(std::move(sp)); rules.push_back({density, mMin, mMax, .7f, .65f, 1.35f});
-    // крона — отдельный вид (kind 3), ставится в те же точки, что и ствол
-    Species crown; crown.kind = 3; crown.view = 520; crown.nvars = 3; crown.mat[0] = lf;
-    for (int v = 0; v < 3; v++) for (int l = 0; l < 3; l++) crown.mesh[v][l] = std::move(crowns[v][l]);
-    species.push_back(std::move(crown)); rules.push_back({0, 0, 0, 0, 1, 1});
+  // дерево: крона из «сфотографированных» настоящих листьев, оттенок чужого мира красит только листву
+  auto addTree = [&](const char* name, float density, float mMin, float mMax, float s0, float s1, float trunk, vec3 tint) {
+    const assets::Model* m = assets::model(name); if (!m) return;
+    Species sp; sp.kind = 0; sp.model = m; sp.view = 620; sp.tint = tint; sp.nvars = (int)m->vars.size(); sp.trunk = trunk; sp.leafTint = true; sp.living = true;
+    species.push_back(std::move(sp)); rules.push_back({density, mMin, mMax, .72f, s0, s1});
   };
   auto addAlien = [&](int form, float density, float mMin, float mMax, float view, float s0, float s1) {
     Species sp; sp.kind = 2; sp.view = view; sp.nvars = 3;
@@ -458,64 +446,93 @@ void Planet::buildFlora() {
     rnd::Material m; m.flags = 8 | 32; m.rough = form == 2 ? .08f : form == 0 ? .45f : .6f; m.metal = form == 2 ? .3f : 0; m.wind = form == 2 ? 0 : .07f; m.doubleSided = form == 4 || form == 0;
     rnd::Material gm = m; gm.albedo = vec4(srgbToLin(g), 1); gm.emission = srgbToLin(g) * (desc.biome == B_TOXIC ? 2.4f : 1.3f); gm.rough = .25f;
     if (form == 2) m.albedo = {1, 1, 1, 1};
-    sp.mat[0] = m; sp.mat[1] = gm; sp.glow = form == 2 ? .8f : .5f;
+    sp.mat[0] = m; sp.mat[1] = gm; sp.glow = form == 2 ? .8f : .5f; sp.living = form != 2;
     species.push_back(std::move(sp)); rules.push_back({density, mMin, mMax, .8f, s0, s1});
   };
 
   bool home = sys.distLy < .5f;
   vec3 plantTint = home ? vec3(1) : lerp(vec3(1), leaf2 * 2.4f, .5f);
+  vec3 foliage = home ? vec3(1.f, 1.05f, .95f) : lerp(vec3(1), leaf2 * 3.2f, .7f);
   float alive = sstep(.03f, .5f, desc.life);
   switch (desc.biome) {
     case B_FOREST:
-      addTree(0, 11, 55, .38f, 1); addTree(1, 14, 38, .25f, .8f); addTree(2, 10, 22, .45f, 1);
-      addModel("fern", 260, 65, .45f, 1, 1.1f, 2.2f, plantTint, false);
-      addModel("shrub_a", 40, 120, .35f, 1, .5f, 1.0f, plantTint);
-      addModel("nettle", 110, 55, .5f, 1, 3.0f, 5.5f, plantTint, false);
-      addModel("weed", 160, 45, .2f, .9f, 2.0f, 3.6f, plantTint, false);
-      addModel("flower", 90, 45, .25f, .7f, 1.6f, 2.8f, {1, 1, 1}, false);
-      addModel("rocks_moss", 9, 260, 0, 1, .35f, 1.1f, {1, 1, 1}, true, .25f, 1);
-      addModel("boulder", 2.5f, 500, 0, 1, .6f, 3.2f, {1, 1, 1}, true, .4f, 1);
-      addModel("log", 4, 130, .4f, 1, .8f, 1.3f);
-      addModel("stump", 4, 130, .3f, 1, .8f, 1.2f);
+      addTree("tree_oak", 24, .4f, 1, 1.5f, 2.6f, .2f, foliage);
+      addTree("tree_fir", 46, .25f, .85f, .9f, 2.1f, .13f, foliage * .92f);
+      addTree("tree_small", 30, .45f, 1, 1.2f, 2.4f, .14f, foliage * 1.12f);
+      addTree("tree_island", 14, .35f, 1, 1.0f, 2.0f, .2f, foliage * vec3(1.15f, 1.1f, .8f));
+      addTree("tree_giant", .9f, .5f, 1, .8f, 1.25f, .7f, foliage * 1.05f);
+      addModel("fern", 420, 55, .4f, 1, 1.0f, 2.0f, plantTint, false);
+      addModel("shrub_a", 70, 120, .3f, 1, .5f, 1.1f, plantTint);
+      addModel("nettle", 110, 55, .5f, 1, 2.6f, 4.8f, plantTint, false);
+      addModel("weed", 160, 45, .2f, .9f, 1.8f, 3.2f, plantTint, false);
+      addModel("twigs", 130, 30, .3f, 1, .5f, 1.1f, {1, 1, 1}, false, 0, .8f);
+      addModel("stones", 130, 35, 0, .8f, .5f, 2.2f, {1, 1, 1}, false, .1f, .7f);
+      addModel("rocks_moss", 12, 260, 0, 1, .35f, 1.2f, {1, 1, 1}, true, .25f, 1);
+      addModel("boulder", 2.0f, 500, 0, 1, .6f, 3.2f, {1, 1, 1}, true, .4f, 1);
+      addModel("boulder_b", 1.6f, 500, 0, 1, .6f, 2.6f, {.85f, .9f, .85f}, true, .4f, 1);
+      addModel("log", 5, 130, .4f, 1, .8f, 1.3f);
+      addModel("stump", 5, 130, .3f, 1, .8f, 1.2f);
       if (!home && r.chance(.6f)) addAlien(r.irange(0, 1), 8, .45f, 1, 200, .8f, 1.6f);
       break;
     case B_OCEAN:
-      addTree(0, 9, 35 * alive, .35f, 1); addAlien(4, 45 * alive, .2f, 1, 180, 1.2f, 3.2f);
-      addModel("fern", 160 * alive, 60, .4f, 1, 1.3f, 2.5f, plantTint, false);
-      addModel("shrub_a", 35 * alive, 110, .3f, 1, .5f, 1.1f, plantTint);
+      addTree("tree_island", 45 * alive, .3f, 1, .9f, 1.9f, .2f, foliage);
+      addTree("tree_oak", 14 * alive, .45f, 1, 1.2f, 2.2f, .2f, foliage);
+      addAlien(4, 45 * alive, .2f, 1, 180, 1.2f, 3.2f);
+      addModel("fern", 260 * alive, 55, .4f, 1, 1.2f, 2.4f, plantTint, false);
+      addModel("shrub_a", 45 * alive, 110, .3f, 1, .5f, 1.1f, plantTint);
       addModel("iceplant", 90 * alive, 45, 0, .5f, 2.0f, 3.4f, plantTint, false);
+      addModel("stones", 150, 35, 0, 1, .5f, 2.4f, {1, 1, 1}, false, .1f, .7f);
       addModel("rocks_moss", 12, 260, 0, 1, .4f, 1.3f, {1, 1, 1}, true, .25f, 1);
-      addModel("boulder", 4, 500, 0, 1, .8f, 3.6f, {1, 1, 1}, true, .4f, 1);
+      addModel("boulder", 3, 500, 0, 1, .8f, 3.6f, {1, 1, 1}, true, .4f, 1);
+      addModel("crag", .7f, 800, 0, 1, .6f, 2.2f, {.9f, .92f, .95f}, true, .8f, 1);
       break;
     case B_STEPPE:
-      addTree(0, 6, 3.5f * alive, .25f, 1);
-      addModel("rooibos", 30 * alive, 110, .08f, .7f, .7f, 1.5f);
-      addModel("shrub_b", 45 * alive, 90, .1f, .8f, 1.6f, 3.2f);
+      addTree("tree_small", 4 * alive, .25f, 1, 1.1f, 2.0f, .14f, foliage * vec3(1.35f, 1.15f, .65f));
+      addModel("rooibos", 40 * alive, 110, .08f, .7f, .7f, 1.5f);
+      addModel("shrub_b", 55 * alive, 90, .1f, .8f, 1.6f, 3.2f);
       addModel("weed", 200 * alive, 45, .05f, .8f, 2.0f, 3.8f, {1.25f, 1.05f, .7f}, false);
-      addModel("flower", 40 * alive, 45, .2f, .9f, 1.4f, 2.4f, {1, 1, 1}, false);
       addModel("dead_trunk", 1.2f, 260, 0, .5f, .7f, 1.3f);
+      addModel("stones", 180, 35, 0, 1, .5f, 2.2f, {1.1f, .95f, .8f}, false, .1f, .7f);
       addModel("boulder_dry", 5, 420, 0, 1, .4f, 2.4f, {1, 1, 1}, true, .35f, 1);
+      addModel("boulder_c", 1.5f, 420, 0, 1, .5f, 2.4f, {1, .95f, .9f}, true, .35f, 1);
       break;
     case B_DESERT:
       addModel("quiver_tree", 2.2f * alive, 420, 0, 1, 2.5f, 5.5f);
       addModel("succulent", 16 * alive, 80, 0, 1, 1.5f, 3.5f);
       addModel("rooibos", 9 * alive, 100, 0, 1, .6f, 1.2f, {1.3f, 1.05f, .75f});
       addModel("dead_trunk", 1.0f, 300, 0, 1, .6f, 1.3f);
+      addModel("stones", 260, 40, 0, 1, .5f, 3.0f, {1.15f, .85f, .62f}, false, .1f, .7f);
       addModel("boulder_dry", 5, 420, 0, 1, .4f, 3.0f, {1.05f, .88f, .7f}, true, .35f, 1);
+      addModel("boulder_c", 3, 500, 0, 1, .5f, 3.5f, {1.15f, .86f, .66f}, true, .35f, 1);
       addModel("rock_face", .35f, 800, 0, 1, .8f, 2.2f, {1.1f, .82f, .62f}, true, .9f, 1);
       addModel("cliff", .18f, 900, 0, 1, .9f, 2.0f, {1.15f, .8f, .6f}, true, 1.4f, 1);
+      addModel("crag", .3f, 900, 0, 1, .8f, 3.0f, {1.2f, .8f, .55f}, true, 1.0f, 1);
       if (!home && r.chance(.5f)) addAlien(2, 3, 0, 1, 260, .8f, 2.2f);
       break;
     case B_ICE:
-      addModel("boulder", 5, 500, 0, 1, .5f, 3.0f, {.95f, 1.05f, 1.2f}, true, .5f, 1);
+      // стланик: карликовые ели и кустарнички, прижатые к земле
+      addTree("tree_fir", 150 * alive, 0, 1, .25f, .85f, .06f, {.8f, .9f, .9f});
+      addModel("shrub_b", 90 * alive, 80, 0, 1, .9f, 2.0f, {.62f, .55f, .45f});
+      addModel("rooibos", 40 * alive, 100, 0, 1, .35f, .8f, {.55f, .5f, .45f});
+      addModel("dead_trunk", 1.5f * alive, 260, 0, 1, .5f, 1.0f, {.8f, .85f, .95f});
+      addModel("rocks_moss", 9 * alive, 240, 0, 1, .4f, 1.3f, {.75f, .8f, .85f}, true, .3f, 1);
+      addModel("boulder", 4, 500, 0, 1, .5f, 3.0f, {.95f, 1.05f, 1.2f}, true, .5f, 1);
+      addModel("boulder_b", 3, 500, 0, 1, .5f, 3.0f, {.9f, 1.f, 1.15f}, true, .5f, 1);
       addModel("rock_face", .5f, 900, 0, 1, .8f, 2.6f, {.8f, .9f, 1.05f}, true, 1.2f, 1);
+      addModel("crag", .6f, 900, 0, 1, .8f, 3.2f, {.8f, .92f, 1.1f}, true, 1.0f, 1);
+      addModel("stones", 120, 40, 0, 1, .5f, 2.6f, {.8f, .9f, 1.05f}, false, .1f, .7f);
       addModel("iceplant", 25 * alive, 50, 0, 1, 2.0f, 3.5f, {.6f, .8f, 1.3f}, false);
       addAlien(2, 7, 0, 1, 320, .6f, 2.8f);
       break;
     case B_VOLCANIC:
       addModel("boulder", 14, 420, 0, 1, .3f, 2.2f, {.26f, .22f, .21f}, true, .4f, 1);
+      addModel("boulder_c", 8, 420, 0, 1, .4f, 2.6f, {.22f, .19f, .18f}, true, .4f, 1);
+      addModel("crag", 1.2f, 900, 0, 1, .7f, 3.4f, {.2f, .17f, .16f}, true, 1.0f, 1);
       addModel("rock_face", .8f, 900, 0, 1, .8f, 3.0f, {.22f, .18f, .17f}, true, 1.2f, 1);
+      addModel("stones", 220, 40, 0, 1, .5f, 2.8f, {.2f, .17f, .16f}, false, .1f, .7f);
       addModel("dead_trunk", 1.5f * alive, 300, 0, 1, .7f, 1.3f, {.18f, .15f, .14f});
+      addModel("succulent", 30 * alive, 80, 0, 1, .8f, 2.0f, {.55f, .25f, .2f});   // жаростойкие, с тёмной кожицей
+      addModel("rooibos", 22 * alive, 100, 0, 1, .4f, .9f, {.35f, .2f, .16f});
       addAlien(2, 4, 0, 1, 320, .6f, 2.0f);
       break;
     case B_TOXIC:
@@ -523,29 +540,90 @@ void Planet::buildFlora() {
       addAlien(1, 55, .3f, 1, 130, .8f, 1.6f);
       addAlien(3, 60, .2f, 1, 90, .6f, 1.4f);
       addAlien(4, 30, .4f, 1, 90, .6f, 1.4f);
-      addModel("fern", 140, 55, .35f, 1, 1.3f, 2.8f, {1.1f, .55f, 1.3f}, false);
+      addTree("tree_small", 8, .4f, 1, 1.0f, 2.0f, .14f, {1.5f, .45f, 1.6f});
+      addModel("fern", 260, 55, .35f, 1, 1.3f, 2.8f, {1.1f, .55f, 1.3f}, false);
       addModel("nettle", 80, 50, .4f, 1, 4, 7, {1.3f, 1.2f, .4f}, false);
       addModel("dead_trunk", 3, 260, 0, 1, .7f, 1.4f, {.5f, .45f, .4f});
+      addModel("stones", 150, 35, 0, 1, .5f, 2.2f, {.7f, .8f, .5f}, false, .1f, .7f);
       addModel("rocks_moss", 8, 240, 0, 1, .4f, 1.2f, {.8f, .9f, .55f}, true, .25f, 1);
       break;
     case B_BARREN:
       addModel("moon_rock_a", 120, 150, 0, 1, 4.0f, 16.0f, {.8f, .8f, .84f}, true, .02f, 1);
       addModel("moon_rock_b", 240, 90, 0, 1, 3.0f, 11.0f, {.8f, .8f, .84f}, true, .02f, 1);
+      addModel("stones", 300, 40, 0, 1, .5f, 2.6f, {.75f, .74f, .76f}, false, .1f, .7f);
       addModel("boulder", 3, 700, 0, 1, .5f, 3.5f, {.7f, .68f, .68f}, true, .5f, 1);
+      addModel("crag", .4f, 900, 0, 1, .8f, 3.0f, {.62f, .61f, .62f}, true, 1.0f, 1);
       addModel("cliff", .1f, 900, 0, 1, .8f, 1.6f, {.6f, .59f, .6f}, true, 1.8f, 1);
       break;
     default: break;
   }
-  // трава
-  grass.clear(); tufts.assign((size_t)NCH * NCH, {});
-  float gd = desc.biome == B_FOREST ? 60.f : desc.biome == B_STEPPE ? 46.f : desc.biome == B_OCEAN ? 40.f : desc.biome == B_TOXIC ? 22.f : 0.f;
-  if (gd > 0 && desc.life > .05f) {
-    veg::GrassParams gp; gp.density = gd; gp.height = desc.biome == B_STEPPE ? .46f : .28f; gp.heightRand = .55f; gp.width = .034f;
-    gp.base = grassA; gp.tip = grassB; gp.dry = srgbToLin({.62f, .52f, .26f}); gp.dryAmount = desc.biome == B_STEPPE ? .45f : .12f; gp.flowers = desc.biome == B_FOREST ? .012f : 0;
-    gp.flower = srgbToLin(hsv(r.f(), .5f, 1));
-    for (int v = 0; v < 4; v++) { gp.seed = (int)desc.seed % 9999 + v; grass.push_back(upload(veg::grassTile(gp, v))); }
-    grassMat = rnd::Material(); grassMat.flags = 8 | 32 | 64; grassMat.rough = .78f; grassMat.doubleSided = true; grassMat.wind = .4f * gp.height;
+  // приспособление: холод прижимает к земле, тяжесть делает приземистым, слабая тяжесть вытягивает,
+  // сухость бледнит листву, радиация даёт защитный пигмент, тусклое солнце — тёмную листву
+  float g = desc.gravity / 9.81f, flux = sys.lum / std::max(.05f, desc.orbitAU * desc.orbitAU);
+  float cold = sstep(8, -40, desc.tempC), hot = sstep(28, 52, desc.tempC), dry = sstep(.30f, .06f, desc.humidity);
+  float lowG = sstep(.9f, .6f, g), highG = sstep(1.08f, 1.45f, g), rad = sstep(.4f, 1.2f, desc.radiation), dim = sstep(.45f, .15f, flux), thick = sstep(1.3f, 2.2f, desc.pressure);
+  float grow = 1 + .12f * thick;
+  float sy = (1 + .45f * lowG - .3f * highG) * (1 - .38f * cold) * (1 - .18f * dry) * grow;
+  float sx = (1 + .25f * highG - .2f * lowG) * (1 - .1f * cold) * grow;
+  vec3 adapt = lerp(vec3(1), vec3(.72f, .86f, .95f), cold * .8f) * lerp(vec3(1), vec3(1.3f, 1.12f, .72f), dry * .7f) * lerp(vec3(1), vec3(1.4f, .55f, 1.15f), rad) * (1 - .3f * dim);
+  for (Species& sp : species) if (sp.living) {
+    sp.stretch = {sx, sy, sx}; sp.tint = sp.tint * adapt;
+    if (sp.kind == 2) for (int k = 0; k < 2; k++) { sp.mat[k].albedo.x *= adapt.x; sp.mat[k].albedo.y *= adapt.y; sp.mat[k].albedo.z *= adapt.z; }
   }
+  floraTraits.clear();
+  auto trait = [&](const char* t) { floraTraits += std::string("• ") + t + "\n"; };
+  if (desc.life <= .05f) trait("растений нет: здесь не выжить");
+  else {
+    if (cold > .3f) trait("холод: стелются низко, тёмная хвоя, снег на ветвях");
+    if (dry > .5f) trait("сухо: бледные мелкие листья, запасают воду");
+    if (hot > .5f && dry <= .5f) trait("жара и влага: буйная широкая листва");
+    if (highG > .3f) trait("сильная тяжесть: приземистые и толстые");
+    if (lowG > .3f) trait("слабая тяжесть: вытянутые и тонкие");
+    if (rad > .3f) trait("радиация: красно-фиолетовый защитный пигмент");
+    if (dim > .3f) trait("мало света: тёмная листва");
+    if (thick > .3f) trait("плотный воздух: крупные растения");
+    if (floraTraits.empty()) trait("мягкий климат: обычный рост");
+  }
+  // трава: отсканированные кустики с настоящими травинками
+  tufts.clear(); grassStep = 0;
+  bool meadow = desc.biome == B_FOREST || desc.biome == B_STEPPE || desc.biome == B_OCEAN || desc.biome == B_TOXIC;
+  if (meadow && desc.life > .05f) {
+    grassModel[0] = assets::model("grass_a"); grassModel[1] = assets::model("grass_b");
+    grassStep = desc.biome == B_FOREST ? .31f : desc.biome == B_OCEAN ? .42f : desc.biome == B_STEPPE ? .46f : .5f;
+    grassSize = desc.biome == B_STEPPE ? 2.3f : 2.0f;
+    // цветы растут полянами среди травы
+    grassModel[2] = assets::model("daisy"); grassModel[3] = assets::model("periwinkle"); grassModel[4] = assets::model("flower"); grassModel[5] = assets::model("periwinkle");
+    flowers = desc.biome == B_FOREST ? .5f : desc.biome == B_OCEAN ? .35f : desc.biome == B_STEPPE ? .22f : .3f;
+    for (int k = 0; k < 6; k++) { grassVars[k].clear(); if (grassModel[k]) for (size_t v = 0; v < grassModel[k]->vars.size(); v++) { const AABB& b = grassModel[k]->vars[v].box; if (k >= 2 || (b.hi.y > .09f && b.hi.x - b.lo.x > .11f)) grassVars[k].push_back((uint8_t)v); } }
+    vec3 base = desc.biome == B_STEPPE ? vec3(1.9f, 1.45f, .7f) : desc.biome == B_TOXIC ? vec3(1.3f, .55f, 1.5f) : desc.biome == B_OCEAN ? vec3(1.1f, 1.15f, .9f) : vec3(1.05f, 1.15f, .85f);
+    if (!home && desc.biome != B_TOXIC) base = base * lerp(vec3(1), leaf2 * 3.f, .55f);
+    flowerTint = home && desc.biome == B_FOREST ? vec3(1.25f) : desc.biome == B_TOXIC ? vec3(1.6f, .6f, 1.7f) : home ? vec3(1.1f) : lerp(vec3(1), leaf2 * 3.5f, .45f);
+    grassTint[0] = base; grassTint[1] = base * vec3(.8f, .9f, .75f); grassTint[2] = base * vec3(1.5f, 1.2f, .7f);   // свежая, тёмная, подсохшая
+  }
+  // камешки, сухие веточки и пучки под ногами на всех твёрдых мирах
+  litter = 0; grassModel[6] = assets::model("stones"); grassModel[7] = assets::model("twigs");
+  for (int k = 6; k < 8; k++) { grassVars[k].clear(); if (grassModel[k]) for (size_t v = 0; v < grassModel[k]->vars.size(); v++) grassVars[k].push_back((uint8_t)v); }
+  switch (desc.biome) {
+    case B_DESERT: litter = .55f; litterTint = {1.25f, .95f, .68f}; litterTwigs = .10f; break;
+    case B_ICE: litter = .28f; litterTint = {.85f, .95f, 1.15f}; litterTwigs = 0; break;
+    case B_VOLCANIC: litter = .75f; litterTint = {.22f, .19f, .18f}; litterTwigs = .03f; break;
+    case B_BARREN: litter = .8f; litterTint = {.72f, .71f, .74f}; litterTwigs = 0; break;
+    case B_TOXIC: litter = .35f; litterTint = {.7f, .75f, .5f}; litterTwigs = 0; break;
+    case B_STEPPE: litter = .2f; litterTint = {1.1f, .95f, .78f}; litterTwigs = .15f; break;
+    default: break;
+  }
+  if (desc.biome == B_DESERT && desc.life > .03f) {   // редкие сухие пучки в пустыне
+    grassModel[0] = assets::model("grass_a"); grassModel[1] = assets::model("grass_b");
+    for (int k = 0; k < 2; k++) { grassVars[k].clear(); if (grassModel[k]) for (size_t v = 0; v < grassModel[k]->vars.size(); v++) { const AABB& b = grassModel[k]->vars[v].box; if (b.hi.y > .09f && b.hi.x - b.lo.x > .11f) grassVars[k].push_back((uint8_t)v); } }
+    grassStep = .7f; grassSize = 1.7f; flowers = 0; grassTint[0] = {2.1f, 1.55f, .75f}; grassTint[1] = {1.7f, 1.3f, .7f}; grassTint[2] = {2.4f, 1.9f, 1.1f};
+  }
+  if (desc.biome == B_ICE && desc.life > .1f) {   // сухие пучки, торчащие из снега
+    grassModel[0] = assets::model("grass_a"); grassModel[1] = assets::model("grass_b");
+    for (int k = 0; k < 2; k++) { grassVars[k].clear(); if (grassModel[k]) for (size_t v = 0; v < grassModel[k]->vars.size(); v++) { const AABB& b = grassModel[k]->vars[v].box; if (b.hi.y > .09f && b.hi.x - b.lo.x > .11f) grassVars[k].push_back((uint8_t)v); } }
+    grassStep = .62f; grassSize = 1.5f; flowers = 0; grassTint[0] = {1.5f, 1.25f, .85f}; grassTint[1] = {1.1f, 1.0f, .8f}; grassTint[2] = {1.9f, 1.7f, 1.3f};
+  }
+  if (grassStep > 0) { grassSize *= std::max(.65f, sy); if (desc.biome != B_ICE && desc.biome != B_DESERT) for (vec3& t : grassTint) t = t * lerp(vec3(1), adapt, .6f); }
+  if (grassStep <= 0 && litter > 0) grassStep = -1;
   // кристаллы месторождений
   for (int v = 0; v < 3; v++) {
     MeshData solid, glow; float hh; alienPlant(2, desc.seed + 900 + v, {1, 1, 1}, {1, 1, 1}, solid, glow, hh);
@@ -569,14 +647,13 @@ void Planet::placeFlora() {
         float y = height(x, z);
         if (water && y < waterLevel + .25f) continue;
         float dl = (x - landing.x) * (x - landing.x) + (z - landing.z) * (z - landing.z);
-        float clear = species[s].view > 200 ? 26.f : 12.f; if (dl < clear * clear) continue;
+        float clear = species[s].view > 200 ? 26.f : species[s].shadow ? 12.f : 6.f; if (dl < clear * clear) continue;
         float m = moisture(x, z); if (m < q.mMin || m > q.mMax) continue;
         if (q.slope < 1 && normal(x, z).y < q.slope) continue;
         // куртины: растения растут группами там, где плодороднее
         if (q.density > 6 && desc.life > .05f) { float clump = vnoise2(x / 23, z / 23, desc.seed + (uint32_t)s * 7) + fertility(x, z) * .5f; if (pick > sstep(.3f, .9f, clump)) continue; }
         Inst in; in.p = {x, y, z}; in.yaw = yaw; in.scale = sc; in.tilt = 0; in.species = (uint16_t)s; in.variant = (uint16_t)(var * species[s].nvars);
         scatter[c].push_back(in);
-        if (species[s].kind == 1) { in.species = (uint16_t)(s + 1); scatter[c].push_back(in); }
       }
     }
   });
@@ -598,9 +675,85 @@ void Planet::placeDeposits() {
   }
 }
 
+// ---------------- трава ----------------
+void Planet::drawGrass(Frame& f) {
+  bool grass = grassStep > 0 && !grassVars[0].empty() && !grassVars[1].empty();
+  if (!grass && litter <= 0) return;
+  if (litter > 0 && (grassVars[6].empty() || grassVars[7].empty())) return;
+  vec3 eye = f.cam.pos; const float CELLG = 12;
+  float radius = 20 + 18 * detail, step = (grass ? grassStep : 1.f) / std::sqrt(std::max(detail, .3f));
+  if (eye.y - height(eye.x, eye.z) > radius) return;
+  if (tufts.size() > 400) tufts.clear();
+  int n = (int)std::ceil(radius / CELLG), cx = (int)std::floor(eye.x / CELLG), cz = (int)std::floor(eye.z / CELLG);
+  int per = (int)std::ceil(CELLG / step);
+  for (int j = cz - n; j <= cz + n; j++) for (int i = cx - n; i <= cx + n; i++) {
+    float x0 = i * CELLG, z0 = j * CELLG;
+    float dx = std::max(0.f, std::max(x0 - eye.x, eye.x - x0 - CELLG)), dz = std::max(0.f, std::max(z0 - eye.z, eye.z - z0 - CELLG));
+    if (dx * dx + dz * dz > radius * radius) continue;
+    uint32_t key = (uint32_t)(i + 4096) << 16 | (uint32_t)(j + 4096);
+    auto it = tufts.find(key);
+    if (it == tufts.end()) {
+      it = tufts.emplace(key, std::vector<Tuft>()).first; auto& t = it->second; Rng r((uint64_t)desc.seed * 977u + key);
+      if (litter > 0) {
+        Rng q((uint64_t)desc.seed * 613u + key); int lp = 11;
+        for (int b = 0; b < lp; b++) for (int a = 0; a < lp; a++) {
+          float x = x0 + (a + q.f()) * CELLG / lp, z = z0 + (b + q.f()) * CELLG / lp, yaw = q.range(0, TAU), pick = q.f(), s1 = q.f(), var = q.f(), rank = q.f();
+          if (std::fabs(x) > HALF - 8 || std::fabs(z) > HALF - 8) continue;
+          float clump = vnoise2(x / 5.5f, z / 5.5f, desc.seed + 90);
+          if (pick > litter * sstep(.2f, .75f, clump) * 1.6f) continue;
+          float y = height(x, z); if (water && y < waterLevel + .1f) continue;
+          vec3 nn = normal(x, z); if (nn.y < .8f) continue;
+          Tuft u; u.set = rank < litterTwigs ? 7 : 6; u.tone = 0; u.variant = grassVars[u.set][std::min((size_t)(var * grassVars[u.set].size()), grassVars[u.set].size() - 1)];
+          u.size = u.set == 7 ? .25f + .35f * s1 : .7f + 3.6f * s1 * s1 * s1;
+          u.p = {x, y - .008f * u.size, z}; u.M = translate(u.p) * rotY(yaw); u.rank = q.f();
+          t.push_back(u);
+        }
+      }
+      if (grass) for (int b = 0; b < per; b++) for (int a = 0; a < per; a++) {
+        float x = x0 + (a + r.f()) * CELLG / per, z = z0 + (b + r.f()) * CELLG / per;
+        float yaw = r.range(0, TAU), sc = r.range(.75f, 1.35f), pick = r.f(), var = r.f(), tone = r.f();
+        if (std::fabs(x) > HALF - 8 || std::fabs(z) > HALF - 8) continue;
+        float y = height(x, z); if (water && y < waterLevel + .35f) continue;
+        vec3 nn = normal(x, z); if (nn.y < .84f) continue;
+        float m = moisture(x, z), thr = desc.biome == B_STEPPE ? .06f : desc.biome == B_DESERT || desc.biome == B_ICE ? -1.f : .2f;
+        if (m < thr + (pick - .5f) * .2f) continue;
+        if ((desc.biome == B_DESERT || desc.biome == B_ICE) && vnoise2(x / 9, z / 9, desc.seed + 61) < .62f) continue;
+        float patch = fbm2(x / 13, z / 13, 3, desc.seed + 60); if (patch < -.3f + (pick - .5f) * .2f) continue;
+        float dl = (x - landing.x) * (x - landing.x) + (z - landing.z) * (z - landing.z); if (dl < 62) continue;   // под кораблём трава примята
+        Tuft u; u.set = vnoise2(x / 6, z / 6, desc.seed + 71) > .56f ? 1 : 0;
+        u.tone = vnoise2(x / 17, z / 17, desc.seed + 72) > .62f ? 2 : vnoise2(x / 5, z / 5, desc.seed + 73) > .55f ? 1 : 0;
+        float bloom = vnoise2(x / 8, z / 8, desc.seed + 80) * .7f + vnoise2(x / 2.6f, z / 2.6f, desc.seed + 81) * .3f;
+        bool flower = bloom > .58f && r.f() < flowers * sstep(.58f, .7f, bloom) + .04f;
+        if (flower) { int kind = 2 + std::min(3, (int)(vnoise2(x / 19, z / 19, desc.seed + 82) * 5.2f) % 4); if (grassVars[kind].empty()) flower = false; else u.set = (uint8_t)kind; }
+        u.variant = grassVars[u.set][std::min((size_t)(var * grassVars[u.set].size()), grassVars[u.set].size() - 1)];
+        u.p = {x, y - .015f, z};
+        u.size = flower ? sc * (u.set == 5 || u.set == 3 ? 1.3f : u.set == 4 ? 2.2f : 2.4f) : sc * grassSize * (.75f + .45f * saturate(patch + m * .5f)) * (u.set ? .85f : 1.f) * (.9f + .2f * tone);
+        // кустик наклоняется по склону
+        vec3 ax = cross(vec3(0, 1, 0), nn); float len = length(ax);
+        mat4 tilt;
+        if (len > 1e-3f) {
+          ax = ax * (1 / len); float cs = std::max(-1.f, std::min(1.f, nn.y)), sn = len, k = 1 - cs;
+          tilt.m[0] = cs + ax.x * ax.x * k; tilt.m[1] = ax.y * ax.x * k + ax.z * sn; tilt.m[2] = ax.z * ax.x * k - ax.y * sn;
+          tilt.m[4] = ax.x * ax.y * k - ax.z * sn; tilt.m[5] = cs + ax.y * ax.y * k; tilt.m[6] = ax.z * ax.y * k + ax.x * sn;
+          tilt.m[8] = ax.x * ax.z * k + ax.y * sn; tilt.m[9] = ax.y * ax.z * k - ax.x * sn; tilt.m[10] = cs + ax.z * ax.z * k;
+        }
+        u.M = translate(u.p) * tilt * rotY(yaw); u.rank = r.f();
+        t.push_back(u);
+      }
+    }
+    for (const Tuft& u : it->second) {
+      float ddx = u.p.x - eye.x, ddz = u.p.z - eye.z, d2 = ddx * ddx + ddz * ddz; if (d2 > radius * radius) continue;
+      float d = std::sqrt(d2), keep = clampf(1 - (d - 9) / 22, .2f, 1); if (u.rank > keep) continue;   // чем дальше, тем реже и крупнее
+      float fade = sstep(radius, radius * .72f, d) * sstep(0.f, .12f, keep - u.rank + (keep >= 1 ? 1.f : 0.f)); if (fade <= .03f) continue;
+      f.addModel(grassModel[u.set], u.variant, u.M * scale(vec3(u.size * fade * (1 + (1 - keep) * .55f))), u.set >= 6 ? litterTint : u.set >= 2 ? flowerTint : grassTint[u.tone], u.set >= 6 ? 6.f : 3.2f, false);
+    }
+  }
+}
+
 // ---------------- рисование ----------------
 void Planet::draw(Frame& f, float time) {
   vec3 eye = f.cam.pos; float cs = CHUNK * CELL;
+  f.snow = desc.tempC < -5;
   for (int c = 0; c < NCH * NCH; c++) {
     Chunk& ch = chunks[c];
     float x0 = (c % NCH) * cs - HALF, z0 = (c / NCH) * cs - HALF;
@@ -616,42 +769,13 @@ void Planet::draw(Frame& f, float time) {
       vec3 to = in.p - eye; float dist2 = dot(to, to); if (dist2 > view * view) continue;
       float dist = std::sqrt(dist2);
       float sink = s.sink * in.scale * .5f;
-      mat4 M = translate(in.p - vec3(0, sink, 0)) * rotY(in.yaw) * scale(vec3(in.scale));
-      if (s.kind == 0) f.addModel(s.model, in.variant, M, s.tint, 1, s.shadow);
-      else if (s.kind == 2) { for (int part = 0; part < 2; part++) if (s.mesh[in.variant][part]) f.add(s.mesh[in.variant][part].get(), M, s.mat[part], dist < 90); }
-      else {   // деревья: ствол (kind 1) и крона (kind 3)
-        int l2 = dist < 45 ? 0 : dist < 140 ? 1 : 2;
-        const GpuMesh* g = s.mesh[in.variant][l2].get(); if (g && g->count) f.add(g, M, s.mat[0], dist < 160);
-      }
-    }
-    // трава рядом с игроком
-    if (!grass.empty() && d < 52) {
-      auto& t = tufts[c];
-      if (t.empty()) {
-        for (int j = 0; j < 64; j++) for (int i = 0; i < 64; i++) {
-          float x = x0 + i * 2.f + 1, z = z0 + j * 2.f + 1; float y = height(x, z);
-          if (water && y < waterLevel + .5f) continue;
-          float m = moisture(x, z), ny = normal(x, z).y; if (ny < .86f) continue;
-          float thr = desc.biome == B_STEPPE ? .06f : .24f;
-          if (m < thr + (hash2(i, j, desc.seed + c) - .5f) * .18f) continue;
-          if (fbm2(x / 13, z / 13, 3, desc.seed + 60) < -.28f) continue;
-          float dl = (x - landing.x) * (x - landing.x) + (z - landing.z) * (z - landing.z); if (dl < 36) continue;
-          t.push_back({{x, y, z}, (float)((int)(hash2(j, i, desc.seed) * 4)) * PI * .5f, (uint8_t)(hashU(i * 31 + j + c) & 3)});
-        }
-        if (t.empty()) t.push_back({{0, -10000, 0}, 0, 0});
-      }
-      for (const Tuft& u : t) {
-        float ddx = u.p.x - eye.x, ddz = u.p.z - eye.z; if (ddx * ddx + ddz * ddz > 52 * 52) continue;
-        vec3 n = normal(u.p.x, u.p.z);
-        // плитка ложится по склону: высота вершин сдвигается вдоль уклона
-        mat4 M = translate(u.p) * rotY(u.yaw);
-        float gx = -n.x / std::max(n.y, .3f), gz = -n.z / std::max(n.y, .3f), cy = std::cos(u.yaw), sy = std::sin(u.yaw);
-        M(1, 0) = gx * cy - gz * sy; M(1, 2) = gx * sy + gz * cy;
-        rnd::Draw& dr = f.add(grass[u.variant].get(), M, grassMat, false);
-        dr.thinFar = 52; dr.thinUnit = veg::BLADE_IDX;
-      }
+      mat4 M = translate(in.p - vec3(0, sink, 0)) * rotY(in.yaw) * scale(s.stretch * in.scale);
+      if (s.kind == 0) f.addModel(s.model, in.variant, M, s.tint, 1, s.shadow, nullptr, s.leafTint);
+      else for (int part = 0; part < 2; part++) if (s.mesh[in.variant][part]) f.add(s.mesh[in.variant][part].get(), M, s.mat[part], dist < 90);
     }
   }
+  drawGrass(f);
+  f.snow = false;
   if (farRing) f.add(farRing.get(), mat4(), farMat, false);
   if (plane) {
     rnd::Material m = waterMat;
@@ -700,7 +824,7 @@ void Planet::collide(vec3& p, float radius) const {
     if (i < 0 || j < 0 || i >= NCH || j >= NCH) continue;
     for (const Inst& in : scatter[(size_t)j * NCH + i]) {
       const Species& s = species[in.species]; float r = 0;
-      if (s.kind == 1) r = .28f * in.scale;
+      if (s.trunk > 0) r = s.trunk * in.scale;
       else if (s.kind == 0 && s.shadow && s.model && !s.model->vars.empty()) {
         const AABB& b = s.model->vars[in.variant % s.model->vars.size()].box;
         float hx = (b.hi.x - b.lo.x) * in.scale, hz = (b.hi.z - b.lo.z) * in.scale, hh = (b.hi.y - b.lo.y) * in.scale;
@@ -721,7 +845,7 @@ void Planet::sky(Frame& f, float dayT, float time) {
   float day = sstep(-.12f, .22f, sd.y), low = 1 - sstep(.02f, .42f, sd.y);
   float thick = sstep(.01f, .3f, desc.pressure);
   if (desc.biome == B_VOLCANIC) thick = std::max(thick, .6f);   // пепел в воздухе
-  vec3 zen{.17f, .36f, .74f}, hor{.62f, .76f, .92f}, sunset{1.f, .50f, .24f};
+  vec3 zen{.24f, .44f, .76f}, hor{.70f, .80f, .92f}, sunset{1.f, .50f, .24f};
   if (desc.co2 > .3f) { zen = {.42f, .33f, .30f}; hor = {.84f, .64f, .44f}; sunset = {.38f, .50f, .72f}; }
   else if (desc.ch4 > .08f) { zen = {.14f, .30f, .33f}; hor = {.72f, .60f, .38f}; sunset = {.90f, .42f, .18f}; }
   if (desc.biome == B_TOXIC) { zen = {.24f, .22f, .36f}; hor = {.72f, .72f, .30f}; sunset = {.90f, .36f, .42f}; }
@@ -738,11 +862,12 @@ void Planet::sky(Frame& f, float dayT, float time) {
   vec3 warm = lerp(sc, sc * (desc.co2 > .3f ? vec3(.85f, .85f, 1.f) : vec3(1.f, .56f, .28f)), low * thick);
   sun.on = sd.y > -.06f; sun.dir = sd; sun.color = warm;
   float flux = clampf(std::pow(sys.lum / (desc.orbitAU * desc.orbitAU), .22f), .55f, 1.6f);
-  sun.energy = 1.95f * flux * sstep(-.06f, .16f, sd.y) * (desc.biome == B_TOXIC ? .75f : desc.biome == B_VOLCANIC ? .6f : 1.f);
+  sun.energy = 3.1f * flux * sstep(-.06f, .16f, sd.y) * (desc.biome == B_TOXIC ? .75f : desc.biome == B_VOLCANIC ? .6f : 1.f);
   sun.shadows = true; sun.maxDist = 220; sun.angular = clampf(.53f * std::sqrt(sys.lum) / std::max(desc.orbitAU, .2f), .3f, 2.2f) * 2.2f;
-  e.ambEnergy = 1.2f; e.reflEnergy = 1;
-  e.tonemap = 4; e.exposure = .92f + .2f * low; e.white = 6; e.autoExposure = false;
+  e.ambEnergy = 1.35f; e.reflEnergy = 1;
+  e.tonemap = 4; e.exposure = 1.0f + .2f * low; e.white = 6; e.autoExposure = false;
   e.glow = true; e.glowIntensity = .8f; e.ssao = true; e.ssaoRadius = 1.2f; e.ssaoIntensity = 2.2f; e.ssr = false;
+  e.adjust = true; e.contrast = 1.05f; e.satur = 1.06f;
   e.ssil = false; e.contactShadows = true; e.vignette = .25f; e.sharpen = .35f; e.chromatic = .1f;
   float haze = desc.humidity * .00022f + (desc.biome == B_TOXIC ? .0022f : 0) + (desc.biome == B_DESERT ? .00045f : 0) + (desc.biome == B_VOLCANIC ? .0011f : 0) + (desc.biome == B_ICE ? .0005f : 0);
   e.fog = thick > .05f; e.fogDensity = (haze + .00016f) * thick;

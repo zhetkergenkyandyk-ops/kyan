@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Из кэша fetch_assets.py делает компактные ассеты игры.
 
-    python3 tools/cook_assets.py <кэш> <путь к cook_model> game/assets
+    python3 tools/cook_assets.py <кэш> <путь к cook_model> <путь к cook_tree> game/assets
 
 Модели → assets/models/*.dm, картинки → assets/tex/*, список материалов → assets/models/materials.txt.
 Лёд и лава рисуются здесь же (для них нет файлов на Poly Haven).
@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fetch_assets import MODELS, TEXTURES  # noqa: E402
+from fetch_assets import MODELS, PLANTS, TEXTURES, TREES  # noqa: E402
 
 
 def save(img, path, size, quality=88):
@@ -25,13 +25,21 @@ def save(img, path, size, quality=88):
         img.convert("RGB").save(path, quality=quality)
 
 
-def cook_models(cache, tool, out):
+def cook_models(cache, tool, tree_tool, out):
     mdir, tdir = os.path.join(out, "models"), os.path.join(out, "tex")
     lines = []
-    for name, (_, budget, split) in MODELS.items():
+    jobs = [(n, b, [tool, "{gltf}", "{out}", n, str(b), "1" if s else "0"]) for n, (_, b, s) in MODELS.items()]
+    jobs += [(n, b, [tool, "{gltf}", "{out}", n, str(b), "1", "1"]) for n, (_, b) in PLANTS.items()]
+    jobs += [(n, 9000, [tree_tool, "{gltf}", "{out}", n, os.path.join(tdir, n + "_cards_col.png"), str(cell), str(bark)])
+             for n, (_, cell, bark) in TREES.items()]
+    for name, budget, cmd in jobs:
         d = os.path.join(cache, "models", name)
-        r = subprocess.run([tool, os.path.join(d, "model.gltf"), os.path.join(mdir, name + ".dm"), name, str(budget), "1" if split else "0"],
-                           capture_output=True, text=True, check=True)
+        cmd = [c.replace("{gltf}", os.path.join(d, "model.gltf")).replace("{out}", os.path.join(mdir, name + ".dm")) for c in cmd]
+        r = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        if name in TREES:
+            lines.append("\t".join([name + "_cards", "1", name + "_cards_col.png", "-", "-", "1", "1", "1", "1"]))
+            atlas = os.path.join(tdir, name + "_cards_col.png")
+            Image.open(atlas).quantize(colors=255, method=Image.FASTOCTREE).save(atlas, optimize=True)
         for ln in r.stdout.splitlines():
             f = ln.split("\t")
             if f[0] == "TRIS":
@@ -39,7 +47,8 @@ def cook_models(cache, tool, out):
                 continue
             _, key, mask, col, nrm, mr, cr, cg, cb, ca = f
             mask = int(mask)
-            size = 1024 if budget >= 9000 else 512
+            grass_mean = (96, 112, 46) if name.startswith("grass_") else None
+            size = 1024 if budget >= 9000 and name not in TREES else 512
             colf = nrmf = ormf = "-"
             alpha_path = next((os.path.join(d, a) for a in ("alpha.png", "alpha.jpg") if os.path.exists(os.path.join(d, a))), None)
             if col != "-":
@@ -48,6 +57,11 @@ def cook_models(cache, tool, out):
                     a = Image.open(alpha_path).convert("L").resize(img.size, Image.LANCZOS)
                     rgba = img.convert("RGBA")
                     rgba.putalpha(a)
+                    if grass_mean:   # сканы травы очень тёмные: приводим средний цвет к живой зелени, сохраняя оттенки
+                        a4 = np.array(rgba).astype(float)
+                        m = a4[..., 3] > 127
+                        a4[..., :3] = np.clip(a4[..., :3] * (np.array(grass_mean) / np.maximum(a4[m][:, :3].mean(0), 1)), 0, 255)
+                        rgba = Image.fromarray(a4.astype(np.uint8))
                     colf = key + "_col.png"
                     save(rgba, os.path.join(tdir, colf), size)
                 else:
@@ -140,10 +154,10 @@ def cook_procedural(out):
 
 
 def main():
-    cache, tool, out = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3]
+    cache, tool, tree_tool, out = sys.argv[1], os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3]), sys.argv[4]
     os.makedirs(os.path.join(out, "models"), exist_ok=True)
     os.makedirs(os.path.join(out, "tex"), exist_ok=True)
-    cook_models(cache, tool, out)
+    cook_models(cache, tool, tree_tool, out)
     cook_textures(cache, out)
     cook_procedural(out)
 

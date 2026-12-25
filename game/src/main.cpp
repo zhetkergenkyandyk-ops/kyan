@@ -75,8 +75,30 @@ static void saveShot(gpu::Image& img, const std::string& path) {
 
 struct Shot {
   std::string file, scene = "menu"; int frames = 12, planet = -1, w = 1600, h = 900;
-  float yaw = 1e9f, pitch = 1e9f, tod = -1, dist = 6; bool noUi = false; int biome = -1, diet = 0;
+  float yaw = 1e9f, pitch = 1e9f, tod = -1, dist = 6; bool noUi = false; int biome = -1, diet = 0, walk = -1; float run = 0;
 };
+
+// проверка походки: зверь идёт (или бежит при --run) N кадров по 1/60; считаем, скользят ли опорные лапы и касаются ли земли
+static const Beast* walkTest(Game& g, Beast& b, const Shot& s) {
+  const BeastKind& k = g.fauna.kinds[b.kind];
+  std::vector<vec3> prev(k.leg.size()); std::vector<uint8_t> was(k.leg.size(), 0);
+  double slip = 0, gap = 0, speed = 0, tilt = 0, roll = 0; int ns = 0, n = 0;
+  for (int f = 0; f < s.walk; f++) {
+    vec3 fwd{std::sin(b.yaw), 0, std::cos(b.yaw)};
+    b.state = s.run > 0 && k.diet == 0 ? 2 : 1; b.timer = 100; b.goal = b.pos + fwd * 30.f; b.home = b.pos;
+    g.fauna.update(*g.planet, 1 / 60.f, b.pos, false);
+    bool measure = f > s.walk / 3;
+    for (size_t i = 0; i < k.leg.size(); i++) {
+      const auto& lg = k.leg[i]; vec3 w = (b.M * (b.bones[(size_t)lg.bone + 1] * vec4(lg.foot, 1))).xyz();
+      bool st = b.gait.stance[i] && b.gait.lift[i] == 0;
+      if (measure && st && was[i]) { vec3 d = w - prev[i]; slip += std::sqrt(d.x * d.x + d.z * d.z) * 60; gap += std::fabs(w.y - g.planet->height(w.x, w.z) - lg.foot.y); ns++; }
+      prev[i] = w; was[i] = st;
+    }
+    if (measure) { speed += b.speed; tilt += std::fabs(b.gait.pitch); roll += std::fabs(b.gait.roll); n++; }
+  }
+  if (ns) printf("походка: ног %d, скорость %.2f м/с, скольжение опорной лапы %.3f м/с, отрыв от земли %.3f м (бедро %.2f м), тангаж %.3f, крен %.3f рад\n", k.legs, speed / n, slip / ns, gap / ns, k.hipY, tilt / n, roll / n);
+  return &b;
+}
 
 // расставляет игру в нужное для снимка положение
 static void stage(Game& g, const Shot& s) {
@@ -111,9 +133,10 @@ static void stage(Game& g, const Shot& s) {
         for (int i = 0; i < 30; i++) g.fauna.update(*g.planet, .1f, g.planet->landing, false);
         const Beast* b = nullptr; for (const Beast& k : g.fauna.beasts) if (g.fauna.kinds[k.kind].diet == s.diet) { b = &k; break; }
         if (!b && !g.fauna.beasts.empty()) b = &g.fauna.beasts[0];
+        if (b && s.walk >= 0) b = walkTest(g, const_cast<Beast&>(*b), s);
         if (b) {
           const BeastKind& kd = g.fauna.kinds[b->kind]; vec3 side{std::cos(b->yaw), 0, -std::sin(b->yaw)}, fw{std::sin(b->yaw), 0, std::cos(b->yaw)};
-          vec3 p = b->pos + (side * .9f + fw * .55f) * s.dist * .5f * kd.size; p.y = std::max(g.planet->height(p.x, p.z), b->pos.y - .3f);
+          vec3 p = b->pos + (s.walk >= 0 ? side * 1.1f : side * .9f + fw * .55f) * s.dist * .5f * kd.size; p.y = std::max(g.planet->height(p.x, p.z), b->pos.y - .3f);
           g.pos = p; vec3 d = b->pos + vec3(0, kd.hipY * .9f, 0) - (p + vec3(0, 1.66f, 0)); g.yaw = std::atan2(-d.x, -d.z); g.pitch = std::atan2(d.y, std::sqrt(d.x * d.x + d.z * d.z));
           printf("зверь: %s (%s)\n%s", kd.name.c_str(), kd.role.c_str(), kd.traits.c_str());
         }
@@ -136,6 +159,8 @@ int main(int argc, char** argv) {
     else if (a == "--shot") shot.file = next();
     else if (a == "--scene") shot.scene = next();
     else if (a == "--frames") shot.frames = std::max(1, atoi(next().c_str()));
+    else if (a == "--walk") shot.walk = std::max(0, atoi(next().c_str()));
+    else if (a == "--run") shot.run = 1;
     else if (a == "--planet") shot.planet = atoi(next().c_str());
     else if (a == "--size") sscanf(next().c_str(), "%dx%d", &shot.w, &shot.h);
     else if (a == "--yaw") shot.yaw = (float)atof(next().c_str());
@@ -201,7 +226,7 @@ int main(int argc, char** argv) {
     bool landNow = g.pendingLand && f > 0;
     if (flowing) flow.run(g);
     else if (!test) g.update(dt, c);
-    else if (f > 0) { Controls none; float t = g.transT; g.update(shot.scene == "creature" ? 1 / 30.f : 1e-4f, none); if (shot.scene == "warp") g.transT = t; g.noticeT = 0; g.fade = 0; }
+    else if (f > 0) { Controls none; float t = g.transT; g.update(shot.scene == "creature" && shot.walk < 0 ? 1 / 30.f : 1e-4f, none); if (shot.scene == "warp") g.transT = t; g.noticeT = 0; g.fade = 0; }
     else g.update(1e-4f, Controls());
     g.compose(frame, dt);
     rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y));

@@ -61,11 +61,47 @@ vec4 tSample(uint t, float sc, vec3 N) {   // слой: сверху — по XZ
   if (w.y > 0.98) return texture(TEX(t), p.xz * sc, uTune.x);
   return texture(TEX(t), p.zy * sc, uTune.x) * w.x + texture(TEX(t), p.xz * sc, uTune.x) * w.y + texture(TEX(t), p.xy * sc, uTune.x) * w.z;
 }
-vec4 tAlbedo(uvec4 tx, vec4 w, vec3 N) {
-  vec4 uvs = inst[vI].uvXform; vec4 em = inst[vI].emission; vec3 c = vec3(0);
+float tNoise(vec2 p) {
+  vec2 i = floor(p), f = p - i, u = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 43758.5453);
+  return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
+}
+// слои смешиваются «по высоте» (светлое выступает над тёмным: камни торчат из земли, трава — из грязи);
+// вторая выборка с другим масштабом и поворотом ломает повтор плитки, крупные пятна разбивают однотонность
+vec4 tAlbedo(uvec4 tx, inout vec4 w, vec3 N) {
+  vec4 uvs = inst[vI].uvXform; vec4 em = inst[vI].emission;
   vec3 tint[4] = vec3[4](tUnpack(em.x), tUnpack(em.y), tUnpack(em.z), tUnpack(em.w));
-  for (int l = 0; l < 4; l++) { if (w[l] < 0.004) continue; uint t = tHalf(l < 2 ? tx.x : tx.y, l);
-    vec3 s = t != 0u ? tSample(t, uvs[l], N).rgb : vec3(0.5); c += s * tint[l] * w[l]; }
+  float break1 = smoothstep(0.35, 0.65, tNoise(vLP.xz * 0.11)); vec3 col[4]; vec4 h = vec4(-10.0);
+  float near = 1.0 - smoothstep(6.0, 22.0, length(vWP - uCamPos.xyz));
+  for (int l = 0; l < 4; l++) { col[l] = vec3(0); if (w[l] < 0.004) continue; uint t = tHalf(l < 2 ? tx.x : tx.y, l);
+    vec3 s = vec3(0.5);
+    if (t != 0u) {
+      s = tSample(t, uvs[l], N).rgb;
+      vec2 q = mat2(0.73, -0.68, 0.68, 0.73) * vLP.xz * uvs[l] * 0.31 + 0.37;
+      vec3 big = texture(TEX(t), q, uTune.x).rgb;
+      s = mix(s, big, 0.18 + 0.34 * break1);
+      if (near > 0.01) { float d = dot(texture(TEX(t), vLP.xz * uvs[l] * 5.3 + 0.11, uTune.x).rgb, vec3(0.33)); s *= mix(1.0, clamp(d / max(dot(big, vec3(0.33)), 0.02), 0.55, 1.6), 0.45 * near); }
+    }
+    col[l] = s * tint[l];
+    h[l] = w[l] + sqrt(max(dot(s, vec3(0.3, 0.55, 0.15)), 0.0)) * 0.55;
+  }
+  float top = max(max(h.x, h.y), max(h.z, h.w)) - 0.14;
+  vec4 nw = max(h - top, vec4(0.0)) * step(vec4(0.004), w); float sum = nw.x + nw.y + nw.z + nw.w; if (sum > 1e-4) w = nw / sum;
+  vec3 c = col[0] * w.x + col[1] * w.y + col[2] * w.z + col[3] * w.w;
+  float m1 = tNoise(vLP.xz * 0.017 + 5.3), m2 = tNoise(vLP.xz * 0.071 + 1.7);
+  c *= 0.72 + 0.56 * (m1 * 0.65 + m2 * 0.35);
+  c *= mix(vec3(1.06, 1.0, 0.90), vec3(0.93, 1.02, 1.05), tNoise(vLP.xz * 0.033 + 9.1));
+  int style = int(float(inst[vI].flags.y) * 0.01 + 0.5);
+  if ((style & 2) != 0) {   // осадочные пласты на обрывах
+    float steep = smoothstep(0.12, 0.45, 1.0 - normalize(vN).y);
+    if (steep > 0.0) {
+      float yy = vLP.y + tNoise(vLP.xz * 0.045) * 4.0 + tNoise(vLP.xz * 0.23) * 0.7;
+      float band = tNoise(vec2(yy * 0.19, 3.7)) * 0.6 + tNoise(vec2(yy * 0.67, 8.2)) * 0.3 + tNoise(vec2(yy * 2.3, 1.4)) * 0.1;
+      float crack = smoothstep(0.62, 0.9, tNoise(vec2((vLP.x + vLP.z) * 0.55, yy * 0.07)));
+      c *= mix(1.0, (0.45 + 1.15 * band) * (1.0 - 0.3 * crack), steep);
+      c *= mix(vec3(1.0), mix(vec3(1.10, 0.93, 0.82), vec3(0.95, 1.03, 1.08), tNoise(vec2(yy * 0.11, 0.5))), steep);
+    }
+  }
   return vec4(c, 1.0);
 }
 vec3 tNormal(uvec4 tx, vec4 w, vec3 N) {
@@ -73,14 +109,69 @@ vec3 tNormal(uvec4 tx, vec4 w, vec3 N) {
   for (int l = 0; l < 4; l++) { if (w[l] < 0.004) continue; uint t = tHalf(l < 2 ? tx.z : tx.w, l);
     vec3 s = t != 0u ? texture(TEX(t), vLP.xz * uvs[l], uTune.x).xyz * 2.0 - 1.0 : vec3(0, 0, 1); tn += s * w[l]; k += w[l]; }
   if (k <= 0.0) return N;
-  tn.xy *= inst[vI].albedo.w; return normalize(cotangent(N, vWP, vLP.xz) * normalize(tn + vec3(0, 0, 1e-4)));
+  tn.xy *= inst[vI].albedo.w; vec3 res = normalize(cotangent(N, vWP, vLP.xz) * normalize(tn + vec3(0, 0, 1e-4)));
+  int style = int(float(inst[vI].flags.y) * 0.01 + 0.5);
+  if ((style & 1) != 0) {   // ветровая рябь: гребни поперёк ветра, изогнутые шумом; вдали гаснет, чтобы не мерцать
+    float fade = (1.0 - smoothstep(12.0, 45.0, length(vWP - uCamPos.xyz))) * smoothstep(0.90, 0.975, N.y) * smoothstep(0.3, 0.6, tNoise(vLP.xz * 0.06 + 4.0));
+    if (fade > 0.0) {
+      vec2 d = vec2(0.86, 0.51);
+      float ph = dot(vLP.xz, d) * 14.0 + tNoise(vLP.xz * 0.35) * 7.0 + tNoise(vLP.xz * 1.3) * 2.0;
+      float amp = (style & 4) != 0 ? 0.11 * smoothstep(0.35, 0.7, tNoise(vLP.xz * 0.21 + 11.0)) : 0.30;
+      if ((style & 4) != 0) ph += tNoise(vLP.xz * 0.9) * 5.0;
+      res = normalize(res + vec3(d.x, 0.0, d.y) * (cos(ph) + 0.35 * cos(ph * 2.0)) * amp * fade);
+    }
+  }
+  return res;
 }
 float tRough(vec4 w) { return dot(w, inst[vI].rmac); }
+// лава (вид 3): две выборки в разных масштабах, искривлённые шумом и медленно текущие, — плитка не читается
+vec4 lavaSamp(uint t) {
+  if (t == 0u) return vec4(1);
+  float tm = inst[vI].emission.r > 0.0 ? uCamPos.w : 0.0; vec2 w = vec2(tNoise(vWP.xz * 0.045), tNoise(vWP.xz * 0.045 + 31.0)) - 0.5;
+  vec4 a = texture(TEX(t), vUV + w * 1.6 + vec2(tm * 0.004, 0.0), uTune.x);
+  vec4 b = texture(TEX(t), mat2(0.73, -0.68, 0.68, 0.73) * vUV * 0.43 + w * 0.7 - vec2(0.0, tm * 0.002) + 0.31, uTune.x);
+  return mix(a, b, smoothstep(0.35, 0.65, tNoise(vWP.xz * 0.019 + 7.0)));
+}
+// ---- кожа животных (вид 4): чешуя, мех, влажная кожа или морщинистая шкура из объёмного шума в позе привязки ----
+#if !defined(FORWARD) && !defined(VOXEL) && !defined(SHADOW)
+float sHash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float sNoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(sHash(i), sHash(i + vec3(1,0,0)), f.x), mix(sHash(i + vec3(0,1,0)), sHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(sHash(i + vec3(0,0,1)), sHash(i + vec3(1,0,1)), f.x), mix(sHash(i + vec3(0,1,1)), sHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float sScales(vec3 q) {   // выпуклые чешуйки: расстояние между двумя ближайшими точками Вороного
+  vec3 i = floor(q - 0.5); float f1 = 9.0, f2 = 9.0;
+  for (int k = 0; k < 8; k++) {
+    vec3 c = i + vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
+    vec3 d = c + 0.2 + 0.6 * vec3(sHash(c), sHash(c + 7.1), sHash(c + 13.7)) - q; float l = dot(d, d);
+    if (l < f1) { f2 = f1; f1 = l; } else if (l < f2) f2 = l;
+  }
+  float a = sqrt(f1), b = sqrt(f2); return smoothstep(0.0, 0.28, b - a) * (1.0 - a * 0.45);
+}
+void skinDetail(inout vec3 N, inout vec3 alb, inout float rough) {
+  int code = inst[vI].flags.y; int style = code / 250; float size = max(float(code - style * 250) * 0.01, 0.15);
+  vec3 p = vLP / size; float h = 0.5, amp = 0.0; vec3 fq;
+  if (style == 0) fq = vec3(34.0); else if (style == 1) fq = vec3(95.0, 95.0, 22.0); else if (style == 2) fq = vec3(24.0); else fq = vec3(44.0);
+  float fade = 1.0 - smoothstep(0.35, 1.1, length(fwidth(p * fq)));
+  if (fade <= 0.0) return;
+  if (style == 0) { h = sScales(p * fq); amp = 0.0085; }
+  else if (style == 1) { h = sNoise(p * fq) * 0.62 + sNoise(p * fq * 2.1) * 0.38; amp = 0.0075; }
+  else if (style == 2) { float r = 1.0 - abs(sNoise(p * fq) * 2.0 - 1.0); h = sNoise(p * fq * 0.45) * 0.75 + (1.0 - r * r * r * r) * 0.25; amp = 0.0045; }
+  else { float r = 1.0 - abs(sNoise(p * fq + sNoise(p * fq * 0.5) * 1.5) * 2.0 - 1.0); h = (1.0 - pow(r, 6.0)) * 0.6 + sNoise(p * fq * 2.7) * 0.4; amp = 0.0048; }
+  h = mix(0.5, h, fade);
+  // нормаль из высоты по экранным производным (не требует касательных, переживает скелетную анимацию)
+  float H = h * amp * size; vec3 sx = dFdx(vWP), sy = dFdy(vWP), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1);
+  N = normalize(abs(det) * N - sign(det) * (dFdx(H) * r1 + dFdy(H) * r2));
+  alb *= 0.62 + 0.76 * h;
+  rough = clamp(rough * (1.18 - 0.36 * h), 0.08, 1.0);
+}
+#endif
 void main() {
   gFlags = inst[vI].flags.x; gUV = inst[vI].uvXform; uvec4 tx = inst[vI].tex; vec4 rmac = inst[vI].rmac;
   bool terr = inst[vI].flags.z == 2;
   vec3 tN0 = normalize(vN); vec4 tw = terr ? tWeights(tN0) : vec4(0);
-  vec4 a = terr ? tAlbedo(tx, tw, tN0) : samp(tx.x) * inst[vI].albedo;
+  vec4 a = terr ? tAlbedo(tx, tw, tN0) : (inst[vI].flags.z == 3 ? lavaSamp(tx.x) : samp(tx.x)) * inst[vI].albedo;
   if (!terr) a *= vCol;
   if ((gFlags & 1) != 0 && a.a < rmac.z) discard;
 #ifdef FORWARD
@@ -135,7 +226,31 @@ void main() {
   vec2 ab = envBRDF(nv, rough); vec3 fss = f0 * ab.x + ab.y;
   vec3 R = reflect(-V, N);
   vec3 envS = textureLod(tEnv, R, sqrt(rough) * mips).rgb * uMisc.y * fss;
-  vec3 em = (tx.w != 0u ? samp(tx.w).rgb : vec3(1)) * em4.rgb;
+  if (kind == 1 && V.y > 0.0) {
+    // луч отражения по экрану: берега, деревья и горы отражаются в воде, чего нет в кубкарте неба
+    vec3 Nr = normalize(mix(vec3(0, 1, 0), N, 0.45)); vec3 rd = reflect(-V, Nr); rd.y = max(rd.y, 0.004); rd = normalize(rd);
+    float tPrev = 0.0, t = 0.6 + vd * 0.02; bool hit = false; vec2 hitUV = vec2(0);
+    float jit = fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+    for (int k = 0; k < 44; k++) {
+      vec3 q = P + rd * (t * (0.92 + 0.16 * jit)); vec4 h = uViewProj * vec4(q, 1.0); if (h.w <= 0.05) break;
+      vec2 u = h.xy / h.w * 0.5 + 0.5; if (any(lessThan(u, vec2(0.0))) || any(greaterThan(u, vec2(1.0)))) break;
+      float sd = textureLod(tScene, u, 0.0).a, qd = viewDepth(q);
+      if (sd < qd - 0.05 && sd < 3000.0) {
+        float lo = tPrev, hi = t;
+        for (int j = 0; j < 5; j++) { float m = (lo + hi) * 0.5; vec3 qm = P + rd * m; vec4 hm = uViewProj * vec4(qm, 1.0); vec2 um = hm.xy / hm.w * 0.5 + 0.5;
+          if (textureLod(tScene, um, 0.0).a < viewDepth(qm)) { hi = m; u = um; } else lo = m; }
+        float gap = viewDepth(P + rd * hi) - textureLod(tScene, u, 0.0).a;
+        if (gap < 2.0 + hi * 0.12) { hit = true; hitUV = u; }
+        break;
+      }
+      tPrev = t; t = t * 1.16 + 0.45;
+    }
+    if (hit) {
+      vec2 e = min(hitUV, 1.0 - hitUV); float edge = saturate(min(e.x, e.y) * 12.0);
+      envS = mix(envS, textureLod(tScene, hitUV, 0.0).rgb * fss, edge);
+    }
+  }
+  vec3 em = (tx.w != 0u ? (inst[vI].flags.z == 3 ? lavaSamp(tx.w).rgb * (0.35 + 1.3 * tNoise(vWP.xz * 0.012 + 3.0)) : samp(tx.w).rgb) : vec3(1)) * em4.rgb;
   vec3 body = (lit + diffC * irr * uMisc.x) * op + em;   // свет, рассеянный самим материалом (матовая часть)
   float Fv = luma(fss);
   vec4 res;
@@ -150,6 +265,17 @@ void main() {
     vec3 trans = bg.rgb * tint * absorb * (1.0 - op);
     if (kind == 1) trans += diffC * irr * uMisc.x * (1.0 - absorb) * 0.25;   // мутность глубины
     res = vec4((trans + body) * (1.0 - Fv) + spec + envS, 1.0);
+    if (kind == 1) {
+      float depthUp = thick * clamp(V.y, 0.04, 1.0);   // глубина под поверхностью по вертикали
+      float shallow = 1.0 - smoothstep(0.0, 0.55, depthUp);
+      if (shallow > 0.0) {
+        float t = uCamPos.w;
+        float n1 = fract(sin(dot(floor(vWP.xz * 9.0), vec2(12.9898, 78.233))) * 43758.5453);
+        float wave = 0.5 + 0.5 * sin(depthUp * 24.0 - t * 1.8 + sin(vWP.x * 1.3) + sin(vWP.z * 1.1));
+        float foam = shallow * smoothstep(0.45, 0.95, wave * 0.75 + n1 * 0.35 + shallow * 0.25);
+        res.rgb = mix(res.rgb, (irr * 0.9 + uSunCol.rgb * 0.22 * max(uSunDir.y, 0.0)) * 0.75, foam * 0.8 * saturate(depthUp * 14.0));
+      }
+    }
   } else {
     float al = saturate(op + Fv * (1.0 - op));
     res = vec4(body * (1.0 - Fv) + spec + envS, al);   // предумноженная альфа: блики не гаснут на прозрачном
@@ -166,7 +292,7 @@ void main() {
   ivec3 c = ivec3(floor((vWP - L.xyz) / L.w));
   if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(R)))) return;
   c.z += lv * R;   // уровни лежат друг над другом по Z
-  vec3 em = terr ? vec3(0) : (tx.w != 0u ? samp(tx.w).rgb : vec3(1)) * inst[vI].emission.rgb;
+  vec3 em = terr ? vec3(0) : (tx.w != 0u ? (inst[vI].flags.z == 3 ? lavaSamp(tx.w).rgb * (0.35 + 1.3 * tNoise(vWP.xz * 0.012 + 3.0)) : samp(tx.w).rgb) : vec3(1)) * inst[vI].emission.rgb;
   float metal = terr ? 0.0 : saturate(samp(tx.z).b * rmac.y);
   vec3 alb = a.rgb * (1.0 - 0.75 * metal);   // металл почти не рассеивает
   if ((gFlags & 2) != 0) { em += a.rgb; alb = vec3(0); }   // без освещения — светится своим цветом
@@ -188,12 +314,17 @@ void main() {
   float ao = terr ? 1.0 : mix(1.0, orm.r, rmac.w);
   // геометрическое сглаживание бликов (меньше мерцания на мелких деталях)
   vec3 dn = fwidth(N); rough = max(rough, min(sqrt(dot(dn, dn)) * 0.35, 0.6));
+  if (inst[vI].flags.z == 4) skinDetail(N, a.rgb, rough);
+  if ((gFlags & 512) != 0) {   // снег лежит на всём, что смотрит вверх
+    float sn = smoothstep(0.30, 0.72, N.y + (tNoise(vWP.xz * 5.0) - 0.5) * 0.55 + (tNoise(vWP.xz * 23.0) - 0.5) * 0.25);
+    a.rgb = mix(a.rgb, vec3(0.72, 0.77, 0.86), sn * 0.92); rough = mix(rough, 0.65, sn); metal *= 1.0 - sn;
+  }
   bool dbgC = int(uMisc.w + 0.5) == 7;   // отладка «Кластеры»: у каждого кластера свой цвет, обычные сетки — серые
   if (dbgC) { float h = fract(float(vK) * 0.618034); a.rgb = vK == 0u ? vec3(0.3) : clamp(abs(fract(h + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0) * 0.7 + 0.22; }
   o0 = vec4(a.rgb, ao);
   o1 = vec4(encodeN(N), rough, metal);
   vec2 c = vCur.xy / vCur.w, pr = vPrev.xy / vPrev.w; o2 = (c - pr) * 0.5;
-  vec3 em = terr ? vec3(0) : (tx.w != 0u ? samp(tx.w).rgb : vec3(1)) * em4.rgb;
+  vec3 em = terr ? vec3(0) : (tx.w != 0u ? (inst[vI].flags.z == 3 ? lavaSamp(tx.w).rgb * (0.35 + 1.3 * tNoise(vWP.xz * 0.012 + 3.0)) : samp(tx.w).rgb) : vec3(1)) * em4.rgb;
   if ((gFlags & 256) != 0) em *= vCol.rgb;   // частицы: свечение — своего цвета у каждой
   float fl = (gFlags & 2) != 0 ? 1.0 : (gFlags & 64) != 0 ? 0.25 : 0.0;   // 1 — без освещения, ¼ — листва (свет просвечивает)
   if (fl > 0.5) em = a.rgb;   // без освещения: цвет как есть

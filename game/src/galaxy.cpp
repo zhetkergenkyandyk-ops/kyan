@@ -86,6 +86,14 @@ static void climate(PlanetDesc& p, const SystemDesc& s, Rng& r, int forced) {
     p.n2 = std::max(0.f, 1 - p.o2 - p.co2 - p.ch4 - p.toxin);
   }
 
+  // приспособившаяся жизнь: есть воздух и радиация не убивает — кто-то выживет и в мороз, и в жару
+  if (p.pressure > .1f && p.radiation < 1.6f && p.tempC > -95 && p.tempC < 90) {
+    Rng a(p.seed ^ 0xADA97); float least = a.range(.18f, .34f);
+    if (forced == F_ICE) least = .32f;
+    if (forced == F_DESERT) least = .24f;
+    p.life = std::max(p.life, least);
+  }
+
   // биом — следствие климата
   if (p.pressure < .03f) p.biome = B_BARREN;
   else if (p.volcanism > .72f && p.tempC > 25) p.biome = B_VOLCANIC;

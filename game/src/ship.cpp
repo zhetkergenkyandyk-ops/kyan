@@ -96,7 +96,7 @@ static PTex metalTexture(int kind) {
 }
 
 // ---------------- построение ----------------
-enum { M_WALL, M_TRIM, M_FLOOR, M_GRATE, M_ACCENT, M_RUBBER, M_LEATHER, M_DARK, M_PIPE, M_COPPER, M_STEEL, M_STRIP, M_HULL, M_HULL2, M_HULLDARK, M_SOLAR, M_WHITE, M_COUNT };
+enum { M_WALL, M_TRIM, M_FLOOR, M_GRATE, M_ACCENT, M_RUBBER, M_LEATHER, M_DARK, M_PIPE, M_COPPER, M_STEEL, M_STRIP, M_HULL, M_HULL2, M_HULLDARK, M_SOLAR, M_WHITE, M_HULL3, M_YELLOW, M_NAVR, M_NAVG, M_NAVW, M_GLOW, M_COUNT };
 
 void Ship::release() {
   if (inner.empty() && outer.empty()) return;
@@ -294,6 +294,87 @@ void Ship::build() {
     box(out[M_HULL], {0, 2.8f, 5.22f}, {1.62f, .95f, .14f}, .06f); box(out[M_HULLDARK], {0, -.36f, 5.2f}, {1.62f, .5f, .16f}, .05f);
     for (int s = -1; s <= 1; s += 2) { box(out[M_HULLDARK], {s * .84f, 1.1f, 5.3f}, {.16f, 2.45f, .16f}, .05f); box(out[M_ACCENT], {s * 1.02f, 1.1f, 5.3f}, {.05f, 2.3f, .05f}, .015f); }
     box(out[M_HULLDARK], {0, 2.36f, 5.3f}, {1.85f, .16f, .16f}, .05f);
+
+    // ---- детали поверхности ----
+    auto norm = [&](float z, float a) { vec3 dz = pt(z + .03f, a) - pt(z - .03f, a), da = pt(z, a + .01f) - pt(z, a - .01f); return normalize(cross(da, dz)); };
+    // угол сечения для точки борта на высоте y (side: +1 правый, −1 левый)
+    auto ang = [&](float z, float y, int side) { Sec sc = secAt(z); float t = clampf((y - sc.cy) / (y > sc.cy ? sc.hUp : sc.hDn), -.97f, .97f); float a = std::asin(std::copysign(std::pow(std::fabs(t), 2.5f), t)); return side > 0 ? a : PI - a; };
+    auto onSide = [&](float z, float y, int side, float off) { float a = ang(z, y, side); return pt(z, a) + norm(z, a) * off; };
+    auto topY = [&](float z, float x) { Sec sc = secAt(z); float t = clampf(std::fabs(x) / sc.w, 0.f, .98f); return sc.cy + sc.hUp * std::pow(1 - std::pow(t, 5.f), .2f); };
+    auto quad = [&](MeshData& d, vec3 a, vec3 b, vec3 c, vec3 e, vec3 want) {
+      vec3 n = normalize(cross(b - a, c - a)); uint32_t base = (uint32_t)d.v.size(); bool flip = dot(n, want) < 0; if (flip) n = -n;
+      for (vec3 p : {a, b, c, e}) { Vertex v; v.px = p.x; v.py = p.y; v.pz = p.z; v.nx = n.x; v.ny = n.y; v.nz = n.z; v.u = p.z; v.v = p.y; d.v.push_back(v); d.box.add(p); }
+      if (!flip) d.i.insert(d.i.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+      else d.i.insert(d.i.end(), {base, base + 2, base + 1, base, base + 3, base + 2});
+    };
+    // накладной бронелист, повторяющий форму корпуса
+    auto plate = [&](int mat, float z0, float z1, float a0, float a1, float off) {
+      const int NZ = 6, NA2 = 14; MeshData& d = out[mat];
+      auto P = [&](int i, int k, float o) { float z = lerpf(z0, z1, (float)i / NZ), a = lerpf(a0, a1, (float)k / NA2); return pt(z, a) + norm(z, a) * o; };
+      for (int i = 0; i < NZ; i++) for (int k = 0; k < NA2; k++) quad(d, P(i, k, off), P(i, k + 1, off), P(i + 1, k + 1, off), P(i + 1, k, off), norm(lerpf(z0, z1, (i + .5f) / NZ), lerpf(a0, a1, (k + .5f) / NA2)));
+      for (int i = 0; i < NZ; i++) for (int e = 0; e < 2; e++) { int k = e ? NA2 : 0; vec3 m = P(i, k, 0); quad(d, P(i, k, -.01f), P(i + 1, k, -.01f), P(i + 1, k, off), P(i, k, off), m - P(i, NA2 / 2, 0)); }
+      for (int k = 0; k < NA2; k++) for (int e = 0; e < 2; e++) { int i = e ? NZ : 0; quad(d, P(i, k, -.01f), P(i, k + 1, -.01f), P(i, k + 1, off), P(i, k, off), vec3(0, 0, e ? 1.f : -1.f)); }
+    };
+    auto sidePlate = [&](int mat, float z0, float z1, float y0, float y1, int side, float off) { float zm = (z0 + z1) * .5f, a0 = ang(zm, y0, side), a1 = ang(zm, y1, side); plate(mat, z0, z1, std::min(a0, a1), std::max(a0, a1), off); };
+    // швы: кольца по сечению и два продольных
+    for (float z : {-6.3f, -5.34f, -3.34f, -.92f, .92f, 2.42f, 4.28f, 5.05f}) { std::vector<vec3> path; for (int k = 0; k <= 120; k++) { float a = k * TAU / 120; path.push_back(pt(z, a) + norm(z, a) * .004f); } pipe(out[M_HULLDARK], path, .014f, 6); }
+    for (int s = -1; s <= 1; s += 2) for (float y : {.52f, 2.42f}) { std::vector<vec3> path; for (float z = -3.3f; z <= 5.0f; z += .25f) path.push_back(onSide(z, y, s, .004f)); pipe(out[M_HULLDARK], path, .012f, 6); }
+    for (int s = -1; s <= 1; s += 2) {
+      sidePlate(M_HULL3, -.75f, .75f, .62f, 1.55f, s, .06f);
+      sidePlate(M_HULL, 1.1f, 2.25f, .65f, 2.28f, s, .05f);
+      sidePlate(M_HULL, -3.2f, -2.55f, .65f, 2.2f, s, .05f);
+      if (s > 0) { sidePlate(M_HULL, -2.4f, -1.1f, .62f, 1.7f, s, .045f); sidePlate(M_HULL3, -2.25f, -1.25f, .75f, 1.55f, s, .075f); }
+      sidePlate(M_HULLDARK, 3.95f, 4.2f, .6f, 2.35f, s, .07f);
+      // жалюзи радиатора
+      sidePlate(M_HULLDARK, 2.6f, 3.3f, 1.55f, 2.32f, s, .02f);
+      for (int i = 0; i < 6; i++) { float y = 1.63f + i * .12f; vec3 p = onSide(2.95f, y, s, .045f); box(out[M_STEEL], p, {.05f, .025f, .62f}, .006f, rotZ(s * -.5f)); }
+      // круглые иллюминаторы кормового отсека
+      for (float z : {1.45f, 1.9f}) { vec3 p = onSide(z, 1.85f, s, .06f); mat4 R = translate(p) * rotZ(-s * PI * .5f); mg::append(out[M_STEEL], mg::lathe({{.17f, -.02f}, {.17f, .03f}, {.12f, .045f}, {.11f, .0f}}, 24), R); mg::append(out[M_GLOW], mg::lathe({{.115f, -.01f}, {.09f, .012f}, {0, .02f}}, 24), R); }
+      // двигатели ориентации
+      for (float z : {-4.95f, 4.75f}) {
+        vec3 p = onSide(z, 2.55f, s, .06f); box(out[M_HULLDARK], p, {.2f, .3f, .36f}, .05f);
+        auto noz = [&](vec3 at, const mat4& R) { mg::append(out[M_STEEL], mg::lathe({{.03f, 0}, {.045f, .05f}, {.075f, .14f}, {.06f, .135f}, {0, .05f}}, 16), translate(at) * R); };
+        noz(p + vec3(s * .08f, 0, 0), rotZ(-s * PI * .5f)); noz(p + vec3(s * .02f, .13f, 0), mat4()); noz(p + vec3(s * .02f, 0, z < 0 ? -.17f : .17f), rotX(z < 0 ? -PI * .5f : PI * .5f));
+      }
+      // бортовой номер «ДРФ-07», пиксельный шрифт 5×7
+      static const char* const GLYPH[6][7] = {
+        {"..##.", ".#.#.", ".#.#.", ".#.#.", "#..#.", "#####", "#...#"}, {"####.", "#...#", "#...#", "####.", "#....", "#....", "#...."},
+        {"..#..", ".###.", "#.#.#", "#.#.#", ".###.", "..#..", "..#.."}, {".....", ".....", ".....", ".###.", ".....", ".....", "....."},
+        {".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."}, {"#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."}};
+      const float cell = .05f;
+      sidePlate(M_WHITE, -3.13f, -1.05f, 1.86f, 2.4f, s, .052f);   // белая табличка под номером
+      for (int ch = 0; ch < 6; ch++) for (int row = 0; row < 7; row++) for (int col = 0; col < 5; col++) if (GLYPH[ch][row][col] == '#') {
+        float u = (ch * 6 + col) * cell, z = s > 0 ? -1.2f - u : -2.98f + u, y = 2.28f - row * cell;
+        box(out[M_DARK], onSide(z, y, s, .06f), {.012f, cell * 1.02f, cell * 1.02f}, .003f);
+      }
+    }
+    // листы на крыше, брюхе и носу
+    plate(M_HULL3, -4.7f, -3.45f, PI * .5f - .7f, PI * .5f + .7f, .05f);
+    plate(M_HULL, 3.05f, 4.75f, PI * .5f - .75f, PI * .5f + .75f, .05f);
+    plate(M_HULL3, -3.0f, -.95f, -PI * .5f - .7f, -PI * .5f + .7f, .06f);
+    plate(M_HULL3, -.85f, 2.35f, -PI * .5f - .55f, -PI * .5f + .55f, .09f);
+    plate(M_HULL3, -7.05f, -6.4f, PI * .5f - .6f, PI * .5f + .6f, .05f);
+    // мелочь на крыше: блоки, лючки, трубы
+    {
+      Rng r(19);
+      for (int i = 0; i < 70; i++) {
+        float x = r.range(-2.6f, 2.6f), z = r.range(-4.4f, 4.7f);
+        if (std::fabs(x) < 1.25f && z > -.8f && z < 2.8f) continue;
+        vec3 sz{r.range(.1f, .5f), r.range(.04f, .16f), r.range(.1f, .7f)};
+        box(out[r.chance(.4f) ? M_HULLDARK : r.chance(.5f) ? M_HULL3 : M_STEEL], {x, topY(z, x) + sz.y * .35f, z}, sz, .02f);
+      }
+      for (int s = -1; s <= 1; s += 2) for (float x : {1.55f, 1.78f}) { std::vector<vec3> path; for (float z = -4.2f; z <= 4.4f; z += .3f) path.push_back({s * x, topY(z, x) + .09f, z}); pipe(out[x > 1.6f ? M_COPPER : M_PIPE], path, .04f, 8); }
+    }
+    // козырёк над окном, фары и датчики носа
+    box(out[M_HULL3], {0, 3.14f, -5.42f}, {5.5f, .1f, .5f}, .04f, rotX(-.12f));
+    for (int s = -1; s <= 1; s += 2) {
+      vec3 p{s * 1.25f, .2f, -7.12f}; box(out[M_HULLDARK], p + vec3(0, -.02f, .12f), {.42f, .24f, .3f}, .07f);
+      mg::append(out[M_STEEL], mg::lathe({{.1f, 0}, {.12f, .1f}, {.09f, .12f}}, 20), translate(p) * rotX(-PI * .5f));
+      mg::append(out[M_NAVW], mg::lathe({{.09f, .07f}, {.06f, .1f}, {0, .11f}}, 20), translate(p) * rotX(-PI * .5f));
+      bent(out[M_STEEL], {{s * .6f, .3f, -7.3f}, {s * .7f, .25f, -8.1f}}, .018f);
+    }
+    mg::append(out[M_HULLDARK], mg::ellipsoid({.45f, .3f, .55f}, 24, 16), translate({0, -.12f, -6.4f}));
+    mg::append(out[M_GLOW], mg::ellipsoid({.09f, .09f, .06f}, 16, 10), translate({0, -.2f, -6.93f}));
   }
   // двигатели
   for (int s = -1; s <= 1; s += 2) {
@@ -303,6 +384,47 @@ void Ship::build() {
     for (float dz : {-.9f, .1f, .65f}) mg::append(out[M_ACCENT], mg::lathe({{.69f, -.05f}, {.755f, -.03f}, {.755f, .03f}, {.69f, .05f}}, 36), translate(c + vec3(0, 0, dz)) * rotX(PI * .5f));
     box(out[M_HULL], {s * 3.3f, .7f, 3.6f}, {.5f, .4f, 1.6f}, .1f);
   }
+  // хвостовые кили
+  for (int s = -1; s <= 1; s += 2) {
+    mat4 B = translate({s * 2.15f, 3.25f, 4.0f}) * rotZ(-s * .5f);
+    static const float prof[6][2] = {{-1.3f, 0}, {.25f, 1.45f}, {.95f, 1.5f}, {.85f, 0}, {0, 0}, {0, 0}};
+    auto fin = [&](int mat, float half, float inset) {
+      MeshData f;
+      auto V = [&](int i, float x) { float z = prof[i][0], y = prof[i][1]; if (inset > 0) { z = lerpf(z, .2f, inset); y = lerpf(y, .72f, inset); } return vec3(x, y, z); };
+      auto face = [&](vec3 a, vec3 b, vec3 c, vec3 e, vec3 n) {
+        uint32_t base = (uint32_t)f.v.size(); bool flip = dot(cross(b - a, c - a), n) < 0; n = normalize(n);
+        for (vec3 p : {a, b, c, e}) { Vertex v; v.px = p.x; v.py = p.y; v.pz = p.z; v.nx = n.x; v.ny = n.y; v.nz = n.z; v.u = p.z; v.v = p.y; f.v.push_back(v); f.box.add(p); }
+        if (!flip) f.i.insert(f.i.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+        else f.i.insert(f.i.end(), {base, base + 2, base + 1, base, base + 3, base + 2});
+      };
+      face(V(0, half), V(1, half), V(2, half), V(3, half), vec3(1, 0, 0)); face(V(0, -half), V(1, -half), V(2, -half), V(3, -half), vec3(-1, 0, 0));
+      for (int i = 0; i < 4; i++) { int j = (i + 1) % 4; vec3 m = (V(i, 0) + V(j, 0)) * .5f - vec3(0, .72f, .2f); face(V(i, -half), V(j, -half), V(j, half), V(i, half), m); }
+      mg::append(out[mat], f, B);
+    };
+    fin(M_HULL, .06f, 0); fin(M_HULL2, .075f, .35f);
+    mg::append(out[s < 0 ? M_NAVR : M_NAVG], mg::ellipsoid({.06f, .06f, .09f}, 12, 8), B * translate({0, 1.55f, .6f}));
+    bent(out[M_STEEL], {(B * vec4(0, 1.5f, .95f, 1)).xyz(), (B * vec4(0, 1.55f, 1.55f, 1)).xyz()}, .02f);
+  }
+  // баки и трубопроводы под брюхом
+  for (int s = -1; s <= 1; s += 2) {
+    vec3 c{s * 1.75f, -.52f, -.3f};
+    mg::append(out[M_HULL], mg::lathe({{0, -1.55f}, {.2f, -1.48f}, {.3f, -1.25f}, {.3f, 1.25f}, {.2f, 1.48f}, {0, 1.55f}}, 28), translate(c) * rotX(PI * .5f));
+    for (float dz : {-.85f, 0.f, .85f}) mg::append(out[M_HULLDARK], mg::lathe({{.295f, -.07f}, {.325f, -.05f}, {.325f, .05f}, {.295f, .07f}}, 28), translate(c + vec3(0, 0, dz)) * rotX(PI * .5f));
+    bent(out[M_COPPER], {c + vec3(0, 0, 1.5f), {s * 1.75f, -.55f, 2.4f}, {s * 2.6f, -.2f, 3.3f}, {s * 3.3f, .3f, 3.6f}}, .045f);
+    bent(out[M_PIPE], {c + vec3(0, 0, -1.5f), {s * 1.6f, -.5f, -2.5f}, {s * 1.0f, -.45f, -3.2f}}, .06f);
+  }
+  // посадочные фары и датчики на брюхе
+  for (int s = -1; s <= 1; s += 2) for (float z : {-2.6f, 2.6f}) { mg::append(out[M_STEEL], mg::lathe({{.14f, 0}, {.17f, .1f}, {.12f, .12f}}, 20), translate({s * .9f, -.5f, z}) * rotX(PI)); mg::append(out[M_NAVW], mg::lathe({{.12f, .08f}, {.08f, .115f}, {0, .125f}}, 20), translate({s * .9f, -.5f, z}) * rotX(PI)); }
+  // подвижные сегменты сопел, свечение камеры, магистрали
+  for (int s = -1; s <= 1; s += 2) {
+    vec3 c{s * 3.45f, .65f, 4.5f};
+    for (int k = 0; k < 18; k++) { float a = k * TAU / 18; box(out[M_STEEL], c + vec3(std::cos(a) * .655f, std::sin(a) * .655f, 1.3f), {.035f, .17f, .5f}, .012f, rotZ(a)); }
+    for (int k = 0; k < 8; k++) { float a = k * TAU / 8 + .2f; bent(out[k % 2 ? M_PIPE : M_COPPER], {c + vec3(std::cos(a) * .74f, std::sin(a) * .74f, -1.0f), c + vec3(std::cos(a) * .77f, std::sin(a) * .77f, .2f), c + vec3(std::cos(a) * .68f, std::sin(a) * .68f, .95f)}, .022f); }
+    mg::append(out[M_GLOW], mg::lathe({{.34f, 0}, {.3f, .04f}, {.24f, .0f}}, 32), translate(c + vec3(0, 0, .93f)) * rotX(PI * .5f));
+    mg::append(out[M_HULLDARK], mg::lathe({{0, 0}, {.17f, .02f}, {.1f, .18f}, {0, .3f}}, 24), translate(c + vec3(0, 0, .9f)) * rotX(PI * .5f));
+  }
+  // предупредительная разметка над шлюзом
+  for (int i = 0; i < 14; i++) box(out[i % 2 ? M_DARK : M_YELLOW], {-.845f + i * .13f, 2.52f, 5.33f}, {.13f, .09f, .04f}, .008f);
   // крылья с солнечными панелями
   for (int s = -1; s <= 1; s += 2) {
     bent(out[M_STEEL], {{s * 3.3f, 2.1f, .5f}, {s * 8.6f, 2.45f, .5f}}, .09f);
@@ -325,6 +447,10 @@ void Ship::build() {
     vec3 mid = lerp(top, foot, .55f);
     bent(out[M_HULLDARK], {top, mid}, .16f); bent(out[M_STEEL], {mid, foot}, .1f);
     bent(out[M_STEEL], {{sx * 1.2f, -.3f, z}, mid}, .05f);
+    bent(out[M_STEEL], {{sx * 2.3f, -.3f, z + (z < 0 ? .8f : -.8f)}, mid}, .05f);
+    bent(out[M_PIPE], {top + vec3(sx * .2f, 0, 0), mid + vec3(sx * .2f, .08f, 0), lerp(mid, foot, .6f) + vec3(sx * .1f, .05f, 0)}, .018f);
+    mg::append(out[M_ACCENT], mg::lathe({{.165f, -.08f}, {.19f, -.05f}, {.19f, .05f}, {.165f, .08f}}, 20), translate(mid) * rotZ(sx * std::atan2(foot.x * sx - top.x * sx, top.y - foot.y)) );
+    for (int k = 0; k < 4; k++) { float a = k * PI * .5f + PI * .25f; box(out[M_HULLDARK], foot + vec3(std::cos(a) * .52f, -.07f, std::sin(a) * .52f), {.3f, .07f, .14f}, .025f, rotY(-a)); }
     mg::append(out[M_HULLDARK], mg::lathe({{0, -.1f}, {.5f, -.1f}, {.46f, -.02f}, {.18f, .06f}, {0, .1f}}, 24), translate(foot + vec3(0, -.02f, 0)));
   }
 
@@ -349,6 +475,13 @@ void Ship::build() {
       case M_HULL: return metalMat(paint, {.66f, .63f, .57f}, 2.4f);
       case M_HULL2: return metalMat(paint, {.05f, .16f, .26f}, 2.4f, .8f);
       case M_HULLDARK: return metalMat(steel, {.10f, .11f, .12f}, 1.6f);
+      case M_HULL3: return metalMat(paint, {.33f, .34f, .36f}, 1.9f, .85f);
+      case M_WHITE: return assets::flat({.75f, .74f, .7f}, .45f, .1f);
+      case M_YELLOW: return assets::flat(srgbToLin({.95f, .72f, .06f}), .45f, .1f);
+      case M_NAVR: return assets::flat({.2f, .01f, .01f}, .3f, 0, {5.f, .15f, .1f});
+      case M_NAVG: return assets::flat({.01f, .2f, .05f}, .3f, 0, {.1f, 5.f, .9f});
+      case M_NAVW: return assets::flat({.3f, .3f, .28f}, .2f, 0, {3.2f, 3.0f, 2.6f});
+      case M_GLOW: return assets::flat({.02f, .08f, .15f}, .3f, 0, {.35f, 1.5f, 2.8f});
       case M_SOLAR: { rnd::Material m = assets::flat({1, 1, 1}, .12f, .55f); m.tAlb = solarTexture(); m.uv = {.45f, .45f, 0, 0}; return m; }
       default: return assets::flat({.7f, .72f, .75f}, .4f, .2f);
     }
@@ -356,7 +489,7 @@ void Ship::build() {
   for (int k = 0; k < M_COUNT; k++) {
     rnd::Material m = mats(k);
     if (!in[k].i.empty()) inner.push_back({upload(in[k]), m, k != M_STRIP});
-    if (!out[k].i.empty()) outer.push_back({upload(out[k]), m, true});
+    if (!out[k].i.empty()) outer.push_back({upload(out[k]), m, k < M_NAVR});
   }
 
   // дверь, лампы, стекло, экраны, огоньки, пламя, поломки

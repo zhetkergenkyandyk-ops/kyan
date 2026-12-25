@@ -2,7 +2,7 @@
 """Скачивает исходники ассетов (CC0) с Poly Haven в кэш-папку.
 
     python3 tools/fetch_assets.py <кэш>
-    python3 tools/cook_assets.py  <кэш> <сборка>/dmcook game/assets
+    python3 tools/cook_assets.py  <кэш> ./dmcook ./cook_tree game/assets
 """
 import json
 import os
@@ -35,6 +35,12 @@ MODELS = {
     "dead_trunk": ("dead_quiver_trunk", 8000, False),
     "log": ("dead_tree_trunk", 7000, False),
     "stump": ("tree_stump_01", 6000, False),
+    # камни и ветки из свежего набора
+    "boulder_b": ("namaqualand_boulder_03", 7000, False),
+    "boulder_c": ("namaqualand_boulder_05", 7000, False),
+    "crag": ("coast_rocks_05", 14000, False),
+    "stones": ("rock_09", 2000, False),
+    "twigs": ("dry_branches_medium_01", 2500, True),
     # корабль
     "instrument": ("vintage_spacecraft_instrument", 9000, False),
     "power_box": ("power_box_01", 9000, False),
@@ -59,6 +65,23 @@ MODELS = {
     "radio": ("vintage_radio_transceiver", 16000, False),
     "tool_chest": ("metal_tool_chest", 10000, False),
     "aircon": ("exterior_aircon_unit", 9000, False),
+}
+
+# наземные растения (настоящие травинки и лепестки с прозрачностью): имя -> (id, треугольников на куст)
+PLANTS = {
+    "grass_a": ("grass_medium_01", 1700),
+    "grass_b": ("grass_medium_02", 1100),
+    "daisy": ("flower_ursinia", 2600),
+    "periwinkle": ("periwinkle_plant", 2200),
+}
+
+# деревья: имя -> (id, клетка кроны в метрах исходной модели, треугольников ствола)
+TREES = {
+    "tree_oak": ("island_tree_01", 0.48, 6000),
+    "tree_island": ("island_tree_02", 0.42, 5000),
+    "tree_small": ("tree_small_02", 0.42, 5000),
+    "tree_fir": ("fir_sapling_medium", 0.6, 3500),
+    "tree_giant": ("jacaranda_tree", 1.5, 9000),
 }
 
 # имя в игре -> (источник, id); лёд и лаву рисует tools/cook_assets.py
@@ -139,6 +162,12 @@ def main():
             print("модель", name)
         except Exception as e:  # noqa: BLE001 — собрать все ошибки разом
             failed.append((name, pid, str(e)))
+    for name, spec in list(PLANTS.items()) + list(TREES.items()):
+        try:
+            model(cache, name, spec[0])
+            print("растение", name)
+        except Exception as e:  # noqa: BLE001
+            failed.append((name, spec[0], str(e)))
     for name, (src, tid) in TEXTURES.items():
         try:
             texture(cache, name, src, tid)

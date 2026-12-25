@@ -3,5 +3,7 @@ build-*/
 dist/
 cache/
 dmcook
+cook_tree
 __pycache__/
 *.sav
+engine/build_spv/
