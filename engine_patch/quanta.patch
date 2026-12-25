@@ -156,7 +156,7 @@ index 688b6c1..0d9c5f5 100644
    lua_pushnumber(L, PI); lua_setfield(L, api, "PI"); lua_pushnumber(L, TAU); lua_setfield(L, api, "TAU"); lua_pushnumber(L, HUGE_VAL); lua_setfield(L, api, "INF");
    for (const char* k : {"abs", "floor", "ceil", "sqrt", "sin", "cos", "tan", "asin", "acos", "exp", "log", "min", "max", "fmod"}) { lua_getglobal(L, "math"); lua_getfield(L, -1, k); lua_setfield(L, api, k); lua_pop(L, 1); }
 diff --git a/src/game/runtime.cpp b/src/game/runtime.cpp
-index 7cb4c37..7a3920b 100644
+index 7cb4c37..410c8a0 100644
 --- a/src/game/runtime.cpp
 +++ b/src/game/runtime.cpp
 @@ -65,7 +65,7 @@ bool loadSettings(const std::string& dir, Settings& s) {
@@ -168,7 +168,32 @@ index 7cb4c37..7a3920b 100644
        // window/vsync (0.7) не читается: 0.7 записывал true во все проекты, а теперь по умолчанию кадры без ограничения
        else if (k == "window/frame_limit") s.frameLimit = std::min(std::max((int)x.num(), -2), 1000);
        else if (k == "window/frame_pacing") s.framePacing = x.truthy(); else if (k == "debug/frame_stats") s.frameStats = x.truthy();
-@@ -746,7 +746,7 @@ void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
+@@ -188,6 +188,7 @@ bool saveSettings(const std::string& dir, const Settings& s) {
+ namespace hud {
+ ImFont* font = nullptr;
+ static uint64_t s_armed = 0, s_hover = 0, s_drag = 0, s_focus = 0, s_open = 0;
++static bool s_fresh = false, s_wasDown = false;   // кадр, в котором палец или кнопка только что нажали
+ static uint64_t s_hoverTB = 0;
+ static bool s_typingNow = false, s_typingPrev = false;
+ bool typing() { return s_typingPrev; }
+@@ -252,7 +253,7 @@ static void drawNode(ImDrawList* dl, Node* n, ImVec2 origin, ImVec2 size, float
+     const std::string& ty = n->type;
+     bool hov = interactive && inside(mouse, r);
+     auto clickable = [&]() -> bool {   // нажали и отпустили на этом элементе
+-      if (!interactive) return false; if (hov && down && !s_armed) s_armed = n->id;
++      if (!interactive) return false; if (hov && s_fresh) s_armed = n->id;   // рисуется позже — лежит выше и забирает нажатие
+       if (released && s_armed == n->id) { s_armed = 0; return hov; } return false; };
+     auto hoverSignals = [&]() { if (!interactive) return;
+       if (hov && s_hover != n->id) { s_hover = n->id; emit(n, "mouse_entered", nullptr); } else if (!hov && s_hover == n->id) { s_hover = 0; emit(n, "mouse_exited", nullptr); } };
+@@ -395,6 +396,7 @@ static void drawNode(ImDrawList* dl, Node* n, ImVec2 origin, ImVec2 size, float
+ void draw(ImDrawList* dl, Node* root, ImVec2 origin, ImVec2 size, float s, bool interactive, const Emit& emit, ImVec2 mouse, bool down, bool released) {
+   if (!root) return; s_popups.clear(); s_typingNow = false;
+   bool openBefore = s_open != 0;
++  if (interactive) { s_fresh = down && !s_wasDown; s_wasDown = down; }
+   drawNode(dl, root, origin, size, s, {1, 1, 1, 1}, interactive, emit, mouse, down, released);
+   // раскрытые списки — поверх всего; щелчок мимо — закрыть
+   bool hitPopup = false;
+@@ -746,7 +748,7 @@ void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
    msRender = msRender * .9f + (float)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - r0).count() * .1f;
  }
  void Runtime::drawHud(ImDrawList* dl, ImVec2 o, ImVec2 sz) {
@@ -437,10 +462,17 @@ index fbe7b1e..121782b 100644
    n = (n + 255) / 256 * 256;
    if (s_geo.empty() || s_geoUsed + n > s_geo.back()->size) {
 diff --git a/src/platform/android_main.cpp b/src/platform/android_main.cpp
-index 1308cce..911f7e4 100644
+index 1308cce..51aec8e 100644
 --- a/src/platform/android_main.cpp
 +++ b/src/platform/android_main.cpp
-@@ -18,6 +18,12 @@
+@@ -14,10 +14,19 @@
+ #include "../game/runtime.h"
+ #include "../game/audio.h"
+ #include <android/configuration.h>
++#include <android/native_activity.h>
++#include <android/window.h>
++#include <jni.h>
+ #include <android_native_app_glue.h>
  #include <android/asset_manager.h>
  #include <android/native_window.h>
  #include <cstdlib>
@@ -453,7 +485,7 @@ index 1308cce..911f7e4 100644
  #include <memory>
  
  static std::string readAsset(android_app* a, const char* name) {
-@@ -44,6 +50,33 @@ static void fatalScreen(const std::string& msg) {
+@@ -44,6 +53,33 @@ static void fatalScreen(const std::string& msg) {
    }
  }
  
@@ -487,7 +519,7 @@ index 1308cce..911f7e4 100644
  static int runGameAndroid(const std::string& cfgText) {
    project::dir = "pck://"; game::Settings cfg; game::loadSettings("pck://", cfg);
    // мобильные настройки по умолчанию (меняются в окне экспорта)
-@@ -55,29 +88,39 @@ static int runGameAndroid(const std::string& cfgText) {
+@@ -55,29 +91,39 @@ static int runGameAndroid(const std::string& cfgText) {
    cfg.frameStats = cfgVal(cfgText, "stats") == "1"; cfg.polyCounter = false;
    cfg.frameLimit = -1;   // на телефонах и планшетах — только вертикальная синхронизация (экономит батарею и не греет)
    if (!app::create(cfg.width, cfg.height, true, false, cfg.name.c_str())) return 1;
@@ -530,7 +562,7 @@ index 1308cce..911f7e4 100644
    while (!app::shouldClose()) {
      app::poll();
      if (app::minimized()) {   // свёрнуто: звук на паузу, кадры не рисуются
-@@ -96,10 +139,16 @@ static int runGameAndroid(const std::string& cfgText) {
+@@ -96,21 +142,49 @@ static int runGameAndroid(const std::string& cfgText) {
        rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt);
        dl->AddImage(ui::tex(rnd::viewTex(view)), {0, 0}, sz); R->drawHud(dl, {0, 0}, sz);
        app::drawTouchControls(ImGui::GetForegroundDrawList());
@@ -548,7 +580,32 @@ index 1308cce..911f7e4 100644
    }
    gpu::waitIdle(); gpu::savePipelineCache(); R.reset(); return 0;
  }
-@@ -111,6 +160,7 @@ void android_main(android_app* a) {
+ 
++// «во весь экран»: прячем системные кнопки и строку состояния; вызывается в потоке интерфейса Android
++static void (*s_prevFocus)(ANativeActivity*, int) = nullptr;
++static void immersive(ANativeActivity* act) {
++  JNIEnv* env = act->env; if (!env) return;
++  jclass ac = env->GetObjectClass(act->clazz);
++  jobject win = env->CallObjectMethod(act->clazz, env->GetMethodID(ac, "getWindow", "()Landroid/view/Window;"));
++  if (win) {
++    jobject view = env->CallObjectMethod(win, env->GetMethodID(env->GetObjectClass(win), "getDecorView", "()Landroid/view/View;"));
++    if (view) {   // LAYOUT_STABLE | HIDE_NAVIGATION | FULLSCREEN | их «layout»-пары | IMMERSIVE_STICKY
++      env->CallVoidMethod(view, env->GetMethodID(env->GetObjectClass(view), "setSystemUiVisibility", "(I)V"), 0x100 | 0x200 | 0x400 | 0x2 | 0x4 | 0x1000);
++      env->DeleteLocalRef(view);
++    }
++    env->DeleteLocalRef(win);
++  }
++  env->DeleteLocalRef(ac);
++  if (env->ExceptionCheck()) env->ExceptionClear();
++}
++static void onFocus(ANativeActivity* act, int focused) { if (s_prevFocus) s_prevFocus(act, focused); if (focused) immersive(act); }
++
+ void android_main(android_app* a) {
++  s_prevFocus = a->activity->callbacks->onWindowFocusChanged; a->activity->callbacks->onWindowFocusChanged = onFocus;
++  ANativeActivity_setWindowFlags(a->activity, AWINDOW_FLAG_KEEP_SCREEN_ON | AWINDOW_FLAG_FULLSCREEN, 0);
+   app::androidInit(a);
+   // папка данных приложения: сохранения (user://), журнал, кэш конвейеров
+   if (a->activity->internalDataPath) { setenv("HOME", a->activity->internalDataPath, 1); setenv("XDG_CONFIG_HOME", a->activity->internalDataPath, 1); }
    // язык системы → LANG (по нему движок выбирает язык игры и надписей)
    { char lang[3] = {0}, cc[3] = {0}; AConfiguration_getLanguage(a->config, lang); AConfiguration_getCountry(a->config, cc);
      if (lang[0]) { std::string l = std::string(lang, 2) + (cc[0] ? "_" + std::string(cc, 2) : "") + ".UTF-8"; setenv("LANG", l.c_str(), 1); } }

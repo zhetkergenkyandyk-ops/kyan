@@ -163,5 +163,5 @@ def finish(o,col_fn,path,size,occ=(),light=True):
     img.save(path+'.png')
     fx.to_white(o)
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=path+'.glb', export_format='GLB', use_selection=True, export_yup=True, export_animations=False)
+    bpy.ops.export_scene.gltf(filepath=path+'.glb', export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_normals=False)   # свет запечён — нормали не нужны
     for x in (o,*occ): bpy.data.objects.remove(x)

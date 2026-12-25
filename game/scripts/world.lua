@@ -7,7 +7,7 @@ local function V(x, y, z) return Vector3(x, y, z) end
 local rnd = math.random
 local room, cat, guest, cup, fx = {}, {}, {}, {layers = {}, ice = {}}, {}
 local sun, env, lamp, fill
-local ROOM, CAT = "res://assets/room/", "res://assets/cat/"
+local ROOM, CAT, ACC = "res://assets/room/", "res://assets/cat/", "res://assets/acc/"
 local COUNTER = 1.01
 
 local function node(cls, name, par, pos) local n = _ENV[cls].new(name); if pos then n.position = pos end; (par or host):add_child(n); return n end
@@ -22,6 +22,11 @@ local function ch(name, par, pos)
   chars[#chars + 1] = n; return n
 end
 local function retint() local c = tint(); for _, n in ipairs(chars) do n.albedo_color = c end end
+local function thing(name, par, pos)        -- вещь или украшение с запечённым светом
+  local n = model(ACC .. name .. ".glb", par, pos)
+  n.albedo_texture = ACC .. name .. ".jpg"; n.shading_mode = 0; n.cast_shadow = false; n.albedo_color = tint()
+  chars[#chars + 1] = n; return n
+end
 local function prim(mesh, par, pos) local n = node("MeshInstance3D", "p", par, pos); n.mesh = mesh; return n end
 local function cyl(par, pos, rt, rb, h, col) local n = prim(4, par, pos); n.top_radius = rt; n.bottom_radius = rb; n.height = h; n.radial_segments = 32; n.rings = 1; n.albedo_color = col; n.roughness = .25; return n end
 local function particles(name, o)
@@ -125,6 +130,41 @@ function W.hat(id)
   if not cat.hats[id] then cat.hats[id] = ch("hat_" .. id, cat.head); retint() end
   cat.hats[id].visible = true
 end
+-- наряд котика-бариста: вещи гостей, перенесённые на его голову и шею
+local catacc = {}
+function W.wear(w)
+  for _, n in pairs(catacc) do n.visible = false end
+  for slot, a in pairs(w) do
+    if a ~= "" then
+      local n = catacc[a]
+      if not n then
+        local k = 1.22
+        if slot == "neck" then n = thing("a_" .. a, cat.root, V(0, .8 - .66 * k, .1)) else n = thing("a_" .. a, cat.head, V(0, .405 - .96 * k, .405 - .345 * k)) end
+        n.scale = V(k, k, k); catacc[a] = n
+      end
+      n.visible = true
+    end
+  end
+end
+
+-- украшения: стоят там, где записано в D.DECOR
+local decor = {}
+function W.decor(has)
+  for _, d in ipairs(D.DECOR) do
+    local on = has(d.id)
+    if on and not decor[d.id] then
+      local n = thing("d_" .. d.id, front, V(d.pos[1], d.pos[2], d.pos[3])); n.scale = V(d.s, d.s, d.s); decor[d.id] = n
+    end
+    if decor[d.id] then decor[d.id].visible = on end
+  end
+end
+local function decor_update(t)
+  if decor.disco then decor.disco.rotation = V(0, t * .7, 0) end
+  if decor.mobile then decor.mobile.rotation = V(0, math.sin(t * .4) * .5, math.sin(t * .9) * .04) end
+  if decor.balloons then decor.balloons.rotation = V(0, math.sin(t * .5) * .2, math.sin(t * 1.1) * .035) end
+  if decor.neon then local k = 1.1 * (1 + math.sin(t * 3) * .04); decor.neon.scale = V(k, k, k) end
+end
+
 local mood, moodT = "idle", 0
 local gx, wantX = -1.85, -1.85                -- где сидит гость (ближе к коту на телефоне и в итогах)
 local act, actT, nextAct = nil, 0, 4          -- маленькие «дела» от скуки
@@ -203,7 +243,20 @@ end
 -- ---------- гости ----------
 local EYES = {frog = {{-.21, 1.255, .225}, {.21, 1.255, .225}}, alien = {{-.165, .97, .345}, {.165, .97, .345}, {0, 1.16, .33}}, ghost = {{-.145, .96, .372}, {.145, .96, .372}}}
 local DEF = {{-.16, .96, .345}, {.16, .96, .345}}
-function W.guest(id)
+-- одеть гостя: вещи сделаны в его координатах; лицо у всех чуть разное — очки и усы сдвигаем по глазам
+local function dress(g, id, wear)
+  g.acc = g.acc or {}
+  for _, n in pairs(g.acc) do n.visible = false end
+  for slot, a in pairs(wear or {}) do
+    local n = g.acc[a]
+    if not n then n = thing("a_" .. a, g.root); g.acc[a] = n end
+    local x, y, z = 0, 0, 0
+    if slot == "face" then local e = EYES[id] or DEF; y = e[1][2] - .96; z = e[1][3] - .345 end
+    if slot == "head" and id == "octopus" then y = .09 end
+    n.position = V(x, y, z); n.visible = true
+  end
+end
+function W.guest(id, wear)
   for _, g in pairs(guest.sets) do g.root.visible = false end
   local g = guest.sets[id]
   if not g then
@@ -214,6 +267,7 @@ function W.guest(id)
     end
     guest.sets[id] = g; retint()
   end
+  dress(g, id, wear)
   g.root.visible = true; guest.cur = g; guest.id = id
   guest.root.visible = true; guest.t = 0; guest.state = "in"; guest.happy = 0; guest.sad = 0; guest.blink = 0; guest.next = 1.5
 end
@@ -308,9 +362,8 @@ local function cup_update(dt, t)
 end
 
 -- ---------- залы: столики, гости за ними и бариста ----------
-local SEAT = {land = {{-2.15, .75}, {2.15, .75}, {-2.15, -1.95}, {2.15, -1.95}}, port = {{-1.12, 1.0}, {1.12, 1.0}, {-1.12, -2.1}, {1.12, -2.1}}}
-local port = false
-local function seat_pos(i) local p = (port and SEAT.port or SEAT.land)[i]; return V(p[1], 0, p[2]), port and .85 or 1 end
+local SEAT = {{-2.15, .75}, {2.15, .75}, {-2.15, -1.95}, {2.15, -1.95}}
+local function seat_pos(i) local p = SEAT[i]; return V(p[1], 0, p[2]), 1 end
 local function hall_table(i)
   local t = hall.tables[i]
   if not t then
@@ -323,8 +376,9 @@ local function table_model(t, f)
   for k, m in pairs(t.models) do m.visible = k == f end
   if not t.models[f] then t.models[f] = ch(D.FLOORS[f].table, t.root); retint() end
 end
-local function table_guest(t, id)
-  if t.cur and t.cur.id == id then return t.cur end
+local function table_guest(t, who)
+  local id = who.base
+  if t.cur and t.cur.who == who then return t.cur end
   if t.cur then t.cur.root.visible = false end
   local g = t.sets[id]
   if not g then
@@ -333,7 +387,8 @@ local function table_guest(t, id)
     for i, p in ipairs(EYES[id] or DEF) do g.eyes[i] = ch("e_" .. id, g.root, V(p[1], p[2], p[3])); g.shut[i] = ch("g_shut", g.root, V(p[1], p[2], p[3] + .055)) end
     t.sets[id] = g; retint()
   end
-  g.root.visible = true; t.cur = g; return g
+  dress(g, id, who.wear)
+  g.root.visible = true; g.who = who; t.cur = g; return g
 end
 local function barista(id)
   local b = hall.bar[id]
@@ -342,10 +397,9 @@ local function barista(id)
   end
   return b
 end
-function W.hall_update(dt, t, H, portrait)
+function W.hall_update(dt, t, H)
   local f = W.floor
   if f == 1 then return end
-  port = portrait
   local n = H.tables(f)
   for i = 1, 4 do
     local tb = hall_table(i)
@@ -356,7 +410,7 @@ function W.hall_update(dt, t, H, portrait)
       local g = H.floor[f].seats[i].g
       if not g then if tb.cur then tb.cur.root.visible = false; tb.cur = nil end
       else
-        local m = table_guest(tb, g.id)
+        local m = table_guest(tb, g)
         local x, y, z, ry, sy = 0, .27, -.56, 0, 1 + math.sin(t * 2.4 + i) * .016
         local rz = math.sin(t * 1.5 + i * 2) * .04
         local walk
@@ -364,7 +418,7 @@ function W.hall_update(dt, t, H, portrait)
         if walk then x = -(6 + p.x) * (1 - walk); y = .27 * walk + math.abs(math.sin(walk * math.pi * 3)) * .22; ry = (g.state == "out" and -1 or 1) * (1 - walk) * 1.3 end
         if g.state == "happy" then y = y + math.abs(math.sin(g.t * 8)) * .18 * math.max(0, 1 - g.t / 2); ry = math.sin(g.t * 6) * .3 end
         if g.state == "sad" then rz = math.sin(g.t * 18) * .09; sy = .93 end
-        if g.id == "ghost" then y = y + .06 + math.sin(t * 2.4 + i) * .08 end
+        if g.base == "ghost" then y = y + .06 + math.sin(t * 2.4 + i) * .08 end
         m.next = m.next - dt; if m.next <= 0 then m.blink = .13; m.next = 1.6 + rnd() * 3 end
         m.blink = m.blink - dt
         local shut = m.blink > 0 or g.state ~= "wait" and g.state ~= "out"
@@ -379,13 +433,12 @@ function W.hall_update(dt, t, H, portrait)
     if a.f == f then
       here[a.b.id] = true
       local b = barista(a.b.id)
-      local home = V(a.n == 1 and -.55 or .55, 0, port and -2.6 or -2.75)
-      if a.n > 2 then home = V(a.n == 3 and -1.4 or 1.4, 0, -2.75) end
+      local home = V(({-.55, .55, -1.4, 1.4, -2.25, 2.25})[a.n] or 0, 0, -2.75)
       local w = H.work[a.b.id]
       local goal, busy = home, false
       if w and w.seat and w.need then
         busy = w.t / w.need < .45
-        if not busy then local p = seat_pos(w.seat); goal = V(p.x + (p.x < 0 and 1 or -1) * (port and .55 or 1.15), 0, p.z + .15) end
+        if not busy then local p = seat_pos(w.seat); goal = V(p.x + (p.x < 0 and 1 or -1) * 1.15, 0, p.z + .15) end
       end
       if not b.pos or hall.snap then b.pos = home end
       local d = goal - b.pos; local len = math.sqrt(d.x * d.x + d.z * d.z)
@@ -395,7 +448,7 @@ function W.hall_update(dt, t, H, portrait)
       local bob = moving and math.abs(math.sin(t * 9)) * .12 or busy and math.abs(math.sin(t * 16)) * .05 or math.sin(t * 2.2 + a.n) * .012
       b.root.visible = true; b.root.position = b.pos + V(0, bob, 0)
       b.root.rotation = V(0, moving and clamp(d.x * .5, -.9, .9) or math.sin(t * .7 + a.n * 2) * .18, busy and math.sin(t * 14) * .06 or 0)
-      local sc = port and .72 or .78; b.root.scale = V(sc, sc, sc)
+      local sc = .78; b.root.scale = V(sc, sc, sc)
     end
   end
   for id, b in pairs(hall.bar) do if not here[id] then b.root.visible = false end end
@@ -408,17 +461,11 @@ end
 
 -- ---------- камера ----------
 local camP, camA, fov = V(0, 2.75, 5.6), V(0, .75, -.6), 40
-function W.camera(dt, t, mode, portrait, snap)
+function W.camera(dt, t, mode, snap)
   local p, a, f
   if W.floor ~= 1 and mode == "play" then
     local roof = W.floor == 3
-    if portrait then p, a, f = V(0, roof and 5.7 or 6.6, roof and 9.2 or 8.8), V(0, roof and .7 or .35, -.8), 54
-    else p, a, f = V(0, roof and 3.7 or 4.3, 7.6), V(0, roof and .85 or .55, -.8), 41 end
-  elseif portrait then
-    p, a, f = V(0, 3.35, 7.0), V(0, .62, -.6), 63
-    if mode == "menu" then p, a = V(math.sin(t * .21) * .5, 2.95, 6.6), V(0, .98, -.7) end
-    if mode == "result" then a = V(0, .2, -.6) end
-    wantX = mode == "result" and -1.2 or -1.42
+    p, a, f = V(0, roof and 3.7 or 4.3, 7.6), V(0, roof and .85 or .55, -.8), 41
   else
     p, a, f = V(0, 2.75, 5.6), V(0, .74, -.6), 41
     if mode == "menu" then p, a = V(-.7 + math.sin(t * .21) * .9, 2.55 + math.sin(t * .34) * .12, 6.0), V(-.35, 1.0, -.8) end
@@ -432,7 +479,7 @@ function W.camera(dt, t, mode, portrait, snap)
 end
 
 function W.update(dt, t)
-  if W.floor == 1 then cat_update(dt, t) end
+  if W.floor == 1 then cat_update(dt, t); decor_update(t) end
   guest_update(dt, t); cup_update(dt, t)
 end
 return W

@@ -2,6 +2,7 @@
 local D = require("scripts/data")
 local S = require("scripts/save").data
 local K = require("scripts/stock")
+local E = require("scripts/econ")
 local H = {floor = {[2] = {seats = {}}, [3] = {seats = {}}}, work = {}}
 local rnd = math.random
 
@@ -23,11 +24,13 @@ end
 function H.wages() local w = 0; for _, a in ipairs(H.staff()) do w = w + a.b.wage end; return w end
 
 function H.reset()
-  H.floor = {[2] = {seats = {}}, [3] = {seats = {}}}; H.work = {}
+  H.floor = {[2] = {seats = {}, came = 0}, [3] = {seats = {}, came = 0}}; H.work = {}
   for f = 2, 3 do for i = 1, 4 do H.floor[f].seats[i] = {next = 1 + i * 1.5 + rnd() * 3} end end
 end
 H.reset()
 
+-- все гости на сегодня уже были
+function H.done(f) return H.floor[f].came >= H.tables(f) * D.ECON.quota end
 function H.waiting(f) local n = 0; for i = 1, H.tables(f) do local g = H.floor[f].seats[i].g; if g and g.state == "wait" then n = n + 1 end end; return n end
 
 -- чем напоить: из того, что есть на складе, берём самое обильное с нужным вкусом
@@ -48,10 +51,10 @@ function H.serve(f, i, news, byhand)
   local x = H.pick(g.want)
   if not x then return nil end
   K.take(x.id)
-  local m = 1
-  for _, n in ipairs(news or {}) do for _, k in ipairs(x.tags) do if k == n.tag then m = m * (n.up and 1.8 or .6) end end end
-  local price = floor((x.cost + 7) * D.FLOORS[f].bonus * math.min(m, 2.6) * (own("machine") and 1.15 or 1) + .5)
-  local tip = floor(g.pat * 4 * (own("radio") and 1.7 or 1) * (byhand and 2 or 1))
+  local tags = {}; for _, k in ipairs(x.tags) do tags[k] = true end
+  local price = floor((x.cost + D.ECON.hall) * D.FLOORS[f].bonus * math.min(E.news(tags, news), D.ECON.cap) * (own("machine") and D.ECON.machine or 1) * E.cozy() + .5)
+  local tip = floor(g.pat * 2 * (own("radio") and D.ECON.radio or 1) * (byhand and 2 or 1) * E.cozy() + .5)
+  S.stars = S.stars + 1
   g.state = "happy"; g.t = 0
   S.coins = S.coins + price + tip; S.made = S.made + 1
   return price + tip
@@ -66,11 +69,12 @@ function H.update(dt, news, tastes)
       local g = s.g
       if not g then
         s.next = s.next - dt
-        if s.next <= 0 then
+        if s.next <= 0 and H.floor[f].came < H.tables(f) * D.ECON.quota then
+          H.floor[f].came = H.floor[f].came + 1
           local who = D.GUESTS[rnd(#D.GUESTS)]
           local want = tastes[rnd(#tastes)]
           for _, n in ipairs(news or {}) do if n.up and rnd() < .25 then for _, k in ipairs(tastes) do if k == n.tag then want = k end end end end
-          s.g = {id = who.id, name = who.name, want = want, pat = 1, state = "wait", t = 0}
+          s.g = {id = who.id, base = who.base, wear = D.dress(who), name = who.name, want = want, pat = 1, state = "wait", t = 0}
         end
       else
         g.t = g.t + dt

@@ -6,7 +6,7 @@ run/main_scene = "res://main.tscn"
 [display]
 window/width = 1280
 window/height = 720
-window/ui_width = 720
+window/ui_width = 1280
 window/ui_height = 720
 window/frame_limit = -1
 debug/poly_counter = false
