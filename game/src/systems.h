@@ -1,0 +1,63 @@
+// Системы корабля и скафандра, поломки, сборка деталей, улучшения. Чистая логика без графики — проверяется --simtest.
+#pragma once
+#include "galaxy.h"
+#include <functional>
+
+enum Fault { F_LAMP, F_PUMP, F_FILTER, F_PANEL, F_COOLANT, F_NOZZLE, F_BREACH, F_WIRING, F_REGULATOR, F_COUNT };
+enum Upgrade { U_TANK, U_ENGINE, U_RADIATOR, U_PANELS, U_ARMOR, U_SUITFILTER, U_SUITTHERMO, U_BOTTLE, U_WARP, U_COUNT };
+
+struct Cost { int res, n; };
+struct FaultDef { const char *name, *where, *part, *symptom; Cost need[3]; bool outside; };
+struct UpgradeDef { const char *name, *gain, *price; Cost need[3]; int max; };
+const FaultDef& faultDef(int f);
+const UpgradeDef& upgradeDef(int u);
+
+struct Systems {
+  float fuel = 55, o2 = 70, power = 75, heat = 12, hull = 86, air = 100;   // запасы корабля, %; топливо — единицы
+  float suitO2 = 100, health = 100, filter = 100;
+  int inv[R_COUNT] = {};
+  int parts[F_COUNT] = {};
+  bool fault[F_COUNT] = {}, known[F_COUNT] = {};
+  int up[U_COUNT] = {};
+  std::string lastEvent;      // короткое сообщение для экрана
+  uint32_t eventNo = 0;
+
+  float fuelCap() const { return 100 + up[U_TANK] * 60.f; }
+  float suitCap() const { return 100 + up[U_BOTTLE] * 60.f; }
+  float mass() const { return 1 + up[U_TANK] * .15f + up[U_RADIATOR] * .08f + up[U_ARMOR] * .18f + up[U_BOTTLE] * .03f; }
+  float warpRange() const { return 14 + up[U_WARP] * 7.f; }
+  float engineSpeed() const { return (1 + up[U_ENGINE] * .35f) * (fault[F_NOZZLE] ? .5f : 1); }
+
+  void say(const std::string& s) { lastEvent = s; eventNo++; }
+  void breakPart(int f);
+  bool canPay(const Cost* c) const;
+  void pay(const Cost* c);
+  bool craft(int f);          // деталь на верстаке
+  bool install(int f);        // установить деталь на место
+  bool upgrade(int u);
+  bool refine(int res);       // сырьё → топливо
+  bool electrolyze();         // лёд → кислород в баки
+  bool patchHealth();         // углерод + полимер → медпакет
+
+  // условия снаружи
+  struct World {
+    float sun = 1;            // свет на панелях (поток звезды × день)
+    bool space = false;       // вакуум за бортом
+    bool inside = true;       // человек в корабле
+    bool breathable = false;  // за бортом можно дышать
+    float toxin = 0, tempC = 20, radiation = .1f;
+    bool moving = false;      // перелёт
+  };
+  void tick(float dt, const World& w, Rng& r);
+  // перелёты и посадки
+  float travelFuel(float au, bool warp) const;
+  float travelTime(float au, bool warp) const;
+  float jumpFuel(float ly) const;
+  float takeoffFuel(float gravity) const;
+  void onLanding(float gravity, float wind, Rng& r);
+  void onTravel(bool warp, float danger, Rng& r);
+  bool dead() const { return health <= 0; }
+
+  std::string save() const;
+  bool load(const std::string& text);
+};

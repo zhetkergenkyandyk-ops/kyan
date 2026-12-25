@@ -1,0 +1,155 @@
+#include "systems.h"
+#include <sstream>
+
+const FaultDef& faultDef(int f) {
+  static const FaultDef d[F_COUNT] = {
+    {"Перегорела лампа", "потолок кабины", "Вольфрамовая нить", "в кабине темно", {{R_TUNGSTEN, 1}, {R_COPPER, 1}, {0, 0}}, false},
+    {"Встал воздушный насос", "кислородный блок", "Мембрана насоса", "воздух в кабине не обновляется", {{R_COPPER, 1}, {R_IRON, 2}, {0, 0}}, false},
+    {"Забит кислородный фильтр", "кислородный блок", "Фильтрующий картридж", "кислород почти не вырабатывается", {{R_CARBON, 2}, {R_POLYMER, 1}, {0, 0}}, false},
+    {"Треснула солнечная панель", "крыло снаружи", "Солнечная ячейка", "панели не дают тока", {{R_SILICON, 2}, {R_COPPER, 1}, {0, 0}}, true},
+    {"Течь охлаждения", "трубы двигателя", "Патрубок", "двигатель не остывает", {{R_POLYMER, 1}, {R_COPPER, 1}, {0, 0}}, false},
+    {"Прогорело сопло", "корма снаружи", "Вставка сопла", "тяга вдвое меньше", {{R_TITANIUM, 2}, {R_TUNGSTEN, 1}, {0, 0}}, true},
+    {"Пробоина в обшивке", "борт снаружи", "Заплата", "из кабины уходит воздух", {{R_IRON, 3}, {0, 0}, {0, 0}}, true},
+    {"Выгорела проводка", "силовой щит", "Жгут проводов", "батарея быстро садится", {{R_COPPER, 2}, {0, 0}, {0, 0}}, false},
+    {"Отказал регулятор реактора", "силовой щит", "Регулирующий стержень", "реактор молчит", {{R_TUNGSTEN, 1}, {R_LEAD, 2}, {0, 0}}, false},
+  };
+  return d[f];
+}
+const UpgradeDef& upgradeDef(int u) {
+  static const UpgradeDef d[U_COUNT] = {
+    {"Бак топлива", "+60 к запасу топлива", "корабль тяжелее: расход выше", {{R_IRON, 4}, {R_TITANIUM, 1}, {0, 0}}, 2},
+    {"Форсаж двигателя", "перелёты быстрее на треть", "двигатель греется сильнее", {{R_TITANIUM, 2}, {R_TUNGSTEN, 2}, {0, 0}}, 2},
+    {"Радиатор", "остывание быстрее в полтора раза", "корабль тяжелее", {{R_COPPER, 4}, {R_IRON, 2}, {0, 0}}, 2},
+    {"Панели", "+60% тока от звезды", "панели чаще ловят метеориты", {{R_SILICON, 4}, {R_COPPER, 2}, {0, 0}}, 2},
+    {"Броня корпуса", "вдвое меньше урона", "корабль заметно тяжелее", {{R_TITANIUM, 3}, {R_LEAD, 2}, {0, 0}}, 1},
+    {"Фильтр скафандра", "ядовитый воздух разъедает фильтр вчетверо медленнее", "фильтр требует углерод для чистки", {{R_CARBON, 2}, {R_POLYMER, 2}, {R_SILICON, 1}}, 1},
+    {"Утепление скафандра", "жара и холод почти не вредят", "кислород уходит чуть быстрее", {{R_POLYMER, 3}, {R_COPPER, 2}, {0, 0}}, 1},
+    {"Баллон", "+60% кислорода в скафандре", "шаг чуть медленнее", {{R_TITANIUM, 2}, {R_IRON, 2}, {0, 0}}, 1},
+    {"Катушки прыжка", "дальность прыжка +7 св. лет", "прыжки греют сильнее", {{R_DEUTERIUM, 3}, {R_TUNGSTEN, 2}, {R_URANIUM, 1}}, 2},
+  };
+  return d[u];
+}
+
+void Systems::breakPart(int f) {
+  if (fault[f]) return;
+  fault[f] = true; known[f] = false;
+  say(std::string("Что-то сломалось: ") + faultDef(f).symptom);
+}
+bool Systems::canPay(const Cost* c) const { for (int i = 0; i < 3; i++) if (c[i].n > 0 && inv[c[i].res] < c[i].n) return false; return true; }
+void Systems::pay(const Cost* c) { for (int i = 0; i < 3; i++) if (c[i].n > 0) inv[c[i].res] -= c[i].n; }
+bool Systems::craft(int f) {
+  if (!canPay(faultDef(f).need)) return false;
+  pay(faultDef(f).need); parts[f]++; say(std::string("Собрано: ") + faultDef(f).part); return true;
+}
+bool Systems::install(int f) {
+  if (!fault[f] || parts[f] <= 0) return false;
+  parts[f]--; fault[f] = false; known[f] = false;
+  if (f == F_BREACH) hull = std::min(100.f, hull + 30);
+  say(std::string("Исправлено: ") + faultDef(f).name); return true;
+}
+bool Systems::upgrade(int u) {
+  const UpgradeDef& d = upgradeDef(u);
+  if (up[u] >= d.max || !canPay(d.need)) return false;
+  pay(d.need); up[u]++; say(std::string("Улучшено: ") + d.name); return true;
+}
+bool Systems::refine(int res) {
+  float yield = res == R_DEUTERIUM ? 30 : res == R_ICE ? 12 : res == R_CARBON ? 5 : res == R_URANIUM ? 45 : 0;
+  if (yield == 0 || inv[res] <= 0 || fuel >= fuelCap() - 1) return false;
+  inv[res]--; fuel = std::min(fuelCap(), fuel + yield); heat = std::min(100.f, heat + 3); say(std::string("Переработано в топливо: ") + resName(res)); return true;
+}
+bool Systems::electrolyze() {
+  if (inv[R_ICE] <= 0 || o2 >= 99 || power < 8) return false;
+  inv[R_ICE]--; power -= 8; o2 = std::min(100.f, o2 + 30); say("Лёд разложен на кислород"); return true;
+}
+bool Systems::patchHealth() {
+  if (inv[R_CARBON] < 1 || inv[R_POLYMER] < 1 || health >= 99) return false;
+  inv[R_CARBON]--; inv[R_POLYMER]--; health = std::min(100.f, health + 45); say("Раны обработаны"); return true;
+}
+
+void Systems::tick(float dt, const World& w, Rng& r) {
+  // электричество: панели + реактор на топливе − жизнеобеспечение
+  float gain = fault[F_PANEL] ? 0 : .55f * w.sun * (1 + up[U_PANELS] * .6f);
+  if (!fault[F_REGULATOR] && fuel > 0 && power < 60) { gain += .35f; fuel = std::max(0.f, fuel - .006f * dt); }
+  float drain = .22f + (fault[F_WIRING] ? .45f : 0);
+  power = clampf(power + (gain - drain) * dt, 0, 100);
+  bool live = power > 1;
+  // охлаждение
+  float cool = (fault[F_COOLANT] ? .25f : 2.2f) * (1 + up[U_RADIATOR] * .5f);
+  if (!w.moving) heat = std::max(w.space ? 5.f : clampf(w.tempC * .35f, 5, 60), heat - cool * dt);
+  if (heat > 92) { hull = std::max(0.f, hull - .5f * dt); if (r.chance(dt * .02f)) breakPart(r.chance(.5f) ? F_COOLANT : F_WIRING); }
+  // кислород корабля и воздух кабины
+  if (live && !fault[F_FILTER]) o2 = std::min(100.f, o2 + .06f * dt);
+  bool pumpOk = !fault[F_PUMP] && live;
+  float airD = 0;
+  if (w.inside) airD -= .22f;
+  if (pumpOk && o2 > 0 && air < 100) { float add = std::min(1.2f * dt, 100 - air); air += add; o2 = std::max(0.f, o2 - add * .12f); }
+  if (pumpOk && w.inside && o2 > 0) { airD += .22f; o2 = std::max(0.f, o2 - .035f * dt); }
+  if (fault[F_BREACH] && (w.space || !w.breathable)) airD -= .7f;
+  if (!w.space && w.breathable && fault[F_BREACH]) airD = 0;
+  air = clampf(air + airD * dt, 0, 100);
+  // скафандр и человек
+  if (w.inside) {
+    float take = std::min((suitCap() - suitO2), 14 * dt);
+    if (take > 0 && o2 > 0) { suitO2 += take; o2 = std::max(0.f, o2 - take * .06f); }
+    filter = std::min(100.f, filter + 2 * dt);
+    if (air < 12) health -= 3.2f * dt;
+    else health = std::min(100.f, health + .12f * dt);
+  } else {
+    float use = w.breathable ? 0 : .38f * (up[U_SUITTHERMO] ? 1.1f : 1);
+    suitO2 = std::max(0.f, suitO2 - use * dt);
+    if (w.breathable) suitO2 = std::min(suitCap(), suitO2 + 1.5f * dt);
+    if (suitO2 <= 0) health -= 6 * dt;
+    if (w.toxin > .004f) { filter = std::max(0.f, filter - (.4f + w.toxin * 9) * (up[U_SUITFILTER] ? .25f : 1) * dt); if (filter <= 0) health -= (1 + w.toxin * 30) * dt; }
+    float prot = up[U_SUITTHERMO] ? .12f : 1;
+    if (w.tempC > 48) health -= std::min(2.5f, (w.tempC - 48) * .03f) * prot * dt;
+    if (w.tempC < -45) health -= std::min(2.5f, (-45 - w.tempC) * .025f) * prot * dt;
+    if (w.radiation > .55f) health -= (w.radiation - .55f) * .8f * dt;
+  }
+  health = clampf(health, 0, 100);
+  if (hull <= 0) { breakPart(F_BREACH); }
+  // износ со временем
+  if (r.chance(dt / 420.f)) { static const int age[] = {F_LAMP, F_FILTER, F_PUMP, F_WIRING, F_COOLANT}; breakPart(age[r.irange(0, 4)]); }
+  if (w.space && r.chance(dt / 500.f * (1 + up[U_PANELS] * .6f))) {   // метеорит
+    hull = std::max(0.f, hull - r.range(6, 16) * (up[U_ARMOR] ? .5f : 1)); say("Удар по корпусу");
+    if (r.chance(.5f * (up[U_ARMOR] ? .5f : 1))) breakPart(r.chance(.5f) ? F_PANEL : F_BREACH);
+  }
+}
+
+float Systems::travelFuel(float au, bool warp) const { return (4 + au * 5) * mass() * (warp ? 2.2f : 1) * (fault[F_NOZZLE] ? 1.4f : 1); }
+float Systems::travelTime(float au, bool warp) const { return warp ? 9.f : clampf(18 + au * 22, 20, 90) / engineSpeed(); }
+float Systems::jumpFuel(float ly) const { return (8 + ly * 2.2f) * mass() * (fault[F_NOZZLE] ? 1.4f : 1); }
+float Systems::takeoffFuel(float gravity) const { return (2 + gravity * .7f) * mass() * (fault[F_NOZZLE] ? 1.3f : 1); }
+void Systems::onLanding(float gravity, float wind, Rng& r) {
+  float hit = std::max(0.f, gravity / 9.81f * 3.5f + wind * .3f - 2) * r.range(.5f, 1.5f) * (up[U_ARMOR] ? .5f : 1);
+  hull = std::max(0.f, hull - hit);
+  if (r.chance(.08f + hit * .01f)) { static const int f[] = {F_PANEL, F_NOZZLE, F_BREACH, F_LAMP}; breakPart(f[r.irange(0, 3)]); }
+}
+void Systems::onTravel(bool warp, float danger, Rng& r) {
+  if (!warp) return;
+  heat = std::min(100.f, heat + 42 * (1 + up[U_ENGINE] * .3f + up[U_WARP] * .1f));
+  if (r.chance(.16f + danger * .2f)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
+}
+
+std::string Systems::save() const {
+  std::ostringstream o;
+  o << "sys " << fuel << ' ' << o2 << ' ' << power << ' ' << heat << ' ' << hull << ' ' << air << ' ' << suitO2 << ' ' << health << ' ' << filter << '\n';
+  o << "inv"; for (int v : inv) o << ' ' << v; o << '\n';
+  o << "parts"; for (int v : parts) o << ' ' << v; o << '\n';
+  o << "fault"; for (bool v : fault) o << ' ' << v; o << '\n';
+  o << "known"; for (bool v : known) o << ' ' << v; o << '\n';
+  o << "up"; for (int v : up) o << ' ' << v; o << '\n';
+  return o.str();
+}
+bool Systems::load(const std::string& text) {
+  std::istringstream in(text); std::string line; int got = 0;
+  while (std::getline(in, line)) {
+    std::istringstream s(line); std::string k; s >> k;
+    if (k == "sys") { s >> fuel >> o2 >> power >> heat >> hull >> air >> suitO2 >> health >> filter; if (s) got++; }
+    else if (k == "inv") for (int& v : inv) s >> v;
+    else if (k == "parts") for (int& v : parts) s >> v;
+    else if (k == "fault") for (bool& v : fault) s >> v;
+    else if (k == "known") for (bool& v : known) s >> v;
+    else if (k == "up") for (int& v : up) s >> v;
+  }
+  return got > 0;
+}

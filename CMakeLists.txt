@@ -1,0 +1,43 @@
+cmake_minimum_required(VERSION 3.16)
+project(drift C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(E ${CMAKE_SOURCE_DIR}/engine)
+set(TP ${E}/thirdparty)
+
+file(GLOB ENGINE_SRC CONFIGURE_DEPENDS ${E}/src/thirdparty_impl.cpp ${E}/src/core/*.cpp ${E}/src/gfx/*.cpp ${E}/src/render/*.cpp
+  ${E}/src/platform/app.cpp ${E}/src/scene/vegetation.cpp ${E}/src/editor/ui.cpp)
+set(IMGUI_SRC ${TP}/imgui/imgui.cpp ${TP}/imgui/imgui_draw.cpp ${TP}/imgui/imgui_tables.cpp ${TP}/imgui/imgui_widgets.cpp ${TP}/imgui/imgui_stacklayout.cpp
+  ${TP}/imgui/backends/imgui_impl_glfw.cpp)
+add_library(quanta_core STATIC ${ENGINE_SRC} ${IMGUI_SRC} ${TP}/meshoptimizer/simplifier.cpp ${TP}/meshoptimizer/allocator.cpp)
+target_include_directories(quanta_core PUBLIC ${E}/src ${TP} ${TP}/imgui ${TP}/imgui/backends ${TP}/vulkan)
+target_compile_definitions(quanta_core PUBLIC GLFW_INCLUDE_NONE IMGUI_DEFINE_MATH_OPERATORS)
+target_compile_options(quanta_core PRIVATE -O2 -w)
+
+file(GLOB GAME_SRC CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/game/src/*.cpp)
+add_executable(drift ${GAME_SRC})
+target_link_libraries(drift PRIVATE quanta_core)
+target_compile_options(drift PRIVATE -O2 -Wall -Wno-unused-result -Wno-missing-field-initializers -Wno-misleading-indentation)
+
+# шейдеры GLSL → SPIR-V (готовый gen_spv.inc лежит в репозитории: glslang нужен только при правке шейдеров)
+find_package(Python3 COMPONENTS Interpreter)
+find_program(GLSLANG glslangValidator)
+if(Python3_FOUND AND GLSLANG)
+  add_custom_target(shaders ALL COMMAND ${Python3_EXECUTABLE} ${E}/tools/shaders.py WORKING_DIRECTORY ${E}
+    BYPRODUCTS ${E}/src/gfx/gen_spv.inc COMMENT "SPIR-V")
+  add_dependencies(quanta_core shaders)
+endif()
+
+if(WIN32)
+  target_include_directories(quanta_core PUBLIC ${TP}/glfw/include)
+  target_link_libraries(quanta_core PUBLIC ${TP}/glfw/lib-mingw-w64/libglfw3.a gdi32 winmm ole32 uuid shell32 comdlg32 imm32 bcrypt)
+  target_link_options(drift PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
+  set_target_properties(drift PROPERTIES OUTPUT_NAME "Drift")
+else()
+  find_package(glfw3 REQUIRED)
+  find_package(Threads REQUIRED)
+  target_link_libraries(quanta_core PUBLIC glfw Threads::Threads dl m)
+endif()

@@ -1,0 +1,544 @@
+#include "game.h"
+#include <algorithm>
+#include <cstdio>
+#include "core/util.h"
+#include <filesystem>
+#include <sstream>
+
+static vec3 fwdOf(float yaw, float pitch) { return {-std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch)}; }
+static vec3 rightOf(float yaw) { return {std::cos(yaw), 0, -std::sin(yaw)}; }
+static const vec3 DOOR_LOCAL{0, 1.2f, 5.4f};
+
+mat4 Game::shipMatrix() const {
+  if (loc == LOC_SURFACE || loc == LOC_TAKEOFF || loc == LOC_LANDING) {
+    float h = 0;
+    if (loc == LOC_TAKEOFF) h = transT * transT * 9;
+    if (loc == LOC_LANDING) { float r = std::max(0.f, transDur - 1.2f - transT) / (transDur - 1.2f); h = r * r * 420; }
+    return translate(planet->landing + vec3(0, -Ship::GROUND + h, 0)) * rotY(shipYaw);
+  }
+  return mat4();
+}
+float Game::dayT() const { float len = (planet ? planet->desc.dayHours : 24) * 30; float t = dayBase + playTime / std::max(len, 200.f); return t - std::floor(t); }
+uint64_t Game::depKey(int id) const { return ((uint64_t)system.seed << 24) ^ ((uint64_t)pidx << 16) ^ (uint64_t)id; }
+
+void Game::init(uint32_t seed) {
+  galaxy::seed = seed;
+  galaxy::findStart(gx, gy);
+  system = galaxy::system(gx, gy);
+  ship.build();
+  hasSave = fs::exists(savePath());
+}
+
+void Game::newGame() {
+  galaxy::findStart(gx, gy); system = galaxy::system(gx, gy);
+  sys = Systems(); fauna.clear(); planet.reset(); mined.clear();
+  pidx = 0; for (size_t i = 0; i < system.planets.size(); i++) if (system.planets[i].biome == B_FOREST) pidx = (int)i;
+  loc = LOC_ORBIT; who = IN_SHIP; panel = P_NONE; screen = SCR_PLAY;
+  pos = {0, 0, 1.2f}; yaw = 0; pitch = -.05f; seated = false; lampOn = false;
+  playTime = 0; fade = 2.5f; door = 0;
+  // первая цепочка: лампа сгорела, вольфрам — только на ядовитой планете
+  sys.breakPart(F_LAMP); sys.breakPart(F_FILTER);
+  sys.inv[R_IRON] = 2; sys.inv[R_COPPER] = 1; sys.inv[R_CARBON] = 1;
+  sys.lastEvent.clear(); seenEvent = sys.eventNo;
+  say("Щелчок. Свет погас. Корабль на орбите, где-то в незнакомой системе.");
+  audio::play(SFX_LAMP, 1);
+}
+
+// ---------------- переходы ----------------
+void Game::buildSurface() {
+  if (planet && planet->sys.seed == system.seed && planet->index == pidx) return;
+  fauna.clear(); planet.reset(); meshes::collect();
+  planet = std::make_unique<Planet>();
+  planet->generate(system, pidx);
+  planet->buildMeshes();
+  fauna.spawn(*planet);
+  for (auto& d : planet->deposits) { auto it = mined.find(depKey(d.id)); if (it != mined.end()) d.amount = it->second; }
+  // корабль разворачивается носом на самый интересный вид: вода, горы, месторождения; трап — на сушу
+  float best = -1e9f; vec3 L = planet->landing;
+  for (int k = 0; k < 32; k++) {
+    float a = k * TAU / 32; vec3 f = fwdOf(a, 0); float score = 0, maxEl = -1;
+    for (float d = 30; d < 1500; d *= 1.18f) { vec3 p = L + f * d; float h = planet->height(p.x, p.z); if (planet->water && h < planet->waterLevel) { score += (d < 300 ? .17f : .07f) * (planet->lava || planet->desc.biome == B_OCEAN ? 1.6f : 1.f); h = planet->waterLevel; } maxEl = std::max(maxEl, (h - L.y - 3) / d); }
+    score += std::min(maxEl, .2f) * 6 - std::max(0.f, maxEl - .32f) * 9;
+    float back = planet->height(L.x - f.x * 9, L.z - f.z * 9); score -= std::fabs(back - L.y) * .15f;
+    if (planet->water && back < planet->waterLevel + .3f) score -= 6;
+    if (score > best) { best = score; shipYaw = a; }
+  }
+}
+
+void Game::land() {
+  if (loc != LOC_ORBIT || !here().landable()) return;
+  buildSurface();
+  loc = LOC_LANDING; transT = 0; transDur = 9; who = IN_SHIP; seated = true; panel = P_NONE; yaw = 0; pitch = -.12f;
+  dayBase = .33f - playTime / std::max(planet->desc.dayHours * 30, 200.f);
+  audio::play(SFX_DOOR, .5f, .6f);
+}
+
+void Game::takeoff() {
+  if (loc != LOC_SURFACE || who != IN_SHIP) return;
+  float need = sys.takeoffFuel(planet->desc.gravity);
+  if (sys.fuel < need) { say("Не хватает топлива на взлёт. Переработайте лёд, дейтерий или углерод у двигателя."); audio::play(SFX_ERROR); return; }
+  sys.fuel -= need; sys.heat = std::min(100.f, sys.heat + 14);
+  loc = LOC_TAKEOFF; transT = 0; transDur = 7; seated = true; panel = P_NONE; door = 0; yaw = 0; pitch = -.18f;
+}
+
+void Game::travel(int target, bool warpDrive) {
+  if (loc != LOC_ORBIT || target == pidx) return;
+  float au = std::fabs(system.planets[target].orbitAU - here().orbitAU);
+  float need = sys.travelFuel(au, warpDrive);
+  if (sys.fuel < need) { say("Не хватает топлива."); audio::play(SFX_ERROR); return; }
+  if (warpDrive && sys.heat > 70) { say("Двигатель перегрет: суперскорость заблокирована."); audio::play(SFX_ERROR); return; }
+  if (sys.power < 5) { say("Нет электричества."); audio::play(SFX_ERROR); return; }
+  sys.fuel -= need; dest = target; warp = warpDrive; transT = 0; transDur = sys.travelTime(au, warpDrive); loc = LOC_TRANSIT; panel = P_NONE;
+  sys.onTravel(warpDrive, system.danger, rng);
+  audio::play(SFX_DOOR, .5f, .5f);
+}
+
+void Game::jump(int x, int y) {
+  if (loc != LOC_ORBIT) return;
+  float ly = galaxy::distance(gx, gy, x, y), need = sys.jumpFuel(ly);
+  if (ly > sys.warpRange()) { say("Слишком далеко для катушек."); audio::play(SFX_ERROR); return; }
+  if (sys.fuel < need) { say("Не хватает топлива для прыжка."); audio::play(SFX_ERROR); return; }
+  if (sys.heat > 55) { say("Перед прыжком двигатель должен остыть."); audio::play(SFX_ERROR); return; }
+  sys.fuel -= need; destGx = x; destGy = y; transT = 0; transDur = 11; loc = LOC_JUMP; panel = P_NONE;
+  sys.onTravel(true, system.danger, rng);
+}
+
+void Game::arrive(int planetIdx) {
+  pidx = planetIdx; loc = LOC_ORBIT;
+  say("Орбита: " + here().name + " — " + biomeName(here().biome));
+  save();
+}
+
+void Game::exitShip() {
+  if (loc == LOC_SURFACE) {
+    who = ON_FOOT; mat4 W = shipMatrix(); pos = (W * vec4(0, -.2f, 5.9f, 1)).xyz(); yaw = shipYaw + PI; pitch = -.05f; vel = vec3(0); grounded = false;
+  } else if (loc == LOC_ORBIT) {
+    who = EVA; pos = {0, 1.3f, 6.6f}; vel = {0, 0, .3f}; yaw = PI; pitch = 0;
+  } else return;
+  door = 1; panel = P_NONE; audio::play(SFX_DOOR);
+}
+void Game::enterShip() {
+  who = IN_SHIP; pos = {0, 0, 3.9f}; vel = vec3(0); yaw = 0; pitch = 0; door = 1; audio::play(SFX_DOOR);
+}
+
+void Game::die(const std::string& why) { screen = SCR_DEAD; deathReason = why; panel = P_NONE; audio::play(SFX_HURT); fs::remove(savePath()); hasSave = false; }
+
+// ---------------- ходьба ----------------
+void Game::walk(float dt, const Controls& in) {
+  float speed = (in.run ? 5.6f : 3.0f) * (sys.up[U_BOTTLE] ? .93f : 1);
+  vec3 wish = fwdOf(yaw, 0) * in.move + rightOf(yaw) * in.strafe;
+  if (length(wish) > 1) wish = normalize(wish);
+
+  if (who == IN_SHIP) {
+    if (seated) { if (std::fabs(in.move) + std::fabs(in.strafe) > .5f && loc != LOC_TAKEOFF && loc != LOC_LANDING && loc != LOC_JUMP && panel == P_NONE) { seated = false; pos = {0, 0, -2.4f}; } return; }
+    vec3 before = pos; pos += wish * (std::min(speed, 3.6f) * dt); pos.y = 0; ship.collideInside(pos, .28f);
+    stepAcc += length(pos - before);
+    if (stepAcc > .75f) { stepAcc = 0; audio::play(SFX_STEP_METAL, .25f, rng.range(.85f, 1.15f)); }
+    return;
+  }
+  if (who == EVA) {
+    vec3 look = fwdOf(yaw, pitch);
+    vec3 a = look * in.move + rightOf(yaw) * in.strafe + vec3(0, in.vert, 0);
+    if (length(a) > 1) a = normalize(a);
+    vel += a * (2.6f * dt); vel *= std::exp(-dt * (length(a) < .1f ? 1.1f : .45f));
+    float l = length(vel); if (l > 3.5f) vel *= 3.5f / l;
+    pos += vel * dt;
+    vec3 door3 = DOOR_LOCAL; vec3 t = pos - door3; float d = length(t);
+    if (d > 25) { pos = door3 + t * (25 / d); vel -= t * (std::max(0.f, dot(vel, t)) / (d * d)); }   // трос
+    const vec3 lo{-4.1f, -.7f, -8.0f}, hi{4.1f, 4.1f, 5.6f};
+    if (pos.x > lo.x && pos.x < hi.x && pos.y > lo.y && pos.y < hi.y && pos.z > lo.z && pos.z < hi.z) {
+      float e[6] = {pos.x - lo.x, hi.x - pos.x, pos.y - lo.y, hi.y - pos.y, pos.z - lo.z, hi.z - pos.z}; int m = 0; for (int i = 1; i < 6; i++) if (e[i] < e[m]) m = i;
+      int ax = m / 2; pos[ax] = (m & 1) ? hi[ax] : lo[ax]; vel[ax] = 0;
+    }
+    if (length(a) > .1f && rng.chance(dt * 3)) audio::play(SFX_SUIT, .25f, rng.range(.8f, 1.2f));
+    return;
+  }
+  // на поверхности
+  const Planet& P = *planet; float g = P.desc.gravity;
+  vec3 before = pos;
+  float depth = P.water ? P.waterLevel - P.height(pos.x, pos.z) : 0;
+  if (depth > .2f) speed *= .55f;
+  float control = grounded ? 1.f : .25f;
+  vec3 hv{vel.x, 0, vel.z}; hv += (wish * speed - hv) * std::min(1.f, dt * 10 * control);
+  vel.x = hv.x; vel.z = hv.z; vel.y -= g * dt;
+  if (in.jump && grounded) { vel.y = 3.4f; grounded = false; audio::play(SFX_STEP, .5f, .8f); }
+  pos += vel * dt;
+  P.collide(pos, .32f);
+  mat4 W = shipMatrix(), inv = inverse(W);
+  vec3 lp = (inv * vec4(pos, 1)).xyz(); ship.collideOutside(lp, .32f); pos = (W * vec4(lp, 1)).xyz();
+  pos.x = clampf(pos.x, -990, 990); pos.z = clampf(pos.z, -990, 990);
+  if (P.water && !P.lava && P.waterLevel - P.height(pos.x, pos.z) > 1.25f) { pos.x = before.x; pos.z = before.z; }
+  float ground = P.height(pos.x, pos.z);
+  lp = (inv * vec4(pos, 1)).xyz(); float rh = ship.rampHeight(lp);
+  if (rh > -1e8f && lp.y > rh - .6f) ground = std::max(ground, (W * vec4(lp.x, rh, lp.z, 1)).xyz().y);
+  if (pos.y <= ground + (grounded && vel.y <= 0 ? .35f : 0)) {
+    if (vel.y < -6.5f) { sys.health -= (-vel.y - 6.5f) * 6; audio::play(SFX_HURT); }
+    if (!grounded && vel.y < -2) audio::play(SFX_STEP, .8f, .7f);
+    pos.y = ground; vel.y = 0; grounded = true;
+  } else grounded = false;
+  if (P.lava && ground < P.waterLevel + .15f) { sys.health -= 25 * dt; hurtT = .5f; }
+  if (grounded) { float d = length(vec3(pos.x - before.x, 0, pos.z - before.z)); stepAcc += d; bob += d * 2.2f; if (stepAcc > 1.4f) { stepAcc = 0; audio::play(rh > -1e8f ? SFX_STEP_METAL : SFX_STEP, .35f, rng.range(.8f, 1.2f)); } }
+}
+
+// ---------------- взаимодействие ----------------
+static std::vector<int> stationFaults(int type) {
+  switch (type) {
+    case ST_POWER: return {F_WIRING, F_REGULATOR};
+    case ST_O2: return {F_PUMP, F_FILTER};
+    case ST_ENGINE: return {F_COOLANT};
+    case ST_LAMP: return {F_LAMP};
+    case ST_PANEL: return {F_PANEL};
+    case ST_NOZZLE: return {F_NOZZLE};
+    case ST_BREACH: return {F_BREACH};
+    default: return {};
+  }
+}
+static std::string needText(const Cost* c, const int* inv) {
+  std::string s; for (int i = 0; i < 3; i++) if (c[i].n > 0) { if (!s.empty()) s += ", "; s += std::string(resName(c[i].res)) + " " + std::to_string(inv[c[i].res]) + "/" + std::to_string(c[i].n); }
+  return s;
+}
+
+void Game::interact(float dt, const Controls& in) {
+  prompt.clear();
+  bool working = false;
+  vec3 eyeL = who == EVA ? eyeWorld() : (inverse(shipMatrix()) * vec4(eyeWorld(), 1)).xyz();
+  vec3 look = fwdOf(yaw, pitch);
+  vec3 dirL = who == ON_FOOT ? fwdOf(yaw - shipYaw, pitch) : look;
+
+  if (who == IN_SHIP && seated) {
+    if (loc == LOC_SURFACE || loc == LOC_ORBIT) { prompt = "[E] Навигация · WASD — встать"; if (in.usePressed) panel = P_NAV; }
+    hold = 0; return;
+  }
+  // ближайшее место под взглядом
+  const Station* st = nullptr; float bestA = 1e9f;
+  for (const Station& s : ship.stations) {
+    if (s.outside == (who == IN_SHIP)) continue;
+    vec3 d = s.pos - eyeL; float dist = length(d); float reach = who == IN_SHIP ? 2.4f : s.type == ST_PANEL ? 5.5f : 3.4f;
+    if (dist > reach) continue;
+    float t = dot(d, dirL); if (t < 0) continue;
+    float off = length(d - dirL * t) / s.r; if (off < 1 && off < bestA) { bestA = off; st = &s; }
+  }
+  if (st) {
+    int active = -1; for (int f : stationFaults(st->type)) if (sys.fault[f] && active < 0) active = f;
+    if (active >= 0) {
+      const FaultDef& fd = faultDef(active);
+      if (!sys.known[active]) {
+        prompt = std::string(st->name) + " — [E, удерживать] диагностика";
+        if (in.use) { working = true; hold += dt / 1.6f; if (hold >= 1) { sys.known[active] = true; hold = 0; audio::play(SFX_PICK); say(std::string(fd.name) + ". Нужна деталь: " + fd.part + " (" + needText(fd.need, sys.inv) + ")"); } }
+      } else if (sys.parts[active] > 0) {
+        prompt = std::string(fd.name) + " — [E, удерживать] установить: " + fd.part;
+        if (in.use) { working = true; hold += dt / 2.8f; if (rng.chance(dt * 4)) audio::play(SFX_CRAFT, .35f, rng.range(.8f, 1.3f)); if (hold >= 1) { sys.install(active); hold = 0; audio::play(active == F_LAMP ? SFX_LAMP : SFX_PICK); } }
+      } else {
+        prompt = std::string(fd.name) + " — нет детали «" + fd.part + "» (соберите на верстаке: " + needText(fd.need, sys.inv) + ")";
+      }
+    }
+    if (active < 0 || (sys.known[active] && sys.parts[active] == 0)) {
+      std::string open;
+      switch (st->type) {
+        case ST_SEAT: open = "[E] Сесть в кресло"; break;
+        case ST_POWER: open = "[E] Силовой щит"; break;
+        case ST_O2: open = "[E] Кислородный блок"; break;
+        case ST_ENGINE: open = "[E] Переработка топлива"; break;
+        case ST_BENCH: open = "[E] Верстак"; break;
+        case ST_DOOR: open = loc == LOC_SURFACE ? "[E] Выйти наружу" : loc == LOC_ORBIT ? "[E] Выход в открытый космос (на тросе)" : "Шлюз заблокирован в полёте"; break;
+        case ST_DOOR_OUT: open = "[E] Вернуться на корабль"; break;
+        case ST_BREACH: if (active < 0 && sys.hull < 99) { open = std::string("[E, удерживать] Залатать корпус (Железо ") + std::to_string(sys.inv[R_IRON]) + "/2)"; if (in.use && sys.inv[R_IRON] >= 2) { working = true; hold += dt / 2.5f; if (hold >= 1) { hold = 0; sys.inv[R_IRON] -= 2; sys.hull = std::min(100.f, sys.hull + 18); audio::play(SFX_CRAFT); } } } break;
+        default: if (active < 0) open = std::string(st->name) + " — в порядке"; break;
+      }
+      if (!open.empty()) prompt = prompt.empty() ? open : prompt + "\n" + open;
+      if (in.usePressed) switch (st->type) {
+        case ST_SEAT: seated = true; yaw = 0; pitch = -.12f; pos = {0, 0, -3.3f}; if (loc == LOC_SURFACE || loc == LOC_ORBIT) panel = P_NAV; break;
+        case ST_POWER: panel = P_POWER; break;
+        case ST_O2: panel = P_O2; break;
+        case ST_ENGINE: panel = P_ENGINE; break;
+        case ST_BENCH: panel = P_BENCH; break;
+        case ST_DOOR: exitShip(); break;
+        case ST_DOOR_OUT: enterShip(); break;
+        default: break;
+      }
+    }
+  }
+  // добыча и бур
+  bool drilling = false;
+  if (who == ON_FOOT && !st) {
+    vec3 eye = eyeWorld();
+    Deposit* dep = nullptr; float bt = 3.6f;
+    for (Deposit& d : planet->deposits) {
+      if (d.amount <= 0) continue;
+      vec3 c = d.pos + vec3(0, .35f, 0); float t = dot(c - eye, look);
+      if (t > 0 && t < bt && length(eye + look * t - c) < .8f) { bt = t; dep = &d; }
+    }
+    if (dep) {
+      prompt = std::string("Добыть [ЛКМ]: ") + resName(dep->res) + " — осталось " + std::to_string((int)std::ceil(dep->amount));
+      if (in.fire || in.use) {
+        if (sys.power >= 0) {
+          drilling = true; drill += dt;
+          if (rng.chance(dt * 5)) audio::play(SFX_DRILL_HIT, .4f, rng.range(.7f, 1.3f));
+          if (drill >= 1.1f) { drill = 0; sys.inv[dep->res]++; dep->amount -= 1; mined[depKey(dep->id)] = dep->amount; audio::play(SFX_PICK, .7f); say(std::string("+1 ") + resName(dep->res)); }
+        }
+      }
+    } else if (in.fire) {
+      drilling = true;
+      if (in.firePressed || rng.chance(dt * 3)) if (fauna.hit(eye, look, 2.3f, in.firePressed ? 12.f : 8.f)) audio::play(SFX_DRILL_HIT, .8f, .6f);
+    }
+    hold = working ? hold : drilling && dep ? drill / 1.1f : 0;
+  } else if (!working) { hold = 0; }
+  if (!drilling) drill = std::max(0.f, drill - dt);
+  if (in.scan) {
+    vec3 eye = eyeWorld(); float dist = 0; scanText.clear();
+    if (who == ON_FOOT) {
+      if (const BeastKind* k = fauna.look(eye, look, 60, &dist)) scanText = k->name + " — " + k->role + ", " + std::to_string((int)dist) + " м\n" + k->traits;
+      else for (const Deposit& d : planet->deposits) { vec3 c = d.pos + vec3(0, .35f, 0); float t = dot(c - eye, look); if (d.amount > 0 && t > 0 && t < 90 && length(eye + look * t - c) < 1.2f) { scanText = std::string("Месторождение: ") + resName(d.res) + ", " + std::to_string((int)t) + " м"; break; } }
+    }
+    if (scanText.empty()) scanText = planetReport();
+    scanT = 9; audio::play(SFX_PICK, .4f, 1.4f);
+  }
+}
+
+std::string Game::planetReport() const {
+  const PlanetDesc& p = here(); char b[1400];
+  std::string res; for (int i = 0; i < R_COUNT; i++) if (p.res[i] > 0) { if (!res.empty()) res += ", "; res += resName(i); }
+  float local = p.soil.moisture, fert = 0, temp = p.tempC;
+  if (loc == LOC_SURFACE && planet && who == ON_FOOT) { local = planet->moisture(pos.x, pos.z); fert = planet->fertility(pos.x, pos.z); temp = planet->temperature(pos.x, pos.z); }
+  if (p.biome == B_GAS) snprintf(b, sizeof b, "%s — газовый гигант\nМожно зачерпнуть топливо с орбиты.\nРадиация %.0f%%", p.name.c_str(), p.radiation * 100);
+  else snprintf(b, sizeof b,
+    "%s — %s\nТяжесть %.2f g · давление %.2f атм · %.0f °C\nВоздух: O2 %.0f%% · CO2 %.1f%% · N2 %.0f%%%s%s\n%s\nВлажность воздуха %.0f%% · вода %.0f%% поверхности\nПочва: %s, pH %.1f, органика %.0f%%\nВлага почвы%s %.0f%%%s\nРадиация %.0f%% · ветер %.0f м/с\nЖизнь: %s\nРесурсы: %s",
+    p.name.c_str(), biomeName(p.biome), p.gravity / 9.81f, p.pressure, temp, p.o2 * 100, p.co2 * 100, p.n2 * 100,
+    p.ch4 > .01f ? " · метан" : "", p.toxin > .002f ? " · ЯД" : "", p.breathable() ? "Дышать можно." : "Дышать без скафандра нельзя.",
+    p.humidity * 100, p.water * 100, p.soil.name.c_str(), p.soil.ph, p.soil.organic * 100, loc == LOC_SURFACE && who == ON_FOOT ? " здесь" : "", local * 100,
+    fert > 0 ? (std::string(" · плодородие ") + std::to_string((int)(fert * 100)) + "%").c_str() : "", p.radiation * 100, p.wind,
+    p.life <= .02f ? "не обнаружена" : p.life < .25f ? "скудная" : p.life < .6f ? "умеренная" : "буйная", res.empty() ? "не найдены" : res.c_str());
+  return b;
+}
+
+vec3 Game::eyeWorld() const {
+  if (who == ON_FOOT) return pos + vec3(0, 1.66f + (grounded ? std::sin(bob * 2) * .022f : 0), 0);
+  if (who == EVA) return pos;
+  vec3 local = seated ? vec3(0, 1.36f, -3.34f) : pos + vec3(0, 1.66f + std::sin(stepAcc / .75f * TAU) * .012f, 0);
+  return (shipMatrix() * vec4(local, 1)).xyz();
+}
+
+// ---------------- шаг игры ----------------
+void Game::update(float dt, const Controls& in) {
+  time += dt;
+  noticeT -= dt; scanT -= dt; hurtT -= dt; fade = std::max(0.f, fade - dt);
+  shake = std::max(0.f, shake - dt * 1.5f);
+  if (screen == SCR_MENU) { audio::State a; a.hum = .5f; a.pump = .3f; audio::set(a); return; }
+  if (screen == SCR_DEAD) { audio::State a; a.wind = .15f; audio::set(a); return; }
+
+  if (in.esc) { if (panel == P_NONE) panel = P_PAUSE; else panel = P_NONE; audio::play(SFX_CLICK); }
+  if (panel == P_PAUSE || panel == P_HELP) { audio::State a; a.hum = .3f; audio::set(a); return; }
+  if (in.tab) { panel = panel == P_STATUS ? P_NONE : P_STATUS; audio::play(SFX_CLICK); }
+  playTime += dt;
+
+  bool ui = panel != P_NONE;
+  if (!ui) {
+    yaw -= in.mx * .0022f * sens; pitch = clampf(pitch - in.my * .0022f * sens, -1.5f, 1.5f);
+    if (seated && who == IN_SHIP) { yaw = clampf(yaw, -1.9f, 1.9f); pitch = clampf(pitch, -.9f, .8f); }
+  }
+  Controls c = ui ? Controls() : in;
+  if (c.lamp && who != IN_SHIP) { lampOn = !lampOn; audio::play(SFX_CLICK); }
+
+  // перелёты
+  thrust = std::max(0.f, thrust - dt);
+  if (loc == LOC_TRANSIT) {
+    transT += dt; thrust = warp ? 1.f : .55f;
+    if (warp) shake = std::max(shake, .12f);
+    if (transT >= transDur) arrive(dest);
+  } else if (loc == LOC_JUMP) {
+    float before = transT; transT += dt; thrust = sstep(0.f, 3.f, transT);
+    shake = std::max(shake, sstep(1.f, 3.f, transT) * (1 - sstep(8.f, 11.f, transT)) * .6f);
+    if (before < 6 && transT >= 6) {
+      gx = destGx; gy = destGy; system = galaxy::system(gx, gy);
+      pidx = 0; for (size_t i = 0; i < system.planets.size(); i++) if (system.planets[i].landable()) { pidx = (int)i; break; }
+      fauna.clear(); planet.reset(); audio::play(SFX_IMPACT, .7f, .7f);
+    }
+    if (transT >= transDur) arrive(pidx);
+  } else if (loc == LOC_TAKEOFF) {
+    transT += dt; thrust = sstep(0.f, 1.f, transT); shake = std::max(shake, .35f * thrust);
+    if (transT >= transDur) { loc = LOC_ORBIT; fade = 1.6f; arrive(pidx); }
+  } else if (loc == LOC_LANDING) {
+    transT += dt; float r = saturate(transT / (transDur - 1.2f)); thrust = .5f + .5f * sstep(.3f, .9f, r) * (1 - sstep(.98f, 1.f, r)); shake = std::max(shake, .25f * (1 - r));
+    if (transT - dt < transDur - 1.2f && transT >= transDur - 1.2f) { audio::play(SFX_IMPACT); shake = .7f; sys.onLanding(planet->desc.gravity, planet->desc.wind, rng); thrust = 0; }
+    if (transT >= transDur) { loc = LOC_SURFACE; say("Посадка: " + here().name + (here().breathable() ? ". Воздух пригоден для дыхания." : ". Воздух непригоден — только в скафандре.")); save(); }
+  }
+
+  walk(dt, c);
+  interact(dt, c);
+  // дверь закрывается сама
+  if (who == IN_SHIP) door = std::max(0.f, door - dt * .8f); else door = 1;
+
+  // системы
+  Systems::World w;
+  const PlanetDesc& p = here();
+  float flux = clampf(system.lum / (p.orbitAU * p.orbitAU), .08f, 2.5f);
+  bool onSurface = loc == LOC_SURFACE || loc == LOC_LANDING || loc == LOC_TAKEOFF;
+  w.space = !onSurface; w.inside = who == IN_SHIP; w.moving = loc == LOC_TRANSIT || loc == LOC_JUMP || loc == LOC_TAKEOFF || loc == LOC_LANDING;
+  w.sun = std::sqrt(flux) * (onSurface ? (std::sin((dayT() - .25f) * TAU) > 0 ? .9f : 0) : 1);
+  w.breathable = onSurface && p.breathable(); w.toxin = onSurface ? p.toxin : 0; w.tempC = onSurface ? p.tempC : -40; w.radiation = onSurface ? p.radiation : p.radiation * .5f;
+  if (onSurface && std::sin((dayT() - .25f) * TAU) < 0) w.tempC -= 14;
+  float healthBefore = sys.health;
+  sys.tick(dt, w, rng);
+  float dmg = 0;
+  if (onSurface && planet) {
+    dmg = fauna.update(*planet, dt, who == ON_FOOT ? pos : planet->landing + vec3(0, 1.6f, 0), who == ON_FOOT);
+    for (const Fauna::Call& call : fauna.calls) { vec3 d = call.pos - eyeWorld(); float l = length(d); float pan = dot(normalize(d), rightOf(who == IN_SHIP ? yaw + shipYaw : yaw)); audio::play(SFX_CALL, clampf(9 / (l + 4), 0, 1) * (who == IN_SHIP ? .25f : 1), call.pitch, pan * .7f); }
+  }
+  if (dmg > 0) { sys.health -= dmg; hurtT = .7f; shake = .6f; audio::play(SFX_HURT); say("Нападение!"); }
+  if (healthBefore - sys.health > .02f) hurtT = std::max(hurtT, .25f);
+  if (sys.eventNo != seenEvent) { seenEvent = sys.eventNo; say(sys.lastEvent); audio::play(sys.lastEvent.find("Удар") != std::string::npos ? SFX_IMPACT : sys.lastEvent.find("сломалось") != std::string::npos ? SFX_ALARM : SFX_CLICK, .7f); if (sys.lastEvent.find("Удар") != std::string::npos) shake = 1; }
+  alarmT -= dt;
+  if ((sys.air < 20 || (who != IN_SHIP && sys.suitO2 < 20 && !w.breathable) || sys.heat > 92) && alarmT < 0) { alarmT = 6; audio::play(SFX_ALARM, .5f); }
+  if (sys.health <= 0) die(who != IN_SHIP && sys.suitO2 <= 0 ? "Кислород в скафандре закончился." : who == IN_SHIP && sys.air < 12 ? "Воздух в кабине закончился." : dmg > 0 ? "Хищник оказался быстрее." : "Скафандр больше не мог защищать.");
+
+  saveT += dt; if (saveT > 30 && (loc == LOC_SURFACE || loc == LOC_ORBIT) && sys.health > 20) { saveT = 0; save(); }
+
+  // звук
+  audio::State a;
+  bool in_ = who == IN_SHIP, live = sys.power > 1;
+  a.hum = in_ ? (live ? .8f : .1f) : who == EVA ? .06f : .15f * saturate(1 - length(pos - planet->landing) / 20);
+  a.pump = in_ && live && !sys.fault[F_PUMP] ? .6f : 0;
+  if (onSurface && planet) { float air = sstep(0.f, 1.f, planet->desc.pressure); a.wind = clampf(planet->desc.wind / 14, .03f, .8f) * air * (in_ ? .22f : 1); a.rain = planet->desc.humidity > .5f && planet->desc.tempC > 1 && fbm2(playTime / 240 + planet->desc.seed % 13, 3.f, 2, planet->desc.seed + 70) > .18f ? (in_ ? .35f : 1) : 0; }
+  a.engine = thrust * .8f; a.warp = loc == LOC_JUMP ? sstep(0.f, 5.f, transT) * (1 - sstep(8.f, 11.f, transT)) : loc == LOC_TRANSIT && warp ? .45f : 0;
+  a.drill = drill > 0 && c.fire ? .7f : 0;
+  a.breath = !in_ ? .8f : sys.air < 25 ? .5f : 0; a.heart = sys.health < 45 ? 1 - sys.health / 60 : 0;
+  a.muffle = who == EVA ? .9f : who == ON_FOOT && planet && planet->desc.pressure < .08f ? .85f : 0;
+  audio::set(a);
+}
+
+// ---------------- картинка ----------------
+static void interiorExposure(rnd::Env& e) { e.ambEnergy *= .42f; e.reflEnergy *= .4f; }
+
+static void spaceEnv(Frame& f, const SystemDesc& s, const PlanetDesc& p) {
+  rnd::Env& e = f.env; e = rnd::Env(); rnd::Sun& sun = f.sun;
+  e.bg = 3; e.stars = 1; e.nebula = s.nebula; e.nebulaColor = s.nebulaColor; e.nebulaSeed = (float)(s.seed % 97); e.galaxyRot = s.galaxyRot; e.skyEnergy = 1;
+  sun.on = true; sun.dir = normalize(vec3(.62f, .42f, .28f)); sun.color = s.starColor;
+  sun.energy = 2.6f * clampf(std::pow(s.lum / (p.orbitAU * p.orbitAU), .2f), .55f, 1.5f); sun.shadows = true; sun.maxDist = 60; sun.angular = .5f;
+  e.ambEnergy = 1; e.reflEnergy = 1; e.ambSource = 0;
+  e.tonemap = 4; e.exposure = 1.12f; e.white = 6; e.glow = true; e.glowIntensity = .9f; e.ssao = true; e.ssaoRadius = .8f; e.ssaoIntensity = 2.2f;
+  e.contactShadows = true; e.vignette = .25f; e.sharpen = .35f; e.chromatic = .12f; e.grain = .012f; e.fog = false; e.clouds = false;
+}
+
+void Game::compose(Frame& f, float dt) {
+  f.draws.clear(); f.lights.clear(); f.emitters.clear();
+  rnd::Camera& cam = f.cam; cam.znear = .06f; cam.zfar = 30000;
+  vec3 eye, dir, up{0, 1, 0};
+  ShipLook look; look.sys = &sys; look.time = time; look.door = door; look.thrust = thrust;
+
+  if (screen == SCR_MENU) {
+    PlanetDesc p = system.planets[std::min<size_t>(1, system.planets.size() - 1)];
+    spaceEnv(f, system, p);
+    float a = .7f + time * .025f;
+    eye = vec3(std::sin(a) * 17, 4.2f + std::sin(time * .05f), std::cos(a) * 17); vec3 at{0, 1.4f, 0}; dir = normalize(at - eye);
+    rnd::Env::Body& b = f.env.bodies[0]; b.dir = normalize(vec3(-.55f, -.42f, -.72f)); b.radius = .5f; b.colA = p.colA; b.colB = p.colB; b.kind = p.biome == B_GAS ? 1 : p.biome == B_FOREST || p.biome == B_OCEAN ? 2 : 0;
+    f.env.nBodies = 1; f.sun.dir = normalize(vec3(.7f, .35f, .5f));
+    static const Systems calm; look.sys = &calm; look.inside = false; look.ramp = false; look.thrust = .25f;
+    ship.draw(f, mat4(), look);
+    fov = 50;
+  } else {
+    float yw = yaw, pt = pitch;
+    if (screen == SCR_DEAD) pt = -.3f;
+    bool surface = loc == LOC_SURFACE || loc == LOC_TAKEOFF || loc == LOC_LANDING;
+    mat4 W = shipMatrix();
+    eye = eyeWorld();
+    if (who == IN_SHIP && surface) yw += shipYaw;
+    dir = fwdOf(yw, pt);
+    look.inside = who == IN_SHIP; look.ramp = loc == LOC_SURFACE;
+    if (surface && planet) {
+      planet->sky(f, dayT(), time);
+      planet->draw(f, time);
+      fauna.draw(f);
+      if (who != IN_SHIP) planet->weather(f, dt, eye);
+      ship.draw(f, W, look);
+      if (who == IN_SHIP) { interiorExposure(f.env); f.env.volumetric = false; f.env.ssil = true; }
+      if (thrust > .1f) {   // пыль из-под двигателей
+        float alt = W(1, 3) - planet->landing.y;
+        if (alt < 40) {
+          thrustDust.e.amount = 1500; thrustDust.e.lifetime = 2.2f; thrustDust.e.shape = 3; thrustDust.e.radius = 4; thrustDust.e.dir = {0, 1, 0}; thrustDust.e.spread = 1.5f; thrustDust.e.vmin = 4; thrustDust.e.vmax = 12; thrustDust.e.gravity = {0, -2, 0}; thrustDust.e.damping = 2;
+          thrustDust.e.mode = 1; thrustDust.e.scale0 = .4f; thrustDust.e.scale1 = 2.6f; vec3 c = srgbToLin(planet->desc.colA); thrustDust.e.col0 = vec4(c, .35f * thrust * saturate(1 - alt / 40)); thrustDust.e.col1 = vec4(c, 0); thrustDust.e.softness = 1.2f; thrustDust.e.emission = 0;
+          thrustDust.tick(f, dt, translate(planet->landing + vec3(0, .3f, 0)));
+        }
+      }
+      if (lampOn && who == ON_FOOT) { rnd::Light l; l.type = 1; l.pos = eye + rightOf(yw) * .18f; l.dir = dir; l.color = {1, .96f, .9f}; l.energy = 22; l.range = 32; l.angle = 30; l.shadow = true; l.id = 500; f.lights.push_back(l); }
+    } else {
+      const PlanetDesc& p = here();
+      spaceEnv(f, system, p);
+      auto body = [&](const PlanetDesc& q, vec3 d, float r) { if (f.env.nBodies >= 4) return; auto& b = f.env.bodies[f.env.nBodies++]; b.dir = normalize(d); b.radius = r; b.colA = q.colA; b.colB = q.colB; b.kind = q.biome == B_GAS ? 1 : q.biome == B_FOREST || q.biome == B_OCEAN ? 2 : 0; b.ring = q.rings ? .85f : 0; };
+      auto orbitR = [](const PlanetDesc& q) { return q.biome == B_GAS ? .5f : .62f; };
+      auto orbitDir = [](const PlanetDesc& q) { return q.biome == B_GAS ? vec3(.28f, -.2f, -.92f) : vec3(.12f, -.56f, -.82f); };
+      if (loc == LOC_TRANSIT) {
+        float u = saturate(transT / transDur); const PlanetDesc& q = system.planets[dest];
+        float grow = sstep(.25f, 1.f, u), shrink = sstep(0.f, .75f, u);
+        body(q, lerp(vec3(.02f, .04f, -1), orbitDir(q), sstep(.75f, 1.f, u)), std::exp(lerpf(std::log(.004f), std::log(orbitR(q)), grow * grow)));
+        body(p, lerp(orbitDir(p), vec3(.2f, -.25f, 1), sstep(0.f, .35f, u)), std::exp(lerpf(std::log(orbitR(p)), std::log(.004f), std::sqrt(shrink))));
+      } else if (loc == LOC_JUMP) {
+        if (transT > 8) body(p, orbitDir(p), orbitR(p) * sstep(8.f, 11.f, transT));
+        else if (transT < 3) body(p, orbitDir(p), orbitR(p) * (1 - sstep(1.f, 3.f, transT)));
+      } else {
+        body(p, orbitDir(p), orbitR(p));
+        for (size_t i = 0; i < system.planets.size(); i++) if ((int)i != pidx) { const PlanetDesc& q = system.planets[i]; Rng r(q.seed); float d = 1 + std::fabs(q.orbitAU - p.orbitAU) * 3; body(q, {r.range(-1, 1), r.range(-.1f, .5f), r.range(-1, .2f)}, (q.biome == B_GAS ? .05f : .012f) * q.radiusE / d / (q.biome == B_GAS ? 6 : 1) + .003f); }
+      }
+      // вспышка прыжка и звёздные струи на суперскорости
+      float streak = loc == LOC_TRANSIT && warp ? sstep(0.f, 1.5f, transT) * (1 - sstep(transDur - 1.5f, transDur, transT)) : loc == LOC_JUMP ? sstep(1.5f, 4.f, transT) * (1 - sstep(8.f, 10.f, transT)) : 0;
+      if (streak > .02f) {
+        streaks.e.amount = 4200; streaks.e.lifetime = 1.3f; streaks.e.shape = 3; streaks.e.radius = 14; streaks.e.dir = {0, 1, 0};   // местная ось Y после поворота смотрит назад (+Z)
+         streaks.e.spread = 0; streaks.e.vmin = 50; streaks.e.vmax = 95; streaks.e.gravity = {0, 0, 0};
+        streaks.e.mode = 0; streaks.e.scale0 = streaks.e.scale1 = .07f; streaks.e.stretch = .11f; streaks.e.col0 = {.55f, .75f, 1.f, streak}; streaks.e.col1 = {.3f, .45f, 1.f, 0}; streaks.e.emission = 9; streaks.e.softness = 0;
+        streaks.tick(f, dt, translate({0, 1.5f, -62}) * rotX(PI * .5f));
+        f.light({0, 1.8f, -6}, {.45f, .6f, 1.f}, 7 * streak * (.8f + .2f * vnoise2(time * 14, 0, 2)), 11, false, 510);
+        f.env.exposure *= 1 + .1f * streak; f.env.chromatic += .5f * streak;
+      }
+      if (loc == LOC_JUMP) { float flash = std::exp(-(transT - 6) * (transT - 6) * 3.f); f.env.exposure += flash * 2.5f; f.env.glowIntensity += flash * 2; }
+      look.ramp = false;
+      ship.draw(f, mat4(), look);
+      if (who == IN_SHIP) { f.env.ambEnergy = .6f; f.env.reflEnergy = .5f; f.env.ssil = true; }
+      if (who == EVA) {
+        f.light(eye + rightOf(yw) * .2f, {1, .97f, .92f}, lampOn ? 6.f : 0.f, 14, false, 500);
+      }
+    }
+    fov = 72 + (loc == LOC_JUMP ? sstep(2.f, 5.f, transT) * (1 - sstep(8.f, 11.f, transT)) * 18 : 0);
+  }
+  if (shake > 0) { float s = shake * .012f; eye += vec3(vnoise2(time * 37, 1, 1) - .5f, vnoise2(time * 41, 2, 2) - .5f, vnoise2(time * 29, 3, 3) - .5f) * s * 3; }
+  cam.fov = fov; cam.pos = eye; cam.view = lookAt(eye, eye + dir, up);
+}
+
+// ---------------- сохранение ----------------
+std::string Game::savePath() {   // пути — в UTF-8: имя пользователя Windows может быть кириллицей
+#ifdef _WIN32
+  const wchar_t* app = _wgetenv(L"APPDATA"); std::string dir = ".";
+  if (app) { auto u = std::filesystem::path(app).u8string(); dir.assign(u.begin(), u.end()); }
+  dir += "/Drift";
+#else
+  const char* h = getenv("HOME"); std::string dir = std::string(h ? h : ".") + "/.drift";
+#endif
+  return dir + "/drift.sav";
+}
+bool Game::save() const {
+  if (screen != SCR_PLAY || quickstart) return false;
+  std::ostringstream o;
+  Loc l = loc == LOC_SURFACE || loc == LOC_LANDING ? LOC_SURFACE : LOC_ORBIT;
+  o << "drift 1\nworld " << galaxy::seed << ' ' << gx << ' ' << gy << ' ' << (loc == LOC_TRANSIT ? dest : pidx) << ' ' << (int)l << ' ' << playTime << ' ' << dayBase << '\n';
+  o << sys.save();
+  for (auto& m : mined) o << "mined " << m.first << ' ' << m.second << '\n';
+  return fs::writeText(savePath(), o.str());
+}
+bool Game::load() {
+  std::string text, line; if (!fs::readText(savePath(), text)) return false;
+  std::istringstream lines(text);
+  Systems s; if (!s.load(text)) return false;
+  uint32_t seed = 0; int x = 0, y = 0, p = 0, l = 0; float t = 0, day = .34f; mined.clear(); bool got = false;
+  while (std::getline(lines, line)) {
+    std::istringstream r(line); std::string k; r >> k;
+    if (k == "world") { r >> seed >> x >> y >> p >> l >> t >> day; got = (bool)r; }
+    else if (k == "mined") { uint64_t id; float v; if (r >> id >> v) mined[id] = v; }
+  }
+  if (!got) return false;
+  fauna.clear(); planet.reset();
+  galaxy::seed = seed; gx = x; gy = y; system = galaxy::system(gx, gy);
+  pidx = clampi(p, 0, (int)system.planets.size() - 1); sys = s; seenEvent = sys.eventNo; playTime = t; dayBase = day;
+  screen = SCR_PLAY; panel = P_NONE; who = IN_SHIP; pos = {0, 0, 1.2f}; yaw = pitch = 0; seated = false; fade = 2;
+  loc = LOC_ORBIT;
+  if (l == LOC_SURFACE && here().landable()) { buildSurface(); loc = LOC_SURFACE; }
+  say("Системы перезапущены.");
+  return true;
+}
