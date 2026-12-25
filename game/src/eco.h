@@ -45,6 +45,8 @@ struct Beast {
   float orbit = 0;                          // угол при кружении вокруг жертвы
   float roll = 1;                           // на какой бок падает туша: раны остаются сверху
   int target = -2;                          // -1 — человек, -2 — никто, иначе номер особи
+  float curious = 0;                        // идёт на шум: сколько ещё проверяет
+  bool marked = false;                      // ранен человеком
   bool gone = false, struck = false, snap = true;   // туша убрана (место свободно); удар в этом прыжке уже был; поза без сглаживания
   std::shared_ptr<Ragdoll> rag;             // тело мёртвого зверя
   std::vector<Wound> wounds; uint32_t woundRev = 0, life = 1;   // life растёт при каждом новом рождении на этом месте
@@ -76,6 +78,9 @@ struct Ecosystem {
 
   void spawn(const Planet& p);
   void clear();
+  // цепочка событий: что случилось из-за человека (копится, пока не заберут)
+  struct Chain { int heard = 0, scented = 0, fled = 0, bledOut = 0; } chain;
+  void noise(vec3 at, float loud);          // выстрел или бур: травоядные бегут, хищники идут посмотреть
   Events update(const Planet& p, float dt, const Prey& me, bool night);
 
   struct Hit { int beast = -1, bone = 0; vec3 point; float dist = 0; };

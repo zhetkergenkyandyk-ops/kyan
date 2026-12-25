@@ -128,6 +128,7 @@ void Game::uiHud() {
   } else if (panel == P_NONE && seated) {
     text(d, {24 * S, sz.y - 34 * S}, 12, rgba(.65f, .75f, .85f, .55f), "Tab — состояние · Esc — пауза", 0, 0, false);
   }
+  if (panel == P_NONE && stepT > 0 && !step.empty()) text(d, {40 * S, 58 * S}, 14, rgba(1.f, .82f, .5f, .95f * saturate(stepT)), ("Дальше: " + step).c_str());
   if (who == ON_FOOT && planet && panel == P_NONE) {
     // что в руках и сколько зарядов — одной строкой в углу
     const char* names[] = {"Бур", "Копьё", "Гвоздемёт", "Картечница", "Сканер"};
@@ -404,6 +405,7 @@ void Game::uiPanels() {
       bool any = false;
       for (int f = 0; f < F_COUNT; f++) if (sys.fault[f]) { any = true; const FaultDef& fd = faultDef(f); if (sys.known[f]) ImGui::TextColored({1, .5f, .35f, 1}, "%s (%s) — %s: %s", fd.name, fd.where, fd.part, costText(fd.need, sys.inv).c_str()); else ImGui::TextColored({1, .7f, .3f, 1}, "Неизвестная неисправность: %s", fd.symptom); }
       if (!any) ImGui::TextColored({.5f, 1, .6f, 1}, "Все системы в порядке. Пока.");
+      if (!step.empty()) ImGui::TextColored({1, .82f, .5f, 1}, "Дальше: %s", step.c_str());
       if (button("Закрыть", 160)) panel = P_NONE;
     }
     endPanel();

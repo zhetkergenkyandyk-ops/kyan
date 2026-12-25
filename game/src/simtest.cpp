@@ -15,6 +15,38 @@ static float flatLen(vec3 v) { return std::sqrt(v.x * v.x + v.z * v.z); }
 static int fails = 0;
 #define CHECK(c, what) do { if (!(c)) { printf("ОШИБКА: %s\n", what); fails++; } } while (0)
 
+// цепочка: шум зовёт хищников, подранок истекает кровью, тушу находят по запаху
+static void chainTest(const SystemDesc& sys, int idx) {
+  Planet P; P.generate(sys, idx);
+  Ecosystem e; e.spawn(P);
+  // сухое ровное место с сухой дорогой в одну из сторон — там и проверяем
+  auto dry = [&](vec3 a, vec3 b) { for (int i = 0; i <= 20; i++) { vec3 q = lerp(a, b, i / 20.f); if ((P.water && P.height(q.x, q.z) < P.waterLevel + .3f) || P.normal(q.x, q.z).y < .85f) return false; } return true; };
+  Prey me; me.outside = false; vec3 way(0, 0, 0);
+  for (int k = 0; k < 400 && length(way) < 1; k++) {
+    float a = k * 2.4f, r = 25 + (k % 40) * 4.f; vec3 at = P.landing + vec3(std::cos(a) * r, 0, std::sin(a) * r), d(std::cos(a * 1.7f), 0, std::sin(a * 1.7f));
+    if (dry(at, at + d * 75)) { me.pos = at; way = d; }
+  }
+  me.pos.y = P.height(me.pos.x, me.pos.z);
+  for (int i = 0; i < 40; i++) e.update(P, .05f, me, false);
+  int hunter = -1, grazer = -1;
+  for (int i = 0; i < (int)e.beasts.size(); i++) { const Beast& b = e.beasts[i]; if (!b.alive()) continue; int diet = e.kinds[b.kind].diet; if (diet == 1 && hunter < 0) hunter = i; if (diet == 0 && grazer < 0) grazer = i; }
+  if (hunter < 0 || grazer < 0) return;
+  auto apart = [&](int a, vec3 at) { return flatLen(e.beasts[a].pos - at); };
+  Beast& h = e.beasts[hunter]; h.pos = me.pos + way * 55; h.pos.y = P.height(h.pos.x, h.pos.z); h.state = BS_IDLE; h.hunger = .9f; h.snap = h.fresh = true;
+  int heard = 0; float before = apart(hunter, me.pos);
+  for (int k = 0; k < 8 && !heard; k++) { e.noise(me.pos, 110); heard = e.beasts[hunter].curious > 0; }
+  for (int i = 0; i < 20 * 8; i++) e.update(P, .05f, me, false);
+  CHECK(e.chain.heard > 0 && heard && apart(hunter, me.pos) < before - 8, "на выстрел идут хищники");
+  Beast& g = e.beasts[grazer]; g.pos = me.pos + way * 5; g.pos.y = P.height(g.pos.x, g.pos.z); g.snap = g.fresh = true; g.hp = 1; g.bleed = 2; g.marked = true;
+  for (int i = 0; i < 20 * 10; i++) e.update(P, .05f, me, false);
+  CHECK(!e.beasts[grazer].alive() && e.chain.bledOut == 1, "подранок истекает кровью");
+  vec3 carcass = e.beasts[grazer].pos; float meat = e.beasts[grazer].meat; bool came = false;
+  Beast& s = e.beasts[hunter]; s.pos = carcass + way * 60; s.pos.y = P.height(s.pos.x, s.pos.z); s.state = BS_IDLE; s.curious = 0; s.hunger = .9f; s.cool = 99; s.snap = s.fresh = true;
+  for (int i = 0; i < 20 * 70; i++) { e.update(P, .05f, me, false); if (e.beasts[grazer].gone || e.beasts[grazer].meat < meat - .1f) came = true; e.blood.clear(); e.calls.clear(); }
+  CHECK(came, "к туше приходят падальщики");
+  printf("Цепочка: на шум идут %d, истёк кровью %d, по запаху к туше %d\n", e.chain.heard, e.chain.bledOut, e.chain.scented);
+}
+
 // долгая жизнь планеты: человек бродит вокруг корабля, звери живут своей жизнью
 static void ecoTest(const SystemDesc& sys, int idx, int& deaths) {
   Planet P; P.generate(sys, idx);
@@ -145,7 +177,7 @@ int simTest() {
   printf("Экосистема:\n"); int deaths = 0;
   for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].landable() && s.planets[i].life > .05f) ecoTest(s, i, deaths);
   printf("  погиб бы безоружный бродяга: %d раз\n", deaths);
-  for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].biome == B_FOREST) ragdollTest(s, i);
+  for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].biome == B_FOREST) { ragdollTest(s, i); chainTest(s, i); }
   // сохранение снаряжения и изученных видов
   { Systems a; a.gear[1] = true; a.nails = 17; a.flares = 5; a.bestiary = {11u, 22u}; a.inv[R_BIOMASS] = 4;
     Systems b; CHECK(b.load(a.save()) && b.gear[1] && !b.gear[0] && b.nails == 17 && b.flares == 5 && b.bestiary.count(22u) && b.inv[R_BIOMASS] == 4, "снаряжение и бестиарий сохраняются"); }

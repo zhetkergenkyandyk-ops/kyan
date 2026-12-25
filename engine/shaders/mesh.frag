@@ -152,18 +152,22 @@ float sScales(vec3 q) {   // выпуклые чешуйки: расстояни
 void skinDetail(inout vec3 N, inout vec3 alb, inout float rough) {
   int code = inst[vI].flags.y; int style = code / 250; float size = max(float(code - style * 250) * 0.01, 0.15);
   vec3 p = vLP / size; float h = 0.5, amp = 0.0; vec3 fq;
-  if (style == 0) fq = vec3(34.0); else if (style == 1) fq = vec3(95.0, 95.0, 22.0); else if (style == 2) fq = vec3(24.0); else fq = vec3(44.0);
+  if (style == 0) fq = vec3(34.0); else if (style == 1) fq = vec3(95.0, 95.0, 22.0); else if (style == 2) fq = vec3(24.0); else if (style == 4) fq = vec3(70.0); else fq = vec3(44.0);
   float fade = 1.0 - smoothstep(0.35, 1.1, length(fwidth(p * fq)));
   if (fade <= 0.0) return;
   if (style == 0) { h = sScales(p * fq); amp = 0.0085; }
   else if (style == 1) { h = sNoise(p * fq) * 0.62 + sNoise(p * fq * 2.1) * 0.38; amp = 0.0075; }
   else if (style == 2) { float r = 1.0 - abs(sNoise(p * fq) * 2.0 - 1.0); h = sNoise(p * fq * 0.45) * 0.75 + (1.0 - r * r * r * r) * 0.25; amp = 0.0045; }
+  else if (style == 4) {   // ткань: переплетение нитей поверх мягких заломов
+    vec3 q = p * fq; float weave = 0.5 + 0.5 * sin(q.x * 3.14159) * sin((q.y + q.z) * 3.14159);
+    h = weave * 0.45 + sNoise(q * 0.8) * 0.2 + sNoise(q * 0.14) * 0.35; amp = 0.0036;
+  }
   else { float r = 1.0 - abs(sNoise(p * fq + sNoise(p * fq * 0.5) * 1.5) * 2.0 - 1.0); h = (1.0 - pow(r, 6.0)) * 0.6 + sNoise(p * fq * 2.7) * 0.4; amp = 0.0048; }
   h = mix(0.5, h, fade);
   // нормаль из высоты по экранным производным (не требует касательных, переживает скелетную анимацию)
   float H = h * amp * size; vec3 sx = dFdx(vWP), sy = dFdy(vWP), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1);
   N = normalize(abs(det) * N - sign(det) * (dFdx(H) * r1 + dFdy(H) * r2));
-  alb *= 0.62 + 0.76 * h;
+  alb *= style == 4 ? 0.84 + 0.32 * h : 0.62 + 0.76 * h;
   rough = clamp(rough * (1.18 - 0.36 * h), 0.08, 1.0);
 }
 #endif

@@ -49,6 +49,9 @@ struct Game {
   float attackCool = 0, strikeIn = 0, swing = 0, kick = 0, flash = 0, raise = 1, crouchK = 0, noise = 3, beepT = 0, harvestT = 0, hitT = 0, safeT = 0;
   bool hitKill = false, working = false, crouch = false;
   float infoT = 0, slotT = 0;                    // сколько ещё показывать сведения о планете и ряд инструментов
+  std::string step; float stepT = 0;             // следующее звено цепочки ремонта: показывается, когда меняется
+  float chainT = 0, lureT = 0;                   // паузы между сообщениями о последствиях и между шумом инструмента
+  std::string nextStep() const;
   ScanInfo scan;
   int hunters = 0, threatKind = -1; float threatDist = 1e9f; vec3 threatPos;
   Particles streaks, thrustDust;

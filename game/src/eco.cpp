@@ -182,7 +182,7 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
 }
 
 // ---------------- заселение ----------------
-void Ecosystem::clear() { kinds.clear(); beasts.clear(); calls.clear(); flares.clear(); blood.clear(); shore.clear(); statKills = statBirths = statAttacks = statHunts = 0; }
+void Ecosystem::clear() { kinds.clear(); beasts.clear(); calls.clear(); flares.clear(); blood.clear(); shore.clear(); chain = Chain(); statKills = statBirths = statAttacks = statHunts = 0; }
 
 void Ecosystem::place(const Planet& p, Beast& b, vec3 around, float r0, float r1) {
   vec3 at = around;
@@ -254,6 +254,18 @@ static bool lineOfSight(const Planet& p, vec3 a, vec3 b) {
   return true;
 }
 
+// ---------------- шум ----------------
+void Ecosystem::noise(vec3 at, float loud) {
+  for (Beast& b : beasts) {
+    const BeastKind& k = kinds[b.kind]; if (!b.alive() || k.diet == 2) continue;
+    float d = flatDist(b.pos, at); if (d > loud) continue;
+    if (k.diet == 0) { if (d < loud * .5f && b.state != BS_FLEE && b.state != BS_DEFEND) { b.state = BS_FLEE; b.timer = rng.range(3, 6); b.goal = b.pos + dirTo(at, b.pos) * 20.f; } continue; }
+    if (hunting(b.state) || b.state == BS_FLEE || b.state == BS_EAT || b.hp < k.hp * .5f || b.curious > 0) continue;
+    if ((b.state == BS_SLEEP && d > loud * .5f) || !rng.chance(.7f)) continue;
+    b.state = BS_WALK; b.goal = at + vec3(rng.range(-5, 5), 0, rng.range(-5, 5)); b.timer = b.curious = d / std::max(k.speed, .5f) + 10; b.target = -2; chain.heard++;
+  }
+}
+
 // ---------------- решения (несколько раз в секунду) ----------------
 void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
   Beast& b = beasts[i]; const BeastKind& k = kinds[b.kind];
@@ -320,7 +332,11 @@ void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
     } else { b.state = BS_IDLE; b.target = -2; }
     return;
   }
-  if (b.state == BS_EAT && b.timer > 0 && b.target >= 0 && !beasts[b.target].gone && beasts[b.target].state == BS_DEAD) return;
+  // одновременно охотится на человека только один вид
+  bool engaged = false; for (const Beast& o : beasts) if (o.alive() && o.target == -1 && hunting(o.state) && o.kind != b.kind) engaged = true;
+  // пришедший на шум увидел человека; или человек подошёл к чужой еде
+  bool eating = b.state == BS_EAT && b.timer > 0 && b.target >= 0 && !beasts[b.target].gone && beasts[b.target].state == BS_DEAD;
+  bool provoked = (b.curious > 0 && dP < 30 && sees(30, -.2f)) || (b.state == BS_EAT && me.outside && dP < 9);
 
   bool sleeper = k.nocturnal ? !night : night;
   bool awake = b.state != BS_SLEEP;
@@ -333,25 +349,33 @@ void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
     if (k.tactic == TC_PACK) for (Beast& o : beasts) if (&o != &b && o.alive() && o.kind == b.kind && !hunting(o.state) && o.hp > k.hp * .4f && flatDist(o.pos, b.pos) < 90) { o.target = target; o.state = BS_CHASE; o.stamina = 1; o.cool = rng.range(.5f, 2.5f); }
   };
   // человек: сначала заметить
-  if (me.outside && !safe) {
+  if (me.outside && !safe && (!eating || provoked)) {
     bool intrude = dP < (me.crouch ? 3.5f : 9.f) * (awake ? 1.f : .5f);
-    bool engaged = false;   // одновременно охотится на человека только один вид
-    for (const Beast& o : beasts) if (o.alive() && o.target == -1 && hunting(o.state) && o.kind != b.kind) engaged = true;
+    if (provoked && !engaged && grace <= 0) { b.curious = 0; startHunt(-1); return; }
     bool allowed = grace <= 0 && !engaged && (calm <= 0 || (intrude && dP < 6));
     bool hungry = b.hunger > (k.nocturnal && night ? .2f : .45f);
     if (allowed && (intrude || (!sleeper && awake && hungry && sees(view, .1f) && rng.chance(me.health < 50 ? .25f : .1f)))) { startHunt(-1); return; }
   }
+  if (eating) return;
+  if (b.curious > 0 && b.state == BS_WALK && flatDist(b.pos, b.goal) > 1.5f) return;   // идёт на шум
   if (sleeper && b.hunger < .8f) { if (b.state != BS_SLEEP || b.timer <= 0) { b.state = BS_SLEEP; b.timer = rng.range(8, 20); } return; }
   if (b.hunger > .3f) {
-    int carcass = -1; float cd = 40;
-    for (int j = 0; j < (int)beasts.size(); j++) if (!beasts[j].gone && beasts[j].state == BS_DEAD && flatDist(beasts[j].pos, b.pos) < cd) { cd = flatDist(beasts[j].pos, b.pos); carcass = j; }
-    if (carcass >= 0) { b.state = BS_EAT; b.target = carcass; b.timer = 30; return; }
+    int carcass = -1; float cd = 1e9f;
+    for (int j = 0; j < (int)beasts.size(); j++) {
+      const Beast& o = beasts[j]; if (o.gone || o.state != BS_DEAD) continue;
+      float d = flatDist(o.pos, b.pos);   // запах расходится не сразу
+      if (d < (o.deadFor > 12 ? 110.f : 30.f) && d < cd) { cd = d; carcass = j; }
+    }
+    if (carcass >= 0) {
+      if (cd > 40 && beasts[carcass].marked && b.target != carcass) chain.scented++;
+      b.state = BS_EAT; b.target = carcass; b.timer = 30 + cd * .5f; return;
+    }
   }
   if (b.hunger > .5f && b.cool <= 0) {
     int best = -1; float score = k.sight;
     for (int j = 0; j < (int)beasts.size(); j++) {
       const Beast& o = beasts[j]; if (!o.alive() || kinds[o.kind].diet != 0 || flatDist(o.pos, p.landing) < SAFE) continue;
-      float s = flatDist(o.pos, b.pos) * (o.hp < kinds[o.kind].hp * .6f ? .55f : 1) * (o.age < .8f ? .65f : 1) * (kinds[o.kind].defends && k.tactic != TC_APEX && k.tactic != TC_PACK ? 2.2f : 1);
+      float s = flatDist(o.pos, b.pos) * (o.hp < kinds[o.kind].hp * .6f ? (o.marked ? .35f : .55f) : 1) * (o.age < .8f ? .65f : 1) * (kinds[o.kind].defends && k.tactic != TC_APEX && k.tactic != TC_PACK ? 2.2f : 1);
       if (s < score) { score = s; best = j; }
     }
     if (best >= 0) { startHunt(best); return; }
@@ -436,6 +460,7 @@ bool Ecosystem::wound(const Hit& h, vec3 dir, float damage, float stun, bool fro
   if (b.state != BS_DEAD && std::fabs(at.x) > k.bodyR * .3f) b.roll = at.x > 0 ? 1.f : -1.f;
   if (b.wounds.size() < 14) b.wounds.push_back({bone, at, r}); else b.wounds[rng.next() % b.wounds.size()] = {bone, at, r};
   b.woundRev++;
+  if (fromPlayer) b.marked = true;
   blood.push_back({h.point, dir, clampf(damage / 18, .35f, 2.2f)});
   float punch = clampf(damage * .11f / (k.size * k.size), .3f, 4.5f);
   if (b.state == BS_DEAD) { if (b.rag) pushRagdoll(*b.rag, h.point, dir * punch + vec3(0, punch * .25f, 0), .35f + k.size * .25f); return false; }
@@ -445,6 +470,7 @@ bool Ecosystem::wound(const Hit& h, vec3 dir, float damage, float stun, bool fro
   if (b.hp <= 0) { kill(h.beast); pushRagdoll(*b.rag, h.point, dir * punch + vec3(0, punch * .25f, 0), .4f + k.size * .35f); return true; }
   if (!fromPlayer) return false;
   if (b.stun > 0) b.leap = -1;
+  if (b.hp < k.hp * .6f && !(k.diet == 0 && k.defends && b.hp > k.hp * .35f)) chain.fled++;
   if (k.diet == 0) {
     if (k.defends && b.hp > k.hp * .35f) { b.state = BS_DEFEND; b.target = -1; b.timer = 6; calls.push_back({b.pos, k.voice, CALL_GROWL}); }
     else { b.state = BS_FLEE; b.timer = 7; b.goal = b.pos + dirTo(me.pos, b.pos) * 25.f; }
@@ -709,7 +735,10 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
     }
     // кровь капает из ран
     Beast& c = beasts[i];
+    if (c.state != BS_DEAD) c.curious = std::max(0.f, c.curious - dt);
     if (c.state != BS_DEAD && c.bleed > 0) {
+      c.hp -= c.bleed * dt * k.hp * .012f;   // тяжелораненый может истечь кровью по дороге
+      if (c.hp <= 0 && !c.gone) { if (c.marked) chain.bledOut++; kill(i); continue; }
       c.bleed = std::max(0.f, c.bleed - dt * .035f); c.drip += c.bleed * dt * (1 + c.speed * .4f);
       if (c.drip > .45f) { c.drip = 0; blood.push_back({c.pos + vec3(0, k.hipY * c.scale() * .65f, 0), vec3(0, -1, 0), .12f}); }
     }

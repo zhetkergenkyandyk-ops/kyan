@@ -1,69 +1,27 @@
 #include "arms.h"
-#include "life.h"
+#include "hands.h"
 #include <algorithm>
 #include <cmath>
 
 void Arms::init() {
   auto mat = [](vec3 c, float rough, float metal, vec3 em = {0, 0, 0}) { return assets::flat(srgbToLin(c), rough, metal, em); };
   rnd::Material dark = mat({.17f, .18f, .2f}, .42f, .85f), steel = mat({.62f, .64f, .67f}, .3f, .95f), orange = mat({.92f, .46f, .08f}, .48f, .1f),
-                suit = mat({.60f, .62f, .66f}, .86f, 0), glove = mat({1, 1, 1}, .78f, 0), tipMat = mat({.25f, .26f, .29f}, .75f, 0), rubber = mat({.09f, .095f, .1f}, .8f, 0), screen = mat({.01f, .04f, .05f}, .35f, 0, {.004f, .035f, .045f}),
+                rubber = mat({.09f, .095f, .1f}, .8f, 0), screen = mat({.01f, .04f, .05f}, .35f, 0, {.004f, .035f, .045f}),
                 line = mat({.05f, .25f, .28f}, .4f, 0, {.01f, .12f, .14f}), led = mat({.1f, .5f, .2f}, .4f, 0, {.04f, .55f, .12f}), wood = mat({.36f, .22f, .12f}, .55f, 0);
   auto add = [&](int item, MeshData m, const rnd::Material& mt, const mat4& M = mat4()) {
     mg::finish(m); Part p; p.mesh = upload(m); p.mat = mt; p.M = M; items[item].push_back(std::move(p));
   };
   auto box = [&](int item, vec3 size, vec3 at, const rnd::Material& mt, float round = .008f, float pitch = 0) { add(item, mg::roundBox(size, std::min(round, std::min(size.x, std::min(size.y, size.z)) * .45f)), mt, translate(at) * rotX(pitch)); };
   auto rod = [&](int item, std::vector<vec3> path, std::vector<float> r, const rnd::Material& mt, int sides = 14) { add(item, mg::tube(path, r, sides), mt); };
-  // рука в перчатке скафандра: пальцы обхватывают рукоять.
-  // c — середина хвата, g — вдоль рукояти (в сторону большого пальца), n — куда смотрит ладонь, f — куда заворачиваются пальцы
+  // рука в перчатке скафандра (hands.cpp); материалы кисти — с процедурной фактурой ткани и кожи
+  rnd::Material cloth = mat({1, 1, 1}, .9f, 0), leather = mat({1, 1, 1}, .52f, 0), armour = mat({.13f, .135f, .15f}, .56f, .15f), plate = mat({.2f, .21f, .23f}, .42f, .7f),
+                ring = mat({.55f, .56f, .58f}, .34f, .95f), stripe = mat({.8f, .4f, .08f}, .5f, .1f);
+  cloth.kind = 4; cloth.refract = 1.f;        // стиль 4 — плетёная ткань
+  leather.kind = 4; leather.refract = .7652f;  // стиль 3 — морщинистая кожа
   auto hand = [&](int item, vec3 c, vec3 g, vec3 n, vec3 f, float R, vec3 elbow) {
-    g = normalize(g); n = normalize(n - g * dot(n, g)); f = normalize(f - g * dot(f, g) - n * dot(f, n));
-    const float hs = 1.14f;
-    auto at = [&](float u, float th, float rad) { return c + g * (u * hs) + (n * std::cos(th) + f * std::sin(th)) * rad; };
-    std::vector<Bone> palm, tips; std::vector<vec3> knuckles, tipPts;
-    vec3 wrist = c + n * (R + .024f * hs) - f * (.052f * hs) - g * (.012f * hs);
-    const float u[4] = {.029f, .008f, -.013f, -.033f}, rr[4] = {.0099f, .0103f, .0097f, .0086f};
-    for (int k = 0; k < 4; k++) {
-      float r = rr[k] * hs;
-      vec3 j0 = at(u[k], .12f, R + r + .006f), j1 = at(u[k], 1.2f, R + r * 1.02f), j2 = at(u[k], 2.2f, R + r * .9f), j3 = at(u[k], k == 3 ? 3.25f : 3.0f, R + r * .82f);
-      palm.push_back({wrist + g * (u[k] * .35f), j0, .021f * hs, r * 1.28f});
-      palm.push_back({j0, j1, r * 1.12f, r}); palm.push_back({j1, j2, r, r * .94f});
-      tips.push_back({j2, j3, r * 1.02f, r * .9f}); knuckles.push_back(j0); tipPts.push_back(j3);
-    }
-    palm.push_back({wrist, c + n * (R + .016f * hs) - g * (.028f * hs), .025f * hs, .017f * hs});   // ребро ладони
-    vec3 t0 = wrist + g * (.028f * hs) + f * (.008f * hs), t1 = at(.047f, -.5f, R + .019f * hs), t2 = at(.042f, -1.2f, R + .012f * hs), t3 = at(.033f, -1.75f, R + .01f * hs);
-    palm.push_back({t0, t1, .019f * hs, .0135f * hs}); palm.push_back({t1, t2, .0128f * hs, .0115f * hs});
-    tips.push_back({t2, t3, .0117f * hs, .0099f * hs}); tipPts.push_back(t3);
-    // перчатка: ткань сверху, резиновые накладки там, где ладонь касается рукояти
-    MeshData m = sdfMesh(palm, 120, .2f);
-    vec3 cloth = srgbToLin({.66f, .68f, .72f}), grip = srgbToLin({.27f, .28f, .31f});
-    for (Vertex& v : m.v) {
-      vec3 q = vec3(v.px, v.py, v.pz) - c; q = q - g * dot(q, g);
-      float inner = sstep(R + .0075f * hs, R + .0028f * hs, length(q)), seam = vnoise2(v.px * 900, v.py * 900 + v.pz * 700, 3);
-      vec3 col = lerp(cloth, grip, inner) * (.9f + .2f * seam);
-      v.col[0] = (uint8_t)(saturate(col.x) * 255); v.col[1] = (uint8_t)(saturate(col.y) * 255); v.col[2] = (uint8_t)(saturate(col.z) * 255);
-    }
-    add(item, std::move(m), glove);
-    add(item, sdfMesh(tips, 90, .2f), tipMat);
-    // щитки на костяшках и пластина на тыльной стороне
-    auto basis = [](vec3 o, vec3 x, vec3 y, vec3 z) { mat4 M; M.m[0] = x.x; M.m[1] = x.y; M.m[2] = x.z; M.m[4] = y.x; M.m[5] = y.y; M.m[6] = y.z; M.m[8] = z.x; M.m[9] = z.y; M.m[10] = z.z; M.m[12] = o.x; M.m[13] = o.y; M.m[14] = o.z; return M; };
-    for (int k = 0; k < 4; k++) {
-      vec3 out = normalize(knuckles[(size_t)k] - (c + g * (u[k] * hs))), along_ = normalize(cross(g, out));
-      add(item, mg::ellipsoid({.0082f * hs, .0048f * hs, .0105f * hs}, 12, 8), orange, basis(knuckles[(size_t)k] + out * (.0098f * hs), g, out, along_));
-    }
-    { vec3 mid = (knuckles[1] + knuckles[2]) * .5f, centre = lerp(wrist, mid, .5f) + n * (.0165f * hs), x = normalize(mid - wrist), y = normalize(n - x * dot(n, x)), z = cross(x, y);
-      add(item, mg::roundBox({.036f * hs, .008f * hs, .046f * hs}, .0035f), dark, basis(centre, x, y, z)); }
-    // предплечье: ткань со складками, манжета и кольцо герметизации
-    vec3 d = elbow - wrist; float len = length(d); vec3 dir = d * (1 / len);
-    std::vector<vec3> path; std::vector<float> rad;
-    for (int i = 0; i <= 26; i++) {
-      float t = i / 26.f; path.push_back(wrist + d * t + vec3(0, -.018f, 0) * std::sin(t * PI));
-      rad.push_back((.027f + .019f * sstep(0.f, .75f, t) + (t > .18f ? .0042f * std::sin(t * 52) * (1 - t * .4f) : 0)) * hs);
-    }
-    rod(item, path, rad, suit, 20);
-    auto band = [&](float from, float to, float r, const rnd::Material& mt) { rod(item, {wrist + dir * from, wrist + dir * ((from + to) * .5f), wrist + dir * to}, {r * .96f, r, r * .96f}, mt, 22); };
-    band(.026f, .046f, .0325f * hs, orange); band(.046f, .078f, .034f * hs, dark);
-    { vec3 y = normalize(vec3(0, 1, 0) - dir * dir.y), x = dir, z = cross(x, y), o = wrist + dir * .062f + y * (.036f * hs);
-      add(item, mg::roundBox({.026f, .009f, .022f}, .003f), rubber, basis(o, x, y, z)); add(item, mg::roundBox({.014f, .0015f, .011f}, .0006f), line, basis(o + y * .0048f, x, y, z)); }
+    HandModel H = handModel(c, g, n, f, R, elbow);
+    auto part = [&](MeshData& m, const rnd::Material& mt) { if (m.i.empty()) return; Part p; p.mesh = upload(m); p.mat = mt; items[item].push_back(std::move(p)); };
+    part(H.cloth, cloth); part(H.leather, leather); part(H.rubber, armour); part(H.dark, plate); part(H.metal, ring); part(H.accent, stripe); part(H.screen, line);
   };
   // бур
   box(H_DRILL, {.085f, .095f, .22f}, {0, 0, 0}, orange, .02f); box(H_DRILL, {.092f, .045f, .09f}, {0, .03f, .02f}, dark, .012f);
