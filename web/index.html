@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Кот-бариста">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Кот-бариста</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff5e6; font: 600 17px/1.4 -apple-system, system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; touch-action: none; }
+  #stage { position: fixed; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); right: env(safe-area-inset-right); }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 20px; background: #2b1b33; }
+  #load img { width: 96px; height: 96px; border-radius: 22px; }
+  #bar { width: min(360px, 70vw); height: 14px; border-radius: 7px; background: #4a3357; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: #ffb341; }
+  button { font: inherit; font-size: 22px; padding: 12px 48px; border: 0; border-radius: 30px; background: #57c24f; color: #fff; }
+  small { opacity: .75; max-width: 460px; }
+  #turn { display: none; z-index: 3; }
+  @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="canvas"></canvas></div>
+<div id="load" class="screen">
+  <img src="icon-180.png" alt="">
+  <div id="msg">Котик открывает кафе…</div>
+  <div id="bar"><i></i></div>
+  <button id="play" hidden>Играть</button>
+  <small id="tip" hidden>Чтобы играть во весь экран: нажмите «Поделиться», потом «На экран „Домой“» и запустите с иконки.</small>
+</div>
+<div id="turn" class="screen"><div style="font-size:56px">📱↻</div><div>Поверни телефон боком</div></div>
+<script>
+'use strict';
+const VER = '@VER@', PARTS = @PARTS@, SIZE = @SIZE@, RAW = @RAW@;
+const canvas = document.getElementById('canvas'), stage = document.getElementById('stage');
+const msg = document.getElementById('msg'), bar = document.querySelector('#bar i'), play = document.getElementById('play');
+let running = false, syncing = false, ready;
+const runtimeReady = new Promise(r => ready = r);
+
+function fail(text) { document.getElementById('load').hidden = false; play.hidden = true; msg.textContent = 'Не получилось запустить: ' + text; }
+function fit() {
+  const k = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(stage.clientWidth * k)), h = Math.max(1, Math.round(stage.clientHeight * k));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+}
+function sync() {   // сохранения: память → IndexedDB
+  if (syncing || !running) return; syncing = true;
+  Module.FS.syncfs(false, () => syncing = false);
+}
+window.Module = {
+  canvas,
+  preRun: [() => {
+    Module.ENV.XDG_CONFIG_HOME = '/save'; Module.ENV.HOME = '/save'; Module.ENV.LANG = 'ru_RU.UTF-8';
+    Module.FS.mkdir('/save'); Module.FS.mount(Module.IDBFS, {}, '/save');
+    Module.addRunDependency('save'); Module.FS.syncfs(true, () => Module.removeRunDependency('save'));
+  }],
+  onRuntimeInitialized: () => ready(),
+  print: t => console.log(t), printErr: t => console.log(t),
+  onAbort: e => fail(String(e)),
+};
+
+async function download() {
+  let got = 0; const chunks = [];
+  for (const p of PARTS) {
+    const res = await fetch(p + '?v=' + VER);
+    if (!res.ok) throw new Error('файл ' + p + ' не скачался (' + res.status + ')');
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length; bar.style.width = Math.min(95, got / SIZE * 95) + '%';
+    }
+  }
+  if (!window.DecompressionStream) throw new Error('нужен iOS 16.4 или новее');
+  msg.textContent = 'Расставляем чашки…';
+  // распаковка сразу в память игры, без лишней копии
+  const ptr = Module._malloc(RAW);
+  if (!ptr) throw new Error('не хватает памяти');
+  const out = new Blob(chunks).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  chunks.length = 0;
+  let at = 0;
+  for (;;) {
+    const { done, value } = await out.read();
+    if (done) break;
+    Module.HEAPU8.set(value, ptr + at); at += value.length;
+  }
+  if (at !== RAW) throw new Error('файл игры повреждён, обновите страницу');
+  return ptr;
+}
+
+function start(ptr) {
+  fit();
+  const code = Module._qstart(ptr, RAW, 2, 0.85);
+  Module._free(ptr);
+  if (code) return fail('ошибка ' + code + (code === 3 ? ' (нет WebGL 2)' : ''));
+  running = true; document.getElementById('load').hidden = true;
+  if (document.hidden) Module._qvisible(0);
+}
+
+const send = (type, e) => {
+  if (!running || !e.isPrimary) return;
+  const r = canvas.getBoundingClientRect();
+  Module._qinput(type, (e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height);
+};
+canvas.addEventListener('pointerdown', e => { try { canvas.setPointerCapture(e.pointerId); } catch (_) {} send(0, e); });
+canvas.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'mouse') send(1, e); });
+canvas.addEventListener('pointerup', e => send(2, e));
+canvas.addEventListener('pointercancel', e => send(2, e));
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); sync(); location.reload(); });
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+new ResizeObserver(fit).observe(stage);
+document.addEventListener('visibilitychange', () => { if (running) { Module._qvisible(document.hidden ? 0 : 1); if (document.hidden) sync(); } });
+window.addEventListener('pagehide', sync);
+setInterval(sync, 2000);
+
+const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone) document.getElementById('tip').hidden = false;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+const script = document.createElement('script');
+script.src = 'index.js?v=' + VER; script.onerror = () => fail('index.js не скачался');
+Module.locateFile = f => f + '?v=' + VER;
+document.body.appendChild(script);
+
+runtimeReady.then(download).then(ptr => {
+  bar.style.width = '100%'; msg.textContent = 'Кафе готово!'; play.hidden = false;
+  play.onclick = () => { play.hidden = true; msg.textContent = 'Открываем…'; setTimeout(() => { try { start(ptr); } catch (e) { fail(e.message || String(e)); } }, 60); };
+}).catch(e => fail(e.message || String(e)));
+</script>
+</body>
+</html>

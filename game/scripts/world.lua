@@ -470,6 +470,8 @@ function W.camera(dt, t, mode, snap)
     p, a, f = V(0, 2.75, 5.6), V(0, .74, -.6), 41
     if mode == "menu" then p, a = V(-.7 + math.sin(t * .21) * .9, 2.55 + math.sin(t * .34) * .12, 6.0), V(-.35, 1.0, -.8) end
     if mode == "result" then p, a = V(.5, 2.6, 5.5), V(.88, .9, -.6) end
+    local sw, sh = screen_size()
+    if sw > sh * 1.9 then f = f - 1.6 end      -- на длинных экранах над стеной не должно проглядывать небо
     wantX = mode == "result" and -1.2 or -1.85
   end
   local e = (snap or W.jump) and 1 or 1 - math.exp(-dt * 3.5)

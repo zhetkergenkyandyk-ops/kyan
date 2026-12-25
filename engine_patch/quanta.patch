@@ -1,8 +1,54 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 667a5f4..2606c78 100644
+index 667a5f4..3383fc3 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -36,11 +36,19 @@ if(ANDROID)
+@@ -13,12 +13,16 @@ list(FILTER LUA_SRC EXCLUDE REGEX ".*/(lua|luac|onelua|ltests)\\.c$")
+ set(IMGUI_SRC ${TP}/imgui/imgui.cpp ${TP}/imgui/imgui_draw.cpp ${TP}/imgui/imgui_tables.cpp ${TP}/imgui/imgui_widgets.cpp
+   ${TP}/imgui/imgui_stdlib.cpp ${TP}/imgui/imgui_stacklayout.cpp ${TP}/imguizmo/ImGuizmo.cpp
+   ${TP}/texteditor/TextEditor.cpp ${TP}/texteditor/LanguageDefinitions.cpp)
+-if(NOT ANDROID)
++if(NOT ANDROID AND NOT EMSCRIPTEN)
+   list(APPEND IMGUI_SRC ${TP}/imgui/backends/imgui_impl_glfw.cpp)
+ endif()
+ add_library(quanta_tp STATIC ${LUA_SRC} ${IMGUI_SRC} ${TP}/meshoptimizer/simplifier.cpp ${TP}/meshoptimizer/allocator.cpp)
+ target_include_directories(quanta_tp PUBLIC ${TP} ${TP}/imgui ${TP}/imgui/backends ${TP}/imguizmo ${TP}/texteditor ${TP}/lua ${TP}/vulkan)
+ target_compile_definitions(quanta_tp PUBLIC GLFW_INCLUDE_NONE IMGUI_DEFINE_MATH_OPERATORS)
++if(EMSCRIPTEN)
++  target_include_directories(quanta_tp PUBLIC ${TP}/glfw-3.4.bin.WIN64/include)
++  target_compile_options(quanta_tp PUBLIC -fwasm-exceptions -sSUPPORT_LONGJMP=wasm)
++endif()
+ if(WIN32 OR ANDROID)
+   # Android: заголовок GLFW нужен только ради кодов клавиш (сама библиотека не используется)
+   target_include_directories(quanta_tp PUBLIC ${TP}/glfw-3.4.bin.WIN64/include)
+@@ -29,6 +33,27 @@ else()
+ endif()
+ target_compile_options(quanta_tp PRIVATE -O2 -w)
+ 
++if(EMSCRIPTEN)
++  # веб-версия игры (iPhone и любые браузеры): только игра, WebGL 2, без редактора и импорта чужих форматов
++  list(FILTER SRC EXCLUDE REGEX ".*/src/(main|cli)\\.cpp$")
++  list(FILTER SRC EXCLUDE REGEX ".*/src/platform/(app|app_android|android_main)\\.cpp$")
++  list(FILTER SRC EXCLUDE REGEX ".*/src/(gfx/vk|render/renderer|render/swrt|render/import)\\.cpp$")
++  list(FILTER SRC EXCLUDE REGEX ".*/src/editor/.*")
++  list(APPEND SRC ${CMAKE_SOURCE_DIR}/src/editor/ui.cpp ${CMAKE_SOURCE_DIR}/src/editor/i18n.cpp)
++  add_executable(quanta ${SRC})
++  target_include_directories(quanta PRIVATE ${CMAKE_SOURCE_DIR}/src)
++  target_compile_definitions(quanta PRIVATE QUANTA_GLES)
++  target_compile_options(quanta PRIVATE -O2 -w)
++  target_compile_options(quanta PRIVATE "SHELL:$<$<COMPILE_LANGUAGE:CXX>:-include cstdlib -include algorithm>")
++  target_compile_options(quanta_tp PRIVATE "SHELL:$<$<COMPILE_LANGUAGE:CXX>:-include cstdlib -include algorithm>")
++  target_link_libraries(quanta PRIVATE quanta_tp)
++  target_link_options(quanta PRIVATE -O2 -fwasm-exceptions -sSUPPORT_LONGJMP=wasm -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
++    -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sMAXIMUM_MEMORY=1610612736 -sSTACK_SIZE=2097152 -sENVIRONMENT=web -sFORCE_FILESYSTEM=1 -lidbfs.js
++    -sEXPORTED_FUNCTIONS=_main,_qstart,_qinput,_qvisible,_malloc,_free -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,ENV,HEAPU8,HEAPF32,addRunDependency,removeRunDependency
++    "--shell-file=${CMAKE_SOURCE_DIR}/res/web_shell.html")
++  set_target_properties(quanta PROPERTIES SUFFIX ".html" OUTPUT_NAME "index")
++  return()
++endif()
+ if(ANDROID)
+   # игра для Android: libquanta.so для NativeActivity (без редактора); APK собирает сам редактор (src/editor/apk.cpp)
+   list(FILTER SRC EXCLUDE REGEX ".*/src/(main|cli)\\.cpp$")
+@@ -36,11 +61,19 @@ if(ANDROID)
    list(FILTER SRC EXCLUDE REGEX ".*/src/editor/.*")
    list(APPEND SRC ${CMAKE_SOURCE_DIR}/src/editor/ui.cpp ${CMAKE_SOURCE_DIR}/src/editor/i18n.cpp)
    set(GLUE ${ANDROID_NDK}/sources/android/native_app_glue)
@@ -22,7 +68,7 @@ index 667a5f4..2606c78 100644
    add_executable(quanta ${SRC})
  endif()
  target_include_directories(quanta PRIVATE ${CMAKE_SOURCE_DIR}/src)
-@@ -75,6 +83,10 @@ if(WIN32)
+@@ -75,6 +108,10 @@ if(WIN32)
    set_target_properties(quanta PROPERTIES OUTPUT_NAME "Quanta")
  elseif(ANDROID)
    target_link_libraries(quanta PRIVATE android log dl m)
@@ -33,22 +79,54 @@ index 667a5f4..2606c78 100644
  else()
    find_package(glfw3 REQUIRED)
    find_package(Threads REQUIRED)
+diff --git a/res/web_shell.html b/res/web_shell.html
+new file mode 100644
+index 0000000..90ecfc7
+--- /dev/null
++++ b/res/web_shell.html
+@@ -0,0 +1,2 @@
++<!doctype html><meta charset="utf-8"><canvas id="canvas"></canvas>
++{{{ SCRIPT }}}
+diff --git a/src/core/jobs.cpp b/src/core/jobs.cpp
+index 4c9f156..37e23c3 100644
+--- a/src/core/jobs.cpp
++++ b/src/core/jobs.cpp
+@@ -29,6 +29,9 @@ thread_local int t_depth = 0;   // > 0 — поток выполняет кус
+ int total() {
+   int t = s_total.load(std::memory_order_relaxed); if (t > 0) return t;
+   unsigned hw = std::thread::hardware_concurrency(); t = (int)std::max(1u, hw ? hw : 1u);
++#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++  t = 1;   // в браузере без потоков всё делается в основном
++#endif
+   if (const char* e = std::getenv("QUANTA_THREADS")) { int v = std::atoi(e); if (v >= 1) t = std::min(v, 256); }
+   s_total.store(t, std::memory_order_relaxed); return t;
+ }
 diff --git a/src/editor/ui.cpp b/src/editor/ui.cpp
-index 5f1e270..f3ec3de 100644
+index 5f1e270..f5b4e72 100644
 --- a/src/editor/ui.cpp
 +++ b/src/editor/ui.cpp
-@@ -1,7 +1,11 @@
+@@ -1,15 +1,19 @@
  #include "i18n.h"
  #include "ui.h"
 +#include "../scene/node.h"
  #include "../core/util.h"
  #include "../gfx/res.h"
+-#ifndef __ANDROID__
 +#ifdef QUANTA_GLES
 +#include "../gfx/gles.h"
 +#endif
- #ifndef __ANDROID__
++#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
  #include <imgui_impl_glfw.h>
  #endif
+ #include <stb_image.h>
+ #include <cstring>
+ #include <algorithm>
+ #include <unordered_map>
+-#ifndef __ANDROID__
++#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+ #include <GLFW/glfw3.h>
+ #else
+ #include "../platform/app.h"
 @@ -58,6 +62,10 @@ static void addFonts(float sz) {
    fontTitle = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), sz * 1.45f);
    fontHud = add(QF(kFontBoldLat), QF(kFontBoldCyr), QF(kFontBoldLatX), QF(kFontBoldCyrX), 48.f);   // надписи игры (масштабируются)
@@ -60,6 +138,24 @@ index 5f1e270..f3ec3de 100644
    io.FontDefault = fontMain;
    // символы, которых нет в подмножестве Noto Sans: → ✓ ● — рисуем сами
    struct CG { ImWchar c; int id; float size; }; std::vector<CG> cg;
+@@ -131,7 +139,7 @@ bool init(GLFWwindow* w, float sc, const std::string& iniPath) {
+   int iw, ih, ic; uint8_t* px = stbi_load_from_memory(kIconAtlasPng, (int)sizeof kIconAtlasPng, &iw, &ih, &ic, 4);
+   if (px) { s_iconTex = texFromRGBA(px, iw, ih, false, false, GL_CLAMP_TO_EDGE); stbi_image_free(px); }
+   for (auto& r : kIconRects) s_icons[r.name] = r;
+-#ifndef __ANDROID__
++#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+   ImGui_ImplGlfw_InitForOther(w, true);
+ #else
+   (void)w; io.BackendPlatformName = "quanta_android"; io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
+@@ -140,7 +148,7 @@ bool init(GLFWwindow* w, float sc, const std::string& iniPath) {
+   s_pipe = gpu::graphics(d);
+   return s_pipe != VK_NULL_HANDLE;
+ }
+-#ifndef __ANDROID__
++#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+ void shutdown() { ImGui_ImplGlfw_Shutdown(); ImGui::DestroyContext(); }
+ void newFrame() { ImGui_ImplGlfw_NewFrame(); ImGui::NewFrame(); }
+ #else
 @@ -185,6 +193,50 @@ void newFrame() {
  }
  #endif
@@ -120,7 +216,7 @@ index 5f1e270..f3ec3de 100644
  Icon icon(const char* name, bool big) {
    Icon r; std::string k = std::string(name) + (big || s_scale > 1.3f ? "@2" : "@1");
 diff --git a/src/game/lua_api.cpp b/src/game/lua_api.cpp
-index 688b6c1..0d9c5f5 100644
+index 688b6c1..b70c155 100644
 --- a/src/game/lua_api.cpp
 +++ b/src/game/lua_api.cpp
 @@ -790,6 +790,21 @@ static int ph_sphere_cast(lua_State* L) {
@@ -136,7 +232,7 @@ index 688b6c1..0d9c5f5 100644
 +static int g_load_text(lua_State* L) { std::string t; if (fs::readText(saveFile(L, luaL_checkstring(L, 1)), t)) lua_pushlstring(L, t.data(), t.size()); else lua_pushnil(L); return 1; }
 +static int g_screen_size(lua_State* L) { Runtime* R = needRT(L); lua_pushnumber(L, R->vpSize.x); lua_pushnumber(L, R->vpSize.y); return 2; }
 +static int g_is_mobile(lua_State* L) {
-+#ifdef __ANDROID__
++#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
 +  lua_pushboolean(L, 1);
 +#else
 +  lua_pushboolean(L, 0);
@@ -216,10 +312,10 @@ index dfab89a..5d0f65f 100644
    bool framePacing = true; // ровный шаг времени: при ограничении кадров время кадра для анимации и физики — ровно период (дрожание часов не дёргает движение)
 diff --git a/src/gfx/gles.cpp b/src/gfx/gles.cpp
 new file mode 100644
-index 0000000..94d6b18
+index 0000000..5a17888
 --- /dev/null
 +++ b/src/gfx/gles.cpp
-@@ -0,0 +1,203 @@
+@@ -0,0 +1,245 @@
 +// Quanta: слой gpu:: поверх OpenGL ES 3.0 — для телефонов (вместо Vulkan: работает на любом Android, без сложных драйверных возможностей).
 +// Дескрипторы Vulkan здесь — просто номера объектов GL: буферы, текстуры; «bindless»-индекс — номер в таблице текстур.
 +#include "vk.h"
@@ -234,6 +330,10 @@ index 0000000..94d6b18
 +#include <android/native_window.h>
 +#include "../platform/app.h"
 +#include "../platform/android.h"
++#elif defined(__EMSCRIPTEN__)
++#include <emscripten/html5.h>
++#include <unordered_map>
++#include "../platform/app.h"
 +#else
 +#include <GLFW/glfw3.h>
 +#include "../platform/app.h"
@@ -266,6 +366,10 @@ index 0000000..94d6b18
 +  eglSwapInterval(s_dpy, 1);
 +  return true;
 +}
++#elif defined(__EMSCRIPTEN__)
++static EMSCRIPTEN_WEBGL_CONTEXT_HANDLE s_ctx = 0;
++// в WebGL 2 буфер не может быть сразу вершинным и индексным — для индексов держим вторую копию
++static std::unordered_map<GLuint, GLuint> s_ibo;
 +#else
 +static GLFWwindow* s_win = nullptr;
 +#endif
@@ -275,10 +379,19 @@ index 0000000..94d6b18
 +GLuint glName(VkBuffer b) { return (GLuint)(uintptr_t)b; }
 +GLuint glName(const Image& im) { return (GLuint)(uintptr_t)im.img; }
 +void framebufferSize(int& w, int& h) { w = s_w; h = s_h; }
++GLuint glIndex(VkBuffer b) {
++#ifdef __EMSCRIPTEN__
++  auto it = s_ibo.find(glName(b)); return it == s_ibo.end() ? 0 : it->second;
++#else
++  return glName(b);
++#endif
++}
 +
 +static void querySize() {
 +#ifdef __ANDROID__
 +  if (s_surf != EGL_NO_SURFACE) { EGLint w = 0, h = 0; eglQuerySurface(s_dpy, s_surf, EGL_WIDTH, &w); eglQuerySurface(s_dpy, s_surf, EGL_HEIGHT, &h); if (w > 0 && h > 0) { s_w = w; s_h = h; } }
++#elif defined(__EMSCRIPTEN__)
++  int w = 0, h = 0; emscripten_webgl_get_drawing_buffer_size(s_ctx, &w, &h); if (w > 0 && h > 0) { s_w = w; s_h = h; }
 +#else
 +  int w = 0, h = 0; glfwGetFramebufferSize(s_win, &w, &h); if (w > 0 && h > 0) { s_w = w; s_h = h; }
 +#endif
@@ -293,6 +406,13 @@ index 0000000..94d6b18
 +  const EGLint ca[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
 +  s_ctx = eglCreateContext(s_dpy, s_cfg, EGL_NO_CONTEXT, ca); if (s_ctx == EGL_NO_CONTEXT) { logf("GLES: контекст не создан (0x%x)", eglGetError()); return false; }
 +  if (!makeSurface()) return false;
++#elif defined(__EMSCRIPTEN__)
++  (void)win;
++  EmscriptenWebGLContextAttributes at; emscripten_webgl_init_context_attributes(&at);
++  at.majorVersion = 2; at.alpha = false; at.depth = false; at.stencil = false; at.antialias = false; at.powerPreference = EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE;
++  s_ctx = emscripten_webgl_create_context("#canvas", &at); if (s_ctx <= 0) { logf("WebGL 2 недоступен"); return false; }
++  emscripten_webgl_make_context_current(s_ctx);
++  bool aniso = emscripten_webgl_enable_extension(s_ctx, "EXT_texture_filter_anisotropic");
 +#else
 +  s_win = win ? win : app::win; glfwMakeContextCurrent(s_win); glfwSwapInterval(0);
 +#endif
@@ -302,7 +422,12 @@ index 0000000..94d6b18
 +  GLint mt = 2048; glGetIntegerv(GL_MAX_TEXTURE_SIZE, &mt); props.limits.maxImageDimension2D = (uint32_t)mt; props.limits.maxSamplerAnisotropy = 1;
 +  logf("GLES: %s — %s, окно %dx%d", deviceName.c_str(), v ? v : "?", s_w, s_h);
 +  glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-+  if (const char* ex = (const char*)glGetString(GL_EXTENSIONS)) if (std::strstr(ex, "texture_filter_anisotropic")) { glGetFloatv(0x84FF /*MAX_MAX_ANISOTROPY_EXT*/, &s_aniso); s_aniso = std::min(s_aniso, 8.f); }
++#ifdef __EMSCRIPTEN__
++  if (aniso)
++#else
++  if (const char* ex = (const char*)glGetString(GL_EXTENSIONS)) if (std::strstr(ex, "texture_filter_anisotropic"))
++#endif
++  { glGetFloatv(0x84FF /*MAX_MAX_ANISOTROPY_EXT*/, &s_aniso); s_aniso = std::min(s_aniso, 8.f); }
 +  GLuint white = 0; glGenTextures(1, &white); glBindTexture(GL_TEXTURE_2D, white); uint32_t px = 0xffffffffu;
 +  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &px);
 +  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -332,9 +457,19 @@ index 0000000..94d6b18
 +// ---- ресурсы ----
 +Buffer buffer(VkDeviceSize size, VkBufferUsageFlags, bool, bool) {
 +  Buffer b; GLuint n = 0; glGenBuffers(1, &n); glBindBuffer(GL_COPY_WRITE_BUFFER, n); glBufferData(GL_COPY_WRITE_BUFFER, (GLsizeiptr)size, nullptr, GL_STATIC_DRAW);
-+  glBindBuffer(GL_COPY_WRITE_BUFFER, 0); b.buf = (VkBuffer)(uintptr_t)n; b.size = size; return b;
++  glBindBuffer(GL_COPY_WRITE_BUFFER, 0); b.buf = (VkBuffer)(uintptr_t)n; b.size = size;
++#ifdef __EMSCRIPTEN__
++  GLuint ib = 0; glGenBuffers(1, &ib); glBindVertexArray(0); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib); glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)size, nullptr, GL_STATIC_DRAW); s_ibo[n] = ib;
++#endif
++  return b;
 +}
-+void destroy(Buffer& b) { GLuint n = glName(b); if (n) glDeleteBuffers(1, &n); b = Buffer(); }
++void destroy(Buffer& b) {
++  GLuint n = glName(b);
++#ifdef __EMSCRIPTEN__
++  auto it = s_ibo.find(n); if (it != s_ibo.end()) { glDeleteBuffers(1, &it->second); s_ibo.erase(it); }
++#endif
++  if (n) glDeleteBuffers(1, &n); b = Buffer();
++}
 +static bool s_srgb(VkFormat f) { return f == VK_FORMAT_R8G8B8A8_SRGB || f == VK_FORMAT_B8G8R8A8_SRGB; }
 +Image image(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags, uint32_t mips, uint32_t layers, bool cube) {
 +  Image im; if (!w || !h || layers != 1 || cube) return im;
@@ -358,6 +493,9 @@ index 0000000..94d6b18
 +void freeTex(uint32_t id) { if (id && id < s_tex.size() && s_tex[id]) { s_tex[id] = 0; s_free.push_back(id); } }
 +void upload(Buffer& dst, VkDeviceSize off, const void* data, size_t n) {
 +  if (!glName(dst) || !n) return; glBindBuffer(GL_COPY_WRITE_BUFFER, glName(dst)); glBufferSubData(GL_COPY_WRITE_BUFFER, (GLintptr)off, (GLsizeiptr)n, data); glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
++#ifdef __EMSCRIPTEN__
++  auto it = s_ibo.find(glName(dst)); if (it != s_ibo.end()) { glBindVertexArray(0); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, it->second); glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, (GLintptr)off, (GLsizeiptr)n, data); }
++#endif
 +}
 +void uploadImage(Image& im, const void* px, size_t, bool genMips) {
 +  if (!glName(im)) return; glBindTexture(GL_TEXTURE_2D, glName(im)); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)im.w, (GLsizei)im.h, GL_RGBA, GL_UNSIGNED_BYTE, px);
@@ -373,7 +511,7 @@ index 0000000..94d6b18
 +void endFrame(Image&) {
 +#ifdef __ANDROID__
 +  if (s_surf != EGL_NO_SURFACE && !eglSwapBuffers(s_dpy, s_surf)) { EGLint e = eglGetError(); if (e == EGL_BAD_SURFACE || e == EGL_BAD_NATIVE_WINDOW) surfaceRecreate(); else logf("GLES: показ кадра 0x%x", e); }
-+#else
++#elif !defined(__EMSCRIPTEN__)   // в браузере кадр показывается сам
 +  glfwSwapBuffers(s_win);
 +#endif
 +  auto now = std::chrono::steady_clock::now(); s_frameMs = std::chrono::duration<float, std::milli>(now - s_last).count(); s_last = now;
@@ -425,10 +563,10 @@ index 0000000..94d6b18
 +}
 diff --git a/src/gfx/gles.h b/src/gfx/gles.h
 new file mode 100644
-index 0000000..53e85f7
+index 0000000..cdca33a
 --- /dev/null
 +++ b/src/gfx/gles.h
-@@ -0,0 +1,14 @@
+@@ -0,0 +1,15 @@
 +// Quanta: помощники сборки под OpenGL ES (QUANTA_GLES) — доступ к объектам GL за дескрипторами слоя gpu::
 +#pragma once
 +#include "vk.h"
@@ -439,6 +577,7 @@ index 0000000..53e85f7
 +GLuint glTex(uint32_t id);            // bindless-номер → текстура (0 — белая)
 +GLuint glName(const Buffer& b);
 +GLuint glName(VkBuffer b);
++GLuint glIndex(VkBuffer b);           // буфер для индексов (в вебе — отдельный)
 +GLuint glName(const Image& im);
 +GLuint glProgram(const char* vs, const char* fs);
 +void framebufferSize(int& w, int& h);
@@ -613,9 +752,128 @@ index 1308cce..51aec8e 100644
    std::string cfgText = readAsset(a, "android.cfg");
    app::touchConfig(cfgText.empty() ? "touch=1\njoystick=1\nlook=1\nbutton=32:Прыжок\nbutton=69:E\nbutton=-1:Огонь\n" : cfgText);
    AAsset* pk = AAssetManager_open(a->activity->assetManager, "game.pck", AASSET_MODE_BUFFER);
+diff --git a/src/platform/web_main.cpp b/src/platform/web_main.cpp
+new file mode 100644
+index 0000000..1734435
+--- /dev/null
++++ b/src/platform/web_main.cpp
+@@ -0,0 +1,113 @@
++// Веб-версия (Emscripten): игра в браузере — в первую очередь Safari на iPhone. WebGL 2, один поток.
++// Страница (web/shell.js) скачивает пак, кладёт его в память и вызывает qstart(); касания приходят через qinput().
++#ifdef __EMSCRIPTEN__
++#include "app.h"
++#include "../core/util.h"
++#include "../gfx/vk.h"
++#include "../render/renderer.h"
++#include "../render/mesh.h"
++#include "../render/import.h"
++#include "../scene/node.h"
++#include "../scene/world.h"
++#include "../editor/ui.h"
++#include "../editor/ed.h"
++#include "../game/runtime.h"
++#include "../game/audio.h"
++#include <emscripten.h>
++#include <emscripten/html5.h>
++#include <cstdlib>
++#include <cstdio>
++#include <memory>
++
++namespace {
++std::unique_ptr<game::Runtime> R;
++rnd::View* view = nullptr;
++gpu::Image uiImg;
++double last = 0;
++bool fresh = false, releaseLater = false;   // короткое касание должно прожить хотя бы один кадр
++bool away = false;
++
++void frame() {
++  app::poll();
++  if (!R) return;
++  double now = app::time(); float dt = (float)std::min(now - last, .1); last = now;
++  VkCommandBuffer c = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);
++  if ((int)uiImg.w != sw || (int)uiImg.h != sh) { gpu::destroy(uiImg); uiImg = gpu::image(sw, sh, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT); }
++  ui::newFrame();
++  ImDrawList* dl = ImGui::GetBackgroundDrawList(); ImVec2 sz = ImGui::GetIO().DisplaySize;
++  game::Runtime::FrameIn fi; fi.pos = {0, 0}; fi.size = sz; fi.focused = true; fi.hovered = true; fi.dt = dt;
++  R->update(fi);
++  rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y)); R->render(c, view, 0, dt);
++  dl->AddImage(ui::tex(rnd::viewTex(view)), {0, 0}, sz); R->drawHud(dl, {0, 0}, sz);
++  ui::render(c, uiImg, {0, 0, 0, 1});
++  gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
++  // конец кадра: разовые нажатия сняты, отложенное отпускание выполняется
++  for (bool& h : app::in.mhit) h = false;
++  app::in.dx = app::in.dy = app::in.wheel = 0;
++  if (releaseLater) { app::in.mb[0] = false; releaseLater = false; }
++  fresh = false;
++}
++}
++
++namespace app {
++Input in; GLFWwindow* win = nullptr; int width = 0, height = 0; bool hidden = false, vsync = true;
++bool create(int, int, bool, bool, const char*) { poll(); return width > 0; }
++void poll(double) { emscripten_get_canvas_element_size("#canvas", &width, &height); }
++bool shouldClose() { return false; }
++bool minimized() { return away; }
++void waitEvents(double) {}
++double time() { return emscripten_get_now() * .001; }
++bool focused() { return true; }
++void requestClose() {}
++void setVsync(bool) {} void setCursorLocked(bool) {} bool cursorLocked() { return false; } void toggleFullscreen() {} bool isFullscreen() { return true; }
++void openURL(const char*) {}
++}
++
++extern "C" {
++// type: 0 — коснулись, 1 — ведут, 2 — отпустили; координаты в пикселях холста
++EMSCRIPTEN_KEEPALIVE void qinput(int type, float x, float y) {
++  app::in.dx += x - app::in.mx; app::in.dy += y - app::in.my; app::in.mx = x; app::in.my = y;
++  if (type == 0) { app::in.mb[0] = true; app::in.mhit[0] = true; fresh = true; releaseLater = false; }
++  else if (type == 2) { if (fresh) releaseLater = true; else app::in.mb[0] = false; }
++}
++// страницу свернули или вернули
++EMSCRIPTEN_KEEPALIVE void qvisible(int visible) {
++  away = !visible; last = app::time();
++  if (R) { if (away) audio::setPaused(R.get(), true); else if (!R->paused) audio::setPaused(R.get(), false); }
++  if (away) { app::in.mb[0] = false; releaseLater = false; }
++}
++// пак уже в памяти страницы; после разбора его можно освобождать
++EMSCRIPTEN_KEEPALIVE int qstart(const uint8_t* pak, int size, int quality, float renderScale) {
++  if (!fs::mountPackMem(pak, (size_t)size)) return 1;
++  project::dir = "pck://"; game::Settings cfg; game::loadSettings("pck://", cfg);
++  cfg.quality = quality; cfg.renderScale = renderScale; cfg.dynamicRes = true; cfg.targetFps = 60; cfg.frameStats = false; cfg.polyCounter = false; cfg.frameLimit = -1;
++  if (!app::create(0, 0, true, false, "")) return 2;
++  meshes::setClustersEnabled(false);
++  if (!gpu::init(nullptr, true)) return 3;
++  rnd::init(); classdb::init();
++  float scale = std::max(1.f, std::min(app::width, app::height) / 720.f);
++  if (!ui::init(nullptr, scale, "")) return 4;
++  game::hud::font = ui::fontHud;
++  view = rnd::newView();
++  R = std::make_unique<game::Runtime>(); R->cfg = cfg; R->embedded = false;
++  std::string err; std::unique_ptr<Node> sc;
++  if (!cfg.mainScene.empty()) sc = loadSceneFile(project::abs(cfg.mainScene), &err);
++  if (!sc) { loge("сцена не загрузилась: %s", err.c_str()); R.reset(); return 5; }
++  R->start(std::move(sc), cfg.mainScene);
++  last = app::time();
++  emscripten_set_main_loop(frame, 0, false);
++  return 0;
++}
++}
++
++// в веб-версии модели только .glb — импорт чужих форматов (Assimp) не собирается
++namespace imp {
++static const std::string s_none;
++bool isForeign(const std::string&) { return false; }
++const std::string& patterns() { return s_none; }
++const std::string& formatNames() { return s_none; }
++bool toGlb(const std::string&, const std::vector<uint8_t>&, std::vector<uint8_t>&, std::string&, std::string*, const Opt&) { return false; }
++}
++
++int main() { return 0; }
++#endif
 diff --git a/src/render/renderer_gles.cpp b/src/render/renderer_gles.cpp
 new file mode 100644
-index 0000000..d53942f
+index 0000000..6c45ba1
 --- /dev/null
 +++ b/src/render/renderer_gles.cpp
 @@ -0,0 +1,276 @@
@@ -845,7 +1103,7 @@ index 0000000..d53942f
 +    const Material& m = d.mat;
 +    GLuint buf = gpu::glName(d.buf);
 +    if (buf != curBuf || d.vOff != curOff) {
-+      curBuf = buf; curOff = d.vOff; glBindBuffer(GL_ARRAY_BUFFER, buf); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buf);
++      curBuf = buf; curOff = d.vOff; glBindBuffer(GL_ARRAY_BUFFER, buf); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu::glIndex(d.buf));
 +      const GLsizei st = sizeof(Vertex); const char* b = (const char*)(uintptr_t)d.vOff;
 +      glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, st, b + offsetof(Vertex, px));
 +      glEnableVertexAttribArray(1); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, st, b + offsetof(Vertex, nx));
@@ -896,10 +1154,26 @@ index 0000000..d53942f
 +}
 +}
 diff --git a/src/scene/world.cpp b/src/scene/world.cpp
-index 2a83415..82afe46 100644
+index 2a83415..06d5845 100644
 --- a/src/scene/world.cpp
 +++ b/src/scene/world.cpp
-@@ -56,6 +56,7 @@ void watchFile(const std::string& key, const std::string& path, int64_t mt, bool
+@@ -35,6 +35,7 @@ struct WatchState { std::mutex m; std::vector<Watch> list; std::vector<std::pair
+ WatchState* watchState() {
+   static WatchState* ws = [] {
+     auto* p = new WatchState();
++#ifndef __EMSCRIPTEN__   // в браузере файлы не меняются и потоков нет
+     std::thread([p] {
+       for (;;) {
+         std::this_thread::sleep_for(std::chrono::seconds(1));
+@@ -47,6 +48,7 @@ WatchState* watchState() {
+           p->list.erase(std::remove_if(p->list.begin(), p->list.end(), [&](const Watch& w) { return w.key == c.first && w.model == c.second; }), p->list.end()); }
+       }
+     }).detach();
++#endif
+     return p;
+   }();
+   return ws;
+@@ -56,6 +58,7 @@ void watchFile(const std::string& key, const std::string& path, int64_t mt, bool
  }
  }
  
@@ -907,7 +1181,7 @@ index 2a83415..82afe46 100644
  uint32_t texture(const std::string& res, bool srgb) {
    if (res.empty()) return 0;
    std::string key = res + (srgb ? "#s" : "#l");
-@@ -268,6 +269,7 @@ struct RC {
+@@ -268,6 +271,7 @@ struct RC {
    std::vector<mat4> vBase; std::vector<uint16_t> vVarBase; uint64_t gSig = 0; AABB snapBox;
    // анимация (переживает пересборку кэша: свойства анимированного персонажа меняются каждый кадр)
    struct Anim { double last = -1; float t = 0, phase = 0, yaw = 0; vec3 lastPos, vel; bool init = false; int clip = -1;
@@ -915,7 +1189,7 @@ index 2a83415..82afe46 100644
      std::vector<mat4> prevBones, globals, prevGlobals; mat4 prevM; } anim;
    std::string animName; bool animPlay = true, animLoop = true, faceMotion = true; float animSpeed = 1, height = 1.8f; int animMode = 0;
    bool spatial = false, visible = true; mat4 local;
-@@ -453,13 +455,17 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
+@@ -453,13 +457,17 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
            if (!md->anims.empty() && (rc.animPlay || !rc.animName.empty())) {
              int clip = rc.animName.empty() ? 0 : md->findAnim(rc.animName);
              if (clip >= 0) {
@@ -934,3 +1208,16 @@ index 2a83415..82afe46 100644
                md->computeGlobals(T, R, S, A.globals); gl = &A.globals; animated = true;
              }
            }
+diff --git a/thirdparty/miniaudio.h b/thirdparty/miniaudio.h
+index 47332e1..ab92da6 100644
+--- a/thirdparty/miniaudio.h
++++ b/thirdparty/miniaudio.h
+@@ -18670,7 +18670,7 @@ static void ma_device__on_notification_rerouted(ma_device* pDevice)
+ #endif
+ 
+ #if defined(MA_EMSCRIPTEN)
+-EMSCRIPTEN_KEEPALIVE
++extern "C" EMSCRIPTEN_KEEPALIVE   /* Quanta: без extern "C" JavaScript не находит функцию в сборке C++ */
+ void ma_device__on_notification_unlocked(ma_device* pDevice)
+ {
+     ma_device__on_notification(ma_device_notification_init(pDevice, ma_device_notification_type_unlocked));
