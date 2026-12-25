@@ -616,6 +616,7 @@ float Fauna::update(const Planet& p, float dt, vec3 player, bool outside) {
       }
       b.acc += std::min(dt, .2f) / unitT;
       for (int n = 0; n < 48 && b.acc >= gait::STEP; n++, b.acc -= gait::STEP) gait::step(k.body, s, cmd, GAIT_NET);
+      b.acc = std::min(b.acc, gait::STEP);   // при очень низком FPS не копить долг
       if (!(std::fabs(s.pitch) < .7f && std::fabs(s.roll) < .7f && s.z > .45f && s.z < 1.45f)) { float v = s.v, ph = s.phase; gait::reset(k.body, s); s.v = v; s.phase = ph; }
     } else b.gait.v += clampf(cmd.v - b.gait.v, -dt / unitT * .4f, dt / unitT * .4f);   // далеко — без физики
     b.speed = b.gait.v * unitV;
