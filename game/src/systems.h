@@ -9,7 +9,7 @@ enum Upgrade { U_TANK, U_ENGINE, U_RADIATOR, U_PANELS, U_ARMOR, U_SUITFILTER, U_
 
 struct Cost { int res, n; };
 // снаряжение, которое собирают на верстаке
-enum Gear { G_SPEAR, G_NAILER, G_SHOTGUN, G_NAILS, G_SHELLS, G_FLARES, G_COUNT };
+enum Gear { G_SPEAR, G_NAILER, G_SHOTGUN, G_NAILS, G_SHELLS, G_FLARES, G_MEDKIT, G_COUNT };
 struct GearDef { const char *name, *info; Cost need[3]; int amount; };
 const GearDef& gearDef(int g);
 struct FaultDef { const char *name, *where, *part, *symptom; Cost need[3]; bool outside; };
@@ -20,6 +20,10 @@ const UpgradeDef& upgradeDef(int u);
 struct Systems {
   float fuel = 55, o2 = 70, power = 75, heat = 12, hull = 86, air = 100;   // запасы корабля, %; топливо — единицы
   float suitO2 = 100, health = 100, filter = 100;
+  // выживание: сытость, вода, силы (всё в %) и сколько ещё секунд кровоточит рана
+  float food = 70, water = 62, stamina = 100, bleed = 0, condense = 0;
+  int canteen = 1, medkits = 1;       // порции во фляге и аптечки
+  static constexpr int CANTEEN = 5;
   int inv[R_COUNT] = {};
   int parts[F_COUNT] = {};
   bool fault[F_COUNT] = {}, known[F_COUNT] = {};
@@ -46,7 +50,10 @@ struct Systems {
   bool upgrade(int u);
   bool refine(int res);       // сырьё → топливо
   bool electrolyze();         // лёд → кислород в баки
-  bool patchHealth();         // углерод + полимер → медпакет
+  bool drink();                       // порция из фляги
+  bool eat(bool cooked, Rng& r);      // мясо: жареное на блоке двигателя сытнее, сырым можно отравиться
+  bool useMedkit();
+  bool meltIce();                     // лёд → вода во флягу
 
   // условия снаружи
   struct World {
@@ -56,6 +63,7 @@ struct Systems {
     bool breathable = false;  // за бортом можно дышать
     float toxin = 0, tempC = 20, radiation = .1f;
     bool moving = false;      // перелёт
+    float work = 0;           // 0 — отдых, 1 — бег или тяжёлая работа
   };
   void tick(float dt, const World& w, Rng& r);
   // перелёты и посадки

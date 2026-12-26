@@ -4,6 +4,7 @@
 #include "game.h"
 #include "space.h"
 
+static constexpr float CEILING = 600;   // выше этого над местом первой посадки — открытый космос
 static vec3 fwdOf(float yaw, float pitch) { return {-std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch)}; }
 static vec3 turned(const mat4& m, vec3 v) { return (m * vec4(v, 0)).xyz(); }
 
@@ -57,7 +58,7 @@ void Game::takeoff() {
   if (loc != LOC_SURFACE || who != IN_SHIP) return;
   float need = sys.takeoffFuel(planet->desc.gravity);
   if (sys.fuel < need) { say("Не хватает топлива на взлёт. Переработайте лёд, дейтерий или углерод у двигателя."); audio::play(SFX_ERROR); return; }
-  sys.fuel -= need; sys.heat = std::min(100.f, sys.heat + 10);
+  sys.fuel -= need; sys.heat = std::min(100.f, sys.heat + 4);
   loc = LOC_FLIGHT; seated = true; panel = P_NONE; door = 0; heading(shipYaw, 0); shipVel = {0, 9, 0}; yaw = 0; pitch = -.12f; shake = .5f;
   say("Корабль ваш. Мышь — штурвал, W/S — тяга, Пробел/Ctrl — вверх и вниз");
   audio::play(SFX_IMPACT, .4f, .7f);
@@ -80,7 +81,8 @@ void Game::enterAtmosphere() {
   buildSurface();
   loc = LOC_FLIGHT; boost = false; fade = 1.4f; shake = .8f;
   vec3 f = fwdOf(bestYaw, 0);
-  shipAt = planet->landing - f * 360 + vec3(0, 420, 0);
+  shipAt = planet->landing - f * 220 + vec3(0, 210, 0);
+  for (int i = 0; i <= 8; i++) { vec3 q = lerp(shipAt, planet->landing, i / 8.f); shipAt.y = std::max(shipAt.y, planet->height(q.x, q.z) + 70); }   // не в склон горы
   heading(bestYaw, -.38f);
   shipVel = f * 55 - vec3(0, 18, 0);
   dayBase = .33f - playTime / std::max(planet->desc.dayHours * 30, 200.f);
@@ -141,10 +143,10 @@ void Game::fly(float dt, const Controls& in) {
     const Planet& P = *planet;
     float rest = 0; const char* why = nullptr; bool flat = padHeight(rest, &why);
     float alt = shipAt.y + Ship::GROUND - floorAt(P, shipAt.x, shipAt.z);
-    float top = (boost ? 230.f : 85.f) * power;
-    vec3 want = fwd * (move > 0 ? move * top : move * 25) + right * (strafe * 28) + vec3(0, vert * 34, 0);
+    float top = (boost ? 260.f : 100.f) * power;
+    vec3 want = fwd * (move > 0 ? move * top : move * 25) + right * (strafe * 28) + vec3(0, vert * 55, 0);
     if (vert < 0) {   // у земли снижение само становится мягким, а нос выравнивается
-      want.y = std::min(want.y, -clampf(alt * .55f, 2.5f, 34.f));
+      want.y = std::min(want.y, -clampf(alt * .6f, 2.5f, 55.f));
       if (alt < 18) { aimPitch *= std::exp(-dt * 4); want.y = std::max(want.y, -std::max(2.5f, alt * .7f)); }
     }
     if (dry) { want = vec3(fwd.x, 0, fwd.z) * (std::max(move, 0.f) * 16) + vec3(0, -7, 0); if (noticeT <= 0) say("Топливо кончилось: садитесь на остатках тяги"); }
@@ -162,22 +164,22 @@ void Game::fly(float dt, const Controls& in) {
       if (hurt > .5f && hitCool <= 0) { sys.hull = std::max(0.f, sys.hull - hurt * (sys.up[U_ARMOR] ? .5f : 1)); hitCool = .7f; shake = 1; audio::play(SFX_IMPACT); say("Удар о землю! Корпус повреждён"); shipVel = shipVel * .4f; }
       shipAt.y = need; shipVel.y = std::max(shipVel.y, 0.f);
     }
-    if (P.lava && P.height(shipAt.x, shipAt.z) < P.waterLevel && alt < 6) { sys.hull = std::max(0.f, sys.hull - 4 * dt); sys.heat = std::min(100.f, sys.heat + 14 * dt); if (noticeT <= 0) say("Жар от лавы: уходите выше"); }
+    if (P.lava && P.height(shipAt.x, shipAt.z) < P.waterLevel && alt < 6) { sys.hull = std::max(0.f, sys.hull - 4 * dt); sys.heat = std::min(100.f, sys.heat + 9 * dt); if (noticeT <= 0) say("Жар от лавы: уходите выше"); }
     // посадка: снижаемся на Ctrl (или без топлива) и почти стоим
     if ((vert < 0 || dry) && length(shipVel) < 16) {
       float legs = shipAt.y - rest;
       if (flat && legs < .45f) touchdown(rest);
       else if (!flat && shipAt.y - need < .35f && noticeT <= 0 && why) say(why);
     }
-    if (loc == LOC_FLIGHT && shipAt.y - planet->landing.y > 1100) leaveAtmosphere();
+    if (loc == LOC_FLIGHT && shipAt.y - planet->landing.y > CEILING) leaveAtmosphere();
   } else {   // открытый космос
     float h; int n = space::nearest(system, spacePos, h);
     float starH = length(spacePos) - space::starRadius(system), near_ = std::min(h, starH);
     float sp = length(shipVel);
-    float top = (boost ? 3600.f : 650.f) * power; if (dry) top = 380;
-    top = std::min(top, std::max(90.f, near_ * .75f));   // у тел корабль сам сбавляет ход
+    float top = (boost ? 3200.f : 800.f) * power; if (dry) top = 420;
+    top = std::min(top, std::max(110.f, near_ * 1.2f));   // у тел корабль сам сбавляет ход
     if (pilot) {
-      if (move > 0) shipVel += fwd * ((boost ? 1500.f : 300.f) * move * dt);
+      if (move > 0) shipVel += fwd * ((boost ? 1800.f : 420.f) * move * dt);
       shipVel += right * (strafe * 220 * dt) + turned(R, {0, 1, 0}) * (vert * 220 * dt);
       if (move < 0) shipVel *= std::exp(-dt * 2.2f);
       // ассистент курса: скорость подтягивается к носу, чтобы не лететь боком
@@ -190,7 +192,7 @@ void Game::fly(float dt, const Controls& in) {
     if (!dry && pilot && move > 0) sys.fuel = std::max(0.f, sys.fuel - sys.flightFuel(sp * dt / space::AU, boost));
     // звезда жжёт
     float sr = space::starRadius(system);
-    if (starH < sr * 1.6f) { sys.heat = std::min(100.f, sys.heat + 18 * dt); if (noticeT <= 0) say("Слишком близко к звезде!"); }
+    if (starH < sr * 1.6f) { sys.heat = std::min(100.f, sys.heat + 11 * dt); if (noticeT <= 0) say("Слишком близко к звезде!"); }
     if (starH < sr * .5f) { spacePos = normalize(spacePos) * (sr * 1.5f); shipVel = vec3(0); }
     if (n < 0) return;
     const PlanetDesc& q = system.planets[(size_t)n]; float Rq = space::planetRadius(q);

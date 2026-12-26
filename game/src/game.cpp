@@ -125,7 +125,10 @@ void Game::die(const std::string& why) { screen = SCR_DEAD; deathReason = why; p
 
 // ---------------- ходьба ----------------
 void Game::walk(float dt, const Controls& in) {
-  float speed = (in.run ? 5.6f : 3.0f) * (sys.up[U_BOTTLE] ? .93f : 1);
+  if (sys.stamina <= 0) winded = true; else if (sys.stamina > 30) winded = false;
+  bool moving = std::fabs(in.move) + std::fabs(in.strafe) > .1f, run = in.run && !winded;
+  float speed = (run ? 5.6f : 3.0f) * (sys.up[U_BOTTLE] ? .93f : 1) * (winded ? .8f : 1);
+  if (who == ON_FOOT && run && moving && !in.crouch) work = 1;
   crouch = who == ON_FOOT && in.crouch;
   crouchK = clampf(crouchK + (crouch ? dt : -dt) * 5, 0, 1);
   if (crouch) speed = 1.5f;
@@ -169,7 +172,8 @@ void Game::walk(float dt, const Controls& in) {
   swimming = liquid && depth > 1.3f && pos.y < P.waterLevel - .85f;
   if (swimming && !was) audio::play(SFX_STEP, .9f, .5f);
   if (swimming) { crouch = false; if (!was && vel.y < -1) vel.y *= .35f; if (!hintSwim) { hintSwim = true; say("Плывёте. Пробел — всплыть, Ctrl — нырнуть; глядя вниз и вперёд — тоже нырок"); } }
-  if (!ice && depth > .2f) speed *= swimming ? (in.run ? .62f : .75f) : .55f;
+  if (!ice && depth > .2f) speed *= swimming ? (run ? .62f : .75f) : .55f;
+  if (swimming) work = std::max(work, moving ? .6f : .25f);
   float control = grounded ? 1.f : .25f;
   vec3 hv{vel.x, 0, vel.z}; hv += (wish * speed - hv) * std::min(1.f, dt * 10 * control);
   vel.x = hv.x; vel.z = hv.z;
@@ -181,7 +185,7 @@ void Game::walk(float dt, const Controls& in) {
     grounded = false;
   } else {
     vel.y -= g * dt;
-    if (in.jump && grounded) { vel.y = 3.4f; grounded = false; audio::play(SFX_STEP, .5f, .8f); }
+    if (in.jump && grounded && !winded) { vel.y = 3.4f; grounded = false; sys.stamina = std::max(0.f, sys.stamina - 8); audio::play(SFX_STEP, .5f, .8f); }
   }
   pos += vel * dt;
   if (swimming) pos.y = std::min(pos.y, P.waterLevel - FLOAT + .12f);
@@ -298,21 +302,33 @@ void Game::interact(float dt, const Controls& in) {
     }
     if (carcass >= 0 && fauna.beasts[carcass].meat >= .5f) {
       const Beast& b = fauna.beasts[carcass];
-      prompt = "E — разделать · биомасса ×" + std::to_string((int)std::round(b.meat));
+      prompt = "E — разделать · мясо ×" + std::to_string((int)std::round(b.meat));
       if (in.use || (in.fire && held == H_DRILL)) {
         working = drillBusy = true; harvestT += dt / 1.1f;
         if (rng.chance(dt * 6)) { audio::play(SFX_FLESH, .5f, rng.range(.8f, 1.2f)); fauna.blood.push_back({h.point, vec3(0, 1, 0) - look * .5f, .25f}); }
-        if (harvestT >= 1 && fauna.harvest(carcass)) { harvestT = 0; sys.inv[R_BIOMASS]++; audio::play(SFX_PICK, .7f); say(sys.inv[R_BIOMASS] == 1 ? "Биомасса: у двигателя из неё выйдет топливо" : "+1 биомасса"); }
+        if (harvestT >= 1 && fauna.harvest(carcass)) { harvestT = 0; sys.inv[R_BIOMASS]++; audio::play(SFX_PICK, .7f); say(sys.inv[R_BIOMASS] == 1 ? "Мясо: R — съесть (на корабле жарится) или в топливо у двигателя" : "+1 мясо"); }
         hold = harvestT;
       }
     } else if (dep) {
       prompt = std::string("E — добыть: ") + resName(dep->res) + " · " + std::to_string((int)std::ceil(dep->amount));
       if (in.use || (in.fire && held == H_DRILL)) {
         if (held != H_DRILL) select(H_DRILL);
-        drilling = drillBusy = true; drill += dt;
+        drilling = drillBusy = true; drill += dt; work = std::max(work, .35f);
         if (rng.chance(dt * 5)) audio::play(SFX_DRILL_HIT, .4f, rng.range(.7f, 1.3f));
         if (drill >= 1.1f) { drill = 0; sys.inv[dep->res]++; dep->amount -= 1; mined[depKey(dep->id)] = dep->amount; audio::play(SFX_PICK, .7f); say(std::string("+1 ") + resName(dep->res)); }
         hold = drill / 1.1f;
+      }
+    } else {   // набрать воды: смотрим на открытую воду рядом или стоим в ней
+      const Planet& P = *planet; vec3 eye2 = eyeWorld(); bool near_ = false;
+      if (P.water && !P.lava && liquidWater(P.desc)) for (float t = .8f; t <= 3.4f && !near_; t += .35f) { vec3 q = eye2 + look * t; near_ = q.y < P.waterLevel && P.height(q.x, q.z) < P.waterLevel - .05f; }
+      near_ |= swimming;
+      if (near_) {
+        prompt = sys.canteen >= Systems::CANTEEN ? "Фляга полна" : "E — набрать воды во флягу (" + std::to_string(sys.canteen) + "/" + std::to_string(Systems::CANTEEN) + ")";
+        if (in.usePressed && sys.canteen < Systems::CANTEEN) {
+          float cost = P.desc.biome == B_TOXIC ? 12.f : P.desc.biome == B_OCEAN ? 7.f : 3.f;   // фильтр чистит, но забивается
+          if (sys.filter < cost) { say("Фильтр забит: вычистите его на корабле"); audio::play(SFX_ERROR, .6f); }
+          else { sys.filter -= cost; sys.canteen++; audio::play(SFX_SUIT, .7f, .7f); say(P.desc.biome == B_TOXIC ? "Вода набрана. Яд осел на фильтре" : P.desc.biome == B_OCEAN ? "Морская вода опреснена фильтром" : "Фляга пополнена"); }
+        }
       }
     }
   }
@@ -401,11 +417,11 @@ void Game::combat(float dt, const Controls& in, bool free) {
   if (strikeIn > 0) { strikeIn -= dt; if (strikeIn <= 0) strike(3.3f, 32, .35f, look, .12f); }
   if (!free) return;
   if (held == H_DRILL && in.fire) {
-    noise = std::max(noise, 25.f); working = true;
+    noise = std::max(noise, 25.f); working = true; work = std::max(work, .35f);
     if (lureT <= 0) { lureT = 2; fauna.noise(pos, 30); }
     if (attackCool <= 0) { attackCool = .3f; swing = std::max(swing, .5f); strike(2.4f, 7, 0, look, .1f); if (rng.chance(.5f)) audio::play(SFX_DRILL_HIT, .25f, rng.range(.7f, 1.3f)); }
-  } else if (held == H_SPEAR && (in.firePressed || in.fire) && attackCool <= 0) {
-    attackCool = .7f; swing = 1; strikeIn = .15f; noise = std::max(noise, 10.f); audio::play(SFX_SWISH, .7f, rng.range(.9f, 1.1f));
+  } else if (held == H_SPEAR && (in.firePressed || in.fire) && attackCool <= 0 && sys.stamina > 4) {
+    sys.stamina = std::max(0.f, sys.stamina - 9); attackCool = .7f; swing = 1; strikeIn = .15f; noise = std::max(noise, 10.f); audio::play(SFX_SWISH, .7f, rng.range(.9f, 1.1f));
   } else if (held == H_NAILER && in.fire && attackCool <= 0) {
     if (sys.nails <= 0) { if (in.firePressed) { say("Нет гвоздей. Соберите на верстаке."); audio::play(SFX_ERROR, .5f); } }
     else {
@@ -435,6 +451,11 @@ void Game::combat(float dt, const Controls& in, bool free) {
 // поломка → диагностика → ресурсы → верстак → установка; дальше топливо
 std::string Game::nextStep() const {
   static const int order[] = {F_BREACH, F_PUMP, F_FILTER, F_COOLANT, F_WIRING, F_REGULATOR, F_PANEL, F_NOZZLE, F_LAMP};
+  // сначала — остаться в живых
+  if (sys.bleed > 0 && sys.medkits > 0) return "перевязать рану: H";
+  if (sys.water < 30) return sys.canteen > 0 ? "попить: T" : sys.inv[R_ICE] > 0 ? "растопить лёд в воду (кислородный блок)" : "набрать воды у водоёма или добыть лёд";
+  if (sys.food < 30) return sys.inv[R_BIOMASS] > 0 ? "поесть: R (на корабле мясо жарится и сытнее)" : sys.gear[0] ? "добыть мясо: охота" : "добыть мясо: соберите копьё на верстаке";
+  if (sys.health < 35 && sys.medkits > 0) return "аптечка: H";
   for (int f : order) {
     if (!sys.fault[f]) continue;
     const FaultDef& d = faultDef(f);
@@ -448,7 +469,7 @@ std::string Game::nextStep() const {
     else for (const PlanetDesc& q : system.planets) if (first >= 0 && q.res[first] > 0) { where = " (есть на " + q.name + ")"; break; }
     return "добыть " + miss + where;
   }
-  if (sys.fuel < 25) return sys.inv[R_BIOMASS] > 0 ? "переработать биомассу в топливо у двигателя" : "мало топлива: добыть биомассу из туш или лёд";
+  if (sys.fuel < 25) return sys.inv[R_BIOMASS] > 0 ? "переработать мясо в топливо у двигателя" : "мало топлива: добыть мясо из туш или лёд";
   return "";
 }
 
@@ -481,6 +502,7 @@ vec3 Game::eyeWorld() const {
 // ---------------- шаг игры ----------------
 void Game::update(float dt, const Controls& in) {
   time += dt;
+  work = 0;
   noticeT -= dt; scanT -= dt; hurtT -= dt; hitT -= dt; infoT -= dt; slotT -= dt; stepT -= dt; chainT -= dt; lureT -= dt; fade = std::max(0.f, fade - dt);
   shake = std::max(0.f, shake - dt * 1.5f);
   if (screen == SCR_MENU) { audio::State a; a.hum = .5f; a.pump = .3f; audio::set(a); return; }
@@ -503,6 +525,19 @@ void Game::update(float dt, const Controls& in) {
     }
   }
   Controls c = ui ? Controls() : in;
+  // еда, вода, аптечка — где угодно
+  if (c.eat) {
+    if (sys.eat(who == IN_SHIP && sys.power > 1, rng)) audio::play(SFX_FLESH, .5f, 1.5f);
+    else { say(sys.inv[R_BIOMASS] <= 0 ? "Есть нечего: добудьте мясо на охоте" : "Вы сыты"); audio::play(SFX_ERROR, .5f); }
+  }
+  if (c.drink) {
+    if (sys.drink()) audio::play(SFX_SUIT, .6f, .9f);
+    else { say(sys.canteen <= 0 ? "Фляга пуста: наберите воды или растопите лёд" : "Пить пока не хочется"); audio::play(SFX_ERROR, .5f); }
+  }
+  if (c.heal) {
+    if (sys.useMedkit()) audio::play(SFX_CRAFT, .7f, 1.4f);
+    else { say(sys.medkits <= 0 ? "Аптечек нет: соберите на верстаке" : "Перевязывать нечего"); audio::play(SFX_ERROR, .5f); }
+  }
   if (c.lamp && who != IN_SHIP) { lampOn = !lampOn; audio::play(SFX_CLICK); }
   if (c.view && who == IN_SHIP && seated) { chase = !chase; audio::play(SFX_CLICK, .5f); }
 
@@ -537,7 +572,7 @@ void Game::update(float dt, const Controls& in) {
   const PlanetDesc& p = here();
   float flux = clampf(system.lum / (p.orbitAU * p.orbitAU), .08f, 2.5f);
   bool onSurface = onPlanet();
-  w.space = !onSurface; w.inside = who == IN_SHIP; w.moving = loc == LOC_JUMP || boost;
+  w.space = !onSurface; w.inside = who == IN_SHIP; w.moving = loc == LOC_JUMP || boost; w.work = work;
   w.sun = std::sqrt(flux) * (onSurface ? (std::sin((dayT() - .25f) * TAU) > 0 ? .9f : 0) : 1);
   w.breathable = onSurface && p.breathable(); w.toxin = onSurface ? p.toxin : 0; w.tempC = onSurface ? p.tempC : -40; w.radiation = onSurface ? p.radiation : p.radiation * .5f;
   if (onSurface && std::sin((dayT() - .25f) * TAU) < 0) w.tempC -= 14;
@@ -566,6 +601,7 @@ void Game::update(float dt, const Controls& in) {
     }
     hunters = ev.hunters; threatDist = ev.nearest; threatPos = ev.nearestPos; threatKind = ev.attacker >= 0 ? ev.attacker : ev.nearestKind;
     if (who == ON_FOOT && ev.damage > 0) {
+      if (ev.damage >= 6) { if (sys.bleed <= 0) say("Кровотечение! Перевяжитесь: H"); sys.bleed = std::max(sys.bleed, std::min(30.f, ev.damage * 1.6f)); }
       dmg = ev.damage; sys.health -= dmg; hurtT = .9f; shake = std::max(shake, clampf(dmg / 16, .4f, 1.2f));
       audio::play(SFX_HURT); audio::play(SFX_FLESH, .9f, .8f);
     }
@@ -575,13 +611,14 @@ void Game::update(float dt, const Controls& in) {
   }
   // скафандр понемногу затягивает лёгкие раны, когда никто не охотится
   safeT = hunters || dmg > 0 ? 0 : safeT + dt;
-  if (who == ON_FOOT && safeT > 15 && sys.health > 0 && sys.health < 60) sys.health = std::min(60.f, sys.health + .25f * dt);
+  if (who == ON_FOOT && safeT > 20 && sys.health > 0 && sys.health < 50 && sys.bleed <= 0 && sys.food > 50 && sys.water > 50) sys.health = std::min(50.f, sys.health + .2f * dt);
   if (healthBefore - sys.health > .02f) hurtT = std::max(hurtT, .25f);
   if (sys.eventNo != seenEvent) { seenEvent = sys.eventNo; say(sys.lastEvent); audio::play(sys.lastEvent.find("Удар") != std::string::npos ? SFX_IMPACT : sys.lastEvent.find("сломалось") != std::string::npos ? SFX_ALARM : SFX_CLICK, .7f); if (sys.lastEvent.find("Удар") != std::string::npos) shake = 1; }
   { std::string s = nextStep(); if (s != step) { step = s; stepT = 8; } }
   alarmT -= dt;
   if ((sys.air < 20 || (who != IN_SHIP && sys.suitO2 < 20 && !w.breathable) || sys.heat > 92) && alarmT < 0) { alarmT = 6; audio::play(SFX_ALARM, .5f); }
-  if (sys.health <= 0) die(who != IN_SHIP && sys.suitO2 <= 0 ? "Кислород в скафандре закончился." : who == IN_SHIP && sys.air < 12 ? "Воздух в кабине закончился." : dmg > 0 ? (threatKind >= 0 ? "Вас загрызли. Вид: " + fauna.kinds[threatKind].name + ", " + fauna.kinds[threatKind].role + "." : "Хищник оказался быстрее.") : "Скафандр больше не мог защищать.");
+  if (sys.health <= 0) die(who != IN_SHIP && sys.suitO2 <= 0 ? "Кислород в скафандре закончился." : who == IN_SHIP && sys.air < 12 ? "Воздух в кабине закончился." : dmg > 0 ? (threatKind >= 0 ? "Вас загрызли. Вид: " + fauna.kinds[threatKind].name + ", " + fauna.kinds[threatKind].role + "." : "Хищник оказался быстрее.")
+    : sys.water <= 0 ? "Вы умерли от жажды." : sys.food <= 0 ? "Вы умерли от голода." : sys.bleed > 0 ? "Вы истекли кровью." : "Скафандр больше не мог защищать.");
 
   saveT += dt; if (saveT > 30 && loc != LOC_JUMP && sys.health > 20) { saveT = 0; save(); }
 
@@ -593,7 +630,7 @@ void Game::update(float dt, const Controls& in) {
   if (onSurface && planet) { float air = sstep(0.f, 1.f, planet->desc.pressure); a.wind = clampf(planet->desc.wind / 14, .03f, .8f) * air * (in_ ? .22f : 1); a.rain = planet->desc.humidity > .5f && planet->desc.tempC > 1 && fbm2(playTime / 240 + planet->desc.seed % 13, 3.f, 2, planet->desc.seed + 70) > .18f ? (in_ ? .35f : 1) : 0; }
   a.engine = thrust * .8f; a.warp = loc == LOC_JUMP ? sstep(0.f, 5.f, transT) * (1 - sstep(8.f, 11.f, transT)) : boostK * .45f;
   a.drill = (drill > 0 || (working && held == H_DRILL)) && (c.fire || c.use) ? .7f : 0;
-  a.breath = !in_ ? .8f : sys.air < 25 ? .5f : 0; a.heart = sys.health < 45 ? 1 - sys.health / 60 : 0;
+  a.breath = winded ? 1.f : !in_ ? .8f : sys.air < 25 ? .5f : 0; a.heart = sys.health < 45 ? 1 - sys.health / 60 : 0;
   a.muffle = who == EVA ? .9f : who == ON_FOOT && planet && planet->desc.pressure < .08f ? .85f : 0;
   audio::set(a);
 }
@@ -740,7 +777,7 @@ bool Game::load() {
   dropWorld(); held = weapon = H_DRILL;
   galaxy::seed = seed; gx = x; gy = y; system = galaxy::system(gx, gy);
   pidx = clampi(p, 0, (int)system.planets.size() - 1); sys = s; seenEvent = sys.eventNo; playTime = t; dayBase = day;
-  screen = SCR_PLAY; panel = P_NONE; who = IN_SHIP; pos = {0, 0, 1.2f}; yaw = pitch = 0; seated = false; fade = 2;
+  screen = SCR_PLAY; panel = P_NONE; who = IN_SHIP; pos = {0, 0, 1.2f}; yaw = pitch = 0; seated = false; fade = 2; winded = false;
   loc = LOC_SPACE; boost = overheated = false; pendingLand = false; courseSet = false; navTarget = -1; shipVel = vec3(0);
   if ((l == LOC_SURFACE || l == LOC_FLIGHT) && here().landable()) {
     buildSurface(); loc = (Loc)l;

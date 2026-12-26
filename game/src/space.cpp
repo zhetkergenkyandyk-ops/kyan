@@ -5,21 +5,23 @@
 
 namespace space {
 
-float planetRadius(const PlanetDesc& p) { return 900.f * std::sqrt(std::max(p.radiusE, .2f)); }
-float starRadius(const SystemDesc& s) { return 900.f * s.starSize; }
+float planetRadius(const PlanetDesc& p) { return 450.f * std::sqrt(std::max(p.radiusE, .2f)); }
+float starRadius(const SystemDesc& s) { return 320.f * s.starSize; }
 int bodyKind(const PlanetDesc& p) { return p.biome == B_GAS ? 1 : p.biome == B_FOREST || p.biome == B_OCEAN ? 2 : 0; }
 
 vec3 planetPos(const SystemDesc& s, int i) {
   const PlanetDesc& p = s.planets[(size_t)i];
   Rng r(p.seed ^ 0x0B17u);
-  float a = r.range(0, TAU), h = r.range(-.05f, .05f), d = std::max(p.orbitAU, .18f) * AU;
+  float a = r.range(0, TAU), h = r.range(-.05f, .05f);
+  // орбиты отсчитываются не от центра, а от края звезды (и второго солнца): иначе ближние миры оказались бы внутри них
+  float d = std::max(p.orbitAU, .18f) * AU + starRadius(s) * 2 + (s.compSize > 0 ? .2f * AU : 0.f);
   return {std::cos(a) * d, h * d, std::sin(a) * d};
 }
 
 vec3 companionPos(const SystemDesc& s) {
   Rng r(s.seed ^ 0xC0AF5u);
   float a = r.range(0, TAU);
-  return vec3(std::cos(a), r.range(.03f, .12f), std::sin(a)) * (.12f * AU);
+  return vec3(std::cos(a), r.range(.03f, .12f), std::sin(a)) * (starRadius(s) * 1.5f + .08f * AU);
 }
 
 int nearest(const SystemDesc& s, vec3 from, float& height) {
@@ -58,7 +60,7 @@ void sky(rnd::Env& e, const SystemDesc& s, vec3 from) {
   }
   if (s.compSize > 0) {
     vec3 d = companionPos(s) - from; float dist = length(d);
-    rnd::Env::Body b; b.dir = normalize(d); b.radius = std::max(angle(900.f * s.compSize, dist), .004f); b.colA = s.compColor; b.kind = 3; b.ring = 14;
+    rnd::Env::Body b; b.dir = normalize(d); b.radius = std::max(angle(320.f * s.compSize, dist), .004f); b.colA = s.compColor; b.kind = 3; b.ring = 14;
     list.push_back({dist, b});
   }
   put(e, list);
@@ -127,7 +129,7 @@ void surfaceSky(rnd::Env& e, const SystemDesc& s, int planet, vec3 sunDir, float
     const PlanetDesc& q = s.planets[i]; vec3 d = planetPos(s, (int)i) - here; float dist = length(d);
     float el = std::acos(clampf(dot(normalize(d), toStar), -1.f, 1.f));
     float side = cross(toStar, d).y < 0 ? 1.f : -1.f;
-    float ang = clampf(2.4f * planetRadius(q) / dist, .004f, q.biome == B_GAS ? .03f : .016f);
+    float ang = clampf(1.45f * planetRadius(q) / dist, .004f, q.biome == B_GAS ? .03f : .016f);
     auto b = planetBody(q, around(el * side), ang);
     // свет на соседе — как из его положения: фаза видна правильно
     vec3 starFromThem = normalize(around(el * side) * -dist + sunDir * length(here));

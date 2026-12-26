@@ -7,7 +7,7 @@
 
 namespace space {
 
-constexpr float AU = 40000;
+constexpr float AU = 12000;
 
 float planetRadius(const PlanetDesc& p);
 vec3 planetPos(const SystemDesc& s, int i);

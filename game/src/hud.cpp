@@ -80,11 +80,14 @@ static const char* HELP =
   "1 бур · 2 копьё · 3 гвоздемёт · 4 картечница\n"
   "ЛКМ — удар / выстрел       G — сигнальный огонь\n"
   "F — сканер (в нём ЛКМ — анализ планеты)\n"
+  "R — съесть мясо   T — попить   H — аптечка   E у воды — набрать флягу\n"
   "L — фонарь            Tab — состояние корабля\n"
   "Esc — пауза            F11 — полный экран\n\n"
   "Что-то сломалось: подойдите, удерживайте E для диагностики,\n"
   "добудьте сырьё, соберите деталь на верстаке, установите.\n"
-  "Топливо: лёд, дейтерий, уран, углерод — или биомасса из туш.\n"
+  "Топливо: лёд, дейтерий, уран, углерод — или мясо из туш.\n"
+  "Следите за водой и сытостью: без них здоровье тает. Мясо на корабле\n"
+  "жарится само и сытнее сырого. Ночью хищники смелее.\n"
   "Хищники не подходят к самому кораблю и боятся сигнального огня.";
 
 void Game::uiHud() {
@@ -99,22 +102,9 @@ void Game::uiHud() {
     }
     float r = std::sqrt(c.x * c.x + c.y * c.y);
     d->AddCircle(c, r * 1.02f, rgba(.012f, .015f, .02f, 1), 160, r * .1f);
-    // показатели скафандра — только те, за которыми сейчас надо следить
-    const PlanetDesc& p = here(); bool bad = who == EVA || !p.breathable();
-    float y = sz.y - 46 * S;
-    auto gauge = [&](const char* label, float v, float vmax, ImU32 col) {
-      float k = saturate(v / vmax); if (k < .25f) col = rgba(1.f, .25f, .18f, .75f + .25f * std::sin(time * 7));
-      float x = 40 * S;
-      text(d, {x, y - 8 * S}, 13, rgba(.82f, .9f, 1.f, .9f), label);
-      d->AddRectFilled({x + 34 * S, y - 2 * S}, {x + 164 * S, y + 3 * S}, rgba(0, 0, 0, .45f), 3 * S);
-      d->AddRectFilled({x + 34 * S, y - 2 * S}, {x + 34 * S + 130 * S * k, y + 3 * S}, col, 3 * S);
-      y -= 22 * S;
-    };
-    if (sys.filter < 99 || p.toxin > .004f) gauge("ФЛ", sys.filter, 100, rgba(1.f, .8f, .3f, .9f));
-    if (bad || sys.suitO2 < sys.suitCap() - 1) gauge("O2", sys.suitO2, sys.suitCap(), rgba(.35f, .8f, 1.f, .9f));
-    if (sys.health < 99.5f) gauge("HP", sys.health, 100, rgba(.45f, 1.f, .55f, .9f));
     char b[200];
     if (who == ON_FOOT && planet) {
+      const PlanetDesc& p = here();
       if (infoT > 0 && panel == P_NONE) {   // сведения о планете — только что вышли
         float a = saturate(infoT), t = planet->temperature(pos.x, pos.z) - (std::sin((dayT() - .25f) * TAU) < 0 ? 14 : 0);
         snprintf(b, sizeof b, "%s · %.0f °C · %.2f g · %s", p.name.c_str(), t, p.gravity / 9.81f, p.breathable() ? "воздух пригоден" : p.toxin > .004f ? "воздух ядовит" : "дышать нельзя");
@@ -130,10 +120,29 @@ void Game::uiHud() {
     } else {
       float tether = length(pos - vec3(0, 1.2f, 5.4f)); snprintf(b, sizeof b, "Трос %.0f / 25 м", tether); text(d, {c.x, 40 * S}, 13, rgba(.75f, .9f, 1.f, .85f), b, 1);
     }
-  } else if (panel == P_NONE && seated && loc == LOC_SURFACE) {
-    text(d, {24 * S, sz.y - 34 * S}, 12, rgba(.65f, .75f, .85f, .55f), "Tab — состояние · Esc — пауза", 0, 0, false);
   }
   if (panel == P_NONE && (loc == LOC_FLIGHT || loc == LOC_SPACE) && who != EVA) flightHud();
+  if (panel == P_NONE) {   // выживание: тело и припасы — всегда перед глазами
+    bool suit = outside && (who == EVA || !here().breathable());
+    float x = 34 * S, y = sz.y - 56 * S;
+    auto gauge = [&](const char* label, float v, float vmax, ImU32 col) {
+      float k = saturate(v / vmax); if (k < .25f) col = rgba(1.f, .25f, .18f, .75f + .25f * std::sin(time * 7));
+      text(d, {x, y - 8 * S}, 12, k < .25f ? col : rgba(.82f, .9f, 1.f, .85f), label);
+      d->AddRectFilled({x + 68 * S, y - 2 * S}, {x + 188 * S, y + 3 * S}, rgba(0, 0, 0, .5f), 3 * S);
+      d->AddRectFilled({x + 68 * S, y - 2 * S}, {x + 68 * S + 120 * S * k, y + 3 * S}, col, 3 * S);
+      y -= 19 * S;
+    };
+    if (suit && (sys.filter < 99 || here().toxin > .004f)) gauge("Фильтр", sys.filter, 100, rgba(.8f, .8f, .8f, .9f));
+    if (suit || sys.suitO2 < sys.suitCap() - 1) gauge("Кислород", sys.suitO2, sys.suitCap(), rgba(.55f, .9f, 1.f, .9f));
+    if (sys.stamina < 99) gauge("Силы", sys.stamina, 100, winded ? rgba(1.f, .5f, .2f, .9f) : rgba(.9f, .9f, .6f, .9f));
+    gauge("Вода", sys.water, 100, rgba(.3f, .65f, 1.f, .9f));
+    gauge("Сытость", sys.food, 100, rgba(1.f, .68f, .3f, .9f));
+    gauge("Здоровье", sys.health, 100, rgba(.45f, 1.f, .55f, .9f));
+    std::string bag = "R мясо " + std::to_string(sys.inv[R_BIOMASS]) + "   T фляга " + std::to_string(sys.canteen) + "   H аптечки " + std::to_string(sys.medkits);
+    text(d, {x, sz.y - 36 * S}, 12, rgba(.75f, .85f, .95f, .8f), bag, 0, 0, false);
+    const char* warn = sys.bleed > 0 ? "КРОВОТЕЧЕНИЕ" : sys.water <= 0 ? "ОБЕЗВОЖИВАНИЕ" : sys.food <= 0 ? "ГОЛОД" : sys.water < 25 ? "Хочется пить" : sys.food < 25 ? "Хочется есть" : nullptr;
+    if (warn) text(d, {c.x, sz.y - 112 * S}, 17, rgba(1.f, .42f, .28f, .75f + .25f * std::sin(time * 4)), warn, 1);
+  }
   if (panel == P_NONE && stepT > 0 && !step.empty()) text(d, {40 * S, 58 * S}, 14, rgba(1.f, .82f, .5f, .95f * saturate(stepT)), ("Дальше: " + step).c_str());
   if (who == ON_FOOT && planet && panel == P_NONE) {
     // что в руках и сколько зарядов — одной строкой в углу
@@ -190,7 +199,7 @@ void Game::uiHud() {
         float hp = saturate(b.hp / (k.hp * (.5f + .5f * b.age)));
         d->AddRectFilled({cx, cy}, {x + w - 14 * S, cy + 3 * S}, rgba(0, 0, 0, .55f), 2 * S);
         d->AddRectFilled({cx, cy}, {cx + (w - 28 * S) * hp, cy + 3 * S}, hp < .35f ? rgba(1.f, .3f, .2f) : rgba(.4f, 1.f, .55f), 2 * S); cy += 9 * S;
-        std::string line = std::string(b.state == BS_DEAD ? "мёртв" : b.stun > 0 ? "оглушён" : stateName(b.state)) + " · " + std::to_string((int)scan.dist) + " м · биомасса " + std::to_string(b.state == BS_DEAD ? (int)std::round(b.meat) : k.meat);
+        std::string line = std::string(b.state == BS_DEAD ? "мёртв" : b.stun > 0 ? "оглушён" : stateName(b.state)) + " · " + std::to_string((int)scan.dist) + " м · мясо " + std::to_string(b.state == BS_DEAD ? (int)std::round(b.meat) : k.meat);
         text(d, {cx, cy}, 14, rgba(.84f, .92f, 1.f), line); cy += 22 * S;
         text(d, {cx, cy}, 14, rgba(1.f, .82f, .5f), k.advice, 0, 252);
       }
@@ -323,7 +332,7 @@ void Game::uiNav() {
       if (button(b, 300)) { navTarget = navTarget == navSel ? -1 : navSel; panel = P_NONE; }
       if (loc == LOC_SPACE && !p.landable() && navSel == pidx && length(space::planetPos(system, navSel) - spacePos) < space::planetRadius(p) * 1.8f &&
           button("Зачерпнуть топливо", 300, sys.fuel < sys.fuelCap() - 1)) { sys.fuel = std::min(sys.fuelCap(), sys.fuel + 30); sys.heat = std::min(100.f, sys.heat + 26); sys.hull = std::max(0.f, sys.hull - (sys.up[U_ARMOR] ? 3 : 7)); audio::play(SFX_IMPACT, .5f); shake = .8f; say("Атмосфера гиганта бьёт по корпусу. Топливо набрано."); }
-      ImGui::TextWrapped(loc == LOC_SPACE ? "Летите сами: наведите нос на метку и жмите W (Shift — суперскорость). Подлетите вплотную, чтобы войти в атмосферу." : "Взлетайте и поднимайтесь выше 1100 м — окажетесь в открытом космосе.");
+      ImGui::TextWrapped(loc == LOC_SPACE ? "Летите сами: наведите нос на метку и жмите W (Shift — суперскорость). Подлетите вплотную, чтобы войти в атмосферу." : "Взлетайте и поднимайтесь выше 600 м — окажетесь в открытом космосе.");
     }
     ImGui::EndChild();
     if (button("Карта галактики", 220, loc != LOC_JUMP)) { panel = P_GALAXY; haveStar = false; }
@@ -415,23 +424,31 @@ void Game::uiPanels() {
           }
           ImGui::EndChild(); ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Оружие")) {
+        if (ImGui::BeginTabItem("Снаряжение")) {
           ImGui::BeginChild("gear", {0, -44 * S});
           for (int g = 0; g < G_COUNT; g++) {
             const GearDef& gd = gearDef(g); ImGui::PushID(200 + g);
             bool have = g < 3 && sys.gear[g];
             if (button(have ? "Готово" : "Собрать", 110, !have && sys.canPay(gd.need))) { if (sys.craftGear(g)) audio::play(SFX_CRAFT, 1, g < 3 ? .8f : 1.2f); }
             ImGui::SameLine(); ImGui::BeginGroup();
-            int has = g == G_NAILS ? sys.nails : g == G_SHELLS ? sys.shells : g == G_FLARES ? sys.flares : -1;
+            int has = g == G_NAILS ? sys.nails : g == G_SHELLS ? sys.shells : g == G_FLARES ? sys.flares : g == G_MEDKIT ? sys.medkits : -1;
             if (has >= 0) ImGui::Text("%s  (есть: %d) — %s", gd.name, has, gd.info); else ImGui::Text("%s — %s", gd.name, gd.info);
             ImGui::TextDisabled("%s", costText(gd.need, sys.inv).c_str());
             ImGui::EndGroup(); ImGui::PopID();
           }
           ImGui::EndChild(); ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Медицина")) {
-          ImGui::Text("Здоровье %.0f%%", sys.health);
-          if (button("Обработать раны (Углерод 1, Полимеры 1)", 420, sys.inv[R_CARBON] > 0 && sys.inv[R_POLYMER] > 0 && sys.health < 99)) sys.patchHealth();
+        if (ImGui::BeginTabItem("Припасы")) {
+          ImGui::Text("Здоровье %.0f%% · сытость %.0f%% · вода %.0f%%", sys.health, sys.food, sys.water);
+          snprintf(b, sizeof b, "Поесть жареного мяса (есть %d)", sys.inv[R_BIOMASS]);
+          if (button(b, 420, sys.inv[R_BIOMASS] > 0 && sys.food <= 96)) { sys.eat(sys.power > 1, rng); audio::play(SFX_FLESH, .5f, 1.5f); }
+          snprintf(b, sizeof b, "Попить из фляги (порций %d)", sys.canteen);
+          if (button(b, 420, sys.canteen > 0 && sys.water <= 96)) { sys.drink(); audio::play(SFX_SUIT, .6f, .9f); }
+          snprintf(b, sizeof b, "Растопить лёд во флягу (лёд %d)", sys.inv[R_ICE]);
+          if (button(b, 420, sys.inv[R_ICE] > 0 && sys.canteen < Systems::CANTEEN)) { sys.meltIce(); audio::play(SFX_SUIT); }
+          snprintf(b, sizeof b, "Перевязать раны (аптечек %d)", sys.medkits);
+          if (button(b, 420, sys.medkits > 0 && (sys.health <= 99 || sys.bleed > 0))) { sys.useMedkit(); audio::play(SFX_CRAFT, .7f, 1.4f); }
+          ImGui::TextDisabled("Аптечки собираются на вкладке «Снаряжение».");
           ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
@@ -447,6 +464,8 @@ void Game::uiPanels() {
         ImGui::Text("Фильтр: %s · насос: %s", sys.fault[F_FILTER] ? "забит" : "работает", sys.fault[F_PUMP] ? "стоит" : "работает");
         ImGui::Separator(); cargo(sys.inv);
         if (button("Разложить лёд на кислород (лёд 1, энергия 8)", 460, sys.inv[R_ICE] > 0 && sys.o2 < 99 && sys.power >= 8)) { sys.electrolyze(); audio::play(SFX_SUIT); }
+        snprintf(b, sizeof b, "Растопить лёд в воду (лёд 1 → 2 порции, во фляге %d)", sys.canteen);
+        if (button(b, 460, sys.inv[R_ICE] > 0 && sys.canteen < Systems::CANTEEN)) { sys.meltIce(); audio::play(SFX_SUIT); }
       } else if (panel == P_ENGINE) {
         ImGui::Text("Топливо: %.0f / %.0f · нагрев %.0f%%", sys.fuel, sys.fuelCap(), sys.heat);
         ImGui::Separator(); cargo(sys.inv);
@@ -462,9 +481,9 @@ void Game::uiPanels() {
     }
     endPanel();
   } else if (panel == P_STATUS) {
-    if (beginPanel("СОСТОЯНИЕ", 720, 600)) {
+    if (beginPanel("СОСТОЯНИЕ", 720, 680)) {
       auto row = [&](const char* n, float v, float m) { snprintf(b, sizeof b, "%.0f / %.0f", v, m); ImGui::Text("%s", n); ImGui::SameLine(210 * S); ImGui::PushStyleColor(ImGuiCol_PlotHistogram, v / m < .2f ? ImVec4(.9f, .25f, .2f, 1) : ImVec4(.2f, .6f, .8f, 1)); ImGui::ProgressBar(saturate(v / m), {-1, 20 * S}, b); ImGui::PopStyleColor(); };
-      row("Топливо", sys.fuel, sys.fuelCap()); row("Кислород (баки)", sys.o2, 100); row("Воздух кабины", sys.air, 100); row("Электричество", sys.power, 100); row("Нагрев", sys.heat, 100); row("Корпус", sys.hull, 100); row("Здоровье", sys.health, 100); row("Скафандр: O2", sys.suitO2, sys.suitCap());
+      row("Топливо", sys.fuel, sys.fuelCap()); row("Кислород (баки)", sys.o2, 100); row("Воздух кабины", sys.air, 100); row("Электричество", sys.power, 100); row("Нагрев", sys.heat, 100); row("Корпус", sys.hull, 100); row("Здоровье", sys.health, 100); row("Сытость", sys.food, 100); row("Вода", sys.water, 100); row("Скафандр: O2", sys.suitO2, sys.suitCap());
       ImGui::Separator(); cargo(sys.inv); ImGui::Separator();
       bool any = false;
       for (int f = 0; f < F_COUNT; f++) if (sys.fault[f]) { any = true; const FaultDef& fd = faultDef(f); if (sys.known[f]) ImGui::TextColored({1, .5f, .35f, 1}, "%s (%s) — %s: %s", fd.name, fd.where, fd.part, costText(fd.need, sys.inv).c_str()); else ImGui::TextColored({1, .7f, .3f, 1}, "Неизвестная неисправность: %s", fd.symptom); }
@@ -494,7 +513,7 @@ void Game::drawUi() {
   ImDrawList* d = ImGui::GetBackgroundDrawList(); ImVec2 sz = io.DisplaySize; ImVec2 c{sz.x * .5f, sz.y * .5f};
   if (screen == SCR_MENU) {
     uiMenu();
-    if (panel == P_HELP) { if (beginPanel("УПРАВЛЕНИЕ", 660, 520)) { ImGui::TextUnformatted(HELP); if (button("Закрыть", 160)) panel = P_NONE; } endPanel(); }
+    if (panel == P_HELP) { if (beginPanel("УПРАВЛЕНИЕ", 660, 640)) { ImGui::TextUnformatted(HELP); if (button("Закрыть", 160)) panel = P_NONE; } endPanel(); }
     return;
   }
   if (screen == SCR_DEAD) {
@@ -506,7 +525,7 @@ void Game::drawUi() {
     return;
   }
   uiHud();
-  if (panel == P_HELP) { if (beginPanel("УПРАВЛЕНИЕ", 660, 520)) { ImGui::TextUnformatted(HELP); if (button("Назад", 160)) panel = P_PAUSE; } endPanel(); }
+  if (panel == P_HELP) { if (beginPanel("УПРАВЛЕНИЕ", 660, 640)) { ImGui::TextUnformatted(HELP); if (button("Назад", 160)) panel = P_PAUSE; } endPanel(); }
   else uiPanels();
   if (pendingLand) { d = ImGui::GetForegroundDrawList(); d->AddRectFilled({0, 0}, sz, rgba(.01f, .02f, .035f, .92f)); text(d, {c.x, c.y - 30 * S}, 28, rgba(.8f, .92f, 1.f), "Вход в атмосферу…", 1); text(d, {c.x, c.y + 14 * S}, 16, rgba(.5f, .7f, .85f), "Расчёт рельефа, влаги, почвы и жизни на " + here().name, 1); }
   if (fade > 0) ImGui::GetForegroundDrawList()->AddRectFilled({0, 0}, sz, rgba(0, 0, 0, saturate(fade / 1.6f)));

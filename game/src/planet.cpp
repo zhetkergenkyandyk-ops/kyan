@@ -1010,7 +1010,7 @@ void Planet::sky(Frame& f, float dayT, float time, float altitude) {
   float day = sstep(-.12f, .22f, sd.y), low = 1 - sstep(.02f, .42f, sd.y);
   float thick = sstep(.01f, .3f, desc.pressure);
   if (desc.biome == B_VOLCANIC) thick = std::max(thick, .6f);   // пепел в воздухе
-  float air = 1 - .85f * sstep(450.f, 1100.f, altitude);   // набирая высоту, выходим из воздуха: небо темнеет, проступают звёзды
+  float air = 1 - .85f * sstep(250.f, 620.f, altitude);   // набирая высоту, выходим из воздуха: небо темнеет, проступают звёзды
   float clouded = thick; thick *= air;
   vec3 zen{.24f, .44f, .76f}, hor{.70f, .80f, .92f}, sunset{1.f, .50f, .24f};
   if (desc.co2 > .3f) { zen = {.42f, .33f, .30f}; hor = {.84f, .64f, .44f}; sunset = {.38f, .50f, .72f}; }

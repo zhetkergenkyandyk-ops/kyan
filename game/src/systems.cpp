@@ -38,6 +38,7 @@ const GearDef& gearDef(int g) {
     {"Гвозди ×20", "заряд для гвоздемёта", {{R_IRON, 1}, {0, 0}, {0, 0}}, 20},
     {"Картечь ×6", "заряд для картечницы", {{R_IRON, 1}, {R_CARBON, 1}, {0, 0}}, 6},
     {"Сигнальные огни ×2", "отпугивают хищников, клавиша G", {{R_CARBON, 1}, {0, 0}, {0, 0}}, 2},
+    {"Аптечка", "+45 здоровья и останавливает кровь, клавиша H", {{R_CARBON, 1}, {R_POLYMER, 1}, {0, 0}}, 1},
   };
   return d[g];
 }
@@ -49,6 +50,7 @@ bool Systems::craftGear(int g) {
   if (g < 3) { gear[g] = true; if (g == G_NAILER) nails += 12; if (g == G_SHOTGUN) shells += 4; }
   else if (g == G_NAILS) nails += d.amount;
   else if (g == G_SHELLS) shells += d.amount;
+  else if (g == G_MEDKIT) medkits += d.amount;
   else flares += d.amount;
   say(std::string("Собрано: ") + d.name); return true;
 }
@@ -84,9 +86,25 @@ bool Systems::electrolyze() {
   if (inv[R_ICE] <= 0 || o2 >= 99 || power < 8) return false;
   inv[R_ICE]--; power -= 8; o2 = std::min(100.f, o2 + 30); say("Лёд разложен на кислород"); return true;
 }
-bool Systems::patchHealth() {
-  if (inv[R_CARBON] < 1 || inv[R_POLYMER] < 1 || health >= 99) return false;
-  inv[R_CARBON]--; inv[R_POLYMER]--; health = std::min(100.f, health + 45); say("Раны обработаны"); return true;
+bool Systems::drink() {
+  if (canteen <= 0 || water > 96) return false;
+  canteen--; water = std::min(100.f, water + 36); return true;
+}
+bool Systems::eat(bool cooked, Rng& r) {
+  if (inv[R_BIOMASS] <= 0 || food > 96) return false;
+  inv[R_BIOMASS]--; food = std::min(100.f, food + (cooked ? 40.f : 20.f)); water = std::min(100.f, water + 3);
+  if (cooked) say("Жареное мясо: сытно");
+  else if (r.chance(.3f)) { health = std::max(1.f, health - 12); say("Отравление сырым мясом. Жарьте его на корабле"); }
+  else say("Сырое мясо: немного сытости");
+  return true;
+}
+bool Systems::useMedkit() {
+  if (medkits <= 0 || (health > 99 && bleed <= 0)) return false;
+  medkits--; bleed = 0; health = std::min(100.f, health + 45); say("Раны перевязаны"); return true;
+}
+bool Systems::meltIce() {
+  if (inv[R_ICE] <= 0 || canteen >= CANTEEN) return false;
+  inv[R_ICE]--; canteen = std::min(CANTEEN, canteen + 2); say("Лёд растоплен: вода во фляге"); return true;
 }
 
 void Systems::tick(float dt, const World& w, Rng& r) {
@@ -97,7 +115,7 @@ void Systems::tick(float dt, const World& w, Rng& r) {
   power = clampf(power + (gain - drain) * dt, 0, 100);
   bool live = power > 1;
   // охлаждение
-  float cool = (fault[F_COOLANT] ? .25f : 2.2f) * (1 + up[U_RADIATOR] * .5f);
+  float cool = (fault[F_COOLANT] ? .7f : 3.8f) * (1 + up[U_RADIATOR] * .5f);
   if (!w.moving) heat = std::max(w.space ? 5.f : clampf(w.tempC * .35f, 5, 60), heat - cool * dt);
   if (heat > 92) { hull = std::max(0.f, hull - .5f * dt); if (r.chance(dt * .02f)) breakPart(r.chance(.5f) ? F_COOLANT : F_WIRING); }
   // кислород корабля и воздух кабины
@@ -116,9 +134,9 @@ void Systems::tick(float dt, const World& w, Rng& r) {
     if (take > 0 && o2 > 0) { suitO2 += take; o2 = std::max(0.f, o2 - take * .06f); }
     filter = std::min(100.f, filter + 2 * dt);
     if (air < 12) health -= 3.2f * dt;
-    else health = std::min(100.f, health + .12f * dt);
+    else if (food > 35 && water > 35 && bleed <= 0) health = std::min(100.f, health + .22f * dt);
   } else {
-    float use = w.breathable ? 0 : .38f * (up[U_SUITTHERMO] ? 1.1f : 1);
+    float use = w.breathable ? 0 : (.42f + .2f * w.work) * (up[U_SUITTHERMO] ? 1.1f : 1);
     suitO2 = std::max(0.f, suitO2 - use * dt);
     if (w.breathable) suitO2 = std::min(suitCap(), suitO2 + 1.5f * dt);
     if (suitO2 <= 0) health -= 6 * dt;
@@ -128,6 +146,16 @@ void Systems::tick(float dt, const World& w, Rng& r) {
     if (w.tempC < -45) health -= std::min(2.5f, (-45 - w.tempC) * .025f) * prot * dt;
     if (w.radiation > .55f) health -= (w.radiation - .55f) * .8f * dt;
   }
+  // голод, жажда, силы и кровь
+  float hot = !w.inside ? saturate((w.tempC - 28) / 40) : 0, cold = !w.inside ? saturate(-w.tempC / 50) : 0;
+  water = std::max(0.f, water - (.11f + .09f * hot + .1f * w.work) * dt);
+  food = std::max(0.f, food - (.075f + .06f * cold + .07f * w.work) * dt);
+  if (water <= 0) health -= 1.1f * dt;
+  if (food <= 0) health -= .6f * dt;
+  if (bleed > 0) { bleed = std::max(0.f, bleed - dt); health -= .7f * dt; }
+  float fit = food < 25 || water < 25 ? .4f : 1.f;   // голодный и жаждущий восстанавливается плохо
+  stamina = clampf(stamina + (w.work > 0 ? -7.f * w.work : 15.f * fit) * dt, 0, 100);
+  if (live && canteen < CANTEEN) { condense += dt / 360; if (condense >= 1) { condense = 0; canteen++; } }   // конденсат системы жизнеобеспечения
   health = clampf(health, 0, 100);
   if (hull <= 0) { breakPart(F_BREACH); }
   // износ со временем
@@ -148,12 +176,12 @@ void Systems::onLanding(float gravity, float wind, Rng& r) {
 }
 void Systems::onTravel(bool warp, float danger, Rng& r) {
   if (!warp) return;
-  heat = std::min(100.f, heat + 42 * (1 + up[U_ENGINE] * .3f + up[U_WARP] * .1f));
+  heat = std::min(100.f, heat + 26 * (1 + up[U_ENGINE] * .3f + up[U_WARP] * .1f));
   if (r.chance(.16f + danger * .2f)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
 }
 
 void Systems::onBoost(float dt, float danger, Rng& r) {
-  heat = std::min(100.f, heat + 5.5f * (1 + up[U_ENGINE] * .15f) / (1 + up[U_RADIATOR] * .35f) * dt);
+  heat = std::min(100.f, heat + 1.4f * (1 + up[U_ENGINE] * .15f) / (1 + up[U_RADIATOR] * .35f) * dt);
   if (r.chance((.005f + danger * .008f) * dt)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
 }
 
@@ -166,6 +194,7 @@ std::string Systems::save() const {
   o << "known"; for (bool v : known) o << ' ' << v; o << '\n';
   o << "up"; for (int v : up) o << ' ' << v; o << '\n';
   o << "gear " << gear[0] << ' ' << gear[1] << ' ' << gear[2] << ' ' << nails << ' ' << shells << ' ' << flares << '\n';
+  o << "needs " << food << ' ' << water << ' ' << stamina << ' ' << bleed << ' ' << canteen << ' ' << medkits << '\n';
   o << "known_species"; for (uint32_t v : bestiary) o << ' ' << v; o << '\n';
   return o.str();
 }
@@ -180,6 +209,7 @@ bool Systems::load(const std::string& text) {
     else if (k == "known") for (bool& v : known) s >> v;
     else if (k == "up") for (int& v : up) s >> v;
     else if (k == "gear") s >> gear[0] >> gear[1] >> gear[2] >> nails >> shells >> flares;
+    else if (k == "needs") s >> food >> water >> stamina >> bleed >> canteen >> medkits;
     else if (k == "known_species") { uint32_t v; bestiary.clear(); while (s >> v) bestiary.insert(v); }
   }
   return got > 0;

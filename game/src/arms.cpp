@@ -24,29 +24,29 @@ void Arms::init() {
     part(H.cloth, cloth); part(H.leather, leather); part(H.rubber, armour); part(H.dark, plate); part(H.metal, ring); part(H.accent, stripe); part(H.screen, line);
   };
   // бур
-  box(H_DRILL, {.085f, .095f, .22f}, {0, 0, 0}, orange, .02f); box(H_DRILL, {.092f, .045f, .09f}, {0, .03f, .02f}, dark, .012f);
+  box(H_DRILL, {.064f, .072f, .2f}, {0, -.004f, -.01f}, orange, .02f); box(H_DRILL, {.07f, .034f, .085f}, {0, .022f, .01f}, dark, .012f);
   box(H_DRILL, {.04f, .11f, .05f}, {0, -.085f, .06f}, rubber, .014f, .28f);
-  rod(H_DRILL, {{0, -.05f, .0f}, {0, -.082f, .002f}, {0, -.09f, .025f}, {0, -.086f, .045f}}, {.0045f, .0045f, .0045f, .0045f}, dark, 8); box(H_DRILL, {.008f, .026f, .009f}, {0, -.06f, .028f}, steel, .003f, .3f); box(H_DRILL, {.012f, .018f, .05f}, {.047f, .012f, -.04f}, led, .003f);
+  rod(H_DRILL, {{0, -.05f, .0f}, {0, -.082f, .002f}, {0, -.09f, .025f}, {0, -.086f, .045f}}, {.0045f, .0045f, .0045f, .0045f}, dark, 8); box(H_DRILL, {.008f, .026f, .009f}, {0, -.06f, .028f}, steel, .003f, .3f); box(H_DRILL, {.01f, .016f, .045f}, {.034f, .008f, -.04f}, led, .003f);
   rod(H_DRILL, {{0, 0, -.11f}, {0, 0, -.165f}, {0, 0, -.19f}}, {.045f, .04f, .026f}, dark);
   rod(H_DRILL, {{0, 0, -.19f}, {0, 0, -.27f}, {0, 0, -.36f}}, {.024f, .017f, .002f}, steel);
   { std::vector<vec3> sp; std::vector<float> r; for (int i = 0; i <= 40; i++) { float u = i / 40.f, a = u * TAU * 4, rr = lerpf(.025f, .006f, u); sp.push_back({std::cos(a) * rr, std::sin(a) * rr, lerpf(-.19f, -.34f, u)}); r.push_back(lerpf(.005f, .0015f, u)); } rod(H_DRILL, sp, r, steel, 6); }
-  hand(H_DRILL, {0, -.092f, .058f}, {0, .961f, .276f}, {1, 0, 0}, {0, 0, -1}, .025f, {.17f, -.29f, .36f});
+  hand(H_DRILL, {0, -.092f, .058f}, {0, .961f, .276f}, {1, 0, 0}, {0, 0, -1}, .025f, {.56f, -.3f, .3f});
   // копьё
   rod(H_SPEAR, {{0, 0, .42f}, {0, 0, -.62f}}, {.014f, .014f}, dark);
   rod(H_SPEAR, {{0, 0, .13f}, {0, 0, -.07f}}, {.019f, .019f}, rubber);
   rod(H_SPEAR, {{0, 0, -.6f}, {0, 0, -.66f}}, {.021f, .021f}, orange);
   rod(H_SPEAR, {{0, 0, -.66f}, {0, 0, -.74f}, {0, 0, -.93f}}, {.014f, .033f, .001f}, steel, 4);
   for (int s = -1; s <= 1; s += 2) rod(H_SPEAR, {{s * .018f, 0, -.76f}, {s * .05f, 0, -.69f}}, {.01f, .001f}, steel, 4);
-  hand(H_SPEAR, {0, 0, .05f}, {0, 0, -1}, {.6f, -.8f, 0}, {-.8f, -.6f, 0}, .019f, {.2f, -.2f, .34f});
-  hand(H_SPEAR, {0, 0, -.22f}, {0, 0, -1}, {-.55f, -.83f, 0}, {.83f, -.55f, 0}, .015f, {-.27f, -.22f, .12f});
+  hand(H_SPEAR, {0, 0, .05f}, {0, 0, -1}, {.6f, -.8f, 0}, {-.8f, -.6f, 0}, .019f, {.46f, -.3f, .34f});
+  hand(H_SPEAR, {0, 0, -.22f}, {0, 0, -1}, {-.55f, -.83f, 0}, {.83f, -.55f, 0}, .015f, {-.66f, -.3f, .16f});
   // гвоздемёт
-  box(H_NAILER, {.066f, .09f, .27f}, {0, 0, -.02f}, dark, .014f); box(H_NAILER, {.07f, .028f, .2f}, {0, .052f, -.05f}, orange, .008f);
+  box(H_NAILER, {.052f, .07f, .26f}, {0, 0, -.025f}, dark, .014f); box(H_NAILER, {.056f, .022f, .19f}, {0, .042f, -.055f}, orange, .008f);
   rod(H_NAILER, {{0, .008f, -.15f}, {0, .008f, -.33f}}, {.019f, .019f}, steel); rod(H_NAILER, {{0, .008f, -.3f}, {0, .008f, -.345f}}, {.026f, .026f}, dark);
   box(H_NAILER, {.038f, .13f, .056f}, {0, -.095f, -.085f}, steel, .007f, -.12f); box(H_NAILER, {.04f, .11f, .05f}, {0, -.085f, .065f}, rubber, .014f, .3f);
-  box(H_NAILER, {.008f, .012f, .012f}, {-.036f, .02f, .07f}, led, .002f);
-  for (int i = 0; i < 4; i++) box(H_NAILER, {.072f, .006f, .008f}, {0, .022f, -.02f - i * .03f}, rubber, .001f);
+  box(H_NAILER, {.008f, .012f, .012f}, {-.029f, .016f, .07f}, led, .002f);
+  for (int i = 0; i < 4; i++) box(H_NAILER, {.058f, .006f, .008f}, {0, .022f, -.02f - i * .03f}, rubber, .001f);
   rod(H_NAILER, {{0, -.045f, .0f}, {0, -.08f, .004f}, {0, -.088f, .028f}, {0, -.084f, .048f}}, {.0045f, .0045f, .0045f, .0045f}, dark, 8); box(H_NAILER, {.008f, .026f, .009f}, {0, -.056f, .033f}, orange, .003f, .3f);
-  hand(H_NAILER, {0, -.094f, .063f}, {0, .955f, .296f}, {1, 0, 0}, {0, 0, -1}, .025f, {.17f, -.29f, .36f});
+  hand(H_NAILER, {0, -.094f, .063f}, {0, .955f, .296f}, {1, 0, 0}, {0, 0, -1}, .025f, {.56f, -.3f, .3f});
   // картечница
   for (int s = -1; s <= 1; s += 2) { rod(H_SHOTGUN, {{s * .022f, .018f, -.06f}, {s * .022f, .018f, -.56f}}, {.021f, .021f}, dark); rod(H_SHOTGUN, {{s * .022f, .018f, -.54f}, {s * .022f, .018f, -.57f}}, {.024f, .024f}, steel); }
   box(H_SHOTGUN, {.095f, .085f, .2f}, {0, -.004f, .03f}, steel, .016f); box(H_SHOTGUN, {.082f, .052f, .15f}, {0, -.028f, -.26f}, orange, .016f);
@@ -54,8 +54,8 @@ void Arms::init() {
   box(H_SHOTGUN, {.05f, .1f, .09f}, {0, -.05f, .17f}, wood, .018f, .5f); box(H_SHOTGUN, {.055f, .09f, .13f}, {0, -.075f, .27f}, wood, .02f, .25f);
   box(H_SHOTGUN, {.008f, .016f, .012f}, {0, .046f, -.53f}, orange, .002f);
   rod(H_SHOTGUN, {{0, -.045f, .05f}, {0, -.078f, .066f}, {0, -.082f, .1f}, {0, -.07f, .13f}}, {.005f, .005f, .005f, .005f}, dark, 8); box(H_SHOTGUN, {.008f, .026f, .01f}, {0, -.058f, .09f}, steel, .003f, .3f);
-  hand(H_SHOTGUN, {0, -.07f, .185f}, {0, .878f, .479f}, {1, 0, 0}, {0, 0, -1}, .029f, {.16f, -.25f, .42f});
-  hand(H_SHOTGUN, {0, -.018f, -.25f}, {0, 0, -1}, {-.5f, -.87f, 0}, {.87f, -.5f, 0}, .037f, {-.25f, -.24f, .08f});
+  hand(H_SHOTGUN, {0, -.07f, .185f}, {0, .878f, .479f}, {1, 0, 0}, {0, 0, -1}, .029f, {.42f, -.3f, .44f});
+  hand(H_SHOTGUN, {0, -.018f, -.25f}, {0, 0, -1}, {-.5f, -.87f, 0}, {.87f, -.5f, 0}, .037f, {-.66f, -.34f, .14f});
   // сканер
   box(H_SCANNER, {.19f, .128f, .032f}, {0, 0, 0}, dark, .014f); box(H_SCANNER, {.198f, .136f, .016f}, {0, 0, -.008f}, orange, .014f);
   box(H_SCANNER, {.158f, .098f, .004f}, {-.008f, .002f, .016f}, screen, .002f);
@@ -63,7 +63,7 @@ void Arms::init() {
   for (int i = -2; i <= 2; i++) box(H_SCANNER, {.0007f, .096f, .001f}, {-.008f + i * .03f, .002f, .0185f}, line, .0001f);
   for (int i = 0; i < 3; i++) box(H_SCANNER, {.012f, .012f, .008f}, {.082f, .035f - i * .028f, .017f}, i == 0 ? led : rubber, .003f);
   rod(H_SCANNER, {{.07f, .064f, 0}, {.07f, .12f, -.01f}}, {.006f, .004f}, dark, 8); add(H_SCANNER, mg::ellipsoid(vec3(.009f), 8, 6), led, translate({.07f, .123f, -.01f}));
-  hand(H_SCANNER, {.092f, -.03f, -.002f}, {0, 1, 0}, {1, 0, 0}, {0, 0, -1}, .019f, {.2f, -.24f, .2f});
+  hand(H_SCANNER, {.092f, -.03f, -.002f}, {0, 1, 0}, {1, 0, 0}, {0, 0, -1}, .019f, {.42f, -.36f, .24f});
 
   MeshData n = mg::tube({{0, 0, -.06f}, {0, 0, .03f}, {0, 0, .05f}}, {.001f, .006f, .012f}, 8); mg::finish(n); nailMesh = upload(n); nailMat = steel;
   MeshData s = mg::tube({{0, 0, 0}, {0, .22f, 0}}, {.018f, .018f}, 10); mg::finish(s); stick = upload(s); stickMat = mat({.75f, .08f, .06f}, .5f, 0);
@@ -79,15 +79,16 @@ mat4 Arms::along(vec3 p, vec3 dir) {   // −Z вдоль направления
 }
 
 mat4 Arms::hand(const Pose& p) const {
-  static const vec3 at[H_COUNT] = {{.17f, -.13f, -.48f}, {.19f, -.15f, -.42f}, {.16f, -.13f, -.47f}, {.15f, -.135f, -.47f}, {.12f, -.09f, -.42f}};
+  static const vec3 at[H_COUNT] = {{.19f, -.125f, -.46f}, {.2f, -.16f, -.42f}, {.18f, -.125f, -.46f}, {.17f, -.16f, -.46f}, {.13f, -.1f, -.42f}};
   vec3 o = at[p.item];
   o.x += std::sin(p.bob) * .008f; o.y += std::fabs(std::cos(p.bob)) * -.008f + std::sin(p.time * 1.7f) * .002f - (1 - p.raise) * .28f;
   o.z += p.kick * .09f; o.y += p.kick * .02f;
   float pitch = p.kick * .28f, yaw = 0, roll = 0;
   float sw = p.swing > 0 ? std::sin(PI * (1 - p.swing)) : 0;
-  if (p.item == H_SPEAR) { o.z -= sw * .36f; o.x -= sw * .12f; o.y += sw * .06f; pitch += .04f; yaw += .08f; }
-  if (p.item == H_DRILL) { o.z -= sw * .1f; if (p.working) { o.x += std::sin(p.time * 90) * .003f; o.y += std::cos(p.time * 77) * .003f; o.z -= .05f; } yaw += .06f; }
-  if (p.item == H_SHOTGUN) yaw += .03f;
+  if (p.item == H_SPEAR) { o.z -= sw * .36f; o.x -= sw * .12f; o.y += sw * .06f; pitch += .12f; yaw += .2f; }
+  if (p.item == H_DRILL) { o.z -= sw * .1f; if (p.working) { o.x += std::sin(p.time * 90) * .003f; o.y += std::cos(p.time * 77) * .003f; o.z -= .05f; } yaw += .15f; pitch += .06f; roll += .17f; }
+  if (p.item == H_SHOTGUN) { yaw += .11f; pitch += .05f; }
+  if (p.item == H_NAILER) { yaw += .15f; pitch += .05f; roll += .17f; }
   if (p.item == H_SCANNER) { yaw -= .32f; pitch -= .1f; roll += .03f; }
   return along(p.eye, p.dir) * translate(o) * rotY(yaw) * rotX(pitch) * rotZ(roll) * scale(vec3(p.item == H_SCANNER ? .9f : .82f));
 }

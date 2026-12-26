@@ -159,8 +159,8 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
     : tactic == TC_APEX ? "Перед броском ревёт. Не связывайтесь без дробовика — уходите к кораблю."
     : tactic == TC_NIGHT ? "Охотится ночью. Сигнальный огонь отгоняет."
     : tactic == TC_DIVER ? "Пикирует сверху. Бейте на выходе из пике."
-    : big ? "Мирное, но раненое бросается в ответ. Много биомассы."
-    : tactic == TC_SOARER ? "Безобидный исполин неба. Подбить трудно, биомассы много."
+    : big ? "Мирное, но раненое бросается в ответ. Много мяса."
+    : tactic == TC_SOARER ? "Безобидный исполин неба. Подбить трудно, мяса много."
     : diet == 2 ? "Безобидно." : "Мирное. Туша — это топливо.";
 
   std::string t;
@@ -225,7 +225,7 @@ void Ecosystem::addBeast(const Planet& p, int kind, vec3 around, float r0, float
 void Ecosystem::spawn(const Planet& p) {
   clear();
   const PlanetDesc& d = p.desc; rng = Rng(d.seed ^ 0xFA0A);
-  time = 0; grace = 60; calm = 0; nextHunt = rng.range(40, 80); birthTimer = 40; respawnTimer = 30; packTurn = 0; hadHunters = false;
+  time = 0; grace = 30; calm = 0; nextHunt = rng.range(25, 50); birthTimer = 40; respawnTimer = 30; packTurn = 0; hadHunters = false;
   if (d.life <= .05f) return;
   if (p.water && !p.lava) for (int it = 0; it < 9000 && shore.size() < 160; it++) {   // водопои вокруг места посадки
     float a = rng.range(0, TAU), r = std::sqrt(rng.f()) * 380; float x = p.landing.x + std::cos(a) * r, z = p.landing.z + std::sin(a) * r, y = p.height(x, z);
@@ -734,7 +734,7 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
   }
   flares.erase(std::remove_if(flares.begin(), flares.end(), [](const Flare& f) { return f.left <= 0; }), flares.end());
   if (kinds.empty()) return ev;
-  time += dt; calm -= dt; packTurn -= dt;
+  time += dt; calm -= dt * (night ? 1.5f : 1.f); packTurn -= dt;   // ночью передышки короче
   waterT -= dt; if (waterT <= 0) { waterT = 2; waterTick(p, me); }
   if (me.outside) grace -= dt;
 
@@ -789,7 +789,7 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
   }
 
   // ---- когда нападать ----
-  if (hadHunters && ev.hunters == 0) calm = rng.range(60, 120);   // после нападения — передышка
+  if (hadHunters && ev.hunters == 0) calm = rng.range(45, 90);   // после нападения — передышка
   hadHunters = ev.hunters > 0;
   if (me.outside && grace <= 0 && ev.hunters == 0 && calm <= 0 && flatDist(me.pos, p.ship) > SAFE) {
     nextHunt -= dt;
@@ -813,7 +813,7 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
         else come(b);
         statHunts++;
       }
-      nextHunt = rng.range(80, 180);
+      nextHunt = rng.range(45, 100);
     }
   }
   // ---- потомство и пришлые ----

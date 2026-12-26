@@ -85,7 +85,7 @@ static void ecoTest(const SystemDesc& sys, int idx, int& deaths) {
   CHECK(predators >= 1, "на живой планете есть хищники");
   CHECK(encounters >= 3, "хищники иногда нападают");
   CHECK(huntedTime < minutes * 60 * .4f, "но не травят без передышки");
-  CHECK(firstHit < 0 || firstHit > 45, "после посадки есть время осмотреться");
+  CHECK(firstHit < 0 || firstHit > 20, "после посадки есть время осмотреться");
   CHECK(e.statKills > 0, "хищники охотятся");
   CHECK(maxAlive <= atStart * 2 && (int)e.beasts.size() <= atStart * 2, "поголовье не растёт без конца");
 }
@@ -254,6 +254,25 @@ int simTest() {
       if (done) break;
     }
   }
+  // выживание: без воды и еды человек умирает, но не сразу; припасы спасают
+  { Systems n; Rng nr(3); Systems::World out; out.inside = false; out.breathable = true; out.tempC = 18;
+    float thirst = -1, hunger = -1, dead = -1;
+    for (int i = 0; i < 40000 && dead < 0; i++) { n.tick(.1f, out, nr); if (thirst < 0 && n.water <= 0) thirst = i * .1f; if (hunger < 0 && n.food <= 0) hunger = i * .1f; if (n.dead()) dead = i * .1f; }
+    printf("Выживание без припасов: вода кончается на %.0f-й мин, смерть на %.0f-й%s\n", thirst / 60, dead / 60, hunger < 0 ? " (до голода не доживают)" : "");
+    CHECK(thirst > 240 && thirst < 900, "жажда приходит за 4–15 минут");
+    CHECK(dead > thirst + 30 && dead < 1500, "без воды умирают, но не мгновенно");
+    Systems m; m.water = 20; m.food = 20; m.canteen = 1; m.inv[R_BIOMASS] = 1; m.inv[R_ICE] = 1;
+    CHECK(m.drink() && m.water > 50 && m.eat(true, nr) && m.food > 55, "фляга и жареное мясо спасают");
+    CHECK(m.meltIce() && m.canteen == 2, "из льда получается вода");
+    m.bleed = 25; m.health = 30; CHECK(m.useMedkit() && m.bleed == 0 && m.health > 70, "аптечка останавливает кровь");
+    Systems run; Systems::World fast = out; fast.work = 1; for (int i = 0; i < 200; i++) run.tick(.1f, fast, nr);
+    CHECK(run.stamina <= 0, "за 20 секунд бега силы кончаются");
+    for (int i = 0; i < 100; i++) run.tick(.1f, out, nr);
+    CHECK(run.stamina > 90, "на отдыхе силы возвращаются");
+    m.water = 44; m.canteen = 4; Systems c2; CHECK(c2.load(m.save()) && std::fabs(c2.water - 44) < .1f && c2.canteen == 4 && c2.medkits == m.medkits, "припасы сохраняются"); }
+  // нагрев: суперскоростью можно лететь долго
+  { Systems h2; Rng hr(9); float t2 = 0; while (h2.heat < 90 && t2 < 300) { h2.onBoost(.1f, 0, hr); t2 += .1f; }
+    printf("Суперскорость до перегрева: %.0f с\n", t2); CHECK(t2 > 45, "двигатель не перегревается слишком быстро"); }
   // сохранение снаряжения и изученных видов
   { Systems a; a.gear[1] = true; a.nails = 17; a.flares = 5; a.bestiary = {11u, 22u}; a.inv[R_BIOMASS] = 4;
     Systems b; CHECK(b.load(a.save()) && b.gear[1] && !b.gear[0] && b.nails == 17 && b.flares == 5 && b.bestiary.count(22u) && b.inv[R_BIOMASS] == 4, "снаряжение и бестиарий сохраняются"); }

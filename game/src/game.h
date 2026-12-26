@@ -22,6 +22,7 @@ struct Controls {   // ввод одного кадра (в тестовых с�
   bool scan = false, tab = false, esc = false, lamp = false;
   bool crouch = false, flare = false;
   bool look = false, jumpDrive = false, stand = false, view = false;   // ПКМ — осмотреться из кресла, J — прыжок, Q — встать, V — вид снаружи
+  bool eat = false, drink = false, heal = false;   // R — поесть, T — попить, H — аптечка
   int slot = 0;                        // 1..4 — выбрать инструмент
 };
 
@@ -51,6 +52,7 @@ struct Game {
   int held = H_DRILL, weapon = H_DRILL;           // что в руках; weapon — к чему вернуться после сканера
   float attackCool = 0, strikeIn = 0, swing = 0, kick = 0, flash = 0, raise = 1, crouchK = 0, noise = 3, beepT = 0, harvestT = 0, hitT = 0, safeT = 0;
   bool hitKill = false, working = false, crouch = false, swimming = false, hintSwim = false;
+  bool winded = false; float work = 0;      // выдохся; насколько тяжело сейчас работает (для голода и сил)
   float infoT = 0, slotT = 0;                    // сколько ещё показывать сведения о планете и ряд инструментов
   std::string step; float stepT = 0;             // следующее звено цепочки ремонта: показывается, когда меняется
   float chainT = 0, lureT = 0;                   // паузы между сообщениями о последствиях и между шумом инструмента

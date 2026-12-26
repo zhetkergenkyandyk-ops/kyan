@@ -78,6 +78,7 @@ static Controls steerTo(Game& g, vec3 to, bool boost) {
 
 // --scene flow: сквозной прогон без игрока — перелёт, посадка, выход, добыча, взлёт, прыжок, сохранение
 struct Flow {
+  float legStart = -1;
   int step = 0, frames = 0; float wait = 0; int errors = 0, iron = 0, other = -1; bool done = false; uint32_t wantSeed = 0;
   void check(bool ok, const char* what) { printf("  %s: %s\n", ok ? "да " : "НЕТ", what); if (!ok) errors++; }
   void run(Game& g) {
@@ -126,8 +127,10 @@ struct Flow {
         int before = g.sys.inv[R_BIOMASS];
         { vec3 to = b->pos - g.pos; to.y = 0; g.pos = b->pos - normalize(to) * 1.7f; g.pos.y = g.planet->height(g.pos.x, g.pos.z); }
         for (int i = 0; i < 40; i++) { if (b->gone) break; aimAt(g, centreOf(g, *b)); Controls c; c.use = true; tick(c); }
-        check(g.sys.inv[R_BIOMASS] > before, "разделали тушу на биомассу");
-        float fuel = g.sys.fuel = 40; check(g.sys.refine(R_BIOMASS) && g.sys.fuel > fuel, "биомасса стала топливом");
+        check(g.sys.inv[R_BIOMASS] > before, "разделали тушу на мясо");
+        { g.sys.food = 40; g.sys.water = 40; g.sys.canteen = 2; int meat = g.sys.inv[R_BIOMASS]; { Controls c; c.eat = true; tick(c); } { Controls c; c.drink = true; tick(c); }
+          check(g.sys.food > 55 && g.sys.inv[R_BIOMASS] == meat - 1 && g.sys.water > 70 && g.sys.canteen == 1, "поели (R) и попили (T)"); g.sys.inv[R_BIOMASS] += 2; g.sys.health = 40; g.sys.bleed = 20; { Controls c; c.heal = true; tick(c); } check(g.sys.health > 80 && g.sys.bleed == 0, "аптечка (H) лечит и останавливает кровь"); }
+        float fuel = g.sys.fuel = 40; check(g.sys.refine(R_BIOMASS) && g.sys.fuel > fuel, "мясо стало топливом");
         Beast* p = pickBeast(g, TC_STALKER);
         if (p) {
           openSpot(g, 45); putAhead(g, *p, 8, 1.2f); size_t known = g.sys.bestiary.size();
@@ -153,15 +156,16 @@ struct Flow {
         g.enterShip(); g.sys.fuel = 90; g.sys.fault[F_NOZZLE] = false; g.seated = true; g.pos = {0, 0, -3.3f};
         Controls c; c.jump = true; tick(c); check(g.loc == LOC_FLIGHT, "взлёт"); next(); } break;
       case 6: {   // вверх — и в открытый космос
+        if (legStart < 0) legStart = g.playTime;
         for (int i = 0; i < 24 && g.loc == LOC_FLIGHT; i++) { g.sys.fuel = 90; g.aimPitch = .5f; Controls c; c.vert = 1; c.move = .3f; tick(c); }
-        if (g.loc == LOC_SPACE) { check(true, "поднялись в открытый космос"); next(); }
+        if (g.loc == LOC_SPACE) { check(true, "поднялись в открытый космос"); printf("     от взлёта до космоса: %.0f с\n", g.playTime - legStart); next(); }
       } break;
       case 7: {   // другая планета той же системы
         for (int k = 1; k < (int)g.system.planets.size() && other < 0; k++) { int i = (g.pidx + k) % (int)g.system.planets.size(); if (g.system.planets[i].landable()) other = i; }
-        check(other >= 0, "в системе есть ещё одна твёрдая планета"); g.navTarget = other; next(); } break;
+        check(other >= 0, "в системе есть ещё одна твёрдая планета"); g.navTarget = other; legStart = g.playTime; next(); } break;
       case 8: {
         for (int i = 0; i < 40 && !g.pendingLand && g.loc == LOC_SPACE; i++) { g.sys.fuel = 90; tick(steerTo(g, space::planetPos(g.system, other) - g.spacePos, true)); }
-        if (g.loc == LOC_FLIGHT) { check(g.pidx == other && g.planet && g.planet->index == other, "долетели на суперскорости: мир перестроен"); next(); }
+        if (g.loc == LOC_FLIGHT) { check(g.pidx == other && g.planet && g.planet->index == other, "долетели на суперскорости: мир перестроен"); printf("     перелёт с орбиты до атмосферы: %.0f с игрового времени\n", g.playTime - legStart); check(g.playTime - legStart < 30, "до планеты лететь недолго"); next(); }
       } break;
       case 9: {
         for (int i = 0; i < 12 && g.loc == LOC_FLIGHT; i++) { g.sys.fuel = 90; tick(pilotTo(g, g.planet->landing)); }
@@ -481,6 +485,7 @@ int main(int argc, char** argv) {
         c.fire = in.mdown(0); c.firePressed = in.mpressed(0); c.scan = in.pressed(K_F); c.lamp = in.pressed(K_L);
         c.crouch = in.down(K_LCTRL) || in.down(K_C); c.flare = in.pressed(K_G);
         c.look = in.mdown(1); c.jumpDrive = in.pressed(K_J); c.stand = in.pressed(K_Q); c.view = in.pressed(K_V);
+        c.eat = in.pressed(K_R); c.drink = in.pressed(K_T); c.heal = in.pressed(K_H);
         for (int i = 0; i < 4; i++) if (in.pressed(K_1 + i)) c.slot = i + 1;
       }
     }
