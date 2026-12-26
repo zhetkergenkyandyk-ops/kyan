@@ -59,12 +59,13 @@ struct Systems {
   };
   void tick(float dt, const World& w, Rng& r);
   // перелёты и посадки
-  float travelFuel(float au, bool warp) const;
-  float travelTime(float au, bool warp) const;
   float jumpFuel(float ly) const;
   float takeoffFuel(float gravity) const;
   void onLanding(float gravity, float wind, Rng& r);
   void onTravel(bool warp, float danger, Rng& r);
+  // ручной полёт: расход на пройденный путь (а.е.) и нагрев на суперскорости
+  float flightFuel(float au, bool boost) const;
+  void onBoost(float dt, float danger, Rng& r);
   bool dead() const { return health <= 0; }
 
   std::string save() const;

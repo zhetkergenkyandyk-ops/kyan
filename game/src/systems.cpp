@@ -138,8 +138,7 @@ void Systems::tick(float dt, const World& w, Rng& r) {
   }
 }
 
-float Systems::travelFuel(float au, bool warp) const { return (4 + au * 5) * mass() * (warp ? 2.2f : 1) * (fault[F_NOZZLE] ? 1.4f : 1); }
-float Systems::travelTime(float au, bool warp) const { return warp ? 9.f : clampf(18 + au * 22, 20, 90) / engineSpeed(); }
+float Systems::flightFuel(float au, bool warp) const { return au * 5 * mass() * (warp ? 2.2f : 1) * (fault[F_NOZZLE] ? 1.4f : 1); }
 float Systems::jumpFuel(float ly) const { return (8 + ly * 2.2f) * mass() * (fault[F_NOZZLE] ? 1.4f : 1); }
 float Systems::takeoffFuel(float gravity) const { return (2 + gravity * .7f) * mass() * (fault[F_NOZZLE] ? 1.3f : 1); }
 void Systems::onLanding(float gravity, float wind, Rng& r) {
@@ -151,6 +150,11 @@ void Systems::onTravel(bool warp, float danger, Rng& r) {
   if (!warp) return;
   heat = std::min(100.f, heat + 42 * (1 + up[U_ENGINE] * .3f + up[U_WARP] * .1f));
   if (r.chance(.16f + danger * .2f)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
+}
+
+void Systems::onBoost(float dt, float danger, Rng& r) {
+  heat = std::min(100.f, heat + 5.5f * (1 + up[U_ENGINE] * .15f) / (1 + up[U_RADIATOR] * .35f) * dt);
+  if (r.chance((.005f + danger * .008f) * dt)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
 }
 
 std::string Systems::save() const {

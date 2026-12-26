@@ -77,12 +77,19 @@ vec3 skyBodies(vec3 rd, vec3 c, float veil) {
   for (int k = 0; k < n; k++) {
     vec3 D = uBody[k].xyz; float r = sin(clamp(uBody[k].w, 0.0, 1.5)); float b = dot(rd, D);
     if (b < 0.0) continue;
+    if (int(uBodyA[k].w + 0.5) == 3) {   // второе солнце: раскалённый диск с короной
+      float d = length(cross(rd, D)), px = fwidth(d) + 1e-6;
+      float disk = 1.0 - smoothstep(r - px, r + px, d), out_ = max(d - r, 0.0) / max(r, 0.004);
+      c += uBodyA[k].rgb * (exp(-out_ * 1.3) * 0.55 + exp(-out_ * 0.22) * 0.05) * (1.0 - disk);
+      c = mix(c, uBodyA[k].rgb * uBodyB[k].w * (0.7 + 0.3 * sqrt(saturate(1.0 - d * d / (r * r)))), disk);
+      continue;
+    }
     float ringK = uBodyB[k].w;
     vec3 T = normalize(cross(D, abs(D.y) > 0.95 ? vec3(1, 0, 0) : vec3(0, 1, 0))), U = cross(T, D);
     vec3 axis = normalize(U * 0.93 + T * 0.28 - D * 0.22);
     float disc = b * b - (1.0 - r * r);
     float tHit = 1e9; vec3 body = vec3(0); float cover = 0.0;
-    vec3 ssun = normalize(uSunDir.xyz);
+    vec3 ssun = normalize(uBodyL[k].w > 0.5 ? uBodyL[k].xyz : uSunDir.xyz);
     int kind = int(uBodyA[k].w + 0.5);
     float edge = fwidth(b * b - (1.0 - r * r)) + 1e-7;
     if (disc > -edge) {
@@ -171,15 +178,51 @@ vec3 skyBodies(vec3 rd, vec3 c, float veil) {
   }
   return c;
 }
+// кольцо своей планеты: наблюдатель на шаре радиуса 1, кольцо в плоскости через его центр — дуга через всё небо
+vec3 skyRing(vec3 rd, vec3 c, float dark) {
+  if (uRingN.w <= 0.0) return c;
+  vec3 n = uRingN.xyz, o = vec3(0, 1, 0);
+  float den = dot(rd, n); if (abs(den) < 1e-4) return c;
+  float t = -dot(o, n) / den; if (t <= 0.0) return c;
+  vec3 p = o + rd * t; float rr = length(p);
+  if (rr < 1.45 || rr > 2.6) return c;
+  float fr = max(fwidth(rr), 1e-4);   // узкие полосы вблизи горизонта сглаживаются по размеру пикселя
+  float bands = mix(vn3(vec3(rr * 34.0, 0.5, 0.5)), 0.5, smoothstep(0.012, 0.03, fr)) * 0.6 + mix(vn3(vec3(rr * 120.0, 1.5, 0.5)), 0.5, smoothstep(0.003, 0.008, fr)) * 0.4;
+  float al = smoothstep(1.55, 1.63, rr) * smoothstep(2.45, 2.36, rr) * (0.12 + 0.88 * smoothstep(0.34, 0.68, bands)) * uRingN.w;
+  al *= 1.0 - 0.95 * smoothstep(0.035, 0.015, abs(rr - 2.06));   // щель между кольцами
+  vec3 s = normalize(uSunDir.xyz);
+  float proj = dot(p, s); float shadow = (proj < 0.0 && length(p - s * proj) < 1.0) ? 0.04 : 1.0;   // тень планеты ночью
+  vec3 col = uRingC.rgb * (0.25 + 0.75 * sqrt(abs(dot(s, n)))) * shadow * mix(0.9, 1.1, bands);
+  al *= smoothstep(-0.02, 0.12, rd.y);
+  return mix(c, col + c * 0.35, al * mix(0.45, 0.9, dark));
+}
+vec3 skyAurora(vec3 rd, float dark) {
+  float k = uRingC.w * dark * smoothstep(0.08, -0.14, uSunDir.y);   // только в сумерках и ночью
+  if (k <= 0.0 || rd.y < 0.02) return vec3(0);
+  float t = uCamPos.w; vec2 h = normalize(rd.xz + vec2(1e-6, 0.0));   // по кругу горизонта, без шва
+  vec3 a = vec3(0);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float warp = vn3(vec3(h * 2.3 + fi * 4.0, t * 0.035)) - 0.5;
+    float base = 0.13 + 0.13 * fi + 0.16 * warp + 0.04 * sin(atan(h.y, h.x) * 5.0 + t * 0.08 + fi * 2.0);
+    float d = rd.y - base;
+    float shape = d < 0.0 ? exp(-d * d * 4200.0) : exp(-d * (11.0 - 2.0 * fi)) * (0.35 + 0.65 * exp(-d * d * 900.0));   // резкий нижний край, вверх тает
+    vec2 w = h + 0.04 * vec2(vn3(vec3(h * 9.0, t * 0.1 + fi)), 0.0);
+    float r1 = vn3(vec3(w * 46.0 + fi * 13.0, t * 0.22)), r2 = vn3(vec3(w * 140.0 + fi * 29.0, t * 0.4));
+    float rays = 0.18 + 1.5 * r1 * r1 + 0.5 * r2 * r2;
+    float gap = smoothstep(0.30, 0.66, vn3(vec3(h * 1.6 + fi * 11.0, t * 0.02)));
+    a += mix(uAurora.rgb, uAurora.bgr, smoothstep(0.01, 0.2, d)) * shape * rays * gap * (1.0 - 0.25 * fi);
+  }
+  return a * k * 0.34 * smoothstep(0.02, 0.1, rd.y);
+}
 vec3 spaceSky(vec3 rd, bool sunDisk) {
   vec3 c = vec3(0.0012, 0.0016, 0.0032) + galaxyGlow(rd);
   if (sunDisk) c += starField(rd) * uStars.x;
   float sc = dot(rd, uSunDir.xyz), sz = max(uGroundHor.w, 0.006);
   vec3 sl = uSunCol.rgb / PI;
   c += sl * (pow(saturate(sc), 900.0) * 1.4 + pow(saturate(sc), 40.0) * 0.07 + pow(saturate(sc), 6.0) * 0.012);
-  c = skyBodies(rd, c, 1.0);
   if (sunDisk) c += sl * smoothstep(cos(sz * 1.2), cos(sz * 0.8), sc) * 60.0;
-  return c;
+  return skyBodies(rd, c, 1.0);   // тела заслоняют солнце: бывают затмения
 }
 // sunDisk: рисовать диск солнца (для фона да, для кубкарты отражений — нет: блик даёт прямой свет)
 vec3 skyColor(vec3 rd, bool sunDisk) {
@@ -211,12 +254,14 @@ vec3 skyColor(vec3 rd, bool sunDisk) {
   }
   float cg = (vAng - 0.5 * PI) / (0.5 * PI);
   vec3 ground = mix(uGroundHor.rgb, uGroundBot.rgb, curveMix(cg, 0.02));
-  if (rd.y >= -0.02 && sunDisk && uSunCol.w > 0.0) {
+  if (rd.y >= -0.02 && sunDisk) {
     // звёзды видны там, где небо тёмное; тела — сквозь дымку атмосферы
     float dark = saturate(1.0 - luma(sky) * 4.0);
     sky += (starField(rd) + galaxyGlow(rd) * 0.6) * uStars.x * dark;
     float veil = mix(0.38, 0.95, dark) * smoothstep(-0.02, 0.09, rd.y);
     sky = skyBodies(rd, sky, veil);
+    sky = skyRing(rd, sky, dark);
+    sky += skyAurora(rd, dark);
   }
   return (rd.y >= 0.0 ? sky : ground) * E;
 }

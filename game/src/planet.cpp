@@ -1,4 +1,5 @@
 #include "planet.h"
+#include "space.h"
 #include "core/jobs.h"
 #include "scene/vegetation.h"
 #include <algorithm>
@@ -204,6 +205,7 @@ void Planet::generate(const SystemDesc& s, int planet) {
   }
   if (water && landing.y < waterLevel + 3) landing.y = waterLevel + 3;   // сплошное море — садимся на островок
   shaped = true;
+  ship = landing;
   // данные округи нужны сразу — по ним живут звери и ходит человек
   int cx = (int)std::floor(landing.x / SPAN), cz = (int)std::floor(landing.z / SPAN), w = VIEW * 2 + 1;
   std::vector<std::unique_ptr<Chunk>> made((size_t)w * w);
@@ -401,9 +403,22 @@ void Planet::accept(Built& b) {
   uint64_t id = key(b.c->cx, b.c->cz); pending.erase(id);
   auto it = chunks.find(id);
   if (it != chunks.end() && it->second->lod[0]) return;   // уже есть
+  clearPad(*b.c);
   for (int l = 0; l < 4; l++) b.c->lod[l] = upload(b.mesh[l]);
   for (const Deposit& d : b.c->found) { deposits.push_back(d); if (onDeposit) onDeposit(deposits.back()); }
   chunks[id] = std::move(b.c);
+}
+
+// под кораблём и у трапа — ни деревьев, ни валунов
+void Planet::clearPad(Chunk& c) const {
+  c.scatter.erase(std::remove_if(c.scatter.begin(), c.scatter.end(), [&](const Inst& in) {
+    float r = species[in.species].view > 200 ? 17.f : species[in.species].shadow ? 10.f : 6.f;
+    float dx = in.p.x - ship.x, dz = in.p.z - ship.z; return dx * dx + dz * dz < r * r;
+  }), c.scatter.end());
+}
+void Planet::park(vec3 at) {
+  ship = at;
+  for (auto& it : chunks) clearPad(*it.second);
 }
 
 void Planet::showWindow(int cx, int cz) {
@@ -865,7 +880,7 @@ void Planet::drawGrass(Frame& f) {
         if (m < thr + (pick - .5f) * .2f) continue;
         if ((desc.biome == B_DESERT || desc.biome == B_ICE) && vnoise2(x / 9, z / 9, desc.seed + 61) < .62f) continue;
         float patch = fbm2(x / 13, z / 13, 3, desc.seed + 60); if (patch < -.3f + (pick - .5f) * .2f) continue;
-        float dl = (x - landing.x) * (x - landing.x) + (z - landing.z) * (z - landing.z); if (dl < 62) continue;   // под кораблём трава примята
+        float dl = (x - ship.x) * (x - ship.x) + (z - ship.z) * (z - ship.z); if (dl < 62) continue;   // под кораблём трава примята
         Tuft u; u.set = vnoise2(x / 6, z / 6, desc.seed + 71) > .56f ? 1 : 0;
         u.tone = vnoise2(x / 17, z / 17, desc.seed + 72) > .62f ? 2 : vnoise2(x / 5, z / 5, desc.seed + 73) > .55f ? 1 : 0;
         float bloom = vnoise2(x / 8, z / 8, desc.seed + 80) * .7f + vnoise2(x / 2.6f, z / 2.6f, desc.seed + 81) * .3f;
@@ -988,13 +1003,15 @@ void Planet::collide(vec3& p, float radius) const {
 }
 
 // ---------------- небо ----------------
-void Planet::sky(Frame& f, float dayT, float time) {
+void Planet::sky(Frame& f, float dayT, float time, float altitude) {
   rnd::Env& e = f.env; rnd::Sun& sun = f.sun;
   float a = (dayT - .25f) * TAU;   // 0.25 — восход
   vec3 sd = normalize(vec3(std::cos(a) * .9f, std::sin(a) * .82f, std::cos(a) * .25f - .42f));
   float day = sstep(-.12f, .22f, sd.y), low = 1 - sstep(.02f, .42f, sd.y);
   float thick = sstep(.01f, .3f, desc.pressure);
   if (desc.biome == B_VOLCANIC) thick = std::max(thick, .6f);   // пепел в воздухе
+  float air = 1 - .85f * sstep(450.f, 1100.f, altitude);   // набирая высоту, выходим из воздуха: небо темнеет, проступают звёзды
+  float clouded = thick; thick *= air;
   vec3 zen{.24f, .44f, .76f}, hor{.70f, .80f, .92f}, sunset{1.f, .50f, .24f};
   if (desc.co2 > .3f) { zen = {.42f, .33f, .30f}; hor = {.84f, .64f, .44f}; sunset = {.38f, .50f, .72f}; }
   else if (desc.ch4 > .08f) { zen = {.14f, .30f, .33f}; hor = {.72f, .60f, .38f}; sunset = {.90f, .42f, .18f}; }
@@ -1018,35 +1035,36 @@ void Planet::sky(Frame& f, float dayT, float time) {
   sun.on = sd.y > -.06f; sun.dir = sd; sun.color = warm;
   float flux = clampf(std::pow(sys.lum / (desc.orbitAU * desc.orbitAU), .22f), .55f, 1.6f);
   sun.energy = 3.1f * flux * sstep(-.06f, .16f, sd.y) * (desc.biome == B_TOXIC ? .75f : desc.biome == B_VOLCANIC ? .6f : 1.f);
-  sun.shadows = true; sun.maxDist = 220; sun.angular = clampf(.53f * std::sqrt(sys.lum) / std::max(desc.orbitAU, .2f), .3f, 2.2f) * 2.2f;
+  sun.shadows = true; sun.maxDist = 220;
   e.ambEnergy = 1.35f; e.reflEnergy = 1;
   e.tonemap = 4; e.exposure = 1.0f + .2f * low; e.white = 6; e.autoExposure = false;
   e.glow = true; e.glowIntensity = .8f; e.ssao = true; e.ssaoRadius = 1.2f; e.ssaoIntensity = 2.2f; e.ssr = false;
   e.adjust = true; e.contrast = 1.05f; e.satur = 1.06f;
   e.ssil = false; e.contactShadows = true; e.vignette = .25f; e.sharpen = .35f; e.chromatic = .1f;
   float haze = desc.humidity * .00022f + (desc.biome == B_TOXIC ? .0022f : 0) + (desc.biome == B_DESERT ? .00045f : 0) + (desc.biome == B_VOLCANIC ? .0011f : 0) + (desc.biome == B_ICE ? .0005f : 0);
-  e.fog = thick > .05f; e.fogDensity = (haze + .00016f) * thick;
+  e.fog = thick > .05f; e.fogDensity = (haze + .00016f) * thick * air;
   e.fogColor = lerp(e.skyHor, e.skyTop, .12f); e.fogHeight = water ? waterLevel : landing.y - 5; e.fogHeightDensity = desc.biome == B_TOXIC ? .08f : .045f; e.fogSunScatter = .35f * day;
   e.volumetric = thick > .3f && (desc.biome == B_FOREST || desc.biome == B_TOXIC || desc.biome == B_OCEAN);
   e.volDensity = desc.biome == B_TOXIC ? .014f : .0045f; e.volAnisotropy = .65f; e.volLength = 90; e.volIntensity = 1;
-  e.clouds = thick > .4f && desc.humidity > .08f && desc.biome != B_VOLCANIC;
+  e.clouds = clouded > .4f && desc.humidity > .08f && desc.biome != B_VOLCANIC;
   e.cloudCover = clampf(.26f + desc.humidity * .42f + fbm2(time / 900, 0, 2, desc.seed) * .12f, .1f, .8f);
   if (desc.biome == B_TOXIC) e.cloudCover = .62f;
   e.cloudDensity = .9f; e.cloudHeight = 1300; e.cloudThick = 1500; e.cloudWind = desc.wind * 2; e.cloudWindDir = desc.windDir; e.cloudShadows = true;
   e.windDir = desc.windDir; e.windStrength = clampf(desc.wind * .22f, 0, 2); e.windSpeed = clampf(.6f + desc.wind * .1f, .2f, 2.5f);
-  // тела на небе: соседи по системе
-  e.nBodies = 0;
-  for (size_t k = 0; k < sys.planets.size() && e.nBodies < 3; k++) {
-    if ((int)k == index) continue; const PlanetDesc& o = sys.planets[k];
-    bool giant = o.biome == B_GAS;
-    if (!giant && std::fabs(o.orbitAU - desc.orbitAU) > 1.2f) continue;
-    auto& b = e.bodies[e.nBodies++];
-    Rng br(o.seed ^ desc.seed);
-    float az = br.range(0, TAU), el = br.range(.16f, .55f);
-    if (giant) { az = 3.9f + br.range(-.3f, .3f); el = .27f; }
-    b.dir = {std::cos(az) * std::cos(el), std::sin(el), std::sin(az) * std::cos(el)};
-    b.radius = giant ? clampf(.16f * o.radiusE / 9.f, .08f, .2f) : .006f + .012f * o.radiusE / (1 + std::fabs(o.orbitAU - desc.orbitAU) * 3);
-    b.colA = o.colA; b.colB = o.colB; b.kind = giant ? 1 : (o.biome == B_FOREST || o.biome == B_OCEAN ? 2 : 0); b.ring = o.rings ? .8f : 0;
+  // солнце крупнее и мельче — по звезде и расстоянию; у двойной звезды свет чуть окрашен вторым солнцем
+  sun.angular = clampf(1.2f * sys.starSize / std::max(desc.orbitAU, .25f), .45f, 6.f);
+  if (sys.compSize > 0) sun.color = lerp(sun.color, sun.color * sys.compColor * 1.25f, .16f);
+  space::surfaceSky(e, sys, index, sd, time);
+  // ночь не чёрная: землю подсвечивают луны и звёзды
+  float dusk = 1 - sstep(-.16f, .12f, sd.y);
+  if (dusk > 0) {
+    vec3 shine{.10f, .14f, .26f}; float moon = .35f;
+    for (int i = 0; i < e.nBodies; i++) { const rnd::Env::Body& b = e.bodies[i]; if (b.kind == 3 || b.dir.y < 0) continue; float k = std::min(b.radius * 9, 1.f); moon += k * .8f; shine = lerp(shine, b.colA * .3f + vec3(.04f, .07f, .14f), k * .5f); }
+    moon = std::min(moon, 1.5f) * dusk;
+    e.skyHor = lerp(e.skyHor, vec3(std::max(e.skyHor.x, shine.x * .3f), std::max(e.skyHor.y, shine.y * .3f), std::max(e.skyHor.z, shine.z * .3f)), thick);
+    if (dusk > .6f) { e.ambSource = 1; e.ambColor = shine * (1.25f + moon * .85f); e.ambEnergy = 1.2f; }   // ровный лунный свет
+    else e.ambEnergy *= 1 + 2.f * moon;
+    e.exposure += .35f * dusk;
   }
 }
 

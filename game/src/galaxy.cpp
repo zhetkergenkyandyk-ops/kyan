@@ -182,6 +182,21 @@ SystemDesc system(int gx, int gy) {
   else if (roll < .78f) { s.starClass = "G, жёлтый"; s.starColor = {1.f, .95f, .87f}; s.lum = 1.f; }
   else if (roll < .93f) { s.starClass = "F, белый"; s.starColor = {.95f, .97f, 1.f}; s.lum = 2.2f; }
   else { s.starClass = "A, голубой"; s.starColor = {.76f, .84f, 1.f}; s.lum = 6.f; }
+  {   // разные солнца: необычные звёзды и двойные системы (отдельный генератор — остальное в мире не меняется)
+    Rng v(s.seed ^ 0x57A2u);
+    float kind = v.f();
+    s.starSize = .55f + .45f * std::pow(s.lum, .3f);
+    if (!start) {
+      if (kind < .07f) { s.starClass = "красный гигант"; s.starColor = {1.f, .48f, .26f}; s.starSize = v.range(2.6f, 4.f); }
+      else if (kind < .12f) { s.starClass = "голубой гигант"; s.starColor = {.62f, .74f, 1.f}; s.starSize = v.range(1.8f, 2.6f); }
+      else if (kind < .17f) { s.starClass = "белый карлик"; s.starColor = {.88f, .93f, 1.f}; s.starSize = .3f; }
+    }
+    if (start || v.chance(.24f)) {
+      static const vec3 cols[] = {{1.f, .46f, .22f}, {1.f, .72f, .40f}, {.66f, .78f, 1.f}, {1.f, .93f, .80f}};
+      int c = start ? 0 : v.irange(0, 3); s.compColor = cols[c]; s.compSize = start ? .55f : v.range(.35f, .9f);
+      s.starClass += ", двойная";
+    } else s.compSize = 0;
+  }
   s.nebula = start ? .5f : r.range(0, 1); s.galaxyRot = r.range(0, TAU);
   s.nebulaColor = hsv(r.f(), r.range(.55f, .85f), r.range(.5f, .9f));
   float a = std::sqrt(s.lum) * r.range(.5f, .75f);

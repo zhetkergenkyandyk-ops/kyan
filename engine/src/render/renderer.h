@@ -63,8 +63,12 @@ struct Env {
   float windDir = 30, windStrength = 1, windSpeed = 1;                                                        // ветер: трава и деревья (направление — градусы)
   // космос и небесные тела (bg 3 — открытый космос)
   float stars = 0, nebula = 0, nebulaSeed = 0, galaxyRot = 0; vec3 nebulaColor{.5f, .2f, .6f};
-  struct Body { vec3 dir{0, 1, 0}; float radius = .05f; vec3 colA{.5f, .45f, .4f}, colB{.2f, .18f, .16f}; int kind = 0; float ring = 0; };
-  Body bodies[4]; int nBodies = 0;
+  // вид: 0 камень, 1 газовый гигант, 2 с океанами, 3 звезда (ring — яркость диска); light — откуда тело освещено (0 — от солнца сцены)
+  static constexpr int BODIES = 8;
+  struct Body { vec3 dir{0, 1, 0}; float radius = .05f; vec3 colA{.5f, .45f, .4f}, colB{.2f, .18f, .16f}; int kind = 0; float ring = 0; vec3 light{0, 0, 0}; };
+  Body bodies[BODIES]; int nBodies = 0;
+  vec3 ringNormal{0, 1, 0}, ringColor{.75f, .68f, .55f}; float ringArc = 0;     // кольцо самой планеты дугой по небу (0 — нет)
+  vec3 auroraColor{.2f, 1.f, .55f}; float aurora = 0;                            // полярное сияние по ночам
   int rt = 0; float rtDist = 80;                                                                                                 // аппаратные лучи: 0 выкл, 1 тени, 2 всё (тени, отражения, непрямой свет и AO)
 };
 // частицы на видеокарте (GPUParticles3D): частицы живут в буферах видеокарты (шаг — вычислительный шейдер, рисование — indirect),

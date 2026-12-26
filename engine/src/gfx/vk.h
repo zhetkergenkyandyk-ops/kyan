@@ -38,7 +38,7 @@ namespace gpu {
 constexpr int FRAMES = 3;          // кадров в полёте: процессор готовит следующие кадры, пока видеокарта рисует — она не простаивает
 constexpr uint32_t MAXTEX = 4096;  // bindless-текстур
 constexpr int UBO_SLOTS = 4;       // блоков кадра (видов) в одном кадре
-constexpr uint32_t UBO_SLOT = 2048;
+constexpr uint32_t UBO_SLOT = 4096;
 extern VkInstance inst; extern VkPhysicalDevice phys; extern VkDevice dev; extern VkQueue queue; extern uint32_t qfam;
 extern VkPhysicalDeviceProperties props;
 extern bool rtSupported;           // аппаратные лучи: ускоряющие структуры + ray query

@@ -199,9 +199,10 @@ int simTest() {
   Systems y; y.breakPart(F_LAMP); CHECK(!y.craft(F_LAMP), "без сырья деталь не собирается");
   y.inv[R_TUNGSTEN] = 1; y.inv[R_COPPER] = 1; CHECK(y.craft(F_LAMP), "сборка нити"); CHECK(y.install(F_LAMP), "установка нити"); CHECK(!y.fault[F_LAMP], "лампа чинится");
   // хватает ли топлива на стартовой орбите долететь и сесть
-  float worst = 0; for (const PlanetDesc& a : s.planets) for (const PlanetDesc& b : s.planets) worst = std::max(worst, y.travelFuel(std::fabs(a.orbitAU - b.orbitAU), false));
-  printf("Самый дорогой перелёт без суперскорости: %.0f топлива (на старте 55, бак 100)\n", worst);
-  CHECK(worst < 55, "на старте должно хватать на любой обычный перелёт");
+  float far1 = 0, far2 = 0; for (const PlanetDesc& a : s.planets) { if (a.orbitAU > far1) { far2 = far1; far1 = a.orbitAU; } else far2 = std::max(far2, a.orbitAU); }
+  float worst = y.flightFuel(far1 + far2, false);
+  printf("Самый дальний перелёт без суперскорости: %.0f топлива (на старте 55, бак 100)\n", worst);
+  CHECK(worst < 45, "на старте должно хватать долететь куда угодно и ещё взлететь");
   // сохранение
   y.inv[R_URANIUM] = 7; y.up[U_TANK] = 1; y.fault[F_PUMP] = true;
   Systems z; CHECK(z.load(y.save()), "загрузка"); CHECK(z.inv[R_URANIUM] == 7 && z.up[U_TANK] == 1 && z.fault[F_PUMP], "сохранение восстанавливает состояние");

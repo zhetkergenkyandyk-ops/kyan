@@ -2,6 +2,7 @@
 #include "core/util.h"
 #include "editor/ui.h"
 #include "game.h"
+#include "space.h"
 #include "gfx/res.h"
 #include "gfx/vk.h"
 #include "platform/app.h"
@@ -59,21 +60,46 @@ static Beast* pickBeast(Game& g, int tactic, const Beast* skip = nullptr) {
   return nullptr;
 }
 
-// --scene flow: сквозной прогон без игрока — посадка, выход, добыча, взлёт, перелёт, прыжок, сохранение
+// пилот сквозного прогона: долететь до точки над поверхностью и сесть — только штурвалом, тягой и Ctrl
+static Controls pilotTo(Game& g, vec3 target) {
+  Controls c; vec3 d = target - g.shipAt; d.y = 0; float l = length(d);
+  float alt = g.shipAt.y - target.y;
+  if (l > 6) { g.aimYaw = std::atan2(-d.x, -d.z); if (std::fabs(std::remainder(g.aimYaw - g.shipYaw, TAU)) < .5f) c.move = clampf(l / 160, .06f, 1.f); }
+  g.aimPitch = 0;
+  c.vert = l < 14 ? -1.f : alt > 90 ? -1.f : alt < 60 ? 1.f : 0.f;
+  return c;
+}
+// в пустоте: нос на цель и тяга
+static Controls steerTo(Game& g, vec3 to, bool boost) {
+  vec3 d = normalize(to); g.aimYaw = std::atan2(-d.x, -d.z); g.aimPitch = std::asin(clampf(d.y, -1.f, 1.f));
+  Controls c; if (dot(g.shipForward(), d) > .97f) { c.move = 1; c.run = boost; }
+  return c;
+}
+
+// --scene flow: сквозной прогон без игрока — перелёт, посадка, выход, добыча, взлёт, прыжок, сохранение
 struct Flow {
-  int step = 0; float wait = 0; int errors = 0, iron = 0; bool done = false; uint32_t wantSeed = 0;
+  int step = 0, frames = 0; float wait = 0; int errors = 0, iron = 0, other = -1; bool done = false; uint32_t wantSeed = 0;
   void check(bool ok, const char* what) { printf("  %s: %s\n", ok ? "да " : "НЕТ", what); if (!ok) errors++; }
   void run(Game& g) {
     Controls none; const float dt = .25f;
     auto tick = [&](const Controls& c) { g.sys.health = 100; g.sys.heat = std::min(g.sys.heat, 40.f); g.update(dt, c); };
+    auto next = [&] { step++; frames = 0; };
+    frames++;
+    if (frames > 60 && step != 200) { check(false, "шаг не завершился"); printf("     шаг %d, loc %d, высота %.0f, топливо %.0f\n", step, (int)g.loc, g.shipAt.y, g.sys.fuel); step = 200; }
     switch (step) {
-      case 0: g.newGame(); step++; break;
-      case 1: g.land(); check(g.loc == LOC_LANDING && g.planet, "посадка начата, поверхность построена"); step++; break;
-      case 2: for (int i = 0; i < 8 && g.loc == LOC_LANDING; i++) tick(none); if (g.loc == LOC_SURFACE) { check(true, "сели"); step++; } break;
-      case 3: g.seated = false; g.exitShip(); for (int i = 0; i < 8; i++) tick(none); check(g.who == ON_FOOT && g.grounded, "вышли и стоим на земле"); printf("     зверей %zu, видов %zu, месторождений %zu\n", g.fauna.beasts.size(), g.fauna.kinds.size(), g.planet->deposits.size()); step++; break;
+      case 0: g.newGame(); check(g.loc == LOC_SPACE, "начали в открытом космосе"); g.seated = true; g.pos = {0, 0, -3.3f}; next(); break;
+      case 1: {   // сами летим к планете: нос на неё и тяга
+        for (int i = 0; i < 8 && !g.pendingLand && g.loc == LOC_SPACE; i++) { g.sys.fuel = 90; tick(steerTo(g, space::planetPos(g.system, g.pidx) - g.spacePos, false)); }
+        if (g.loc == LOC_FLIGHT) { check(g.planet != nullptr, "вошли в атмосферу, поверхность построена"); next(); }
+      } break;
+      case 2: {   // и сами садимся
+        for (int i = 0; i < 12 && g.loc == LOC_FLIGHT; i++) { g.sys.fuel = 90; tick(pilotTo(g, g.planet->landing)); }
+        if (g.loc == LOC_SURFACE) { check(length(g.shipAt - g.planet->landing) < 60, "сели своими руками"); next(); }
+      } break;
+      case 3: g.seated = false; g.exitShip(); for (int i = 0; i < 8; i++) tick(none); check(g.who == ON_FOOT && g.grounded, "вышли и стоим на земле"); printf("     зверей %zu, видов %zu, месторождений %zu\n", g.fauna.beasts.size(), g.fauna.kinds.size(), g.planet->deposits.size()); next(); break;
       case 4: {
         Deposit* d = nullptr; for (auto& k : g.planet->deposits) if (k.amount >= 1) { d = &k; break; }
-        check(d != nullptr, "на планете есть месторождение"); if (!d) { step++; break; }
+        check(d != nullptr, "на планете есть месторождение"); if (!d) { next(); break; }
         int res = d->res; int before = g.sys.inv[res];
         g.pos = d->pos + vec3(0, 0, 1.6f); g.pos.y = g.planet->height(g.pos.x, g.pos.z); g.vel = vec3(0);
         for (int i = 0; i < 24; i++) { vec3 to = d->pos + vec3(0, .35f, 0) - g.eyeWorld(); g.yaw = std::atan2(-to.x, -to.z); g.pitch = std::atan2(to.y, std::sqrt(to.x * to.x + to.z * to.z)); Controls c; c.fire = true; tick(c); }
@@ -83,12 +109,12 @@ struct Flow {
           vec3 home = g.planet->landing; g.planet->stream(home + vec3(2000, 0, 700)); bool there = g.planet->built(home + vec3(2000, 0, 700)) && !g.planet->built(home);
           g.planet->stream(home); check(there && g.planet->built(home) && g.planet->loadedChunks() < 320, "мир достраивается вдали и снова у корабля");
         }
-        step = 100; } break;
+        step = 100; frames = 0; } break;
       case 100: {
         for (int i = 0; i < R_COUNT; i++) g.sys.inv[i] += 10;
         for (int i = 0; i < G_COUNT; i++) g.sys.craftGear(i);
         check(g.sys.gear[0] && g.sys.gear[1] && g.sys.gear[2] && g.sys.nails > 0 && g.sys.shells > 0, "собрали копьё, гвоздемёт и картечницу");
-        Beast* b = pickBeast(g, TC_HERD); check(b != nullptr, "на планете есть травоядное"); if (!b) { step++; break; }
+        Beast* b = pickBeast(g, TC_HERD); check(b != nullptr, "на планете есть травоядное"); if (!b) { step = 5; frames = 0; break; }
         openSpot(g, 45); putAhead(g, *b, 6, 1.4f); tick(none);
         { Controls c; c.slot = 4; tick(c); } tick(none);
         check(g.held == H_SHOTGUN, "взяли картечницу");
@@ -122,22 +148,53 @@ struct Flow {
             check(warned && low < 100, "хищник нападает и кусает");
           }
         }
-        step = 5; } break;
-      case 5: g.enterShip(); g.sys.fuel = 90; g.sys.fault[F_NOZZLE] = false; g.seated = true; g.takeoff(); check(g.loc == LOC_TAKEOFF, "взлёт"); step++; break;
-      case 6: for (int i = 0; i < 8 && g.loc == LOC_TAKEOFF; i++) tick(none); if (g.loc == LOC_ORBIT) { check(true, "на орбите"); step++; } break;
-      case 7: { int to = (g.pidx + 1) % (int)g.system.planets.size(); g.travel(to, false); check(g.loc == LOC_TRANSIT, "перелёт к соседней планете"); step++; } break;
-      case 8: for (int i = 0; i < 40 && g.loc == LOC_TRANSIT; i++) tick(none); if (g.loc == LOC_ORBIT) { check(g.pidx == g.dest, "долетели"); step++; } break;
-      case 9: g.land(); check(g.loc == LOC_LANDING && g.planet && g.planet->index == g.pidx, "вторая посадка: мир перестроен"); step++; break;
-      case 10: for (int i = 0; i < 8 && g.loc == LOC_LANDING; i++) tick(none); if (g.loc == LOC_SURFACE) { g.sys.fuel = 90; g.takeoff(); step++; } break;
-      case 11: for (int i = 0; i < 8 && g.loc == LOC_TAKEOFF; i++) tick(none); if (g.loc == LOC_ORBIT) step++; break;
-      case 12: { auto n = galaxy::neighbours(g.gx, g.gy, g.sys.warpRange()); check(!n.empty(), "есть звёзды в радиусе прыжка");
+        step = 5; frames = 0; } break;
+      case 5: {   // взлёт с Пробела из кресла
+        g.enterShip(); g.sys.fuel = 90; g.sys.fault[F_NOZZLE] = false; g.seated = true; g.pos = {0, 0, -3.3f};
+        Controls c; c.jump = true; tick(c); check(g.loc == LOC_FLIGHT, "взлёт"); next(); } break;
+      case 6: {   // вверх — и в открытый космос
+        for (int i = 0; i < 24 && g.loc == LOC_FLIGHT; i++) { g.sys.fuel = 90; g.aimPitch = .5f; Controls c; c.vert = 1; c.move = .3f; tick(c); }
+        if (g.loc == LOC_SPACE) { check(true, "поднялись в открытый космос"); next(); }
+      } break;
+      case 7: {   // другая планета той же системы
+        for (int k = 1; k < (int)g.system.planets.size() && other < 0; k++) { int i = (g.pidx + k) % (int)g.system.planets.size(); if (g.system.planets[i].landable()) other = i; }
+        check(other >= 0, "в системе есть ещё одна твёрдая планета"); g.navTarget = other; next(); } break;
+      case 8: {
+        for (int i = 0; i < 40 && !g.pendingLand && g.loc == LOC_SPACE; i++) { g.sys.fuel = 90; tick(steerTo(g, space::planetPos(g.system, other) - g.spacePos, true)); }
+        if (g.loc == LOC_FLIGHT) { check(g.pidx == other && g.planet && g.planet->index == other, "долетели на суперскорости: мир перестроен"); next(); }
+      } break;
+      case 9: {
+        for (int i = 0; i < 12 && g.loc == LOC_FLIGHT; i++) { g.sys.fuel = 90; tick(pilotTo(g, g.planet->landing)); }
+        if (g.loc == LOC_SURFACE) { check(true, "вторая посадка"); next(); }
+      } break;
+      case 10: {   // сесть не там, где взлетали: отлетаем на 500 м и ищем ровное место
+        Controls c; c.jump = true; g.sys.fuel = 90; tick(c);
+        vec3 from = g.shipAt, spot = from; float best = 1e9f;
+        for (int k = 0; k < 400; k++) { float a = k * 2.39996f, r = 250 + k * .9f; vec3 p = from + vec3(std::cos(a) * r, 0, std::sin(a) * r); vec3 was = g.shipAt; g.shipAt = p; float y; bool ok = g.padHeight(y); g.shipAt = was; if (ok && r < best) { best = r; spot = {p.x, y, p.z}; } }
+        check(best < 1e8f, "есть другое ровное место"); wait = spot.x; iron = (int)spot.z; next(); } break;
+      case 11: {
+        vec3 spot{wait, 0, (float)iron}; spot.y = g.planet->height(spot.x, spot.z);
+        for (int i = 0; i < 16 && g.loc == LOC_FLIGHT; i++) { g.sys.fuel = 90; tick(pilotTo(g, spot)); }
+        if (g.loc == LOC_SURFACE) {
+          check(length(g.shipAt - g.planet->landing) > 150 && length(g.planet->ship - g.shipAt) < .1f, "сели в новом месте"); printf("     в %.0f м от первой площадки\n", length(g.shipAt - g.planet->landing));
+          vec3 at = g.shipAt; float yw = g.shipYaw; bool ok = g.save(); g.dropWorld(); g.shipAt = vec3(0); ok = ok && g.load();
+          check(ok && g.loc == LOC_SURFACE && length(g.shipAt - at) < 1 && std::fabs(g.shipYaw - yw) < .01f, "после загрузки корабль стоит там же");
+          next(); }
+      } break;
+      case 12: {   // прыжок: курс, взлёт, космос, нос на метку, J
+        auto n = galaxy::neighbours(g.gx, g.gy, g.sys.warpRange()); check(!n.empty(), "есть звёзды в радиусе прыжка");
         const auto& list = g.unexplored(); check(list.size() >= 8, "список неизведанных миров полон");
-        if (!list.empty()) { Game::World w = list[0]; g.sys.fuel = 100; g.sys.heat = 10; g.jump(w.x, w.y, w.planet); wantSeed = w.desc.seed; } check(g.loc == LOC_JUMP, "прыжок начат"); step++; } break;
-      case 13: for (int i = 0; i < 8 && g.loc == LOC_JUMP; i++) tick(none); if (g.loc == LOC_ORBIT) { check(true, "прибыли в новую систему"); check(g.here().seed == wantSeed, "прыжок привёл к выбранной планете"); { bool again = false; for (const auto& w : g.unexplored()) again |= w.desc.seed == wantSeed; check(!again && !g.unexplored().empty(), "список пополнился, посещённое из него ушло"); } printf("     %s, планет %zu\n", g.system.name.c_str(), g.system.planets.size()); step++; } break;
-      case 14: g.exitShip(); for (int i = 0; i < 4; i++) { Controls c; c.move = 1; tick(c); } check(g.who == EVA, "выход в открытый космос"); g.enterShip(); step++; break;
-      case 15: { int x = g.gx, y = g.gy, p = g.pidx; int fe = g.sys.inv[R_IRON]; check(g.save(), "сохранение"); g.sys = Systems(); g.gx += 99; check(g.load(), "загрузка"); check(g.gx == x && g.gy == y && g.pidx == p && g.sys.inv[R_IRON] == fe, "состояние восстановлено"); step++; } break;
-      case 16: g.sys.health = -5; g.update(dt, none); check(g.screen == SCR_DEAD, "смерть ведёт на экран конца"); step++; break;
-      case 17: g.pendingAction = 1; step++; break;
+        if (!list.empty()) { Game::World w = list[0]; g.plotCourse(w.x, w.y, w.planet); wantSeed = w.desc.seed; }
+        g.leaveAtmosphere(); g.seated = true; g.pos = {0, 0, -3.3f}; next(); } break;
+      case 13: {
+        for (int i = 0; i < 40 && g.loc == LOC_SPACE; i++) { g.sys.fuel = 100; g.sys.heat = 10; Controls c = steerTo(g, g.courseDir(), false); c.move = 0; c.jumpDrive = dot(g.shipForward(), g.courseDir()) > .98f; tick(c); }
+        if (g.loc == LOC_JUMP) { check(true, "прыжок начат с кнопки J"); next(); }
+      } break;
+      case 14: for (int i = 0; i < 8 && g.loc == LOC_JUMP; i++) tick(none); if (g.loc == LOC_SPACE) { check(true, "прибыли в новую систему"); check(g.here().seed == wantSeed, "прыжок привёл к выбранной планете"); { bool again = false; for (const auto& w : g.unexplored()) again |= w.desc.seed == wantSeed; check(!again && !g.unexplored().empty(), "список пополнился, посещённое из него ушло"); } printf("     %s, планет %zu\n", g.system.name.c_str(), g.system.planets.size()); next(); } break;
+      case 15: g.exitShip(); for (int i = 0; i < 4; i++) { Controls c; c.move = 1; tick(c); } check(g.who == EVA, "выход в открытый космос"); g.enterShip(); next(); break;
+      case 16: { int x = g.gx, y = g.gy, p = g.pidx; int fe = g.sys.inv[R_IRON]; vec3 at = g.spacePos; check(g.save(), "сохранение"); g.sys = Systems(); g.gx += 99; g.spacePos = vec3(0); check(g.load(), "загрузка"); check(g.gx == x && g.gy == y && g.pidx == p && g.sys.inv[R_IRON] == fe && length(g.spacePos - at) < 1, "состояние восстановлено"); next(); } break;
+      case 17: g.sys.health = -5; g.update(dt, none); check(g.screen == SCR_DEAD, "смерть ведёт на экран конца"); next(); break;
+      case 18: g.pendingAction = 1; next(); break;
       default: check(g.screen == SCR_PLAY, "новая игра после конца"); printf("СКВОЗНОЙ ПРОГОН: %s (ошибок %d)\n", errors ? "есть ошибки" : "всё прошло", errors); done = true; break;
     }
   }
@@ -153,7 +210,7 @@ static void saveShot(gpu::Image& img, const std::string& path) {
 struct Shot {
   std::string file, scene = "menu"; int frames = 12, planet = -1, w = 1600, h = 900;
   float yaw = 1e9f, pitch = 1e9f, tod = -1, dist = 6; bool noUi = false; int biome = -1, diet = 0, walk = -1; float run = 0;
-  int tactic = -1, held = H_DRILL; float sim = -1; bool record = false; float roam = 0; int world = -1;
+  int tactic = -1, held = H_DRILL; float sim = -1; bool record = false; float roam = 0; int world = -1, body = -1; bool chase = false;
 };
 
 // проверка походки: зверь идёт (или бежит при --run) N кадров по 1/60; считаем, скользят ли опорные лапы и касаются ли земли
@@ -216,7 +273,25 @@ static void stage(Game& g, const Shot& s) {
   else if (s.scene == "bench") { g.pos = {0, 0, 2.5f}; g.yaw = -PI * .5f; g.panel = P_BENCH; }
   else if (s.scene == "map") { g.panel = P_GALAXY; }
   else if (s.scene == "eva") { g.exitShip(); g.pos = {-9, 4, 9}; g.yaw = -.85f; g.pitch = -.18f; }
-  else if (s.scene == "warp") { g.pos = {0, 0, -1.6f}; g.sys.fault[F_LAMP] = false; g.travel((g.pidx + 1) % (int)g.system.planets.size(), true); g.transT = 3; g.pitch = -.08f; }
+  else if (s.scene == "warp") { g.pos = {0, 0, -1.6f}; g.sys.fault[F_LAMP] = false; g.parkNear(g.pidx, 6); g.boost = true; g.boostK = 1; g.pitch = -.08f; }
+  else if (s.scene == "space") {   // из кресла на свою планету; --dist — в скольких радиусах от неё
+    g.seated = true; g.pos = {0, 0, -3.3f}; g.pitch = -.1f; g.sys.fault[F_LAMP] = false; g.parkNear(g.pidx, s.dist > 6 || s.dist < 6 ? s.dist : 2.4f); g.navTarget = (g.pidx + 1) % (int)g.system.planets.size();
+  }
+  else if (s.scene == "jump") {   // прыжок между звёздами; --sim — на какой его секунде
+    g.seated = true; g.pos = {0, 0, -3.3f}; g.sys.fault[F_LAMP] = false; g.sys.fuel = 100; g.sys.heat = 5;
+    const auto& list = g.unexplored(); if (!list.empty()) { Game::World w = list[0]; g.jump(w.x, w.y, w.planet); }
+    float at = s.sim >= 0 ? s.sim : 4.f; Controls none; while (g.loc == LOC_JUMP && g.transT + .1f <= at) g.update(.1f, none);
+  }
+  else if (s.scene == "giant") {   // у газового гиганта
+    for (size_t i = 0; i < g.system.planets.size(); i++) if (g.system.planets[i].biome == B_GAS) g.pidx = (int)i;
+    g.seated = true; g.pos = {0, 0, -3.3f}; g.parkNear(g.pidx, 1.5f);
+  }
+  else if (s.scene == "flight") {   // в небе планеты; --dist — высота над площадкой, --tod — время суток
+    g.seated = true; g.pos = {0, 0, -3.3f}; g.sys.fault[F_LAMP] = false; g.enterAtmosphere(); g.pitch = -.1f;
+    if (s.tod >= 0) g.dayBase = s.tod;
+    if (s.dist != 6) g.shipAt.y = g.planet->landing.y + s.dist;
+    g.heading(g.shipYaw, -.2f);
+  }
   else if (s.scene == "arms" || s.scene == "scan" || s.scene == "gore" || s.scene == "hunt" || s.scene == "fight") {
     g.buildSurface(); g.loc = LOC_SURFACE; g.sys.fault[F_LAMP] = false; if (s.tod >= 0) g.dayBase = s.tod;
     g.exitShip(); openSpot(g, s.dist > 20 ? s.dist : 34);
@@ -321,6 +396,7 @@ static void stage(Game& g, const Shot& s) {
            (int)std::count_if(g.fauna.beasts.begin(), g.fauna.beasts.end(), [&](const Beast& b) { return !b.gone && length(b.pos - g.pos) < 300; }));
     g.yaw = g.shipYaw; g.pitch = -.03f; g.vel = vec3(0);
   }
+  g.chase = s.chase;
   if (s.yaw < 1e8f) g.yaw += s.yaw * PI / 180;
   if (s.pitch < 1e8f) g.pitch = s.pitch * PI / 180;
   g.noticeT = 0; g.fade = 0;
@@ -345,6 +421,8 @@ int main(int argc, char** argv) {
     else if (a == "--size") sscanf(next().c_str(), "%dx%d", &shot.w, &shot.h);
     else if (a == "--yaw") shot.yaw = (float)atof(next().c_str());
     else if (a == "--pitch") shot.pitch = (float)atof(next().c_str());
+    else if (a == "--body") shot.body = atoi(next().c_str());   // смотреть на N-е небесное тело (0 — самое ближнее)
+    else if (a == "--chase") shot.chase = true;
     else if (a == "--tod") shot.tod = (float)atof(next().c_str());
     else if (a == "--dist") shot.dist = (float)atof(next().c_str());
     else if (a == "--no-ui") shot.noUi = true;
@@ -402,6 +480,7 @@ int main(int argc, char** argv) {
         c.run = in.down(K_LSHIFT); c.jump = in.pressed(K_SPACE); c.use = in.down(K_E); c.usePressed = in.pressed(K_E);
         c.fire = in.mdown(0); c.firePressed = in.mpressed(0); c.scan = in.pressed(K_F); c.lamp = in.pressed(K_L);
         c.crouch = in.down(K_LCTRL) || in.down(K_C); c.flare = in.pressed(K_G);
+        c.look = in.mdown(1); c.jumpDrive = in.pressed(K_J); c.stand = in.pressed(K_Q); c.view = in.pressed(K_V);
         for (int i = 0; i < 4; i++) if (in.pressed(K_1 + i)) c.slot = i + 1;
       }
     }
@@ -413,9 +492,14 @@ int main(int argc, char** argv) {
     if (flowing) flow.run(g);
     else if (!test) g.update(dt, c);
     else if (shot.record) { autoFight(g, f); g.noticeT = 0; g.fade = 0; }
-    else if (f > 0) { Controls none; float t = g.transT; bool live = (shot.scene == "creature" && shot.walk < 0) || shot.scene == "scan"; g.update(live ? 1 / 30.f : 1e-4f, none); if (shot.scene == "warp") g.transT = t; g.noticeT = 0; g.fade = 0; }
+    else if (f > 0) { Controls none; bool live = (shot.scene == "creature" && shot.walk < 0) || shot.scene == "scan"; g.update(live ? 1 / 30.f : 1e-4f, none); if (shot.scene == "warp") g.boostK = 1; g.noticeT = 0; g.fade = 0; }
     else g.update(1e-4f, Controls());
     g.compose(frame, dt);
+    if (test && shot.body >= 0 && f == 1 && frame.env.nBodies > 0) {
+      vec3 d = frame.env.bodies[std::max(0, frame.env.nBodies - 1 - shot.body)].dir; d = normalize(d);
+      g.yaw = std::atan2(-d.x, -d.z); g.pitch = std::asin(clampf(d.y, -1.f, 1.f)) - .08f;
+      printf("тел на небе %d, смотрим на вид %d, радиус %.3f\n", frame.env.nBodies, frame.env.bodies[std::max(0, frame.env.nBodies - 1 - shot.body)].kind, frame.env.bodies[std::max(0, frame.env.nBodies - 1 - shot.body)].radius);
+    }
     rnd::resize(view, std::max(1, (int)sz.x), std::max(1, (int)sz.y));
     if (curQuality != g.quality) { curQuality = g.quality; rnd::setQuality(view, curQuality); }
     rnd::Overlay ov;
@@ -425,10 +509,10 @@ int main(int argc, char** argv) {
     ui::render(cmd, uiImg, {0, 0, 0, 1});
     gpu::endFrame(uiImg); meshes::nextFrame();
     // посадка — после кадра с заставкой: генерация занимает несколько секунд
-    if (landNow) { g.pendingLand = false; g.land(); last = app::time(); }
+    if (landNow) { g.pendingLand = false; g.enterAtmosphere(); last = app::time(); }
     if (g.pendingAction) { g.runPending(); last = app::time(); }
     f++;
-    if (flowing && !flow.done && f < 400) continue;
+    if (flowing && !flow.done && f < 900) continue;
     if (test && shot.record && f > 2) { gpu::waitIdle(); char n[32]; snprintf(n, sizeof n, "_%03d.png", f - 3); saveShot(uiImg, shot.file + n); }
     if (test && f >= (flowing ? 0 : shot.frames)) { gpu::waitIdle(); saveShot(uiImg, shot.file); break; }
   }

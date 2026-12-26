@@ -11,7 +11,8 @@
 #include <map>
 
 enum Screen { SCR_MENU, SCR_PLAY, SCR_DEAD };
-enum Loc { LOC_SURFACE, LOC_ORBIT, LOC_TRANSIT, LOC_JUMP, LOC_TAKEOFF, LOC_LANDING };
+// корабль: стоит на земле, в открытом космосе, летит над поверхностью, прыгает между звёздами (первые три пишутся в сохранение)
+enum Loc { LOC_SURFACE, LOC_SPACE, LOC_FLIGHT, LOC_JUMP };
 enum Who { IN_SHIP, ON_FOOT, EVA };
 enum PanelId { P_NONE, P_NAV, P_GALAXY, P_BENCH, P_O2, P_ENGINE, P_POWER, P_STATUS, P_PAUSE, P_HELP };
 
@@ -20,6 +21,7 @@ struct Controls {   // ввод одного кадра (в тестовых с�
   bool run = false, jump = false, use = false, usePressed = false, fire = false, firePressed = false;
   bool scan = false, tab = false, esc = false, lamp = false;
   bool crouch = false, flare = false;
+  bool look = false, jumpDrive = false, stand = false, view = false;   // ПКМ — осмотреться из кресла, J — прыжок, Q — встать, V — вид снаружи
   int slot = 0;                        // 1..4 — выбрать инструмент
 };
 
@@ -31,14 +33,14 @@ struct ScanInfo {
 };
 
 struct Game {
-  Screen screen = SCR_MENU; Loc loc = LOC_ORBIT; Who who = IN_SHIP; PanelId panel = P_NONE;
+  Screen screen = SCR_MENU; Loc loc = LOC_SPACE; Who who = IN_SHIP; PanelId panel = P_NONE;
   Systems sys; Ship ship; Fauna fauna;
   std::unique_ptr<Planet> planet; SystemDesc system;
-  int gx = 0, gy = 0, pidx = 0, dest = 0, destGx = 0, destGy = 0;
+  int gx = 0, gy = 0, pidx = 0, destGx = 0, destGy = 0;
   vec3 pos{0, 0, -1.5f}, vel{0}; float yaw = 0, pitch = 0; bool seated = false, grounded = true, lampOn = false;
-  float time = 0, playTime = 0, dayBase = .34f, shipYaw = 0, door = 0, thrust = 0, fade = 0, bob = 0, stepAcc = 0, shake = 0;
+  float time = 0, playTime = 0, dayBase = .34f, shipYaw = 0, bestYaw = 0, door = 0, thrust = 0, fade = 0, bob = 0, stepAcc = 0, shake = 0;
   float transT = 0, transDur = 1, drill = 0, hold = 0, noticeT = 0, scanT = 0, hurtT = 0, alarmT = 0, saveT = 0;
-  bool warp = false, pendingLand = false, quit = false, hasSave = false, quickstart = false;
+  bool pendingLand = false, quit = false, hasSave = false, quickstart = false;
   int pendingAction = 0;                // 1 — новая игра, 2 — продолжить: выполняется между кадрами (меняет меши)
   int quality = 3; float sens = 1, volume = .8f;
   std::string notice, scanText, prompt, deathReason;
@@ -54,9 +56,16 @@ struct Game {
   float chainT = 0, lureT = 0;                   // паузы между сообщениями о последствиях и между шумом инструмента
   std::string nextStep() const;
   ScanInfo scan;
+  struct World { int x, y, planet; PlanetDesc desc; std::string star; float ly; };
   int hunters = 0, threatKind = -1; float threatDist = 1e9f; vec3 threatPos;
   Particles streaks, thrustDust;
   float fov = 72;
+  // корабль в пространстве: над планетой — место в её мире, в космосе — в системе (звезда в начале координат)
+  vec3 shipAt{0}, spacePos{0}, shipVel{0};
+  float shipPitch = 0, shipRoll = 0, aimYaw = 0, aimPitch = 0, hitCool = 0, boostK = 0;
+  bool boost = false, overheated = false, chase = false;
+  int navTarget = -1;                    // планета, отмеченная меткой
+  vec3 camF{0, 0, -1}, camR{1, 0, 0}, camU{0, 1, 0};   // оси камеры: для меток на экране
 
   void init(uint32_t seed);
   void newGame();
@@ -67,16 +76,25 @@ struct Game {
   bool wantsCursor() const { return screen != SCR_PLAY || panel != P_NONE; }
 
   // действия (используются интерфейсом и тестами)
-  void land();                          // генерирует поверхность и начинает спуск
+  void enterAtmosphere();               // генерирует поверхность: корабль оказывается в небе планеты
+  void leaveAtmosphere();
+  void touchdown(float y);              // поставить корабль здесь
+  void parkNear(int planet, float radii);   // в пустоте рядом с планетой, носом на неё
+  void heading(float yaw, float pitch); void faceTo(vec3 dir, float lift = 0);
+  vec3 shipForward() const;
+  bool onPlanet() const { return loc == LOC_SURFACE || loc == LOC_FLIGHT; }
+  bool padHeight(float& y, const char** why = nullptr) const;   // можно ли сесть под кораблём
+  float groundUnderShip() const;
   void buildSurface();                  // мир под текущей планетой
   void dropWorld();                     // убрать поверхность и всё, что на ней
   Prey prey() const;
   void select(int item);
   void takeoff();
-  void travel(int planet, bool warpDrive);
   void jump(int x, int y, int planet = -1);
-  struct World { int x, y, planet; PlanetDesc desc; std::string star; float ly; };
+  void plotCourse(int x, int y, int planet = -1);   // проложить курс к звезде; сам прыжок — J, нос на метке
+  vec3 courseDir() const;
   const std::vector<World>& unexplored();   // ближайшие миры, где человек ещё не был; список не кончается
+  World course{}; bool courseSet = false;
   std::set<uint64_t> visited;               // где уже был
   void markVisited();
   int destP = -1;
@@ -87,11 +105,13 @@ struct Game {
   bool save() const; bool load();
   static std::string savePath();
   mat4 shipMatrix() const;
+  mat4 shipRot() const;
   vec3 eyeWorld() const;
   float dayT() const;
   const PlanetDesc& here() const { return system.planets[pidx]; }
 
 private:
+  void fly(float dt, const Controls& in);
   void walk(float dt, const Controls& in);
   void interact(float dt, const Controls& in);
   void combat(float dt, const Controls& in, bool drillFree);
@@ -102,5 +122,5 @@ private:
   void die(const std::string& why);
   uint64_t depKey(int id) const;
   std::string planetReport() const;
-  void uiMenu(); void uiHud(); void uiPanels(); void uiGalaxy(); void uiNav();
+  void uiMenu(); void uiHud(); void uiPanels(); void uiGalaxy(); void uiNav(); void flightHud();
 };

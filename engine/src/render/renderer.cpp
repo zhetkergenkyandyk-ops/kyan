@@ -28,7 +28,7 @@ struct FrameUBO {
   vec4 ltc;                                    // bindless: таблицы LTC (площадной свет), первый слой глубины атласа ламп, мягкие тени ламп по размеру
   vec4 tune;                                   // x — сдвиг мипов текстур (апскейл)
   vec4 q0, q1, q2;                             // точные настройки: лучей GI/отражений/теней на пиксель и накопление; шаги лучей по экрану, порог отражений, контактные тени; выборки AO, GI и тени
-  vec4 stars, neb, body[4], bodyA[4], bodyB[4];
+  vec4 stars, neb, body[8], bodyA[8], bodyB[8], bodyL[8], ringN, ringC, auroraC;
 };
 static_assert(sizeof(FrameUBO) <= gpu::UBO_SLOT, "UBO");
 // экземпляр: матрицы + материал (раньше материал шёл в push-константах, и каждый объект был отдельным вызовом)
@@ -766,9 +766,11 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   F.fog = {env.fogDensity, env.fogHeightDensity, env.fogHeight, env.fogSunScatter}; F.fogCol = vec4(lin(env.fogColor), env.fog ? 1.f : 0.f);
   F.amb = vec4(lin(env.ambColor), (float)env.ambSource);
   F.skyTop = vec4(lin(env.skyTop), (float)env.bg); F.skyHor = vec4(lin(env.skyHor), env.skyEnergy);
-  F.stars = {env.stars, env.nebulaSeed, (float)std::min(env.nBodies, 4), env.nebula};
+  F.stars = {env.stars, env.nebulaSeed, (float)std::min(env.nBodies, Env::BODIES), env.nebula};
   F.neb = vec4(lin(env.nebulaColor), env.galaxyRot);
-  for (int i = 0; i < 4; i++) { const Env::Body& b = env.bodies[i]; F.body[i] = vec4(normalize(b.dir), b.radius); F.bodyA[i] = vec4(lin(b.colA), (float)b.kind); F.bodyB[i] = vec4(lin(b.colB), b.ring); }
+  for (int i = 0; i < Env::BODIES; i++) { const Env::Body& b = env.bodies[i]; F.body[i] = vec4(normalize(b.dir), b.radius); F.bodyA[i] = vec4(lin(b.colA), (float)b.kind); F.bodyB[i] = vec4(lin(b.colB), b.ring);
+    F.bodyL[i] = length(b.light) > .5f ? vec4(normalize(b.light), 1) : vec4(0, 0, 0, 0); }
+  F.ringN = vec4(normalize(env.ringNormal), env.ringArc); F.ringC = vec4(lin(env.ringColor), env.aurora); F.auroraC = vec4(lin(env.auroraColor), 0);
   F.groundBot = vec4(lin(env.bg == 0 ? env.physGround : env.groundBot), env.skyCurve); F.groundHor = vec4(lin(env.groundHor), std::max(sun.angular, .2f) * PI / 360.f);
   F.shadowP = {1.f / shadowRes, sun.pcss ? 1.f : 0.f, sun.bias, std::tan(std::max(sun.angular, .05f) * PI / 360.f) * 2.f};
   F.atmo = {env.mie, env.turbidity, 6.360f + std::max(cam.pos.y, 1.f) * 1e-6f, (float)(envMips - 1)};

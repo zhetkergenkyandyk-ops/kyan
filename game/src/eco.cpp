@@ -116,10 +116,11 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
       float z = pairs == 1 ? 0 : lerpf(z0 + bodyR * .2f, z1 - bodyR * .15f, (float)p / (pairs - 1));
       BeastKind::Leg lg;
       lg.hip = {s * bodyR * .72f, cy - bodyR * .3f, z};
-      lg.foot = {s * (bodyR * .9f + (k.legs == 6 ? legLen * .45f : legR)), legR * .55f, z + (k.legs == 2 ? legR : 0) + (k.legs == 6 ? (p - 1) * legLen * .22f : 0)};
+      lg.foot = {s * (bodyR * (k.legs == 4 ? 1.05f : .9f) + (k.legs == 6 ? legLen * .45f : legR * (k.legs == 4 ? 1.5f : 1.f))), legR * .55f, z + (k.legs == 2 ? legR : 0) + (k.legs == 6 ? (p - 1) * legLen * .22f : 0)};
       bool hind = pairs == 1 || p == 0;
-      lg.pole = k.legs == 6 ? normalize(vec3((float)s, 1.1f, 0)) : normalize(vec3(s * .12f, 0, hind ? 1.f : -1.f));
-      float dist = length(lg.foot - lg.hip), tot = std::max(dist * 1.24f, legLen * (k.legs == 6 ? 1.3f : 1.f));
+      // у четвероногих передние суставы смотрят вперёд, задние — назад (запястье и скакательный): лапы не пересекаются
+      lg.pole = k.legs == 6 ? normalize(vec3((float)s, 1.1f, 0)) : normalize(vec3(s * .12f, 0, k.legs == 2 ? 1.f : hind ? -1.f : 1.f));
+      float dist = length(lg.foot - lg.hip), tot = std::max(dist * (k.legs == 4 ? 1.1f : 1.24f), legLen * (k.legs == 6 ? 1.3f : 1.f));
       lg.l1 = tot * .52f; lg.l2 = tot * .48f;
       lg.phase = k.legs == 2 ? (s < 0 ? 0 : .5f) : k.legs == 4 ? (((p == 0) == (s < 0)) ? 0 : .5f) : (((p % 2 == 0) == (s < 0)) ? 0 : .5f);
       // колено в позе привязки
@@ -342,7 +343,7 @@ void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
   }
 
   // ---- хищник ----
-  bool safe = flatDist(me.pos, p.landing) < SAFE;
+  bool safe = flatDist(me.pos, p.ship) < SAFE;
   if (b.hp < k.hp * .3f && b.state != BS_FLEE) { b.state = BS_FLEE; b.timer = 9; b.goal = b.pos + dirTo(me.pos, b.pos) * 30.f; b.target = -2; b.cool = 15; return; }
   if (b.state == BS_FLEE) { if (b.timer > 0) return; b.state = BS_IDLE; b.timer = 2; }
   if (hunting(b.state)) {
@@ -397,7 +398,7 @@ void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
   if (b.hunger > .5f && b.cool <= 0) {
     int best = -1; float score = k.sight;
     for (int j = 0; j < (int)beasts.size(); j++) {
-      const Beast& o = beasts[j]; if (!o.alive() || kinds[o.kind].diet != 0 || flatDist(o.pos, p.landing) < SAFE) continue;
+      const Beast& o = beasts[j]; if (!o.alive() || kinds[o.kind].diet != 0 || flatDist(o.pos, p.ship) < SAFE) continue;
       float s = flatDist(o.pos, b.pos) * (o.hp < kinds[o.kind].hp * .6f ? (o.marked ? .35f : .55f) : 1) * (o.age < .8f ? .65f : 1) * (kinds[o.kind].defends && k.tactic != TC_APEX && k.tactic != TC_PACK ? 2.2f : 1);
       if (s < score) { score = s; best = j; }
     }
@@ -552,7 +553,7 @@ void Ecosystem::move(const Planet& p, Beast& b, const BeastKind& k, float dt, fl
   bool blocked = (p.water && ny < p.waterLevel + .15f) || p.normal(next.x, next.z).y < .68f;
   if (blocked) { b.yaw += 2.2f * dt + .15f; b.gait.v *= .5f; b.speed *= .5f; b.goal = b.home; if (b.state == BS_FLEE) b.goal = b.pos - fwd * 12.f; }
   else b.pos = {next.x, ny, next.z};
-  if (k.diet == 1) { float d = flatDist(b.pos, p.landing); if (d < SAFE) { vec3 out = dirTo(p.landing, b.pos); b.pos += out * (SAFE - d); b.pos.y = p.height(b.pos.x, b.pos.z); } }
+  if (k.diet == 1) { float d = flatDist(b.pos, p.ship); if (d < SAFE) { vec3 out = dirTo(p.ship, b.pos); b.pos += out * (SAFE - d); b.pos.y = p.height(b.pos.x, b.pos.z); } }
   // не проходить сквозь человека
   if (me.outside) { vec3 d = flat(b.pos - me.pos); float l = length(d), minD = k.bodyLen * .5f * sc + .45f; if (l < minD && l > .01f) b.pos += d * ((minD - l) / l); }
   float half = k.bodyLen * .5f * sc;
@@ -676,7 +677,7 @@ void Ecosystem::flock(const Planet& p, int i, float dt, const Prey& me, Events& 
   float ground = std::max(p.height(b.pos.x, b.pos.z), p.water ? p.waterLevel : -1000.f);
   vec3 target; float speed = diver ? 9.f : b.speed;
   if (!diver) speed = 7 + (i % 3);
-  bool safe = flatDist(me.pos, p.landing) < SAFE;
+  bool safe = flatDist(me.pos, p.ship) < SAFE;
   for (const Flare& f : flares) if (length(f.pos - b.pos) < 18) { b.state = BS_FLEE; b.timer = 4; b.target = -2; b.cool = 15; }
   if (diver && b.state == BS_CHASE) {   // пике
     if (!me.outside || safe) { b.state = BS_IDLE; b.target = -2; b.cool = 10; }
@@ -790,7 +791,7 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
   // ---- когда нападать ----
   if (hadHunters && ev.hunters == 0) calm = rng.range(60, 120);   // после нападения — передышка
   hadHunters = ev.hunters > 0;
-  if (me.outside && grace <= 0 && ev.hunters == 0 && calm <= 0 && flatDist(me.pos, p.landing) > SAFE) {
+  if (me.outside && grace <= 0 && ev.hunters == 0 && calm <= 0 && flatDist(me.pos, p.ship) > SAFE) {
     nextHunt -= dt;
     if (nextHunt <= 0) {   // кто-то приходит проверить чужака
       std::vector<int> who; for (int i = 0; i < (int)beasts.size(); i++) { const Beast& b = beasts[i]; const BeastKind& k = kinds[b.kind]; if (b.alive() && k.diet == 1 && k.tactic != TC_APEX && b.hp > k.hp * .5f) who.push_back(i); }
@@ -801,7 +802,7 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
           if (flatDist(o.pos, me.pos) > 45) {
             for (int it = 0; it < 12; it++) {
               float a = back + rng.range(-.9f, .9f), r = rng.range(34, 55); float x = me.pos.x + std::cos(a) * r, z = me.pos.z + std::sin(a) * r, y = p.height(x, z);
-              if ((p.water && y < p.waterLevel + .2f) || p.normal(x, z).y < .8f || flatDist({x, y, z}, p.landing) < SAFE + 4) continue;
+              if ((p.water && y < p.waterLevel + .2f) || p.normal(x, z).y < .8f || flatDist({x, y, z}, p.ship) < SAFE + 4) continue;
               o.pos = o.home = {x, y, z}; o.yaw = std::atan2(me.pos.x - x, me.pos.z - z); o.fresh = o.snap = true; break;
             }
           }

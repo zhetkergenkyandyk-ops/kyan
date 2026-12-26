@@ -32,6 +32,8 @@ struct PlanetDesc {
 struct SystemDesc {
   int gx = 0, gy = 0; uint32_t seed = 1; std::string name, starClass;
   vec3 starColor{1, .95f, .88f}; float lum = 1;
+  float starSize = 1;                                   // видимый размер: у гиганта большой, у белого карлика крошечный
+  vec3 compColor{1, .5f, .3f}; float compSize = 0;      // второе солнце (0 — звезда одиночная)
   std::vector<PlanetDesc> planets;
   float distLy = 0, danger = 0;
   float nebula = 0; vec3 nebulaColor{.4f, .2f, .6f}; float galaxyRot = 0;

@@ -21,7 +21,9 @@ struct Planet {
   static constexpr int CG = 9;           // узлов климата на кусок по стороне
   PlanetDesc desc; SystemDesc sys; int index = 0;
   float waterLevel = -1000; bool water = false, lava = false;
-  vec3 landing;                          // ровное место посадки
+  vec3 landing;                          // ровное место первой посадки
+  vec3 ship;                             // где корабль стоит сейчас: вокруг не растут деревья, туда не суются хищники
+  void park(vec3 at);                    // сесть в новом месте: расчистить площадку
   std::vector<Deposit> deposits;         // у корабля — всегда; дальние появляются вместе со своим куском
   std::function<void(Deposit&)> onDeposit;   // игра возвращает выработанный остаток
   static constexpr int FAR_ID = 1 << 29; // номера дальних месторождений
@@ -42,7 +44,7 @@ struct Planet {
   int loadedChunks() const { return (int)chunks.size(); }
   bool built(vec3 p) const { const Chunk* c = chunkAt((int)std::floor(p.x / SPAN), (int)std::floor(p.z / SPAN)); return c && c->lod[0]; }
   void collide(vec3& p, float radius) const;      // стволы деревьев и крупные камни
-  void sky(Frame& f, float dayT, float time);    // солнце, небо, туман, облака, тела на небе
+  void sky(Frame& f, float dayT, float time, float altitude = 0);    // солнце, небо, туман, облака, тела на небе
   void weather(Frame& f, float dt, vec3 eye);
   ~Planet() { freeMeshes(); }
 
@@ -111,6 +113,7 @@ private:
   void buildChunkMesh(const Chunk& c, int lod, MeshData& m) const;
   void buildFlora();
   void scatterChunk(Chunk& c) const;
+  void clearPad(Chunk& c) const;
   void depositsChunk(Chunk& c) const;
   void placeDeposits();
   void buildFar();

@@ -78,7 +78,7 @@ void Ecosystem::swim(const Planet& p, int i, float dt, const Prey& me, Events& e
   b.timer -= dt; b.cool -= dt; b.stun = std::max(0.f, b.stun - dt); b.bite = std::max(0.f, b.bite - dt * 2.5f);
   float surface = p.waterLevel, margin = std::max(.12f, k.bodyR * b.scale());
   float meDepth = surface - p.height(me.pos.x, me.pos.z);
-  bool wet = me.outside && meDepth > .55f && me.pos.y < surface - .35f, safe = flatDist(me.pos, p.landing) < 16;
+  bool wet = me.outside && meDepth > .55f && me.pos.y < surface - .35f, safe = flatDist(me.pos, p.ship) < 16;
   float minDepth = waterDepthFor(k.tactic);
   vec3 target = b.goal; float speed = k.speed;
 

@@ -1,6 +1,7 @@
 // Интерфейс: меню, шлем, подсказки, панели корабля и карта галактики.
 #include "editor/ui.h"
 #include "game.h"
+#include "space.h"
 #include <algorithm>
 
 static float S = 1;   // масштаб под высоту окна
@@ -70,6 +71,10 @@ void Game::uiMenu() {
 static const char* HELP =
   "WASD — ходить          Мышь — смотреть\n"
   "Shift — бежать           Пробел — прыжок / вверх в космосе\n"
+  "Корабль: из кресла Пробел — взлёт, мышь — штурвал, W/S — тяга,\n"
+  "A/D — вбок, Пробел/Ctrl — вверх/вниз (Ctrl у земли — посадка),\n"
+  "Shift — суперскорость, ПКМ — осмотреться, V — вид снаружи,\n"
+  "J — прыжок, Q — встать из кресла\n"
   "Ctrl / C — присесть (тише) / нырнуть / вниз в космосе\n"
   "E — действие (удерживать: чинить, разделывать тушу)\n"
   "1 бур · 2 копьё · 3 гвоздемёт · 4 картечница\n"
@@ -115,7 +120,7 @@ void Game::uiHud() {
         snprintf(b, sizeof b, "%s · %.0f °C · %.2f g · %s", p.name.c_str(), t, p.gravity / 9.81f, p.breathable() ? "воздух пригоден" : p.toxin > .004f ? "воздух ядовит" : "дышать нельзя");
         text(d, {40 * S, 34 * S}, 14, rgba(.82f, .92f, 1.f, .9f * a), b);
       }
-      vec3 to = planet->landing - pos; float dist = std::sqrt(to.x * to.x + to.z * to.z);
+      vec3 to = shipAt - pos; float dist = std::sqrt(to.x * to.x + to.z * to.z);
       if (dist > 45) {   // метка корабля: стрелка в сторону дома
         float ang = std::atan2(-to.x, -to.z) - yaw; while (ang > PI) ang -= TAU; while (ang < -PI) ang += TAU;
         ImVec2 q{c.x, 40 * S}; float a = -ang, ux = std::sin(a), uy = -std::cos(a);
@@ -125,9 +130,10 @@ void Game::uiHud() {
     } else {
       float tether = length(pos - vec3(0, 1.2f, 5.4f)); snprintf(b, sizeof b, "Трос %.0f / 25 м", tether); text(d, {c.x, 40 * S}, 13, rgba(.75f, .9f, 1.f, .85f), b, 1);
     }
-  } else if (panel == P_NONE && seated) {
+  } else if (panel == P_NONE && seated && loc == LOC_SURFACE) {
     text(d, {24 * S, sz.y - 34 * S}, 12, rgba(.65f, .75f, .85f, .55f), "Tab — состояние · Esc — пауза", 0, 0, false);
   }
+  if (panel == P_NONE && (loc == LOC_FLIGHT || loc == LOC_SPACE) && who != EVA) flightHud();
   if (panel == P_NONE && stepT > 0 && !step.empty()) text(d, {40 * S, 58 * S}, 14, rgba(1.f, .82f, .5f, .95f * saturate(stepT)), ("Дальше: " + step).c_str());
   if (who == ON_FOOT && planet && panel == P_NONE) {
     // что в руках и сколько зарядов — одной строкой в углу
@@ -211,15 +217,56 @@ void Game::uiHud() {
     text(d, {x, y - 26 * S}, 13, rgba(.4f, .85f, 1.f, a), "СКАНЕР");
     text(d, {x, y}, 15, rgba(.9f, .97f, 1.f, a), scanText, 0, 430);
   }
-  if (loc == LOC_TRANSIT || loc == LOC_JUMP) {
-    char b[160];
-    if (loc == LOC_TRANSIT) snprintf(b, sizeof b, "%s к планете %s · %d с", warp ? "Суперскорость" : "Перелёт", system.planets[dest].name.c_str(), (int)std::ceil(transDur - transT));
-    else snprintf(b, sizeof b, "Прыжок между звёздами…");
-    text(d, {c.x, sz.y - 70 * S}, 17, rgba(.6f, .85f, 1.f, .95f), b, 1);
-  }
+  if (loc == LOC_JUMP) text(d, {c.x, sz.y - 70 * S}, 17, rgba(.6f, .85f, 1.f, .95f), "Прыжок между звёздами…", 1);
   if (hurtT > 0) { ImU32 k = rgba(.75f, .02f, 0, saturate(hurtT) * .55f), o = rgba(.75f, 0, 0, 0); float e = sz.y * .3f;
     d->AddRectFilledMultiColor({0, 0}, {e, sz.y}, k, o, o, k); d->AddRectFilledMultiColor({sz.x - e, 0}, sz, o, k, k, o); d->AddRectFilledMultiColor({0, 0}, {sz.x, e}, k, k, o, o); d->AddRectFilledMultiColor({0, sz.y - e}, sz, o, o, k, k); }
   if (sys.health < 35) d->AddRectFilled({0, 0}, sz, rgba(.3f, 0, 0, (35 - sys.health) / 35 * .25f * (.7f + .3f * std::sin(time * 5))));
+}
+
+// приборы и метки в полёте: куда смотреть, с какой скоростью и что под нами
+void Game::flightHud() {
+  ImDrawList* d = ImGui::GetBackgroundDrawList(); ImVec2 sz = ImGui::GetIO().DisplaySize; ImVec2 c{sz.x * .5f, sz.y * .5f};
+  float t = std::tan(fov * PI / 360), aspect = sz.x / std::max(sz.y, 1.f);
+  // метка по направлению в мире: на стекле — значок с подписью, за спиной — стрелка у края
+  auto mark = [&](vec3 to, ImU32 col, const std::string& label, bool always, bool ring) {
+    vec3 n = normalize(to); float z = dot(n, camF), x = dot(n, camR), y = dot(n, camU);
+    float nx = x / (std::max(z, .001f) * t * aspect), ny = y / (std::max(z, .001f) * t);
+    if (z > 0 && std::fabs(nx) < .92f && std::fabs(ny) < .86f) {
+      ImVec2 p{c.x + nx * c.x, c.y - ny * c.y};
+      if (ring) { d->AddCircle(p, 13 * S, col, 24, 1.8f * S); d->AddCircleFilled(p, 2.5f * S, col); }
+      else d->AddQuad({p.x, p.y - 6 * S}, {p.x + 6 * S, p.y}, {p.x, p.y + 6 * S}, {p.x - 6 * S, p.y}, col, 1.5f * S);
+      text(d, {p.x, p.y + 16 * S}, 13, col, label, 1);
+    } else if (always) {
+      float l = std::max(std::sqrt(x * x + y * y), 1e-4f), ux = x / l, uy = -y / l;
+      ImVec2 q{c.x + ux * sz.y * .34f, c.y + uy * sz.y * .34f};
+      d->AddTriangleFilled({q.x + ux * 12 * S, q.y + uy * 12 * S}, {q.x - ux * 6 * S - uy * 8 * S, q.y - uy * 6 * S + ux * 8 * S}, {q.x - ux * 6 * S + uy * 8 * S, q.y - uy * 6 * S - ux * 8 * S}, col);
+      text(d, {q.x - ux * 26 * S, q.y - uy * 26 * S - 8 * S}, 13, col, label, 1);
+    }
+  };
+  auto km = [](float u) { char b[32]; if (u < 1000) snprintf(b, sizeof b, "%d км", (int)u); else snprintf(b, sizeof b, "%.1f тыс. км", u / 1000); return std::string(b); };
+  char b[200];
+  float speed = length(shipVel);
+  if (loc == LOC_SPACE) {
+    for (size_t i = 0; i < system.planets.size(); i++) {
+      const PlanetDesc& p = system.planets[i]; vec3 to = space::planetPos(system, (int)i) - spacePos;
+      float h = std::max(length(to) - space::planetRadius(p), 0.f); bool marked = (int)i == navTarget;
+      if (!marked && h < space::planetRadius(p) * 1.2f) continue;
+      mark(to, marked ? rgba(1.f, .8f, .3f, .95f) : rgba(.6f, .82f, 1.f, .65f), p.name + " · " + km(h), marked, false);
+    }
+    if (courseSet) mark(courseDir(), rgba(1.f, .55f, .25f, .95f), "прыжок: " + course.star + " · J", true, true);
+    snprintf(b, sizeof b, "СКОРОСТЬ %.0f км/с", speed);
+  } else {
+    float alt = std::max(0.f, shipAt.y + Ship::GROUND - std::max(planet->height(shipAt.x, shipAt.z), planet->water ? planet->waterLevel : -1e9f));
+    snprintf(b, sizeof b, "СКОРОСТЬ %.0f м/с   ·   ВЫСОТА %.0f м", speed, alt);
+    if (alt < 45) {
+      float y; const char* why = nullptr; bool ok = padHeight(y, &why);
+      text(d, {c.x, sz.y - 96 * S}, 14, ok ? rgba(.55f, 1.f, .65f, .95f) : rgba(1.f, .6f, .35f, .95f), ok ? "Площадка ровная: держите Ctrl, чтобы сесть" : why, 1);
+    }
+  }
+  text(d, {c.x, sz.y - 74 * S}, 16, rgba(.8f, .93f, 1.f, .95f), b, 1);
+  snprintf(b, sizeof b, "топливо %.0f   ·   нагрев %.0f%%   ·   корпус %.0f%%%s", sys.fuel, sys.heat, sys.hull, boost ? "   ·   СУПЕРСКОРОСТЬ" : overheated ? "   ·   ПЕРЕГРЕВ" : "");
+  text(d, {c.x, sz.y - 52 * S}, 13, boost ? rgba(.6f, .8f, 1.f, .95f) : overheated ? rgba(1.f, .5f, .35f, .95f) : rgba(.75f, .84f, .92f, .8f), b, 1);
+  if (seated && who == IN_SHIP) text(d, {c.x, sz.y - 30 * S}, 12, rgba(.65f, .75f, .85f, .65f), "Мышь — штурвал · W/S тяга · A/D вбок · Пробел/Ctrl вверх и вниз · Shift суперскорость · ПКМ осмотреться · V вид снаружи · E навигация · Q встать", 1, 0, false);
 }
 
 void Game::uiNav() {
@@ -249,6 +296,7 @@ void Game::uiNav() {
     ImGui::BeginChild("info", {0, -48 * S}, true);
     ImGui::TextColored({.45f, .85f, 1, 1}, "%s — %s", p.name.c_str(), biomeName(p.biome));
     if (away) ImGui::Text("Звезда %s · %.1f св. лет · орбита %.2f а.е.", far_[(size_t)(navSel - here_)].star.c_str(), far_[(size_t)(navSel - here_)].ly, p.orbitAU);
+    else if (loc == LOC_SPACE) ImGui::Text("Орбита %.2f а.е. · до неё %.2f а.е.", p.orbitAU, length(space::planetPos(system, navSel) - spacePos) / space::AU);
     else ImGui::Text("Орбита %.2f а.е.", p.orbitAU);
     if (p.landable()) {
       ImGui::Text("Тяжесть %.2f g · %.0f °C · %.2f атм", p.gravity / 9.81f, p.tempC, p.pressure);
@@ -263,23 +311,22 @@ void Game::uiNav() {
     if (loc == LOC_SURFACE) {
       snprintf(b, sizeof b, "Взлёт (топливо %.0f)", sys.takeoffFuel(planet->desc.gravity));
       if (button(b, 300)) takeoff();
-    } else if (loc == LOC_ORBIT) {
-      if (away) {
-        const World w = far_[(size_t)(navSel - here_)];
-        snprintf(b, sizeof b, "Прыгнуть к этой планете — топливо %.0f##j", sys.jumpFuel(w.ly));
-        if (button(b, 440, w.ly <= sys.warpRange())) { jump(w.x, w.y, w.planet); navSel = 0; }
-        if (w.ly > sys.warpRange()) ImGui::TextWrapped("Слишком далеко для катушек: сначала прыгните поближе или усильте их.");
-      } else if (navSel == pidx) {
-        if (p.landable()) { snprintf(b, sizeof b, "Приземлиться"); if (button(b, 300)) { pendingLand = true; panel = P_NONE; } }
-        else if (button("Зачерпнуть топливо", 300, sys.fuel < sys.fuelCap() - 1)) { sys.fuel = std::min(sys.fuelCap(), sys.fuel + 30); sys.heat = std::min(100.f, sys.heat + 26); sys.hull = std::max(0.f, sys.hull - (sys.up[U_ARMOR] ? 3 : 7)); audio::play(SFX_IMPACT, .5f); shake = .8f; say("Атмосфера гиганта бьёт по корпусу. Топливо набрано."); }
-      } else {
-        float au = std::fabs(p.orbitAU - here().orbitAU);
-        snprintf(b, sizeof b, "Лететь — %.0f с, топливо %.0f##n", sys.travelTime(au, false), sys.travelFuel(au, false)); if (button(b, 420)) travel(navSel, false);
-        snprintf(b, sizeof b, "Суперскорость — топливо %.0f, нагрев##w", sys.travelFuel(au, true)); if (button(b, 420)) travel(navSel, true);
-      }
+    }
+    if (away) {
+      const World w = far_[(size_t)(navSel - here_)];
+      snprintf(b, sizeof b, "Проложить курс (прыжок: топливо %.0f)##j", sys.jumpFuel(w.ly));
+      if (button(b, 440, w.ly <= sys.warpRange())) { plotCourse(w.x, w.y, w.planet); panel = P_NONE; navSel = 0; }
+      if (w.ly > sys.warpRange()) ImGui::TextWrapped("Слишком далеко для катушек: сначала прыгните поближе или усильте их.");
+      else ImGui::TextWrapped("В открытом космосе наведите нос на оранжевую метку и нажмите J.");
+    } else if (!(navSel == pidx && onPlanet())) {
+      snprintf(b, sizeof b, navTarget == navSel ? "Снять метку" : "Отметить меткой##m");
+      if (button(b, 300)) { navTarget = navTarget == navSel ? -1 : navSel; panel = P_NONE; }
+      if (loc == LOC_SPACE && !p.landable() && navSel == pidx && length(space::planetPos(system, navSel) - spacePos) < space::planetRadius(p) * 1.8f &&
+          button("Зачерпнуть топливо", 300, sys.fuel < sys.fuelCap() - 1)) { sys.fuel = std::min(sys.fuelCap(), sys.fuel + 30); sys.heat = std::min(100.f, sys.heat + 26); sys.hull = std::max(0.f, sys.hull - (sys.up[U_ARMOR] ? 3 : 7)); audio::play(SFX_IMPACT, .5f); shake = .8f; say("Атмосфера гиганта бьёт по корпусу. Топливо набрано."); }
+      ImGui::TextWrapped(loc == LOC_SPACE ? "Летите сами: наведите нос на метку и жмите W (Shift — суперскорость). Подлетите вплотную, чтобы войти в атмосферу." : "Взлетайте и поднимайтесь выше 1100 м — окажетесь в открытом космосе.");
     }
     ImGui::EndChild();
-    if (button("Карта галактики", 220, loc == LOC_ORBIT)) { panel = P_GALAXY; haveStar = false; }
+    if (button("Карта галактики", 220, loc != LOC_JUMP)) { panel = P_GALAXY; haveStar = false; }
     ImGui::SameLine(); if (button("Встать из кресла", 220)) { panel = P_NONE; seated = false; pos = {0, 0, -2.4f}; }
     ImGui::SameLine(); if (button("Закрыть", 160)) panel = P_NONE;
   }
@@ -318,7 +365,7 @@ void Game::uiGalaxy() {
       ImGui::Text("%.1f св. лет · планет %d", ly, (int)sd.planets.size());
       ImGui::Text("Топливо на прыжок: %.0f", sys.jumpFuel(ly));
       ImGui::Text("Опасность: %s", sd.danger < .25f ? "низкая" : sd.danger < .55f ? "средняя" : "высокая");
-      if (button("Прыжок", 220, ly <= range && loc == LOC_ORBIT)) jump(starX, starY);
+      if (button("Проложить курс", 220, ly <= range && !(starX == gx && starY == gy))) { plotCourse(starX, starY); panel = P_NONE; }
     } else ImGui::TextUnformatted("Выберите звезду.\n\nЧем дальше от начала — тем богаче и опаснее.");
     ImGui::PopTextWrapPos(); ImGui::EndGroup();
     if (button("Назад", 160)) panel = P_NAV;
