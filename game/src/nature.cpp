@@ -6,13 +6,14 @@
 void Planet::tickWeather(float time, float dt, vec3 eye) {
   float flash = wx.flash * std::exp(-dt * 7); vec3 bolt = wx.bolt; int kind = wx.boltKind;
   wx = Weather(); wx.flash = flash; wx.bolt = bolt; wx.boltKind = kind;
+  setSeason(time);
   if (desc.pressure < .12f) { wx.name = "вакуум"; return; }
   float front = forceFront >= 0 ? forceFront : sstep(.02f, .45f, fbm2(time / 170.f + (float)(desc.seed % 97), 3.7f, 3, desc.seed + 70)) * sstep(60.f, 150.f, time);
   bool wet = desc.humidity > .12f, dusty = desc.biome == B_DESERT || desc.biome == B_STEPPE || (desc.biome == B_BARREN && !wet);
   wx.cloud = sstep(0.f, .5f, front);
   if (desc.biome == B_VOLCANIC) { wx.ash = sstep(.2f, .8f, front); if (wx.ash > .5f) wx.name = "пеплопад"; }
   else if (dusty && desc.wind > 1.2f) { wx.sand = sstep(.45f, .9f, front); if (wx.sand > .5f) wx.name = "песчаная буря"; else if (wx.sand > .05f) wx.name = "пыльный ветер"; }
-  else if (wet && desc.tempC > 1) { wx.rain = sstep(.22f, .8f, front); wx.storm = sstep(.72f, .93f, front); if (wx.storm > .3f) wx.name = desc.biome == B_TOXIC ? "кислотная гроза" : "гроза"; else if (wx.rain > .05f) wx.name = desc.biome == B_TOXIC ? "кислотный дождь" : "дождь"; }
+  else if (wet && tempNow() > 1) { wx.rain = sstep(.22f, .8f, front); wx.storm = sstep(.72f, .93f, front); if (wx.storm > .3f) wx.name = desc.biome == B_TOXIC ? "кислотная гроза" : "гроза"; else if (wx.rain > .05f) wx.name = desc.biome == B_TOXIC ? "кислотный дождь" : "дождь"; }
   else if (wet || desc.biome == B_ICE) { wx.snow = sstep(.2f, .8f, front); if (wx.snow > .6f && desc.wind > 2) wx.name = "метель"; else if (wx.snow > .05f) wx.name = "снег"; }
   if (std::string(wx.name) == "ясно" && wx.cloud > .5f) wx.name = "пасмурно";
   if (wx.storm > .1f) {

@@ -41,7 +41,7 @@ struct Game {
   Systems sys; Ship ship; Fauna fauna;
   std::unique_ptr<Planet> planet; SystemDesc system;
   int gx = 0, gy = 0, pidx = 0, destGx = 0, destGy = 0;
-  vec3 pos{0, 0, -1.5f}, vel{0}; float yaw = 0, pitch = 0; bool seated = false, grounded = true, lampOn = false;
+  vec3 pos{0, 0, -1.5f}, vel{0}; float yaw = 0, pitch = 0; bool seated = false, grounded = true, lampOn = false, wasDark = false;
   float time = 0, playTime = 0, dayBase = .34f, shipYaw = 0, bestYaw = 0, door = 0, thrust = 0, fade = 0, bob = 0, stepAcc = 0, shake = 0;
   float transT = 0, transDur = 1, drill = 0, hold = 0, noticeT = 0, scanT = 0, hurtT = 0, alarmT = 0, saveT = 0;
   bool pendingLand = false, quit = false, hasSave = false, quickstart = false;

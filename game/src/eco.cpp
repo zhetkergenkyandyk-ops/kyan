@@ -240,7 +240,26 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
 
 // ---------------- наследственность ----------------
 const char* Genes::name(int i) { static const char* n[] = {"рост", "скорость", "чутьё", "обмен веществ", "плодовитость", "густота меха", "светлота окраса", "смелость"}; return n[i]; }
-const char* deathName(int c) { static const char* n[] = {"хищники", "человек", "голод", "жажда", "холод и жара", "старость", "изнеможение"}; return n[c]; }
+const char* deathName(int c) { static const char* n[] = {"хищники", "человек", "голод", "жажда", "холод и жара", "старость", "изнеможение", "болезнь"}; return n[c]; }
+const char* mutationName(int m) { static const char* n[] = {"альбинизм", "меланизм", "гигантизм", "карликовость", "длинная шерсть"}; return n[m]; }
+Gamete Dna::gamete(Rng& r, float mutation) const {
+  Gamete out;
+  for (int i = 0; i < Genes::N; i++) out.g.at(i) = (r.chance(.5f) ? a.at(i) : b.at(i)) + (r.f() + r.f() + r.f() + r.f() - 2.f) * 1.732f * mutation * (i < 5 ? 1.f : 1.3f);
+  out.g.clamp();
+  for (int m = 0; m < MR_COUNT; m++) out.rec |= (r.chance(.5f) ? ra : rb) & (1 << m);
+  if (r.chance(.012f)) out.rec |= (uint8_t)(1 << r.irange(0, MR_COUNT - 1));
+  return out;
+}
+Genes Dna::express() const {
+  Genes g; for (int i = 0; i < Genes::N; i++) g.at(i) = (a.at(i) + b.at(i)) * .5f;
+  int s = shown();
+  if (s & (1 << MR_ALBINO)) g.shade = 1;
+  if (s & (1 << MR_MELANIN)) g.shade = 0;
+  if (s & (1 << MR_GIANT)) g.size *= 1.3f;
+  if (s & (1 << MR_DWARF)) g.size *= .72f;
+  if (s & (1 << MR_WOOLLY)) g.coat = std::min(1.f, g.coat + .35f);
+  return g;
+}
 void Genes::clamp() {
   size = clampf(size, .7f, 1.35f); speed = clampf(speed, .75f, 1.35f); sense = clampf(sense, .7f, 1.4f); metab = clampf(metab, .65f, 1.4f); fert = clampf(fert, .6f, 1.5f);
   coat = saturate(coat); shade = saturate(shade); bold = saturate(bold);
@@ -259,13 +278,14 @@ Genes Genes::mix(const Genes& a, const Genes& b, Rng& r, float mutation) {
 float Ecosystem::thermalStress(const Beast& b) const { return std::fabs(b.gene.coat - lines[(size_t)b.kind].idealCoat); }
 float Ecosystem::exposure(const Beast& b) const {
   // нужный мех — по воздуху сейчас: ночь, снегопад и буря холоднее дня; лёжа и в стаде теплее
-  float need = saturate((20 - airT) / 55), d = b.gene.coat - need;
+  float need = saturate((20 - airT) / 55), d = std::min(1.f, b.gene.coat + molt) - need;
   if (d < 0 && b.state == BS_SLEEP) d *= .7f;
   return std::fabs(d);
 }
 const char* Ecosystem::ailment(const Beast& b) const {
   if (!b.alive() || kinds[(size_t)b.kind].diet >= 2) return nullptr;
   float need = saturate((20 - airT) / 55);
+  if (b.sick > 0) return "болен, заразен";
   if (b.hunger >= .96f) return "умирает от голода";
   if (b.thirst >= .96f) return "умирает от жажды";
   if (exposure(b) > .4f) return b.gene.coat < need ? "замерзает" : "перегревается";
@@ -280,6 +300,7 @@ float Ecosystem::mobility(const Beast& b) const {
   if (b.hunger > .85f) m *= .8f;
   if (b.fatigue > .7f) m *= 1 - (b.fatigue - .7f) * 1.3f;   // уставший еле тащится
   if (b.pregnant >= 0) m *= .88f;
+  if (b.sick > 0) m *= .72f;
   if (b.years > b.lifespan * .8f) m *= .85f;   // старики отстают
   return m * (1 - std::max(0.f, thermalStress(b) - .3f) * .35f);
 }
@@ -345,8 +366,8 @@ std::string evolvedText(const Lineage& L) {
 // ---------------- трава: участки выедаются и отрастают ----------------
 static uint64_t grassKey(vec3 p) { return (uint64_t)(uint32_t)(int)std::floor(p.x / 16) << 32 | (uint32_t)(int)std::floor(p.z / 16); }
 float Ecosystem::grassAt(vec3 p) const {
-  auto it = grass.find(grassKey(p)); if (it == grass.end()) return 1;
-  return std::min(1.f, it->second.first + (growClock - it->second.second) / 420.f);
+  auto it = grass.find(grassKey(p)); if (it == grass.end()) return .3f + .7f * season01;
+  return std::min(.3f + .7f * season01, it->second.first + (growClock - it->second.second) / 420.f);
 }
 void Ecosystem::graze(vec3 at, float amount) { float left = std::max(0.f, grassAt(at) - amount); grass[grassKey(at)] = {left, growClock}; }
 
@@ -363,10 +384,10 @@ void Ecosystem::breed(const Planet& p) {
       int litter = 1 + (k.diet == 0 && rng.chance(beasts[(size_t)i].gene.fert - .85f) ? 1 : 0);
       for (int n = 0; n < litter && count[(size_t)kind] < cap + 1; n++) {
         Beast m = beasts[(size_t)i];
-        Genes child = Genes::mix(m.gene, m.sire, rng);
+        Dna child; { Gamete x = m.dna.gamete(rng), y = m.sire.gamete(rng); child.a = x.g; child.ra = x.rec; child.b = y.g; child.rb = y.rec; }
         addBeast(p, kind, m.pos, .6f, 2.f, 0);
         for (Beast& c : beasts) if (c.kind == kind && c.alive() && c.age == 0 && c.years == 0 && c.mother < 0) {
-          c.gene = child; c.generation = m.generation + 1; c.mother = i; c.motherLife = m.life; c.hp = maxHp(c) * .5f; c.hunger = .2f; c.thirst = .2f; c.breedCool = 60;
+          c.dna = child; c.gene = child.express(); c.immune = m.immune && rng.chance(.6f); c.generation = m.generation + 1; c.mother = i; c.motherLife = m.life; c.hp = maxHp(c) * .5f; c.hunger = .2f; c.thirst = .2f; c.breedCool = 60;
           lines[(size_t)kind].generation = std::max(lines[(size_t)kind].generation, lines[(size_t)kind].adapted + c.generation);
           break;
         }
@@ -375,7 +396,10 @@ void Ecosystem::breed(const Planet& p) {
       beasts[(size_t)i].pregnant = -1; continue;
     }
     Beast& f = beasts[(size_t)i];
-    if (!f.female || f.pregnant >= 0 || f.age < 1 || f.breedCool > 0 || f.hunger > .6f || f.thirst > .7f || f.hp < maxHp(f) * .6f || hunting(f.state) || f.state == BS_FLEE || count[(size_t)kind] >= cap) continue;
+    if (!f.female || f.pregnant >= 0 || f.age < 1 || f.breedCool > 0 || f.hunger > .6f || f.thirst > .7f || f.hp < maxHp(f) * .6f || hunting(f.state) || f.state == BS_FLEE || f.sick > 0 || count[(size_t)kind] >= cap) continue;
+    // потомство заводят там, где его можно прокормить: травоядные — на траве и не зимой, хищники — после удачной охоты
+    if (k.diet == 0 && (season01 < .3f || grassAt(f.pos) < .3f)) continue;
+    if (k.diet == 1 && f.fed < .5f) continue;
     int mate = -1; float best = -1;
     for (int j = 0; j < n0; j++) {   // самка выбирает крепкого и заметного себе по силам
       const Beast& o = beasts[(size_t)j]; if (!o.alive() || o.kind != kind || o.female || o.age < 1 || flatDist(o.pos, f.pos) > 45) continue;
@@ -383,7 +407,7 @@ void Ecosystem::breed(const Planet& p) {
       if (s > best) { best = s; mate = j; }
     }
     if (mate < 0) continue;
-    f.sire = beasts[(size_t)mate].gene; f.pregnant = rng.range(30, 50); f.breedCool = rng.range(150, 260) / f.gene.fert; f.hunger = std::min(1.f, f.hunger + .12f);
+    f.sire = beasts[(size_t)mate].dna; f.fed = 0; f.pregnant = rng.range(30, 50); f.breedCool = rng.range(150, 260) / f.gene.fert; f.hunger = std::min(1.f, f.hunger + .12f);
   }
 }
 
@@ -405,7 +429,11 @@ void Ecosystem::place(const Planet& p, Beast& b, vec3 around, float r0, float r1
 void Ecosystem::revive(const Planet& p, Beast& b, vec3 around, float r0, float r1, float age) {
   const BeastKind& k = kinds[b.kind]; int kind = b.kind; uint32_t life = b.life + 1;
   b = Beast(); b.kind = kind; b.life = life; b.age = age;
-  b.gene = sample(kind); b.female = rng.chance(.55f); b.lifespan = rng.range(700, 1300) / b.gene.metab; b.years = age > 0 ? rng.range(0, b.lifespan * .55f) : 0; b.breedCool = rng.range(20, 120);
+  { Genes g = sample(kind);   // два аллеля вокруг среднего: скрытое разнообразие
+    for (int i = 0; i < Genes::N; i++) { float d = (rng.f() - rng.f()) * .08f; b.dna.a.at(i) = g.at(i) + d; b.dna.b.at(i) = g.at(i) - d; }
+    for (int m = 0; m < MR_COUNT; m++) { if (rng.chance(.07f)) b.dna.ra |= (uint8_t)(1 << m); if (rng.chance(.07f)) b.dna.rb |= (uint8_t)(1 << m); }
+    b.gene = b.dna.express(); }
+  b.female = rng.chance(.55f); b.lifespan = rng.range(700, 1300) / b.gene.metab; b.years = age > 0 ? rng.range(0, b.lifespan * .55f) : 0; b.breedCool = rng.range(20, 120);
   b.hp = k.hp * b.gene.size * b.gene.size * (.5f + .5f * age);
   b.t = rng.range(0, 100); b.phase = rng.f(); b.call = rng.range(2, 14); b.hunger = rng.range(.15f, .6f); b.thirst = rng.range(.1f, .6f); b.think = rng.f() * .3f;
   if (rng.chance(.04f)) { b.hunger = rng.range(.82f, .95f); b.fatigue = rng.range(.3f, .6f); }
@@ -474,7 +502,7 @@ void Ecosystem::spawn(const Planet& p) {
     if (d.pressure > .75f && d.life > .25f) { int s = addKind(2, TC_SOARER, 3, d.seed * 29u + 4); for (int i = 0; i < 3; i++) addBeast(p, s, p.landing + vec3(rng.range(-250, 250), 0, rng.range(-250, 250)), 0, 1, 1); }
     if (d.pressure > .7f && d.life > .35f) { int v = addKind(2, TC_DIVER, 3, d.seed * 23u + 3); for (int i = 0; i < 3; i++) addBeast(p, v, p.landing + vec3(rng.range(-180, 180), 0, rng.range(-180, 180)), 0, 1, 1); }
   }
-  for (Beast& b : beasts) if (b.female && b.age >= 1 && kinds[(size_t)b.kind].diet < 2 && rng.chance(.2f)) { b.pregnant = rng.range(15, 140); b.sire = sample(b.kind); }
+  for (Beast& b : beasts) if (b.female && b.age >= 1 && kinds[(size_t)b.kind].diet < 2 && rng.chance(.2f)) { b.pregnant = rng.range(15, 140); b.sire.a = sample(b.kind); b.sire.b = sample(b.kind); }
   if (p.water && liquidWater(d) && d.life > .05f) {   // водная живность: чем богаче жизнь, тем разнообразнее
     auto school = [&](int tactic, int count, uint32_t seed, float spread) {
       BeastKind k = planWater(d, tactic, seed); k.count = count; kinds.push_back(std::move(k)); int kind = (int)kinds.size() - 1; lines.emplace_back(); preadapt(d, kind);
@@ -535,6 +563,18 @@ void Ecosystem::prick(vec3 mid, vec3 half, float dt) {
     if (b.hp <= 0) { kill(i, DIE_HUMAN); continue; }
     if (b.state != BS_FLEE) { b.state = BS_FLEE; b.timer = 5; b.target = -2; b.cool = 15; b.goal = b.pos + dirTo(mid, b.pos) * 20.f; calls.push_back({b.pos, k.voice * 1.3f, CALL_GROWL}); }
   }
+}
+
+void Ecosystem::outbreak(int kind) {
+  std::vector<int> ok; for (int i = 0; i < (int)beasts.size(); i++) if (beasts[(size_t)i].alive() && beasts[(size_t)i].kind == kind && !beasts[(size_t)i].immune && beasts[(size_t)i].sick <= 0) ok.push_back(i);
+  if (ok.empty()) return;
+  beasts[(size_t)ok[rng.next() % ok.size()]].sick = rng.range(40, 75);
+  lessons.push_back("В стаде вида " + kinds[(size_t)kind].name + " началась болезнь");
+}
+void Ecosystem::census() {
+  for (Lineage& L : lines) L.alive = L.sickNow = L.mutants = 0;
+  for (const Beast& b : beasts) if (b.alive()) { Lineage& L = lines[(size_t)b.kind]; L.alive++; L.sickNow += b.sick > 0; L.mutants += b.dna.shown() != 0; }
+  for (Lineage& L : lines) { L.peak = std::max(L.peak, L.alive); L.history.push_back((uint8_t)std::min(255, L.alive)); if (L.history.size() > 30) L.history.erase(L.history.begin()); }
 }
 
 // ---------------- шум ----------------
@@ -982,7 +1022,8 @@ void Ecosystem::act(const Planet& p, int i, float dt, const Prey& me, Events& ev
       b.goal = tp;
       if (d > reach * .85f) want = k.speed * 1.2f;
       else {
-        b.hunger = std::max(0.f, b.hunger - dt * .06f); beasts[tgt].meat -= dt * .05f; b.bite = .35f + .3f * std::sin(b.t * 6);
+        b.hunger = std::max(0.f, b.hunger - dt * .06f); b.fed = std::min(2.f, b.fed + dt * .07f); beasts[tgt].meat -= dt * .05f;
+        if (beasts[tgt].sick > 0 && !b.immune && rng.chance(dt * .02f)) b.sick = rng.range(30, 60);   // заразился от падали b.bite = .35f + .3f * std::sin(b.t * 6);
         if (beasts[tgt].rag && rng.chance(dt * 1.2f)) { vec3 at = beasts[tgt].rag->p[rng.chance(.5f) ? 1 : 2]; pushRagdoll(*beasts[tgt].rag, at, dirTo(at, b.pos) * 1.3f + vec3(0, .8f, 0), .5f); }   // рвёт тушу
         if (beasts[tgt].meat < .5f) { beasts[tgt].gone = true; b.state = BS_IDLE; }
         if (b.hunger < .05f) { b.state = BS_IDLE; b.timer = 8; b.target = -2; }
@@ -1076,7 +1117,8 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
   time += dt; calm -= dt * (night ? 1.5f : 1.f); packTurn -= dt;   // ночью передышки короче
   waterT -= dt; if (waterT <= 0) { waterT = 2; waterTick(p, me); }
   if (me.outside) grace -= dt;
-  airT = p.desc.tempC - (night ? 7.f : 0.f) - p.wx.snow * 11 - p.wx.rain * 3 - p.wx.storm * 4;
+  season01 = p.growth(); molt = clampf(-p.seasonTemp / 60.f, 0.f, .25f);
+  airT = p.tempNow() - (night ? 7.f : 0.f) - p.wx.snow * 11 - p.wx.rain * 3 - p.wx.storm * 4;
   deathNewsT -= dt;
   // спокойный человек рядом — к нему привыкают; обиды понемногу забываются
   learnT -= dt;
@@ -1091,6 +1133,21 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
       if (m.trust > .5f && !(m.told & 8)) { m.told |= 8; lessons.push_back(kinds[kind].name + ": привыкли к вам и подпускают близко"); }
     }
   }
+
+  healthT -= dt;
+  if (healthT <= 0) {   // зараза идёт по тесноте: чем плотнее стадо, тем вернее
+    healthT = 1;
+    for (int i = 0; i < (int)beasts.size(); i++) {
+      Beast& b = beasts[(size_t)i]; if (!b.alive() || kinds[b.kind].diet >= 2) continue;
+      if (b.sick > 0) {
+        for (Beast& o : beasts) if (&o != &b && o.alive() && o.kind == b.kind && o.sick <= 0 && !o.immune && flatDist(o.pos, b.pos) < 7 && rng.chance(.05f)) o.sick = rng.range(35, 70);
+      } else if (!b.immune && b.age >= 1 && rng.chance(.00002f * (1 + b.hunger * 2))) {
+        int close = 0; for (const Beast& o : beasts) if (&o != &b && o.alive() && o.kind == b.kind && flatDist(o.pos, b.pos) < 9) close++;
+        if (close >= 3) outbreak(b.kind);
+      }
+    }
+  }
+  censusT -= dt; if (censusT <= 0) { censusT = 20; census(); }
 
   for (int i = 0; i < (int)beasts.size(); i++) {
     Beast& b = beasts[i]; if (b.gone) continue;
@@ -1117,7 +1174,11 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
           b.prevM = translate(b.pos);
         }
       }
-      if (b.deadFor > 200) b.gone = true;
+      // в тепле туша сгнивает быстро, в мороз лежит долго; перегной поднимает траву
+      if (b.deadFor > clampf(230.f - airT * 3.f, 90.f, 340.f)) {
+        b.gone = true;
+        for (int j = -1; j <= 1; j++) for (int q = -1; q <= 1; q++) grass[grassKey(b.pos + vec3(j * 3.f, 0, q * 3.f))] = {1.f, growClock};
+      }
     } else {
       // жизнь идёт: возраст, срок беременности, голод, жажда и погода
       b.years += dt; b.breedCool -= dt; if (b.pregnant > 0) b.pregnant = std::max(0.f, b.pregnant - dt);
@@ -1129,6 +1190,10 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
         if (b.thirst >= .96f) { b.hp -= full * .007f * dt; why = DIE_THIRST; }
         if (stress > .35f) { b.hp -= full * (stress - .35f) * .012f * dt; if (why < 0) why = DIE_WEATHER; }
         if (b.fatigue >= .98f && b.speed > k.speed * 1.5f) { b.hp -= full * .03f * dt; why = DIE_EXHAUST; }
+        if (b.sick > 0) {
+          b.sick -= dt; b.hp -= full * .007f * dt / std::max(.6f, b.gene.metab); b.hunger = std::min(1.f, b.hunger + dt / 600); why = DIE_SICK;
+          if (b.sick <= 0) { b.sick = 0; b.immune = true; }
+        }
         if (why >= 0 && b.hp <= 0) {
           kill(i, why);
           if (deathNewsT <= 0 && flatDist(b.pos, me.pos) < 70) { deathNewsT = 25; lessons.push_back(k.name + " погиб рядом: " + deathName(why)); }
@@ -1187,7 +1252,7 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
     }
   }
   // ---- потомство и пришлые ----
-  growClock += dt * (1 + 2 * rain);
+  growClock += dt * (1 + 2 * rain) * season01 * 1.3f;
   breedT -= dt;
   if (breedT <= 0) { breedT = 2; breed(p); }
   birthTimer -= dt;

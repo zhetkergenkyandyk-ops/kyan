@@ -71,7 +71,19 @@ struct Genes {
   static Genes mix(const Genes& a, const Genes& b, Rng& r, float mutation = .05f);   // потомок: от каждого из родителей + мутации
   void clamp();
 };
-enum DeathCause { DIE_HUNTED, DIE_HUMAN, DIE_STARVE, DIE_THIRST, DIE_WEATHER, DIE_AGE, DIE_EXHAUST, DIE_COUNT };
+// редкие рецессивные мутации: проявляются, только если достались от обоих родителей
+enum Mutation { MR_ALBINO, MR_MELANIN, MR_GIANT, MR_DWARF, MR_WOOLLY, MR_COUNT };
+const char* mutationName(int m);
+struct Gamete { Genes g; uint8_t rec = 0; };
+// двойной набор: по одному от матери и отца
+struct Dna {
+  Genes a, b; uint8_t ra = 0, rb = 0;
+  Gamete gamete(Rng& r, float mutation = .035f) const;   // признаки расходятся по Менделю, каждый раз по-своему
+  Genes express() const;                                  // что видно в самом звере
+  int shown() const { return ra & rb; }
+  int hidden() const { return ra ^ rb; }                  // носитель
+};
+enum DeathCause { DIE_HUNTED, DIE_HUMAN, DIE_STARVE, DIE_THIRST, DIE_WEATHER, DIE_AGE, DIE_EXHAUST, DIE_SICK, DIE_COUNT };
 const char* deathName(int c);
 
 struct Lineage {   // летопись вида на этой планете
@@ -79,6 +91,8 @@ struct Lineage {   // летопись вида на этой планете
   float idealCoat = .5f, idealShade = .5f, idealSize = 1;   // что выгодно на этой планете
   int adapted = 0;                        // поколений отбора до нашей посадки
   int generation = 0, born = 0, died[DIE_COUNT] = {};
+  int alive = 0, sickNow = 0, mutants = 0, peak = 0;   // перепись
+  std::vector<uint8_t> history;                        // численность за последнее время (раз в 20 с)
   std::vector<Genes> pool;                // генофонд: отсюда берутся пришлые
 };
 
@@ -97,7 +111,11 @@ struct Beast {
   float curious = 0;                        // идёт на шум: сколько ещё проверяет
   bool marked = false;                      // ранен человеком
   bool gone = false, struck = false, snap = true;   // туша убрана (место свободно); удар в этом прыжке уже был; поза без сглаживания
-  Genes gene, sire;                         // свои признаки и признаки отца будущих детёнышей
+  Genes gene;                               // проявленные признаки
+  Dna dna, sire;                            // свой набор генов и набор отца будущих детёнышей
+  float sick = 0, fed = 0;                  // сколько ещё болеть; сколько добычи съедено (хищнику нужно для потомства)
+  bool immune = false;                      // переболел
+  void setGenes(const Genes& g) { gene = g; dna.a = dna.b = g; dna.ra = dna.rb = 0; }
   bool female = false;
   int generation = 0, mother = -1; uint32_t motherLife = 0;
   float years = 0, lifespan = 800, pregnant = -1, breedCool = 60;   // секунды: прожито, отпущено, до родов, до новой пары
@@ -137,6 +155,10 @@ struct Ecosystem {
   std::map<uint32_t, Memory> memory;        // по виду (uid); не очищается при смене планеты
   std::vector<std::string> lessons;         // что звери только что поняли — сказать человеку
   float thorns = 0;                         // сколько человек укололся об иглы (забирает игра)
+  void outbreak(int kind);                  // вспышка болезни в стаде
+  void census();
+  float season01 = 1;                       // как растёт трава (от времени года)
+  float molt = 0;                           // зимняя шуба: прибавка к меху по сезону
   Memory& mind(int kind) { return memory[kinds[(size_t)kind].uid]; }
   std::string memoryText(int kind) const;
   float exposure(const Beast& b) const;     // насколько мех не по погоде: больше .35 — зверь гибнет
@@ -170,7 +192,7 @@ struct Ecosystem {
 
   Rng rng{1};
 private:
-  float learnT = 0, airT = 20, deathNewsT = 0;
+  float learnT = 0, airT = 20, deathNewsT = 0, healthT = 1, censusT = 20;
   float time = 0, birthTimer = 30, respawnTimer = 30, packTurn = 0;
   bool hadHunters = false;
   void place(const Planet& p, Beast& b, vec3 around, float r0, float r1);

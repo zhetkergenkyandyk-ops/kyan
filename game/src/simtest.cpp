@@ -83,6 +83,22 @@ static void ecoTest(const SystemDesc& sys, int idx, int& deaths) {
   printf("     %.0f мин: нападений %d (укусов %d, урон %.0f), первый укус на %.0f-й с, под охотой %.0f%% времени, разом до %d; охот %d, смертей зверей %d, рождений %d, особей %d→%zu\n",
          minutes, encounters, attacks, damage, firstHit, huntedTime / (minutes * 60) * 100, biggest, e.statHunts, e.statKills, e.statBirths, atStart, e.beasts.size());
   CHECK(!bad, "числа экосистемы остаются конечными");
+  {   // времена года
+    float lo = 1e9f, hi = -1e9f, glo = 9, ghi = -9; for (int i = 0; i < 40; i++) { P.setSeason(P.yearLen * i / 40.f); lo = std::min(lo, P.tempNow()); hi = std::max(hi, P.tempNow()); glo = std::min(glo, P.growth()); ghi = std::max(ghi, P.growth()); }
+    CHECK(P.swing < .5f || (hi - lo > P.swing && ghi >= glo), "за год теплеет и холодает");
+  }
+  {   // болезнь: вспыхивает, расходится по стаду, переболевшие не заражаются снова
+    int kind = -1; for (size_t k = 0; k < e.kinds.size() && kind < 0; k++) if (e.kinds[k].diet == 0) { int n = 0; for (const Beast& b : e.beasts) n += b.alive() && b.kind == (int)k; if (n >= 5) kind = (int)k; }
+    if (kind >= 0) {
+      vec3 at = e.beasts[0].pos; for (const Beast& b : e.beasts) if (b.alive() && b.kind == kind) { at = b.pos; break; }
+      for (Beast& b : e.beasts) if (b.alive() && b.kind == kind) { b.immune = false; b.sick = 0; b.hp = 1e4f; b.pos = at + vec3(r.range(-2, 2), 0, r.range(-2, 2)); }
+      e.outbreak(kind); int most = 0; Prey far; far.pos = at + vec3(300, 0, 0);
+      for (int i = 0; i < 20 * 150; i++) { e.update(P, .05f, far, false); int ill = 0; for (const Beast& b : e.beasts) ill += b.alive() && b.kind == kind && b.sick > 0; most = std::max(most, ill); }
+      int immune = 0; for (const Beast& b : e.beasts) immune += b.alive() && b.kind == kind && b.immune;
+      printf("     болезнь: разом до %d, переболело %d\n", most, immune);
+      CHECK(most >= 2 && immune >= 1, "болезнь расходится по стаду, выжившие получают иммунитет");
+    }
+  }
   {   // вид делает выводы из поступков человека и по-разному мёрзнет
     int g = -1; for (int i = 0; i < (int)e.beasts.size() && g < 0; i++) if (e.beasts[i].alive() && e.kinds[e.beasts[i].kind].diet == 0) g = i;
     if (g >= 0) {
@@ -119,7 +135,7 @@ static void evolutionTest(const SystemDesc& sys) {
   Planet P; P.generate(sys, pick[1]); Ecosystem e; e.spawn(P);
   Prey me; me.pos = P.landing; me.outside = false;
   auto mean = [&]() { float s = 0; int n = 0; for (const Beast& b : e.beasts) if (b.alive() && e.kinds[b.kind].diet == 0) { s += b.gene.coat; n++; } return n ? s / n : 0.f; };
-  int i = 0; for (Beast& b : e.beasts) if (e.kinds[b.kind].diet == 0) { b.gene.coat = (i++ & 1) ? .9f : .15f; b.sire.coat = b.gene.coat; }
+  int i = 0; for (Beast& b : e.beasts) if (e.kinds[b.kind].diet == 0) { Genes g_ = b.gene; g_.coat = (i++ & 1) ? .9f : .15f; b.setGenes(g_); b.sire.a = b.sire.b = g_; }
   for (auto& L : e.lines) L.pool.clear();
   float before = mean(); const float dt = 1 / 10.f;
   for (int t = 0; t < 25 * 600; t++) { e.update(P, dt, me, false); e.calls.clear(); e.blood.clear(); if (t % 100 == 0) me.pos = P.landing; }
@@ -331,6 +347,12 @@ int simTest() {
   { Systems h2; Rng hr(9); float t2 = 0; while (h2.heat < 90 && t2 < 300) { h2.onBoost(.1f, 0, hr); t2 += .1f; }
     printf("Суперскорость до перегрева: %.0f с\n", t2); CHECK(t2 > 45, "двигатель не перегревается слишком быстро"); }
   // сохранение снаряжения и изученных видов
+  {   // наследственность по Менделю: у двух носителей мутация проявляется у четверти потомков
+    Dna carrier; carrier.ra = 1 << MR_ALBINO; Rng r(5); int shown = 0, hidden = 0;
+    for (int i = 0; i < 4000; i++) { Gamete x = carrier.gamete(r), y = carrier.gamete(r); Dna c; c.a = x.g; c.ra = x.rec; c.b = y.g; c.rb = y.rec; shown += (c.shown() >> MR_ALBINO) & 1; hidden += (c.hidden() >> MR_ALBINO) & 1; }
+    CHECK(shown > 850 && shown < 1150 && hidden > 1800 && hidden < 2200, "мутация: четверть проявляет, половина носит");
+    Dna m; m.a.coat = 1; m.b.coat = 0; float lo = 1, hi = 0; for (int i = 0; i < 200; i++) { float c = m.gamete(r).g.coat; lo = std::min(lo, c); hi = std::max(hi, c); }
+    CHECK(lo < .15f && hi > .85f, "признаки расходятся, а не смешиваются"); }
   { Systems a; a.inv[R_HIDE] = 4; a.inv[R_FIBER] = 3; a.inv[R_HERB] = 2; a.inv[R_WOOD] = 1;
     CHECK(a.handCraft(HC_FUR) && a.has(KT_FUR) && !a.canHandCraft(HC_FUR), "накидка шьётся один раз");
     CHECK(a.handCraft(HC_WARMTEA) && a.buff[BF_WARM] > 0, "отвар греет");

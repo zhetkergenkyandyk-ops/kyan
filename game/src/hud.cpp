@@ -88,7 +88,7 @@ static const char* HELP =
   "ЛКМ — удар / выстрел       G — сигнальный огонь\n"
   "F — сканер (в нём ЛКМ — анализ планеты)\n"
   "R — съесть мясо   T — попить   H — аптечка   E у воды — набрать флягу\n"
-  "L — фонарь            Tab — состояние корабля\n"
+  "L — фонарь (ночью сам)  Tab — состояние корабля\n"
   "Esc — пауза            F11 — полный экран\n\n"
   "Что-то сломалось: подойдите, удерживайте E для диагностики,\n"
   "добудьте сырьё, соберите деталь на верстаке, установите.\n"
@@ -114,7 +114,7 @@ void Game::uiHud() {
       const PlanetDesc& p = here();
       if (infoT > 0 && panel == P_NONE) {   // сведения о планете — только что вышли
         float a = saturate(infoT), t = planet->airTemp(pos.x, pos.z, dayT());
-        snprintf(b, sizeof b, "%s · %.0f °C · %.2f g · %s · %s", p.name.c_str(), t, p.gravity / 9.81f, p.breathable() ? "воздух пригоден" : p.toxin > .004f ? "воздух ядовит" : "дышать нельзя", planet->wx.name);
+        snprintf(b, sizeof b, "%s · %.0f °C · %.2f g · %s · %s%s%s", p.name.c_str(), t, p.gravity / 9.81f, p.breathable() ? "воздух пригоден" : p.toxin > .004f ? "воздух ядовит" : "дышать нельзя", planet->wx.name, planet->swing > 4 ? " · " : "", planet->seasonName());
         text(d, {40 * S, 34 * S}, 14, rgba(.82f, .92f, 1.f, .9f * a), b);
       }
       vec3 to = shipAt - pos; float dist = std::sqrt(to.x * to.x + to.z * to.z);
@@ -228,7 +228,7 @@ void Game::uiHud() {
     if (target) {
       const Beast& b = fauna.beasts[scan.beast]; const BeastKind& k = fauna.kinds[b.kind];
       bool done = scan.progress >= 1; float thr = k.threat();
-      float ah = done ? textSize(14, k.advice, 252).y : 0, h = done ? 328 * S + ah : 56 * S;
+      float ah = done ? textSize(14, k.advice, 252).y : 0, h = done ? 362 * S + ah : 56 * S;
       d->AddRectFilled({x, y}, {x + w, y + h}, rgba(.008f, .045f, .075f, .72f), 8 * S);
       d->AddRectFilled({x, y}, {x + 3 * S, y + h}, done && thr >= .3f ? rgba(1.f, .35f, .25f) : rgba(.3f, .85f, 1.f), 2 * S);
       float cx = x + 14 * S, cy = y + 8 * S;
@@ -250,6 +250,13 @@ void Game::uiHud() {
         if (k.diet < 2) { text(d, {cx, cy}, 13, rgba(.8f, 1.f, .7f), "Память: " + fauna.memoryText(b.kind), 0, 252); cy += 36 * S; }
         // наследственность этой особи: отметка посередине — каким был предок вида
         const Lineage& L = fauna.lines[(size_t)b.kind]; char m[160];
+        if (b.dna.shown() || b.dna.hidden() || b.immune) {
+          std::string dn; for (int i = 0; i < MR_COUNT; i++) { if (b.dna.shown() >> i & 1) dn += std::string(dn.empty() ? "" : ", ") + mutationName(i); }
+          std::string hd; for (int i = 0; i < MR_COUNT; i++) { if (b.dna.hidden() >> i & 1) hd += std::string(hd.empty() ? "" : ", ") + mutationName(i); }
+          std::string line2 = !dn.empty() ? "Мутация: " + dn : !hd.empty() ? "Скрытый ген: " + hd : std::string();
+          if (b.immune) line2 += std::string(line2.empty() ? "" : " · ") + "переболел";
+          text(d, {cx, cy}, 13, rgba(.95f, .8f, 1.f), line2, 0, 252); cy += 34 * S;
+        }
         snprintf(m, sizeof m, "%s · поколение %d · %s%s", b.female ? "самка" : "самец", L.adapted + b.generation, b.age < 1 ? "детёныш" : b.years > b.lifespan * .75f ? "старый" : "взрослый", b.pregnant >= 0 ? " · ждёт потомство" : "");
         text(d, {cx, cy}, 13, rgba(.55f, .88f, 1.f), m); cy += 19 * S;
         for (int i = 0; i < Genes::N; i++) {

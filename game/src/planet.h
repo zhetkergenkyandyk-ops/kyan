@@ -56,6 +56,14 @@ struct Planet {
   void collide(vec3& p, float radius) const;      // стволы деревьев и крупные камни
   void sky(Frame& f, float dayT, float time, float altitude = 0);    // солнце, небо, туман, облака, тела на небе
   void weather(Frame& f, float dt, vec3 eye);
+  // времена года: ось наклонена, поэтому год — это тепло, холод, рост и увядание
+  float yearLen = 1500, swing = 0, seasonTemp = 0, yearPhase = .06f;
+  void setSeason(float time);
+  int season() const;                  // 0 весна, 1 лето, 2 осень, 3 зима
+  const char* seasonName() const;      // пусто, если времён года здесь нет
+  float tempNow() const { return desc.tempC + seasonTemp; }
+  float growth() const;                // 0.2..1 — как растёт трава при нынешней погоде
+  vec3 seasonTint() const;             // желтизна осени и бурость зимы
   Weather wx; float forceFront = -1;     // forceFront — задать погоду вручную (для проверок)
   void tickWeather(float time, float dt, vec3 eye);
   float airTemp(float x, float z, float dayT) const;   // сейчас: с высотой, временем суток и погодой

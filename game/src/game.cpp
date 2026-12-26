@@ -33,7 +33,7 @@ void Game::newGame() {
   pidx = 0; for (size_t i = 0; i < system.planets.size(); i++) if (system.planets[i].biome == B_FOREST) pidx = (int)i;
   loc = LOC_SPACE; who = IN_SHIP; panel = P_NONE; screen = SCR_PLAY;
   parkNear(pidx, 2.4f); navTarget = -1; courseSet = false; boost = overheated = false; pendingLand = false;
-  pos = {0, 0, 1.2f}; yaw = 0; pitch = -.05f; seated = false; lampOn = false;
+  pos = {0, 0, 1.2f}; yaw = 0; pitch = -.05f; seated = false; lampOn = false; wasDark = false;
   playTime = 0; fade = 2.5f; door = 0;
   // первая цепочка: лампа сгорела, вольфрам — только на ядовитой планете
   sys.breakPart(F_LAMP); sys.breakPart(F_FILTER);
@@ -681,6 +681,7 @@ std::string Game::planetReport() const {
   const PlanetDesc& p = here(); char b[1400];
   std::string res; for (int i = 0; i < R_COUNT; i++) if (p.res[i] > 0) { if (!res.empty()) res += ", "; res += resName(i); }
   float local = p.soil.moisture, fert = 0, temp = p.tempC;
+  if (planet && loc == LOC_SURFACE) temp = planet->tempNow();
   if (loc == LOC_SURFACE && planet && who == ON_FOOT) { local = planet->moisture(pos.x, pos.z); fert = planet->fertility(pos.x, pos.z); temp = planet->temperature(pos.x, pos.z); }
   if (p.biome == B_GAS) snprintf(b, sizeof b, "%s — газовый гигант\nМожно зачерпнуть топливо с орбиты.\nРадиация %.0f%%", p.name.c_str(), p.radiation * 100);
   else snprintf(b, sizeof b,
@@ -691,13 +692,20 @@ std::string Game::planetReport() const {
     fert > 0 ? (std::string(" · плодородие ") + std::to_string((int)(fert * 100)) + "%").c_str() : "", p.radiation * 100, p.wind,
     p.life <= .02f ? "не обнаружена" : p.life < .25f ? "скудная" : p.life < .6f ? "умеренная" : "буйная", res.empty() ? "не найдены" : res.c_str());
   std::string out = b;
+  if (loc == LOC_SURFACE && planet && planet->swing > 4) out += std::string("\nСейчас ") + planet->seasonName() + " · год " + std::to_string((int)(planet->yearLen / 60)) + " мин · размах ±" + std::to_string((int)planet->swing) + " °C";
   if (loc == LOC_SURFACE && planet && !planet->floraTraits.empty()) out += "\n\nРастения:\n" + planet->floraTraits;
   if (loc == LOC_SURFACE && planet && !fauna.lines.empty()) {
     out += "\n\nОтбор (наземные виды):";
     int born = 0, died[DIE_COUNT] = {}, shown = 0;
     for (size_t i = 0; i < fauna.lines.size(); i++) {
       const Lineage& L = fauna.lines[i]; born += L.born; for (int c = 0; c < DIE_COUNT; c++) died[c] += L.died[c];
-      if (fauna.kinds[i].diet == 0 || (fauna.kinds[i].diet == 1 && shown < 3)) { out += "\n• " + fauna.kinds[i].name + " — " + std::to_string(L.generation) + "-е поколение: " + evolvedText(L); shown++; }
+      if (fauna.kinds[i].diet == 0 || (fauna.kinds[i].diet == 1 && shown < 3)) {
+        int n = 0, ill = 0, mut = 0; for (const Beast& x : fauna.beasts) if (x.alive() && x.kind == (int)i) { n++; ill += x.sick > 0; mut += x.dna.shown() != 0; }
+        out += "\n• " + fauna.kinds[i].name + " — " + std::to_string(n) + " ос.";
+        if (L.history.size() > 3) { int was = L.history[L.history.size() > 15 ? L.history.size() - 15 : 0]; out += n > was + 1 ? " (растёт)" : n < was - 1 ? " (убывает)" : " (ровно)"; }
+        if (ill) out += ", больны " + std::to_string(ill);
+        if (mut) out += ", мутантов " + std::to_string(mut);
+        out += ", " + std::to_string(L.generation) + "-е пок.: " + evolvedText(L); shown++; }
     }
     out += "\nС посадки родилось " + std::to_string(born) + "; погибли:";
     for (int c = 0; c < DIE_COUNT; c++) if (died[c]) out += std::string(" ") + deathName(c) + " " + std::to_string(died[c]) + ";";
@@ -759,6 +767,10 @@ void Game::update(float dt, const Controls& in) {
     else { say(sys.medkits <= 0 ? "Аптечек нет: соберите на верстаке" : "Перевязывать нечего"); audio::play(SFX_ERROR, .5f); }
   }
   if (c.lamp && who != IN_SHIP) { lampOn = !lampOn; audio::play(SFX_CLICK); }
+  if (planet && onPlanet()) {   // смеркается — скафандр сам зажигает фонарь, рассветает — гасит; L всегда переключает
+    bool dark = std::sin((dayT() - .25f) * TAU) < .14f;
+    if (dark != wasDark) { wasDark = dark; lampOn = dark; }
+  }
   if (c.view && who == IN_SHIP && seated) { chase = !chase; audio::play(SFX_CLICK, .5f); }
 
   // полёт, посадка и прыжок
@@ -795,7 +807,7 @@ void Game::update(float dt, const Controls& in) {
   bool onSurface = onPlanet();
   w.space = !onSurface; w.inside = who == IN_SHIP; w.moving = loc == LOC_JUMP || boost; w.work = work;
   w.sun = std::sqrt(flux) * (onSurface ? (std::sin((dayT() - .25f) * TAU) > 0 ? .9f : 0) : 1);
-  w.breathable = onSurface && p.breathable(); w.toxin = onSurface ? p.toxin : 0; w.tempC = onSurface ? p.tempC : -40; w.radiation = onSurface ? p.radiation : p.radiation * .5f;
+  w.breathable = onSurface && p.breathable(); w.toxin = onSurface ? p.toxin : 0; w.tempC = onSurface ? (planet ? planet->tempNow() : p.tempC) : -40; w.radiation = onSurface ? p.radiation : p.radiation * .5f;
   if (onSurface && planet) {   // время суток и погода
     w.tempC = planet->airTemp(who == IN_SHIP ? shipAt.x : pos.x, who == IN_SHIP ? shipAt.z : pos.z, dayT());
     const Weather& wx = planet->wx;
@@ -981,7 +993,11 @@ void Game::compose(Frame& f, float dt) {
         }
       }
       if (who == ON_FOOT && screen == SCR_PLAY) arms.drawHeld(f, pose(), held == H_SCANNER && !buildMode ? blips(60) : std::vector<Arms::Blip>());
-      if (lampOn && who == ON_FOOT) { rnd::Light l; l.type = 1; l.pos = eye + rightOf(yw) * .18f; l.dir = dir; l.color = {1, .96f, .9f}; l.energy = 22; l.range = 32; l.angle = 30; l.shadow = true; l.id = 500; f.lights.push_back(l); }
+      if (lampOn && who == ON_FOOT) {
+        rnd::Light l; l.type = 1; l.pos = eye + dir * 1.0f + rightOf(yw) * .12f; l.dir = dir; l.color = {1, .96f, .9f}; l.energy = 15;   // луч начинается перед руками, чтобы не слепить
+         l.range = 45; l.angle = 36; l.shadow = true; l.id = 500; f.lights.push_back(l);
+        f.light(eye + vec3(dir.x * 3.5f, 1.6f, dir.z * 3.5f), {.8f, .88f, 1.f}, 1.3f, 12, false, 501);   // мягкий свет вокруг: видно, что под боком
+      }
     } else {
       spaceEnv(f, system, spacePos);
       space::sky(f.env, system, spacePos);

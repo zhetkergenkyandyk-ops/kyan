@@ -133,7 +133,26 @@ float Planet::fertility(float x, float z) const {
   if (const Chunk* c = chunkAt(cx, cz)) return nodes(c->fert, x, z, cx, cz);
   float m, f; climate(x, z, m, f); return f;
 }
-float Planet::temperature(float x, float z) const { return desc.tempC - std::max(0.f, height(x, z) - std::max(waterLevel, 0.f)) * .06f; }
+void Planet::setSeason(float time) {
+  Rng r(desc.seed ^ 0x5EA50u);
+  yearLen = r.range(1200, 2400);                        // секунд игры на год
+  float tilt = r.f(); swing = desc.pressure < .05f ? 28.f * tilt : 24.f * tilt * (1 - .5f * saturate(desc.water));   // океан сглаживает
+  if (sys.distLy < .01f) swing = std::min(swing, 11.f);   // у дома мягко
+  yearPhase = .06f + time / yearLen; yearPhase -= std::floor(yearPhase);
+  seasonTemp = swing * std::sin(yearPhase * TAU);
+}
+int Planet::season() const { return yearPhase >= .125f && yearPhase < .375f ? 1 : yearPhase < .625f && yearPhase >= .375f ? 2 : yearPhase >= .625f && yearPhase < .875f ? 3 : 0; }
+const char* Planet::seasonName() const { static const char* n[] = {"весна", "лето", "осень", "зима"}; return swing > 4 ? n[season()] : ""; }
+float Planet::growth() const {
+  // местная жизнь приспособлена к своему климату: важно, насколько сейчас холоднее или теплее обычного
+  return clampf(.75f + seasonTemp / 28.f + (desc.humidity - .5f) * .25f + wx.rain * .3f, .2f, 1.f);
+}
+vec3 Planet::seasonTint() const {
+  float k = sstep(3.f, 14.f, swing); if (k <= 0 || desc.tempC > 30) return vec3(1);
+  int s = season(); vec3 t = s == 2 ? vec3(1.6f, 1.02f, .45f) : s == 3 ? vec3(1.12f, .9f, .78f) : s == 0 ? vec3(.95f, 1.1f, .9f) : vec3(1);
+  return lerp(vec3(1), t, k);
+}
+float Planet::temperature(float x, float z) const { return desc.tempC + seasonTemp - std::max(0.f, height(x, z) - std::max(waterLevel, 0.f)) * .06f; }
 
 // влага: ветер несёт воздух над водой, тот набирает пар; поднимаясь на склон, отдаёт его дождём — за горой дождевая тень.
 // Считается по пути воздуха к точке, поэтому одинаково работает в любом месте бесконечной планеты
@@ -998,7 +1017,7 @@ void Planet::drawGrass(Frame& f) {
       float ddx = u.p.x - eye.x, ddz = u.p.z - eye.z, d2 = ddx * ddx + ddz * ddz; if (d2 > radius * radius) continue;
       float d = std::sqrt(d2), keep = clampf(1 - (d - 9) / 22, .2f, 1); if (u.rank > keep) continue;   // чем дальше, тем реже и крупнее
       float fade = sstep(radius, radius * .72f, d) * sstep(0.f, .12f, keep - u.rank + (keep >= 1 ? 1.f : 0.f)); if (fade <= .03f) continue;
-      f.addModel(grassModel[u.set], u.variant, u.M * scale(vec3(u.size * fade * (1 + (1 - keep) * .55f))), u.set >= 6 ? litterTint : u.set >= 2 ? flowerTint : grassTint[u.tone], u.set >= 6 ? 6.f : 3.2f, false);
+      f.addModel(grassModel[u.set], u.variant, u.M * scale(vec3(u.size * fade * (1 + (1 - keep) * .55f))), u.set >= 6 ? litterTint : u.set >= 2 ? flowerTint : grassTint[u.tone] * seasonTint(), u.set >= 6 ? 6.f : 3.2f, false);
     }
   }
 }
@@ -1007,7 +1026,12 @@ void Planet::drawGrass(Frame& f) {
 void Planet::draw(Frame& f, float time) {
   vec3 eye = f.cam.pos; float cs = SPAN;
   stream(eye);
-  f.snow = desc.tempC < -5;
+  f.snow = tempNow() < -5;
+  if (desc.biome == B_FOREST || desc.biome == B_OCEAN || desc.biome == B_STEPPE) {   // земля тоже живёт по временам года
+    auto pk = [](vec3 c) { return (float)((int)(saturate(c.x) * 255 + .5f) + 256 * (int)(saturate(c.y) * 255 + .5f) + 65536 * (int)(saturate(c.z) * 255 + .5f)); };
+    vec3 st = seasonTint();
+    for (rnd::Material* m : {&terrainMat, &farMat}) { m->emission.x = pk(tintA * st); m->normalScale = pk(tintD * st); }
+  }
   for (int cj = drawZ - VIEW; cj <= drawZ + VIEW; cj++) for (int ci = drawX - VIEW; ci <= drawX + VIEW; ci++) {
     const Chunk* found = chunkAt(ci, cj); if (!found || !found->lod[0]) continue;
     const Chunk& ch = *found;
@@ -1024,7 +1048,7 @@ void Planet::draw(Frame& f, float time) {
       vec3 to = in.p - eye; float dist2 = dot(to, to); if (dist2 > view * view) continue;
       float dist = std::sqrt(dist2);
       mat4 M = instMatrix(in);
-      if (s.kind == 0) f.addModel(s.model, in.variant, M, s.tint, 1, s.shadow, nullptr, s.leafTint);
+      if (s.kind == 0) f.addModel(s.model, in.variant, M, s.living ? s.tint * seasonTint() : s.tint, 1, s.shadow, nullptr, s.leafTint);
       else for (int part = 0; part < 2; part++) if (s.mesh[in.variant][part]) f.add(s.mesh[in.variant][part].get(), M, s.mat[part], dist < 90);
     }
   }
@@ -1035,7 +1059,7 @@ void Planet::draw(Frame& f, float time) {
     const Species& s = species[q.in.species];
     float a = 1.5f * std::min(1.f, t * t / 2.2f);
     mat4 M = translate(q.in.p) * rotY(q.dir) * rotX(a) * rotY(-q.dir) * translate(q.in.p * -1.f) * instMatrix(q.in);
-    if (s.kind == 0 && s.model) f.addModel(s.model, q.in.variant, M, s.tint, 1, s.shadow, nullptr, s.leafTint);
+    if (s.kind == 0 && s.model) f.addModel(s.model, q.in.variant, M, s.living ? s.tint * seasonTint() : s.tint, 1, s.shadow, nullptr, s.leafTint);
     k++;
   }
   drawGrass(f);
@@ -1181,6 +1205,9 @@ void Planet::sky(Frame& f, float dayT, float time, float altitude) {
     e.contrast -= .03f * over; e.satur -= .12f * over;
   }
   if (wx.flash > 0) { e.ambEnergy *= 1 + 3.5f * wx.flash; e.skyEnergy *= 1 + 2.2f * wx.flash; e.exposure += .15f * wx.flash; }
+  // низкое солнце: рассвет и закат не должны оставлять землю чёрной
+  float lowSun = (1 - sstep(.08f, .45f, sd.y)) * sstep(-.1f, .08f, sd.y);
+  e.ambEnergy *= 1 + 1.3f * lowSun; e.exposure += .35f * lowSun;
   // ночь не чёрная: землю подсвечивают луны и звёзды
   float dusk = 1 - sstep(-.16f, .12f, sd.y);
   if (dusk > 0) {
@@ -1188,9 +1215,15 @@ void Planet::sky(Frame& f, float dayT, float time, float altitude) {
     for (int i = 0; i < e.nBodies; i++) { const rnd::Env::Body& b = e.bodies[i]; if (b.kind == 3 || b.dir.y < 0) continue; float k = std::min(b.radius * 9, 1.f); moon += k * .8f; shine = lerp(shine, b.colA * .3f + vec3(.04f, .07f, .14f), k * .5f); }
     moon = std::min(moon, 1.5f) * dusk;
     e.skyHor = lerp(e.skyHor, vec3(std::max(e.skyHor.x, shine.x * .3f), std::max(e.skyHor.y, shine.y * .3f), std::max(e.skyHor.z, shine.z * .3f)), thick);
-    if (dusk > .6f) { e.ambSource = 1; e.ambColor = shine * (1.25f + moon * .85f); e.ambEnergy = 1.2f; }   // ровный лунный свет
-    else e.ambEnergy *= 1 + 2.f * moon;
-    e.exposure += .35f * dusk;
+    if (dusk > .6f) { e.ambSource = 1; e.ambColor = shine * (1.9f + moon * 1.0f); e.ambEnergy = 1.3f; }   // рассеянный свет неба
+    else e.ambEnergy *= 1 + 2.5f * moon + 3.5f * dusk;
+    e.exposure += .45f * dusk + .5f * dusk * (1 - dusk) * 2;   // сумерки: солнца уже нет, луна ещё не светит
+    if (dusk > .1f) e.volumetric = false;   // иначе луч фонаря превращает ночь в белое молоко
+    if (sd.y < -.06f) {   // луна: холодный направленный свет с тенями, чтобы читались холмы и звери
+      sun.on = true; sun.dir = normalize(vec3(-sd.x * .5f + .25f, .75f, -sd.z * .5f + .3f)); sun.color = {.55f, .68f, 1.f}; sun.angular = .7f;
+      sun.energy = (.75f + .25f * moon) * sstep(.06f, .2f, -sd.y) * (1 - .6f * wx.overcast()) * (desc.biome == B_VOLCANIC || desc.biome == B_TOXIC ? .7f : 1.f);
+    }
+    e.fogColor = lerp(e.fogColor, shine * .22f, dusk * .6f);
   }
 }
 
