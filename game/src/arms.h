@@ -7,7 +7,7 @@ enum Held { H_DRILL, H_SPEAR, H_NAILER, H_SHOTGUN, H_SCANNER, H_COUNT };
 struct Arms {
   struct Blip { float x, y; int kind; };   // отметка на экране сканера: −1..1; 0 травоядное, 1 хищник, 2 туша
   struct Pose {
-    int item = H_DRILL; vec3 eye, dir;
+    int item = H_DRILL; vec3 eye, dir; vec3 up{0, 1, 0};
     float raise = 1, swing = 0, kick = 0, bob = 0, time = 0, flash = 0; bool working = false;
   };
   void init();
@@ -30,5 +30,5 @@ private:
   rnd::Material nailMat, stickMat, fireMat, blipMat[3], flashMat;
   Particles sparks[4];
   mat4 hand(const Pose& p) const;
-  static mat4 along(vec3 p, vec3 dir);
+  static mat4 along(vec3 p, vec3 dir, vec3 up = {0, 1, 0});
 };

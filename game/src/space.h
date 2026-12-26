@@ -14,6 +14,7 @@ vec3 planetPos(const SystemDesc& s, int i);
 float starRadius(const SystemDesc& s);
 vec3 companionPos(const SystemDesc& s);                 // второе солнце (только если s.compSize > 0)
 int bodyKind(const PlanetDesc& p);                      // как рисовать шар планеты
+int moonCount(const PlanetDesc& p);                     // сколько у мира своих лун (те же, что видны в его небе)
 
 // ближайшая планета к точке и высота над её поверхностью
 int nearest(const SystemDesc& s, vec3 from, float& height);

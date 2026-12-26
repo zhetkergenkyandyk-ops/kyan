@@ -64,6 +64,7 @@ struct Systems {
     float toxin = 0, tempC = 20, radiation = .1f;
     bool moving = false;      // перелёт
     float work = 0;           // 0 — отдых, 1 — бег или тяжёлая работа
+    bool shelter = false;     // в жилом отсеке своей базы, с воздухом
   };
   void tick(float dt, const World& w, Rng& r);
   // перелёты и посадки

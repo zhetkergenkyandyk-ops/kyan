@@ -9,6 +9,11 @@ float planetRadius(const PlanetDesc& p) { return 450.f * std::sqrt(std::max(p.ra
 float starRadius(const SystemDesc& s) { return 320.f * s.starSize; }
 int bodyKind(const PlanetDesc& p) { return p.biome == B_GAS ? 1 : p.biome == B_FOREST || p.biome == B_OCEAN ? 2 : 0; }
 
+int moonCount(const PlanetDesc& p) {   // повторяет начало surfaceSky: там луны и расставляются
+  Rng r(p.seed ^ 0x5CF7u); r.f(); r.f(); float roll = r.f();
+  return roll < .12f ? 0 : roll < .48f ? 1 : roll < .80f ? 2 : 3;
+}
+
 vec3 planetPos(const SystemDesc& s, int i) {
   const PlanetDesc& p = s.planets[(size_t)i];
   Rng r(p.seed ^ 0x0B17u);

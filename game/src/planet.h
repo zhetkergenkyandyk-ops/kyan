@@ -12,6 +12,16 @@
 
 struct Deposit { vec3 pos; int res = 0; float amount = 3; float yaw = 0, scale = 1; int id = 0; };
 
+// погода — фронты идут по расписанию планеты: облака, дождь, метель, песчаная буря, гроза
+struct Weather {
+  float cloud = 0, rain = 0, snow = 0, sand = 0, ash = 0, storm = 0;
+  float flash = 0;          // вспышка молнии, 1 → 0
+  vec3 bolt; int boltKind = 0; bool struck = false;   // куда ударило; struck — только что (для грома)
+  const char* name = "ясно";
+  float overcast() const { return clampf(std::max(std::max(rain, snow), std::max(sand, ash * .7f)), 0, 1); }
+  float vision() const { return 1 - .5f * clampf(std::max(std::max(sand, snow * .9f), rain * .6f), 0, 1); }   // во столько раз хуже видно
+};
+
 struct Planet {
   // мир без краёв: куски 128×128 м строятся вокруг игрока в отдельном потоке и выгружаются позади
   static constexpr float CELL = 2;       // м между вершинами
@@ -46,6 +56,16 @@ struct Planet {
   void collide(vec3& p, float radius) const;      // стволы деревьев и крупные камни
   void sky(Frame& f, float dayT, float time, float altitude = 0);    // солнце, небо, туман, облака, тела на небе
   void weather(Frame& f, float dt, vec3 eye);
+  Weather wx; float forceFront = -1;     // forceFront — задать погоду вручную (для проверок)
+  void tickWeather(float time, float dt, vec3 eye);
+  float airTemp(float x, float z, float dayT) const;   // сейчас: с высотой, временем суток и погодой
+  // исполинские природные объекты: арки, каменные столбы, кристаллы, светящиеся грибы, парящие глыбы
+  enum { LM_ARCH, LM_SPIRES, LM_CRYSTAL, LM_SHROOM, LM_FLOAT, LM_COUNT };
+  struct Landmark { vec3 p; float size = 1, yaw = 0; int type = -1, variant = 0; };
+  const Landmark& landmark(int rx, int rz) const;
+  static const char* landmarkName(int type);
+  bool nearLandmark(vec3 p, float radius) const { vec3 q = p; collideMarks(q, radius); return q.x != p.x || q.z != p.z; }
+  static constexpr float REGION = 420;
   ~Planet() { freeMeshes(); }
 
 private:
@@ -96,6 +116,14 @@ private:
   void drawGrass(Frame& f);
   rnd::Material terrainMat, farMat, waterMat;
   std::unique_ptr<GpuMesh> crystal[3];
+  std::unique_ptr<GpuMesh> mark[LM_COUNT][3], glow[LM_COUNT][3], boltMesh[3];
+  mutable std::unordered_map<uint64_t, Landmark> marks;
+  std::vector<int> markTypes; rnd::Material markMat, glowMat;
+  float nextBolt = 6;
+  void buildMarks();
+  void freeMarks();
+  void drawMarks(Frame& f, float time);
+  void collideMarks(vec3& p, float radius) const;
   Particles rain, dust, ash, fireflies;
   vec3 tintA{1, 1, 1}, tintB{1, 1, 1}, tintC{1, 1, 1}, tintD{1, 1, 1}, grassA{.1f, .2f, .04f}, grassB{.3f, .45f, .1f}, leaf{.14f, .3f, .05f}, leaf2{.3f, .42f, .08f};
   std::string layers[4]; float tiles[4] = {4, 6, 4, 5}, roughs[4] = {.9f, .8f, .9f, .6f};

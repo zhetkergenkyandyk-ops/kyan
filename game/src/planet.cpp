@@ -381,6 +381,7 @@ void Planet::buildMeshes() {
     }
   }
   buildFlora();
+  buildMarks();
   placeDeposits();
   if (onDeposit) for (Deposit& d : deposits) onDeposit(d);   // выработанное у корабля помнится
   // округу достраиваем сразу, дальше работает фоновый поток
@@ -485,6 +486,7 @@ void Planet::freeMeshes() {
   rel(farRing); rel(plane);
   for (auto& s : species) for (auto& p : s.mesh) for (auto& m : p) rel(m);
   for (auto& c : crystal) rel(c);
+  freeMarks();
   chunks.clear(); species.clear(); tufts.clear(); deposits.clear(); shown = false;
 }
 
@@ -939,6 +941,7 @@ void Planet::draw(Frame& f, float time) {
   }
   drawGrass(f);
   f.snow = false;
+  drawMarks(f, time);
   if (farRing) f.add(farRing.get(), mat4(), farMat, false);
   if (plane) {
     rnd::Material m = waterMat;
@@ -984,6 +987,7 @@ void Planet::draw(Frame& f, float time) {
 }
 
 void Planet::collide(vec3& p, float radius) const {
+  collideMarks(p, radius);
   int cx = (int)std::floor(p.x / SPAN), cz = (int)std::floor(p.z / SPAN);
   for (int j = cz - 1; j <= cz + 1; j++) for (int i = cx - 1; i <= cx + 1; i++) {
     const Chunk* c = chunkAt(i, j); if (!c) continue;
@@ -1055,6 +1059,29 @@ void Planet::sky(Frame& f, float dayT, float time, float altitude) {
   sun.angular = clampf(1.2f * sys.starSize / std::max(desc.orbitAU, .25f), .45f, 6.f);
   if (sys.compSize > 0) sun.color = lerp(sun.color, sun.color * sys.compColor * 1.25f, .16f);
   space::surfaceSky(e, sys, index, sd, time);
+  // закат: лучи сквозь воздух и мягкое свечение
+  float golden = low * sstep(-.06f, .06f, sd.y) * thick;
+  e.fogSunScatter += .5f * golden; e.glowIntensity += .25f * golden; e.satur += .08f * golden;
+  if (golden > .4f && desc.humidity > .2f && !e.volumetric) { e.volumetric = true; e.volDensity = .003f; }
+  // погода
+  float over = wx.overcast() * air;
+  if (over > 0 || wx.cloud > 0) {
+    auto grey = [&](vec3 c, vec3 to, float k) { float l = dot(c, vec3(.3f, .59f, .11f)); return lerp(c, to * (l * .85f), k); };
+    vec3 dust = srgbToLin(desc.colA); dust = dust * (1.f / std::max(dot(dust, vec3(.3f, .59f, .11f)), .05f));
+    float ds = wx.sand * air;
+    e.skyTop = grey(grey(e.skyTop, {.9f, .95f, 1.05f}, over * .85f), dust, ds); e.skyHor = grey(grey(e.skyHor, {.92f, .96f, 1.04f}, over * .85f), dust, ds);
+    e.groundHor = e.skyHor * .8f; e.groundBot = e.skyHor * .22f;
+    e.fog = e.fog || over > .05f;
+    e.fogDensity += wx.rain * .0016f + wx.snow * (desc.wind > 2 ? .012f : .004f) + wx.sand * .016f + wx.ash * .003f;
+    e.fogColor = lerp(e.fogColor, e.skyHor, saturate(over * 1.5f)); e.fogHeightDensity *= 1 - .8f * saturate(over * 2);
+    sun.energy *= 1 - .72f * over - .12f * wx.cloud; e.ambEnergy *= 1 - .18f * over;
+    e.stars *= 1 - wx.cloud; e.aurora *= 1 - wx.cloud;
+    if (desc.biome != B_VOLCANIC && wx.sand <= 0) { e.clouds = e.clouds || (wx.cloud > .25f && thick > .3f); e.cloudCover = lerpf(e.cloudCover, .88f, wx.cloud); e.cloudDensity += .6f * wx.cloud; }
+    e.windStrength = clampf(e.windStrength + wx.storm + wx.sand * 1.2f + wx.snow * .5f, 0, 2.5f);
+    e.volumetric = e.volumetric && over < .5f;
+    e.contrast -= .03f * over; e.satur -= .12f * over;
+  }
+  if (wx.flash > 0) { e.ambEnergy *= 1 + 3.5f * wx.flash; e.skyEnergy *= 1 + 2.2f * wx.flash; e.exposure += .15f * wx.flash; }
   // ночь не чёрная: землю подсвечивают луны и звёзды
   float dusk = 1 - sstep(-.16f, .12f, sd.y);
   if (dusk > 0) {
@@ -1075,23 +1102,24 @@ void Planet::weather(Frame& f, float dt, vec3 eye) {
     p.e.amount = amount; p.e.lifetime = life; p.e.shape = 2; p.e.box = size; p.e.collide = true; p.e.floorY = floor; p.e.bounce = 0; p.e.friction = 1;
     return translate(eye + vec3(0, yoff, 0) - wind * (life * .3f));
   };
-  bool precip = desc.pressure > .15f && desc.humidity > .1f;
-  float spell = fbm2((float)rain.time / 240.f + desc.seed % 13, 3.f, 2, desc.seed + 70);
-  if (precip && desc.tempC > 1 && desc.biome != B_VOLCANIC && spell > .18f) {
-    mat4 M = box(rain, 5000, .9f, 11, {36, 3, 36});
-    rain.e.dir = {0, -1, 0}; rain.e.spread = .03f; rain.e.vmin = 13; rain.e.vmax = 17; rain.e.gravity = vec3(wind.x * 2, -6, wind.z * 2);
-    rain.e.mode = 1; rain.e.scale0 = rain.e.scale1 = .012f; rain.e.stretch = .035f; rain.e.col0 = {.75f, .82f, .92f, .35f}; rain.e.col1 = {.75f, .82f, .92f, .25f}; rain.e.emission = .25f; rain.e.lit = true; rain.e.softness = .1f;
+  if (wx.rain > .03f) {
+    mat4 M = box(rain, 6500, .9f, 11, {36, 3, 36});
+    rain.e.dir = {0, -1, 0}; rain.e.spread = .03f; rain.e.vmin = 13; rain.e.vmax = 17; rain.e.gravity = vec3(wind.x * (2 + 2 * wx.storm), -6, wind.z * (2 + 2 * wx.storm));
+    float al = .15f + .25f * wx.rain; vec3 col = desc.biome == B_TOXIC ? vec3(.7f, .92f, .35f) : vec3(.75f, .82f, .92f);
+    rain.e.mode = 1; rain.e.scale0 = rain.e.scale1 = .012f; rain.e.stretch = .035f; rain.e.col0 = vec4(col, al); rain.e.col1 = vec4(col, al * .7f); rain.e.emission = .25f; rain.e.lit = true; rain.e.softness = .1f;
     rain.tick(f, dt, M);
   } else rain.time += dt;
-  if (precip && desc.tempC <= 1) {
-    mat4 M = box(dust, 4000, 6, 7, {40, 6, 40});
-    dust.e.dir = {0, -1, 0}; dust.e.spread = .6f; dust.e.vmin = .6f; dust.e.vmax = 1.4f; dust.e.gravity = vec3(wind.x * .25f, -.2f, wind.z * .25f); dust.e.turbulence = .8f; dust.e.turbScale = 2;
-    dust.e.mode = 1; dust.e.scale0 = dust.e.scale1 = .016f; dust.e.sizeRand = .5f; dust.e.col0 = dust.e.col1 = {1, 1, 1, .8f}; dust.e.emission = .3f; dust.e.softness = .2f;
+  if (wx.snow > .03f) {
+    mat4 M = box(dust, 7000, 6, 7, {40, 6, 40});
+    float gust = .25f + .9f * wx.snow * sstep(1.5f, 6.f, desc.wind);
+    dust.e.dir = {0, -1, 0}; dust.e.spread = .6f; dust.e.vmin = .6f; dust.e.vmax = 1.4f; dust.e.gravity = vec3(wind.x * gust, -.2f, wind.z * gust); dust.e.turbulence = .8f + wx.snow; dust.e.turbScale = 2;
+    dust.e.mode = 1; dust.e.scale0 = dust.e.scale1 = .016f; dust.e.sizeRand = .5f; dust.e.col0 = dust.e.col1 = {1, 1, 1, .35f + .5f * wx.snow}; dust.e.emission = .3f; dust.e.softness = .2f;
     dust.tick(f, dt, M);
-  } else if ((desc.biome == B_DESERT || desc.biome == B_STEPPE) && desc.wind > 2) {
-    mat4 M = box(dust, 900, 5, .8f, {40, 2, 40});
-    dust.e.dir = normalize(wind); dust.e.spread = .25f; dust.e.vmin = desc.wind * .7f; dust.e.vmax = desc.wind * 1.3f; dust.e.gravity = {0, -.05f, 0}; dust.e.turbulence = 1.5f; dust.e.turbScale = 3;
-    dust.e.mode = 1; dust.e.scale0 = .12f; dust.e.scale1 = .7f; dust.e.col0 = vec4(srgbToLin(desc.colA), .09f); dust.e.col1 = vec4(srgbToLin(desc.colA), 0); dust.e.emission = 0; dust.e.softness = .8f;
+  } else if (wx.sand > .03f) {
+    mat4 M = box(dust, 2600, 4, 2.2f, {40, 5, 40});
+    float sp = 6 + desc.wind + 8 * wx.sand;
+    dust.e.dir = normalize(wind + vec3(.01f, 0, 0)); dust.e.spread = .25f; dust.e.vmin = sp * .7f; dust.e.vmax = sp * 1.3f; dust.e.gravity = {0, -.05f, 0}; dust.e.turbulence = 1.8f; dust.e.turbScale = 3;
+    dust.e.mode = 1; dust.e.scale0 = .15f; dust.e.scale1 = 1.f; dust.e.col0 = vec4(srgbToLin(desc.colA), .06f + .14f * wx.sand); dust.e.col1 = vec4(srgbToLin(desc.colA), 0); dust.e.emission = 0; dust.e.softness = .8f;
     dust.tick(f, dt, M);
   }
   if (desc.biome == B_VOLCANIC) {

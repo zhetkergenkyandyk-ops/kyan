@@ -4,6 +4,7 @@
 #include "gait.h"
 #include "planet.h"
 #include <memory>
+#include <unordered_map>
 
 struct Bone { vec3 a, b; float ra = .1f, rb = .1f; };
 
@@ -33,6 +34,32 @@ struct BeastKind {
 };
 
 struct Ragdoll;
+
+// Наследуемые признаки. Множители — 1 как у вида в среднем; остальное — 0..1.
+// Отбор никем не задан: кто не замёрз, не голодал и не попался хищнику, тот и оставляет потомство.
+struct Genes {
+  float size = 1, speed = 1, sense = 1, metab = 1, fert = 1;
+  float coat = .5f;    // густота меха и жира
+  float shade = .5f;   // светлота окраса: от него зависит, заметен ли зверь на этой земле
+  float bold = .5f;    // смелость: подпускает ближе и дольше дерётся
+  static constexpr int N = 8;
+  float& at(int i) { return (&size)[i]; }
+  float at(int i) const { return (&size)[i]; }
+  static const char* name(int i);
+  static Genes mix(const Genes& a, const Genes& b, Rng& r, float mutation = .05f);   // потомок: от каждого из родителей + мутации
+  void clamp();
+};
+enum DeathCause { DIE_HUNTED, DIE_HUMAN, DIE_STARVE, DIE_THIRST, DIE_WEATHER, DIE_AGE, DIE_COUNT };
+const char* deathName(int c);
+
+struct Lineage {   // летопись вида на этой планете
+  Genes founder, now;                     // предки и живущие сейчас (средние)
+  float idealCoat = .5f, idealShade = .5f, idealSize = 1;   // что выгодно на этой планете
+  int adapted = 0;                        // поколений отбора до нашей посадки
+  int generation = 0, born = 0, died[DIE_COUNT] = {};
+  std::vector<Genes> pool;                // генофонд: отсюда берутся пришлые
+};
+
 struct Wound { int bone = 0; vec3 at; float r = .08f; };   // в пространстве позы привязки
 
 struct Beast {
@@ -48,9 +75,14 @@ struct Beast {
   float curious = 0;                        // идёт на шум: сколько ещё проверяет
   bool marked = false;                      // ранен человеком
   bool gone = false, struck = false, snap = true;   // туша убрана (место свободно); удар в этом прыжке уже был; поза без сглаживания
+  Genes gene, sire;                         // свои признаки и признаки отца будущих детёнышей
+  bool female = false;
+  int generation = 0, mother = -1; uint32_t motherLife = 0;
+  float years = 0, lifespan = 800, pregnant = -1, breedCool = 60;   // секунды: прожито, отпущено, до родов, до новой пары
+  uint8_t cause = DIE_HUNTED;               // отчего умер (или умрёт от нынешней раны)
   std::shared_ptr<Ragdoll> rag;             // тело мёртвого зверя
   std::vector<Wound> wounds; uint32_t woundRev = 0, life = 1;   // life растёт при каждом новом рождении на этом месте
-  float scale() const { return .5f + .5f * age; }
+  float scale() const { return (.5f + .5f * age) * gene.size; }
   bool alive() const { return !gone && state != BS_DEAD; }
 };
 
@@ -69,12 +101,22 @@ struct Ecosystem {
   std::vector<Beast> beasts;
   std::vector<Call> calls;                  // крики за последний шаг — для звука
   std::vector<Flare> flares;
+  std::vector<vec3> lamps;             // прожекторы базы: к свету хищники не подходят
   struct Blood { vec3 pos, dir; float amount; };   // звуки и кровь копятся до тех пор, пока их не заберут
   std::vector<Blood> blood;                 // где за шаг пролилась кровь (укусы, капли из ран)
   std::vector<vec3> shore;                  // водопои
   float grace = 60;                         // столько секунд после высадки никто не нападает первым
   float calm = 0, nextHunt = 60;            // передышка между нападениями; когда кто-то придёт проверить человека
   int statKills = 0, statBirths = 0, statAttacks = 0, statHunts = 0;
+  std::vector<Lineage> lines;               // по одной на вид
+  float gravity = 1, temperature = 15;      // мир, к которому приспосабливаются
+  float vision = 1, rain = 0, growClock = 0;   // погода: дальность чутья и дождь, от которого отрастает трава
+  float maxHp(const Beast& b) const { return kinds[b.kind].hp * b.gene.size * b.gene.size; }
+  float mobility(const Beast& b) const;     // насколько быстрее или медленнее среднего
+  float visibility(const Beast& b) const;   // насколько заметен на этой земле (1 — сливается)
+  float thermalStress(const Beast& b) const;   // 0 — мех по погоде
+  float grassAt(vec3 p) const;              // сколько травы осталось в этом месте, 0..1
+  void meanGenes();
 
   void spawn(const Planet& p);
   void clear();
@@ -93,7 +135,7 @@ struct Ecosystem {
 
   Rng rng{1};
 private:
-  float time = 0, birthTimer = 40, respawnTimer = 30, packTurn = 0;
+  float time = 0, birthTimer = 30, respawnTimer = 30, packTurn = 0;
   bool hadHunters = false;
   void place(const Planet& p, Beast& b, vec3 around, float r0, float r1);
   void addBeast(const Planet& p, int kind, vec3 around, float r0, float r1, float age);
@@ -101,7 +143,13 @@ private:
   void think(const Planet& p, int i, const Prey& me, bool night);
   void act(const Planet& p, int i, float dt, const Prey& me, Events& ev);
   void move(const Planet& p, Beast& b, const BeastKind& k, float dt, float want, const Prey& me);
-  void kill(int i);
+  void kill(int i, int cause);
+  std::unordered_map<uint64_t, std::pair<float, float>> grass;   // выеденные участки: остаток и когда считали
+  void graze(vec3 at, float amount);
+  void breed(const Planet& p);
+  void preadapt(const PlanetDesc& d, int kind);
+  Genes sample(int kind);
+  float breedT = 0;
   void bite(int attacker, int victim, float damage);
   void flock(const Planet& p, int i, float dt, const Prey& me, Events& ev);
   void swim(const Planet& p, int i, float dt, const Prey& me, Events& ev);
@@ -114,3 +162,4 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
 BeastKind planWater(const PlanetDesc& d, int tactic, uint32_t seed);
 bool liquidWater(const PlanetDesc& d);      // вода не замёрзла и это не лава
 float waterDepthFor(int tactic);
+std::string evolvedText(const Lineage& L);   // чем нынешние отличаются от предков

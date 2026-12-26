@@ -73,8 +73,8 @@ void Arms::init() {
 }
 void Arms::clear() { nails.clear(); stuck.clear(); }
 
-mat4 Arms::along(vec3 p, vec3 dir) {   // −Z вдоль направления
-  vec3 z = normalize(dir * -1.f), x = normalize(cross(std::fabs(z.y) > .95f ? vec3(1, 0, 0) : vec3(0, 1, 0), z)), y = cross(z, x);
+mat4 Arms::along(vec3 p, vec3 dir, vec3 up) {   // −Z вдоль направления
+  vec3 z = normalize(dir * -1.f), x = normalize(cross(std::fabs(dot(z, up)) > .95f ? vec3(1, 0, 0) : up, z)), y = cross(z, x);
   mat4 M; M.m[0] = x.x; M.m[1] = x.y; M.m[2] = x.z; M.m[4] = y.x; M.m[5] = y.y; M.m[6] = y.z; M.m[8] = z.x; M.m[9] = z.y; M.m[10] = z.z; M.m[12] = p.x; M.m[13] = p.y; M.m[14] = p.z; return M;
 }
 
@@ -90,7 +90,7 @@ mat4 Arms::hand(const Pose& p) const {
   if (p.item == H_SHOTGUN) { yaw += .11f; pitch += .05f; }
   if (p.item == H_NAILER) { yaw += .15f; pitch += .05f; roll += .17f; }
   if (p.item == H_SCANNER) { yaw -= .32f; pitch -= .1f; roll += .03f; }
-  return along(p.eye, p.dir) * translate(o) * rotY(yaw) * rotX(pitch) * rotZ(roll) * scale(vec3(p.item == H_SCANNER ? .9f : .82f));
+  return along(p.eye, p.dir, p.up) * translate(o) * rotY(yaw) * rotX(pitch) * rotZ(roll) * scale(vec3(p.item == H_SCANNER ? .9f : .82f));
 }
 
 vec3 Arms::muzzle(const Pose& p) const {

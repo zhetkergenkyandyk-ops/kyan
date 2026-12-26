@@ -90,6 +90,50 @@ static void ecoTest(const SystemDesc& sys, int idx, int& deaths) {
   CHECK(maxAlive <= atStart * 2 && (int)e.beasts.size() <= atStart * 2, "поголовье не растёт без конца");
 }
 
+// эволюция: до посадки виды уже приспособились по-разному, а при нас отбор продолжается
+static void evolutionTest(const SystemDesc& sys) {
+  float coat[2] = {0, 0};
+  int pick[2] = {-1, -1}; float hot = -1e9f, cold = 1e9f;
+  for (int i = 0; i < (int)sys.planets.size(); i++) { const PlanetDesc& d = sys.planets[(size_t)i]; if (!d.landable() || d.herbivores <= .05f || d.life <= .05f) continue; if (d.tempC > hot) { hot = d.tempC; pick[0] = i; } if (d.tempC < cold) { cold = d.tempC; pick[1] = i; } }
+  printf("Эволюция:\n");
+  for (int k = 0; k < 2 && pick[k] >= 0; k++) {
+    Planet P; P.generate(sys, pick[k]); Ecosystem e; e.spawn(P);
+    const Lineage& L = e.lines[0]; coat[k] = L.now.coat;
+    printf("  %s (%.0f °C), %s: %d поколений до нас: мех %.2f→%.2f (по погоде %.2f), окрас %.2f→%.2f (земля %.2f), рост %.2f (выгодно %.2f)\n",
+           P.desc.name.c_str(), P.desc.tempC, e.kinds[0].name.c_str(), L.adapted, L.founder.coat, L.now.coat, L.idealCoat, L.founder.shade, L.now.shade, L.idealShade, L.now.size, L.idealSize);
+  }
+  if (pick[0] >= 0 && pick[1] >= 0) CHECK(coat[1] > coat[0] + .15f, "в холоде отобрался густой мех");
+  if (pick[1] < 0) return;
+  // живой отбор: в стаде на холодной планете половина голых, половина мохнатых — кто останется?
+  Planet P; P.generate(sys, pick[1]); Ecosystem e; e.spawn(P);
+  Prey me; me.pos = P.landing; me.outside = false;
+  auto mean = [&]() { float s = 0; int n = 0; for (const Beast& b : e.beasts) if (b.alive() && e.kinds[b.kind].diet == 0) { s += b.gene.coat; n++; } return n ? s / n : 0.f; };
+  int i = 0; for (Beast& b : e.beasts) if (e.kinds[b.kind].diet == 0) { b.gene.coat = (i++ & 1) ? .9f : .15f; b.sire.coat = b.gene.coat; }
+  for (auto& L : e.lines) L.pool.clear();
+  float before = mean(); const float dt = 1 / 10.f;
+  for (int t = 0; t < 25 * 600; t++) { e.update(P, dt, me, false); e.calls.clear(); e.blood.clear(); if (t % 100 == 0) me.pos = P.landing; }
+  float after = mean();
+  int born = 0, died[DIE_COUNT] = {}, gens = 0;
+  for (size_t k = 0; k < e.lines.size(); k++) if (e.kinds[k].diet == 0) { born += e.lines[k].born; for (int c = 0; c < DIE_COUNT; c++) died[c] += e.lines[k].died[c]; gens = std::max(gens, e.lines[k].generation - e.lines[k].adapted); }
+  printf("  25 мин при нас на %s: мех травоядных %.2f→%.2f, родилось %d (поколений %d), погибло:", P.desc.name.c_str(), before, after, born, gens);
+  for (int c = 0; c < DIE_COUNT; c++) printf(" %s %d%s", deathName(c), died[c], c + 1 < DIE_COUNT ? "," : "\n");
+  CHECK(after > before + .08f, "отбор идёт и при нас: мохнатых становится больше");
+  CHECK(born >= 4, "звери размножаются");
+  CHECK(e.alive(0) >= 3, "вид не вымер");
+}
+
+// погода приходит фронтами: бывает и ясно, и буря
+static void weatherTest(const SystemDesc& sys) {
+  printf("Погода за час:\n");
+  for (int i = 0; i < (int)sys.planets.size(); i++) {
+    if (!sys.planets[(size_t)i].landable()) continue;
+    Planet P; P.generate(sys, i); int clear = 0, bad = 0, strikes = 0, n = 3600 * 2;
+    for (int k = 0; k < n; k++) { P.tickWeather(k * .5f, .5f, P.landing); clear += P.wx.overcast() < .05f; bad += P.wx.overcast() > .6f; strikes += P.wx.struck; P.wx.struck = false; }
+    printf("  %-14s ясно %2d%%, сильная непогода %2d%%, молний %d, днём %+.0f °C, ночью %+.0f °C\n", P.desc.name.c_str(), clear * 100 / n, bad * 100 / n, strikes, P.airTemp(P.landing.x, P.landing.z, .5f), P.airTemp(P.landing.x, P.landing.z, 0));
+    CHECK(clear > n / 5, "большую часть времени можно выйти");
+  }
+}
+
 // регдолл: убитый зверь падает, укладывается на землю и замирает, не разваливаясь
 static void ragdollTest(const SystemDesc& sys, int idx) {
   Planet P; P.generate(sys, idx);
@@ -243,6 +287,8 @@ int simTest() {
   // экосистема на настоящем рельефе стартовой системы
   printf("Экосистема:\n"); int deaths = 0;
   for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].landable() && s.planets[i].life > .05f) ecoTest(s, i, deaths);
+  evolutionTest(s);
+  weatherTest(s);
   printf("  погиб бы безоружный бродяга: %d раз\n", deaths);
   for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].biome == B_FOREST) { ragdollTest(s, i); chainTest(s, i); }
   for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].landable()) { worldTest(s, i); aquaTest(s, i); }

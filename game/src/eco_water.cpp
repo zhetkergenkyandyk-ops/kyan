@@ -137,6 +137,7 @@ void Ecosystem::swim(const Planet& p, int i, float dt, const Prey& me, Events& e
     else if (b.timer <= 0 && surface - p.height(b.pos.x, b.pos.z) > minDepth) { b.state = BS_POUNCE; b.leap = 0; calls.push_back({b.pos, k.voice, CALL_VOICE}); }
   }
 
+  speed *= mobility(b);
   if (b.stun > 0) speed *= .15f;
   vec3 to = target - b.pos; float dist = length(to);
   if (dist > .05f) {

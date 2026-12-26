@@ -76,10 +76,17 @@ static Controls steerTo(Game& g, vec3 to, bool boost) {
   return c;
 }
 
+// повернуться к точке (в скафандре в пустоте взгляд отсчитывается от осей корабля)
+static void faceTo(Game& g, vec3 to) {
+  vec3 d = to - g.eyeWorld(); if (g.who == EVA) d = (inverse(g.shipRot()) * vec4(d, 0)).xyz();
+  g.yaw = std::atan2(-d.x, -d.z); g.pitch = std::atan2(d.y, std::sqrt(d.x * d.x + d.z * d.z));
+}
+static size_t pieceCount(const Game& g) { size_t n = 0; for (const Base& b : g.base.bases) n += b.pieces.size(); return n; }
+
 // --scene flow: сквозной прогон без игрока — перелёт, посадка, выход, добыча, взлёт, прыжок, сохранение
 struct Flow {
   float legStart = -1;
-  int step = 0, frames = 0; float wait = 0; int errors = 0, iron = 0, other = -1; bool done = false; uint32_t wantSeed = 0;
+  int step = 0, frames = 0; float wait = 0; int errors = 0, iron = 0, other = -1; bool done = false; uint32_t wantSeed = 0; size_t built = 0;
   void check(bool ok, const char* what) { printf("  %s: %s\n", ok ? "да " : "НЕТ", what); if (!ok) errors++; }
   void run(Game& g) {
     Controls none; const float dt = .25f;
@@ -151,6 +158,29 @@ struct Flow {
             check(warned && low < 100, "хищник нападает и кусает");
           }
         }
+        step = 101; frames = 0; } break;
+      case 101: {   // карта, стройка и сварка обшивки на планете
+        g.fauna.beasts.clear();
+        { Controls c; c.map = true; tick(c); } check(g.panel == P_MAP, "карта миров открывается (M)"); { Controls c; c.map = true; tick(c); } check(g.panel == P_NONE, "и закрывается");
+        for (int i = 0; i < R_COUNT; i++) g.sys.inv[i] += 10;
+        openSpot(g, 70); g.vel = vec3(0); g.pitch = -.5f; { Controls c; c.build = true; tick(c); } check(g.buildMode, "режим стройки (B)");
+        for (int k = 0; k < 24 && !g.spot.ok; k++) { g.yaw += TAU / 24; tick(none); }
+        check(g.spot.ok, "есть куда поставить платформу"); if (!g.spot.ok) printf("     %s\n", g.spot.why);
+        size_t n = pieceCount(g); int fe = g.sys.inv[R_IRON];
+        for (int i = 0; i < 6; i++) { Controls c; c.fire = true; c.firePressed = i == 0; tick(c); if (pieceCount(g) > n) break; }
+        check(pieceCount(g) == n + 1 && g.sys.inv[R_IRON] < fe, "поставили платформу, сырьё потрачено");
+        for (int i = 0; i < 8; i++) { Controls c; c.dismantle = true; tick(c); if (pieceCount(g) == n) break; }
+        check(pieceCount(g) == n && g.sys.inv[R_IRON] == fe, "разобрали (X) — сырьё вернулось");
+        for (int i = 0; i < 6; i++) { Controls c; c.fire = true; c.firePressed = i == 0; tick(c); if (pieceCount(g) > n) break; }
+        { Controls c; c.build = true; tick(c); } check(!g.buildMode, "вышли из стройки");
+        g.sys.hull = 60; mat4 W = g.shipMatrix(); bool reach = false; vec3 at;
+        for (int i = 0; i < Ship::dentCount(g.sys.hull) && !reach; i++) {
+          vec3 c = (W * vec4(Ship::dent(i).pos, 1)).xyz(), nn = (W * vec4(Ship::dent(i).n, 0)).xyz(); nn.y = 0; nn = normalize(nn);
+          vec3 p = c + nn * 1.5f; p.y = g.planet->height(p.x, p.z);
+          if (length(c - (p + vec3(0, 1.66f, 0))) < 3.4f) { reach = true; at = c; g.pos = p; }
+        }
+        check(reach, "до пробоины можно дотянуться с земли");
+        if (reach) { g.vel = vec3(0); fe = g.sys.inv[R_IRON]; for (int i = 0; i < 12; i++) { faceTo(g, at); Controls c; c.use = true; c.usePressed = i == 0; tick(c); if (g.sys.hull > 68) break; } check(g.sys.hull > 68 && g.sys.inv[R_IRON] < fe, "заварили пробоину снаружи"); }
         step = 5; frames = 0; } break;
       case 5: {   // взлёт с Пробела из кресла
         g.enterShip(); g.sys.fuel = 90; g.sys.fault[F_NOZZLE] = false; g.seated = true; g.pos = {0, 0, -3.3f};
@@ -195,8 +225,23 @@ struct Flow {
         if (g.loc == LOC_JUMP) { check(true, "прыжок начат с кнопки J"); next(); }
       } break;
       case 14: for (int i = 0; i < 8 && g.loc == LOC_JUMP; i++) tick(none); if (g.loc == LOC_SPACE) { check(true, "прибыли в новую систему"); check(g.here().seed == wantSeed, "прыжок привёл к выбранной планете"); { bool again = false; for (const auto& w : g.unexplored()) again |= w.desc.seed == wantSeed; check(!again && !g.unexplored().empty(), "список пополнился, посещённое из него ушло"); } printf("     %s, планет %zu\n", g.system.name.c_str(), g.system.planets.size()); next(); } break;
-      case 15: g.exitShip(); for (int i = 0; i < 4; i++) { Controls c; c.move = 1; tick(c); } check(g.who == EVA, "выход в открытый космос"); g.enterShip(); next(); break;
+      case 15: {
+        g.exitShip(); for (int i = 0; i < 4; i++) { Controls c; c.move = 1; tick(c); } check(g.who == EVA, "выход в открытый космос");
+        for (int i = 0; i < R_COUNT; i++) g.sys.inv[i] += 10;
+        for (int i = 0; i < 60; i++) { Controls c; c.move = 1; c.run = true; tick(c); } check(length(g.pos) <= 100, "трос не отпускает дальше 90 м от шлюза"); printf("     до корабля %.0f м\n", length(g.pos));
+        { Controls c; c.build = true; tick(c); } g.vel = vec3(0); tick(none);
+        size_t n = pieceCount(g);
+        for (int k = 0; k < 12 && !g.spot.ok; k++) { g.yaw += TAU / 12; tick(none); }
+        for (int i = 0; i < 6; i++) { Controls c; c.fire = true; c.firePressed = i == 0; tick(c); if (pieceCount(g) > n) break; }
+        check(pieceCount(g) == n + 1, "построили платформу прямо в космосе");
+        { Controls c; c.build = true; tick(c); }
+        g.sys.hull = 60; mat4 W = g.shipMatrix(); vec3 at = (W * vec4(Ship::dent(0).pos, 1)).xyz(), nn = (W * vec4(Ship::dent(0).n, 0)).xyz();
+        g.pos = at + nn * 1.9f; g.vel = vec3(0); int fe = g.sys.inv[R_IRON];
+        for (int i = 0; i < 12; i++) { g.vel = vec3(0); faceTo(g, at); Controls c; c.use = true; c.usePressed = i == 0; tick(c); if (g.sys.hull > 68) break; }
+        check(g.sys.hull > 68 && g.sys.inv[R_IRON] < fe, "заварили пробоину в открытом космосе");
+        built = pieceCount(g); g.enterShip(); next(); } break;
       case 16: { int x = g.gx, y = g.gy, p = g.pidx; int fe = g.sys.inv[R_IRON]; vec3 at = g.spacePos; check(g.save(), "сохранение"); g.sys = Systems(); g.gx += 99; g.spacePos = vec3(0); check(g.load(), "загрузка"); check(g.gx == x && g.gy == y && g.pidx == p && g.sys.inv[R_IRON] == fe && length(g.spacePos - at) < 1, "состояние восстановлено");
+        check(pieceCount(g) == built && built >= 2, "постройки на планете и станция сохраняются");
         { std::string t; fs::readText(Game::savePath(), t); size_t a = t.find("\nneeds "); if (a != std::string::npos) t.erase(a, t.find('\n', a + 1) - a); size_t s = t.find("\nship "); if (s != std::string::npos) t.replace(s, t.find('\n', s + 1) - s, "\nship 90000 0 90000 0 0"); fs::writeText(Game::savePath(), t);
           check(g.load() && length(g.spacePos - space::planetPos(g.system, g.pidx)) < space::planetRadius(g.here()) * 3, "старое сохранение: корабль оказывается у планеты"); } next(); } break;
       case 17: g.sys.health = -5; g.update(dt, none); check(g.screen == SCR_DEAD, "смерть ведёт на экран конца"); next(); break;
@@ -217,6 +262,7 @@ struct Shot {
   std::string file, scene = "menu"; int frames = 12, planet = -1, w = 1600, h = 900;
   float yaw = 1e9f, pitch = 1e9f, tod = -1, dist = 6; bool noUi = false; int biome = -1, diet = 0, walk = -1; float run = 0;
   int tactic = -1, held = H_DRILL; float sim = -1; bool record = false; float roam = 0; int world = -1, body = -1; bool chase = false;
+  float weather = -1;
 };
 
 // проверка походки: зверь идёт (или бежит при --run) N кадров по 1/60; считаем, скользят ли опорные лапы и касаются ли земли
@@ -255,6 +301,16 @@ static void autoFight(Game& g, int frame) {
   g.update(1 / 20.f, c);
 }
 
+// готовая база для снимков: два отсека, панели, устройства, прожектор и ограда
+static void showBase(Game& g, vec3 anchor) {
+  Base b; b.sx = g.gx; b.sy = g.gy; b.planet = g.baseWorld(); b.anchor = anchor; b.charge = 120;
+  auto put = [&](int type, int x, int y, int z, int rot = 0, float stored = 0) { b.pieces.push_back({type, x, y, z, rot, stored}); };
+  put(MD_ROOM, 0, 0, 0, 1); put(MD_ROOM, 1, 0, 0, 1); put(MD_SOLAR, 0, 1, 0); put(MD_SOLAR, 1, 1, 0);
+  put(MD_FOUNDATION, 0, 0, 1); put(MD_FOUNDATION, 1, 0, 1); put(MD_FOUNDATION, -1, 0, 0); put(MD_FOUNDATION, -1, 0, 1); put(MD_FOUNDATION, 2, 0, 0);
+  put(MD_O2GEN, -1, 0, 0); put(MD_WATER, -1, 0, 1, 0, 3); put(MD_GARDEN, 2, 0, 0, 0, 3); put(MD_LIGHT, 1, 0, 1); put(MD_WALL, -1, 0, 0, 2); put(MD_WALL, -1, 0, 1, 2);
+  g.base.bases.push_back(b);
+}
+
 // расставляет игру в нужное для снимка положение
 static void stage(Game& g, const Shot& s) {
   if (s.scene == "menu") return;
@@ -277,7 +333,8 @@ static void stage(Game& g, const Shot& s) {
   else if (s.scene == "cabin") { g.pos = {0, 0, -2.6f}; g.yaw = PI; g.pitch = -.18f; g.sys.fault[F_LAMP] = false; }
   else if (s.scene == "nav") { g.pos = {0, 0, -2.4f}; g.seated = true; g.panel = P_NAV; }
   else if (s.scene == "bench") { g.pos = {0, 0, 2.5f}; g.yaw = -PI * .5f; g.panel = P_BENCH; }
-  else if (s.scene == "map") { g.panel = P_GALAXY; }
+  else if (s.scene == "map") { g.openMap(0); }
+  else if (s.scene == "stars") { g.openMap(1); }
   else if (s.scene == "eva") { g.exitShip(); g.pos = {-9, 4, 9}; g.yaw = -.85f; g.pitch = -.18f; }
   else if (s.scene == "warp") { g.pos = {0, 0, -1.6f}; g.sys.fault[F_LAMP] = false; g.parkNear(g.pidx, 6); g.boost = true; g.boostK = 1; g.pitch = -.08f; }
   else if (s.scene == "space") {   // из кресла на свою планету; --dist — в скольких радиусах от неё
@@ -366,6 +423,33 @@ static void stage(Game& g, const Shot& s) {
       printf("зверь: %s (%s), до него %.0f м, высота над водой %.1f м, человек %s\n%s", g.fauna.kinds[b->kind].name.c_str(), g.fauna.kinds[b->kind].role.c_str(), length(b->pos - g.pos), b->pos.y - P.waterLevel, P.water && P.waterLevel - P.height(g.pos.x, g.pos.z) > 1.35f ? "плывёт" : "на берегу", g.fauna.kinds[b->kind].traits.c_str());
     } else printf("такого зверя здесь нет\n");
   }
+  else if (s.scene == "base" || s.scene == "room" || s.scene == "weld") {   // база на планете, отсек изнутри, пробоины на корабле
+    g.buildSurface(); g.loc = LOC_SURFACE; g.sys.fault[F_LAMP] = false; if (s.tod >= 0) g.dayBase = s.tod;
+    g.exitShip(); Controls none;
+    vec3 at = (g.shipMatrix() * vec4(-15, 0, -8, 1)).xyz(); float top = -1e9f; for (int i = -2; i <= 3; i++) for (int j = -1; j <= 2; j++) top = std::max(top, g.planet->height(at.x + i * 4.f, at.z + j * 4.f));
+    at.y = std::max(top, g.planet->water ? g.planet->waterLevel : -1e9f) + .12f;
+    if (s.scene == "weld") { g.sys.hull = 45; g.pos = (g.shipMatrix() * vec4(-9, 0, 2, 1)).xyz(); g.pos.y = g.planet->height(g.pos.x, g.pos.z); }
+    else {
+      showBase(g, at);
+      if (s.scene == "room") { g.pos = at + vec3(1.2f, 0, -.9f); }
+      else { g.pos = at + vec3(9.f, 0, 15.f); g.pos.y = g.planet->height(g.pos.x, g.pos.z); }
+    }
+    for (int i = 0; i < 20; i++) { g.sys.health = 100; g.update(1 / 30.f, none); }
+    aimAt(g, s.scene == "weld" ? (g.shipMatrix() * vec4(-3.4f, 1.3f, -.5f, 1)).xyz() : s.scene == "room" ? at + vec3(-2, 1.4f, 1.6f) : at + vec3(1.5f, 1.4f, 1));
+    if (s.scene == "room") printf("отсек: %d\n", g.shelter);
+  }
+  else if (s.scene == "station" || s.scene == "build") {   // открытый космос: станция у корабля
+    g.seated = true; g.pos = {0, 0, -3.3f}; g.parkNear(g.pidx, 2.4f); g.sys.fault[F_LAMP] = false;
+    g.seated = false; g.exitShip(); Controls none;
+    vec3 anchor = g.spacePos + (g.shipMatrix() * vec4(-13, -1, 9, 1)).xyz();
+    showBase(g, anchor);
+    g.pos = (g.shipMatrix() * vec4(-2, 6, 25, 1)).xyz();
+    mat4 inv = inverse(g.shipRot()); vec3 to = (inv * vec4(anchor - g.spacePos + vec3(1, 1, 0) - g.pos, 0)).xyz();
+    g.yaw = std::atan2(-to.x, -to.z); g.pitch = std::atan2(to.y, std::sqrt(to.x * to.x + to.z * to.z));
+    g.vel = vec3(0);
+    if (s.scene == "build") { g.sys.inv[R_IRON] = 9; g.sys.inv[R_SILICON] = 9; g.sys.inv[R_COPPER] = 9; g.sys.inv[R_CARBON] = 9; Controls c; c.build = true; g.update(1 / 30.f, c); c = Controls(); c.wheel = -1; g.update(1 / 30.f, c); }
+    for (int i = 0; i < 6; i++) g.update(1 / 30.f, none);
+  }
   else if (s.scene == "surface" || s.scene == "window" || s.scene == "ship" || s.scene == "creature") {
     g.buildSurface(); g.loc = LOC_SURFACE; g.sys.fault[F_LAMP] = false;
     if (s.tod >= 0) g.dayBase = s.tod;
@@ -402,6 +486,28 @@ static void stage(Game& g, const Shot& s) {
            (int)std::count_if(g.fauna.beasts.begin(), g.fauna.beasts.end(), [&](const Beast& b) { return !b.gone && length(b.pos - g.pos) < 300; }));
     g.yaw = g.shipYaw; g.pitch = -.03f; g.vel = vec3(0);
   }
+  if (s.scene == "vista" && !g.planet) {   // исполины мира: встать напротив (--tactic — какого вида)
+    g.buildSurface(); g.loc = LOC_SURFACE; g.sys.fault[F_LAMP] = false; if (s.tod >= 0) g.dayBase = s.tod;
+    g.exitShip(); Controls none; const Planet& P = *g.planet;
+    const Planet::Landmark* best = nullptr; float bd = 1e18f;
+    int lx = (int)std::floor(P.landing.x / Planet::REGION), lz = (int)std::floor(P.landing.z / Planet::REGION);
+    for (int j = lz - 4; j <= lz + 4; j++) for (int i = lx - 4; i <= lx + 4; i++) {
+      const Planet::Landmark& m = P.landmark(i, j); if (m.type < 0 || (s.tactic >= 0 && m.type != s.tactic)) continue;
+      float d = length(m.p - P.landing); if (d < bd) { bd = d; best = &m; }
+    }
+    if (best) {
+      Planet::Landmark m = *best; float away = m.size * (s.dist > 6.5f ? s.dist : 3.2f); vec3 p = m.p;
+      for (int k = 0; k < 32; k++) { float a = m.yaw + k * TAU / 32 * 5; vec3 q = m.p + vec3(std::sin(a), 0, std::cos(a)) * away; float h = P.height(q.x, q.z); if (!P.water || h > P.waterLevel + .5f) { p = {q.x, h, q.z}; if (h > m.p.y - 6) break; } }
+      g.planet->stream(p); g.pos = p; g.vel = vec3(0);
+      for (int i = 0; i < 4; i++) { g.sys.health = 100; g.update(1 / 30.f, none); }
+      aimAt(g, m.p + vec3(0, m.type == Planet::LM_FLOAT ? 0 : m.size * .55f, 0));
+      printf("исполин: %s, размер %.0f м, до него %.0f м (%s)\n", Planet::landmarkName(m.type), m.size, length(m.p - g.pos), P.desc.name.c_str());
+    } else printf("здесь таких нет\n");
+  }
+  if (s.weather >= 0 && g.planet) {
+    g.planet->forceFront = s.weather; Controls none; g.sys.health = 100; g.update(1 / 30.f, none);
+    if (g.planet->wx.storm > .9f) { vec3 f = aheadOf(g.yaw); g.planet->wx.flash = 1; g.planet->wx.bolt = g.pos + f * 190.f + vec3(f.z, 0, -f.x) * 60.f; g.planet->wx.bolt.y = g.planet->height(g.planet->wx.bolt.x, g.planet->wx.bolt.z); }
+  }
   g.chase = s.chase;
   if (s.yaw < 1e8f) g.yaw += s.yaw * PI / 180;
   if (s.pitch < 1e8f) g.pitch = s.pitch * PI / 180;
@@ -436,6 +542,7 @@ int main(int argc, char** argv) {
     else if (a == "--diet") shot.diet = atoi(next().c_str());
     else if (a == "--tactic") shot.tactic = atoi(next().c_str());
     else if (a == "--held") shot.held = clampi(atoi(next().c_str()), 0, H_COUNT - 1);
+    else if (a == "--weather") shot.weather = (float)atof(next().c_str());
     else if (a == "--sim") shot.sim = (float)atof(next().c_str());
     else if (a == "--record") shot.record = true;
   }
@@ -478,7 +585,7 @@ int main(int argc, char** argv) {
     if (!test) {
       const app::Input& in = app::in;
       if (in.pressed(K_F11)) app::toggleFullscreen();
-      c.esc = in.pressed(K_ESC); c.tab = in.pressed(K_TAB);
+      c.esc = in.pressed(K_ESC); c.tab = in.pressed(K_TAB); c.map = in.pressed(K_M);
       if (locked) {
         c.mx = (float)in.dx; c.my = (float)in.dy;
         c.move = (in.down(K_W) ? 1.f : 0) - (in.down(K_S) ? 1.f : 0); c.strafe = (in.down(K_D) ? 1.f : 0) - (in.down(K_A) ? 1.f : 0);
@@ -488,6 +595,7 @@ int main(int argc, char** argv) {
         c.crouch = in.down(K_LCTRL) || in.down(K_C); c.flare = in.pressed(K_G);
         c.look = in.mdown(1); c.jumpDrive = in.pressed(K_J); c.stand = in.pressed(K_Q); c.view = in.pressed(K_V);
         c.eat = in.pressed(K_R); c.drink = in.pressed(K_T); c.heal = in.pressed(K_H);
+        c.build = in.pressed(K_B); c.rotate = in.mpressed(1); c.dismantle = in.down(K_X); c.wheel = (float)in.wheel;
         for (int i = 0; i < 4; i++) if (in.pressed(K_1 + i)) c.slot = i + 1;
       }
     }

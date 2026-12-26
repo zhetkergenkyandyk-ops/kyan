@@ -146,6 +146,10 @@ void Systems::tick(float dt, const World& w, Rng& r) {
     if (w.tempC < -45) health -= std::min(2.5f, (-45 - w.tempC) * .025f) * prot * dt;
     if (w.radiation > .55f) health -= (w.radiation - .55f) * .8f * dt;
   }
+  if (!w.inside && w.shelter) {   // в отсеке базы: скафандр заправляется, раны затягиваются
+    suitO2 = std::min(suitCap(), suitO2 + 9 * dt); filter = std::min(100.f, filter + 1.5f * dt);
+    if (food > 35 && water > 35 && bleed <= 0) health = std::min(100.f, health + .22f * dt);
+  }
   // голод, жажда, силы и кровь
   float hot = !w.inside ? saturate((w.tempC - 28) / 40) : 0, cold = !w.inside ? saturate(-w.tempC / 50) : 0;
   water = std::max(0.f, water - (.11f + .09f * hot + .1f * w.work) * dt);

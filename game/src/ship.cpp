@@ -536,6 +536,16 @@ void Ship::draw(Frame& f, const mat4& W, const ShipLook& k) {
   f.add(glass.get(), W, glassMat, false);
   if (k.ramp) { float len = 3.9f, ang = std::asin(clampf(-GROUND / len, 0, 1)); f.add(ramp.get(), W * translate({0, GROUND * .5f - .04f, 5.2f + std::cos(ang) * len * .5f}) * rotX(ang), outer.front().mat); }
 
+  if (k.dents > 0 && !k.inside) {
+    rnd::Material hot = assets::flat({.03f, .012f, .006f}, .8f, .3f, vec3(1.3f, .32f, .05f) * (.7f + .3f * std::sin(k.time * 4)));
+    rnd::Material soot = assets::flat({.012f, .011f, .01f}, .95f, .1f);
+    for (int i = 0; i < std::min(k.dents, DENTS); i++) {
+      Dent d = dent(i); mat4 turn = d.n.y > .5f ? rotZ(PI * .5f) : d.n.z > .5f ? rotY(PI * .5f) : mat4();
+      mat4 M = W * translate(d.pos) * turn * rotX((float)i * 1.7f);
+      f.add(ledBox.get(), M * scale(vec3(.03f, .46f, .34f)), soot, false); f.add(ledBox.get(), M * rotX(.8f) * scale(vec3(.028f, .34f, .5f)), soot, false);
+      f.add(breach.get(), M * translate({d.n.x < 0 || d.n.y < 0 ? -.012f : .012f, 0, 0}) * scale(vec3(.45f)), hot, false);
+    }
+  }
   auto P = [&](vec3 p) { return (W * vec4(p, 1)).xyz(); };
   // свет кабины
   bool power = s.power > 1, lampOk = !s.fault[F_LAMP] && power;
@@ -585,6 +595,14 @@ void Ship::draw(Frame& f, const mat4& W, const ShipLook& k) {
   if (s.fault[F_PANEL]) f.add(crack.get(), W * translate({4.85f, 2.43f, .5f}) * scale(vec3(1.9f)), assets::flat({.6f, .65f, .7f}, .4f, .4f), false);
   if (s.fault[F_NOZZLE]) f.add(breach.get(), W * translate({-4.05f, .65f, 5.7f}) * scale({1, .9f, .9f}), assets::flat({.3f, .08f, .02f}, .8f, .2f, {2.f * (.6f + .4f * std::sin(k.time * 7)), .35f, .04f}), false);
   if (s.fault[F_COOLANT] && k.inside) led({-2.02f, .06f, 4.55f}, 3, .1f);
+}
+
+Ship::Dent Ship::dent(int i) {
+  static const Dent d[DENTS] = {
+    {{-3.48f, 1.2f, -1.8f}, {-1, 0, 0}}, {{3.48f, 1.5f, -.6f}, {1, 0, 0}}, {{-3.48f, 1.8f, 1.6f}, {-1, 0, 0}}, {{3.48f, .9f, 2.0f}, {1, 0, 0}},
+    {{.0f, 3.86f, .9f}, {0, 1, 0}}, {{-1.5f, 3.5f, -2.6f}, {0, 1, 0}}, {{1.6f, 3.5f, 2.6f}, {0, 1, 0}}, {{3.48f, 1.6f, -3.4f}, {1, 0, 0}},
+    {{-3.48f, 1.0f, -3.6f}, {-1, 0, 0}}, {{.0f, 1.2f, 5.4f}, {0, 0, 1}}};
+  return d[clampi(i, 0, DENTS - 1)];
 }
 
 // ---------------- столкновения ----------------

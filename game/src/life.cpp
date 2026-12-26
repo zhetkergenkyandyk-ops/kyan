@@ -579,12 +579,16 @@ void Fauna::draw(Frame& f) {
     float far_ = k.tactic == TC_LEVIATHAN || k.tactic == TC_SOARER ? 800.f : k.tactic == TC_SHOAL || k.tactic == TC_JELLY ? 110.f : 280.f;
     if (length(b.pos - f.cam.pos) > far_) continue;
     float r = (k.bodyLen + k.hipY + k.size) * 1.6f + 1;
-    auto part = [&](const GpuMesh* m, const rnd::Material& mat) {
+    // окрас — наследуемый: светлые и тёмные, густошёрстные и голые видны в одном стаде
+    const Genes& g = b.gene; float light = std::exp((g.shade - .5f) * 1.5f), fur = g.coat - .5f, warm = (hash2(i, (int)b.life, 71) - .5f) * .2f;
+    vec4 hide{light * (1 + warm + fur * .1f), light * (1 + fur * .12f), light * (1 - warm + fur * .22f), 1};
+    auto part = [&](const GpuMesh* m, const rnd::Material& mat, bool coat = false) {
       if (!m) return;
       rnd::Draw& d = f.add(m, M, mat, true);
       d.prevM = prev; d.bones = b.bones.data(); d.nBones = (int)k.bones.size(); d.nLod = 0; d.clu = nullptr;
+      if (coat) d.tint = hide;
       d.box = AABB(); d.box.add(b.pos - vec3(r)); d.box.add(b.pos + vec3(r));
     };
-    part(skinOf(i), L.skinMat); part(L.gloss.get(), L.glossMat); part(L.glow.get(), L.glowMat);
+    part(skinOf(i), L.skinMat, true); part(L.gloss.get(), L.glossMat); part(L.glow.get(), L.glowMat);
   }
 }

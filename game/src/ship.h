@@ -13,10 +13,15 @@ struct ShipLook {
   float thrust = 0;               // свечение двигателей
   bool inside = true, ramp = true;
   bool screensOn = true;
+  int dents = 0;                  // пробоины на обшивке, которые заваривают снаружи
 };
 
 struct Ship {
   static constexpr float GROUND = -1.6f;   // земля под опорами в местных координатах
+  static constexpr int DENTS = 10;
+  struct Dent { vec3 pos, n; };            // место и нормаль обшивки
+  static Dent dent(int i);
+  static int dentCount(float hull) { return clampi((int)std::ceil((100 - hull) / 10.f - .05f), 0, DENTS); }
   std::vector<Station> stations;
   void build();
   void release();

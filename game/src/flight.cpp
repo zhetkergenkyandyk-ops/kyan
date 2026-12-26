@@ -49,6 +49,7 @@ bool Game::padHeight(float& y, const char** why) const {
   }
   if (wet && planet->lava) { if (why) *why = "Под нами лава: садиться нельзя"; return false; }
   if (wet && liquidWater(planet->desc)) { if (why) *why = "Под нами вода: ищите берег"; return false; }
+  if (planet->nearLandmark(shipAt, 6.5f)) { if (why) *why = "Здесь скалы: отойдите в сторону"; return false; }
   if (hi - lo > 2.2f) { if (why) *why = "Слишком неровно для посадки: ищите площадку поровнее"; return false; }
   y = lerpf(sum, hi, .6f) - Ship::GROUND - .08f;
   return true;
