@@ -104,6 +104,8 @@ struct Game {
   void select(int item);
   void takeoff();
   void jump(int x, int y, int planet = -1);
+  void openNav() { panel = P_NAV; navSel = (int)system.planets.size(); }   // сразу на соседней звезде: кнопка прыжка на виду
+  void jumpTo(int x, int y, int planet = -1);       // прыжок из кресла откуда угодно: с грунта корабль сперва сам взлетит
   void plotCourse(int x, int y, int planet = -1);   // проложить курс к звезде; сам прыжок — J, нос на метке
   vec3 courseDir() const;
   const std::vector<World>& unexplored();   // ближайшие миры, где человек ещё не был; список не кончается

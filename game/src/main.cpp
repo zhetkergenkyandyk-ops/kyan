@@ -247,7 +247,7 @@ struct Flow {
           check(g.load() && length(g.spacePos - space::planetPos(g.system, g.pidx)) < space::planetRadius(g.here()) * 3, "старое сохранение: корабль оказывается у планеты"); } next(); } break;
       case 17: g.sys.health = -5; g.update(dt, none); check(g.screen == SCR_DEAD, "смерть ведёт на экран конца"); next(); break;
       case 18: g.pendingAction = 1; next(); break;
-      default: check(g.screen == SCR_PLAY, "новая игра после конца"); printf("СКВОЗНОЙ ПРОГОН: %s (ошибок %d)\n", errors ? "есть ошибки" : "всё прошло", errors); done = true; break;
+      default: check(g.screen == SCR_PLAY, "новая игра после конца"); { g.enterAtmosphere(); g.touchdown(g.planet->height(g.shipAt.x, g.shipAt.z)); g.enterShip(); g.seated = true; g.sys.fuel = 100; g.sys.heat = 0; check(g.loc == LOC_SURFACE && !g.unexplored().empty(), "корабль стоит на грунте"); if (!g.unexplored().empty()) { Game::World w = g.unexplored()[0]; g.jumpTo(w.x, w.y, w.planet); check(g.loc == LOC_JUMP && g.sys.fuel < 100, "прыжок из навигации прямо с грунта"); for (int i = 0; i < 80 && g.loc == LOC_JUMP; i++) tick(none); check(g.loc == LOC_SPACE && g.here().seed == w.desc.seed, "прыжок с грунта привёл к соседней звезде"); } } printf("СКВОЗНОЙ ПРОГОН: %s (ошибок %d)\n", errors ? "есть ошибки" : "всё прошло", errors); done = true; break;
     }
   }
 };
@@ -332,7 +332,7 @@ static void stage(Game& g, const Shot& s) {
   if (s.scene == "cockpit") { g.pos = {0, 0, -1.2f}; g.pitch = -.14f; g.sys.fault[F_LAMP] = false; }
   else if (s.scene == "dark") { g.pos = {0, 0, -1.2f}; g.pitch = -.14f; }
   else if (s.scene == "cabin") { g.pos = {0, 0, -2.6f}; g.yaw = PI; g.pitch = -.18f; g.sys.fault[F_LAMP] = false; }
-  else if (s.scene == "nav") { g.pos = {0, 0, -2.4f}; g.seated = true; g.panel = P_NAV; }
+  else if (s.scene == "nav") { g.pos = {0, 0, -2.4f}; g.seated = true; g.openNav(); }
   else if (s.scene == "bench") { g.pos = {0, 0, 2.5f}; g.yaw = -PI * .5f; g.panel = P_BENCH; }
   else if (s.scene == "map") { g.openMap(0); }
   else if (s.scene == "stars") { g.openMap(1); }

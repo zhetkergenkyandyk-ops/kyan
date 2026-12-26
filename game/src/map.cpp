@@ -310,7 +310,7 @@ void Game::uiMap() {
     for (int i = 0; i < (int)s.planets.size(); i++) {
       const PlanetDesc& p = s.planets[(size_t)i]; ImVec2 o = ImGui::GetCursorScreenPos(); ImGui::PushID(i);
       bool can = !mine && ly <= sys.warpRange() && p.landable() && loc != LOC_JUMP;
-      if (ImGui::InvisibleButton("row", {side - 32 * S, 52 * S}) && can) { plotCourse(starX, starY, i); panel = P_NONE; if (loc == LOC_SPACE) jump(starX, starY, i); }   // в космосе щелчок сразу прыгает
+      if (ImGui::InvisibleButton("row", {side - 32 * S, 52 * S}) && can) { panel = P_NONE; jumpTo(starX, starY, i); }   // из кресла щелчок сразу прыгает
       if (ImGui::IsItemHovered() && can) sd_->AddRectFilled(o, {o.x + side - 32 * S, o.y + 52 * S}, rgba(.12f, .42f, .56f, .45f), 5 * S);
       globe(sd_, {o.x + 30 * S, o.y + 26 * S}, (p.biome == B_GAS ? 19.f : 15.f) * S, p, {-.7f, -.35f, .6f}, time * .1f);
       text(sd_, {o.x + 66 * S, o.y + 8 * S}, 13, rgba(.9f, .95f, 1.f), p.name + " — " + biomeName(p.biome));
@@ -322,7 +322,7 @@ void Game::uiMap() {
     ImGui::Separator();
     if (mine) ImGui::TextWrapped("Это ваша система.");
     else if (ly > sys.warpRange()) ImGui::TextWrapped("Слишком далеко для катушек: сначала прыгните поближе или усильте их.");
-    else ImGui::TextWrapped(loc == LOC_SPACE ? "Щёлкните по миру — корабль сразу прыгнет к нему." : "Щёлкните по миру, чтобы проложить курс. Поднявшись в космос, нажмите J.");
+    else ImGui::TextWrapped(who == IN_SHIP ? "Щёлкните по миру — корабль сразу прыгнет к нему." : "Щёлкните по миру, чтобы проложить курс. Затем сядьте за штурвал и нажмите J.");
   } else ImGui::TextWrapped(mapLevel == 0 ? "Щёлкните по планете." : "Щёлкните по звезде. У каждой нарисованы её миры.");
   ImGui::Dummy({1, 6 * S});
   if (button("Закрыть (M)", 300)) panel = P_NONE;

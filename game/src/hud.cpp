@@ -329,29 +329,29 @@ void Game::flightHud() {
   text(d, {c.x, sz.y - 74 * S}, 16, rgba(.8f, .93f, 1.f, .95f), b, 1);
   snprintf(b, sizeof b, "топливо %.0f   ·   нагрев %.0f%%   ·   корпус %.0f%%%s", sys.fuel, sys.heat, sys.hull, boost ? "   ·   СУПЕРСКОРОСТЬ" : overheated ? "   ·   ПЕРЕГРЕВ" : "");
   text(d, {c.x, sz.y - 52 * S}, 13, boost ? rgba(.6f, .8f, 1.f, .95f) : overheated ? rgba(1.f, .5f, .35f, .95f) : rgba(.75f, .84f, .92f, .8f), b, 1);
-  if (seated && who == IN_SHIP) text(d, {c.x, sz.y - 30 * S}, 12, rgba(.65f, .75f, .85f, .65f), "Мышь — штурвал · W/S тяга · A/D вбок · Пробел/Ctrl вверх и вниз · Shift суперскорость · ПКМ осмотреться · V вид снаружи · E навигация · Q встать", 1, 0, false);
+  if (seated && who == IN_SHIP) text(d, {c.x, sz.y - 30 * S}, 12, rgba(.65f, .75f, .85f, .65f), "Мышь — штурвал · W/S тяга · A/D вбок · Пробел/Ctrl вверх и вниз · Shift суперскорость · ПКМ осмотреться · V вид снаружи · E навигация и прыжок · Q встать", 1, 0, false);
 }
 
 void Game::uiNav() {
-  if (beginPanel("НАВИГАЦИЯ", 900, 640)) {
+  if (beginPanel("НАВИГАЦИЯ И ПРЫЖОК", 900, 640)) {
     ImGui::Text("Звезда %s · класс %s · планет: %d · %.1f св. лет от начала · открыто миров: %d", system.name.c_str(), system.starClass.c_str(), (int)system.planets.size(), system.distLy, (int)visited.size());
     char b[200]; snprintf(b, sizeof b, "Топливо %.0f / %.0f   ·   нагрев %.0f%%   ·   корпус %.0f%%", sys.fuel, sys.fuelCap(), sys.heat, sys.hull); ImGui::TextColored({1, .8f, .45f, 1}, "%s", b);
     const std::vector<World>& far_ = unexplored();
     int here_ = (int)system.planets.size(), total = here_ + (int)far_.size();
     navSel = clampi(navSel, 0, total - 1);
     ImGui::BeginChild("list", {340 * S, -48 * S}, true);
+    ImGui::TextColored({.55f, 1.f, .7f, 1}, "Соседние звёзды — прыжок");
+    for (int i = 0; i < (int)far_.size(); i++) {
+      const World& w = far_[(size_t)i];
+      std::string label = w.desc.name + " — " + biomeName(w.desc.biome) + "  " + (std::snprintf(b, sizeof b, "%.1f", w.ly), std::string(b)) + " св. л.##f" + std::to_string(i);
+      if (ImGui::Selectable(label.c_str(), navSel == here_ + i, 0, {0, 26 * S})) { navSel = here_ + i; audio::play(SFX_CLICK, .4f); }
+    }
+    ImGui::Separator();
     ImGui::TextColored({.6f, .75f, .85f, 1}, "Эта система");
     for (int i = 0; i < here_; i++) {
       const PlanetDesc& p = system.planets[i];
       std::string label = p.name + " — " + biomeName(p.biome) + (i == pidx ? "  (мы здесь)" : "") + "##" + std::to_string(i);
       if (ImGui::Selectable(label.c_str(), navSel == i, 0, {0, 26 * S})) { navSel = i; audio::play(SFX_CLICK, .4f); }
-    }
-    ImGui::Separator();
-    ImGui::TextColored({.55f, 1.f, .7f, 1}, "Неизведанные миры — без конца");
-    for (int i = 0; i < (int)far_.size(); i++) {
-      const World& w = far_[(size_t)i];
-      std::string label = w.desc.name + " — " + biomeName(w.desc.biome) + "  " + std::to_string((int)std::ceil(w.ly)) + " св. л.##f" + std::to_string(i);
-      if (ImGui::Selectable(label.c_str(), navSel == here_ + i, 0, {0, 26 * S})) { navSel = here_ + i; audio::play(SFX_CLICK, .4f); }
     }
     ImGui::EndChild(); ImGui::SameLine();
     bool away = navSel >= here_;
@@ -377,10 +377,15 @@ void Game::uiNav() {
     }
     if (away) {
       const World w = far_[(size_t)(navSel - here_)];
-      snprintf(b, sizeof b, "Проложить курс (прыжок: топливо %.0f)##j", sys.jumpFuel(w.ly));
-      if (button(b, 440, w.ly <= sys.warpRange())) { plotCourse(w.x, w.y, w.planet); panel = P_NONE; navSel = 0; }
+      float need = sys.jumpFuel(w.ly) + (loc == LOC_SURFACE ? sys.takeoffFuel(planet->desc.gravity) : 0);
+      snprintf(b, sizeof b, "ПРЫЖОК (топливо %.0f)##j", need);
+      ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(.75f, .36f, .06f, 1));
+      if (button(b, 440, w.ly <= sys.warpRange())) jumpTo(w.x, w.y, w.planet);
+      ImGui::PopStyleColor();
       if (w.ly > sys.warpRange()) ImGui::TextWrapped("Слишком далеко для катушек: сначала прыгните поближе или усильте их.");
-      else ImGui::TextWrapped("В открытом космосе нажмите J: корабль сам развернётся и прыгнет.");
+      else if (sys.fuel < need) ImGui::TextWrapped("Не хватает топлива: переработайте мясо, лёд или углерод у двигателя.");
+      else if (sys.heat > 80) ImGui::TextWrapped("Двигатель перегрет: подождите, пока остынет.");
+      else ImGui::TextWrapped(loc == LOC_SURFACE ? "Корабль сам взлетит и прыгнет." : "Корабль сам развернётся и прыгнет.");
     } else if (!(navSel == pidx && onPlanet())) {
       snprintf(b, sizeof b, navTarget == navSel ? "Снять метку" : "Отметить меткой##m");
       if (button(b, 300)) { navTarget = navTarget == navSel ? -1 : navSel; panel = P_NONE; }

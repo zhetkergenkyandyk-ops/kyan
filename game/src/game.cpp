@@ -138,6 +138,17 @@ const std::vector<Game::World>& Game::unexplored() {
   return found;
 }
 
+void Game::jumpTo(int x, int y, int planet) {
+  if (loc == LOC_JUMP || (x == gx && y == gy)) return;
+  if (who != IN_SHIP) { plotCourse(x, y, planet); say("Курс проложен. Сядьте за штурвал и нажмите J"); return; }
+  float ly = galaxy::distance(gx, gy, x, y), need = sys.jumpFuel(ly) + (loc == LOC_SURFACE ? sys.takeoffFuel(this->planet->desc.gravity) : 0);
+  const char* why = ly > sys.warpRange() ? "Слишком далеко для катушек." : sys.fuel < need ? "Не хватает топлива для прыжка: переработайте сырьё у двигателя." : sys.heat > 80 ? "Перед прыжком двигатель должен остыть." : nullptr;
+  if (why) { say(why); audio::play(SFX_ERROR); return; }
+  plotCourse(x, y, planet);
+  if (loc != LOC_SPACE) { if (loc == LOC_SURFACE) sys.fuel -= sys.takeoffFuel(this->planet->desc.gravity); door = 0; seated = true; leaveAtmosphere(); }
+  jump(x, y, planet);
+}
+
 void Game::jump(int x, int y, int planet) {
   if (loc != LOC_SPACE) return;
   float ly = galaxy::distance(gx, gy, x, y), need = sys.jumpFuel(ly);
@@ -295,8 +306,9 @@ void Game::interact(float dt, const Controls& in) {
   spot = Spot();
 
   if (who == IN_SHIP && seated) {
-    if (loc == LOC_SURFACE) prompt = "[Пробел] Взлёт · [E] Навигация · WASD — встать";
-    if (loc != LOC_JUMP && in.usePressed) panel = P_NAV;
+    if (loc == LOC_SURFACE) prompt = "[Пробел] Взлёт · [E] Навигация и прыжок · WASD — встать";
+    if (loc != LOC_JUMP && in.jumpDrive) { if (courseSet) jumpTo(course.x, course.y, course.planet); else openNav(); }
+    if (loc != LOC_JUMP && in.usePressed) openNav();
     if (loc == LOC_SURFACE && in.jump) takeoff();
     hold = 0; return;
   }

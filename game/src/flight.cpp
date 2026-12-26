@@ -107,7 +107,7 @@ void Game::plotCourse(int x, int y, int planetIdx) {
   if (x == gx && y == gy) return;
   course = {x, y, planetIdx, {}, galaxy::system(x, y).name, galaxy::distance(gx, gy, x, y)};
   courseSet = true; navTarget = -1;
-  say("Курс проложен: " + course.star + ". Нажмите J в космосе");
+  say("Курс проложен: " + course.star + ". Нажмите J за штурвалом");
 }
 
 vec3 Game::courseDir() const {
@@ -206,6 +206,5 @@ void Game::fly(float dt, const Controls& in) {
       if (h < Rq * .2f) { vec3 out = normalize(spacePos - space::planetPos(system, n)); spacePos = space::planetPos(system, n) + out * (Rq * 1.2f); shipVel -= out * std::min(0.f, dot(shipVel, out)); }
     }
     // прыжок: курс проложен, нос на метке
-    if (courseSet && pilot && in.jumpDrive) jump(course.x, course.y, course.planet);   // нос на курс корабль наводит сам
   }
 }
