@@ -107,7 +107,7 @@ void Game::plotCourse(int x, int y, int planetIdx) {
   if (x == gx && y == gy) return;
   course = {x, y, planetIdx, {}, galaxy::system(x, y).name, galaxy::distance(gx, gy, x, y)};
   courseSet = true; navTarget = -1;
-  say("Курс проложен: " + course.star + ". Наведите нос на метку и нажмите J");
+  say("Курс проложен: " + course.star + ". Нажмите J в космосе");
 }
 
 vec3 Game::courseDir() const {
@@ -154,7 +154,7 @@ void Game::fly(float dt, const Controls& in) {
     shipVel += (want - shipVel) * (1 - std::exp(-dt * (boost ? .8f : 1.7f)));
     shipAt += shipVel * dt;
     float speed = length(shipVel);
-    if (!dry) sys.fuel = std::max(0.f, sys.fuel - dt * (.03f + speed * .0004f * (boost ? 1.6f : 1.f)) * sys.mass() * (sys.fault[F_NOZZLE] ? 1.4f : 1));
+    if (!dry) sys.fuel = std::max(0.f, sys.fuel - dt * (.008f + speed * .0001f * (boost ? 1.4f : 1.f)) * sys.mass() * (sys.fault[F_NOZZLE] ? 1.4f : 1));
     // деревья и валуны у самой земли
     if (alt < 5) { vec3 p = shipAt; P.collide(p, 2.6f); if (length(p - shipAt) > .01f) { shipAt = p; shipVel = shipVel * .6f; } }
     float need = groundUnderShip();
@@ -206,9 +206,6 @@ void Game::fly(float dt, const Controls& in) {
       if (h < Rq * .2f) { vec3 out = normalize(spacePos - space::planetPos(system, n)); spacePos = space::planetPos(system, n) + out * (Rq * 1.2f); shipVel -= out * std::min(0.f, dot(shipVel, out)); }
     }
     // прыжок: курс проложен, нос на метке
-    if (courseSet && pilot && in.jumpDrive) {
-      if (dot(fwd, courseDir()) < std::cos(.24f)) { say("Наведите нос на метку прыжка"); audio::play(SFX_ERROR, .6f); }
-      else jump(course.x, course.y, course.planet);
-    }
+    if (courseSet && pilot && in.jumpDrive) jump(course.x, course.y, course.planet);   // нос на курс корабль наводит сам
   }
 }

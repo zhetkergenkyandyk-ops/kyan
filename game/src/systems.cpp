@@ -25,7 +25,7 @@ const UpgradeDef& upgradeDef(int u) {
     {"Фильтр скафандра", "ядовитый воздух разъедает фильтр вчетверо медленнее", "фильтр требует углерод для чистки", {{R_CARBON, 2}, {R_POLYMER, 2}, {R_SILICON, 1}}, 1},
     {"Утепление скафандра", "жара и холод почти не вредят", "кислород уходит чуть быстрее", {{R_POLYMER, 3}, {R_COPPER, 2}, {0, 0}}, 1},
     {"Баллон", "+60% кислорода в скафандре", "шаг чуть медленнее", {{R_TITANIUM, 2}, {R_IRON, 2}, {0, 0}}, 1},
-    {"Катушки прыжка", "дальность прыжка +7 св. лет", "прыжки греют сильнее", {{R_DEUTERIUM, 3}, {R_TUNGSTEN, 2}, {R_URANIUM, 1}}, 2},
+    {"Катушки прыжка", "дальность прыжка +3 св. лет", "прыжки греют сильнее", {{R_DEUTERIUM, 3}, {R_TUNGSTEN, 2}, {R_URANIUM, 1}}, 2},
   };
   return d[u];
 }
@@ -78,7 +78,7 @@ bool Systems::upgrade(int u) {
   pay(d.need); up[u]++; say(std::string("Улучшено: ") + d.name); return true;
 }
 bool Systems::refine(int res) {
-  float yield = res == R_DEUTERIUM ? 30 : res == R_ICE ? 12 : res == R_CARBON ? 5 : res == R_URANIUM ? 45 : res == R_BIOMASS ? 8 : 0;
+  float yield = res == R_DEUTERIUM ? 60 : res == R_ICE ? 30 : res == R_CARBON ? 15 : res == R_URANIUM ? 90 : res == R_BIOMASS ? 22 : 0;
   if (yield == 0 || inv[res] <= 0 || fuel >= fuelCap() - 1) return false;
   inv[res]--; fuel = std::min(fuelCap(), fuel + yield); heat = std::min(100.f, heat + 3); say(std::string("Переработано в топливо: ") + resName(res)); return true;
 }
@@ -110,7 +110,7 @@ bool Systems::meltIce() {
 void Systems::tick(float dt, const World& w, Rng& r) {
   // электричество: панели + реактор на топливе − жизнеобеспечение
   float gain = fault[F_PANEL] ? 0 : .55f * w.sun * (1 + up[U_PANELS] * .6f);
-  if (!fault[F_REGULATOR] && fuel > 0 && power < 60) { gain += .35f; fuel = std::max(0.f, fuel - .006f * dt); }
+  if (!fault[F_REGULATOR] && fuel > 0 && power < 60) { gain += .35f; fuel = std::max(0.f, fuel - .0015f * dt); }
   float drain = .22f + (fault[F_WIRING] ? .45f : 0);
   power = clampf(power + (gain - drain) * dt, 0, 100);
   bool live = power > 1;
@@ -170,9 +170,9 @@ void Systems::tick(float dt, const World& w, Rng& r) {
   }
 }
 
-float Systems::flightFuel(float au, bool warp) const { return au * 5 * mass() * (warp ? 2.2f : 1) * (fault[F_NOZZLE] ? 1.4f : 1); }
-float Systems::jumpFuel(float ly) const { return (5 + ly * 1.8f) * mass() * (fault[F_NOZZLE] ? 1.4f : 1); }
-float Systems::takeoffFuel(float gravity) const { return (2 + gravity * .7f) * mass() * (fault[F_NOZZLE] ? 1.3f : 1); }
+float Systems::flightFuel(float au, bool warp) const { return au * 1.2f * mass() * (warp ? 2.2f : 1) * (fault[F_NOZZLE] ? 1.4f : 1); }
+float Systems::jumpFuel(float ly) const { return (2 + ly * .8f) * mass() * (fault[F_NOZZLE] ? 1.4f : 1); }
+float Systems::takeoffFuel(float gravity) const { return (.8f + gravity * .15f) * mass() * (fault[F_NOZZLE] ? 1.3f : 1); }
 void Systems::onLanding(float gravity, float wind, Rng& r) {
   float hit = std::max(0.f, gravity / 9.81f * 3.5f + wind * .3f - 2) * r.range(.5f, 1.5f) * (up[U_ARMOR] ? .5f : 1);
   hull = std::max(0.f, hull - hit);
@@ -181,12 +181,12 @@ void Systems::onLanding(float gravity, float wind, Rng& r) {
 void Systems::onTravel(bool warp, float danger, Rng& r) {
   if (!warp) return;
   heat = std::min(100.f, heat + 26 * (1 + up[U_ENGINE] * .3f + up[U_WARP] * .1f));
-  if (r.chance(.16f + danger * .2f)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
+  if (r.chance(.05f + danger * .08f)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
 }
 
 void Systems::onBoost(float dt, float danger, Rng& r) {
   heat = std::min(100.f, heat + 1.4f * (1 + up[U_ENGINE] * .15f) / (1 + up[U_RADIATOR] * .35f) * dt);
-  if (r.chance((.005f + danger * .008f) * dt)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
+  if (r.chance((.001f + danger * .0015f) * dt)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
 }
 
 std::string Systems::save() const {

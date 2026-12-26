@@ -334,7 +334,7 @@ void Game::flightHud() {
 
 void Game::uiNav() {
   if (beginPanel("НАВИГАЦИЯ", 900, 640)) {
-    ImGui::Text("Звезда %s · класс %s · планет: %d · %.0f св. лет от начала · открыто миров: %d", system.name.c_str(), system.starClass.c_str(), (int)system.planets.size(), system.distLy, (int)visited.size());
+    ImGui::Text("Звезда %s · класс %s · планет: %d · %.1f св. лет от начала · открыто миров: %d", system.name.c_str(), system.starClass.c_str(), (int)system.planets.size(), system.distLy, (int)visited.size());
     char b[200]; snprintf(b, sizeof b, "Топливо %.0f / %.0f   ·   нагрев %.0f%%   ·   корпус %.0f%%", sys.fuel, sys.fuelCap(), sys.heat, sys.hull); ImGui::TextColored({1, .8f, .45f, 1}, "%s", b);
     const std::vector<World>& far_ = unexplored();
     int here_ = (int)system.planets.size(), total = here_ + (int)far_.size();
@@ -380,7 +380,7 @@ void Game::uiNav() {
       snprintf(b, sizeof b, "Проложить курс (прыжок: топливо %.0f)##j", sys.jumpFuel(w.ly));
       if (button(b, 440, w.ly <= sys.warpRange())) { plotCourse(w.x, w.y, w.planet); panel = P_NONE; navSel = 0; }
       if (w.ly > sys.warpRange()) ImGui::TextWrapped("Слишком далеко для катушек: сначала прыгните поближе или усильте их.");
-      else ImGui::TextWrapped("В открытом космосе наведите нос на оранжевую метку и нажмите J.");
+      else ImGui::TextWrapped("В открытом космосе нажмите J: корабль сам развернётся и прыгнет.");
     } else if (!(navSel == pidx && onPlanet())) {
       snprintf(b, sizeof b, navTarget == navSel ? "Снять метку" : "Отметить меткой##m");
       if (button(b, 300)) { navTarget = navTarget == navSel ? -1 : navSel; panel = P_NONE; }
@@ -483,7 +483,7 @@ void Game::uiPanels() {
       } else if (panel == P_ENGINE) {
         ImGui::Text("Топливо: %.0f / %.0f · нагрев %.0f%%", sys.fuel, sys.fuelCap(), sys.heat);
         ImGui::Separator(); cargo(sys.inv);
-        const int fr[] = {R_BIOMASS, R_DEUTERIUM, R_ICE, R_CARBON, R_URANIUM}; const int gain[] = {8, 30, 12, 5, 45};
+        const int fr[] = {R_BIOMASS, R_DEUTERIUM, R_ICE, R_CARBON, R_URANIUM}; const int gain[] = {22, 60, 30, 15, 90};
         for (int i = 0; i < 5; i++) { snprintf(b, sizeof b, "%s → топливо +%d", resName(fr[i]), gain[i]); if (button(b, 420, sys.inv[fr[i]] > 0 && sys.fuel < sys.fuelCap() - 1)) { sys.refine(fr[i]); audio::play(SFX_CRAFT, .7f, .6f); } }
       } else {
         ImGui::Text("Батарея: %.0f%%", sys.power);

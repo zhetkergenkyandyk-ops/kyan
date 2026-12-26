@@ -125,7 +125,7 @@ const std::vector<Game::World>& Game::unexplored() {
   if (foundX == gx && foundY == gy && foundSeen == visited.size()) return found;
   foundX = gx; foundY = gy; foundSeen = visited.size(); found.clear();
   // ближние звёзды по очереди, пока не наберётся достаточно миров; галактика без краёв, так что они найдутся всегда
-  for (float range = sys.warpRange(); found.size() < 8 && range < 400; range *= 1.6f) {
+  for (float range = sys.warpRange(); found.size() < 8 && range < 100; range *= 1.6f) {
     found.clear();
     auto near = galaxy::neighbours(gx, gy, range);
     std::sort(near.begin(), near.end(), [&](const std::pair<int, int>& a, const std::pair<int, int>& b) { return galaxy::distance(gx, gy, a.first, a.second) < galaxy::distance(gx, gy, b.first, b.second); });
@@ -143,7 +143,7 @@ void Game::jump(int x, int y, int planet) {
   float ly = galaxy::distance(gx, gy, x, y), need = sys.jumpFuel(ly);
   if (ly > sys.warpRange()) { say("Слишком далеко для катушек."); audio::play(SFX_ERROR); return; }
   if (sys.fuel < need) { say("Не хватает топлива для прыжка."); audio::play(SFX_ERROR); return; }
-  if (sys.heat > 55) { say("Перед прыжком двигатель должен остыть."); audio::play(SFX_ERROR); return; }
+  if (sys.heat > 80) { say("Перед прыжком двигатель должен остыть."); audio::play(SFX_ERROR); return; }
   sys.fuel -= need; destGx = x; destGy = y; destP = planet; transT = 0; transDur = 11; loc = LOC_JUMP; panel = P_NONE; boost = false;
   faceTo(courseSet && course.x == x && course.y == y ? courseDir() : shipForward()); seated = true; who = IN_SHIP; yaw = 0; pitch = -.08f;
   sys.onTravel(true, system.danger, rng);
@@ -653,7 +653,7 @@ void Game::update(float dt, const Controls& in) {
   // полёт, посадка и прыжок
   thrust = std::max(0.f, thrust - dt);
   if (loc == LOC_JUMP) {
-    float before = transT; transT += dt * 1.5f; thrust = sstep(0.f, 3.f, transT);
+    float before = transT; transT += dt * 2.5f; thrust = sstep(0.f, 3.f, transT);
     shake = std::max(shake, sstep(1.f, 3.f, transT) * (1 - sstep(8.f, 11.f, transT)) * .6f);
     if (before < 6 && transT >= 6) {
       gx = destGx; gy = destGy; system = galaxy::system(gx, gy);

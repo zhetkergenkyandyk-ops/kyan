@@ -37,7 +37,7 @@ struct Systems {
   float fuelCap() const { return 100 + up[U_TANK] * 60.f; }
   float suitCap() const { return 100 + up[U_BOTTLE] * 60.f; }
   float mass() const { return 1 + up[U_TANK] * .15f + up[U_RADIATOR] * .08f + up[U_ARMOR] * .18f + up[U_BOTTLE] * .03f; }
-  float warpRange() const { return 14 + up[U_WARP] * 7.f; }
+  float warpRange() const { return 6 + up[U_WARP] * 3.f; }
   float engineSpeed() const { return (1 + up[U_ENGINE] * .35f) * (fault[F_NOZZLE] ? .5f : 1); }
 
   void say(const std::string& s) { lastEvent = s; eventNo++; }

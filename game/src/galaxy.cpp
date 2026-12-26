@@ -17,7 +17,7 @@ const char* biomeName(int b) {
 namespace galaxy {
 uint32_t seed = 7;
 
-static constexpr float CELL = 4;   // св. лет на клетку галактики: соседние звёзды рядом
+static constexpr float CELL = 1.5f;   // св. лет на клетку галактики: соседние звёзды рядом
 static uint32_t cellSeed(int gx, int gy) { return hashU(hashU((uint32_t)gx + 0x8000u) ^ (hashU((uint32_t)gy + 0x9000u) * 31u) ^ seed); }
 bool hasStar(int gx, int gy) { return (cellSeed(gx, gy) & 0xFF) < 150; }
 vec2 starPos(int gx, int gy) { uint32_t s = cellSeed(gx, gy); return {(gx + .15f + .7f * hash2(gx, gy, s)) * CELL, (gy + .15f + .7f * hash2(gy, gx, s ^ 77u)) * CELL}; }
@@ -174,7 +174,7 @@ SystemDesc system(int gx, int gy) {
   Rng r(s.seed);
   int sx, sy; findStart(sx, sy);
   bool start = gx == sx && gy == sy;
-  s.distLy = distance(sx, sy, gx, gy); s.danger = saturate(s.distLy / 45.f);
+  s.distLy = distance(sx, sy, gx, gy); s.danger = saturate(s.distLy / 17.f);
   s.name = makeName(r);
   float roll = r.f();
   if (start) roll = .6f;

@@ -168,7 +168,7 @@ void Planet::generate(const SystemDesc& s, int planet) {
   freeMeshes();
   sys = s; index = planet; desc = s.planets[planet];
   shaped = false; moistShift = 0; reliefK = scaleK = 1;
-  if (sys.distLy >= .5f) {   // кроме стартовой системы: где-то пологие равнины, где-то острые хребты (сильная тяжесть сглаживает горы)
+  if (sys.distLy >= .01f) {   // кроме стартовой системы: где-то пологие равнины, где-то острые хребты (сильная тяжесть сглаживает горы)
     Rng v(desc.seed ^ 0x7E44A1u);
     reliefK = v.range(.55f, 1.6f) * clampf(std::sqrt(9.81f / std::max(desc.gravity, 2.f)), .75f, 1.35f);
     scaleK = v.range(.72f, 1.4f);
@@ -217,7 +217,7 @@ void Planet::generate(const SystemDesc& s, int planet) {
 
 void Planet::palette() {
   Rng r(desc.seed ^ 0x9A11E7);
-  bool home = sys.distLy < .5f;
+  bool home = sys.distLy < .01f;
   layers[0] = "grass"; layers[1] = "rock"; layers[2] = "mud"; layers[3] = "forest";
   tiles[0] = 4; tiles[1] = 9; tiles[2] = 4; tiles[3] = 5; roughs[0] = .92f; roughs[1] = .82f; roughs[2] = .7f; roughs[3] = .92f;
   tintA = tintB = tintC = tintD = {1, 1, 1};
@@ -376,7 +376,7 @@ void Planet::buildMeshes() {
     } else {
       waterMat = rnd::Material(); waterMat.kind = 1; waterMat.flags = 16; waterMat.rough = .06f; waterMat.refract = .5f; waterMat.doubleSided = true;
       vec3 c = desc.biome == B_TOXIC ? vec3(.36f, .48f, .06f) : desc.biome == B_OCEAN ? vec3(.04f, .30f, .42f) : vec3(.08f, .26f, .28f);
-      if (sys.distLy >= .5f) { Rng v(desc.seed ^ 0x3A7E2u); c = lerp(c, hsv(v.f(), v.range(.5f, .85f), v.range(.2f, .45f)), v.range(.1f, .75f)); }
+      if (sys.distLy >= .01f) { Rng v(desc.seed ^ 0x3A7E2u); c = lerp(c, hsv(v.f(), v.range(.5f, .85f), v.range(.2f, .45f)), v.range(.1f, .75f)); }
       waterMat.albedo = vec4(srgbToLin(c), .42f);
     }
   }
@@ -600,7 +600,7 @@ void Planet::buildFlora() {
     species.push_back(std::move(sp)); rules.push_back({density, mMin, mMax, .8f, s0, s1});
   };
 
-  bool home = sys.distLy < .5f;
+  bool home = sys.distLy < .01f;
   vec3 plantTint = home ? vec3(1) : lerp(vec3(1), leaf2 * 2.4f, .5f);
   vec3 foliage = home ? vec3(1.f, 1.05f, .95f) : lerp(vec3(1), leaf2 * 3.2f, .7f);
   float alive = sstep(.03f, .5f, desc.life);
@@ -1026,7 +1026,7 @@ void Planet::sky(Frame& f, float dayT, float time, float altitude) {
   if (desc.biome == B_TOXIC) { zen = {.24f, .22f, .36f}; hor = {.72f, .72f, .30f}; sunset = {.90f, .36f, .42f}; }
   if (desc.biome == B_VOLCANIC) { zen = {.14f, .08f, .08f}; hor = {.56f, .24f, .12f}; sunset = {.95f, .28f, .08f}; }
   if (desc.biome == B_ICE) { zen = {.20f, .36f, .62f}; hor = {.76f, .84f, .93f}; sunset = {.95f, .62f, .55f}; }
-  if (sys.distLy >= .5f) {   // у каждой атмосферы свой оттенок: примеси и пыль
+  if (sys.distLy >= .01f) {   // у каждой атмосферы свой оттенок: примеси и пыль
     Rng v(desc.seed ^ 0x5C1E5u); vec3 h = hsv(v.f(), v.range(.45f, .8f), 1.f); float k = v.range(.15f, .65f);
     auto tint = [&](vec3 c) { vec3 t = c * h; float l = dot(c, vec3(.3f, .59f, .11f)), lt = dot(t, vec3(.3f, .59f, .11f)); return lerp(c, t * (l / std::max(lt, .05f)), k); };
     zen = tint(zen); hor = tint(hor); sunset = tint(sunset);

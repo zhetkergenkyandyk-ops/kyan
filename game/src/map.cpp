@@ -224,7 +224,7 @@ void Game::uiMap() {
     }
     if (courseSet) { vec3 v = courseDir(); float a = std::atan2(v.z * TILT, v.x); ImVec2 from = place(shipPos), to{from.x + std::cos(a) * 90 * S, from.y + std::sin(a) * 90 * S}; d->AddLine(from, to, rgba(1.f, .6f, .25f, .85f), 2 * S); text(d, {to.x, to.y}, 11, rgba(1.f, .65f, .3f), "прыжок: " + course.star, 1); }
   } else {
-    float range = sys.warpRange(), view = std::max(range * 1.05f, 14.f) / mapZoom, k = std::min(w, h) * .5f / view;
+    float range = sys.warpRange(), view = std::max(range * 1.05f, 5.f) / mapZoom, k = std::min(w, h) * .5f / view;
     vec2 me = galaxy::starPos(gx, gy);
     d->AddCircle(c, range * k, rgba(.35f, .85f, 1.f, .5f), 128, 1.5f * S);
     text(d, {c.x, c.y - range * k - 18 * S}, 12, rgba(.4f, .85f, 1.f, .8f), "дальность прыжка", 1);
@@ -258,7 +258,7 @@ void Game::uiMap() {
 
   // заголовок и переключатель
   text(d, {24 * S, 18 * S}, 26, rgba(.92f, .97f, 1.f), mapLevel == 0 ? "Система " + system.name : "Соседние звёзды");
-  if (mapLevel == 0) snprintf(buf, sizeof buf, "звезда класса %s · планет %d · %.0f св. лет от начала", system.starClass.c_str(), (int)system.planets.size(), system.distLy);
+  if (mapLevel == 0) snprintf(buf, sizeof buf, "звезда класса %s · планет %d · %.1f св. лет от начала", system.starClass.c_str(), (int)system.planets.size(), system.distLy);
   else snprintf(buf, sizeof buf, "топливо %.0f · дальность катушек %.0f св. лет · посещено миров %d", sys.fuel, sys.warpRange(), (int)visited.size());
   text(d, {24 * S, 50 * S}, 13, rgba(.6f, .78f, .95f), buf, 0, 0, false);
   text(d, {24 * S, h - 30 * S}, 12, rgba(.6f, .7f, .82f, .8f), "колесо — приближение · тянуть мышью — сдвиг · щелчок — выбрать · M — закрыть", 0, 0, false);
@@ -310,7 +310,7 @@ void Game::uiMap() {
     for (int i = 0; i < (int)s.planets.size(); i++) {
       const PlanetDesc& p = s.planets[(size_t)i]; ImVec2 o = ImGui::GetCursorScreenPos(); ImGui::PushID(i);
       bool can = !mine && ly <= sys.warpRange() && p.landable() && loc != LOC_JUMP;
-      if (ImGui::InvisibleButton("row", {side - 32 * S, 52 * S}) && can) { plotCourse(starX, starY, i); panel = P_NONE; }
+      if (ImGui::InvisibleButton("row", {side - 32 * S, 52 * S}) && can) { plotCourse(starX, starY, i); panel = P_NONE; if (loc == LOC_SPACE) jump(starX, starY, i); }   // в космосе щелчок сразу прыгает
       if (ImGui::IsItemHovered() && can) sd_->AddRectFilled(o, {o.x + side - 32 * S, o.y + 52 * S}, rgba(.12f, .42f, .56f, .45f), 5 * S);
       globe(sd_, {o.x + 30 * S, o.y + 26 * S}, (p.biome == B_GAS ? 19.f : 15.f) * S, p, {-.7f, -.35f, .6f}, time * .1f);
       text(sd_, {o.x + 66 * S, o.y + 8 * S}, 13, rgba(.9f, .95f, 1.f), p.name + " — " + biomeName(p.biome));
@@ -322,7 +322,7 @@ void Game::uiMap() {
     ImGui::Separator();
     if (mine) ImGui::TextWrapped("Это ваша система.");
     else if (ly > sys.warpRange()) ImGui::TextWrapped("Слишком далеко для катушек: сначала прыгните поближе или усильте их.");
-    else ImGui::TextWrapped("Щёлкните по миру, чтобы проложить курс. Затем в открытом космосе наведите нос на метку и нажмите J.");
+    else ImGui::TextWrapped(loc == LOC_SPACE ? "Щёлкните по миру — корабль сразу прыгнет к нему." : "Щёлкните по миру, чтобы проложить курс. Поднявшись в космос, нажмите J.");
   } else ImGui::TextWrapped(mapLevel == 0 ? "Щёлкните по планете." : "Щёлкните по звезде. У каждой нарисованы её миры.");
   ImGui::Dummy({1, 6 * S});
   if (button("Закрыть (M)", 300)) panel = P_NONE;
