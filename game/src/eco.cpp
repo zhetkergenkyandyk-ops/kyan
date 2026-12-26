@@ -374,22 +374,28 @@ void Ecosystem::spawn(const Planet& p) {
     Beast lead; lead.kind = k; place(p, lead, p.landing, r0, r1); vec3 at = lead.pos;
     for (int i = 0; i < kinds[k].count; i++) addBeast(p, k, at, 1, kinds[k].diet == 1 ? 9 : 15, 1);
   };
-  if (herbs) {
-    herd(addKind(0, TC_HERD, clampi((int)(d.herbivores * 1.2f) + 5, 5, 12), d.seed * 13u), 25, 60);
-    if (d.life > .35f) herd(addKind(0, TC_HERD, clampi((int)(d.herbivores * .5f) + 3, 3, 5), d.seed * 13u + 1, true), 60, 130);
+  if (herbs) {   // по нескольку стад каждого вида: у корабля, поодаль и далеко
+    auto herds = [&](int k, std::initializer_list<std::pair<float, float>> rings) {
+      int total = kinds[(size_t)k].count, n = (int)rings.size(), i = 0;
+      for (auto& ring : rings) { kinds[(size_t)k].count = (total + n - 1 - i) / n; herd(k, ring.first, ring.second); i++; }
+      kinds[(size_t)k].count = total;
+    };
+    herds(addKind(0, TC_HERD, clampi((int)(d.herbivores * 1.5f) + 15, 15, 27), d.seed * 13u), {{25, 60}, {70, 150}, {160, 300}});
+    herds(addKind(0, TC_HERD, clampi((int)d.herbivores + 9, 9, 16), d.seed * 13u + 2), {{35, 90}, {130, 270}});
+    if (d.life > .25f) herds(addKind(0, TC_HERD, clampi((int)(d.herbivores * .6f) + 6, 6, 10), d.seed * 13u + 1, true), {{60, 130}, {180, 300}});
   }
   // хищники: чем богаче жизнь, тем разнообразнее
   if (herbs || d.predators > .02f) {
-    herd(addKind(1, TC_STALKER, d.life > .5f ? 2 : 1, d.seed * 17u + 5), 90, 200);
-    if (d.life > .2f) herd(addKind(1, TC_PACK, clampi((int)d.predators + 3, 3, 5), d.seed * 17u + 6), 110, 230);
-    if (d.life > .25f) herd(addKind(1, TC_NIGHT, 2, d.seed * 17u + 7), 100, 220);
-    if (d.life > .45f) herd(addKind(1, TC_APEX, 1, d.seed * 17u + 8), 170, 280);
+    herd(addKind(1, TC_STALKER, d.life > .5f ? 3 : 2, d.seed * 17u + 5), 90, 200);
+    if (d.life > .2f) herd(addKind(1, TC_PACK, clampi((int)d.predators + 4, 4, 6), d.seed * 17u + 6), 130, 260);
+    if (d.life > .25f) herd(addKind(1, TC_NIGHT, 3, d.seed * 17u + 7), 120, 250);
+    if (d.life > .45f) herd(addKind(1, TC_APEX, 1, d.seed * 17u + 8), 190, 300);
   }
   if (d.pressure > .25f && d.life > .12f) {
-    int k = addKind(2, TC_FLOCK, clampi((int)(d.life * d.pressure * 20), 7, 18), d.seed * 19u + 9);
+    int k = addKind(2, TC_FLOCK, clampi((int)(d.life * d.pressure * 34), 14, 30), d.seed * 19u + 9);
     for (int i = 0; i < kinds[k].count; i++) addBeast(p, k, p.landing, 40, 90, 1);
-    if (d.pressure > .75f && d.life > .25f) { int s = addKind(2, TC_SOARER, 2, d.seed * 29u + 4); for (int i = 0; i < 2; i++) addBeast(p, s, p.landing + vec3(rng.range(-200, 200), 0, rng.range(-200, 200)), 0, 1, 1); }
-    if (d.pressure > .7f && d.life > .35f) { int v = addKind(2, TC_DIVER, 2, d.seed * 23u + 3); for (int i = 0; i < 2; i++) addBeast(p, v, p.landing + vec3(rng.range(-150, 150), 0, rng.range(-150, 150)), 0, 1, 1); }
+    if (d.pressure > .75f && d.life > .25f) { int s = addKind(2, TC_SOARER, 3, d.seed * 29u + 4); for (int i = 0; i < 3; i++) addBeast(p, s, p.landing + vec3(rng.range(-250, 250), 0, rng.range(-250, 250)), 0, 1, 1); }
+    if (d.pressure > .7f && d.life > .35f) { int v = addKind(2, TC_DIVER, 3, d.seed * 23u + 3); for (int i = 0; i < 3; i++) addBeast(p, v, p.landing + vec3(rng.range(-180, 180), 0, rng.range(-180, 180)), 0, 1, 1); }
   }
   for (Beast& b : beasts) if (b.female && b.age >= 1 && kinds[(size_t)b.kind].diet < 2 && rng.chance(.2f)) { b.pregnant = rng.range(15, 140); b.sire = sample(b.kind); }
   if (p.water && liquidWater(d) && d.life > .05f) {   // водная живность: чем богаче жизнь, тем разнообразнее
@@ -398,9 +404,9 @@ void Ecosystem::spawn(const Planet& p) {
       vec3 at; bool ok = findWater(p, p.landing, 10, 420, waterDepthFor(tactic), at);
       for (int i = 0; i < count; i++) addBeast(p, kind, ok ? at : p.landing, 0, ok ? spread : 420, 1);
     };
-    school(TC_SHOAL, clampi((int)(d.life * 30), 10, 22), d.seed * 31u + 1, 4);
-    if (d.life > .35f) school(TC_SHOAL, 10, d.seed * 31u + 2, 4);
-    if (d.life > .15f) school(TC_JELLY, clampi((int)(d.life * 10), 4, 9), d.seed * 37u + 1, 16);
+    school(TC_SHOAL, clampi((int)(d.life * 45), 18, 34), d.seed * 31u + 1, 5);
+    if (d.life > .25f) school(TC_SHOAL, 18, d.seed * 31u + 2, 4);
+    if (d.life > .15f) school(TC_JELLY, clampi((int)(d.life * 16), 7, 14), d.seed * 37u + 1, 16);
     if (d.life > .2f) school(TC_SHARK, d.life > .5f ? 2 : 1, d.seed * 41u + 1, 25);
     if (d.life > .25f && d.water > .25f) school(TC_LEVIATHAN, 2, d.seed * 43u + 1, 60);
   }

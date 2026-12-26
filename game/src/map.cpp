@@ -224,7 +224,7 @@ void Game::uiMap() {
     }
     if (courseSet) { vec3 v = courseDir(); float a = std::atan2(v.z * TILT, v.x); ImVec2 from = place(shipPos), to{from.x + std::cos(a) * 90 * S, from.y + std::sin(a) * 90 * S}; d->AddLine(from, to, rgba(1.f, .6f, .25f, .85f), 2 * S); text(d, {to.x, to.y}, 11, rgba(1.f, .65f, .3f), "прыжок: " + course.star, 1); }
   } else {
-    float range = sys.warpRange(), view = std::max(range * 1.5f, 30.f) / mapZoom, k = std::min(w, h) * .5f / view;
+    float range = sys.warpRange(), view = std::max(range * 1.05f, 14.f) / mapZoom, k = std::min(w, h) * .5f / view;
     vec2 me = galaxy::starPos(gx, gy);
     d->AddCircle(c, range * k, rgba(.35f, .85f, 1.f, .5f), 128, 1.5f * S);
     text(d, {c.x, c.y - range * k - 18 * S}, 12, rgba(.4f, .85f, 1.f, .8f), "дальность прыжка", 1);

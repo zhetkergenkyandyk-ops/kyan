@@ -152,7 +152,8 @@ struct Flow {
           // нападение: хищник рядом и охотится на человека
           Beast* a = pickBeast(g, TC_PACK, p);
           if (a) {
-            g.fauna.flares.clear(); openSpot(g, 45); putAhead(g, *a, 5, 0); a->think = 0; a->target = -1; a->state = BS_CHASE; a->hunger = 1;
+            g.fauna.flares.clear(); openSpot(g, 45); for (Beast& o : g.fauna.beasts) if (!o.alive()) o.gone = true;   // сытный запах туши отвлёк бы хищника
+            g.fauna.grace = 0; putAhead(g, *a, 5, 0); a->think = 0; a->target = -1; a->state = BS_CHASE; a->hunger = 1; a->cool = 0; a->stamina = 1; g.fauna.calm = 0;
             float low = 100; bool warned = false;
             for (int i = 0; i < 80; i++) { g.sys.health = 100; g.update(.1f, none); low = std::min(low, g.sys.health); warned |= g.hunters > 0; }
             check(warned && low < 100, "хищник нападает и кусает");

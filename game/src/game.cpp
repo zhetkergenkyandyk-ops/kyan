@@ -653,7 +653,7 @@ void Game::update(float dt, const Controls& in) {
   // полёт, посадка и прыжок
   thrust = std::max(0.f, thrust - dt);
   if (loc == LOC_JUMP) {
-    float before = transT; transT += dt; thrust = sstep(0.f, 3.f, transT);
+    float before = transT; transT += dt * 1.5f; thrust = sstep(0.f, 3.f, transT);
     shake = std::max(shake, sstep(1.f, 3.f, transT) * (1 - sstep(8.f, 11.f, transT)) * .6f);
     if (before < 6 && transT >= 6) {
       gx = destGx; gy = destGy; system = galaxy::system(gx, gy);

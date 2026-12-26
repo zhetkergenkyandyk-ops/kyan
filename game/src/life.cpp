@@ -584,7 +584,7 @@ void Fauna::draw(Frame& f) {
     vec4 hide{light * (1 + warm + fur * .1f), light * (1 + fur * .12f), light * (1 - warm + fur * .22f), 1};
     auto part = [&](const GpuMesh* m, const rnd::Material& mat, bool coat = false) {
       if (!m) return;
-      rnd::Draw& d = f.add(m, M, mat, true);
+      rnd::Draw& d = f.add(m, M, mat, length(b.pos - f.cam.pos) < 110);
       d.prevM = prev; d.bones = b.bones.data(); d.nBones = (int)k.bones.size(); d.nLod = 0; d.clu = nullptr;
       if (coat) d.tint = hide;
       d.box = AABB(); d.box.add(b.pos - vec3(r)); d.box.add(b.pos + vec3(r));

@@ -171,7 +171,7 @@ void Systems::tick(float dt, const World& w, Rng& r) {
 }
 
 float Systems::flightFuel(float au, bool warp) const { return au * 5 * mass() * (warp ? 2.2f : 1) * (fault[F_NOZZLE] ? 1.4f : 1); }
-float Systems::jumpFuel(float ly) const { return (8 + ly * 2.2f) * mass() * (fault[F_NOZZLE] ? 1.4f : 1); }
+float Systems::jumpFuel(float ly) const { return (5 + ly * 1.8f) * mass() * (fault[F_NOZZLE] ? 1.4f : 1); }
 float Systems::takeoffFuel(float gravity) const { return (2 + gravity * .7f) * mass() * (fault[F_NOZZLE] ? 1.3f : 1); }
 void Systems::onLanding(float gravity, float wind, Rng& r) {
   float hit = std::max(0.f, gravity / 9.81f * 3.5f + wind * .3f - 2) * r.range(.5f, 1.5f) * (up[U_ARMOR] ? .5f : 1);

@@ -809,6 +809,10 @@ void Planet::scatterChunk(Chunk& c) const {
 }
 
 // залежи в дальних краях: каждый кусок решает за себя, поэтому при возвращении они на тех же местах
+// железо и полимер нужны чаще всего: их залежей больше и они крупнее
+static bool commonRes(int res) { return res == R_IRON || res == R_POLYMER; }
+static float depositAmount(int res, float ab) { return commonRes(res) ? 4.f + ab * 6 : 2.f + ab * 3; }
+
 void Planet::depositsChunk(Chunk& c) const {
   c.found.clear();
   float mx_ = (c.cx + .5f) * SPAN, mz = (c.cz + .5f) * SPAN;
@@ -817,25 +821,25 @@ void Planet::depositsChunk(Chunk& c) const {
   for (int res = 0; res < R_COUNT; res++) {
     float ab = desc.res[res]; if (ab <= 0) continue;
     Rng r(mix(desc.seed + 77u + (uint32_t)res * 911u, c.cx, c.cz));
-    if (r.f() > .03f + ab * .07f) continue;
+    if (r.f() > (commonRes(res) ? .2f + ab * .3f : .03f + ab * .07f)) continue;
     float x = (c.cx + r.range(.1f, .9f)) * SPAN, z = (c.cz + r.range(.1f, .9f)) * SPAN, y = localHeight(c, x, z);
     if ((water && y < waterLevel + .5f) || localNormal(c, x, z).y < .72f) continue;
     int id = FAR_ID | (c.cx + 2048) << 17 | (c.cz + 2048) << 5 | res;
-    c.found.push_back({{x, y, z}, res, 2.f + ab * 3, r.range(0, TAU), r.range(.8f, 1.3f), id});
+    c.found.push_back({{x, y, z}, res, depositAmount(res, ab), r.range(0, TAU), r.range(.8f, 1.3f), id});
   }
 }
 
 void Planet::placeDeposits() {
-  deposits.clear(); Rng r(desc.seed ^ 0xD0D0); int id = 0;
+  deposits.clear(); Rng r(desc.seed ^ 0xD0D0);
   for (int res = 0; res < R_COUNT; res++) {
     float ab = desc.res[res]; if (ab <= 0) continue;
-    int n = 3 + (int)(ab * 9), placed = 0;
+    int n = (3 + (int)(ab * 9)) * (commonRes(res) ? 5 : 2) / 2, placed = 0, close = commonRes(res) ? 6 : 2;
     for (int it = 0; it < 500 && placed < n; it++) {
-      // первые два — в нескольких десятках метров от корабля, остальные дальше
-      float d = placed < 2 ? r.range(20, 75) : r.range(50, 480), a = r.range(0, TAU);
+      // первые — в нескольких десятках метров от корабля, остальные дальше
+      float d = placed < close ? r.range(18, 75) : r.range(50, 480), a = r.range(0, TAU);
       float x = landing.x + std::cos(a) * d, z = landing.z + std::sin(a) * d;
       float y = height(x, z); if (water && y < waterLevel + .5f) continue; if (normal(x, z).y < .72f) continue;
-      deposits.push_back({{x, y, z}, res, 2.f + ab * 3, r.range(0, TAU), r.range(.8f, 1.3f), id++}); placed++;
+      deposits.push_back({{x, y, z}, res, depositAmount(res, ab), r.range(0, TAU), r.range(.8f, 1.3f), 4096 + res * 128 + placed}); placed++;
     }
   }
 }

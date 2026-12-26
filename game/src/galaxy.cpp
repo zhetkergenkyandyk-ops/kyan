@@ -17,12 +17,13 @@ const char* biomeName(int b) {
 namespace galaxy {
 uint32_t seed = 7;
 
+static constexpr float CELL = 4;   // св. лет на клетку галактики: соседние звёзды рядом
 static uint32_t cellSeed(int gx, int gy) { return hashU(hashU((uint32_t)gx + 0x8000u) ^ (hashU((uint32_t)gy + 0x9000u) * 31u) ^ seed); }
 bool hasStar(int gx, int gy) { return (cellSeed(gx, gy) & 0xFF) < 150; }
-vec2 starPos(int gx, int gy) { uint32_t s = cellSeed(gx, gy); return {(gx + .15f + .7f * hash2(gx, gy, s)) * 8.f, (gy + .15f + .7f * hash2(gy, gx, s ^ 77u)) * 8.f}; }
+vec2 starPos(int gx, int gy) { uint32_t s = cellSeed(gx, gy); return {(gx + .15f + .7f * hash2(gx, gy, s)) * CELL, (gy + .15f + .7f * hash2(gy, gx, s ^ 77u)) * CELL}; }
 float distance(int ax, int ay, int bx, int by) { vec2 a = starPos(ax, ay), b = starPos(bx, by); return length(a - b); }
 std::vector<std::pair<int, int>> neighbours(int gx, int gy, float range) {
-  std::vector<std::pair<int, int>> out; int r = (int)(range / 8.f) + 2;
+  std::vector<std::pair<int, int>> out; int r = (int)(range / CELL) + 2;
   for (int y = gy - r; y <= gy + r; y++) for (int x = gx - r; x <= gx + r; x++)
     if ((x != gx || y != gy) && hasStar(x, y) && distance(gx, gy, x, y) <= range) out.push_back({x, y});
   return out;
@@ -124,13 +125,13 @@ static void climate(PlanetDesc& p, const SystemDesc& s, Rng& r, int forced) {
 static void resources(PlanetDesc& p, Rng& r, float rich) {
   auto set = [&](int i, float chance, float lo, float hi) { if (r.chance(chance)) p.res[i] = saturate(r.range(lo, hi) * rich); };
   p.res = {};
-  set(R_IRON, .75f, .35f, .9f); set(R_SILICON, .65f, .3f, .9f); set(R_COPPER, .5f, .25f, .7f);
+  set(R_IRON, .97f, .65f, 1.f); set(R_SILICON, .65f, .3f, .9f); set(R_COPPER, .5f, .25f, .7f);
   set(R_TITANIUM, p.biome == B_DESERT || p.biome == B_BARREN ? .65f : .2f, .2f, .6f);
   set(R_TUNGSTEN, p.biome == B_TOXIC || p.biome == B_VOLCANIC ? .8f : .06f, .2f, .55f);
   if (p.tempC < 2 || p.water > .05f) set(R_ICE, p.tempC < 0 ? .95f : .7f, .4f, 1.f);
   if (p.tempC < -20 || p.water > .5f) set(R_DEUTERIUM, .65f, .3f, .8f);
-  if (p.life > .05f) { set(R_CARBON, .95f, .4f + p.life * .4f, 1.f); set(R_POLYMER, p.life > .25f ? .85f : .3f, .2f, .5f + p.life * .5f); }
-  else set(R_CARBON, .25f, .15f, .4f);
+  if (p.life > .05f) { set(R_CARBON, .95f, .4f + p.life * .4f, 1.f); set(R_POLYMER, .95f, .6f, .7f + p.life * .5f); }
+  else { set(R_CARBON, .25f, .15f, .4f); set(R_POLYMER, .35f, .3f, .55f); }
   set(R_LEAD, p.biome == B_BARREN || p.biome == B_VOLCANIC ? .5f : .15f, .2f, .5f);
   set(R_URANIUM, p.radiation > .7f || p.biome == B_VOLCANIC ? .5f : .06f, .15f, .45f);
 }
@@ -173,7 +174,7 @@ SystemDesc system(int gx, int gy) {
   Rng r(s.seed);
   int sx, sy; findStart(sx, sy);
   bool start = gx == sx && gy == sy;
-  s.distLy = distance(sx, sy, gx, gy); s.danger = saturate(s.distLy / 90.f);
+  s.distLy = distance(sx, sy, gx, gy); s.danger = saturate(s.distLy / 45.f);
   s.name = makeName(r);
   float roll = r.f();
   if (start) roll = .6f;
@@ -209,10 +210,10 @@ SystemDesc system(int gx, int gy) {
       if (forced[i] == F_GAS) { p.biome = B_GAS; p.massE = 110; p.radiusE = 9.4f; p.gravity = 12; p.tempC = -150; p.pressure = 100; p.rings = true; }
       else { p.massE = 1; p.radiusE = 1; climate(p, s, pr, forced[i]); resources(p, pr, 1.1f); }
       auto need = [&](int res, float v) { p.res[res] = std::max(p.res[res], v); };
-      if (forced[i] == F_FOREST) { need(R_IRON, .7f); need(R_COPPER, .5f); need(R_CARBON, .9f); need(R_POLYMER, .7f); need(R_ICE, .6f); p.res[R_TUNGSTEN] = 0; }
-      if (forced[i] == F_TOXIC) { need(R_TUNGSTEN, .6f); need(R_POLYMER, .6f); need(R_LEAD, .3f); }
-      if (forced[i] == F_DESERT) { need(R_SILICON, .9f); need(R_TITANIUM, .5f); need(R_COPPER, .6f); need(R_URANIUM, .25f); }
-      if (forced[i] == F_ICE) { need(R_ICE, 1.f); need(R_DEUTERIUM, .8f); need(R_IRON, .4f); }
+      if (forced[i] == F_FOREST) { need(R_IRON, .95f); need(R_COPPER, .5f); need(R_CARBON, .9f); need(R_POLYMER, .95f); need(R_ICE, .6f); p.res[R_TUNGSTEN] = 0; }
+      if (forced[i] == F_TOXIC) { need(R_TUNGSTEN, .6f); need(R_POLYMER, .95f); need(R_IRON, .7f); need(R_LEAD, .3f); }
+      if (forced[i] == F_DESERT) { need(R_IRON, .85f); need(R_POLYMER, .6f); need(R_SILICON, .9f); need(R_TITANIUM, .5f); need(R_COPPER, .6f); need(R_URANIUM, .25f); }
+      if (forced[i] == F_ICE) { need(R_ICE, 1.f); need(R_DEUTERIUM, .8f); need(R_IRON, .7f); need(R_POLYMER, .5f); }
       s.planets.push_back(p);
     }
     s.planets.back().name = "Колосс";
@@ -232,9 +233,10 @@ SystemDesc system(int gx, int gy) {
     // минимум для выживания: железо и топливо где-нибудь в системе
     PlanetDesc* first = nullptr; for (auto& p : s.planets) if (p.landable()) { first = &p; break; }
     if (!first) { PlanetDesc p; p.seed = hashU(s.seed + 999u); Rng pr(p.seed); p.orbitAU = a; p.name = makeName(pr); p.massE = .3f; p.radiusE = .7f; climate(p, s, pr, F_NONE); resources(p, pr, 1); s.planets.push_back(p); first = &s.planets.back(); }
-    bool fe = false, fuel = false;
-    for (auto& p : s.planets) { if (p.res[R_IRON] > 0) fe = true; if (p.res[R_DEUTERIUM] > 0 || p.res[R_ICE] > 0) fuel = true; }
-    if (!fe) first->res[R_IRON] = .4f;
+    bool fe = false, fuel = false, poly = false;
+    for (auto& p : s.planets) { if (p.res[R_IRON] > 0) fe = true; if (p.res[R_DEUTERIUM] > 0 || p.res[R_ICE] > 0) fuel = true; if (p.res[R_POLYMER] > 0) poly = true; }
+    if (!fe) first->res[R_IRON] = .7f;
+    if (!poly) first->res[R_POLYMER] = .5f;
     if (!fuel) first->res[R_ICE] = .4f;
   }
   for (size_t i = 0; i < s.planets.size(); i++) {
