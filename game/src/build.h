@@ -6,8 +6,8 @@
 #include <memory>
 
 enum Module { MD_FOUNDATION, MD_ROOM, MD_WALL, MD_SOLAR, MD_O2GEN, MD_WATER, MD_GARDEN, MD_LIGHT,
-              MD_CAMPFIRE, MD_BED, MD_PLOT, MD_HUT, MD_FENCE, MD_COUNT };   // деревянное: без железа и без энергии
-inline bool edgeModule(int t) { return t == MD_WALL || t == MD_FENCE; }   // стоят на краю клетки
+              MD_CAMPFIRE, MD_BED, MD_PLOT, MD_HUT, MD_FENCE, MD_SPIKES, MD_WELL, MD_TOTEM, MD_COUNT };   // деревянное: без железа и без энергии
+inline bool edgeModule(int t) { return t == MD_WALL || t == MD_FENCE || t == MD_SPIKES; }   // стоят на краю клетки
 inline bool roomModule(int t) { return t == MD_ROOM || t == MD_HUT; }     // в них можно войти
 struct ModuleDef { const char *name, *info; Cost need[3]; float power; };   // power: + даёт, − берёт (ед./с)
 const ModuleDef& moduleDef(int t);

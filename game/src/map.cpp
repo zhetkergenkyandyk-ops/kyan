@@ -278,6 +278,7 @@ void Game::uiMap() {
   };
   auto facts = [&](const PlanetDesc& p) {
     ImGui::TextColored({.5f, .88f, 1, 1}, "%s — %s", p.name.c_str(), biomeName(p.biome));
+    if (p.relief || p.theme) ImGui::TextColored({1, .82f, .5f, 1}, "%s%s%s", reliefName(p.relief), p.relief && p.theme ? " · " : "", themeName(p.theme));
     ImGui::Text("Орбита %.2f а.е. · лун %d%s", p.orbitAU, space::moonCount(p), p.rings ? " · кольца" : "");
     if (p.landable()) {
       ImGui::Text("Тяжесть %.2f g · %.0f °C · %.2f атм", p.gravity / 9.81f, p.tempC, p.pressure);

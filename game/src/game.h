@@ -60,6 +60,7 @@ struct Game {
   uint64_t plantKey(uint64_t id) const { return id ^ ((uint64_t)system.seed * 0x9E3779B97F4A7C15ull) ^ ((uint64_t)pidx << 56); }
   uint64_t chopId = 0; int chopHits = 0; float gatherT = 0; bool nearFire = false;
   void chop();                                  // удар топором
+  void butcher(int beast);                      // разделал порцию туши
   void gather(const Planet::Plant& plant);      // срублено или сорвано: добыча в трюм
   static int chopsNeeded(const Planet::Plant& p);
   void sleep();

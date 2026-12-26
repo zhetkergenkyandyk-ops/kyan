@@ -18,6 +18,9 @@ const ModuleDef& moduleDef(int t) {
     {"Грядка", "сама растит плоды; E — собрать урожай", {{R_WOOD, 2}, {R_BERRY, 2}, {0, 0}}, 0},
     {"Хижина", "деревянный дом: тепло и защита от зверей без энергии", {{R_WOOD, 12}, {R_FIBER, 6}, {0, 0}}, 0},
     {"Частокол", "деревянная стена на краю клетки", {{R_WOOD, 2}, {0, 0}, {0, 0}}, 0},
+    {"Колья", "острая стена: хищник, что лезет, ранит себя", {{R_WOOD, 3}, {R_BONE, 2}, {0, 0}}, 0},
+    {"Колодец", "копит воду без энергии; E — набрать", {{R_WOOD, 6}, {R_FIBER, 2}, {0, 0}}, 0},
+    {"Костяной тотем", "хищники обходят это место", {{R_BONE, 6}, {R_HIDE, 2}, {R_WOOD, 2}}, 0},
   };
   return d[clampi(t, 0, MD_COUNT - 1)];
 }
@@ -67,7 +70,9 @@ void Builder::boxes(const Base& b, const Piece& p, vec3 origin, std::vector<AABB
         } else out.push_back(sideBox(c, s, -h, h, 0, FLOOR));
       }
     } break;
-    case MD_WALL: case MD_FENCE: out.push_back(sideBox(c, p.rot, -h, h, 0, 2.3f, .25f)); break;
+    case MD_WALL: case MD_FENCE: case MD_SPIKES: out.push_back(sideBox(c, p.rot, -h, h, 0, 2.3f, .25f)); break;
+    case MD_WELL: out.push_back(box3(c + vec3(-.8f, 0, -.8f), c + vec3(.8f, .9f, .8f))); break;
+    case MD_TOTEM: out.push_back(box3(c + vec3(-.25f, 0, -.25f), c + vec3(.25f, 2.6f, .25f))); break;
     case MD_CAMPFIRE: out.push_back(box3(c + vec3(-.55f, 0, -.55f), c + vec3(.55f, .4f, .55f))); break;
     case MD_BED: out.push_back(box3(c + vec3(-.6f, 0, -1.1f), c + vec3(.6f, .42f, 1.1f))); break;
     case MD_PLOT: out.push_back(box3(c + vec3(-1.4f, 0, -1.1f), c + vec3(1.4f, .28f, 1.1f))); break;
@@ -264,6 +269,7 @@ void Builder::tick(float dt, float sun, float humidity, int sx, int sy, int plan
     b.powered = b.charge > .5f || b.gen >= b.use;
     for (Piece& p : b.pieces) {
       if (p.type == MD_PLOT) p.stored = std::min(6.f, p.stored + dt / 120.f * (.6f + std::max(0.f, humidity)));
+      if (p.type == MD_WELL) p.stored = std::min(8.f, p.stored + dt / 90.f * (.5f + std::max(0.f, humidity)));
       if (!b.powered) continue;
       if (p.type == MD_WATER && live) p.stored = std::min(4.f, p.stored + dt * std::max(0.f, humidity) / 90.f);
       if (p.type == MD_GARDEN) p.stored = std::min(4.f, p.stored + dt / 220.f * (rainwater ? 1.6f : 1.f));
@@ -414,6 +420,31 @@ void Builder::draw(Frame& f, const Base& b, vec3 o, float time, float (*ground)(
         mat4 R = T * rotY(p.rot == 0 ? PI * .5f : p.rot == 1 ? 0 : p.rot == 2 ? -PI * .5f : PI);
         f.add(g.wall.get(), R, g.wood); break;
       }
+      case MD_SPIKES: {
+        float x = (float)DIR[p.rot][0], z = (float)DIR[p.rot][1]; vec3 along_{std::fabs(z), 0, std::fabs(x)};
+        for (int i = 0; i < 12; i++) {
+          vec3 at = c + vec3(x * 1.85f, 0, z * 1.85f) + along_ * (-1.83f + i * .333f);
+          mat4 M = translate(at) * rotX(z * .5f) * rotZ(-x * .5f);   // наклонены наружу
+          f.add(g.ghostCube.get(), M * translate(vec3(0, .6f, 0)) * scale(vec3(.11f, 1.2f, .11f)), g.woodDark);
+          f.add(g.ghostCube.get(), M * translate(vec3(0, 1.32f, 0)) * scale(vec3(.055f, .26f, .055f)), g.stone);
+        }
+        f.add(g.ghostCube.get(), translate(c + vec3(x * 1.85f, .45f, z * 1.85f)) * scale(vec3(x != 0 ? .12f : 3.9f, .12f, z != 0 ? .12f : 3.9f)), g.wood);
+        break;
+      }
+      case MD_WELL: {
+        for (int i = 0; i < 12; i++) { float a = i * TAU / 12; for (int row = 0; row < 3; row++) f.add(g.ghostCube.get(), translate(c + vec3(std::cos(a + row * .26f) * .68f, .13f + row * .25f, std::sin(a + row * .26f) * .68f)) * rotY(-a - row * .26f) * scale(vec3(.24f, .24f, .34f)), g.stone); }
+        for (int s = -1; s <= 1; s += 2) f.add(g.ghostCube.get(), translate(c + vec3(s * .72f, .95f, 0)) * scale(vec3(.12f, 1.9f, .12f)), g.woodDark);
+        for (int s = -1; s <= 1; s += 2) f.add(g.ghostCube.get(), translate(c + vec3(0, 2.0f, s * .3f)) * rotX(s * .55f) * scale(vec3(1.8f, .07f, .72f)), g.wood);
+        f.add(g.ghostCube.get(), translate(c + vec3(0, 1.55f, 0)) * scale(vec3(1.45f, .1f, .1f)), g.woodDark);
+        break;
+      }
+      case MD_TOTEM: {
+        f.add(g.ghostCube.get(), translate(c + vec3(0, 1.2f, 0)) * scale(vec3(.22f, 2.4f, .22f)), g.woodDark);
+        for (int i = 0; i < 3; i++) { float y = .9f + i * .55f; for (int s = -1; s <= 1; s += 2) f.add(g.ghostCube.get(), translate(c + vec3(s * (.34f - i * .03f), y + .12f, 0)) * rotZ(s * .7f) * scale(vec3(.55f, .08f, .08f)), g.stone); }
+        f.add(g.ghostCube.get(), translate(c + vec3(0, 2.55f, .03f)) * scale(vec3(.42f, .38f, .34f)), g.stone);
+        for (int s = -1; s <= 1; s += 2) { f.add(g.ghostCube.get(), translate(c + vec3(s * .1f, 2.6f, .21f)) * scale(vec3(.09f, .09f, .02f)), g.woodDark); f.add(g.ghostCube.get(), translate(c + vec3(s * .34f, 2.82f, 0)) * rotZ(-s * .8f) * scale(vec3(.4f, .09f, .09f)), g.stone); }
+        break;
+      }
       case MD_CAMPFIRE: {
         for (int i = 0; i < 9; i++) { float a = i * TAU / 9; f.add(g.ghostCube.get(), translate(c + vec3(std::cos(a) * .52f, .08f, std::sin(a) * .52f)) * rotY(-a) * scale(vec3(.2f, .17f + .03f * (i % 3), .26f)), g.stone); }
         for (int i = 0; i < 4; i++) f.add(g.ghostCube.get(), translate(c + vec3(0, .17f, 0)) * rotY(i * PI * .25f) * rotZ(.3f) * scale(vec3(.78f, .1f, .11f)), g.woodDark);
@@ -493,7 +524,9 @@ void Builder::ghost(Frame& f, const Spot& s, vec3 o, float time) {
     case MD_CAMPFIRE: cube(c + vec3(0, .25f, 0), {1.1f, .5f, 1.1f}); break;
     case MD_BED: cube(c + vec3(0, .25f, 0), {1.2f, .5f, 2.2f}); break;
     case MD_PLOT: cube(c + vec3(0, .15f, 0), {2.8f, .3f, 2.2f}); break;
-    case MD_WALL: case MD_FENCE: { float x = (float)DIR[s.p.rot][0], z = (float)DIR[s.p.rot][1]; cube(c + vec3(x * 1.88f, 1.15f, z * 1.88f), {x != 0 ? .25f : CELL, 2.3f, z != 0 ? .25f : CELL}); break; }
+    case MD_WELL: cube(c + vec3(0, 1.0f, 0), {1.7f, 2.0f, 1.7f}); break;
+    case MD_TOTEM: cube(c + vec3(0, 1.35f, 0), {.8f, 2.7f, .5f}); break;
+    case MD_WALL: case MD_FENCE: case MD_SPIKES: { float x = (float)DIR[s.p.rot][0], z = (float)DIR[s.p.rot][1]; cube(c + vec3(x * 1.88f, 1.15f, z * 1.88f), {x != 0 ? .25f : CELL, 2.3f, z != 0 ? .25f : CELL}); break; }
     case MD_SOLAR: cube(c + vec3(0, 1.35f, 0), {3.2f, .15f, 2.2f}); cube(c + vec3(0, .6f, 0), {.2f, 1.2f, .2f}); break;
     case MD_O2GEN: cube(c + vec3(0, .68f, 0), {1.5f, 1.35f, 1.1f}); break;
     case MD_WATER: cube(c + vec3(0, .65f, 0), {1.1f, 1.3f, 1.1f}); break;

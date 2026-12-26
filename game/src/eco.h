@@ -4,6 +4,7 @@
 #include "gait.h"
 #include "planet.h"
 #include <memory>
+#include <map>
 #include <unordered_map>
 
 struct Bone { vec3 a, b; float ra = .1f, rb = .1f; };
@@ -13,6 +14,25 @@ enum BState { BS_IDLE, BS_WALK, BS_GRAZE, BS_DRINK, BS_SLEEP, BS_FLEE, BS_DEFEND
 enum CallKind { CALL_VOICE, CALL_GROWL, CALL_ROAR, CALL_DEATH };
 const char* stateName(int s);
 const char* tacticName(int t);
+
+// телосложение: по нему видно, чего от зверя ждать. Травоядные — копыта и глаза по бокам, хищники — когти, клыки и взгляд вперёд
+enum Form { FM_GRAZER, FM_ANTLER, FM_SHELL, FM_LONGNECK, FM_TUSKER, FM_SPINY, FM_RUNNER, FM_CRESTED,   // травоядные
+            FM_CAT, FM_WOLF, FM_BEAR, FM_RAPTOR, FM_CRAWLER, FM_SABRE,                                   // хищники
+            FM_OTHER, FM_COUNT };
+const char* formName(int f);
+// чем травоядное отвечает
+enum Defense { DF_FLEE, DF_CHARGE, DF_KICK, DF_ARMOR, DF_SPINES, DF_MOB };
+
+// что вид понял о человеке по его поступкам (всё 0..1); переживает перелёты и сохраняется
+struct Memory {
+  float fear = 0;    // человек убивает и ранит
+  float anger = 0;   // пора давать отпор
+  float trust = 0;   // спокойно стоит рядом и кормит
+  float guns = 0;    // знает, что такое выстрел: уклоняется и заходит со спины
+  float fire = 0;    // сигнальные огни не так уж страшны
+  float chase = 0;   // человек убегает — значит, добыча
+  int told = 0;      // о чём человеку уже сообщили (биты)
+};
 
 struct BeastKind {
   std::string name, role, traits, advice;   // для сканера
@@ -29,6 +49,8 @@ struct BeastKind {
   float sight = 40;                         // дальность зрения, м
   int meat = 2;                             // порций биомассы в туше
   bool nocturnal = false, defends = false;  // ночной; отбивается, когда ранен
+  int form = FM_OTHER, defense = DF_FLEE;
+  float aggression = .5f, caution = .5f;    // нрав вида: как охотно нападает и как легко отступает
   int count = 6;                            // сколько особей держится в округе
   float threat() const;                     // 0..1 — насколько опасен
 };
@@ -49,7 +71,7 @@ struct Genes {
   static Genes mix(const Genes& a, const Genes& b, Rng& r, float mutation = .05f);   // потомок: от каждого из родителей + мутации
   void clamp();
 };
-enum DeathCause { DIE_HUNTED, DIE_HUMAN, DIE_STARVE, DIE_THIRST, DIE_WEATHER, DIE_AGE, DIE_COUNT };
+enum DeathCause { DIE_HUNTED, DIE_HUMAN, DIE_STARVE, DIE_THIRST, DIE_WEATHER, DIE_AGE, DIE_EXHAUST, DIE_COUNT };
 const char* deathName(int c);
 
 struct Lineage {   // летопись вида на этой планете
@@ -67,7 +89,7 @@ struct Beast {
   int state = BS_IDLE;
   std::vector<mat4> bones; mat4 M, prevM; bool fresh = true;
   gait::State gait; float acc = 0;          // физика походки под управлением нейросети
-  float hunger = .4f, thirst = .3f, stamina = 1, age = 1, think = 0, crouch = 0, leap = -1, cool = 0, stun = 0;
+  float hunger = .4f, thirst = .3f, fatigue = 0, stamina = 1, age = 1, think = 0, crouch = 0, leap = -1, cool = 0, stun = 0;
   float meat = 0, deadFor = 0, bleed = 0, watched = 0, lie = 0, drip = 0;
   float orbit = 0;                          // угол при кружении вокруг жертвы
   float roll = 1;                           // на какой бок падает туша: раны остаются сверху
@@ -88,6 +110,9 @@ struct Beast {
 
 struct Prey {                               // человек, как его видят звери
   vec3 pos, look{0, 0, -1}; bool outside = false, crouch = false; float noise = 8, health = 100;
+  bool ranged = false, armed = false, running = false;   // что в руках и бежит ли
+  float stealth = 1;                                     // камуфляж: во столько раз хуже заметен
+  bool repel = false;                                    // пахнет отпугивающей травой: первым никто не нападёт
 };
 struct Flare { vec3 pos, vel; float left = 25; bool landed = false; };
 
@@ -109,6 +134,16 @@ struct Ecosystem {
   float calm = 0, nextHunt = 60;            // передышка между нападениями; когда кто-то придёт проверить человека
   int statKills = 0, statBirths = 0, statAttacks = 0, statHunts = 0;
   std::vector<Lineage> lines;               // по одной на вид
+  std::map<uint32_t, Memory> memory;        // по виду (uid); не очищается при смене планеты
+  std::vector<std::string> lessons;         // что звери только что поняли — сказать человеку
+  float thorns = 0;                         // сколько человек укололся об иглы (забирает игра)
+  Memory& mind(int kind) { return memory[kinds[(size_t)kind].uid]; }
+  std::string memoryText(int kind) const;
+  float exposure(const Beast& b) const;     // насколько мех не по погоде: больше .35 — зверь гибнет
+  const char* ailment(const Beast& b) const; // что с ним не так (nullptr — здоров)
+  bool feed(int i);                         // угостить плодами: доверие растёт
+  void prick(vec3 mid, vec3 half, float dt); // колья: ранят хищника, прижавшегося к отрезку mid±half
+  void lure(vec3 at, float range);          // приманка: хищники идут на запах
   float gravity = 1, temperature = 15;      // мир, к которому приспосабливаются
   float vision = 1, rain = 0, growClock = 0;   // погода: дальность чутья и дождь, от которого отрастает трава
   float maxHp(const Beast& b) const { return kinds[b.kind].hp * b.gene.size * b.gene.size; }
@@ -135,6 +170,7 @@ struct Ecosystem {
 
   Rng rng{1};
 private:
+  float learnT = 0, airT = 20, deathNewsT = 0;
   float time = 0, birthTimer = 30, respawnTimer = 30, packTurn = 0;
   bool hadHunters = false;
   void place(const Planet& p, Beast& b, vec3 around, float r0, float r1);
@@ -158,7 +194,7 @@ private:
   float waterT = 0;
 };
 
-BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, bool big = false);
+BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, bool big = false, int form = -1);
 BeastKind planWater(const PlanetDesc& d, int tactic, uint32_t seed);
 bool liquidWater(const PlanetDesc& d);      // вода не замёрзла и это не лава
 float waterDepthFor(int tactic);

@@ -44,8 +44,14 @@ static std::string beastName(Rng& r) {
   return s;
 }
 
+const char* formName(int f) {
+  static const char* n[FM_COUNT] = {"пасущийся", "рогач", "панцирник", "долгошей", "клыкач", "иглоспин", "бегунец", "гребенчатый",
+                                    "кошачий", "волчий", "медвежий", "ящер-двуног", "ползун", "саблезуб", ""};
+  return f >= 0 && f < FM_COUNT ? n[f] : "";
+}
+
 // ---------------- строение тела ----------------
-BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, bool big) {
+BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, bool big, int form) {
   if (diet == 3) return planWater(d, tactic, seed);
   Rng r(seed); BeastKind k; k.diet = diet; k.tactic = tactic; k.seed = seed; k.uid = hashU(seed * 2654435761u + (uint32_t)tactic); k.name = beastName(r);
   float g = d.gravity / 9.81f;
@@ -62,19 +68,49 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
   if (tactic == TC_DIVER) size *= 2.1f;
   if (tactic == TC_SOARER) size *= 8.5f;
   if (big) size *= 1.4f;
+  // телосложение и пропорции к нему
+  if (diet == 0) k.form = form >= 0 ? form : (int)(hashU(seed * 7u + 3u) % 8u);
+  else if (diet == 1) {
+    static const int by[4][3] = {{FM_CAT, FM_SABRE, FM_CRAWLER}, {FM_WOLF, FM_RAPTOR, FM_WOLF}, {FM_CAT, FM_CRAWLER, FM_RAPTOR}, {FM_BEAR, FM_RAPTOR, FM_SABRE}};
+    int row = pack ? 1 : night ? 2 : apex ? 3 : 0;
+    k.form = form >= 0 ? form : by[row][hashU(seed * 7u + 5u) % 3u];
+  }
+  float fSize = 1, fLeg = 1, fNeck = 1, fTail = 1, fBody = 1, fLen = 1, fHead = 1, fRun = 1, fHp = 1, fBite = 1;
+  switch (k.form) {
+    case FM_ANTLER: fLeg = 1.25f; fBody = .85f; fTail = .45f; fRun = 1.12f; break;
+    case FM_SHELL: fLeg = .62f; fBody = 1.4f; fLen = 1.1f; fNeck = .55f; fRun = .72f; fHp = 1.5f; break;
+    case FM_LONGNECK: fSize = 1.35f; fLeg = 1.3f; fNeck = 2.6f; fHead = .68f; fTail = 1.4f; fRun = .9f; break;
+    case FM_TUSKER: fSize = 1.2f; fBody = 1.3f; fLeg = .85f; fNeck = .5f; fHead = 1.25f; fHp = 1.35f; break;
+    case FM_SPINY: fSize = .7f; fLeg = .7f; fBody = 1.15f; fNeck = .5f; fRun = .8f; break;
+    case FM_RUNNER: fSize = .68f; fLeg = 1.3f; fBody = .8f; fNeck = 1.3f; fTail = 1.3f; fRun = 1.28f; fHp = .7f; break;
+    case FM_CRESTED: fLeg = 1.05f; fNeck = 1.25f; fHead = .95f; break;
+    case FM_CAT: fBody = .9f; fTail = 1.5f; fNeck = .8f; fRun = 1.1f; break;
+    case FM_WOLF: fLeg = 1.15f; fBody = .9f; break;
+    case FM_BEAR: fBody = 1.35f; fLeg = .8f; fTail = .25f; fHead = 1.15f; fHp = 1.4f; fRun = .9f; fBite = 1.15f; break;
+    case FM_RAPTOR: fLeg = 1.2f; fBody = .85f; fTail = 1.7f; fNeck = 1.4f; fRun = 1.12f; fHp = .9f; break;
+    case FM_CRAWLER: fLeg = .7f; fBody = .95f; fLen = 1.35f; fNeck = .6f; fTail = .7f; break;
+    case FM_SABRE: fSize = 1.1f; fBody = 1.1f; fHead = 1.2f; fBite = 1.3f; fRun = .95f; break;
+    default: break;
+  }
+  size *= fSize;
   k.size = size;
   k.legs = diet == 2 ? 0 : apex ? (g > 1.15f || r.chance(.3f) ? 6 : 4) : pack || stalker ? (toxic && r.chance(.3f) ? 6 : 4) : (g > 1.15f ? (r.chance(.6f) ? 6 : 4) : toxic && r.chance(.45f) ? 6 : r.chance(.22f) ? 2 : 4);
+  if (k.form == FM_RUNNER || k.form == FM_RAPTOR) k.legs = 2;
+  else if (k.form == FM_CRAWLER) k.legs = 6;
+  else if (k.form == FM_SHELL || k.form == FM_TUSKER || k.form == FM_ANTLER || k.form == FM_LONGNECK || k.form == FM_CAT || k.form == FM_WOLF || k.form == FM_BEAR || k.form == FM_SABRE) k.legs = g > 1.25f && k.form == FM_SHELL ? 6 : 4;
   float bodyR = .24f * size * std::sqrt(stocky) * r.range(.85f, 1.15f) * (pack ? .86f : 1) * (big ? 1.1f : 1);
   float L = size * (k.legs == 6 ? r.range(1.0f, 1.35f) : k.legs == 2 ? r.range(.45f, .6f) : r.range(.6f, 1.0f)) * (cold ? .85f : 1) * (stalker ? 1.18f : 1);
   float legLen = size * r.range(.55f, .85f) / std::pow(g, .55f) * (hot ? 1.12f : cold ? .8f : 1) * (diet == 1 ? 1.08f : 1) * (k.legs == 6 ? .8f : 1) * (pack ? 1.1f : stalker ? .82f : apex ? .9f : 1);
-  float legR = .062f * size * stocky * (k.legs == 2 ? 1.3f : 1) * (apex ? 1.15f : pack ? .9f : 1);
+  bodyR *= fBody; L *= fLen; legLen *= fLeg;
+  float legR = .062f * size * stocky * (fBody > 1.2f ? 1.25f : 1) * (k.legs == 2 ? 1.3f : 1) * (apex ? 1.15f : pack ? .9f : 1);
   float hipY = legLen * .93f + bodyR * .25f;
   float cy = hipY + bodyR * .35f;
   k.hipY = cy; k.bodyLen = L;
-  float headR = bodyR * r.range(.55f, .72f) * (diet == 1 ? 1.14f : 1) * (apex ? 1.18f : 1);
+  float headR = bodyR * r.range(.55f, .72f) * (diet == 1 ? 1.14f : 1) * (apex ? 1.18f : 1) * fHead / std::sqrt(fBody);
   float neckL = size * r.range(.18f, diet == 0 ? .6f : .32f) * (g > 1.2f ? .7f : 1) * (apex ? .7f : 1);
   float neckUp = r.range(.35f, 1.0f) * (diet == 1 ? .6f : 1);
-  float tailL = size * r.range(.25f, .95f) * (cold ? .6f : 1) * (k.legs == 2 ? 1.4f : 1) * (stalker ? 1.45f : 1);
+  neckL *= fNeck; if (k.form == FM_LONGNECK) neckUp = 2.2f;
+  float tailL = size * r.range(.25f, .95f) * (cold ? .6f : 1) * (k.legs == 2 ? 1.4f : 1) * (stalker ? 1.45f : 1) * fTail;
   auto bone = [&](vec3 a, vec3 b, float ra, float rb) { k.bones.push_back({a, b, ra, rb}); return (int)k.bones.size() - 1; };
 
   if (diet == 2) {
@@ -143,23 +179,38 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
   k.speed = (diet == 1 ? 1.4f : 1.0f) * std::sqrt(legL) * 1.1f;
   k.run = (diet == 1 ? 6.6f : 5.4f) * std::sqrt(legL) / std::pow(g, .25f) * (pack ? 1.06f : stalker ? 1.12f : apex ? .82f : night ? 1.04f : 1);
   k.run = std::min(k.run, diet == 1 ? 7.4f : 6.6f);   // человек бежит 5.6 м/с — шанс уйти должен быть
+  k.run = std::min(k.run * fRun, diet == 1 ? 7.8f : 7.0f);
   k.stride = std::max(.35f, legLen * (k.legs == 6 ? .7f : .95f));
   k.hp = 26 * size * size * stocky * (apex ? 1.5f : big ? 1.2f : 1) + (diet == 1 ? 14 : 4);
   if (tactic == TC_SOARER) k.hp = 160;
+  k.hp *= fHp;
   float danger = 1 + d.danger * .5f;
   k.bite = danger * (pack ? 6.f : stalker ? 13.f : apex ? 22.f : night ? 10.f : tactic == TC_DIVER ? 8.f : big ? 9.f : 4.f);
+  k.bite *= fBite;
+  if (diet == 0) {
+    static const int def[8] = {DF_FLEE, DF_CHARGE, DF_ARMOR, DF_KICK, DF_CHARGE, DF_SPINES, DF_FLEE, DF_MOB};
+    k.defense = def[k.form % 8];
+    k.bite = danger * (k.form == FM_TUSKER ? 13.f : k.form == FM_LONGNECK ? 14.f : k.form == FM_ANTLER ? 10.f : k.form == FM_SHELL ? 8.f : 6.f);
+  }
+  k.aggression = r.range(.2f, .9f); k.caution = r.range(.15f, .85f);
   k.voice = clampf(1.3f / size * (d.pressure > 1.3f ? .8f : d.pressure < .5f ? 1.35f : 1), .3f, 3.f);
   k.sight = (diet == 1 ? 46.f : 34.f) * (stalker ? 1.15f : apex ? 1.2f : 1) * (d.humidity > .7f ? .85f : 1);
   k.meat = diet == 2 ? (tactic == TC_DIVER ? 2 : tactic == TC_SOARER ? 7 : 1) : std::max(1, (int)std::lround(size * size * stocky * 1.8f) + (cold ? 1 : 0));
   k.meat = std::min(k.meat, 9);
-  k.nocturnal = night; k.defends = big;
+  k.nocturnal = night; k.defends = diet == 0 && k.defense != DF_FLEE;
   k.role = big && diet == 0 ? "крупное травоядное" : tacticName(tactic);
+  if (k.form != FM_OTHER) k.role += std::string(" · ") + formName(k.form);
   k.advice = tactic == TC_PACK ? "Нападают по очереди, окружая. Огонь и дробь разгоняют стаю."
     : tactic == TC_STALKER ? "Крадётся, пока вы не смотрите. Оборачивайтесь."
     : tactic == TC_APEX ? "Перед броском ревёт. Не связывайтесь без дробовика — уходите к кораблю."
     : tactic == TC_NIGHT ? "Охотится ночью. Сигнальный огонь отгоняет."
     : tactic == TC_DIVER ? "Пикирует сверху. Бейте на выходе из пике."
-    : big ? "Мирное, но раненое бросается в ответ. Много мяса."
+    : k.defense == DF_CHARGE && diet == 0 ? "Мирное, но за себя бодается. Не стойте на пути."
+    : k.defense == DF_KICK && diet == 0 ? "Бьёт ногами. Вблизи опасен."
+    : k.defense == DF_ARMOR && diet == 0 ? "Панцирь гасит удары. Цельтесь в голову."
+    : k.defense == DF_SPINES && diet == 0 ? "Колется: ближним оружием бить себе дороже."
+    : k.defense == DF_MOB && diet == 0 ? "Стадо защищается всем скопом."
+    : big ? "Крупное и мирное. Много мяса."
     : tactic == TC_SOARER ? "Безобидный исполин неба. Подбить трудно, мяса много."
     : diet == 2 ? "Безобидно." : "Мирное. Туша — это топливо.";
 
@@ -189,7 +240,7 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
 
 // ---------------- наследственность ----------------
 const char* Genes::name(int i) { static const char* n[] = {"рост", "скорость", "чутьё", "обмен веществ", "плодовитость", "густота меха", "светлота окраса", "смелость"}; return n[i]; }
-const char* deathName(int c) { static const char* n[] = {"хищники", "человек", "голод", "жажда", "холод и жара", "старость"}; return n[c]; }
+const char* deathName(int c) { static const char* n[] = {"хищники", "человек", "голод", "жажда", "холод и жара", "старость", "изнеможение"}; return n[c]; }
 void Genes::clamp() {
   size = clampf(size, .7f, 1.35f); speed = clampf(speed, .75f, 1.35f); sense = clampf(sense, .7f, 1.4f); metab = clampf(metab, .65f, 1.4f); fert = clampf(fert, .6f, 1.5f);
   coat = saturate(coat); shade = saturate(shade); bold = saturate(bold);
@@ -206,11 +257,28 @@ Genes Genes::mix(const Genes& a, const Genes& b, Rng& r, float mutation) {
 }
 
 float Ecosystem::thermalStress(const Beast& b) const { return std::fabs(b.gene.coat - lines[(size_t)b.kind].idealCoat); }
+float Ecosystem::exposure(const Beast& b) const {
+  // нужный мех — по воздуху сейчас: ночь, снегопад и буря холоднее дня; лёжа и в стаде теплее
+  float need = saturate((20 - airT) / 55), d = b.gene.coat - need;
+  if (d < 0 && b.state == BS_SLEEP) d *= .7f;
+  return std::fabs(d);
+}
+const char* Ecosystem::ailment(const Beast& b) const {
+  if (!b.alive() || kinds[(size_t)b.kind].diet >= 2) return nullptr;
+  float need = saturate((20 - airT) / 55);
+  if (b.hunger >= .96f) return "умирает от голода";
+  if (b.thirst >= .96f) return "умирает от жажды";
+  if (exposure(b) > .4f) return b.gene.coat < need ? "замерзает" : "перегревается";
+  if (b.fatigue > .85f) return "выбился из сил";
+  if (b.hunger > .8f) return "истощён голодом";
+  return nullptr;
+}
 float Ecosystem::visibility(const Beast& b) const { return 1 + std::fabs(b.gene.shade - lines[(size_t)b.kind].idealShade) * 1.3f + (b.gene.size - 1) * .5f; }
 float Ecosystem::mobility(const Beast& b) const {
   float m = b.gene.speed / std::pow(b.gene.size, .2f);
   m *= 1 - std::max(0.f, b.gene.size - 1) * std::max(0.f, gravity - .9f) * .7f;   // крупным тяжело при большой тяжести
-  if (b.hunger > .85f) m *= .85f;
+  if (b.hunger > .85f) m *= .8f;
+  if (b.fatigue > .7f) m *= 1 - (b.fatigue - .7f) * 1.3f;   // уставший еле тащится
   if (b.pregnant >= 0) m *= .88f;
   if (b.years > b.lifespan * .8f) m *= .85f;   // старики отстают
   return m * (1 - std::max(0.f, thermalStress(b) - .3f) * .35f);
@@ -320,7 +388,7 @@ void Ecosystem::breed(const Planet& p) {
 }
 
 // ---------------- заселение ----------------
-void Ecosystem::clear() { kinds.clear(); beasts.clear(); calls.clear(); flares.clear(); lamps.clear(); blood.clear(); shore.clear(); lines.clear(); grass.clear(); chain = Chain(); statKills = statBirths = statAttacks = statHunts = 0; }
+void Ecosystem::clear() { lessons.clear(); thorns = 0; kinds.clear(); beasts.clear(); calls.clear(); flares.clear(); lamps.clear(); blood.clear(); shore.clear(); lines.clear(); grass.clear(); chain = Chain(); statKills = statBirths = statAttacks = statHunts = 0; }
 
 void Ecosystem::place(const Planet& p, Beast& b, vec3 around, float r0, float r1) {
   vec3 at = around;
@@ -340,6 +408,7 @@ void Ecosystem::revive(const Planet& p, Beast& b, vec3 around, float r0, float r
   b.gene = sample(kind); b.female = rng.chance(.55f); b.lifespan = rng.range(700, 1300) / b.gene.metab; b.years = age > 0 ? rng.range(0, b.lifespan * .55f) : 0; b.breedCool = rng.range(20, 120);
   b.hp = k.hp * b.gene.size * b.gene.size * (.5f + .5f * age);
   b.t = rng.range(0, 100); b.phase = rng.f(); b.call = rng.range(2, 14); b.hunger = rng.range(.15f, .6f); b.thirst = rng.range(.1f, .6f); b.think = rng.f() * .3f;
+  if (rng.chance(.04f)) { b.hunger = rng.range(.82f, .95f); b.fatigue = rng.range(.3f, .6f); }
   b.bones.assign(k.bones.size() * 2, mat4());
   if (k.diet == 2) { b.home = around + vec3(rng.range(-90, 90), rng.range(16, 45), rng.range(-90, 90)); b.home.y = std::max(b.home.y, p.height(b.home.x, b.home.z) + 18); b.pos = b.home + vec3(rng.range(-9, 9), rng.range(-3, 3), rng.range(-9, 9)); b.speed = rng.range(6, 10); b.phase = rng.range(0, TAU); b.timer = rng.range(8, 30); b.cool = rng.range(10, 30); }
   else if (k.diet == 3) {   // только в воде; нет водоёма рядом — ждёт, пока человек к нему не выйдет
@@ -367,8 +436,8 @@ void Ecosystem::spawn(const Planet& p) {
     if (y > p.waterLevel + .18f && y < p.waterLevel + .9f && p.normal(x, z).y > .85f) shore.push_back({x, y, z});
   }
   bool herbs = d.herbivores > .05f;
-  auto addKind = [&](int diet, int tactic, int count, uint32_t seed, bool big = false) {
-    BeastKind k = planKind(d, diet, tactic, seed, big); k.count = count; kinds.push_back(std::move(k)); lines.emplace_back(); preadapt(d, (int)kinds.size() - 1); return (int)kinds.size() - 1;
+  auto addKind = [&](int diet, int tactic, int count, uint32_t seed, bool big = false, int form = -1) {
+    BeastKind k = planKind(d, diet, tactic, seed, big, form); k.count = count; kinds.push_back(std::move(k)); lines.emplace_back(); preadapt(d, (int)kinds.size() - 1); return (int)kinds.size() - 1;
   };
   auto herd = [&](int k, float r0, float r1) {
     Beast lead; lead.kind = k; place(p, lead, p.landing, r0, r1); vec3 at = lead.pos;
@@ -380,9 +449,17 @@ void Ecosystem::spawn(const Planet& p) {
       for (auto& ring : rings) { kinds[(size_t)k].count = (total + n - 1 - i) / n; herd(k, ring.first, ring.second); i++; }
       kinds[(size_t)k].count = total;
     };
-    herds(addKind(0, TC_HERD, clampi((int)(d.herbivores * 1.5f) + 15, 15, 27), d.seed * 13u), {{25, 60}, {70, 150}, {160, 300}});
-    herds(addKind(0, TC_HERD, clampi((int)d.herbivores + 9, 9, 16), d.seed * 13u + 2), {{35, 90}, {130, 270}});
-    if (d.life > .25f) herds(addKind(0, TC_HERD, clampi((int)(d.herbivores * .6f) + 6, 6, 10), d.seed * 13u + 1, true), {{60, 130}, {180, 300}});
+    // пять-шесть разных пород: телосложения на одной планете не повторяются
+    int order[8] = {0, 1, 2, 3, 4, 5, 6, 7}; Rng fr(d.seed ^ 0x51F0);
+    for (int i = 7; i > 0; i--) std::swap(order[i], order[fr.irange(0, i)]);
+    herds(addKind(0, TC_HERD, clampi((int)d.herbivores + 9, 9, 16), d.seed * 13u, false, order[0]), {{25, 60}, {90, 190}});
+    herds(addKind(0, TC_HERD, clampi((int)d.herbivores + 7, 7, 13), d.seed * 13u + 2, false, order[1]), {{35, 90}, {150, 280}});
+    herd(addKind(0, TC_HERD, clampi((int)(d.herbivores * .5f) + 5, 5, 9), d.seed * 13u + 3, false, order[2]), 50, 120);
+    if (d.life > .25f) {
+      herd(addKind(0, TC_HERD, clampi((int)(d.herbivores * .5f) + 5, 5, 9), d.seed * 13u + 4, false, order[3]), 70, 160);
+      herd(addKind(0, TC_HERD, clampi((int)(d.herbivores * .6f) + 4, 4, 8), d.seed * 13u + 1, true, order[4]), 100, 230);
+      if (d.life > .5f) herd(addKind(0, TC_HERD, 5, d.seed * 13u + 5, false, order[5]), 120, 270);
+    }
   }
   // хищники: чем богаче жизнь, тем разнообразнее
   if (herbs || d.predators > .02f) {
@@ -420,6 +497,46 @@ static bool lineOfSight(const Planet& p, vec3 a, vec3 b) {
   return true;
 }
 
+// ---------------- память о человеке ----------------
+std::string Ecosystem::memoryText(int kind) const {
+  const BeastKind& k = kinds[(size_t)kind]; auto it = memory.find(k.uid);
+  if (it == memory.end()) return "вас ещё не знает";
+  const Memory& m = it->second; std::string s;
+  auto add = [&](const char* t) { if (!s.empty()) s += ", "; s += t; };
+  if (m.trust > .5f) add("доверяет вам");
+  if (m.fear > .5f) add("очень боится вас"); else if (m.fear > .2f) add("опасается вас");
+  if (m.anger > .5f && k.defends) add("озлоблено");
+  if (m.guns > .35f) add(k.diet == 1 ? "уклоняется от выстрелов" : "пугается оружия");
+  if (m.fire > .4f) add("привыкло к огню");
+  if (m.chase > .4f && k.diet == 1) add("считает вас добычей");
+  return s.empty() ? "присматривается" : s;
+}
+bool Ecosystem::feed(int i) {
+  if (i < 0 || i >= (int)beasts.size() || !beasts[(size_t)i].alive()) return false;
+  Beast& b = beasts[(size_t)i]; if (kinds[(size_t)b.kind].diet != 0) return false;
+  Memory& m = mind(b.kind); m.trust = std::min(1.f, m.trust + .3f); m.fear = std::max(0.f, m.fear - .2f); m.anger = std::max(0.f, m.anger - .3f);
+  b.hunger = std::max(0.f, b.hunger - .4f); b.state = BS_GRAZE; b.timer = 5;
+  calls.push_back({b.pos, kinds[(size_t)b.kind].voice * 1.1f, CALL_VOICE});
+  return true;
+}
+void Ecosystem::lure(vec3 at, float range) {
+  for (Beast& b : beasts) {
+    const BeastKind& k = kinds[b.kind]; if (!b.alive() || k.diet != 1 || flatDist(b.pos, at) > range) continue;
+    b.state = BS_WALK; b.goal = at + vec3(rng.range(-2, 2), 0, rng.range(-2, 2)); b.timer = b.curious = 25; b.target = -2; b.cool = std::max(b.cool, 12.f);
+  }
+}
+
+void Ecosystem::prick(vec3 mid, vec3 half, float dt) {
+  for (int i = 0; i < (int)beasts.size(); i++) {
+    Beast& b = beasts[(size_t)i]; const BeastKind& k = kinds[b.kind]; if (!b.alive() || k.diet != 1) continue;
+    vec3 d = b.pos - mid; d.y = 0; float l2 = dot(half, half), t = l2 > 0 ? clampf(dot(d, half) / l2, -1, 1) : 0;
+    if (length(d - half * t) > k.bodyR * b.scale() + .7f) continue;
+    b.hp -= 14 * dt; b.bleed = std::min(2.f, b.bleed + .25f * dt); b.cause = DIE_HUMAN;
+    if (b.hp <= 0) { kill(i, DIE_HUMAN); continue; }
+    if (b.state != BS_FLEE) { b.state = BS_FLEE; b.timer = 5; b.target = -2; b.cool = 15; b.goal = b.pos + dirTo(mid, b.pos) * 20.f; calls.push_back({b.pos, k.voice * 1.3f, CALL_GROWL}); }
+  }
+}
+
 // ---------------- шум ----------------
 void Ecosystem::noise(vec3 at, float loud) {
   for (Beast& b : beasts) {
@@ -444,8 +561,10 @@ void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
     b.state = BS_FLEE; b.timer = 3; b.target = -2; b.goal = b.pos + dirTo(l, b.pos) * 16.f; b.cool = std::max(b.cool, 4.f); return;
   }
   // сигнальный огонь пугает всех
-  float fear = k.tactic == TC_APEX ? 7.f : 15.f;
+  Memory& mem = mind(b.kind);
+  float fear = (k.tactic == TC_APEX ? 7.f : 15.f) * (1 - .7f * mem.fire);
   for (const Flare& f : flares) if (flatDist(f.pos, b.pos) < fear) {
+    if (k.diet == 1 && b.state != BS_FLEE) mem.fire = std::min(1.f, mem.fire + .045f);   // каждый раз чуть менее страшно
     b.state = BS_FLEE; b.timer = 4; b.target = -2; b.goal = b.pos + dirTo(f.pos, b.pos) * 22.f; b.cool = std::max(b.cool, 6.f); return;
   }
 
@@ -457,13 +576,27 @@ void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
   if (k.diet == 0) {
     bool scared = false; vec3 from;
     if (me.outside) {
-      float r = (me.crouch ? 3.5f : me.noise > 14 ? 19.f : 9.f) * b.gene.sense * (1.3f - b.gene.bold * .6f);
+      // кого били — шарахаются издалека; кого кормили — подпускают вплотную
+      float wary = clampf(1 + mem.fear * 1.3f + (me.ranged ? mem.guns * .7f : 0) - mem.trust * .85f, .12f, 2.6f);
+      float r = (me.crouch ? 3.5f : me.noise > 14 ? 19.f : 9.f) * b.gene.sense * (1.3f - b.gene.bold * .6f) * wary * me.stealth;
+      if (mem.anger > .55f && k.defends && dP < 9 * me.stealth && b.age >= 1 && grace <= 0) {   // хватит: нападаем сами
+        if (b.state != BS_DEFEND) calls.push_back({b.pos, k.voice, CALL_GROWL});
+        b.state = BS_DEFEND; b.target = -1; b.timer = 5; return;
+      }
       if (dP < r * .6f || sees(r, -.5f)) { scared = true; from = me.pos; }
     }
-    for (const Beast& o : beasts) {
-      if (!o.alive() || kinds[o.kind].diet != 1) continue;
+    int threat = -1; float near_ = 1e9f;
+    for (int j = 0; j < (int)beasts.size(); j++) {
+      const Beast& o = beasts[(size_t)j]; if (!o.alive() || kinds[o.kind].diet != 1) continue;
       float r = o.state == BS_STALK ? 8.f : hunting(o.state) ? 28.f : o.state == BS_SLEEP ? 6.f : 14.f;
-      if (flatDist(o.pos, b.pos) < r * b.gene.sense / visibility(o)) { scared = true; from = o.pos; }
+      float od = flatDist(o.pos, b.pos);
+      if (od < r * b.gene.sense / visibility(o)) { scared = true; from = o.pos; if (od < near_) { near_ = od; threat = j; } }
+    }
+    // есть чем ответить и хищник уже рядом — встречаем, а не бежим
+    if (threat >= 0 && k.defends && b.age >= 1 && b.hp > maxHp(b) * .4f && near_ < (k.defense == DF_MOB ? 16.f : 7.f) && b.gene.bold > .3f && kinds[beasts[(size_t)threat].kind].tactic != TC_APEX) {
+      if (b.state != BS_DEFEND) { b.state = BS_DEFEND; b.target = threat; b.timer = 5; calls.push_back({b.pos, k.voice, CALL_GROWL}); }
+      if (k.defense == DF_MOB) for (Beast& o : beasts) if (&o != &b && o.alive() && o.kind == b.kind && o.age >= 1 && o.state != BS_DEFEND && flatDist(o.pos, b.pos) < 22) { o.state = BS_DEFEND; o.target = threat; o.timer = 5; }
+      return;
     }
     if (b.state == BS_DEFEND && b.timer > 0) return;
     if (scared) {
@@ -476,7 +609,8 @@ void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
     if (b.state == BS_FLEE) { if (b.timer > 0) return; b.state = BS_IDLE; b.timer = 1; }
     if ((b.state == BS_DRINK || b.state == BS_GRAZE || b.state == BS_SLEEP) && b.timer > 0) return;
     if (b.state == BS_WALK && b.timer > 0 && flatDist(b.pos, b.goal) > 1.2f) return;
-    if (b.thirst > .65f && !shore.empty()) {
+    if (b.thirst > .65f && shore.empty()) b.thirst = .45f;   // водоёмов нет — пьют росу и сок
+    if (b.thirst > .55f && !shore.empty()) {
       vec3 best = shore[0]; for (const vec3& s : shore) if (flatDist(s, b.pos) < flatDist(best, b.pos)) best = s;
       if (flatDist(best, b.pos) < 2.5f) { b.state = BS_DRINK; b.timer = rng.range(5, 9); return; }
       if (flatDist(best, b.pos) < 220) { b.state = BS_WALK; b.goal = best; b.timer = 40; return; }
@@ -503,7 +637,7 @@ void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
 
   // ---- хищник ----
   bool safe = flatDist(me.pos, p.ship) < SAFE;
-  if (b.hp < maxHp(b) * (.45f - .3f * b.gene.bold) && b.state != BS_FLEE) { b.state = BS_FLEE; b.timer = 9; b.goal = b.pos + dirTo(me.pos, b.pos) * 30.f; b.target = -2; b.cool = 15; return; }
+  if (b.hp < maxHp(b) * clampf(.45f - .3f * b.gene.bold + (k.caution - .5f) * .2f + mem.fear * .3f, .1f, .8f) && b.state != BS_FLEE) { b.state = BS_FLEE; b.timer = 9; b.goal = b.pos + dirTo(me.pos, b.pos) * 30.f; b.target = -2; b.cool = 15; return; }
   if (b.state == BS_FLEE) { if (b.timer > 0) return; b.state = BS_IDLE; b.timer = 2; }
   if (hunting(b.state)) {
     if (b.target == -1) {
@@ -533,15 +667,22 @@ void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
   };
   // человек: сначала заметить
   if (me.outside && !safe && (!eating || provoked)) {
-    bool intrude = dP < (me.crouch ? 3.5f : 9.f) * (awake ? 1.f : .5f);
+    bool intrude = dP < (me.crouch ? 3.5f : 9.f) * (awake ? 1.f : .5f) * (.6f + k.aggression * .8f) * me.stealth;
     if (provoked && !engaged && grace <= 0) { b.curious = 0; startHunt(-1); return; }
-    bool allowed = grace <= 0 && !engaged && (calm <= 0 || (intrude && dP < 6));
-    bool hungry = b.hunger > (k.nocturnal && night ? .2f : .45f);
-    if (allowed && (intrude || (!sleeper && awake && hungry && sees(view, .1f) && rng.chance((me.health < 50 ? .25f : .1f) * (.4f + 1.2f * b.gene.bold))))) { startHunt(-1); return; }
+    bool allowed = grace <= 0 && !engaged && !me.repel && (calm <= 0 || (intrude && dP < 6));
+    bool hungry = b.hunger > (k.nocturnal && night ? .2f : .45f) - mem.chase * .2f + mem.fear * .25f;
+    if (allowed && (intrude || (!sleeper && awake && hungry && sees(view * me.stealth, .1f) && rng.chance((me.health < 50 ? .25f : .1f) * (.4f + 1.2f * b.gene.bold) * (.4f + k.aggression * 1.2f) * clampf(1 + mem.chase - mem.fear * .8f, .15f, 2.f))))) { startHunt(-1); return; }
   }
   if (eating) return;
   if (b.curious > 0 && b.state == BS_WALK && flatDist(b.pos, b.goal) > 1.5f) return;   // идёт на шум
   if (sleeper && b.hunger < .8f) { if (b.state != BS_SLEEP || b.timer <= 0) { b.state = BS_SLEEP; b.timer = rng.range(8, 20); } return; }
+  if (b.thirst > .85f && !shore.empty() && !hunting(b.state) && b.state != BS_EAT && blood.empty()) {
+    vec3 best = shore[0]; for (const vec3& s : shore) if (flatDist(s, b.pos) < flatDist(best, b.pos)) best = s;
+    if (flatDist(best, b.pos) < 2.5f) { b.state = BS_DRINK; b.timer = rng.range(5, 9); return; }
+    if (flatDist(best, b.pos) < 220) { b.state = BS_WALK; b.goal = best; b.timer = 40; return; }
+    b.thirst = .2f;
+  }
+  if (b.thirst > .85f && shore.empty()) b.thirst = .5f;   // на сухих мирах хватает росы
   if (b.hunger > .3f) {
     int carcass = -1; float cd = 1e9f;
     for (int j = 0; j < (int)beasts.size(); j++) {
@@ -598,6 +739,8 @@ static vec3 onSkin(const Bone& bn, vec3 p) {
 void Ecosystem::bite(int attacker, int victim, float damage) {
   Beast& a = beasts[attacker]; Beast& v = beasts[victim]; const BeastKind& k = kinds[v.kind];
   vec3 point = v.pos + vec3(0, k.hipY * v.scale(), 0) + dirTo(v.pos, a.pos) * (k.bodyR * v.scale());
+  if (k.defense == DF_ARMOR) damage *= .45f;
+  if (k.defense == DF_SPINES && a.alive()) { a.hp -= 7; a.bleed = std::min(2.f, a.bleed + .25f); if (a.hp <= 0) kill(attacker, DIE_HUNTED); }
   v.hp -= damage; v.bleed = std::min(2.f, v.bleed + damage / 30);
   if (v.wounds.size() < 10) {
     mat4 M = drawMatrix(v) * v.bones[1]; vec3 at = (inverse(M) * vec4(point, 1)).xyz() + rng.onSphere() * (k.bodyR * .6f);
@@ -641,6 +784,8 @@ bool Ecosystem::wound(const Hit& h, vec3 dir, float damage, float stun, bool fro
   Beast& b = beasts[h.beast]; const BeastKind& k = kinds[b.kind]; if (b.gone) return false;
   bool head = k.diet < 2 && (h.bone == 3 || h.bone == 4);
   if (head) damage *= 1.8f;
+  else if (k.defense == DF_ARMOR && b.state != BS_DEAD) damage *= .45f;
+  if (fromPlayer && k.defense == DF_SPINES && b.state != BS_DEAD && !me.ranged && h.dist < 4) thorns += 5;
   float r = clampf(.055f + damage * .003f, .07f, .2f) * clampf(k.size, .7f, 1.4f);
   int bone = h.bone < (int)b.bones.size() / 2 ? h.bone : 1;
   mat4 W = drawMatrix(b) * b.bones[bone]; vec3 at = onSkin(k.bones[bone], (inverse(W) * vec4(h.point, 1)).xyz());
@@ -653,6 +798,16 @@ bool Ecosystem::wound(const Hit& h, vec3 dir, float damage, float stun, bool fro
   float punch = clampf(damage * .11f / (k.size * k.size), .3f, 4.5f);
   if (b.state == BS_DEAD) { if (b.rag) pushRagdoll(*b.rag, h.point, dir * punch + vec3(0, punch * .25f, 0), .35f + k.size * .25f); return false; }
   b.hp -= damage; b.bleed = std::min(2.f, b.bleed + damage / 28);
+  if (fromPlayer && k.diet < 2) {   // вид делает выводы
+    Memory& m = mind(b.kind); bool fatal = b.hp <= 0;
+    m.fear = std::min(1.f, m.fear + (fatal ? .18f : .06f)); m.anger = std::min(1.f, m.anger + (fatal ? .16f : .09f)); m.trust = std::max(0.f, m.trust - .45f);
+    if (me.ranged) m.guns = std::min(1.f, m.guns + (fatal ? .2f : .07f));
+    m.chase = std::max(0.f, m.chase - (fatal ? .25f : .05f));
+    if (m.fear > .5f && !(m.told & 1)) { m.told |= 1; lessons.push_back(k.name + ": вид понял, что вы опасны"); }
+    if (m.guns > .35f && !(m.told & 2)) { m.told |= 2; lessons.push_back(k.name + (k.diet == 1 ? ": научились уклоняться от выстрелов" : ": теперь шарахаются от оружия")); }
+    if (m.anger > .55f && k.defends && !(m.told & 4)) { m.told |= 4; lessons.push_back(k.name + ": стадо озлобилось и нападёт первым"); }
+    if (fatal && k.tactic == TC_PACK && m.fear > .45f) for (Beast& o : beasts) if (&o != &b && o.alive() && o.kind == b.kind && hunting(o.state)) { o.state = BS_FLEE; o.timer = 8; o.target = -2; o.cool = 25; o.goal = o.pos + dirTo(me.pos, o.pos) * 30.f; }
+  }
   b.stun = std::max(b.stun, stun * (k.tactic == TC_APEX ? .3f : 1));
   if (k.diet < 2) b.pos += flat(dir) * clampf(damage * .004f / k.size, 0, .35f);
   if (b.hp <= 0) { kill(h.beast, b.cause); if (b.rag) pushRagdoll(*b.rag, h.point, dir * punch + vec3(0, punch * .25f, 0), .4f + k.size * .35f); return true; }
@@ -735,8 +890,11 @@ void Ecosystem::act(const Planet& p, int i, float dt, const Prey& me, Events& ev
   const Genes& g = b.gene; float stress = thermalStress(b);
   float burn = g.metab * std::pow(g.size, .8f) * std::max(.6f, 1 + (g.speed - 1) * .6f + (g.sense - 1) * .3f) * (1 + stress * .7f) * (b.pregnant >= 0 ? 1.35f : 1);
   b.hunger = std::min(1.f, b.hunger + dt / (k.diet == 1 ? 260.f : 200.f) * burn * (b.state == BS_SLEEP ? .3f : 1));
-  b.thirst = std::min(1.f, b.thirst + dt / 240.f * (1 + std::max(0.f, g.coat - lines[(size_t)b.kind].idealCoat) * 1.2f));
+  b.thirst = std::min(1.f, b.thirst + dt / (320.f + rain * 600) * (1 + std::max(0.f, g.coat - lines[(size_t)b.kind].idealCoat) * 1.2f));
   b.age = std::min(1.f, b.age + dt / 260.f);
+  // усталость копится на бегу и проходит на отдыхе
+  if (b.speed > k.speed * 1.7f) b.fatigue = std::min(1.f, b.fatigue + dt / (55.f * g.metab) * (1 + exposure(b) + std::max(0.f, b.hunger - .6f) * 2));
+  else b.fatigue = std::max(0.f, b.fatigue - dt / (b.state == BS_SLEEP ? 25.f : b.speed < .2f ? 45.f : 110.f) * (b.hunger > .9f ? .4f : 1.f));
   float full = maxHp(b) * (.5f + .5f * b.age);
   if (b.hp < full && b.bleed < .2f && b.hunger < .92f && b.thirst < .92f && stress < .35f) b.hp = std::min(full, b.hp + dt * full * .006f * g.metab);
 
@@ -763,7 +921,13 @@ void Ecosystem::act(const Planet& p, int i, float dt, const Prey& me, Events& ev
     case BS_DEFEND:
       if (b.target == -2 || (!human && tgt < 0) || (human && !me.outside)) { b.state = BS_IDLE; break; }
       b.goal = tp; want = k.run * .8f;
-      if (d < reach) { want = 0; if (b.cool <= 0) { strike(1); b.cool = 1.6f; } }
+      if (d < reach + (k.defense == DF_KICK ? .5f : 0)) {
+        want = 0;
+        if (b.cool <= 0) {
+          strike(1); b.cool = 1.6f;
+          if (tgt >= 0 && beasts[(size_t)tgt].alive()) { Beast& o = beasts[(size_t)tgt]; o.stun = std::max(o.stun, k.defense == DF_CHARGE || k.defense == DF_KICK ? 1.2f : .4f); o.pos += dirTo(b.pos, o.pos) * (k.defense == DF_CHARGE ? .8f : .3f); if (o.hp < maxHp(o) * .55f && o.alive()) { o.state = BS_FLEE; o.timer = 6; o.target = -2; o.cool = 14; o.goal = o.pos + dirTo(b.pos, o.pos) * 25.f; b.state = BS_IDLE; b.target = -2; b.timer = 2; } }
+        }
+      }
       if (b.timer <= 0) { b.state = BS_FLEE; b.timer = 4; b.target = -2; b.goal = b.pos + dirTo(tp, b.pos) * 20.f; }
       break;
     case BS_STALK:
@@ -773,13 +937,18 @@ void Ecosystem::act(const Planet& p, int i, float dt, const Prey& me, Events& ev
         bool looked = d < 30 && dot(me.look, normalize(to)) > .9f;
         b.watched = looked ? b.watched + dt : std::max(0.f, b.watched - dt);
         if (looked) want = 0;
+        if (mind(b.kind).guns > .35f && me.ranged && d > 12) b.goal = me.pos - flat(me.look) * 9.f;   // заходит со спины
       }
       if (d < 10.5f || b.watched > 2.4f) { b.state = BS_CHASE; b.stamina = 1; calls.push_back({b.pos, k.voice, CALL_GROWL}); }
       break;
     case BS_ROAR: b.goal = tp; if (b.timer <= 0) b.state = BS_CHASE; break;
     case BS_CHASE: {
       b.goal = tp; want = k.run;
-      b.stamina -= dt / (k.tactic == TC_APEX ? 10.f : 15.f);
+      b.stamina -= dt / (k.tactic == TC_APEX ? 10.f : 15.f) / (human ? 1 + mind(b.kind).chase * .8f : 1.f);
+      if (human && me.ranged && mind(b.kind).guns > .35f && d > 5) {   // под прицелом мечется из стороны в сторону
+        vec3 to = dirTo(me.pos, b.pos);
+        if (dot(me.look, to) > .96f) b.goal = tp + vec3(-to.z, 0, to.x) * (std::sin(b.t * 2.6f + i) * (4 + 5 * mind(b.kind).guns));
+      }
       bool turn = k.tactic != TC_PACK || packTurn <= 0;
       if (d < reach + .9f + k.size * 1.4f && b.cool <= 0 && turn && std::fabs(angDiff(std::atan2(tp.x - b.pos.x, tp.z - b.pos.z), b.yaw)) < .7f) {
         b.state = BS_WINDUP; b.timer = k.tactic == TC_APEX ? .6f : .4f; if (k.tactic == TC_PACK) packTurn = 1.3f; calls.push_back({b.pos, k.voice * 1.15f, CALL_GROWL});
@@ -830,6 +999,7 @@ void Ecosystem::act(const Planet& p, int i, float dt, const Prey& me, Events& ev
   if (b.lie > .25f) want = 0;
   move(p, b, k, dt, want, me);
   if (human && hunting(b.state)) {
+    if (me.running && dot(flat(me.look), dirTo(b.pos, me.pos)) > .3f) { Memory& m = mind(b.kind); m.chase = std::min(1.f, m.chase + dt * .03f); }
     ev.hunters++;
     float l = flatDist(b.pos, me.pos);   // крадущегося датчик ловит только вблизи
     if (l < ev.nearest && (b.state != BS_STALK || l < 14)) { ev.nearest = l; ev.nearestPos = b.pos; ev.nearestKind = b.kind; }
@@ -906,6 +1076,21 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
   time += dt; calm -= dt * (night ? 1.5f : 1.f); packTurn -= dt;   // ночью передышки короче
   waterT -= dt; if (waterT <= 0) { waterT = 2; waterTick(p, me); }
   if (me.outside) grace -= dt;
+  airT = p.desc.tempC - (night ? 7.f : 0.f) - p.wx.snow * 11 - p.wx.rain * 3 - p.wx.storm * 4;
+  deathNewsT -= dt;
+  // спокойный человек рядом — к нему привыкают; обиды понемногу забываются
+  learnT -= dt;
+  if (learnT <= 0) {
+    learnT = 1;
+    for (auto& it : memory) { Memory& m = it.second; m.anger = std::max(0.f, m.anger - .0015f); m.fear = std::max(0.f, m.fear - .0006f); }
+    std::vector<char> seen(kinds.size(), 0);
+    if (me.outside && me.noise <= 10 && !me.ranged) for (const Beast& b : beasts) if (b.alive() && kinds[b.kind].diet == 0 && b.state != BS_FLEE && b.state != BS_DEFEND && flatDist(b.pos, me.pos) < 18) seen[(size_t)b.kind] = 1;
+    for (size_t kind = 0; kind < kinds.size(); kind++) if (seen[kind]) {
+      Memory& m = mind((int)kind); if (m.anger > .3f) continue;
+      m.trust = std::min(1.f, m.trust + (me.crouch ? .022f : .011f));
+      if (m.trust > .5f && !(m.told & 8)) { m.told |= 8; lessons.push_back(kinds[kind].name + ": привыкли к вам и подпускают близко"); }
+    }
+  }
 
   for (int i = 0; i < (int)beasts.size(); i++) {
     Beast& b = beasts[i]; if (b.gone) continue;
@@ -932,18 +1117,23 @@ Ecosystem::Events Ecosystem::update(const Planet& p, float dt, const Prey& me, b
           b.prevM = translate(b.pos);
         }
       }
-      if (b.deadFor > 300) b.gone = true;
+      if (b.deadFor > 200) b.gone = true;
     } else {
       // жизнь идёт: возраст, срок беременности, голод, жажда и погода
       b.years += dt; b.breedCool -= dt; if (b.pregnant > 0) b.pregnant = std::max(0.f, b.pregnant - dt);
       if (b.years > b.lifespan && !hunting(b.state) && b.state != BS_FLEE && !b.marked) { kill(i, DIE_AGE); continue; }
       if (k.diet < 2) {
-        float full = maxHp(b), stress = thermalStress(b);
+        float full = maxHp(b), stress = exposure(b);
         int why = -1;
-        if (b.hunger >= .999f) { b.hp -= full * .0022f * dt; why = DIE_STARVE; }
-        if (b.thirst >= .999f && k.diet == 0) { b.hp -= full * .0022f * dt; why = DIE_THIRST; }
-        if (stress > .35f) { b.hp -= full * (stress - .35f) * .006f * dt; if (why < 0) why = DIE_WEATHER; }
-        if (why >= 0 && b.hp <= 0) { kill(i, why); continue; }
+        if (b.hunger >= .96f) { b.hp -= full * .006f * dt; why = DIE_STARVE; }
+        if (b.thirst >= .96f) { b.hp -= full * .007f * dt; why = DIE_THIRST; }
+        if (stress > .35f) { b.hp -= full * (stress - .35f) * .012f * dt; if (why < 0) why = DIE_WEATHER; }
+        if (b.fatigue >= .98f && b.speed > k.speed * 1.5f) { b.hp -= full * .03f * dt; why = DIE_EXHAUST; }
+        if (why >= 0 && b.hp <= 0) {
+          kill(i, why);
+          if (deathNewsT <= 0 && flatDist(b.pos, me.pos) < 70) { deathNewsT = 25; lessons.push_back(k.name + " погиб рядом: " + deathName(why)); }
+          continue;
+        }
       }
       float dP = flatDist(b.pos, me.pos);
       if (dP > 420 && !hunting(b.state) && k.diet != 3) { if (k.diet == 2) { b.home = me.pos + vec3(rng.range(-60, 60), 30, rng.range(-60, 60)); b.pos = b.home + vec3(150, 0, 0); } else place(p, b, me.pos, 170, 260); }

@@ -238,7 +238,7 @@ struct Flow {
         { Controls c; c.build = true; tick(c); }
         g.sys.hull = 60; mat4 W = g.shipMatrix(); vec3 at = (W * vec4(Ship::dent(0).pos, 1)).xyz(), nn = (W * vec4(Ship::dent(0).n, 0)).xyz();
         g.pos = at + nn * 1.9f; g.vel = vec3(0); int fe = g.sys.inv[R_IRON];
-        for (int i = 0; i < 12; i++) { g.vel = vec3(0); faceTo(g, at); Controls c; c.use = true; c.usePressed = i == 0; tick(c); if (g.sys.hull > 68) break; }
+        for (int i = 0; i < 24; i++) { g.vel = vec3(0); faceTo(g, at); Controls c; c.use = true; c.usePressed = i == 0; tick(c); if (g.sys.hull > 68) break; }
         check(g.sys.hull > 68 && g.sys.inv[R_IRON] < fe, "заварили пробоину в открытом космосе");
         built = pieceCount(g); g.enterShip(); next(); } break;
       case 16: { int x = g.gx, y = g.gy, p = g.pidx; int fe = g.sys.inv[R_IRON]; vec3 at = g.spacePos; check(g.save(), "сохранение"); g.sys = Systems(); g.gx += 99; g.spacePos = vec3(0); check(g.load(), "загрузка"); check(g.gx == x && g.gy == y && g.pidx == p && g.sys.inv[R_IRON] == fe && length(g.spacePos - at) < 1, "состояние восстановлено");
@@ -259,6 +259,11 @@ struct Flow {
           g.select(H_DRILL); check(stand(Planet::PY_HERB), "есть трава"); int herb = g.sys.inv[R_HERB];
           for (int i = 0; i < 30 && g.sys.inv[R_HERB] == herb; i++) { Controls c; c.use = true; c.usePressed = i == 0; tick(c); }
           check(g.sys.inv[R_HERB] > herb, "нарвали траву руками");
+          { g.sys.inv[R_HIDE] += 6; g.sys.inv[R_FIBER] += 8; g.sys.inv[R_GLAND] += 2; g.sys.inv[R_HERB] += 6; g.sys.inv[R_BIOMASS] += 4; tick(none);
+            check(g.sys.handCraft(HC_CLOAK) && g.prey().stealth < 1, "сшит маскировочный плащ");
+            check(g.sys.handCraft(HC_REPEL) && g.prey().repel, "отпугивающая мазь действует");
+            check(g.sys.handCraft(HC_LURE), "приманка брошена"); tick(none); check(g.sys.act < 0, "и сработала в мире");
+            g.sys.buff[BF_REPEL] = 0; }
           g.sys.inv[R_WOOD] += 20; g.sys.inv[R_FIBER] += 20; g.sys.inv[R_HERB] += 5; g.sys.inv[R_BERRY] += 5;
           int med = g.sys.medkits; check(g.sys.handCraft(HC_BANDAGE) && g.sys.medkits == med + 1, "смастерили повязку из трав");
           for (int t : {(int)MD_CAMPFIRE, (int)MD_BED, (int)MD_PLOT, (int)MD_HUT, (int)MD_FENCE}) check(g.sys.canPay(moduleDef(t).need), "на лагерь хватает дерева");

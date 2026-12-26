@@ -84,7 +84,7 @@ static const char* HELP =
   "В открытом космосе: трос 90 м, E — заварить пробоину, строить станцию\n"
   "E — действие (удерживать: чинить, разделывать тушу)\n"
   "1 бур · 2 копьё · 3 гвоздемёт · 4 картечница · 5 топор\n"
-  "I — крафт и припасы: что можно сделать из дерева, волокна и трав\n"
+  "I — крафт и припасы (растения, шкуры, кость, железы); E у травоядного — угостить\n"
   "ЛКМ — удар / выстрел       G — сигнальный огонь\n"
   "F — сканер (в нём ЛКМ — анализ планеты)\n"
   "R — съесть мясо   T — попить   H — аптечка   E у воды — набрать флягу\n"
@@ -173,7 +173,7 @@ void Game::uiHud() {
     }
   }
   if (panel == P_NONE && buildMode) {   // набор модулей
-    const int per = 7; float w = std::min(132 * S, (sz.x - 80 * S) / per), y = sz.y - 196 * S;
+    const int per = 8; float w = std::min(132 * S, (sz.x - 80 * S) / per), y = sz.y - 196 * S;
     for (int i = 0; i < MD_COUNT; i++) {
       int row = i / per, inRow = std::min(per, MD_COUNT - row * per);
       float x = c.x - w * inRow * .5f + w * (i % per), ry = y - (1 - row) * 44 * S;
@@ -228,7 +228,7 @@ void Game::uiHud() {
     if (target) {
       const Beast& b = fauna.beasts[scan.beast]; const BeastKind& k = fauna.kinds[b.kind];
       bool done = scan.progress >= 1; float thr = k.threat();
-      float ah = done ? textSize(14, k.advice, 252).y : 0, h = done ? 290 * S + ah : 56 * S;
+      float ah = done ? textSize(14, k.advice, 252).y : 0, h = done ? 328 * S + ah : 56 * S;
       d->AddRectFilled({x, y}, {x + w, y + h}, rgba(.008f, .045f, .075f, .72f), 8 * S);
       d->AddRectFilled({x, y}, {x + 3 * S, y + h}, done && thr >= .3f ? rgba(1.f, .35f, .25f) : rgba(.3f, .85f, 1.f), 2 * S);
       float cx = x + 14 * S, cy = y + 8 * S;
@@ -244,9 +244,10 @@ void Game::uiHud() {
         float hp = saturate(b.hp / (k.hp * (.5f + .5f * b.age)));
         d->AddRectFilled({cx, cy}, {x + w - 14 * S, cy + 3 * S}, rgba(0, 0, 0, .55f), 2 * S);
         d->AddRectFilled({cx, cy}, {cx + (w - 28 * S) * hp, cy + 3 * S}, hp < .35f ? rgba(1.f, .3f, .2f) : rgba(.4f, 1.f, .55f), 2 * S); cy += 9 * S;
-        std::string line = std::string(b.state == BS_DEAD ? "мёртв" : b.stun > 0 ? "оглушён" : stateName(b.state)) + " · " + std::to_string((int)scan.dist) + " м · мясо " + std::to_string(b.state == BS_DEAD ? (int)std::round(b.meat) : k.meat);
+        std::string line = (b.state == BS_DEAD ? std::string("мёртв: ") + deathName(b.cause) : std::string(fauna.ailment(b) ? fauna.ailment(b) : b.stun > 0 ? "оглушён" : stateName(b.state))) + " · " + std::to_string((int)scan.dist) + " м · мясо " + std::to_string(b.state == BS_DEAD ? (int)std::round(b.meat) : k.meat);
         text(d, {cx, cy}, 14, rgba(.84f, .92f, 1.f), line); cy += 22 * S;
         text(d, {cx, cy}, 14, rgba(1.f, .82f, .5f), k.advice, 0, 252); cy += ah + 8 * S;
+        if (k.diet < 2) { text(d, {cx, cy}, 13, rgba(.8f, 1.f, .7f), "Память: " + fauna.memoryText(b.kind), 0, 252); cy += 36 * S; }
         // наследственность этой особи: отметка посередине — каким был предок вида
         const Lineage& L = fauna.lines[(size_t)b.kind]; char m[160];
         snprintf(m, sizeof m, "%s · поколение %d · %s%s", b.female ? "самка" : "самец", L.adapted + b.generation, b.age < 1 ? "детёныш" : b.years > b.lifespan * .75f ? "старый" : "взрослый", b.pregnant >= 0 ? " · ждёт потомство" : "");
@@ -363,6 +364,7 @@ void Game::uiNav() {
     const PlanetDesc p = away ? far_[(size_t)(navSel - here_)].desc : system.planets[(size_t)navSel];
     ImGui::BeginChild("info", {0, -48 * S}, true);
     ImGui::TextColored({.45f, .85f, 1, 1}, "%s — %s", p.name.c_str(), biomeName(p.biome));
+    if (p.relief || p.theme) ImGui::TextColored({1, .82f, .5f, 1}, "%s%s%s", reliefName(p.relief), p.relief && p.theme ? " · " : "", themeName(p.theme));
     if (away) ImGui::Text("Звезда %s · %.1f св. лет · орбита %.2f а.е.", far_[(size_t)(navSel - here_)].star.c_str(), far_[(size_t)(navSel - here_)].ly, p.orbitAU);
     else if (loc == LOC_SPACE) ImGui::Text("Орбита %.2f а.е. · до неё %.2f а.е.", p.orbitAU, length(space::planetPos(system, navSel) - spacePos) / space::AU);
     else ImGui::Text("Орбита %.2f а.е.", p.orbitAU);
@@ -422,17 +424,26 @@ void Game::uiPanels() {
   if (panel == P_CRAFT) {
     if (beginPanel("КРАФТ И ПРИПАСЫ", 920, 680)) {
       cargo(sys.inv);
-      ImGui::Text("Здоровье %.0f · сытость %.0f · вода %.0f · аптечек %d · фляга %d/%d", sys.health, sys.food, sys.water, sys.medkits, sys.canteen, Systems::CANTEEN);
-      ImGui::TextDisabled("Дерево, волокно, плоды и травы дают растения: топор — клавиша 5, траву и кусты можно рвать руками (E).");
-      ImGui::BeginChild("hand", {0, -44 * S});
-      for (int i = 0; i < HC_COUNT; i++) {
-        const HandDef& h = handDef(i); ImGui::PushID(300 + i);
-        if (button("Сделать", 110, sys.canHandCraft(i))) { if (sys.handCraft(i)) audio::play(SFX_CRAFT, .9f, 1.2f); }
-        ImGui::SameLine(); ImGui::BeginGroup();
-        ImGui::Text("%s — %s", h.name, h.info); ImGui::TextDisabled("%s", costText(h.need, sys.inv).c_str());
-        ImGui::EndGroup(); ImGui::PopID();
+      ImGui::Text("Здоровье %.0f · сытость %.0f · вода %.0f · аптечек %d · фляга %d/%d", sys.health, sys.food, sys.water, sys.medkits, sys.canteen, sys.canteenCap());
+      ImGui::TextDisabled("Растения: топор (5) или руками (E). Шкуры, кость и железы — из туш. Плодами можно кормить травоядных.");
+      static const char* tabs[CAT_COUNT] = {"Еда и снадобья", "Охота и защита", "Материалы и корабль", "Снаряжение"};
+      if (ImGui::BeginTabBar("hand")) {
+        for (int cat = 0; cat < CAT_COUNT; cat++) {
+          if (!ImGui::BeginTabItem(tabs[cat])) continue;
+          ImGui::BeginChild("list", {0, -44 * S});
+          for (int i = 0; i < HC_COUNT; i++) {
+            if (handCategory(i) != cat) continue;
+            const HandDef& h = handDef(i); ImGui::PushID(300 + i);
+            bool have = i >= HC_FUR && sys.has(i - HC_FUR);
+            if (button(have ? "Есть" : "Сделать", 110, sys.canHandCraft(i))) { if (sys.handCraft(i)) audio::play(SFX_CRAFT, .9f, 1.2f); }
+            ImGui::SameLine(); ImGui::BeginGroup();
+            ImGui::TextWrapped("%s — %s", h.name, h.info); ImGui::TextDisabled("%s", costText(h.need, sys.inv).c_str());
+            ImGui::EndGroup(); ImGui::PopID();
+          }
+          ImGui::EndChild(); ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
       }
-      ImGui::EndChild();
       if (button("Закрыть (I)", 200)) panel = P_NONE;
     }
     endPanel();
@@ -486,7 +497,7 @@ void Game::uiPanels() {
           snprintf(b, sizeof b, "Попить из фляги (порций %d)", sys.canteen);
           if (button(b, 420, sys.canteen > 0 && sys.water <= 96)) { sys.drink(); audio::play(SFX_SUIT, .6f, .9f); }
           snprintf(b, sizeof b, "Растопить лёд во флягу (лёд %d)", sys.inv[R_ICE]);
-          if (button(b, 420, sys.inv[R_ICE] > 0 && sys.canteen < Systems::CANTEEN)) { sys.meltIce(); audio::play(SFX_SUIT); }
+          if (button(b, 420, sys.inv[R_ICE] > 0 && sys.canteen < sys.canteenCap())) { sys.meltIce(); audio::play(SFX_SUIT); }
           snprintf(b, sizeof b, "Перевязать раны (аптечек %d)", sys.medkits);
           if (button(b, 420, sys.medkits > 0 && (sys.health <= 99 || sys.bleed > 0))) { sys.useMedkit(); audio::play(SFX_CRAFT, .7f, 1.4f); }
           ImGui::TextDisabled("Аптечки собираются на вкладке «Снаряжение».");
@@ -506,7 +517,7 @@ void Game::uiPanels() {
         ImGui::Separator(); cargo(sys.inv);
         if (button("Разложить лёд на кислород (лёд 1, энергия 8)", 460, sys.inv[R_ICE] > 0 && sys.o2 < 99 && sys.power >= 8)) { sys.electrolyze(); audio::play(SFX_SUIT); }
         snprintf(b, sizeof b, "Растопить лёд в воду (лёд 1 → 2 порции, во фляге %d)", sys.canteen);
-        if (button(b, 460, sys.inv[R_ICE] > 0 && sys.canteen < Systems::CANTEEN)) { sys.meltIce(); audio::play(SFX_SUIT); }
+        if (button(b, 460, sys.inv[R_ICE] > 0 && sys.canteen < sys.canteenCap())) { sys.meltIce(); audio::play(SFX_SUIT); }
       } else if (panel == P_ENGINE) {
         ImGui::Text("Топливо: %.0f / %.0f · нагрев %.0f%%", sys.fuel, sys.fuelCap(), sys.heat);
         ImGui::Separator(); cargo(sys.inv);

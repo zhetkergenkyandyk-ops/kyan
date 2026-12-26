@@ -67,11 +67,56 @@ const HandDef& handDef(int i) {
     {"Деревянные дротики ×20", "заряд для гвоздемёта", {{R_WOOD, 2}, {0, 0}, {0, 0}}},
     {"Деревянное копьё", "копьё без единого куска железа", {{R_WOOD, 4}, {R_FIBER, 3}, {0, 0}}},
     {"Биотопливо", "+25 топлива кораблю", {{R_WOOD, 4}, {R_FIBER, 2}, {0, 0}}},
+    {"Вяленое мясо", "съесть сразу: +65 сытости без риска", {{R_BIOMASS, 2}, {R_WOOD, 1}, {0, 0}}},
+    {"Походная похлёбка", "+50 сытости, +30 воды, +10 здоровья", {{R_BIOMASS, 1}, {R_HERB, 1}, {R_BERRY, 2}}},
+    {"Бодрящая настойка", "3 минуты силы не убывают", {{R_HERB, 2}, {R_GLAND, 1}, {0, 0}}},
+    {"Согревающий отвар", "4 минуты мороз не страшен", {{R_HERB, 2}, {R_WOOD, 1}, {0, 0}}},
+    {"Прохладный морс", "4 минуты жара не страшна", {{R_BERRY, 3}, {R_HERB, 1}, {0, 0}}},
+    {"Противоядие", "фильтр чист и 3 минуты не забивается", {{R_GLAND, 1}, {R_HERB, 2}, {0, 0}}},
+    {"Кислородная свеча", "+35 кислорода в скафандре", {{R_WOOD, 2}, {R_HERB, 2}, {0, 0}}},
+    {"Приманка", "бросить перед собой: хищники идут на запах", {{R_BIOMASS, 2}, {R_HERB, 1}, {0, 0}}},
+    {"Отпугивающая мазь", "2,5 минуты никто не нападёт первым", {{R_HERB, 3}, {R_GLAND, 1}, {0, 0}}},
+    {"Дымовая завеса", "круг огня и дыма: звери вокруг разбегаются", {{R_WOOD, 2}, {R_FIBER, 2}, {R_HERB, 1}}},
+    {"Костяные дротики ×30", "заряд для гвоздемёта", {{R_BONE, 2}, {0, 0}, {0, 0}}},
+    {"Жилы", "3 волокна из шкуры", {{R_HIDE, 1}, {0, 0}, {0, 0}}},
+    {"Дублёная кожа", "2 полимера", {{R_HIDE, 2}, {R_WOOD, 1}, {0, 0}}},
+    {"Костяной клей", "1 полимер", {{R_BONE, 2}, {0, 0}, {0, 0}}},
+    {"Костная мука", "2 углерода", {{R_BONE, 3}, {0, 0}, {0, 0}}},
+    {"Топливо из желёз", "+40 топлива кораблю", {{R_GLAND, 2}, {0, 0}, {0, 0}}},
+    {"Заплата из шкур", "+12 прочности корпуса", {{R_HIDE, 3}, {R_BONE, 2}, {0, 0}}},
+    {"Живая батарея", "+25 энергии кораблю", {{R_GLAND, 1}, {R_COPPER, 1}, {0, 0}}},
+    {"Меховая накидка", "мороз почти не берёт и не будит голод", {{R_HIDE, 4}, {R_FIBER, 3}, {0, 0}}},
+    {"Теневая накидка", "жара почти не берёт и не будит жажду", {{R_FIBER, 8}, {R_HIDE, 1}, {0, 0}}},
+    {"Костяные пластины", "укусы и удары на треть слабее", {{R_BONE, 6}, {R_HIDE, 3}, {0, 0}}},
+    {"Кожаные сапоги", "бег отнимает меньше сил", {{R_HIDE, 3}, {R_FIBER, 2}, {0, 0}}},
+    {"Маскировочный плащ", "звери замечают вас гораздо позже", {{R_FIBER, 10}, {R_HIDE, 2}, {R_HERB, 2}}},
+    {"Костяной наконечник", "копьё бьёт в полтора раза сильнее", {{R_BONE, 4}, {R_FIBER, 2}, {0, 0}}},
+    {"Кремнёвое лезвие топора", "дерева с деревьев в полтора раза больше", {{R_SILICON, 2}, {R_WOOD, 3}, {0, 0}}},
+    {"Разделочный нож", "разделка быстрее, шкур и костей больше", {{R_BONE, 2}, {R_WOOD, 1}, {0, 0}}},
+    {"Бурдюк", "фляга вдвое вместительнее", {{R_HIDE, 3}, {R_FIBER, 2}, {0, 0}}},
+    {"Губчатый фильтр", "фильтр скафандра забивается вдвое медленнее", {{R_FIBER, 6}, {R_WOOD, 2}, {R_HERB, 2}}},
+    {"Плетёная корзина", "при сборе +1 ко всему", {{R_FIBER, 8}, {R_WOOD, 2}, {0, 0}}},
+    {"Калёные наконечники", "дротики и гвозди бьют сильнее", {{R_BONE, 4}, {R_CARBON, 2}, {0, 0}}},
+    {"Ядовитая обмазка", "удар копьём надолго оглушает", {{R_GLAND, 3}, {R_HERB, 2}, {0, 0}}},
   };
   return d[clampi(i, 0, HC_COUNT - 1)];
 }
+int handCategory(int i) {
+  if (i >= HC_FUR || i == HC_SPEAR) return CAT_KIT;
+  if (i == HC_FLARES || i == HC_DARTS || (i >= HC_LURE && i <= HC_BONEDARTS)) return CAT_HUNT;
+  if (i == HC_CHARCOAL || i == HC_POLYMER || i == HC_BIOFUEL || i >= HC_SINEW) return CAT_STUFF;
+  return CAT_FOOD;
+}
 bool Systems::canHandCraft(int i) const {
   if (!canPay(handDef(i).need)) return false;
+  if (i >= HC_FUR) return !has(i - HC_FUR);
+  if (i == HC_JERKY) return food <= 92;
+  if (i == HC_STEW) return food <= 92 || water <= 92;
+  if (i == HC_AIRCANDLE) return suitO2 < suitCap() - 5;
+  if (i == HC_LURE || i == HC_SMOKE) return outdoors;
+  if (i == HC_OIL) return fuel < fuelCap() - 1;
+  if (i == HC_PATCH) return hull < 99;
+  if (i == HC_CHARGE) return power < 99;
   if (i == HC_SPEAR) return !gear[G_SPEAR];
   if (i == HC_BREW) return health < 99 || water < 96 || stamina < 90;
   if (i == HC_RATION) return food <= 92;
@@ -82,7 +127,25 @@ bool Systems::canHandCraft(int i) const {
 bool Systems::handCraft(int i) {
   if (i < 0 || i >= HC_COUNT || !canHandCraft(i)) return false;
   pay(handDef(i).need);
+  if (i >= HC_FUR) kit |= 1u << (i - HC_FUR);
   switch (i) {
+    case HC_JERKY: food = std::min(100.f, food + 65); break;
+    case HC_STEW: food = std::min(100.f, food + 50); water = std::min(100.f, water + 30); health = std::min(100.f, health + 10); break;
+    case HC_TONIC: buff[BF_STAMINA] = 180; stamina = 100; break;
+    case HC_WARMTEA: buff[BF_WARM] = 240; break;
+    case HC_COOLDRINK: buff[BF_COOL] = 240; water = std::min(100.f, water + 10); break;
+    case HC_ANTIDOTE: buff[BF_ANTIDOTE] = 180; filter = 100; break;
+    case HC_AIRCANDLE: suitO2 = std::min(suitCap(), suitO2 + 35); break;
+    case HC_LURE: case HC_SMOKE: act = i; break;
+    case HC_REPEL: buff[BF_REPEL] = 150; break;
+    case HC_BONEDARTS: nails += 30; break;
+    case HC_SINEW: inv[R_FIBER] += 3; break;
+    case HC_LEATHER: inv[R_POLYMER] += 2; break;
+    case HC_GLUE: inv[R_POLYMER]++; break;
+    case HC_BONEMEAL: inv[R_CARBON] += 2; break;
+    case HC_OIL: fuel = std::min(fuelCap(), fuel + 40); break;
+    case HC_PATCH: hull = std::min(100.f, hull + 12); break;
+    case HC_CHARGE: power = std::min(100.f, power + 25); break;
     case HC_FLARES: flares += 2; break;
     case HC_BANDAGE: medkits++; break;
     case HC_BREW: health = std::min(100.f, health + 25); water = std::min(100.f, water + 25); stamina = 100; break;
@@ -149,8 +212,8 @@ bool Systems::useMedkit() {
   medkits--; bleed = 0; health = std::min(100.f, health + 45); say("Раны перевязаны"); return true;
 }
 bool Systems::meltIce() {
-  if (inv[R_ICE] <= 0 || canteen >= CANTEEN) return false;
-  inv[R_ICE]--; canteen = std::min(CANTEEN, canteen + 2); say("Лёд растоплен: вода во фляге"); return true;
+  if (inv[R_ICE] <= 0 || canteen >= canteenCap()) return false;
+  inv[R_ICE]--; canteen = std::min(canteenCap(), canteen + 2); say("Лёд растоплен: вода во фляге"); return true;
 }
 
 void Systems::tick(float dt, const World& w, Rng& r) {
@@ -186,10 +249,10 @@ void Systems::tick(float dt, const World& w, Rng& r) {
     suitO2 = std::max(0.f, suitO2 - use * dt);
     if (w.breathable) suitO2 = std::min(suitCap(), suitO2 + 1.5f * dt);
     if (suitO2 <= 0) health -= 6 * dt;
-    if (w.toxin > .004f) { filter = std::max(0.f, filter - (.4f + w.toxin * 9) * (up[U_SUITFILTER] ? .25f : 1) * dt); if (filter <= 0) health -= (1 + w.toxin * 30) * dt; }
+    if (w.toxin > .004f && buff[BF_ANTIDOTE] <= 0) { filter = std::max(0.f, filter - (.4f + w.toxin * 9) * (up[U_SUITFILTER] ? .25f : 1) * (has(KT_SPONGE) ? .5f : 1) * dt); if (filter <= 0) health -= (1 + w.toxin * 30) * dt; }
     float prot = up[U_SUITTHERMO] ? .12f : 1;
-    if (w.tempC > 48) health -= std::min(2.5f, (w.tempC - 48) * .03f) * prot * dt;
-    if (w.tempC < -45) health -= std::min(2.5f, (-45 - w.tempC) * .025f) * prot * dt;
+    if (w.tempC > 48 && buff[BF_COOL] <= 0) health -= std::min(2.5f, (w.tempC - 48) * .03f) * prot * (has(KT_SHADE) ? .25f : 1) * dt;
+    if (w.tempC < -45 && buff[BF_WARM] <= 0) health -= std::min(2.5f, (-45 - w.tempC) * .025f) * prot * (has(KT_FUR) ? .25f : 1) * dt;
     if (w.radiation > .55f) health -= (w.radiation - .55f) * .8f * dt;
   }
   if (!w.inside && w.shelter) {   // в отсеке базы: скафандр заправляется, раны затягиваются
@@ -197,15 +260,16 @@ void Systems::tick(float dt, const World& w, Rng& r) {
     if (food > 35 && water > 35 && bleed <= 0) health = std::min(100.f, health + .22f * dt);
   }
   // голод, жажда, силы и кровь
-  float hot = !w.inside ? saturate((w.tempC - 28) / 40) : 0, cold = !w.inside ? saturate(-w.tempC / 50) : 0;
+  float hot = !w.inside && !has(KT_SHADE) && buff[BF_COOL] <= 0 ? saturate((w.tempC - 28) / 40) : 0, cold = !w.inside && !has(KT_FUR) && buff[BF_WARM] <= 0 ? saturate(-w.tempC / 50) : 0;
   water = std::max(0.f, water - (.11f + .09f * hot + .1f * w.work) * dt);
   food = std::max(0.f, food - (.075f + .06f * cold + .07f * w.work) * dt);
   if (water <= 0) health -= 1.1f * dt;
   if (food <= 0) health -= .6f * dt;
   if (bleed > 0) { bleed = std::max(0.f, bleed - dt); health -= .7f * dt; }
   float fit = food < 25 || water < 25 ? .4f : 1.f;   // голодный и жаждущий восстанавливается плохо
-  stamina = clampf(stamina + (w.work > 0 ? -7.f * w.work : 15.f * fit) * dt, 0, 100);
-  if (live && canteen < CANTEEN) { condense += dt / 360; if (condense >= 1) { condense = 0; canteen++; } }   // конденсат системы жизнеобеспечения
+  stamina = clampf(stamina + (w.work > 0 ? -7.f * w.work * (buff[BF_STAMINA] > 0 ? 0.f : has(KT_BOOTS) ? .6f : 1.f) : 15.f * fit) * dt, 0, 100);
+  for (float& v : buff) v = std::max(0.f, v - dt);
+  if (live && canteen < canteenCap()) { condense += dt / 360; if (condense >= 1) { condense = 0; canteen++; } }   // конденсат системы жизнеобеспечения
   health = clampf(health, 0, 100);
   if (hull <= 0) { breakPart(F_BREACH); }
   // износ со временем
@@ -239,6 +303,7 @@ std::string Systems::save() const {
   std::ostringstream o;
   o << "sys " << fuel << ' ' << o2 << ' ' << power << ' ' << heat << ' ' << hull << ' ' << air << ' ' << suitO2 << ' ' << health << ' ' << filter << '\n';
   o << "inv"; for (int v : inv) o << ' ' << v; o << '\n';
+  o << "kit " << kit; for (float v : buff) o << ' ' << v; o << '\n';
   o << "parts"; for (int v : parts) o << ' ' << v; o << '\n';
   o << "fault"; for (bool v : fault) o << ' ' << v; o << '\n';
   o << "known"; for (bool v : known) o << ' ' << v; o << '\n';
@@ -254,6 +319,7 @@ bool Systems::load(const std::string& text) {
     std::istringstream s(line); std::string k; s >> k;
     if (k == "sys") { s >> fuel >> o2 >> power >> heat >> hull >> air >> suitO2 >> health >> filter; if (s) got++; }
     else if (k == "inv") for (int& v : inv) s >> v;
+    else if (k == "kit") { s >> kit; for (float& v : buff) s >> v; }
     else if (k == "parts") for (int& v : parts) s >> v;
     else if (k == "fault") for (bool& v : fault) s >> v;
     else if (k == "known") for (bool& v : known) s >> v;

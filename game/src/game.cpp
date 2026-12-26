@@ -384,9 +384,9 @@ void Game::interact(float dt, const Controls& in) {
     int bi, pi; vec3 n;
     if (base.pick(gx, gy, baseWorld(), eyeWorld(), look, 3.5f, baseShift(), bi, pi, &n)) {
       Piece& p = base.bases[(size_t)bi].pieces[(size_t)pi]; const Base& b = base.bases[(size_t)bi];
-      if (p.type == MD_WATER) {
-        prompt = p.stored >= 1 ? "E — набрать во флягу (порций: " + std::to_string((int)p.stored) + ")" : b.powered ? "Водосборник копит воду…" : "Водосборнику нужна энергия";
-        if (in.usePressed && p.stored >= 1) { if (sys.canteen >= Systems::CANTEEN) say("Фляга полна"); else { int take = std::min((int)p.stored, Systems::CANTEEN - sys.canteen); sys.canteen += take; p.stored -= (float)take; audio::play(SFX_SUIT, .7f, .7f); say("Вода из водосборника"); } }
+      if (p.type == MD_WATER || p.type == MD_WELL) {
+        prompt = p.stored >= 1 ? "E — набрать во флягу (порций: " + std::to_string((int)p.stored) + ")" : p.type == MD_WELL ? "Колодец наполняется…" : b.powered ? "Водосборник копит воду…" : "Водосборнику нужна энергия";
+        if (in.usePressed && p.stored >= 1) { if (sys.canteen >= sys.canteenCap()) say("Фляга полна"); else { int take = std::min((int)p.stored, sys.canteenCap() - sys.canteen); sys.canteen += take; p.stored -= (float)take; audio::play(SFX_SUIT, .7f, .7f); say("Вода из водосборника"); } }
         atDent = true;
       } else if (p.type == MD_GARDEN) {
         prompt = p.stored >= 1 ? "E — сорвать и съесть зелень (+20 к сытости)" : b.powered ? "Зелень растёт…" : "Теплице нужна энергия";
@@ -422,13 +422,18 @@ void Game::interact(float dt, const Controls& in) {
       vec3 c = d.pos + vec3(0, .35f, 0); float t = dot(c - eye, look);
       if (t > 0 && t < bt && length(eye + look * t - c) < .8f) { bt = t; dep = &d; }
     }
-    if (carcass >= 0 && fauna.beasts[carcass].meat >= .5f) {
+    int tame = -1;
+    if (carcass < 0 && sys.inv[R_BERRY] > 0 && fauna.raycast(eye, look, 3.0f, h, .25f)) { const Beast& b = fauna.beasts[h.beast]; if (b.alive() && fauna.kinds[b.kind].diet == 0 && b.state != BS_FLEE && b.state != BS_DEFEND && held != H_SCANNER) tame = h.beast; }
+    if (tame >= 0) {
+      prompt = "E — угостить плодами (" + std::to_string(sys.inv[R_BERRY]) + ")";
+      if (in.usePressed && fauna.feed(tame)) { sys.inv[R_BERRY]--; audio::play(SFX_PICK, .5f, 1.4f); say(fauna.kinds[fauna.beasts[(size_t)tame].kind].name + " берёт плод из рук"); }
+    } else if (carcass >= 0 && fauna.beasts[carcass].meat >= .5f) {
       const Beast& b = fauna.beasts[carcass];
       prompt = "E — разделать · мясо ×" + std::to_string((int)std::round(b.meat));
       if (in.use || (in.fire && held == H_DRILL)) {
-        working = drillBusy = true; harvestT += dt / 1.1f;
+        working = drillBusy = true; harvestT += dt / (sys.has(KT_KNIFE) ? .65f : 1.1f);
         if (rng.chance(dt * 6)) { audio::play(SFX_FLESH, .5f, rng.range(.8f, 1.2f)); fauna.blood.push_back({h.point, vec3(0, 1, 0) - look * .5f, .25f}); }
-        if (harvestT >= 1 && fauna.harvest(carcass)) { harvestT = 0; sys.inv[R_BIOMASS]++; audio::play(SFX_PICK, .7f); say(sys.inv[R_BIOMASS] == 1 ? "Мясо: R — съесть (на корабле жарится) или в топливо у двигателя" : "+1 мясо"); }
+        if (harvestT >= 1 && fauna.harvest(carcass)) { harvestT = 0; butcher(carcass); }
         hold = harvestT;
       }
     } else if (dep) {
@@ -455,8 +460,8 @@ void Game::interact(float dt, const Controls& in) {
       if (P.water && !P.lava && liquidWater(P.desc)) for (float t = .8f; t <= 3.4f && !near_; t += .35f) { vec3 q = eye2 + look * t; near_ = q.y < P.waterLevel && P.height(q.x, q.z) < P.waterLevel - .05f; }
       near_ |= swimming;
       if (near_) {
-        prompt = sys.canteen >= Systems::CANTEEN ? "Фляга полна" : "E — набрать воды во флягу (" + std::to_string(sys.canteen) + "/" + std::to_string(Systems::CANTEEN) + ")";
-        if (in.usePressed && sys.canteen < Systems::CANTEEN) {
+        prompt = sys.canteen >= sys.canteenCap() ? "Фляга полна" : "E — набрать воды во флягу (" + std::to_string(sys.canteen) + "/" + std::to_string(sys.canteenCap()) + ")";
+        if (in.usePressed && sys.canteen < sys.canteenCap()) {
           float cost = P.desc.biome == B_TOXIC ? 12.f : P.desc.biome == B_OCEAN ? 7.f : 3.f;   // фильтр чистит, но забивается
           if (sys.filter < cost) { say("Фильтр забит: вычистите его на корабле"); audio::play(SFX_ERROR, .6f); }
           else { sys.filter -= cost; sys.canteen++; audio::play(SFX_SUIT, .7f, .7f); say(P.desc.biome == B_TOXIC ? "Вода набрана. Яд осел на фильтре" : P.desc.biome == B_OCEAN ? "Морская вода опреснена фильтром" : "Фляга пополнена"); }
@@ -477,6 +482,9 @@ Prey Game::prey() const {
   Prey p; p.outside = who == ON_FOOT && screen == SCR_PLAY && shelter < 0;
   p.pos = who == ON_FOOT || !planet ? pos : vec3(shipAt.x, planet->height(shipAt.x, shipAt.z) + 1.6f, shipAt.z);
   p.look = fwdOf(yaw, pitch); p.crouch = crouch; p.noise = noise; p.health = sys.health;
+  p.ranged = held == H_NAILER || held == H_SHOTGUN; p.armed = p.ranged || held == H_SPEAR || held == H_AXE;
+  p.running = sys.stamina > 0 && std::sqrt(vel.x * vel.x + vel.z * vel.z) > 4.5f;
+  p.stealth = sys.has(KT_CLOAK) ? .62f : 1.f; p.repel = sys.buff[BF_REPEL] > 0;
   return p;
 }
 
@@ -548,7 +556,7 @@ void Game::combat(float dt, const Controls& in, bool free) {
     return;
   }
   scan = ScanInfo();
-  if (strikeIn > 0) { strikeIn -= dt; if (strikeIn <= 0) { if (held == H_AXE) chop(); else strike(3.3f, 32, .35f, look, .12f); } }
+  if (strikeIn > 0) { strikeIn -= dt; if (strikeIn <= 0) { if (held == H_AXE) chop(); else strike(3.3f, 32 * (sys.has(KT_TIP) ? 1.5f : 1.f), sys.has(KT_VENOM) ? 2.6f : .35f, look, .12f); } }
   if (!free) return;
   if (held == H_DRILL && in.fire) {
     noise = std::max(noise, 25.f); working = true; work = std::max(work, .35f);
@@ -566,7 +574,7 @@ void Game::combat(float dt, const Controls& in, bool free) {
       Ecosystem::Hit h; vec3 at = eye + look * (fauna.raycast(eye, look, 60, h, .02f) ? h.dist : 30.f);
       vec3 m = eye + look * .45f + rightOf(yaw) * .13f + vec3(0, -.11f, 0); float speed = 75, t = length(at - m) / speed;
       vec3 v = normalize(at - m) * speed + vec3(0, planet->desc.gravity * .15f * t * .5f, 0);
-      arms.shoot(m, v);
+      arms.power = sys.has(KT_HARDDARTS) ? 1.45f : 1.f; arms.shoot(m, v);
     }
   } else if (held == H_SHOTGUN && in.firePressed && attackCool <= 0) {
     if (sys.shells <= 0) { say("Нет картечи. Соберите на верстаке."); audio::play(SFX_ERROR, .5f); }
@@ -582,6 +590,19 @@ void Game::combat(float dt, const Controls& in, bool free) {
       }
     }
   }
+}
+
+// ---------------- разделка ----------------
+void Game::butcher(int i) {
+  const BeastKind& k = fauna.kinds[fauna.beasts[(size_t)i].kind];
+  float more = sys.has(KT_KNIFE) ? .25f : 0;
+  float hide = k.diet == 3 ? .15f : k.diet == 2 ? .2f : k.form == FM_CRAWLER ? .2f : .5f;
+  float bone = k.form == FM_SHELL || k.form == FM_ANTLER || k.form == FM_TUSKER || k.form == FM_SABRE || k.form == FM_SPINY || k.diet == 3 ? .65f : .3f;
+  float gland = k.form == FM_CRAWLER || k.form == FM_SPINY ? .5f : k.diet == 1 ? .35f : k.diet == 3 ? .25f : .08f;
+  std::string s = "+1 мясо"; sys.inv[R_BIOMASS]++;
+  auto take = [&](int res, float chance) { if (rng.chance(chance + more)) { sys.inv[res]++; s += std::string(", +1 ") + resName(res); } };
+  take(R_HIDE, hide); take(R_BONE, bone); take(R_GLAND, gland);
+  audio::play(SFX_PICK, .7f); say(sys.inv[R_BIOMASS] == 1 ? s + ". R — съесть, I — что из этого сделать" : s);
 }
 
 // ---------------- топор и сбор ----------------
@@ -612,6 +633,8 @@ void Game::gather(const Planet::Plant& pl) {
     case Planet::PY_ALIEN: got[R_FIBER] = 2; got[R_HERB] = 1; if (rng.chance(.4f)) got[R_BERRY] = 1; break;
     default: break;
   }
+  if (sys.has(KT_HATCHET)) got[R_WOOD] += got[R_WOOD] / 2;
+  if (sys.has(KT_BASKET)) for (int i = 0; i < R_COUNT; i++) if (got[i]) got[i]++;
   std::string s;
   for (int i = 0; i < R_COUNT; i++) if (got[i]) { sys.inv[i] += got[i]; if (!s.empty()) s += ", "; s += "+" + std::to_string(got[i]) + " " + resName(i); }
   cut[plantKey(pl.id)] = playTime;
@@ -662,7 +685,7 @@ std::string Game::planetReport() const {
   if (p.biome == B_GAS) snprintf(b, sizeof b, "%s — газовый гигант\nМожно зачерпнуть топливо с орбиты.\nРадиация %.0f%%", p.name.c_str(), p.radiation * 100);
   else snprintf(b, sizeof b,
     "%s — %s\nТяжесть %.2f g · давление %.2f атм · %.0f °C\nВоздух: O2 %.0f%% · CO2 %.1f%% · N2 %.0f%%%s%s\n%s\nВлажность воздуха %.0f%% · вода %.0f%% поверхности\nПочва: %s, pH %.1f, органика %.0f%%\nВлага почвы%s %.0f%%%s\nРадиация %.0f%% · ветер %.0f м/с\nЖизнь: %s\nРесурсы: %s",
-    p.name.c_str(), biomeName(p.biome), p.gravity / 9.81f, p.pressure, temp, p.o2 * 100, p.co2 * 100, p.n2 * 100,
+    p.name.c_str(), (std::string(biomeName(p.biome)) + (p.relief ? std::string(" · ") + reliefName(p.relief) : std::string()) + (p.theme ? std::string(" · ") + themeName(p.theme) : std::string())).c_str(), p.gravity / 9.81f, p.pressure, temp, p.o2 * 100, p.co2 * 100, p.n2 * 100,
     p.ch4 > .01f ? " · метан" : "", p.toxin > .002f ? " · ЯД" : "", p.breathable() ? "Дышать можно." : "Дышать без скафандра нельзя.",
     p.humidity * 100, p.water * 100, p.soil.name.c_str(), p.soil.ph, p.soil.organic * 100, loc == LOC_SURFACE && who == ON_FOOT ? " здесь" : "", local * 100,
     fert > 0 ? (std::string(" · плодородие ") + std::to_string((int)(fert * 100)) + "%").c_str() : "", p.radiation * 100, p.wind,
@@ -796,11 +819,27 @@ void Game::update(float dt, const Controls& in) {
   }
   float healthBefore = sys.health;
   sys.tick(dt, w, rng);
+  sys.outdoors = who == ON_FOOT && planet && onPlanet();
+  if (sys.act >= 0) {
+    if (sys.outdoors) {
+      vec3 ahead = pos + fwdOf(yaw, 0) * 14.f; ahead.y = planet->height(ahead.x, ahead.z);
+      if (sys.act == HC_LURE) { fauna.lure(ahead, 120); fauna.blood.push_back({ahead + vec3(0, .3f, 0), vec3(0, 1, 0), .4f}); say("Приманка брошена: хищники идут на запах"); }
+      else { for (int i = 0; i < 6; i++) { float a = i * TAU / 6; vec3 at = pos + vec3(std::cos(a) * 4, 1, std::sin(a) * 4); fauna.flares.push_back({at, vec3(std::cos(a) * 2, 2, std::sin(a) * 2), 22, false}); } say("Дым и огонь: звери разбегаются"); audio::play(SFX_SWISH, .8f, .6f); }
+    }
+    sys.act = -1;
+  }
   float dmg = 0;
   hunters = 0; threatDist = 1e9f;
   if (onSurface && planet) {
     fauna.lamps.clear();
     for (const Base& b : base.bases) if (Builder::here(b, gx, gy, pidx)) for (const Piece& q : b.pieces) if ((q.type == MD_LIGHT && b.powered) || (q.type == MD_CAMPFIRE && base.fire)) fauna.lamps.push_back(Builder::cellPos(b.anchor, q));
+    for (const Base& b : base.bases) if (Builder::here(b, gx, gy, pidx)) for (const Piece& q : b.pieces) {
+      if (q.type == MD_TOTEM) fauna.lamps.push_back(Builder::cellPos(b.anchor, q));
+      if (q.type != MD_SPIKES) continue;
+      static const int dir[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+      vec3 at = Builder::cellPos(b.anchor, q) + vec3(dir[q.rot][0] * 1.9f, 0, dir[q.rot][1] * 1.9f);
+      fauna.prick(at, {std::abs(dir[q.rot][1]) * 2.f, 0, std::abs(dir[q.rot][0]) * 2.f}, dt);
+    }
     // погода: гроза гремит, в непогоду звери хуже видят и слышат, после дождя гуще трава
     planet->tickWeather(playTime, dt, (shipAt * (who == IN_SHIP ? 1.f : 0.f)) + pos * (who == IN_SHIP ? 0.f : 1.f));
     if (planet->wx.struck) { float d = length(planet->wx.bolt - (who == IN_SHIP ? shipAt : pos)); audio::play(SFX_BOOM, clampf(1.2f - d / 500, .25f, .9f) * (who == IN_SHIP ? .5f : 1), rng.range(.35f, .55f)); planet->wx.struck = false; }
@@ -822,6 +861,8 @@ void Game::update(float dt, const Controls& in) {
     for (const Fauna::Call& call : fauna.calls)
       soundAt(call.pos, call.kind == CALL_ROAR ? SFX_ROAR : call.kind == CALL_GROWL ? SFX_GROWL : SFX_CALL, call.kind == CALL_ROAR ? 45.f : call.kind == CALL_GROWL ? 18.f : 9.f, call.kind == CALL_DEATH ? call.pitch * .7f : call.pitch);
     fauna.calls.clear(); fauna.blood.clear();
+    if (!fauna.lessons.empty() && who == ON_FOOT && chainT <= 0) { say(fauna.lessons.front()); fauna.lessons.erase(fauna.lessons.begin()); chainT = 7; audio::play(SFX_BEEP, .4f, .8f); }
+    if (fauna.thorns > 0) { sys.health -= fauna.thorns * (sys.has(KT_PLATES) ? .5f : 1); fauna.thorns = 0; hurtT = .5f; say("Иглы! Такого лучше бить издали"); audio::play(SFX_HURT, .6f); }
     {   // последствия: шум, кровь и туши тянут за собой следующих
       const Ecosystem::Chain& c = fauna.chain;
       const char* msg = c.bledOut ? "Подранок истёк кровью. Туша там, где кончается след" : c.scented ? "Кровь почуяли: к туше идут хищники" : c.heard ? "Выстрел услышали: кто-то идёт на шум" : c.fled ? "Подранок уходит: идите по кровавому следу" : nullptr;
@@ -830,6 +871,7 @@ void Game::update(float dt, const Controls& in) {
     }
     hunters = ev.hunters; threatDist = ev.nearest; threatPos = ev.nearestPos; threatKind = ev.attacker >= 0 ? ev.attacker : ev.nearestKind;
     if (who == ON_FOOT && ev.damage > 0) {
+      if (sys.has(KT_PLATES)) ev.damage *= .65f;
       if (ev.damage >= 6) { if (sys.bleed <= 0) say("Кровотечение! Перевяжитесь: H"); sys.bleed = std::max(sys.bleed, std::min(30.f, ev.damage * 1.6f)); }
       dmg = ev.damage; sys.health -= dmg; hurtT = .9f; shake = std::max(shake, clampf(dmg / 16, .4f, 1.2f));
       audio::play(SFX_HURT); audio::play(SFX_FLESH, .9f, .8f);
@@ -994,13 +1036,14 @@ bool Game::save() const {
   for (uint64_t v : visited) o << "seen " << v << '\n';
   for (auto& k : cut) if (playTime - k.second < 900) o << "cut " << k.first << ' ' << k.second << '\n';
   o << base.save();
+  for (auto& it : fauna.memory) { const Memory& m = it.second; o << "mind " << it.first << ' ' << m.fear << ' ' << m.anger << ' ' << m.trust << ' ' << m.guns << ' ' << m.fire << ' ' << m.chase << ' ' << m.told << '\n'; }
   return fs::writeText(savePath(), o.str());
 }
 bool Game::load() {
   std::string text, line; if (!fs::readText(savePath(), text)) return false;
   std::istringstream lines(text);
   Systems s; if (!s.load(text)) return false;
-  uint32_t seed = 0; int x = 0, y = 0, p = 0, l = 0; float t = 0, day = .34f; cut.clear(); mined.clear(); visited.clear(); foundX = 1 << 30; bool got = false;
+  uint32_t seed = 0; int x = 0, y = 0, p = 0, l = 0; float t = 0, day = .34f; cut.clear(); mined.clear(); visited.clear(); fauna.memory.clear(); foundX = 1 << 30; bool got = false;
   vec3 at{0}; float sy = 0, sp = 0; bool placed = false;
   base.bases.clear(); buildMode = false; shelter = -1;
   while (std::getline(lines, line)) {
@@ -1010,6 +1053,7 @@ bool Game::load() {
     else if (k == "mined") { uint64_t id; float v; if (r >> id >> v) mined[id] = v; }
     else if (k == "cut") { uint64_t id; float v; if (r >> id >> v) cut[id] = v; }
     else if (k == "seen") { uint64_t id; if (r >> id) visited.insert(id); }
+    else if (k == "mind") { uint32_t uid; Memory m; if (r >> uid >> m.fear >> m.anger >> m.trust >> m.guns >> m.fire >> m.chase >> m.told) fauna.memory[uid] = m; }
     else base.loadLine(k, r);
   }
   if (!got) return false;

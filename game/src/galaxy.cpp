@@ -2,13 +2,15 @@
 #include <cstdio>
 
 const char* resName(int r) {
-  static const char* n[] = {"Железо", "Медь", "Кремний", "Вольфрам", "Титан", "Лёд", "Дейтерий", "Углерод", "Полимер", "Свинец", "Уран", "Мясо", "Дерево", "Волокно", "Плоды", "Травы"};
+  static const char* n[] = {"Железо", "Медь", "Кремний", "Вольфрам", "Титан", "Лёд", "Дейтерий", "Углерод", "Полимер", "Свинец", "Уран", "Мясо", "Дерево", "Волокно", "Плоды", "Травы", "Шкуры", "Кость", "Железы"};
   return r >= 0 && r < R_COUNT ? n[r] : "?";
 }
 vec3 resColor(int r) {
-  static const vec3 c[] = {{.55f, .36f, .28f}, {.85f, .45f, .25f}, {.62f, .66f, .72f}, {.42f, .45f, .52f}, {.75f, .76f, .80f}, {.65f, .85f, 1.f}, {.35f, .65f, 1.f}, {.12f, .11f, .10f}, {.55f, .80f, .35f}, {.36f, .38f, .46f}, {.45f, .95f, .25f}, {.8f, .25f, .2f}, {.55f, .38f, .2f}, {.75f, .72f, .45f}, {.85f, .2f, .45f}, {.3f, .75f, .35f}};
+  static const vec3 c[] = {{.55f, .36f, .28f}, {.85f, .45f, .25f}, {.62f, .66f, .72f}, {.42f, .45f, .52f}, {.75f, .76f, .80f}, {.65f, .85f, 1.f}, {.35f, .65f, 1.f}, {.12f, .11f, .10f}, {.55f, .80f, .35f}, {.36f, .38f, .46f}, {.45f, .95f, .25f}, {.8f, .25f, .2f}, {.55f, .38f, .2f}, {.75f, .72f, .45f}, {.85f, .2f, .45f}, {.3f, .75f, .35f}, {.66f, .48f, .3f}, {.9f, .86f, .74f}, {.7f, .9f, .3f}};
   return r >= 0 && r < R_COUNT ? c[r] : vec3(1);
 }
+const char* reliefName(int r) { static const char* n[] = {"", "каньоны", "столовые горы", "каменные столбы", "котловины и озёра", "кратерные поля", "гряды"}; return n[clampi(r, 0, 6)]; }
+const char* themeName(int t) { static const char* n[] = {"", "грибные чащи", "кристальные поля", "исполинские деревья", "чужие краски", "каменные сады"}; return n[clampi(t, 0, 5)]; }
 const char* biomeName(int b) {
   static const char* n[] = {"Лесной мир", "Пустыня", "Ледяной мир", "Вулканический мир", "Токсичные топи", "Безвоздушный камень", "Океанический мир", "Степь", "Газовый гигант"};
   return n[clampi(b, 0, 8)];
@@ -245,6 +247,10 @@ SystemDesc system(int gx, int gy) {
     if (!start && p.biome != B_GAS) {   // с орбиты планеты одного типа тоже различаются
       Rng v(p.seed ^ 0xC0105u); vec3 h = hsv(v.f(), v.range(.3f, .7f), 1.f); float k = v.range(.15f, .6f);
       p.colA = lerp(p.colA, p.colA * h * 1.3f, k); p.colB = lerp(p.colB, p.colB * h * 1.3f, k * .6f);
+      // два независимых лица мира поверх биома: рельеф и растительность
+      p.relief = v.chance(.78f) ? v.irange(1, 6) : 0;
+      p.theme = p.biome == B_BARREN ? (v.chance(.3f) ? (v.chance(.5f) ? 2 : 5) : 0) : v.chance(.7f) ? v.irange(1, 5) : 0;
+      if (p.life <= .05f && p.theme != 2 && p.theme != 5) p.theme = 0;
     }
     p.danger = saturate(p.toxin * 8 + std::max(0.f, p.tempC - 40) / 60 + std::max(0.f, -30 - p.tempC) / 60 + p.radiation * .25f + p.predators * .03f + s.danger * .3f);
     static const char* roman[] = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII"};

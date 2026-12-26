@@ -57,6 +57,17 @@ float Planet::rawHeight(float wx0, float wz0) const {
   }
   hh *= reliefK;
   // дальше от начала — свои края: горные цепи, равнины и котловины с озёрами сменяют друг друга без конца
+  switch (desc.relief) {   // особый рельеф поверх биома
+    case 1: { float c = 1 - std::fabs(fbm2(wx / 390, wz / 390, 3, s + 60)); hh -= sstep(.86f, .97f, c) * 34 + sstep(.93f, .99f, c) * 12; hh += det * .8f; } break;   // каньоны
+    case 2: { float m = fbm2(wx / 270, wz / 270, 4, s + 61); hh += sstep(.10f, .14f, m) * 21 + sstep(.24f, .27f, m) * 17 + sstep(.38f, .40f, m) * 14; } break;   // столовые горы
+    case 3: { float p_ = vnoise2(x / 46 + fbm2(x / 80, z / 80, 2, s + 62), z / 46, s + 63), m = sstep(-.1f, .3f, fbm2(x / 500, z / 500, 2, s + 64));
+              hh += sstep(.70f, .80f, p_) * (18 + 26 * vnoise2(x / 140, z / 140, s + 65)) * m; } break;   // столбы
+    case 4: { float b_ = fbm2(wx / 260, wz / 260, 3, s + 66); hh = hh * .6f - sstep(.02f, .34f, b_) * 15 + sstep(-.02f, -.3f, b_) * 9; } break;   // котловины
+    case 5: hh += craters(x, z, s + 67, 300, .2f) + craters(x, z, s + 68, 90, .16f); break;
+    case 6: { float a = hash2(9, 9, s + 69) * TAU, along_ = x * std::cos(a) + z * std::sin(a); float w_ = std::sin(along_ / 62 + fbm2(x / 300, z / 300, 3, s + 70) * 4);
+              hh += std::pow(.5f + .5f * w_, 2.4f) * 24 * sstep(-.3f, .3f, fbm2(x / 700, z / 700, 2, s + 71)); } break;   // гряды
+    default: break;
+  }
   float r = std::sqrt(x * x + z * z);
   if (r > 700) {
     float far_ = sstep(700, 2400, r);
@@ -225,6 +236,11 @@ void Planet::palette() {
   leaf = srgbToLin(hsv(hue, r.range(.55f, .72f), .42f)); leaf2 = srgbToLin(hsv(hue - .06f, r.range(.55f, .72f), .56f));
   grassA = srgbToLin(hsv(hue + .02f, .66f, .30f)); grassB = srgbToLin(hsv(hue - .05f, .62f, .60f));
   vec3 alien = home ? vec3(1) : lerp(vec3(1), hsv(hue, .45f, 1.f), .7f);
+  if (desc.theme == 4) {   // чужие краски: алая, синяя, белая или золотая растительность
+    static const float hues[] = {.0f, .58f, .83f, .13f, .5f}; hue = hues[r.irange(0, 4)]; bool pale = r.chance(.25f);
+    leaf = srgbToLin(hsv(hue, pale ? .12f : .8f, pale ? .8f : .5f)); leaf2 = srgbToLin(hsv(hue + .05f, pale ? .2f : .75f, pale ? .9f : .68f));
+    grassA = leaf * .55f; grassB = leaf2; alien = lerp(vec3(1), hsv(hue, pale ? .15f : .65f, 1.f), .9f);
+  }
   switch (desc.biome) {
     case B_FOREST: tintA = alien * vec3(.50f, .66f, .34f); tintD = alien * vec3(.62f, .68f, .46f); tintB = {.8f, .8f, .8f}; tintC = {.75f, .72f, .66f}; break;
     case B_STEPPE:
@@ -771,6 +787,12 @@ void Planet::buildFlora() {
       break;
     default: break;
   }
+  // особый растительный мир поверх биома
+  if (desc.theme == 1) { addAlien(1, 70 * alive, .2f, 1, 200, 1.6f, 4.5f); addAlien(0, 14 * alive, .3f, 1, 420, 1.4f, 3.8f); addAlien(3, 45 * alive, .2f, 1, 90, .8f, 1.8f); }
+  if (desc.theme == 2) { addAlien(2, 26, 0, 1, 420, .8f, 4.2f); addAlien(2, 2.2f, 0, 1, 700, 4.f, 9.f); }
+  if (desc.theme == 3) for (size_t i = 0; i < species.size(); i++) if (species[i].yield == PY_TREE) { rules[i].density *= .45f; rules[i].sMin *= 2.3f; rules[i].sMax *= 2.6f; species[i].trunk *= 1.3f; }
+  if (desc.theme == 3 && desc.life > .05f) addTree("tree_giant", 4.5f, .2f, 1, 1.4f, 2.6f, .9f, foliage);
+  if (desc.theme == 5) { addModel("boulder", 22, 500, 0, 1, .5f, 4.2f, {1, .96f, .92f}, true, .4f, 1); addModel("crag", 2.4f, 900, 0, 1, .8f, 3.8f, {.95f, .92f, .9f}, true, 1.0f, 1); addModel("rock_face", .9f, 900, 0, 1, .8f, 2.6f, {1, .95f, .9f}, true, 1.1f, 1); addModel("stones", 200, 40, 0, 1, 1.f, 4.f, {1, 1, 1}, false, .1f, .7f); }
   // приспособление: холод прижимает к земле, тяжесть делает приземистым, слабая тяжесть вытягивает,
   // сухость бледнит листву, радиация даёт защитный пигмент, тусклое солнце — тёмную листву
   float g = desc.gravity / 9.81f, flux = sys.lum / std::max(.05f, desc.orbitAU * desc.orbitAU);

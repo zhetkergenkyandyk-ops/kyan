@@ -41,7 +41,8 @@ static void chainTest(const SystemDesc& sys, int idx) {
   for (int i = 0; i < 20 * 10; i++) e.update(P, .05f, me, false);
   CHECK(!e.beasts[grazer].alive() && e.chain.bledOut == 1, "подранок истекает кровью");
   vec3 carcass = e.beasts[grazer].pos; float meat = e.beasts[grazer].meat; bool came = false;
-  Beast& s = e.beasts[hunter]; s.pos = carcass + way * 60; s.pos.y = P.height(s.pos.x, s.pos.z); s.state = BS_IDLE; s.curious = 0; s.hunger = .9f; s.cool = 99; s.snap = s.fresh = true;
+  Beast& s = e.beasts[hunter]; s.pos = carcass + way * 60; s.pos.y = P.height(s.pos.x, s.pos.z); s.state = BS_IDLE; s.curious = 0; s.hunger = .9f; s.cool = 99; s.snap = s.fresh = true; s.hp = 1e4f; s.bleed = 0;   // травоядные теперь дают сдачи: хищник мог не пережить прошлые проверки
+  if (!s.alive()) { s.state = BS_IDLE; s.rag.reset(); }
   for (int i = 0; i < 20 * 70; i++) { e.update(P, .05f, me, false); if (e.beasts[grazer].gone || e.beasts[grazer].meat < meat - .1f) came = true; e.blood.clear(); e.calls.clear(); }
   CHECK(came, "к туше приходят падальщики");
   printf("Цепочка: на шум идут %d, истёк кровью %d, по запаху к туше %d\n", e.chain.heard, e.chain.bledOut, e.chain.scented);
@@ -82,6 +83,16 @@ static void ecoTest(const SystemDesc& sys, int idx, int& deaths) {
   printf("     %.0f мин: нападений %d (укусов %d, урон %.0f), первый укус на %.0f-й с, под охотой %.0f%% времени, разом до %d; охот %d, смертей зверей %d, рождений %d, особей %d→%zu\n",
          minutes, encounters, attacks, damage, firstHit, huntedTime / (minutes * 60) * 100, biggest, e.statHunts, e.statKills, e.statBirths, atStart, e.beasts.size());
   CHECK(!bad, "числа экосистемы остаются конечными");
+  {   // вид делает выводы из поступков человека и по-разному мёрзнет
+    int g = -1; for (int i = 0; i < (int)e.beasts.size() && g < 0; i++) if (e.beasts[i].alive() && e.kinds[e.beasts[i].kind].diet == 0) g = i;
+    if (g >= 0) {
+      Ecosystem::Hit h; h.beast = g; h.bone = 1; h.dist = 10; Prey gun; gun.ranged = true; gun.outside = true;
+      h.point = (e.drawMatrix(e.beasts[g]) * vec4(0, 1, 0, 1)).xyz();
+      int kind = e.beasts[g].kind; e.memory.clear(); for (int n = 0; n < 8; n++) { e.beasts[g].hp = 1e4f; e.wound(h, vec3(0, 0, 1), 5, 0, true, gun); }
+      CHECK(e.mind(kind).fear > .3f && e.mind(kind).guns > .35f, "вид запомнил выстрелы");
+      Beast cold = e.beasts[g]; cold.gene.coat = 0; float was = e.exposure(cold); cold.gene.coat = 1; CHECK(std::fabs(e.exposure(cold) - was) > .1f, "мех решает, кто мёрзнет");
+    }
+  }
   CHECK(predators >= 1, "на живой планете есть хищники");
   CHECK(encounters >= 3, "хищники иногда нападают");
   CHECK(huntedTime < minutes * 60 * .4f, "но не травят без передышки");
@@ -320,6 +331,10 @@ int simTest() {
   { Systems h2; Rng hr(9); float t2 = 0; while (h2.heat < 90 && t2 < 300) { h2.onBoost(.1f, 0, hr); t2 += .1f; }
     printf("Суперскорость до перегрева: %.0f с\n", t2); CHECK(t2 > 45, "двигатель не перегревается слишком быстро"); }
   // сохранение снаряжения и изученных видов
+  { Systems a; a.inv[R_HIDE] = 4; a.inv[R_FIBER] = 3; a.inv[R_HERB] = 2; a.inv[R_WOOD] = 1;
+    CHECK(a.handCraft(HC_FUR) && a.has(KT_FUR) && !a.canHandCraft(HC_FUR), "накидка шьётся один раз");
+    CHECK(a.handCraft(HC_WARMTEA) && a.buff[BF_WARM] > 0, "отвар греет");
+    Systems b; CHECK(b.load(a.save()) && b.has(KT_FUR) && b.buff[BF_WARM] > 0, "снаряжение и настои сохраняются"); }
   { Systems a; a.gear[1] = true; a.nails = 17; a.flares = 5; a.bestiary = {11u, 22u}; a.inv[R_BIOMASS] = 4;
     Systems b; CHECK(b.load(a.save()) && b.gear[1] && !b.gear[0] && b.nails == 17 && b.flares == 5 && b.bestiary.count(22u) && b.inv[R_BIOMASS] == 4, "снаряжение и бестиарий сохраняются"); }
   printf(fails ? "ИТОГ: ошибок %d\n" : "ИТОГ: всё в порядке\n", fails);

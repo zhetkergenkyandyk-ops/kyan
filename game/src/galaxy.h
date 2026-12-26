@@ -3,12 +3,15 @@
 #include "base.h"
 #include <array>
 
-enum Res { R_IRON, R_COPPER, R_SILICON, R_TUNGSTEN, R_TITANIUM, R_ICE, R_DEUTERIUM, R_CARBON, R_POLYMER, R_LEAD, R_URANIUM, R_BIOMASS, R_WOOD, R_FIBER, R_BERRY, R_HERB, R_COUNT };
+enum Res { R_IRON, R_COPPER, R_SILICON, R_TUNGSTEN, R_TITANIUM, R_ICE, R_DEUTERIUM, R_CARBON, R_POLYMER, R_LEAD, R_URANIUM, R_BIOMASS, R_WOOD, R_FIBER, R_BERRY, R_HERB, R_HIDE, R_BONE, R_GLAND, R_COUNT };
 const char* resName(int r);
 vec3 resColor(int r);
 
 enum Biome { B_FOREST, B_DESERT, B_ICE, B_VOLCANIC, B_TOXIC, B_BARREN, B_OCEAN, B_STEPPE, B_GAS };
 const char* biomeName(int b);
+struct PlanetDesc;
+const char* reliefName(int r);
+const char* themeName(int t);
 
 struct Soil { std::string name; float ph = 7, organic = 0, minerals = .5f, moisture = 0; };
 
@@ -23,6 +26,7 @@ struct PlanetDesc {
   float vegetation = 0, herbivores = 0, predators = 0; // биомасса по модели экосистемы
   std::array<float, R_COUNT> res{};                    // обилие 0..1
   bool rings = false;
+  int relief = 0, theme = 0;                           // особый рельеф и особый растительный мир поверх биома
   vec3 colA{.5f, .45f, .4f}, colB{.25f, .22f, .2f};    // для вида из космоса
   float danger = 0;
   bool landable() const { return biome != B_GAS; }

@@ -12,6 +12,7 @@ struct Arms {
   };
   void init();
   void clear();
+  float power = 1;      // во столько раз сильнее бьют дротики
   void shoot(vec3 from, vec3 vel);     // гвоздь
   // полёт гвоздей; возвращает true, если какой-то попал в зверя
   bool update(const Planet& p, Ecosystem& eco, float dt, const Prey& me, bool* killed);

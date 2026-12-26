@@ -140,7 +140,7 @@ bool Arms::update(const Planet& p, Ecosystem& eco, float dt, const Prey& me, boo
       const Beast& b = eco.beasts[h.beast]; int bone = h.bone < (int)b.bones.size() / 2 ? h.bone : 0;
       mat4 W = eco.drawMatrix(b) * (b.bones.empty() ? mat4() : b.bones[bone]);
       stuck.push_back({h.beast, b.life, bone, inverse(W) * along(h.point - dir * .01f, dir)}); if (stuck.size() > 40) stuck.erase(stuck.begin());
-      if (eco.wound(h, dir, 18, .2f, true, me) && killed) *killed = true;
+      if (eco.wound(h, dir, 18 * power, .2f, true, me) && killed) *killed = true;
       any = true; nails.erase(nails.begin() + (long)i); continue;
     }
     n.p += n.v * dt;
