@@ -783,8 +783,8 @@ bool Game::load() {
     buildSurface(); loc = (Loc)l;
     if (placed) { shipAt = at; heading(sy, sp); }
     if (loc == LOC_SURFACE) planet->park(shipAt); else seated = true;
-  } else if (placed) { spacePos = at; heading(sy, sp); }
-  else parkNear(pidx, 2.4f);
+  } else if (placed && text.find("\nneeds ") != std::string::npos) { spacePos = at; heading(sy, sp); }
+  else parkNear(pidx, 2.4f);   // старое сохранение: тогда расстояния были другими — ставим у планеты
   say("Системы перезапущены.");
   return true;
 }
