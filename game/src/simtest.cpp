@@ -97,7 +97,7 @@ static void ragdollTest(const SystemDesc& sys, int idx) {
   Prey me; me.pos = P.landing; int n = 0, slept = 0; float worst = 0, height = 0; bool bad = false;
   for (int i = 0; i < 20; i++) e.update(P, .05f, me, false);
   for (int i = 0; i < (int)e.beasts.size(); i++) {
-    if (!e.beasts[i].alive()) continue;
+    if (!e.beasts[i].alive() || e.kinds[e.beasts[i].kind].diet == 3) continue;   // водным регдолл не нужен
     Ecosystem::Hit h; h.beast = i; h.bone = 1;
     h.point = (e.drawMatrix(e.beasts[i]) * e.beasts[i].bones[1] * vec4(e.kinds[e.beasts[i].kind].bones[1].a, 1)).xyz();
     e.wound(h, vec3(1, 0, 0), 9999, 0, true, me); n++;
@@ -114,6 +114,72 @@ static void ragdollTest(const SystemDesc& sys, int idx) {
   CHECK(n > 0 && slept >= n * 9 / 10, "туши укладываются и замирают");
   CHECK(worst < .25f, "тело не растягивается");
   CHECK(height < .3f, "мёртвые не висят в воздухе");
+}
+
+// мир без краёв: куда ни уйди, земля есть, она та же самая при каждом заходе и без разрывов
+static void worldTest(const SystemDesc& sys, int idx) {
+  Planet P, Q; P.generate(sys, idx); Q.generate(sys, idx);
+  bool same = true, finite = true, smooth = true; float lo = 1e9f, hi = -1e9f, wet = 0, dry = 1; int water = 0, n = 0;
+  Rng r(77);
+  for (int i = 0; i < 1500; i++) {
+    float d = i < 500 ? r.range(0, 900) : i < 1000 ? r.range(900, 9000) : r.range(9000, 120000), a = r.range(0, TAU);
+    float x = std::cos(a) * d, z = std::sin(a) * d, y = P.height(x, z), m = P.moisture(x, z); vec3 nn = P.normal(x, z);
+    same &= y == Q.height(x, z) && m == Q.moisture(x, z);
+    finite &= std::isfinite(y + m + nn.y + P.fertility(x, z) + P.temperature(x, z)) && nn.y > 0 && m >= 0 && m <= 1;
+    if (i >= 500) { lo = std::min(lo, y); hi = std::max(hi, y); wet = std::max(wet, m); dry = std::min(dry, m); water += P.water && y < P.waterLevel; n++; }
+  }
+  for (float x = -2200; x < 2200; x += 1.9f) if (std::fabs(P.height(x + .05f, 333.3f) - P.height(x, 333.3f)) > .6f) smooth = false;   // швы кусков и край построенной округи
+  printf("Бесконечный мир (%s): вдали высоты %.0f…%.0f м, влажность %.0f…%.0f%%, под водой %.0f%% точек; кусков в памяти %d\n", P.desc.name.c_str(), lo, hi, dry * 100, wet * 100, n ? water * 100.f / n : 0, P.loadedChunks());
+  CHECK(same, "одно и то же место всегда выглядит одинаково");
+  CHECK(finite, "вдали числа остаются разумными");
+  CHECK(smooth, "на стыках кусков нет ступенек");
+  CHECK(hi - lo > 40, "вдали есть рельеф, а не ровное поле");
+  CHECK(!P.water || (water > 0 && water < n), "вдали есть и суша, и вода");
+}
+
+// водные и летающие
+static void aquaTest(const SystemDesc& sys, int idx) {
+  Planet P; P.generate(sys, idx);
+  if (!P.water || P.lava || !liquidWater(P.desc) || P.desc.life <= .05f) return;
+  Ecosystem e; e.spawn(P);
+  int have[TC_COUNT] = {}; for (const Beast& b : e.beasts) if (b.alive()) have[e.kinds[b.kind].tactic]++;
+  Prey me; me.outside = true; me.pos = P.landing; me.health = 100;
+  const float dt = .05f; bool inWater = true, air = true; float moved = 0; std::vector<vec3> at; for (const Beast& b : e.beasts) at.push_back(b.pos);
+  float landDamage = 0;
+  for (int i = 0; i < 20 * 90; i++) {
+    Ecosystem::Events ev = e.update(P, dt, me, false); e.calls.clear(); e.blood.clear();
+    if (ev.damage > 0 && e.kinds[ev.attacker].diet == 3) landDamage += ev.damage;
+    if (i % 100) continue;
+    for (const Beast& b : e.beasts) {
+      const BeastKind& k = e.kinds[b.kind]; if (!b.alive()) continue;
+      if (k.diet == 3) inWater &= b.pos.y <= P.waterLevel + .01f && P.height(b.pos.x, b.pos.z) < P.waterLevel;
+      if (k.diet == 2) air &= b.pos.y > P.height(b.pos.x, b.pos.z) + .5f && std::isfinite(b.pos.y);
+    }
+  }
+  for (size_t i = 0; i < at.size() && i < e.beasts.size(); i++) if (e.beasts[i].alive() && e.kinds[e.beasts[i].kind].diet == 3) moved = std::max(moved, flatLen(e.beasts[i].pos - at[i]));
+  // пловец рядом с хищником
+  float bite = -1; int shark = -1; for (int i = 0; i < (int)e.beasts.size(); i++) if (e.beasts[i].alive() && e.kinds[e.beasts[i].kind].tactic == TC_SHARK) { shark = i; break; }
+  if (shark >= 0) {
+    vec3 s = e.beasts[shark].pos;
+    for (int k = 0; k < 640; k++) { float a = k * TAU / 64 * 7, d = 3 + k * .06f; vec3 q = s + vec3(std::cos(a) * d, 0, std::sin(a) * d); if (P.waterLevel - P.height(q.x, q.z) > 1.3f) { me.pos = {q.x, P.waterLevel - 1.45f, q.z}; break; } }
+    e.grace = 0; e.calm = 0;
+    for (int i = 0; i < 20 * 90 && bite < 0; i++) { Ecosystem::Events ev = e.update(P, dt, me, false); e.calls.clear(); e.blood.clear(); if (ev.damage > 0 && ev.attacker >= 0 && e.kinds[ev.attacker].tactic == TC_SHARK) bite = i * dt; }
+  }
+  // убитая рыба всплывает
+  bool floats = true; for (int i = 0; i < (int)e.beasts.size(); i++) if (e.beasts[i].alive() && e.kinds[e.beasts[i].kind].tactic == TC_SHOAL) {
+    Ecosystem::Hit h; h.beast = i; h.bone = 0; h.point = e.beasts[i].pos; e.wound(h, vec3(1, 0, 0), 999, 0, true, me);
+    for (int k = 0; k < 200; k++) e.update(P, dt, me, false);
+    floats = e.beasts[i].state == BS_DEAD && e.beasts[i].pos.y > P.waterLevel - .4f; break;
+  }
+  printf("Вода и небо (%s): рыб %d, медуз %d, водных хищников %d, левиафанов %d, в стае %d, исполинов неба %d; %s\n", P.desc.name.c_str(), have[TC_SHOAL], have[TC_JELLY], have[TC_SHARK], have[TC_LEVIATHAN], have[TC_FLOCK], have[TC_SOARER],
+         shark < 0 ? "хищника в воде нет" : bite >= 0 ? ("пловца кусают на " + std::to_string((int)bite) + "-й с").c_str() : "пловца не тронули");
+  CHECK(have[TC_SHOAL] >= 8, "в водоёмах есть рыба");
+  CHECK(inWater, "водные не выходят из воды");
+  CHECK(air, "летающие не проваливаются в землю");
+  CHECK(moved > 1, "водные плавают");
+  CHECK(landDamage == 0, "на берегу водные не достают");
+  CHECK(floats, "убитая рыба всплывает");
+  if (shark >= 0) CHECK(bite >= 0, "водный хищник нападает на пловца");
 }
 
 int simTest() {
@@ -178,6 +244,15 @@ int simTest() {
   for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].landable() && s.planets[i].life > .05f) ecoTest(s, i, deaths);
   printf("  погиб бы безоружный бродяга: %d раз\n", deaths);
   for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].biome == B_FOREST) { ragdollTest(s, i); chainTest(s, i); }
+  for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].landable()) { worldTest(s, i); aquaTest(s, i); }
+  {   // океанический мир из соседних — там водятся левиафаны
+    bool done = false;
+    for (auto& [x, y2] : galaxy::neighbours(gx, gy, 120)) {
+      SystemDesc n = galaxy::system(x, y2);
+      for (int i = 0; i < (int)n.planets.size() && !done; i++) if (n.planets[i].biome == B_OCEAN && n.planets[i].life > .4f && n.planets[i].tempC > 0) { worldTest(n, i); aquaTest(n, i); done = true; }
+      if (done) break;
+    }
+  }
   // сохранение снаряжения и изученных видов
   { Systems a; a.gear[1] = true; a.nails = 17; a.flares = 5; a.bestiary = {11u, 22u}; a.inv[R_BIOMASS] = 4;
     Systems b; CHECK(b.load(a.save()) && b.gear[1] && !b.gear[0] && b.nails == 17 && b.flares == 5 && b.bestiary.count(22u) && b.inv[R_BIOMASS] == 4, "снаряжение и бестиарий сохраняются"); }

@@ -7,7 +7,7 @@
 
 struct Bone { vec3 a, b; float ra = .1f, rb = .1f; };
 
-enum Tactic { TC_HERD, TC_PACK, TC_STALKER, TC_APEX, TC_NIGHT, TC_DIVER, TC_FLOCK, TC_COUNT };
+enum Tactic { TC_HERD, TC_PACK, TC_STALKER, TC_APEX, TC_NIGHT, TC_DIVER, TC_FLOCK, TC_SOARER, TC_SHOAL, TC_SHARK, TC_LEVIATHAN, TC_JELLY, TC_COUNT };
 enum BState { BS_IDLE, BS_WALK, BS_GRAZE, BS_DRINK, BS_SLEEP, BS_FLEE, BS_DEFEND, BS_STALK, BS_ROAR, BS_CHASE, BS_CIRCLE, BS_WINDUP, BS_POUNCE, BS_EAT, BS_DEAD, BS_COUNT };
 enum CallKind { CALL_VOICE, CALL_GROWL, CALL_ROAR, CALL_DEATH };
 const char* stateName(int s);
@@ -15,7 +15,7 @@ const char* tacticName(int t);
 
 struct BeastKind {
   std::string name, role, traits, advice;   // для сканера
-  int diet = 0;                             // 0 травоядное, 1 хищник, 2 летун
+  int diet = 0;                             // 0 травоядное, 1 хищник, 2 летун, 3 водное
   int tactic = TC_HERD;
   uint32_t seed = 0, uid = 0;               // uid — для базы сканера
   int legs = 4; float size = 1, speed = 2, run = 5, stride = 1, hipY = 1, bodyLen = 1, hp = 30, bite = 8;
@@ -104,6 +104,13 @@ private:
   void kill(int i);
   void bite(int attacker, int victim, float damage);
   void flock(const Planet& p, int i, float dt, const Prey& me, Events& ev);
+  void swim(const Planet& p, int i, float dt, const Prey& me, Events& ev);
+  bool findWater(const Planet& p, vec3 around, float r0, float r1, float minDepth, vec3& out);
+  void waterTick(const Planet& p, const Prey& me);
+  float waterT = 0;
 };
 
 BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, bool big = false);
+BeastKind planWater(const PlanetDesc& d, int tactic, uint32_t seed);
+bool liquidWater(const PlanetDesc& d);      // вода не замёрзла и это не лава
+float waterDepthFor(int tactic);

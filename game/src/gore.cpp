@@ -85,7 +85,7 @@ void Gore::update(const Planet& p, const Ecosystem& eco, float dt) {
   // под свежей тушей растекается лужа
   for (int i = 0; i < (int)eco.beasts.size(); i++) {
     const Beast& b = eco.beasts[i]; if (b.gone || b.state != BS_DEAD || b.deadFor < 1.4f) continue;   // ждём, пока тело уляжется
-    if (eco.kinds[b.kind].diet == 2 && b.pos.y > p.height(b.pos.x, b.pos.z) + 1) continue;
+    if (eco.kinds[b.kind].diet == 3 || (eco.kinds[b.kind].diet == 2 && b.pos.y > p.height(b.pos.x, b.pos.z) + 1)) continue;
     uint64_t key = ((uint64_t)i << 32) | b.life;
     if (!pooled.insert(key).second) continue;
     Pool q; q.p = b.pos; q.radius = clampf(eco.kinds[b.kind].bodyR * b.scale() * 3.6f, .4f, 1.9f); q.shape = (int)(rng.next() % 5);

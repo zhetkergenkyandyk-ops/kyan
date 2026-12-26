@@ -28,7 +28,7 @@ static float segDist(vec3 p, const Bone& b, float* tOut = nullptr) {
   return length(p - b.a - ab * t) - lerpf(b.ra, b.rb, t);
 }
 
-struct SkinDef { vec3 base, belly, pattern, back; int style = 0; float freq = 3, bump = 0, bumpFreq = 20; uint32_t seed = 1; float height = 1, blend = .45f; };
+struct SkinDef { vec3 base, belly, pattern, back; int style = 0; float freq = 3, bump = 0, bumpFreq = 20; uint32_t seed = 1; float height = 1, blend = .45f; bool aquatic = false; };
 
 static vec3 skinColor(const SkinDef& s, vec3 p, vec3 n) {
   vec3 c = lerp(s.base, s.back, sstep(.3f, .95f, n.y));
@@ -48,7 +48,7 @@ static vec3 skinColor(const SkinDef& s, vec3 p, vec3 n) {
   }
   float mottle = .82f + .36f * vnoise3(p * (s.freq * 6), s.seed + 5);
   float pore = .9f + .2f * sstep(.2f, .7f, cells(p * (s.bumpFreq * 1.3f), s.seed + 6));
-  float ground = .72f + .28f * sstep(0.f, s.height * .5f, p.y);   // ноги темнее от пыли
+  float ground = s.aquatic ? 1.f : .72f + .28f * sstep(0.f, s.height * .5f, p.y);   // ноги темнее от пыли
   return c * (mottle * pore * ground);
 }
 
@@ -152,7 +152,7 @@ static Fauna::Look makeLook(const PlanetDesc& d, const BeastKind& k) {
   if (diver) { sk.base = srgbToLin(lerp(own * .55f, ground, .25f)); sk.back = sk.base * .45f; }
   sk.style = stalker || apex ? 1 : pack ? 0 : diet == 1 ? 3 : r.irange(0, 3); sk.freq = r.range(3, 7) / size;
   sk.bumpFreq = (cold ? 38.f : dry ? 24.f : 32.f) / size; sk.bump = (cold ? .028f : dry ? .012f : wet ? .002f : .006f) * size;
-  MeshData skin = surface(k.bones, sk, diet == 2 ? (diver ? 110 : 80) : apex ? 170 : pack ? 120 : 140);
+  MeshData skin = surface(k.bones, sk, diet == 2 ? (k.tactic == TC_SOARER ? 150 : diver ? 110 : 80) : apex ? 170 : pack ? 120 : 140);
 
   MeshData gloss, glow;
   vec3 iris = srgbToLin(diet == 1 ? hsv(r.range(.08f, .15f), .9f, .85f) : hsv(r.range(.05f, .13f), .75f, .42f));
@@ -297,6 +297,94 @@ static Fauna::Look makeLook(const PlanetDesc& d, const BeastKind& k) {
   return L;
 }
 
+// ---------------- водные ----------------
+// плоский плавник веером из первой точки, привязан к одной кости; материал двусторонний
+static void fin(MeshData& m, std::initializer_list<vec3> pts, vec3 color, int bone) {
+  std::vector<vec3> p(pts); vec3 n = normalize(cross(p[1] - p[0], p[2] - p[0])); uint32_t base = (uint32_t)m.v.size();
+  for (size_t i = 0; i < p.size(); i++) {
+    Vertex v; v.px = p[i].x; v.py = p[i].y; v.pz = p[i].z; v.nx = n.x; v.ny = n.y; v.nz = n.z; v.u = p[i].z; v.v = p[i].y;
+    float k = i ? .75f : 1.f; v.col[0] = (uint8_t)(saturate(color.x * k) * 255); v.col[1] = (uint8_t)(saturate(color.y * k) * 255); v.col[2] = (uint8_t)(saturate(color.z * k) * 255); v.col[3] = 255;
+    v.j[0] = (uint8_t)bone; v.j[1] = v.j[2] = v.j[3] = 0; v.w[0] = 255; v.w[1] = v.w[2] = v.w[3] = 0; m.v.push_back(v); m.box.add(p[i]);
+  }
+  for (uint32_t i = 1; i + 1 < (uint32_t)p.size(); i++) m.i.insert(m.i.end(), {base, base + i, base + i + 1});
+}
+
+static Fauna::Look makeWaterLook(const PlanetDesc& d, const BeastKind& k) {
+  Rng r(k.seed ^ 0xA9A7u);
+  bool toxic = d.toxin > .005f || d.biome == B_TOXIC, irr = d.radiation > .35f;
+  int t = k.tactic; float len = k.bodyLen, R = k.bodyR;
+  Fauna::Look L; MeshData skin, gloss, glow;
+  vec3 glowColor = srgbToLin(hsv(r.f(), .6f, 1));
+  if (t == TC_JELLY) {
+    vec3 c = srgbToLin(hsv(toxic ? r.range(.2f, .35f) : r.range(.5f, .95f), .45f, .95f));
+    std::vector<vec3> path; std::vector<float> rad;   // купол: кольца от края к макушке
+    for (int i = 0; i <= 10; i++) { float a = i / 10.f * PI * .5f; path.push_back({0, -R * .12f + std::sin(a) * R * .75f, 0}); rad.push_back(std::max(.01f, std::cos(a) * R * (i == 0 ? 1.04f : 1.f))); }
+    rigid(skin, mg::tube(path, rad, 28), mat4(), c, 0);
+    for (int i = 0; i < 6; i++) {
+      const Bone& b = k.bones[(size_t)i + 1]; std::vector<vec3> tp; std::vector<float> tr;
+      for (int j = 0; j <= 12; j++) { float u = j / 12.f; vec3 q = lerp(b.a, b.b, u); q.x += std::sin(u * 9 + i) * R * .14f * u; q.z += std::cos(u * 7 + i * 2) * R * .14f * u; tp.push_back(q); tr.push_back(R * .06f * (1 - u * .85f)); }
+      rigid(skin, mg::tube(tp, tr, 6), mat4(), c * 1.1f, i + 1);
+      rigid(glow, mg::ellipsoid(vec3(R * .07f), 8, 6), translate(b.a + vec3(b.a.x * .7f, 0, b.a.z * .7f)), vec3(1), 0);
+    }
+    for (int i = 0; i < 4; i++) { float a = i * TAU / 4 + .5f; rigid(glow, mg::ellipsoid({R * .12f, R * .07f, R * .28f}, 10, 8), translate(vec3(std::cos(a) * R * .25f, R * .52f, std::sin(a) * R * .25f)) * rotY(PI * .5f - a), vec3(1), 0); }
+  } else {
+    SkinDef sk; sk.seed = k.seed; sk.aquatic = true; sk.blend = .7f;
+    vec3 water = d.biome == B_TOXIC ? vec3(.30f, .38f, .10f) : d.biome == B_OCEAN ? vec3(.08f, .22f, .34f) : vec3(.12f, .22f, .20f);
+    float hue = r.f();
+    vec3 own = t == TC_SHOAL ? hsv(hue, r.range(.55f, .85f), r.range(.55f, .85f)) : hsv(hue, r.range(.15f, .4f), r.range(.2f, .4f));
+    sk.base = srgbToLin(lerp(own, water, t == TC_SHOAL ? .15f : .5f)); sk.back = sk.base * .32f;
+    sk.belly = srgbToLin(t == TC_SHOAL ? vec3(.86f, .88f, .86f) : vec3(.72f, .74f, .70f));
+    sk.pattern = t == TC_SHOAL ? srgbToLin(hsv(std::fmod(hue + .45f, 1.f), .8f, .9f)) : t == TC_SHARK ? sk.base * .4f : sk.base * 2.2f;
+    sk.style = t == TC_SHOAL ? 1 : t == TC_SHARK ? r.irange(0, 1) * 3 : 0; sk.freq = (t == TC_SHOAL ? 2.2f : 3.5f) / std::max(.25f, len * .4f);
+    sk.bumpFreq = 40.f / std::max(.5f, len * .5f); sk.bump = .004f * std::min(len, 4.f); sk.height = 1;
+    skin = surface(k.bones, sk, t == TC_SHOAL ? 70 : t == TC_SHARK ? 130 : 180);
+    float flat_ = t == TC_SHOAL ? .52f : t == TC_SHARK ? .82f : .9f;   // тело сжато с боков
+    skin.box = AABB();
+    for (Vertex& v : skin.v) { v.px *= flat_; vec3 n = normalize(vec3(v.nx / flat_, v.ny, v.nz)); v.nx = n.x; v.ny = n.y; v.nz = n.z; skin.box.add({v.px, v.py, v.pz}); }
+    vec3 fc = sk.back * 1.6f;
+    if (t == TC_LEVIATHAN) {
+      fc = sk.back * 1.3f;
+      for (float s : {-1.f, 1.f}) {
+        fin(skin, {{0, 0, -len * .46f}, {s * len * .06f, 0, -len * .49f}, {s * len * .19f, 0, -len * .6f}, {s * len * .06f, 0, -len * .57f}, {0, 0, -len * .53f}}, fc, 4);   // хвостовая лопасть
+        fin(skin, {{s * R * .7f, -R * .45f, len * .16f}, {s * R * 2.6f, -R * 1.2f, -len * .04f}, {s * R * 2.3f, -R * 1.2f, -len * .09f}, {s * R * .8f, -R * .5f, len * .05f}}, fc, 0);
+      }
+      fin(skin, {{0, R * .8f, -len * .1f}, {0, R * 1.3f, -len * .19f}, {0, R * .62f, -len * .2f}}, fc, 2);
+      for (int i = 0; i < 9; i++) { float u = i / 8.f; vec3 p{0, R * (.86f - .1f * u), len * (-.02f + .3f * u)}; rigid(gloss, mg::ellipsoid({R * .09f, R * .06f, R * .12f}, 8, 6), translate(p), sk.base * 1.8f, u > .7f ? 1 : 0); }   // наросты на спине
+    } else {
+      float s_ = t == TC_SHARK ? 1.f : .7f;
+      fin(skin, {{0, R * .85f, len * .1f}, {0, R + len * .14f * s_, -len * .05f}, {0, R + len * .09f * s_, -len * .055f}, {0, R * .78f, -len * .09f}}, fc, 0);       // спинной
+      fin(skin, {{0, 0, -len * .45f}, {0, len * .15f * s_, -len * .62f}, {0, len * .02f, -len * .54f}, {0, -len * .1f * s_, -len * .59f}}, fc, 4);                   // хвост
+      for (float s : {-1.f, 1.f}) fin(skin, {{s * R * flat_ * .8f, -R * .35f, len * .17f}, {s * (R * 2.3f * s_), -R * 1.0f, len * .01f}, {s * R * flat_ * .8f, -R * .45f, len * .06f}}, fc, 0);   // грудные
+      fin(skin, {{0, -R * .5f, -len * .25f}, {0, -R - len * .05f * s_, -len * .34f}, {0, -R * .3f, -len * .35f}}, fc, 3);
+    }
+    vec3 iris = srgbToLin(hsv(r.range(.08f, .16f), .7f, .9f));
+    float er = t == TC_SHOAL ? R * .2f : R * .11f, hz = len * (t == TC_LEVIATHAN ? .3f : .34f);
+    float headW = R * (t == TC_LEVIATHAN ? .78f : .66f) * flat_;
+    for (float s : {-1.f, 1.f}) {
+      rigid(irr ? glow : gloss, mg::ellipsoid(vec3(er), 14, 10), translate(vec3(s * headW, R * .15f, hz)), irr ? vec3(1) : iris, 1);
+      rigid(gloss, mg::ellipsoid({er * .45f, er * .55f, er * .45f}, 10, 8), translate(vec3(s * (headW + er * .75f), R * .15f, hz + er * .2f)), vec3(.004f), 1);
+      std::vector<vec3> mouth; std::vector<float> mr;
+      for (int i = 0; i <= 6; i++) { float u = i / 6.f; float z = lerpf(len * .455f, len * .3f, u); mouth.push_back({s * headW * (.25f + .8f * std::sqrt(u)), -R * .34f, z}); mr.push_back(R * .035f); }
+      rigid(gloss, mg::tube(mouth, mr, 5), mat4(), sk.back * .2f, 1);
+      if (t == TC_SHARK) {
+        for (int i = 0; i < 6; i++) { float u = (i + .3f) / 6.5f; vec3 p{s * headW * (.25f + .8f * std::sqrt(u)), -R * .37f, lerpf(len * .455f, len * .3f, u)}; rigid(gloss, mg::tube({p, p + vec3(0, -R * .16f, 0)}, {R * .04f, .002f}, 5), mat4(), srgbToLin({.92f, .9f, .82f}), 1); }   // зубы
+        for (int i = 0; i < 4; i++) { float z = len * (.17f - .035f * i); std::vector<vec3> g = {{s * R * flat_ * .99f, R * .28f, z}, {s * R * flat_ * 1.02f, -R * .05f, z - len * .006f}, {s * R * flat_ * .95f, -R * .38f, z}}; rigid(gloss, mg::tube(g, {R * .012f, R * .025f, R * .012f}, 5), mat4(), sk.back * .25f, 0); }   // жабры
+      }
+    }
+    if (irr || (toxic && t != TC_SHARK)) for (float s : {-1.f, 1.f}) for (int i = 0; i < 6; i++) { float z = len * (.2f - .09f * i); int bone = z >= 0 ? 0 : z > -len * .2f ? 2 : 3; float rr = bone == 0 ? R : bone == 2 ? R * .82f : R * .55f; rigid(glow, mg::ellipsoid(vec3(R * .07f), 8, 6), translate(vec3(s * rr * flat_ * .98f, R * .05f, z)), vec3(1), bone); }
+  }
+  L.skin = upload(skin);
+  if (!gloss.i.empty()) { mg::finish(gloss); L.gloss = upload(gloss); }
+  if (!glow.i.empty()) { mg::finish(glow); L.glow = upload(glow); }
+  L.body = std::move(skin);
+  L.skinMat = rnd::Material(); L.skinMat.flags = 8; L.skinMat.doubleSided = true; L.skinMat.rough = t == TC_SHOAL ? .22f : .34f; L.skinMat.metal = t == TC_SHOAL ? .35f : 0;
+  if (t == TC_JELLY) { L.skinMat.rough = .2f; L.skinMat.emission = glowColor * .5f; }
+  else { L.skinMat.kind = 4; L.skinMat.refract = ((t == TC_SHOAL ? 0 : 2) * 250 + clampi((int)(k.size * 100), 1, 249)) * .001f + .0002f; }
+  L.glossMat = rnd::Material(); L.glossMat.flags = 8; L.glossMat.rough = .12f;
+  L.glowMat = rnd::Material(); L.glowMat.flags = 8; L.glowMat.albedo = vec4(glowColor, 1); L.glowMat.emission = glowColor * 3.f; L.glowMat.rough = .3f;
+  return L;
+}
+
 // ---------------- жизнь ----------------
 void Fauna::clear() {
   if (!looks.empty()) {
@@ -311,7 +399,7 @@ void Fauna::spawn(const Planet& p) {
   clear();
   Ecosystem::spawn(p);
   for (BeastKind& k : kinds) {
-    looks.push_back(makeLook(p.desc, k));
+    looks.push_back(k.diet == 3 ? makeWaterLook(p.desc, k) : makeLook(p.desc, k));
   }
   for (Beast& b : beasts) b.bones.assign(kinds[b.kind].bones.size() * 2, mat4());
 }
@@ -345,7 +433,24 @@ void Fauna::pose(const Planet& p, Beast& b) {
       A[i] = prevEnd + off; B[i] = A[i] + turnAbout(d, vec3(0), yy, pp); prevEnd = B[i];
     }
   };
-  if (k.diet == 2) {
+  if (k.diet == 3 && k.tactic == TC_JELLY) {   // купол толчками, щупальца отстают
+    float beat = std::sin(b.phase * 1.3f);
+    for (size_t i = 0; i < n; i++) {
+      vec3 o = i ? k.bones[i].a : vec3(0, -k.bodyR * .1f, 0); float c = 1 + .13f * beat;
+      mat4 m = translate(vec3(o.x * c, o.y, o.z * c)) * (i ? rotZ(std::sin(b.t * 1.1f + (float)i) * .14f - o.x * beat * .7f) * rotX(std::cos(b.t * .9f + (float)i * 1.7f) * .14f + o.z * beat * .7f) : scale(vec3(c, 1 - .2f * beat, c))) * translate(o * -1.f);
+      b.bones[i] = m;
+    }
+    if (b.snap) { std::copy(b.bones.begin(), b.bones.begin() + n, b.bones.begin() + n); b.prevM = b.M; b.snap = false; }
+    return;
+  }
+  if (k.diet == 3) {   // волна по телу: от головы к хвосту; у левиафана — вверх-вниз
+    bool up = k.tactic == TC_LEVIATHAN; float amp = (up ? .07f : .1f) + std::min(.1f, b.speed * (up ? .015f : .022f));
+    auto bend = [&](vec3 v, float a) { return turnAbout(v, vec3(0), up ? 0 : a, up ? a : 0); };
+    B[0] = k.bones[0].b;
+    A[1] = B[0]; B[1] = A[1] + bend(k.bones[1].b - k.bones[1].a, -std::sin(b.phase + .5f) * amp * .3f);
+    vec3 end = k.bones[0].a;
+    for (size_t i = 2; i <= 4; i++) { A[i] = end; B[i] = end + bend(k.bones[i].b - k.bones[i].a, std::sin(b.phase - (float)(i - 2) * 1.0f) * amp * (float)(i - 1)); end = B[i]; }
+  } else if (k.diet == 2) {
     float flap = std::sin(b.phase), lag = std::sin(b.phase - .9f);
     float glide = sstep(.2f, .7f, std::sin(b.t * .37f));
     for (size_t i = 8; i + 1 < n; i += 2) {
@@ -425,7 +530,7 @@ Ecosystem::Events Fauna::update(const Planet& p, float dt, const Prey& me, bool 
     size_t n = kinds[b.kind].bones.size();
     vec3 d = b.pos - me.pos;
     if (b.state == BS_DEAD) continue;   // мёртвым телом управляет регдолл
-    if (dot(d, d) < 180 * 180 || b.snap) pose(p, b);
+    if (dot(d, d) < (kinds[b.kind].tactic >= TC_SOARER ? 320 * 320 : 180 * 180) || b.snap) pose(p, b);
     else std::copy(b.bones.begin(), b.bones.begin() + n, b.bones.begin() + n);
   }
   return ev;
@@ -471,7 +576,8 @@ void Fauna::draw(Frame& f) {
     Beast& b = beasts[i]; if (b.gone) continue;
     BeastKind& k = kinds[b.kind]; Look& L = looks[b.kind];
     mat4 M = drawMatrix(b), prev = b.prevM;
-    if (length(b.pos - f.cam.pos) > 280) continue;
+    float far_ = k.tactic == TC_LEVIATHAN || k.tactic == TC_SOARER ? 800.f : k.tactic == TC_SHOAL || k.tactic == TC_JELLY ? 110.f : 280.f;
+    if (length(b.pos - f.cam.pos) > far_) continue;
     float r = (k.bodyLen + k.hipY + k.size) * 1.6f + 1;
     auto part = [&](const GpuMesh* m, const rnd::Material& mat) {
       if (!m) return;

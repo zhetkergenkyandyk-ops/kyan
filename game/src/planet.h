@@ -2,21 +2,29 @@
 #pragma once
 #include "assets.h"
 #include "galaxy.h"
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <set>
+#include <thread>
 #include <unordered_map>
 
 struct Deposit { vec3 pos; int res = 0; float amount = 3; float yaw = 0, scale = 1; int id = 0; };
 
 struct Planet {
-  static constexpr int N = 1025;         // вершин по стороне
-  static constexpr float SIZE = 2048;    // м
+  // мир без краёв: куски 128×128 м строятся вокруг игрока в отдельном потоке и выгружаются позади
+  static constexpr float CELL = 2;       // м между вершинами
   static constexpr int CHUNK = 64;       // клеток в куске
-  static constexpr int MG = 256;         // сетка климата
+  static constexpr float SPAN = CHUNK * CELL;
+  static constexpr int VIEW = 7;         // кусков в каждую сторону от игрока
+  static constexpr int CG = 9;           // узлов климата на кусок по стороне
   PlanetDesc desc; SystemDesc sys; int index = 0;
-  std::vector<float> h;                  // высоты
-  std::vector<float> moist, fert;        // влага почвы и плодородие (MG×MG)
   float waterLevel = -1000; bool water = false, lava = false;
   vec3 landing;                          // ровное место посадки
-  std::vector<Deposit> deposits;
+  std::vector<Deposit> deposits;         // у корабля — всегда; дальние появляются вместе со своим куском
+  std::function<void(Deposit&)> onDeposit;   // игра возвращает выработанный остаток
+  static constexpr int FAR_ID = 1 << 29; // номера дальних месторождений
   float detail = 1;
   std::string floraTraits;   // как растения приспособились к этому миру (для сканера)                      // густота и дальность травы (от качества графики)
 
@@ -30,13 +38,15 @@ struct Planet {
   void buildMeshes();
   void freeMeshes();
   void draw(Frame& f, float time);
+  void stream(vec3 eye);                 // достроить мир вокруг точки (зовётся из draw)
+  int loadedChunks() const { return (int)chunks.size(); }
+  bool built(vec3 p) const { const Chunk* c = chunkAt((int)std::floor(p.x / SPAN), (int)std::floor(p.z / SPAN)); return c && c->lod[0]; }
   void collide(vec3& p, float radius) const;      // стволы деревьев и крупные камни
   void sky(Frame& f, float dayT, float time);    // солнце, небо, туман, облака, тела на небе
   void weather(Frame& f, float dt, vec3 eye);
   ~Planet() { freeMeshes(); }
 
 private:
-  struct Chunk { std::unique_ptr<GpuMesh> lod[4]; vec3 center; };
   struct Inst { vec3 p; float yaw, scale, tilt; uint16_t species, variant; };
   struct Species {
     int kind = 0;                        // 0 модель, 2 инопланетное
@@ -48,13 +58,33 @@ private:
   };
   struct Rule { float density, mMin, mMax, slope, sMin, sMax; };   // правила расселения вида (шт. на гектар)
   std::vector<Rule> rules;
-  std::vector<Chunk> chunks;
+  struct Chunk {
+    int cx = 0, cz = 0;
+    std::vector<float> h;                // высоты с полями в клетку: (CHUNK+3)²
+    float moist[CG * CG] = {}, fert[CG * CG] = {};
+    std::unique_ptr<GpuMesh> lod[4];
+    std::vector<Inst> scatter; std::vector<Deposit> found;
+  };
+  struct Built { std::unique_ptr<Chunk> c; MeshData mesh[4]; };
+  std::unordered_map<uint64_t, std::unique_ptr<Chunk>> chunks;
+  static uint64_t key(int cx, int cz) { return (uint64_t)(uint32_t)cx << 32 | (uint32_t)cz; }
+  const Chunk* chunkAt(int cx, int cz) const { auto it = chunks.find(key(cx, cz)); return it == chunks.end() ? nullptr : it->second.get(); }
+  // фоновая постройка
+  std::thread worker; std::mutex mx; std::condition_variable cv;
+  std::deque<std::pair<int, int>> queue; std::vector<std::unique_ptr<Built>> ready; bool quit = false;
+  std::set<uint64_t> pending;            // заказаны, но ещё не приняты (только главный поток)
+  int drawX = 0, drawZ = 0; bool shown = false;   // середина окна, которое сейчас рисуется
+  std::unique_ptr<Built> build(int cx, int cz) const;
+  std::unique_ptr<Chunk> makeData(int cx, int cz) const;
+  void accept(Built& b);
+  void showWindow(int cx, int cz);
+  void startWorker();
+  void stopWorker();
   std::unique_ptr<GpuMesh> farRing, plane;
   std::vector<Species> species;
-  std::vector<std::vector<Inst>> scatter;   // по кускам
   // трава: кустики из настоящих травинок вокруг игрока, клетками по 12 м
   struct Tuft { mat4 M; vec3 p; float size; uint8_t set, variant, tone; float rank; };
-  std::unordered_map<uint32_t, std::vector<Tuft>> tufts;
+  std::unordered_map<uint64_t, std::vector<Tuft>> tufts;
   const assets::Model* grassModel[8] = {};          // 0..1 — трава, 2..5 — цветы, 6 — камешки, 7 — веточки
   vec3 litterTint{1, 1, 1}; float litter = 0, litterTwigs = 0;
   std::vector<uint8_t> grassVars[8];     // только крупные кустики из набора
@@ -67,12 +97,21 @@ private:
   Particles rain, dust, ash, fireflies;
   vec3 tintA{1, 1, 1}, tintB{1, 1, 1}, tintC{1, 1, 1}, tintD{1, 1, 1}, grassA{.1f, .2f, .04f}, grassB{.3f, .45f, .1f}, leaf{.14f, .3f, .05f}, leaf2{.3f, .42f, .08f};
   std::string layers[4]; float tiles[4] = {4, 6, 4, 5}, roughs[4] = {.9f, .8f, .9f, .6f};
+  bool shaped = false;                   // место посадки выровнено
+  float moistShift = 0;
+  float reliefK = 1, scaleK = 1;        // характер рельефа этой планеты: высота гор и ширина форм
   float rawHeight(float x, float z) const;
-  void simulateClimate();
+  float shapeHeight(float x, float z) const;   // рельеф вместе с площадкой под корабль
+  float rawMoisture(float x, float z) const;   // перенос влаги ветром вдоль пути воздуха
+  void climate(float x, float z, float& m, float& f) const;
+  float localHeight(const Chunk& c, float x, float z) const;
+  vec3 localNormal(const Chunk& c, float x, float z) const;
   void palette();
-  vec4 weights(float x, float z, float ny) const;
-  void buildChunk(int cx, int cz, int lod, MeshData& m) const;
+  vec4 weights(float x, float z, float y, float ny, float m) const;
+  void buildChunkMesh(const Chunk& c, int lod, MeshData& m) const;
   void buildFlora();
-  void placeFlora();
+  void scatterChunk(Chunk& c) const;
+  void depositsChunk(Chunk& c) const;
   void placeDeposits();
+  void buildFar();
 };

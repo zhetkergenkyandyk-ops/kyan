@@ -4,9 +4,10 @@
 #include <algorithm>
 #include <numeric>
 
-static constexpr float CELL = Planet::SIZE / (Planet::N - 1);
-static constexpr float HALF = Planet::SIZE * .5f;
-static constexpr int NCH = (Planet::N - 1) / Planet::CHUNK;
+static constexpr float CELL = Planet::CELL;
+static constexpr int STRIDE = Planet::CHUNK + 3;   // вершины куска и по одной клетке полей
+static int floorDiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
+static uint64_t mix(uint32_t seed, int a, int b) { uint64_t h = seed * 0x9E3779B97F4A7C15ull; h ^= (uint64_t)(uint32_t)a * 0xBF58476D1CE4E5B9ull; h = (h << 27) | (h >> 37); h ^= (uint64_t)(uint32_t)b * 0x94D049BB133111EBull; return h; }
 
 // ---------------- рельеф ----------------
 static float craters(float x, float z, uint32_t seed, float cell, float depth) {
@@ -24,8 +25,8 @@ static float craters(float x, float z, uint32_t seed, float cell, float depth) {
   return sum;
 }
 
-float Planet::rawHeight(float x, float z) const {
-  uint32_t s = desc.seed;
+float Planet::rawHeight(float wx0, float wz0) const {
+  uint32_t s = desc.seed; float x = wx0 * scaleK, z = wz0 * scaleK;
   float wx = x + fbm2(x / 420, z / 420, 3, s + 1) * 90, wz = z + fbm2(x / 420, z / 420, 3, s + 2) * 90;
   float base = fbm2(wx / 560, wz / 560, 5, s + 3), mask = sstep(-.05f, .45f, fbm2(wx / 980, wz / 980, 2, s + 4));
   float rid = ridge2(wx / 430, wz / 430, 5, s + 5), det = fbm2(x / 38, z / 38, 4, s + 6);
@@ -53,113 +54,162 @@ float Planet::rawHeight(float x, float z) const {
     case B_OCEAN: hh = base * 62 + rid * mask * 75 + det * 1.4f; break;
     default: hh = base * 20; break;
   }
-  // дальние горы за пределами участка — для горизонта
+  hh *= reliefK;
+  // дальше от начала — свои края: горные цепи, равнины и котловины с озёрами сменяют друг друга без конца
   float r = std::sqrt(x * x + z * z);
-  if (r > 1100) hh += sstep(1100, 3200, r) * ridge2(x / 1500, z / 1500, 5, s + 30) * (desc.biome == B_BARREN || desc.biome == B_STEPPE ? 190.f : 390.f);
+  if (r > 700) {
+    float far_ = sstep(700, 2400, r);
+    float range = sstep(-.1f, .4f, fbm2(x / 2600, z / 2600, 3, s + 30));
+    hh += far_ * range * ridge2(x / 1500, z / 1500, 5, s + 31) * (desc.biome == B_BARREN || desc.biome == B_STEPPE ? 190.f : 320.f);
+    hh += far_ * fbm2(x / 1900, z / 1900, 3, s + 32) * (desc.biome == B_OCEAN ? 60.f : 34.f);
+  }
+  if (desc.biome == B_VOLCANIC && r > 1500) {   // другие вулканы
+    int cx = (int)std::floor(x / 2200), cz = (int)std::floor(z / 2200);
+    if (hash2(cx, cz, s + 33) < .4f) {
+      float px = (cx + .3f + .4f * hash2(cx, cz, s + 34)) * 2200, pz = (cz + .3f + .4f * hash2(cx, cz, s + 35)) * 2200;
+      float d = std::sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
+      float cone = std::pow(saturate(1 - d / 600), 1.7f) * 250; if (d < 90) cone -= (1 - d / 90) * 55;
+      hh += cone;
+    }
+  }
   return hh;
 }
 
+float Planet::shapeHeight(float x, float z) const {
+  float y = rawHeight(x, z);
+  if (!shaped) return y;
+  float d = std::sqrt((x - landing.x) * (x - landing.x) + (z - landing.z) * (z - landing.z));
+  if (water && d < 90 && y < waterLevel + 2 && landing.y <= waterLevel + 3.1f) y = lerpf(landing.y - .3f, y, sstep(32, 90, d));
+  if (d < 34) y = lerpf(landing.y, y, sstep(13, 34, d));
+  return y;
+}
+
+// те же два треугольника, что в сетке куска
+static float tri(float p00, float p10, float p01, float p11, float u, float v) { return u > v ? p00 + (p10 - p00) * u + (p11 - p10) * v : p00 + (p11 - p01) * u + (p01 - p00) * v; }
 float Planet::height(float x, float z) const {
-  if (std::fabs(x) >= HALF || std::fabs(z) >= HALF) return rawHeight(x, z);
-  float gx = (x + HALF) / CELL, gz = (z + HALF) / CELL; int ix = clampi((int)gx, 0, N - 2), iz = clampi((int)gz, 0, N - 2);
-  float u = gx - ix, v = gz - iz; const float* p = &h[(size_t)iz * N + ix];
-  // те же два треугольника, что в сетке куска
-  return u > v ? p[0] + (p[1] - p[0]) * u + (p[N + 1] - p[1]) * v : p[0] + (p[N + 1] - p[N]) * u + (p[N] - p[0]) * v;
+  float gx = x / CELL, gz = z / CELL; int ix = (int)std::floor(gx), iz = (int)std::floor(gz); float u = gx - ix, v = gz - iz;
+  int cx = floorDiv(ix, CHUNK), cz = floorDiv(iz, CHUNK);
+  if (const Chunk* c = chunkAt(cx, cz)) {
+    const float* p = &c->h[(size_t)(iz - cz * CHUNK + 1) * STRIDE + (ix - cx * CHUNK + 1)];
+    return tri(p[0], p[1], p[STRIDE], p[STRIDE + 1], u, v);
+  }
+  return tri(shapeHeight(ix * CELL, iz * CELL), shapeHeight((ix + 1) * CELL, iz * CELL), shapeHeight(ix * CELL, (iz + 1) * CELL), shapeHeight((ix + 1) * CELL, (iz + 1) * CELL), u, v);
+}
+float Planet::localHeight(const Chunk& c, float x, float z) const {
+  float gx = clampf(x / CELL - c.cx * CHUNK, -1, CHUNK + .999f), gz = clampf(z / CELL - c.cz * CHUNK, -1, CHUNK + .999f); int ix = (int)std::floor(gx), iz = (int)std::floor(gz);
+  const float* p = &c.h[(size_t)(iz + 1) * STRIDE + (ix + 1)];
+  return tri(p[0], p[1], p[STRIDE], p[STRIDE + 1], gx - ix, gz - iz);
+}
+vec3 Planet::localNormal(const Chunk& c, float x, float z) const {
+  return normalize(vec3(localHeight(c, x - CELL, z) - localHeight(c, x + CELL, z), 2 * CELL, localHeight(c, x, z - CELL) - localHeight(c, x, z + CELL)));
 }
 vec3 Planet::normal(float x, float z) const {
   return normalize(vec3(height(x - CELL, z) - height(x + CELL, z), 2 * CELL, height(x, z - CELL) - height(x, z + CELL)));
 }
-static float grid(const std::vector<float>& g, float x, float z) {
-  int M = Planet::MG; float gx = clampf((x + HALF) / Planet::SIZE * M - .5f, 0, M - 1.001f), gz = clampf((z + HALF) / Planet::SIZE * M - .5f, 0, M - 1.001f);
+static float nodes(const float* g, float x, float z, int cx, int cz) {
+  const int M = Planet::CG; float gx = clampf((x / Planet::SPAN - cx) * (M - 1), 0, M - 1.001f), gz = clampf((z / Planet::SPAN - cz) * (M - 1), 0, M - 1.001f);
   int ix = (int)gx, iz = (int)gz; float u = gx - ix, v = gz - iz;
   return lerpf(lerpf(g[iz * M + ix], g[iz * M + ix + 1], u), lerpf(g[(iz + 1) * M + ix], g[(iz + 1) * M + ix + 1], u), v);
 }
-float Planet::moisture(float x, float z) const { return moist.empty() ? 0 : grid(moist, x, z); }
-float Planet::fertility(float x, float z) const { return fert.empty() ? 0 : grid(fert, x, z); }
+float Planet::moisture(float x, float z) const {
+  int cx = (int)std::floor(x / SPAN), cz = (int)std::floor(z / SPAN);
+  if (const Chunk* c = chunkAt(cx, cz)) return nodes(c->moist, x, z, cx, cz);
+  float m, f; climate(x, z, m, f); return m;
+}
+float Planet::fertility(float x, float z) const {
+  int cx = (int)std::floor(x / SPAN), cz = (int)std::floor(z / SPAN);
+  if (const Chunk* c = chunkAt(cx, cz)) return nodes(c->fert, x, z, cx, cz);
+  float m, f; climate(x, z, m, f); return f;
+}
 float Planet::temperature(float x, float z) const { return desc.tempC - std::max(0.f, height(x, z) - std::max(waterLevel, 0.f)) * .06f; }
 
-// влага: ветер несёт воздух над водой, тот набирает пар; поднимаясь на склон, отдаёт его дождём — за горой дождевая тень
-void Planet::simulateClimate() {
-  const int M = MG; std::vector<float> hc(M * M), air(M * M, desc.humidity), rain(M * M, 0), dist(M * M, 1e9f);
-  float cs = SIZE / M;
-  for (int j = 0; j < M; j++) for (int i = 0; i < M; i++) hc[j * M + i] = height((i + .5f) * cs - HALF, (j + .5f) * cs - HALF);
+// влага: ветер несёт воздух над водой, тот набирает пар; поднимаясь на склон, отдаёт его дождём — за горой дождевая тень.
+// Считается по пути воздуха к точке, поэтому одинаково работает в любом месте бесконечной планеты
+float Planet::rawMoisture(float x, float z) const {
   float wa = desc.windDir * PI / 180; float wx = std::cos(wa), wz = std::sin(wa);
-  std::vector<int> order(M * M); std::iota(order.begin(), order.end(), 0);
-  std::sort(order.begin(), order.end(), [&](int a, int b) { return (a % M) * wx + (a / M) * wz < (b % M) * wx + (b / M) * wz; });
-  auto sample = [&](const std::vector<float>& g, float fx, float fz, float def) {
-    if (fx < 0 || fz < 0 || fx > M - 1 || fz > M - 1) return def;
-    int ix = std::min((int)fx, M - 2), iz = std::min((int)fz, M - 2); float u = fx - ix, v = fz - iz;
-    return lerpf(lerpf(g[iz * M + ix], g[iz * M + ix + 1], u), lerpf(g[(iz + 1) * M + ix], g[(iz + 1) * M + ix + 1], u), v);
-  };
-  for (int k : order) {
-    int i = k % M, j = k / M; float ux = i - wx * 1.4f, uz = j - wz * 1.4f;
-    float a = sample(air, ux, uz, desc.humidity), hu = sample(hc, ux, uz, hc[k]);
-    bool wet = water && !lava && hc[k] < waterLevel;
-    if (wet) { air[k] = std::min(1.f, a + .05f); rain[k] = a * .02f; continue; }
-    float rise = std::max(0.f, hc[k] - hu);
-    float r = a * std::min(.5f, .006f + rise * .022f);
-    air[k] = saturate(a - r + desc.humidity * .004f); rain[k] = r;
+  const float step = 45; bool wetWorld = water && !lava;
+  float a = desc.humidity, prev = shapeHeight(x - wx * step * 8, z - wz * step * 8);
+  for (int k = 7; k >= 0; k--) {
+    float y = shapeHeight(x - wx * step * k, z - wz * step * k);
+    if (wetWorld && y < waterLevel) a = std::min(1.f, a + .12f);
+    else a = saturate(a - a * std::min(.5f, .02f + std::max(0.f, y - prev) * .012f) + desc.humidity * .018f);
+    prev = y;
   }
-  // близость к воде: два прохода расстояний
-  for (int k = 0; k < M * M; k++) if (water && !lava && hc[k] < waterLevel) dist[k] = 0;
-  auto relax = [&](int k, int i, int j, int di, int dj, float w) { int a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < M && b < M) dist[k] = std::min(dist[k], dist[b * M + a] + w); };
-  for (int j = 0; j < M; j++) for (int i = 0; i < M; i++) { int k = j * M + i; relax(k, i, j, -1, 0, cs); relax(k, i, j, 0, -1, cs); relax(k, i, j, -1, -1, cs * 1.41f); relax(k, i, j, 1, -1, cs * 1.41f); }
-  for (int j = M - 1; j >= 0; j--) for (int i = M - 1; i >= 0; i--) { int k = j * M + i; relax(k, i, j, 1, 0, cs); relax(k, i, j, 0, 1, cs); relax(k, i, j, 1, 1, cs * 1.41f); relax(k, i, j, -1, 1, cs * 1.41f); }
-  // сток: в низинах влажнее, чем на гребнях
-  moist.assign(M * M, 0); float mean = 0;
-  for (int j = 0; j < M; j++) for (int i = 0; i < M; i++) {
-    int k = j * M + i; float avg = 0; int n = 0;
-    for (int b = -3; b <= 3; b += 3) for (int a = -3; a <= 3; a += 3) { avg += hc[clampi(j + b, 0, M - 1) * M + clampi(i + a, 0, M - 1)]; n++; }
-    float hollow = clampf((avg / n - hc[k]) * .06f, -.25f, .3f);
-    moist[k] = rain[k] * 20 + std::exp(-dist[k] / 90.f) * .3f + hollow * desc.humidity + fbm2(i / 14.f, j / 14.f, 3, desc.seed + 40) * .22f;
-    mean += moist[k];
+  float here_ = prev, back = shapeHeight(x - wx * 11, z - wz * 11);
+  float rain = a * std::min(.5f, .006f + std::max(0.f, here_ - back) * .022f);
+  float shore = 1e9f;
+  if (wetWorld) {
+    if (here_ < waterLevel) { rain = a * .02f; shore = 0; }
+    else for (float rr : {30.f, 90.f}) { for (int k = 0; k < 8 && shore > rr; k++) { float b = k * TAU / 8; if (shapeHeight(x + std::cos(b) * rr, z + std::sin(b) * rr) < waterLevel) shore = rr; } if (shore <= rr) break; }
   }
-  mean /= M * M;
-  float shift = std::min(1.f, desc.humidity * 1.25f) - mean * .7f;
-  for (float& m : moist) m = saturate(m * .7f + shift) * sstep(0.f, .04f, desc.humidity);
-  fert.assign(M * M, 0);
-  for (int k = 0; k < M * M; k++) {
-    float t = desc.tempC - std::max(0.f, hc[k] - std::max(waterLevel, 0.f)) * .06f;
-    float tf = saturate(1 - std::fabs(t - 19) / 40);
-    fert[k] = saturate(desc.life * (.25f + moist[k] * 1.1f) * (.35f + tf) * (.6f + desc.soil.organic * .7f));
-  }
+  float avg = 0; for (int k = 0; k < 8; k++) { float b = k * TAU / 8 + .4f; avg += shapeHeight(x + std::cos(b) * 26, z + std::sin(b) * 26) / 8; }
+  float hollow = clampf((avg - here_) * .06f, -.25f, .3f);
+  return rain * 20 + std::exp(-shore / 90.f) * .3f + hollow * desc.humidity + fbm2(x / 112, z / 112, 3, desc.seed + 40) * .22f
+       + fbm2(x / 1300, z / 1300, 2, desc.seed + 41) * .3f * sstep(500.f, 1800.f, std::sqrt(x * x + z * z));   // дальше — сырые и сухие края
+}
+void Planet::climate(float x, float z, float& m, float& f) const {
+  m = saturate(rawMoisture(x, z) * .7f + moistShift) * sstep(0.f, .04f, desc.humidity);
+  float t = desc.tempC - std::max(0.f, shapeHeight(x, z) - std::max(waterLevel, 0.f)) * .06f;
+  float tf = saturate(1 - std::fabs(t - 19) / 40);
+  f = saturate(desc.life * (.25f + m * 1.1f) * (.35f + tf) * (.6f + desc.soil.organic * .7f));
+}
+
+std::unique_ptr<Planet::Chunk> Planet::makeData(int cx, int cz) const {
+  auto c = std::make_unique<Chunk>(); c->cx = cx; c->cz = cz;
+  c->h.resize((size_t)STRIDE * STRIDE);
+  for (int j = 0; j < STRIDE; j++) for (int i = 0; i < STRIDE; i++) c->h[(size_t)j * STRIDE + i] = shapeHeight((cx * CHUNK + i - 1) * CELL, (cz * CHUNK + j - 1) * CELL);
+  for (int j = 0; j < CG; j++) for (int i = 0; i < CG; i++) climate((cx + (float)i / (CG - 1)) * SPAN, (cz + (float)j / (CG - 1)) * SPAN, c->moist[j * CG + i], c->fert[j * CG + i]);
+  return c;
 }
 
 // ---------------- генерация ----------------
 void Planet::generate(const SystemDesc& s, int planet) {
   freeMeshes();
   sys = s; index = planet; desc = s.planets[planet];
-  h.assign((size_t)N * N, 0);
-  jobs::each((size_t)N, 8, [&](size_t j) { for (int i = 0; i < N; i++) h[j * N + i] = rawHeight(i * CELL - HALF, (float)j * CELL - HALF); });
+  shaped = false; moistShift = 0; reliefK = scaleK = 1;
+  if (sys.distLy >= .5f) {   // кроме стартовой системы: где-то пологие равнины, где-то острые хребты (сильная тяжесть сглаживает горы)
+    Rng v(desc.seed ^ 0x7E44A1u);
+    reliefK = v.range(.55f, 1.6f) * clampf(std::sqrt(9.81f / std::max(desc.gravity, 2.f)), .75f, 1.35f);
+    scaleK = v.range(.72f, 1.4f);
+  }
   lava = desc.biome == B_VOLCANIC;
   float cover = lava ? .2f : desc.water < .03f ? 0 : clampf(desc.water, .03f, .72f);
   if (desc.biome == B_BARREN || desc.biome == B_DESERT) cover = 0;
   water = cover > 0;
-  if (water) {
-    std::vector<float> q; for (int j = 0; j < N; j += 7) for (int i = 0; i < N; i += 7) q.push_back(h[(size_t)j * N + i]);
+  if (water) {   // уровень моря — по доле воды в стартовой округе, один на всю планету
+    const int n = 147; std::vector<float> q((size_t)n * n);
+    jobs::each((size_t)n, 2, [&](size_t j) { for (int i = 0; i < n; i++) q[j * n + i] = rawHeight(i * 14.f - 1024, (float)j * 14.f - 1024); });
     size_t k = (size_t)(cover * (q.size() - 1)); std::nth_element(q.begin(), q.begin() + k, q.end()); waterLevel = q[k];
   } else waterLevel = -1000;
-  simulateClimate();
+  {   // общий сдвиг влажности: чтобы в среднем по округе выходила влажность этой планеты
+    const int n = 20; std::vector<float> q((size_t)n * n);
+    jobs::each(q.size(), 4, [&](size_t k) { q[k] = rawMoisture((k % n) * 100.f - 950, (float)(k / n) * 100.f - 950); });
+    float mean = 0; for (float v : q) mean += v / q.size();
+    moistShift = std::min(1.f, desc.humidity * 1.25f) - mean * .7f;
+  }
   // место посадки: ровно, сухо, ближе к центру, а на живых мирах — с видом на воду
-  Rng r(desc.seed ^ 0xBEEF); float best = 1e30f; landing = {0, height(0, 0), 0};
+  Rng r(desc.seed ^ 0xBEEF); float best = 1e30f; landing = {0, rawHeight(0, 0), 0};
   for (int it = 0; it < 1600; it++) {
     float a = r.range(0, TAU), d = std::sqrt(r.f()) * (it < 900 ? 420 : 850); float x = std::cos(a) * d, z = std::sin(a) * d;
-    float y = height(x, z), dev = 0; bool dry = !water || y > waterLevel + 3;
-    for (int k = 0; k < 8; k++) { float b = k * TAU / 8; float yy = height(x + std::cos(b) * 13, z + std::sin(b) * 13); dev += std::fabs(yy - y); }
+    float y = rawHeight(x, z), dev = 0; bool dry = !water || y > waterLevel + 3;
+    for (int k = 0; k < 8; k++) { float b = k * TAU / 8; float yy = rawHeight(x + std::cos(b) * 13, z + std::sin(b) * 13); dev += std::fabs(yy - y); }
     float score = dev + d * .012f + (dry ? 0 : 1000);
-    if (water) { float near = 1e9f; for (int k = 0; k < 16; k++) { float b = k * TAU / 16; for (float rr = 25; rr <= 130; rr += 35) if (height(x + std::cos(b) * rr, z + std::sin(b) * rr) < waterLevel) near = std::min(near, rr); } score += near > 1000 ? 14.f : near * .03f; }
-    if (desc.life > .2f) {   // на живых мирах — туда, где есть чему расти
-      float m = 0; for (int k = 0; k < 8; k++) { float b = k * TAU / 8; m += moisture(x + std::cos(b) * 30, z + std::sin(b) * 30) / 8; }
+    if (score >= best) continue;
+    if (water) { float near = 1e9f; for (int k = 0; k < 16; k++) { float b = k * TAU / 16; for (float rr = 25; rr <= 130; rr += 35) if (rawHeight(x + std::cos(b) * rr, z + std::sin(b) * rr) < waterLevel) near = std::min(near, rr); } score += near > 1000 ? 14.f : near * .03f; }
+    if (desc.life > .2f && score < best) {   // на живых мирах — туда, где есть чему расти
+      float m = 0, mm, ff; for (int k = 0; k < 4; k++) { float b = k * TAU / 4; climate(x + std::cos(b) * 30, z + std::sin(b) * 30, mm, ff); m += mm / 4; }
       score += std::fabs(m - .6f) * 30;
     }
     if (score < best) { best = score; landing = {x, y, z}; }
   }
   if (water && landing.y < waterLevel + 3) landing.y = waterLevel + 3;   // сплошное море — садимся на островок
-  for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) {
-    float x = i * CELL - HALF, z = j * CELL - HALF, d = std::sqrt((x - landing.x) * (x - landing.x) + (z - landing.z) * (z - landing.z));
-    if (water && d < 90 && h[(size_t)j * N + i] < waterLevel + 2 && landing.y <= waterLevel + 3.1f) h[(size_t)j * N + i] = lerpf(landing.y - .3f, h[(size_t)j * N + i], sstep(32, 90, d));
-    if (d < 34) h[(size_t)j * N + i] = lerpf(landing.y, h[(size_t)j * N + i], sstep(13, 34, d));
-  }
+  shaped = true;
+  // данные округи нужны сразу — по ним живут звери и ходит человек
+  int cx = (int)std::floor(landing.x / SPAN), cz = (int)std::floor(landing.z / SPAN), w = VIEW * 2 + 1;
+  std::vector<std::unique_ptr<Chunk>> made((size_t)w * w);
+  jobs::each(made.size(), 1, [&](size_t k) { made[k] = makeData(cx + (int)(k % w) - VIEW, cz + (int)(k / w) - VIEW); });
+  for (auto& c : made) { uint64_t id = key(c->cx, c->cz); chunks[id] = std::move(c); }
+  drawX = cx; drawZ = cz; shown = false;
   palette();
 }
 
@@ -201,10 +251,17 @@ void Planet::palette() {
       layers[0] = "grass"; layers[2] = "sand_wet"; layers[3] = "sand"; tintA = alien * vec3(.55f, .7f, .38f); tintD = {.85f, .82f, .72f}; break;
     default: break;
   }
+  if (!home) {   // свои минералы: камень, песок и пыль каждой планеты окрашены по-своему
+    vec3 rock = lerp(vec3(1), hsv(r.f(), r.range(.3f, .75f), 1.f), r.range(.35f, .85f)) * r.range(.75f, 1.12f);
+    vec3 soil = lerp(vec3(1), hsv(r.f(), r.range(.2f, .6f), 1.f), r.range(.2f, .7f));
+    tintB = tintB * rock; tintC = tintC * soil;
+    if (desc.biome == B_DESERT || desc.biome == B_BARREN || desc.biome == B_VOLCANIC) { tintA = tintA * soil; tintD = tintD * rock; }
+    if (desc.biome == B_ICE) { vec3 snow = lerp(vec3(1), hsv(r.f(), .28f, 1.f), r.range(.2f, .8f)); tintA = tintA * snow; }
+  }
 }
 
-vec4 Planet::weights(float x, float z, float ny) const {
-  float y = height(x, z), m = moisture(x, z), n = fbm2(x / 55, z / 55, 4, desc.seed + 50), n2 = fbm2(x / 17, z / 17, 3, desc.seed + 51);
+vec4 Planet::weights(float x, float z, float y, float ny, float m) const {
+  float n = fbm2(x / 55, z / 55, 4, desc.seed + 50), n2 = fbm2(x / 17, z / 17, 3, desc.seed + 51);
   float rock = sstep(.90f, .80f, ny), shore = 0, spec = 0;
   if (water) shore = sstep(3.2f, .6f, y - waterLevel + n2 * 1.5f);
   switch (desc.biome) {
@@ -225,17 +282,17 @@ vec4 Planet::weights(float x, float z, float ny) const {
 // ---------------- сетки ----------------
 static void setWeights(Vertex& v, vec4 w) { for (int k = 0; k < 4; k++) v.col[k] = (uint8_t)(saturate(w[k]) * 255 + .5f); }
 
-void Planet::buildChunk(int cx, int cz, int lod, MeshData& m) const {
-  int s = 1 << lod, k = CHUNK / s + 1; int x0 = cx * CHUNK, z0 = cz * CHUNK;
+void Planet::buildChunkMesh(const Chunk& c, int lod, MeshData& m) const {
+  int s = 1 << lod, k = CHUNK / s + 1;
   m.v.resize((size_t)k * k);
   for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) {
-    int gx = x0 + i * s, gz = z0 + j * s; float x = gx * CELL - HALF, z = gz * CELL - HALF, y = h[(size_t)gz * N + gx];
-    vec3 n = normal(x, z); Vertex v; v.px = x; v.py = y; v.pz = z; v.nx = n.x; v.ny = n.y; v.nz = n.z; v.u = x / 8; v.v = z / 8;
-    setWeights(v, weights(x, z, n.y)); m.v[(size_t)j * k + i] = v; m.box.add({x, y, z});
+    float x = (c.cx * CHUNK + i * s) * CELL, z = (c.cz * CHUNK + j * s) * CELL, y = c.h[(size_t)(j * s + 1) * STRIDE + i * s + 1];
+    vec3 n = localNormal(c, x, z); Vertex v; v.px = x; v.py = y; v.pz = z; v.nx = n.x; v.ny = n.y; v.nz = n.z; v.u = x / 8; v.v = z / 8;
+    setWeights(v, weights(x, z, y, n.y, nodes(c.moist, x, z, c.cx, c.cz))); m.v[(size_t)j * k + i] = v; m.box.add({x, y, z});
   }
   for (int j = 0; j + 1 < k; j++) for (int i = 0; i + 1 < k; i++) {
-    uint32_t a = j * k + i, b = a + 1, c = a + k, d = c + 1;
-    m.i.insert(m.i.end(), {a, d, b, a, c, d});
+    uint32_t a = j * k + i, b = a + 1, cc = a + k, d = cc + 1;
+    m.i.insert(m.i.end(), {a, d, b, a, cc, d});
   }
   // юбка по краям: закрывает щели между уровнями детализации
   auto skirt = [&](int start, int step, bool flip) {
@@ -246,6 +303,36 @@ void Planet::buildChunk(int cx, int cz, int lod, MeshData& m) const {
     }
   };
   skirt(0, 1, false); skirt((k - 1) * k, 1, true); skirt(0, k, true); skirt(k - 1, k, false);
+}
+
+// дальний рельеф до горизонта: кольцо вокруг окна кусков, переезжает вместе с ним
+void Planet::buildFar() {
+  float lo = -VIEW * SPAN, hi = (VIEW + 1) * SPAN;   // окно относительно угла среднего куска
+  std::vector<float> co = {-14000, -11000, -8600, -6800, -5400, -4300, -3500, -2850, -2350, -1950, -1650, -1408, -1216};
+  co.erase(std::remove_if(co.begin(), co.end(), [&](float v) { return v > lo - SPAN; }), co.end());
+  for (float v = lo; v <= hi + .1f; v += SPAN) co.push_back(v);
+  for (float v : {1216.f, 1408.f, 1650.f, 1950.f, 2350.f, 2850.f, 3500.f, 4300.f, 5400.f, 6800.f, 8600.f, 11000.f, 14000.f}) if (v > hi + SPAN * .5f) co.push_back(v);
+  int n = (int)co.size(); MeshData m; m.v.resize((size_t)n * n);
+  float ox = drawX * SPAN, oz = drawZ * SPAN;
+  jobs::each((size_t)n, 1, [&](size_t j) { for (int i = 0; i < n; i++) {
+    float x = ox + co[i], z = oz + co[j]; float y = shapeHeight(x, z);
+    float e = std::max(30.f, std::max(std::fabs(co[i]), std::fabs(co[j])) * .03f);
+    vec3 nn = normalize(vec3(rawHeight(x - e, z) - rawHeight(x + e, z), 2 * e, rawHeight(x, z - e) - rawHeight(x, z + e)));
+    Vertex v; v.px = x; v.py = y; v.pz = z; v.nx = nn.x; v.ny = nn.y; v.nz = nn.z;
+    float rock = sstep(.93f, .8f, nn.y), snow = (desc.tempC < 25 && desc.water > .03f) ? sstep(150, 260, y - std::max(waterLevel, 0.f)) * (1 - rock * .5f) : 0;
+    float shore = water ? sstep(3.f, 0.f, y - waterLevel) : 0;
+    float spec = sstep(0.f, .4f, fbm2(x / 260, z / 260, 3, desc.seed + 52));
+    vec4 w{0, rock, shore, spec * (1 - rock - shore)}; w.x = std::max(0.f, 1 - w.y - w.z - w.w);
+    if (desc.biome == B_ICE) w = {1 - rock, rock, 0, 0}; else if (snow > 0) w = w * (1 - snow) + vec4(0, snow, 0, 0);
+    setWeights(v, w); m.v[j * n + i] = v;
+  } });
+  for (auto& v : m.v) m.box.add({v.px, v.py, v.pz});
+  for (int j = 0; j + 1 < n; j++) for (int i = 0; i + 1 < n; i++) {
+    if (co[i] >= lo - .1f && co[i + 1] <= hi + .1f && co[j] >= lo - .1f && co[j + 1] <= hi + .1f) continue;
+    uint32_t a = j * n + i, b = a + 1, c = a + n, d = c + 1; m.i.insert(m.i.end(), {a, d, b, a, c, d});
+  }
+  if (farRing) meshes::release(farRing.release());
+  farRing = upload(m);
 }
 
 static MeshData waterGrid(float level) {
@@ -260,41 +347,7 @@ static MeshData waterGrid(float level) {
 }
 
 void Planet::buildMeshes() {
-  chunks.clear(); chunks.resize((size_t)NCH * NCH);
-  std::vector<MeshData> md((size_t)NCH * NCH * 4);
-  jobs::each(md.size(), 1, [&](size_t k) { int c = (int)(k / 4); buildChunk(c % NCH, c / NCH, (int)(k % 4), md[k]); });
-  for (int c = 0; c < NCH * NCH; c++) {
-    for (int l = 0; l < 4; l++) chunks[c].lod[l] = upload(md[(size_t)c * 4 + l]);
-    float x = (c % NCH + .5f) * CHUNK * CELL - HALF, z = (c / NCH + .5f) * CHUNK * CELL - HALF;
-    chunks[c].center = {x, height(x, z), z};
-  }
-  // дальний рельеф до горизонта
-  {
-    std::vector<float> co = {-14000, -11000, -8600, -6800, -5400, -4300, -3500, -2850, -2350, -1950, -1650, -1408, -1216};
-    for (float x = -HALF; x <= HALF; x += 64) co.push_back(x);
-    for (size_t k = 13; k-- > 0;) co.push_back(-co[k]);
-    int n = (int)co.size(); MeshData m; m.v.resize((size_t)n * n);
-    jobs::each((size_t)n, 1, [&](size_t j) { for (int i = 0; i < n; i++) {
-      float x = co[i], z = co[j]; float y = rawHeight(x, z);
-      bool inner = std::fabs(x) <= HALF && std::fabs(z) <= HALF;
-      if (inner) y = (std::fabs(x) == HALF || std::fabs(z) == HALF) ? height(clampf(x, -HALF + .01f, HALF - .01f), clampf(z, -HALF + .01f, HALF - .01f)) - 1.5f : y;
-      float e = std::max(30.f, std::max(std::fabs(x), std::fabs(z)) * .03f);
-      vec3 nn = normalize(vec3(rawHeight(x - e, z) - rawHeight(x + e, z), 2 * e, rawHeight(x, z - e) - rawHeight(x, z + e)));
-      Vertex v; v.px = x; v.py = y; v.pz = z; v.nx = nn.x; v.ny = nn.y; v.nz = nn.z;
-      float rock = sstep(.93f, .8f, nn.y), snow = (desc.tempC < 25 && desc.water > .03f) ? sstep(150, 260, y - std::max(waterLevel, 0.f)) * (1 - rock * .5f) : 0;
-      float shore = water ? sstep(3.f, 0.f, y - waterLevel) : 0;
-      float spec = sstep(0.f, .4f, fbm2(x / 260, z / 260, 3, desc.seed + 52));
-      vec4 w{0, rock, shore, spec * (1 - rock - shore)}; w.x = std::max(0.f, 1 - w.y - w.z - w.w);
-      if (desc.biome == B_ICE) w = {1 - rock, rock, 0, 0}; else if (snow > 0) w = w * (1 - snow) + vec4(0, snow, 0, 0);
-      setWeights(v, w); m.v[j * n + i] = v;
-    } });
-    for (auto& v : m.v) m.box.add({v.px, v.py, v.pz});
-    for (int j = 0; j + 1 < n; j++) for (int i = 0; i + 1 < n; i++) {
-      if (co[i] >= -HALF && co[i + 1] <= HALF && co[j] >= -HALF && co[j + 1] <= HALF) continue;
-      uint32_t a = j * n + i, b = a + 1, c = a + n, d = c + 1; m.i.insert(m.i.end(), {a, d, b, a, c, d});
-    }
-    farRing = upload(m);
-  }
+  stopWorker();
   // материал ландшафта: четыре слоя
   auto make = [&](float tileScale) {
     rnd::Material mat; mat.kind = 2; mat.flags = 8;
@@ -321,23 +374,103 @@ void Planet::buildMeshes() {
     } else {
       waterMat = rnd::Material(); waterMat.kind = 1; waterMat.flags = 16; waterMat.rough = .06f; waterMat.refract = .5f; waterMat.doubleSided = true;
       vec3 c = desc.biome == B_TOXIC ? vec3(.36f, .48f, .06f) : desc.biome == B_OCEAN ? vec3(.04f, .30f, .42f) : vec3(.08f, .26f, .28f);
+      if (sys.distLy >= .5f) { Rng v(desc.seed ^ 0x3A7E2u); c = lerp(c, hsv(v.f(), v.range(.5f, .85f), v.range(.2f, .45f)), v.range(.1f, .75f)); }
       waterMat.albedo = vec4(srgbToLin(c), .42f);
     }
   }
   buildFlora();
-  placeFlora();
   placeDeposits();
+  if (onDeposit) for (Deposit& d : deposits) onDeposit(d);   // выработанное у корабля помнится
+  // округу достраиваем сразу, дальше работает фоновый поток
+  std::vector<Chunk*> all; for (auto& it : chunks) all.push_back(it.second.get());
+  std::vector<MeshData> md(all.size() * 4);
+  jobs::each(all.size(), 1, [&](size_t k) { Chunk& c = *all[k]; for (int l = 0; l < 4; l++) buildChunkMesh(c, l, md[k * 4 + l]); scatterChunk(c); depositsChunk(c); });
+  for (size_t k = 0; k < all.size(); k++) { for (int l = 0; l < 4; l++) all[k]->lod[l] = upload(md[k * 4 + l]); for (const Deposit& d : all[k]->found) { deposits.push_back(d); if (onDeposit) onDeposit(deposits.back()); } }
+  showWindow(drawX, drawZ);
+  startWorker();
+}
+
+std::unique_ptr<Planet::Built> Planet::build(int cx, int cz) const {
+  auto b = std::make_unique<Built>(); b->c = makeData(cx, cz);
+  for (int l = 0; l < 4; l++) buildChunkMesh(*b->c, l, b->mesh[l]);
+  scatterChunk(*b->c); depositsChunk(*b->c);
+  return b;
+}
+
+void Planet::accept(Built& b) {
+  uint64_t id = key(b.c->cx, b.c->cz); pending.erase(id);
+  auto it = chunks.find(id);
+  if (it != chunks.end() && it->second->lod[0]) return;   // уже есть
+  for (int l = 0; l < 4; l++) b.c->lod[l] = upload(b.mesh[l]);
+  for (const Deposit& d : b.c->found) { deposits.push_back(d); if (onDeposit) onDeposit(deposits.back()); }
+  chunks[id] = std::move(b.c);
+}
+
+void Planet::showWindow(int cx, int cz) {
+  drawX = cx; drawZ = cz; shown = true;
+  buildFar();
+  // всё, что осталось далеко позади, выгружаем
+  for (auto it = chunks.begin(); it != chunks.end();) {
+    Chunk& c = *it->second;
+    if (std::abs(c.cx - cx) <= VIEW + 1 && std::abs(c.cz - cz) <= VIEW + 1) { ++it; continue; }
+    for (auto& l : c.lod) if (l) meshes::release(l.release());
+    for (const Deposit& d : c.found) deposits.erase(std::remove_if(deposits.begin(), deposits.end(), [&](const Deposit& q) { return q.id == d.id; }), deposits.end());
+    it = chunks.erase(it);
+  }
+}
+
+void Planet::stream(vec3 eye) {
+  if (!worker.joinable()) return;
+  int cx = (int)std::floor(eye.x / SPAN), cz = (int)std::floor(eye.z / SPAN);
+  std::vector<std::unique_ptr<Built>> got;
+  { std::lock_guard<std::mutex> l(mx); size_t n = std::min<size_t>(ready.size(), 3); for (size_t k = 0; k < n; k++) got.push_back(std::move(ready[k])); ready.erase(ready.begin(), ready.begin() + (long)n); }
+  for (auto& b : got) accept(*b);
+  // чего не хватает в окне вокруг игрока — ближние вперёд
+  std::vector<std::pair<int, int>> need;
+  for (int j = cz - VIEW; j <= cz + VIEW; j++) for (int i = cx - VIEW; i <= cx + VIEW; i++) { const Chunk* c = chunkAt(i, j); if (!c || !c->lod[0]) need.push_back({i, j}); }
+  std::sort(need.begin(), need.end(), [&](const std::pair<int, int>& a, const std::pair<int, int>& b) { return std::max(std::abs(a.first - cx), std::abs(a.second - cz)) < std::max(std::abs(b.first - cx), std::abs(b.second - cz)); });
+  if (need.empty()) { if (cx != drawX || cz != drawZ) showWindow(cx, cz); return; }
+  if (std::max(std::abs(cx - drawX), std::abs(cz - drawZ)) > 3) {   // прыжок (вернулись к кораблю издалека): строим разом
+    std::vector<std::unique_ptr<Built>> now(need.size());
+    jobs::each(need.size(), 1, [&](size_t k) { now[k] = build(need[k].first, need[k].second); });
+    for (auto& b : now) accept(*b);
+    showWindow(cx, cz); return;
+  }
+  bool added = false;
+  {
+    std::lock_guard<std::mutex> l(mx);
+    for (const auto& q : need) if (pending.insert(key(q.first, q.second)).second) { queue.push_back(q); added = true; }
+  }
+  if (added) cv.notify_one();
+}
+
+void Planet::startWorker() {
+  quit = false;
+  worker = std::thread([this] {
+    for (;;) {
+      std::pair<int, int> q;
+      { std::unique_lock<std::mutex> l(mx); cv.wait(l, [this] { return quit || !queue.empty(); }); if (quit) return; q = queue.front(); queue.pop_front(); }
+      auto b = build(q.first, q.second);   // читает только то, что после generate не меняется
+      std::lock_guard<std::mutex> l(mx); ready.push_back(std::move(b));
+    }
+  });
+}
+void Planet::stopWorker() {
+  if (worker.joinable()) { { std::lock_guard<std::mutex> l(mx); quit = true; } cv.notify_all(); worker.join(); }
+  queue.clear(); ready.clear(); pending.clear(); quit = false;
 }
 
 void Planet::freeMeshes() {
+  stopWorker();
   if (chunks.empty()) return;
-  gpu::waitIdle();
   auto rel = [](std::unique_ptr<GpuMesh>& m) { if (m) meshes::release(m.release()); };
-  for (auto& c : chunks) for (auto& l : c.lod) rel(l);
+  bool gpuUsed = farRing || plane || !species.empty();
+  if (gpuUsed) gpu::waitIdle();
+  for (auto& c : chunks) for (auto& l : c.second->lod) rel(l);
   rel(farRing); rel(plane);
   for (auto& s : species) for (auto& p : s.mesh) for (auto& m : p) rel(m);
   for (auto& c : crystal) rel(c);
-  chunks.clear(); species.clear(); scatter.clear(); tufts.clear(); deposits.clear();
+  chunks.clear(); species.clear(); tufts.clear(); deposits.clear(); shown = false;
 }
 
 // ---------------- инопланетная флора ----------------
@@ -632,31 +765,47 @@ void Planet::buildFlora() {
   }
 }
 
-void Planet::placeFlora() {
-  scatter.assign((size_t)NCH * NCH, {});
-  float cs = CHUNK * CELL;
-  jobs::each((size_t)NCH * NCH, 1, [&](size_t c) {
-    int cx = (int)c % NCH, cz = (int)c / NCH;
-    for (size_t s = 0; s < species.size(); s++) {
-      const Rule& q = rules[s]; if (q.density <= 0) continue;
-      Rng r((uint64_t)desc.seed * 7919u + c * 131u + s);
-      float want = q.density * cs * cs / 10000.f; int n = (int)want + (r.f() < want - (int)want ? 1 : 0);
-      for (int k = 0; k < n; k++) {
-        float x = cx * cs - HALF + r.f() * cs, z = cz * cs - HALF + r.f() * cs;
-        float yaw = r.range(0, TAU), sc = lerpf(q.sMin, q.sMax, r.f() * r.f()), var = r.f(), pick = r.f();
-        float y = height(x, z);
-        if (water && y < waterLevel + .25f) continue;
-        float dl = (x - landing.x) * (x - landing.x) + (z - landing.z) * (z - landing.z);
-        float clear = species[s].view > 200 ? 26.f : species[s].shadow ? 12.f : 6.f; if (dl < clear * clear) continue;
-        float m = moisture(x, z); if (m < q.mMin || m > q.mMax) continue;
-        if (q.slope < 1 && normal(x, z).y < q.slope) continue;
-        // куртины: растения растут группами там, где плодороднее
-        if (q.density > 6 && desc.life > .05f) { float clump = vnoise2(x / 23, z / 23, desc.seed + (uint32_t)s * 7) + fertility(x, z) * .5f; if (pick > sstep(.3f, .9f, clump)) continue; }
-        Inst in; in.p = {x, y, z}; in.yaw = yaw; in.scale = sc; in.tilt = 0; in.species = (uint16_t)s; in.variant = (uint16_t)(var * species[s].nvars);
-        scatter[c].push_back(in);
-      }
+void Planet::scatterChunk(Chunk& c) const {
+  c.scatter.clear();
+  const float cs = SPAN, x0 = c.cx * cs, z0 = c.cz * cs;
+  // вдали от начала леса сменяются полянами
+  float thick = lerpf(1.f, clampf(1 + fbm2((x0 + 64) / 520, (z0 + 64) / 520, 2, desc.seed + 45) * 1.6f, .15f, 1.8f), sstep(400.f, 1200.f, std::sqrt(x0 * x0 + z0 * z0)));
+  for (size_t s = 0; s < species.size(); s++) {
+    const Rule& q = rules[s]; if (q.density <= 0) continue;
+    Rng r(mix(desc.seed + (uint32_t)s * 131u, c.cx, c.cz));
+    float want = q.density * cs * cs / 10000.f * (species[s].trunk > 0 ? thick : 1.f); int n = (int)want + (r.f() < want - (int)want ? 1 : 0);
+    for (int k = 0; k < n; k++) {
+      float x = x0 + r.f() * cs, z = z0 + r.f() * cs;
+      float yaw = r.range(0, TAU), sc = lerpf(q.sMin, q.sMax, r.f() * r.f()), var = r.f(), pick = r.f();
+      float y = localHeight(c, x, z);
+      if (water && y < waterLevel + .25f) continue;
+      float dl = (x - landing.x) * (x - landing.x) + (z - landing.z) * (z - landing.z);
+      float clear = species[s].view > 200 ? 26.f : species[s].shadow ? 12.f : 6.f; if (dl < clear * clear) continue;
+      float m = nodes(c.moist, x, z, c.cx, c.cz); if (m < q.mMin || m > q.mMax) continue;
+      if (q.slope < 1 && localNormal(c, x, z).y < q.slope) continue;
+      // куртины: растения растут группами там, где плодороднее
+      if (q.density > 6 && desc.life > .05f) { float clump = vnoise2(x / 23, z / 23, desc.seed + (uint32_t)s * 7) + nodes(c.fert, x, z, c.cx, c.cz) * .5f; if (pick > sstep(.3f, .9f, clump)) continue; }
+      Inst in; in.p = {x, y, z}; in.yaw = yaw; in.scale = sc; in.tilt = 0; in.species = (uint16_t)s; in.variant = (uint16_t)(var * species[s].nvars);
+      c.scatter.push_back(in);
     }
-  });
+  }
+}
+
+// залежи в дальних краях: каждый кусок решает за себя, поэтому при возвращении они на тех же местах
+void Planet::depositsChunk(Chunk& c) const {
+  c.found.clear();
+  float mx_ = (c.cx + .5f) * SPAN, mz = (c.cz + .5f) * SPAN;
+  if ((mx_ - landing.x) * (mx_ - landing.x) + (mz - landing.z) * (mz - landing.z) < 560.f * 560.f) return;
+  if (std::abs(c.cx) >= 2048 || std::abs(c.cz) >= 2048) return;
+  for (int res = 0; res < R_COUNT; res++) {
+    float ab = desc.res[res]; if (ab <= 0) continue;
+    Rng r(mix(desc.seed + 77u + (uint32_t)res * 911u, c.cx, c.cz));
+    if (r.f() > .03f + ab * .07f) continue;
+    float x = (c.cx + r.range(.1f, .9f)) * SPAN, z = (c.cz + r.range(.1f, .9f)) * SPAN, y = localHeight(c, x, z);
+    if ((water && y < waterLevel + .5f) || localNormal(c, x, z).y < .72f) continue;
+    int id = FAR_ID | (c.cx + 2048) << 17 | (c.cz + 2048) << 5 | res;
+    c.found.push_back({{x, y, z}, res, 2.f + ab * 3, r.range(0, TAU), r.range(.8f, 1.3f), id});
+  }
 }
 
 void Planet::placeDeposits() {
@@ -668,7 +817,6 @@ void Planet::placeDeposits() {
       // первые два — в нескольких десятках метров от корабля, остальные дальше
       float d = placed < 2 ? r.range(20, 75) : r.range(50, 480), a = r.range(0, TAU);
       float x = landing.x + std::cos(a) * d, z = landing.z + std::sin(a) * d;
-      if (std::fabs(x) > HALF - 40 || std::fabs(z) > HALF - 40) continue;
       float y = height(x, z); if (water && y < waterLevel + .5f) continue; if (normal(x, z).y < .72f) continue;
       deposits.push_back({{x, y, z}, res, 2.f + ab * 3, r.range(0, TAU), r.range(.8f, 1.3f), id++}); placed++;
     }
@@ -690,15 +838,14 @@ void Planet::drawGrass(Frame& f) {
     float x0 = i * CELLG, z0 = j * CELLG;
     float dx = std::max(0.f, std::max(x0 - eye.x, eye.x - x0 - CELLG)), dz = std::max(0.f, std::max(z0 - eye.z, eye.z - z0 - CELLG));
     if (dx * dx + dz * dz > radius * radius) continue;
-    uint32_t key = (uint32_t)(i + 4096) << 16 | (uint32_t)(j + 4096);
-    auto it = tufts.find(key);
+      uint64_t id = key(i, j);
+    auto it = tufts.find(id);
     if (it == tufts.end()) {
-      it = tufts.emplace(key, std::vector<Tuft>()).first; auto& t = it->second; Rng r((uint64_t)desc.seed * 977u + key);
+      it = tufts.emplace(id, std::vector<Tuft>()).first; auto& t = it->second; Rng r((uint64_t)desc.seed * 977u + id);
       if (litter > 0) {
-        Rng q((uint64_t)desc.seed * 613u + key); int lp = 11;
+        Rng q((uint64_t)desc.seed * 613u + id); int lp = 11;
         for (int b = 0; b < lp; b++) for (int a = 0; a < lp; a++) {
           float x = x0 + (a + q.f()) * CELLG / lp, z = z0 + (b + q.f()) * CELLG / lp, yaw = q.range(0, TAU), pick = q.f(), s1 = q.f(), var = q.f(), rank = q.f();
-          if (std::fabs(x) > HALF - 8 || std::fabs(z) > HALF - 8) continue;
           float clump = vnoise2(x / 5.5f, z / 5.5f, desc.seed + 90);
           if (pick > litter * sstep(.2f, .75f, clump) * 1.6f) continue;
           float y = height(x, z); if (water && y < waterLevel + .1f) continue;
@@ -712,7 +859,6 @@ void Planet::drawGrass(Frame& f) {
       if (grass) for (int b = 0; b < per; b++) for (int a = 0; a < per; a++) {
         float x = x0 + (a + r.f()) * CELLG / per, z = z0 + (b + r.f()) * CELLG / per;
         float yaw = r.range(0, TAU), sc = r.range(.75f, 1.35f), pick = r.f(), var = r.f(), tone = r.f();
-        if (std::fabs(x) > HALF - 8 || std::fabs(z) > HALF - 8) continue;
         float y = height(x, z); if (water && y < waterLevel + .35f) continue;
         vec3 nn = normal(x, z); if (nn.y < .84f) continue;
         float m = moisture(x, z), thr = desc.biome == B_STEPPE ? .06f : desc.biome == B_DESERT || desc.biome == B_ICE ? -1.f : .2f;
@@ -752,17 +898,19 @@ void Planet::drawGrass(Frame& f) {
 
 // ---------------- рисование ----------------
 void Planet::draw(Frame& f, float time) {
-  vec3 eye = f.cam.pos; float cs = CHUNK * CELL;
+  vec3 eye = f.cam.pos; float cs = SPAN;
+  stream(eye);
   f.snow = desc.tempC < -5;
-  for (int c = 0; c < NCH * NCH; c++) {
-    Chunk& ch = chunks[c];
-    float x0 = (c % NCH) * cs - HALF, z0 = (c / NCH) * cs - HALF;
+  for (int cj = drawZ - VIEW; cj <= drawZ + VIEW; cj++) for (int ci = drawX - VIEW; ci <= drawX + VIEW; ci++) {
+    const Chunk* found = chunkAt(ci, cj); if (!found || !found->lod[0]) continue;
+    const Chunk& ch = *found;
+    float x0 = ci * cs, z0 = cj * cs;
     float dx = std::max(0.f, std::max(x0 - eye.x, eye.x - x0 - cs)), dz = std::max(0.f, std::max(z0 - eye.z, eye.z - z0 - cs));
     float d = std::sqrt(dx * dx + dz * dz);
     int l = d < 110 ? 0 : d < 300 ? 1 : d < 700 ? 2 : 3;
     f.add(ch.lod[l].get(), mat4(), terrainMat, d < 420);
     // растения и камни
-    for (const Inst& in : scatter[c]) {
+    for (const Inst& in : ch.scatter) {
       Species& s = species[in.species];
       float view = s.view * (in.scale > 1.6f && s.kind == 0 ? in.scale * .7f : 1.f);
       if (d > view) continue;
@@ -780,7 +928,9 @@ void Planet::draw(Frame& f, float time) {
   if (plane) {
     rnd::Material m = waterMat;
     if (lava) m.uv = {1, 1, std::fmod(time * .006f, 1.f), std::fmod(time * .004f, 1.f)};
-    f.add(plane.get(), mat4(), m, false);
+    // водная гладь переезжает за игроком шагом, кратным плиткам текстур
+    mat4 W = translate(vec3(std::floor(eye.x / 192) * 192, 0, std::floor(eye.z / 192) * 192));
+    rnd::Draw& d = f.add(plane.get(), W, m, false); d.prevM = W;
   }
   if (lava) {   // зарево над ближними озёрами лавы
     int n = 0;
@@ -819,11 +969,10 @@ void Planet::draw(Frame& f, float time) {
 }
 
 void Planet::collide(vec3& p, float radius) const {
-  float cs = CHUNK * CELL; int cx = (int)std::floor((p.x + HALF) / cs), cz = (int)std::floor((p.z + HALF) / cs);
-  if (scatter.size() < (size_t)NCH * NCH) return;   // растения ещё не расставлены (прогон без графики)
+  int cx = (int)std::floor(p.x / SPAN), cz = (int)std::floor(p.z / SPAN);
   for (int j = cz - 1; j <= cz + 1; j++) for (int i = cx - 1; i <= cx + 1; i++) {
-    if (i < 0 || j < 0 || i >= NCH || j >= NCH) continue;
-    for (const Inst& in : scatter[(size_t)j * NCH + i]) {
+    const Chunk* c = chunkAt(i, j); if (!c) continue;
+    for (const Inst& in : c->scatter) {
       const Species& s = species[in.species]; float r = 0;
       if (s.trunk > 0) r = s.trunk * in.scale;
       else if (s.kind == 0 && s.shadow && s.model && !s.model->vars.empty()) {
@@ -852,6 +1001,11 @@ void Planet::sky(Frame& f, float dayT, float time) {
   if (desc.biome == B_TOXIC) { zen = {.24f, .22f, .36f}; hor = {.72f, .72f, .30f}; sunset = {.90f, .36f, .42f}; }
   if (desc.biome == B_VOLCANIC) { zen = {.14f, .08f, .08f}; hor = {.56f, .24f, .12f}; sunset = {.95f, .28f, .08f}; }
   if (desc.biome == B_ICE) { zen = {.20f, .36f, .62f}; hor = {.76f, .84f, .93f}; sunset = {.95f, .62f, .55f}; }
+  if (sys.distLy >= .5f) {   // у каждой атмосферы свой оттенок: примеси и пыль
+    Rng v(desc.seed ^ 0x5C1E5u); vec3 h = hsv(v.f(), v.range(.45f, .8f), 1.f); float k = v.range(.15f, .65f);
+    auto tint = [&](vec3 c) { vec3 t = c * h; float l = dot(c, vec3(.3f, .59f, .11f)), lt = dot(t, vec3(.3f, .59f, .11f)); return lerp(c, t * (l / std::max(lt, .05f)), k); };
+    zen = tint(zen); hor = tint(hor); sunset = tint(sunset);
+  }
   vec3 night{.010f, .014f, .030f};
   vec3 h2 = lerp(hor, sunset, low * sstep(-.18f, .1f, sd.y) * .85f);
   e.bg = 1;

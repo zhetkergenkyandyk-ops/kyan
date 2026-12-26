@@ -264,12 +264,14 @@ void main() {
     vec2 ruv = clamp(suv + o, vec2(0.001), vec2(0.999));
     vec4 bg = textureLod(tScene, ruv, 0.0); if (bg.a < vd) bg = textureLod(tScene, suv, 0.0);
     float thick = max(bg.a - vd, 0.0);
+    bool below = kind == 1 && V.y < 0.0;   // смотрим на гладь из-под воды: за ней воздух, а не толща
+    if (below) thick = 0.0;
     vec3 tint = mix(vec3(1.0), a.rgb, saturate(op * 1.5));
     vec3 absorb = kind == 1 ? exp(-thick * (1.0 - a.rgb) * 0.35 * (0.3 + op)) : vec3(1.0);   // вода темнеет с глубиной
     vec3 trans = bg.rgb * tint * absorb * (1.0 - op);
     if (kind == 1) trans += diffC * irr * uMisc.x * (1.0 - absorb) * 0.25;   // мутность глубины
     res = vec4((trans + body) * (1.0 - Fv) + spec + envS, 1.0);
-    if (kind == 1) {
+    if (kind == 1 && !below) {
       float depthUp = thick * clamp(V.y, 0.04, 1.0);   // глубина под поверхностью по вертикали
       float shallow = 1.0 - smoothstep(0.0, 0.55, depthUp);
       if (shallow > 0.0) {

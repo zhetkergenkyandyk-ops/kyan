@@ -1,5 +1,6 @@
 // Состояние игры: где корабль, где человек, перелёты, взаимодействие, сохранение.
 #pragma once
+#include <set>
 #include "arms.h"
 #include "audio.h"
 #include "gore.h"
@@ -47,7 +48,7 @@ struct Game {
   Gore gore; Arms arms;
   int held = H_DRILL, weapon = H_DRILL;           // что в руках; weapon — к чему вернуться после сканера
   float attackCool = 0, strikeIn = 0, swing = 0, kick = 0, flash = 0, raise = 1, crouchK = 0, noise = 3, beepT = 0, harvestT = 0, hitT = 0, safeT = 0;
-  bool hitKill = false, working = false, crouch = false;
+  bool hitKill = false, working = false, crouch = false, swimming = false, hintSwim = false;
   float infoT = 0, slotT = 0;                    // сколько ещё показывать сведения о планете и ряд инструментов
   std::string step; float stepT = 0;             // следующее звено цепочки ремонта: показывается, когда меняется
   float chainT = 0, lureT = 0;                   // паузы между сообщениями о последствиях и между шумом инструмента
@@ -73,7 +74,13 @@ struct Game {
   void select(int item);
   void takeoff();
   void travel(int planet, bool warpDrive);
-  void jump(int x, int y);
+  void jump(int x, int y, int planet = -1);
+  struct World { int x, y, planet; PlanetDesc desc; std::string star; float ly; };
+  const std::vector<World>& unexplored();   // ближайшие миры, где человек ещё не был; список не кончается
+  std::set<uint64_t> visited;               // где уже был
+  void markVisited();
+  int destP = -1;
+  std::vector<World> found; int foundX = 1 << 30, foundY = 0; size_t foundSeen = 0;
   void exitShip(); void enterShip();
   void say(const std::string& s) { notice = s; noticeT = 5; }
 

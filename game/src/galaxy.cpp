@@ -225,6 +225,10 @@ SystemDesc system(int gx, int gy) {
   for (size_t i = 0; i < s.planets.size(); i++) {
     PlanetDesc& p = s.planets[i]; Rng pr(p.seed ^ 0x55AA);
     look(p, pr); ecology(p);
+    if (!start && p.biome != B_GAS) {   // с орбиты планеты одного типа тоже различаются
+      Rng v(p.seed ^ 0xC0105u); vec3 h = hsv(v.f(), v.range(.3f, .7f), 1.f); float k = v.range(.15f, .6f);
+      p.colA = lerp(p.colA, p.colA * h * 1.3f, k); p.colB = lerp(p.colB, p.colB * h * 1.3f, k * .6f);
+    }
     p.danger = saturate(p.toxin * 8 + std::max(0.f, p.tempC - 40) / 60 + std::max(0.f, -30 - p.tempC) / 60 + p.radiation * .25f + p.predators * .03f + s.danger * .3f);
     static const char* roman[] = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII"};
     if (p.name != "Колосс") p.name += std::string(" ") + roman[std::min<size_t>(i, 7)];

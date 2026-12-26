@@ -70,7 +70,7 @@ void Game::uiMenu() {
 static const char* HELP =
   "WASD — ходить          Мышь — смотреть\n"
   "Shift — бежать           Пробел — прыжок / вверх в космосе\n"
-  "Ctrl / C — присесть (тише) / вниз в космосе\n"
+  "Ctrl / C — присесть (тише) / нырнуть / вниз в космосе\n"
   "E — действие (удерживать: чинить, разделывать тушу)\n"
   "1 бур · 2 копьё · 3 гвоздемёт · 4 картечница\n"
   "ЛКМ — удар / выстрел       G — сигнальный огонь\n"
@@ -223,21 +223,33 @@ void Game::uiHud() {
 }
 
 void Game::uiNav() {
-  if (beginPanel("НАВИГАЦИЯ", 860, 620)) {
-    ImGui::Text("Звезда %s · класс %s · планет: %d · %.0f св. лет от начала", system.name.c_str(), system.starClass.c_str(), (int)system.planets.size(), system.distLy);
+  if (beginPanel("НАВИГАЦИЯ", 900, 640)) {
+    ImGui::Text("Звезда %s · класс %s · планет: %d · %.0f св. лет от начала · открыто миров: %d", system.name.c_str(), system.starClass.c_str(), (int)system.planets.size(), system.distLy, (int)visited.size());
     char b[200]; snprintf(b, sizeof b, "Топливо %.0f / %.0f   ·   нагрев %.0f%%   ·   корпус %.0f%%", sys.fuel, sys.fuelCap(), sys.heat, sys.hull); ImGui::TextColored({1, .8f, .45f, 1}, "%s", b);
-    ImGui::BeginChild("list", {300 * S, -48 * S}, true);
-    for (int i = 0; i < (int)system.planets.size(); i++) {
+    const std::vector<World>& far_ = unexplored();
+    int here_ = (int)system.planets.size(), total = here_ + (int)far_.size();
+    navSel = clampi(navSel, 0, total - 1);
+    ImGui::BeginChild("list", {340 * S, -48 * S}, true);
+    ImGui::TextColored({.6f, .75f, .85f, 1}, "Эта система");
+    for (int i = 0; i < here_; i++) {
       const PlanetDesc& p = system.planets[i];
       std::string label = p.name + " — " + biomeName(p.biome) + (i == pidx ? "  (мы здесь)" : "") + "##" + std::to_string(i);
-      if (ImGui::Selectable(label.c_str(), navSel == i, 0, {0, 30 * S})) { navSel = i; audio::play(SFX_CLICK, .4f); }
+      if (ImGui::Selectable(label.c_str(), navSel == i, 0, {0, 26 * S})) { navSel = i; audio::play(SFX_CLICK, .4f); }
+    }
+    ImGui::Separator();
+    ImGui::TextColored({.55f, 1.f, .7f, 1}, "Неизведанные миры — без конца");
+    for (int i = 0; i < (int)far_.size(); i++) {
+      const World& w = far_[(size_t)i];
+      std::string label = w.desc.name + " — " + biomeName(w.desc.biome) + "  " + std::to_string((int)std::ceil(w.ly)) + " св. л.##f" + std::to_string(i);
+      if (ImGui::Selectable(label.c_str(), navSel == here_ + i, 0, {0, 26 * S})) { navSel = here_ + i; audio::play(SFX_CLICK, .4f); }
     }
     ImGui::EndChild(); ImGui::SameLine();
-    navSel = clampi(navSel, 0, (int)system.planets.size() - 1);
-    const PlanetDesc& p = system.planets[navSel];
+    bool away = navSel >= here_;
+    const PlanetDesc p = away ? far_[(size_t)(navSel - here_)].desc : system.planets[(size_t)navSel];
     ImGui::BeginChild("info", {0, -48 * S}, true);
     ImGui::TextColored({.45f, .85f, 1, 1}, "%s — %s", p.name.c_str(), biomeName(p.biome));
-    ImGui::Text("Орбита %.2f а.е.", p.orbitAU);
+    if (away) ImGui::Text("Звезда %s · %.1f св. лет · орбита %.2f а.е.", far_[(size_t)(navSel - here_)].star.c_str(), far_[(size_t)(navSel - here_)].ly, p.orbitAU);
+    else ImGui::Text("Орбита %.2f а.е.", p.orbitAU);
     if (p.landable()) {
       ImGui::Text("Тяжесть %.2f g · %.0f °C · %.2f атм", p.gravity / 9.81f, p.tempC, p.pressure);
       ImGui::Text("Влажность %.0f%% · вода %.0f%% · радиация %.0f%%", p.humidity * 100, p.water * 100, p.radiation * 100);
@@ -252,7 +264,12 @@ void Game::uiNav() {
       snprintf(b, sizeof b, "Взлёт (топливо %.0f)", sys.takeoffFuel(planet->desc.gravity));
       if (button(b, 300)) takeoff();
     } else if (loc == LOC_ORBIT) {
-      if (navSel == pidx) {
+      if (away) {
+        const World w = far_[(size_t)(navSel - here_)];
+        snprintf(b, sizeof b, "Прыгнуть к этой планете — топливо %.0f##j", sys.jumpFuel(w.ly));
+        if (button(b, 440, w.ly <= sys.warpRange())) { jump(w.x, w.y, w.planet); navSel = 0; }
+        if (w.ly > sys.warpRange()) ImGui::TextWrapped("Слишком далеко для катушек: сначала прыгните поближе или усильте их.");
+      } else if (navSel == pidx) {
         if (p.landable()) { snprintf(b, sizeof b, "Приземлиться"); if (button(b, 300)) { pendingLand = true; panel = P_NONE; } }
         else if (button("Зачерпнуть топливо", 300, sys.fuel < sys.fuelCap() - 1)) { sys.fuel = std::min(sys.fuelCap(), sys.fuel + 30); sys.heat = std::min(100.f, sys.heat + 26); sys.hull = std::max(0.f, sys.hull - (sys.up[U_ARMOR] ? 3 : 7)); audio::play(SFX_IMPACT, .5f); shake = .8f; say("Атмосфера гиганта бьёт по корпусу. Топливо набрано."); }
       } else {

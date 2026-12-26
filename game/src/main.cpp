@@ -61,7 +61,7 @@ static Beast* pickBeast(Game& g, int tactic, const Beast* skip = nullptr) {
 
 // --scene flow: сквозной прогон без игрока — посадка, выход, добыча, взлёт, перелёт, прыжок, сохранение
 struct Flow {
-  int step = 0; float wait = 0; int errors = 0, iron = 0; bool done = false;
+  int step = 0; float wait = 0; int errors = 0, iron = 0; bool done = false; uint32_t wantSeed = 0;
   void check(bool ok, const char* what) { printf("  %s: %s\n", ok ? "да " : "НЕТ", what); if (!ok) errors++; }
   void run(Game& g) {
     Controls none; const float dt = .25f;
@@ -77,7 +77,13 @@ struct Flow {
         int res = d->res; int before = g.sys.inv[res];
         g.pos = d->pos + vec3(0, 0, 1.6f); g.pos.y = g.planet->height(g.pos.x, g.pos.z); g.vel = vec3(0);
         for (int i = 0; i < 24; i++) { vec3 to = d->pos + vec3(0, .35f, 0) - g.eyeWorld(); g.yaw = std::atan2(-to.x, -to.z); g.pitch = std::atan2(to.y, std::sqrt(to.x * to.x + to.z * to.z)); Controls c; c.fire = true; tick(c); }
-        check(g.sys.inv[res] > before, "добыли ресурс буром"); step = 100; } break;
+        check(g.sys.inv[res] > before, "добыли ресурс буром");
+        { int id = d->id; float left = d->amount; g.buildSurface(); float now = -1; for (auto& k : g.planet->deposits) if (k.id == id) now = k.amount; check(now == left, "выработанное месторождение помнится"); }
+        {   // мир без краёв: уходим на 2 км и возвращаемся
+          vec3 home = g.planet->landing; g.planet->stream(home + vec3(2000, 0, 700)); bool there = g.planet->built(home + vec3(2000, 0, 700)) && !g.planet->built(home);
+          g.planet->stream(home); check(there && g.planet->built(home) && g.planet->loadedChunks() < 320, "мир достраивается вдали и снова у корабля");
+        }
+        step = 100; } break;
       case 100: {
         for (int i = 0; i < R_COUNT; i++) g.sys.inv[i] += 10;
         for (int i = 0; i < G_COUNT; i++) g.sys.craftGear(i);
@@ -125,8 +131,9 @@ struct Flow {
       case 10: for (int i = 0; i < 8 && g.loc == LOC_LANDING; i++) tick(none); if (g.loc == LOC_SURFACE) { g.sys.fuel = 90; g.takeoff(); step++; } break;
       case 11: for (int i = 0; i < 8 && g.loc == LOC_TAKEOFF; i++) tick(none); if (g.loc == LOC_ORBIT) step++; break;
       case 12: { auto n = galaxy::neighbours(g.gx, g.gy, g.sys.warpRange()); check(!n.empty(), "есть звёзды в радиусе прыжка");
-        for (auto& [x, y] : n) if ((x != g.gx || y != g.gy)) { g.sys.fuel = 100; g.sys.heat = 10; g.jump(x, y); break; } check(g.loc == LOC_JUMP, "прыжок начат"); step++; } break;
-      case 13: for (int i = 0; i < 8 && g.loc == LOC_JUMP; i++) tick(none); if (g.loc == LOC_ORBIT) { check(true, "прибыли в новую систему"); printf("     %s, планет %zu\n", g.system.name.c_str(), g.system.planets.size()); step++; } break;
+        const auto& list = g.unexplored(); check(list.size() >= 8, "список неизведанных миров полон");
+        if (!list.empty()) { Game::World w = list[0]; g.sys.fuel = 100; g.sys.heat = 10; g.jump(w.x, w.y, w.planet); wantSeed = w.desc.seed; } check(g.loc == LOC_JUMP, "прыжок начат"); step++; } break;
+      case 13: for (int i = 0; i < 8 && g.loc == LOC_JUMP; i++) tick(none); if (g.loc == LOC_ORBIT) { check(true, "прибыли в новую систему"); check(g.here().seed == wantSeed, "прыжок привёл к выбранной планете"); { bool again = false; for (const auto& w : g.unexplored()) again |= w.desc.seed == wantSeed; check(!again && !g.unexplored().empty(), "список пополнился, посещённое из него ушло"); } printf("     %s, планет %zu\n", g.system.name.c_str(), g.system.planets.size()); step++; } break;
       case 14: g.exitShip(); for (int i = 0; i < 4; i++) { Controls c; c.move = 1; tick(c); } check(g.who == EVA, "выход в открытый космос"); g.enterShip(); step++; break;
       case 15: { int x = g.gx, y = g.gy, p = g.pidx; int fe = g.sys.inv[R_IRON]; check(g.save(), "сохранение"); g.sys = Systems(); g.gx += 99; check(g.load(), "загрузка"); check(g.gx == x && g.gy == y && g.pidx == p && g.sys.inv[R_IRON] == fe, "состояние восстановлено"); step++; } break;
       case 16: g.sys.health = -5; g.update(dt, none); check(g.screen == SCR_DEAD, "смерть ведёт на экран конца"); step++; break;
@@ -146,7 +153,7 @@ static void saveShot(gpu::Image& img, const std::string& path) {
 struct Shot {
   std::string file, scene = "menu"; int frames = 12, planet = -1, w = 1600, h = 900;
   float yaw = 1e9f, pitch = 1e9f, tod = -1, dist = 6; bool noUi = false; int biome = -1, diet = 0, walk = -1; float run = 0;
-  int tactic = -1, held = H_DRILL; float sim = -1; bool record = false;
+  int tactic = -1, held = H_DRILL; float sim = -1; bool record = false; float roam = 0; int world = -1;
 };
 
 // проверка походки: зверь идёт (или бежит при --run) N кадров по 1/60; считаем, скользят ли опорные лапы и касаются ли земли
@@ -197,6 +204,10 @@ static void stage(Game& g, const Shot& s) {
       if (d < best) for (size_t i = 0; i < n.planets.size(); i++) if (n.planets[i].biome == s.biome) { best = d; g.system = n; g.pidx = (int)i; break; }
     }
     printf("планета: %s (%s)\n", g.here().name.c_str(), biomeName(g.here().biome));
+  }
+  if (s.world >= 0) {   // N-й мир из списка неизведанных
+    const auto& list = g.unexplored();
+    if (!list.empty()) { Game::World w = list[(size_t)s.world % list.size()]; g.gx = w.x; g.gy = w.y; g.system = galaxy::system(w.x, w.y); g.pidx = w.planet; printf("планета: %s (%s), %.0f °C, %.2f g\n", w.desc.name.c_str(), biomeName(w.desc.biome), w.desc.tempC, w.desc.gravity / 9.81f); }
   }
   if (s.scene == "cockpit") { g.pos = {0, 0, -1.2f}; g.pitch = -.14f; g.sys.fault[F_LAMP] = false; }
   else if (s.scene == "dark") { g.pos = {0, 0, -1.2f}; g.pitch = -.14f; }
@@ -249,6 +260,31 @@ static void stage(Game& g, const Shot& s) {
     }
     if (b) printf("зверь: %s (%s), состояние: %s\n", g.fauna.kinds[b->kind].name.c_str(), g.fauna.kinds[b->kind].role.c_str(), stateName(b->state));
   }
+  else if (s.scene == "water" || s.scene == "sky") {
+    g.buildSurface(); g.loc = LOC_SURFACE; g.sys.fault[F_LAMP] = false; if (s.tod >= 0) g.dayBase = s.tod;
+    g.exitShip(); Controls none;
+    int tactic = s.tactic >= 0 ? s.tactic : s.scene == "sky" ? TC_SOARER : TC_SHOAL;
+    Beast* b = pickBeast(g, tactic);
+    if (b && g.fauna.kinds[b->kind].tactic == tactic) {
+      for (int i = 0; i < 120; i++) g.update(1 / 30.f, none);
+      vec3 at = b->pos; const Planet& P = *g.planet; float d = s.dist > 20 ? s.dist : s.scene == "sky" ? 45.f : 7.f;
+      for (int k = 0; k < 48; k++) {   // встать рядом: в воде — вплавь, иначе на берегу
+        float a = k * TAU / 48 * 5; float r = d + (k / 16) * 3.f; vec3 q = at + vec3(std::cos(a) * r, 0, std::sin(a) * r); float h = P.height(q.x, q.z), depth = P.water ? P.waterLevel - h : -1;
+        if (s.scene == "water" && depth < -.1f && k < 40) { g.pos = {q.x, h, q.z}; break; }
+        if (s.scene == "water" && depth > 1.4f) { g.pos = {q.x, P.waterLevel - 1.45f, q.z}; break; }
+        if (s.scene == "sky" && depth < 0) { g.pos = {q.x, h, q.z}; break; }
+      }
+      if (s.sim >= 0 && s.scene == "water") {   // под водой: глаза на sim метров ниже глади
+        g.pos.y = P.waterLevel - s.sim - 1.66f;
+        vec3 o = b->pos - g.pos; o.y = 0; float l = length(o); if (l > 3.5f) { g.pos.x += o.x * (1 - 3.5f / l); g.pos.z += o.z * (1 - 3.5f / l); }
+        g.pos.y = std::max(g.pos.y, P.height(g.pos.x, g.pos.z));
+      }
+      g.vel = vec3(0); g.sys.health = 100;
+      for (int i = 0; i < 6; i++) { g.sys.health = 100; g.update(1 / 30.f, none); }
+      aimAt(g, b->pos);
+      printf("зверь: %s (%s), до него %.0f м, высота над водой %.1f м, человек %s\n%s", g.fauna.kinds[b->kind].name.c_str(), g.fauna.kinds[b->kind].role.c_str(), length(b->pos - g.pos), b->pos.y - P.waterLevel, P.water && P.waterLevel - P.height(g.pos.x, g.pos.z) > 1.35f ? "плывёт" : "на берегу", g.fauna.kinds[b->kind].traits.c_str());
+    } else printf("такого зверя здесь нет\n");
+  }
   else if (s.scene == "surface" || s.scene == "window" || s.scene == "ship" || s.scene == "creature") {
     g.buildSurface(); g.loc = LOC_SURFACE; g.sys.fault[F_LAMP] = false;
     if (s.tod >= 0) g.dayBase = s.tod;
@@ -272,6 +308,19 @@ static void stage(Game& g, const Shot& s) {
       }
     }
   }
+  if (s.roam > 0 && g.planet) {   // уйти далеко от корабля, шагая, — мир достраивается по пути
+    vec3 way = aheadOf(g.shipYaw); vec3 start = g.pos; size_t maxChunks = 0; double t0 = app::time(); Controls none;
+    for (float d = 6; d <= s.roam; d += 6) {
+      g.pos = start + way * d; g.pos.y = g.planet->height(g.pos.x, g.pos.z); if (g.planet->water) g.pos.y = std::max(g.pos.y, g.planet->waterLevel - 1.45f);
+      g.planet->stream(g.pos); if ((int)d % 60 == 0) { g.sys.health = 100; g.update(1 / 30.f, none); }
+      std::this_thread::sleep_for(std::chrono::milliseconds(25));   // бегом это 6 м примерно за секунду
+      maxChunks = std::max(maxChunks, (size_t)g.planet->loadedChunks());
+    }
+    int missing = 0; for (int j = -6; j <= 6; j++) for (int i = -6; i <= 6; i++) missing += !g.planet->built(g.pos + vec3(i * Planet::SPAN, 0, j * Planet::SPAN));
+    printf("ушли на %.0f м за %.0f с: кусков не больше %zu, сейчас %d, не достроено рядом %d, месторождений %zu, зверей рядом %d\n", s.roam, app::time() - t0, maxChunks, g.planet->loadedChunks(), missing, g.planet->deposits.size(),
+           (int)std::count_if(g.fauna.beasts.begin(), g.fauna.beasts.end(), [&](const Beast& b) { return !b.gone && length(b.pos - g.pos) < 300; }));
+    g.yaw = g.shipYaw; g.pitch = -.03f; g.vel = vec3(0);
+  }
   if (s.yaw < 1e8f) g.yaw += s.yaw * PI / 180;
   if (s.pitch < 1e8f) g.pitch = s.pitch * PI / 180;
   g.noticeT = 0; g.fade = 0;
@@ -289,6 +338,8 @@ int main(int argc, char** argv) {
     else if (a == "--scene") shot.scene = next();
     else if (a == "--frames") shot.frames = std::max(1, atoi(next().c_str()));
     else if (a == "--walk") shot.walk = std::max(0, atoi(next().c_str()));
+    else if (a == "--world") shot.world = atoi(next().c_str());
+    else if (a == "--roam") shot.roam = (float)atof(next().c_str());
     else if (a == "--run") shot.run = 1;
     else if (a == "--planet") shot.planet = atoi(next().c_str());
     else if (a == "--size") sscanf(next().c_str(), "%dx%d", &shot.w, &shot.h);
