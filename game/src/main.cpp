@@ -135,7 +135,7 @@ struct Flow {
         { vec3 to = b->pos - g.pos; to.y = 0; g.pos = b->pos - normalize(to) * 1.7f; g.pos.y = g.planet->height(g.pos.x, g.pos.z); }
         for (int i = 0; i < 40; i++) { if (b->gone) break; aimAt(g, centreOf(g, *b)); Controls c; c.use = true; tick(c); }
         check(g.sys.inv[R_BIOMASS] > before, "разделали тушу на мясо");
-        { g.sys.food = 40; g.sys.water = 40; g.sys.canteen = 2; int meat = g.sys.inv[R_BIOMASS]; { Controls c; c.eat = true; tick(c); } { Controls c; c.drink = true; tick(c); }
+        { g.sys.food = 40; g.sys.water = 40; g.sys.canteen = 2; g.sys.inv[R_BERRY] = 0; int meat = g.sys.inv[R_BIOMASS]; { Controls c; c.eat = true; tick(c); } { Controls c; c.drink = true; tick(c); }
           check(g.sys.food > 55 && g.sys.inv[R_BIOMASS] == meat - 1 && g.sys.water > 70 && g.sys.canteen == 1, "поели (R) и попили (T)"); g.sys.inv[R_BIOMASS] += 2; g.sys.health = 40; g.sys.bleed = 20; { Controls c; c.heal = true; tick(c); } check(g.sys.health > 80 && g.sys.bleed == 0, "аптечка (H) лечит и останавливает кровь"); }
         float fuel = g.sys.fuel = 40; check(g.sys.refine(R_BIOMASS) && g.sys.fuel > fuel, "мясо стало топливом");
         Beast* p = pickBeast(g, TC_STALKER);
@@ -247,7 +247,27 @@ struct Flow {
           check(g.load() && length(g.spacePos - space::planetPos(g.system, g.pidx)) < space::planetRadius(g.here()) * 3, "старое сохранение: корабль оказывается у планеты"); } next(); } break;
       case 17: g.sys.health = -5; g.update(dt, none); check(g.screen == SCR_DEAD, "смерть ведёт на экран конца"); next(); break;
       case 18: g.pendingAction = 1; next(); break;
-      default: check(g.screen == SCR_PLAY, "новая игра после конца"); { g.enterAtmosphere(); g.touchdown(g.planet->height(g.shipAt.x, g.shipAt.z)); g.enterShip(); g.seated = true; g.sys.fuel = 100; g.sys.heat = 0; check(g.loc == LOC_SURFACE && !g.unexplored().empty(), "корабль стоит на грунте"); if (!g.unexplored().empty()) { Game::World w = g.unexplored()[0]; g.jumpTo(w.x, w.y, w.planet); check(g.loc == LOC_JUMP && g.sys.fuel < 100, "прыжок из навигации прямо с грунта"); for (int i = 0; i < 80 && g.loc == LOC_JUMP; i++) tick(none); check(g.loc == LOC_SPACE && g.here().seed == w.desc.seed, "прыжок с грунта привёл к соседней звезде"); } } printf("СКВОЗНОЙ ПРОГОН: %s (ошибок %d)\n", errors ? "есть ошибки" : "всё прошло", errors); done = true; break;
+      default: check(g.screen == SCR_PLAY, "новая игра после конца"); { g.enterAtmosphere(); g.touchdown(g.planet->height(g.shipAt.x, g.shipAt.z));
+        { // лагерь: топор, травы, крафт, костёр, сон
+          g.exitShip(); g.fauna.grace = 1e6f; Planet::Plant pl;
+          auto stand = [&](int kind) { if (!g.planet->nearestPlant(g.pos, kind, pl)) return false; vec3 q = pl.p + vec3(0, 0, pl.radius + 1.1f); q.y = g.planet->height(q.x, q.z); g.pos = q; g.vel = vec3(0); g.yaw = 0; g.pitch = -std::atan2(q.y + 1.66f - (pl.p.y + std::min(pl.height * .5f, .9f)), pl.radius + 1.1f); return true; };
+          check(stand(Planet::PY_TREE), "на лесной планете есть деревья");
+          g.select(H_AXE); int wood = g.sys.inv[R_WOOD];
+          for (int i = 0; i < 90 && g.sys.inv[R_WOOD] == wood; i++) { g.sys.stamina = 100; Controls c; c.fire = true; tick(c); }
+          check(g.sys.inv[R_WOOD] > wood, "срубили дерево топором"); printf("     дерева %d, волокна %d\n", g.sys.inv[R_WOOD], g.sys.inv[R_FIBER]);
+          Planet::Plant again; check(!g.planet->findPlant(g.eyeWorld(), normalize(aheadOf(g.yaw) + vec3(0, std::tan(g.pitch), 0)), 3.2f, again) || again.id != pl.id, "срубленное дерево исчезло"); tick(none);
+          g.select(H_DRILL); check(stand(Planet::PY_HERB), "есть трава"); int herb = g.sys.inv[R_HERB];
+          for (int i = 0; i < 30 && g.sys.inv[R_HERB] == herb; i++) { Controls c; c.use = true; c.usePressed = i == 0; tick(c); }
+          check(g.sys.inv[R_HERB] > herb, "нарвали траву руками");
+          g.sys.inv[R_WOOD] += 20; g.sys.inv[R_FIBER] += 20; g.sys.inv[R_HERB] += 5; g.sys.inv[R_BERRY] += 5;
+          int med = g.sys.medkits; check(g.sys.handCraft(HC_BANDAGE) && g.sys.medkits == med + 1, "смастерили повязку из трав");
+          for (int t : {(int)MD_CAMPFIRE, (int)MD_BED, (int)MD_PLOT, (int)MD_HUT, (int)MD_FENCE}) check(g.sys.canPay(moduleDef(t).need), "на лагерь хватает дерева");
+          Base b; b.sx = g.gx; b.sy = g.gy; b.planet = g.pidx; vec3 at = g.pos; at.y = g.planet->height(at.x, at.z) + .1f; b.anchor = at;
+          b.pieces = {{MD_CAMPFIRE, 0, 0, 0, 0, 0}, {MD_BED, 1, 0, 0, 0, 0}, {MD_PLOT, -1, 0, 0, 0, 3}}; g.base.bases.push_back(b); g.pos = at + vec3(0, 0, 2.2f); tick(none);
+          check(g.nearFire, "у костра тепло");
+          g.sys.health = 50; g.sleep(); check(g.sys.health > 80 && std::fabs(g.dayT() - .29f) < .03f, "поспали до утра");
+        }
+        g.enterShip(); g.seated = true; g.sys.fuel = 100; g.sys.heat = 0; check(g.loc == LOC_SURFACE && !g.unexplored().empty(), "корабль стоит на грунте"); if (!g.unexplored().empty()) { Game::World w = g.unexplored()[0]; g.jumpTo(w.x, w.y, w.planet); check(g.loc == LOC_JUMP && g.sys.fuel < 100, "прыжок из навигации прямо с грунта"); for (int i = 0; i < 80 && g.loc == LOC_JUMP; i++) tick(none); check(g.loc == LOC_SPACE && g.here().seed == w.desc.seed, "прыжок с грунта привёл к соседней звезде"); } } printf("СКВОЗНОЙ ПРОГОН: %s (ошибок %d)\n", errors ? "есть ошибки" : "всё прошло", errors); done = true; break;
     }
   }
 };
@@ -332,6 +352,14 @@ static void stage(Game& g, const Shot& s) {
   if (s.scene == "cockpit") { g.pos = {0, 0, -1.2f}; g.pitch = -.14f; g.sys.fault[F_LAMP] = false; }
   else if (s.scene == "dark") { g.pos = {0, 0, -1.2f}; g.pitch = -.14f; }
   else if (s.scene == "cabin") { g.pos = {0, 0, -2.6f}; g.yaw = PI; g.pitch = -.18f; g.sys.fault[F_LAMP] = false; }
+  else if (s.scene == "camp") {
+    g.enterAtmosphere(); g.touchdown(g.planet->height(g.shipAt.x, g.shipAt.z)); g.exitShip(); openSpot(g, 34);
+    g.yaw = 0;   // постройки стоят по сторонам света: смотрим на них с юга
+    Base b; b.sx = g.gx; b.sy = g.gy; b.planet = g.pidx; vec3 at = g.pos + vec3(0, 0, -7); at.y = g.planet->height(at.x, at.z) + .25f; b.anchor = at;
+    b.pieces = {{MD_CAMPFIRE, 0, 0, 0, 0, 0}, {MD_BED, -1, 0, 0, 0, 0}, {MD_PLOT, 1, 0, 0, 0, 4}, {MD_HUT, 0, 0, -1, 1, 0}, {MD_FENCE, -2, 0, 0, 2, 0}};
+    g.base.bases.push_back(b); g.planet->park(at + vec3(0, 0, -1)); g.pos.y = g.planet->height(g.pos.x, g.pos.z); g.select(H_AXE); g.pitch = -.16f; g.fauna.grace = 1e6f;
+  }
+  else if (s.scene == "craft") { g.pos = {0, 0, -2.4f}; g.panel = P_CRAFT; for (int r : {(int)R_WOOD, (int)R_FIBER, (int)R_BERRY, (int)R_HERB}) g.sys.inv[r] = 9; g.sys.food = 50; }
   else if (s.scene == "nav") { g.pos = {0, 0, -2.4f}; g.seated = true; g.openNav(); }
   else if (s.scene == "bench") { g.pos = {0, 0, 2.5f}; g.yaw = -PI * .5f; g.panel = P_BENCH; }
   else if (s.scene == "map") { g.openMap(0); }
@@ -586,7 +614,7 @@ int main(int argc, char** argv) {
     if (!test) {
       const app::Input& in = app::in;
       if (in.pressed(K_F11)) app::toggleFullscreen();
-      c.esc = in.pressed(K_ESC); c.tab = in.pressed(K_TAB); c.map = in.pressed(K_M);
+      c.esc = in.pressed(K_ESC); c.tab = in.pressed(K_TAB); c.map = in.pressed(K_M); c.craft = in.pressed(K_I);
       if (locked) {
         c.mx = (float)in.dx; c.my = (float)in.dy;
         c.move = (in.down(K_W) ? 1.f : 0) - (in.down(K_S) ? 1.f : 0); c.strafe = (in.down(K_D) ? 1.f : 0) - (in.down(K_A) ? 1.f : 0);
@@ -597,7 +625,7 @@ int main(int argc, char** argv) {
         c.look = in.mdown(1); c.jumpDrive = in.pressed(K_J); c.stand = in.pressed(K_Q); c.view = in.pressed(K_V);
         c.eat = in.pressed(K_R); c.drink = in.pressed(K_T); c.heal = in.pressed(K_H);
         c.build = in.pressed(K_B); c.rotate = in.mpressed(1); c.dismantle = in.down(K_X); c.wheel = (float)in.wheel;
-        for (int i = 0; i < 4; i++) if (in.pressed(K_1 + i)) c.slot = i + 1;
+        for (int i = 0; i < 5; i++) if (in.pressed(K_1 + i)) c.slot = i + 1;
       }
     }
     VkCommandBuffer cmd = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);

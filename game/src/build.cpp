@@ -13,6 +13,11 @@ const ModuleDef& moduleDef(int t) {
     {"Водосборник", "копит воду из воздуха — сырой климат быстрее", {{R_IRON, 1}, {R_CARBON, 2}, {0, 0}}, -.3f},
     {"Теплица", "растит зелень; E — поесть", {{R_IRON, 2}, {R_SILICON, 2}, {R_CARBON, 2}}, -.4f},
     {"Прожектор", "свет ночью; хищники держатся подальше", {{R_COPPER, 1}, {R_SILICON, 1}, {0, 0}}, -.2f},
+    {"Костёр", "тепло, свет, жареное мясо; звери боятся огня", {{R_WOOD, 4}, {0, 0}, {0, 0}}, 0},
+    {"Лежанка", "E — поспать до утра: здоровье и силы", {{R_WOOD, 3}, {R_FIBER, 4}, {0, 0}}, 0},
+    {"Грядка", "сама растит плоды; E — собрать урожай", {{R_WOOD, 2}, {R_BERRY, 2}, {0, 0}}, 0},
+    {"Хижина", "деревянный дом: тепло и защита от зверей без энергии", {{R_WOOD, 12}, {R_FIBER, 6}, {0, 0}}, 0},
+    {"Частокол", "деревянная стена на краю клетки", {{R_WOOD, 2}, {0, 0}, {0, 0}}, 0},
   };
   return d[clampi(t, 0, MD_COUNT - 1)];
 }
@@ -23,7 +28,7 @@ float Base::capacity() const {
 }
 
 bool Builder::isRoom(const Base& b, int gx, int gy, int gz) const {
-  for (const Piece& p : b.pieces) if (p.type == MD_ROOM && p.gx == gx && p.gy == gy && p.gz == gz) return true;
+  for (const Piece& p : b.pieces) if (roomModule(p.type) && p.gx == gx && p.gy == gy && p.gz == gz) return true;
   return false;
 }
 bool Builder::has(const Base& b, const Piece& at, int type) const {
@@ -31,7 +36,7 @@ bool Builder::has(const Base& b, const Piece& at, int type) const {
   return false;
 }
 int Builder::find(const Base& b, int gx, int gy, int gz) const {
-  for (size_t i = 0; i < b.pieces.size(); i++) { const Piece& p = b.pieces[i]; if (p.type != MD_WALL && p.gx == gx && p.gy == gy && p.gz == gz) return (int)i; }
+  for (size_t i = 0; i < b.pieces.size(); i++) { const Piece& p = b.pieces[i]; if (!edgeModule(p.type) && p.gx == gx && p.gy == gy && p.gz == gz) return (int)i; }
   return -1;
 }
 
@@ -52,7 +57,7 @@ void Builder::boxes(const Base& b, const Piece& p, vec3 origin, std::vector<AABB
   vec3 c = cellPos(origin, p); float h = CELL * .5f;
   switch (p.type) {
     case MD_FOUNDATION: out.push_back(box3(c + vec3(-h, -.3f, -h), c + vec3(h, 0, h))); break;
-    case MD_ROOM: {
+    case MD_ROOM: case MD_HUT: {
       out.push_back(box3(c + vec3(-h, -.3f, -h), c + vec3(h, 0, h)));
       if (!isRoom(b, p.gx, p.gy + 1, p.gz)) out.push_back(box3(c + vec3(-h, FLOOR - .2f, -h), c + vec3(h, FLOOR - .02f, h)));
       for (int s = 0; s < 4; s++) {
@@ -62,7 +67,10 @@ void Builder::boxes(const Base& b, const Piece& p, vec3 origin, std::vector<AABB
         } else out.push_back(sideBox(c, s, -h, h, 0, FLOOR));
       }
     } break;
-    case MD_WALL: out.push_back(sideBox(c, p.rot, -h, h, 0, 2.3f, .25f)); break;
+    case MD_WALL: case MD_FENCE: out.push_back(sideBox(c, p.rot, -h, h, 0, 2.3f, .25f)); break;
+    case MD_CAMPFIRE: out.push_back(box3(c + vec3(-.55f, 0, -.55f), c + vec3(.55f, .4f, .55f))); break;
+    case MD_BED: out.push_back(box3(c + vec3(-.6f, 0, -1.1f), c + vec3(.6f, .42f, 1.1f))); break;
+    case MD_PLOT: out.push_back(box3(c + vec3(-1.4f, 0, -1.1f), c + vec3(1.4f, .28f, 1.1f))); break;
     case MD_SOLAR: out.push_back(box3(c + vec3(-.18f, 0, -.18f), c + vec3(.18f, 1.2f, .18f))); break;
     case MD_O2GEN: out.push_back(box3(c + vec3(-.75f, 0, -.55f), c + vec3(.75f, 1.35f, .55f))); break;
     case MD_WATER: out.push_back(box3(c + vec3(-.55f, 0, -.55f), c + vec3(.55f, 1.3f, .55f))); break;
@@ -108,11 +116,12 @@ void Builder::collide(int sx, int sy, int planet, vec3& p, float r, float height
 }
 
 int Builder::inside(int sx, int sy, int planet, vec3 eye, vec3 shift) const {
+  inHut = false;
   for (size_t i = 0; i < bases.size(); i++) {
     const Base& b = bases[i]; if (!here(b, sx, sy, planet)) continue;
     vec3 o = origin(b, shift);
-    for (const Piece& q : b.pieces) if (q.type == MD_ROOM) {
-      vec3 d = eye - cellPos(o, q); if (std::fabs(d.x) < CELL * .5f && std::fabs(d.z) < CELL * .5f && d.y > -.1f && d.y < FLOOR) return (int)i;
+    for (const Piece& q : b.pieces) if (roomModule(q.type)) {
+      vec3 d = eye - cellPos(o, q); if (std::fabs(d.x) < CELL * .5f && std::fabs(d.z) < CELL * .5f && d.y > -.1f && d.y < FLOOR) { inHut = q.type == MD_HUT; return (int)i; }
     }
   }
   return -1;
@@ -184,7 +193,7 @@ Spot Builder::aim(const Query& q) const {
     if (hit) {
       const Piece& at = b.pieces[(size_t)pi]; vec3 hp = q.eye + q.look * t;
       s.p.gx = at.gx; s.p.gy = at.gy; s.p.gz = at.gz;
-      if (q.type == MD_WALL) {   // стена — на ту сторону клетки, куда смотрим
+      if (edgeModule(q.type)) {   // стена — на ту сторону клетки, куда смотрим
         vec3 d = hp - cellPos(o, at); s.p.gx = at.gx; s.p.gz = at.gz;
         if (std::fabs(d.x) > std::fabs(d.z)) s.p.rot = d.x > 0 ? 0 : 2; else s.p.rot = d.z > 0 ? 1 : 3;
         s.p.gy = at.gy;
@@ -203,23 +212,23 @@ Spot Builder::aim(const Query& q) const {
   if (!s.fresh) {
     const Base& b = bases[(size_t)s.base];
     int occ = find(b, s.p.gx, s.p.gy, s.p.gz);
-    if (q.type == MD_WALL) {
-      for (const Piece& p : b.pieces) if (p.type == MD_WALL && p.gx == s.p.gx && p.gy == s.p.gy && p.gz == s.p.gz && p.rot == s.p.rot) s.ok = false;
-      if (occ >= 0 && b.pieces[(size_t)occ].type == MD_ROOM) s.ok = false;
+    if (edgeModule(q.type)) {
+      for (const Piece& p : b.pieces) if (edgeModule(p.type) && p.gx == s.p.gx && p.gy == s.p.gy && p.gz == s.p.gz && p.rot == s.p.rot) s.ok = false;
+      if (occ >= 0 && roomModule(b.pieces[(size_t)occ].type)) s.ok = false;
     } else if (occ >= 0 && !(b.pieces[(size_t)occ].type == MD_FOUNDATION && q.type != MD_FOUNDATION)) s.ok = false;
     else if (occ >= 0 && b.pieces[(size_t)occ].type == MD_FOUNDATION) {
-      for (const Piece& p : b.pieces) if (p.type != MD_FOUNDATION && p.type != MD_WALL && p.gx == s.p.gx && p.gy == s.p.gy && p.gz == s.p.gz) s.ok = false;
+      for (const Piece& p : b.pieces) if (p.type != MD_FOUNDATION && !edgeModule(p.type) && p.gx == s.p.gx && p.gy == s.p.gy && p.gz == s.p.gz) s.ok = false;
     }
     if (!s.ok) s.why = "Здесь уже занято";
     // опора: модуль должен касаться базы
-    bool touch = occ >= 0 || q.type == MD_WALL;
+    bool touch = occ >= 0 || edgeModule(q.type);
     for (const Piece& p : b.pieces) if (std::abs(p.gx - s.p.gx) + std::abs(p.gy - s.p.gy) + std::abs(p.gz - s.p.gz) == 1) touch = true;
     if (!space && s.p.gy == 0) for (const Piece& p : b.pieces) if (std::abs(p.gx - s.p.gx) <= 2 && std::abs(p.gz - s.p.gz) <= 2) touch = true;
     if (s.ok && !touch) { s.ok = false; s.why = "Нет опоры: стройте вплотную"; }
-  } else if (q.type == MD_WALL) { s.ok = false; s.why = "Ограде нужна база: начните с платформы"; }
+  } else if (edgeModule(q.type)) { s.ok = false; s.why = "Ограде нужна база: начните с платформы"; }
   if (s.ok && hit && !s.fresh) {
     const Base& b = bases[(size_t)s.base]; const Piece& at = b.pieces[(size_t)pi]; vec3 hp = q.eye + q.look * t;
-    if (at.type == MD_ROOM && q.type != MD_WALL && hp.y < cellPos(o, at).y + 1 && std::fabs(n.y) > .5f) { s.ok = false; s.why = "Внутри отсека не ставится: цельтесь в стену или крышу снаружи"; }
+    if (roomModule(at.type) && !edgeModule(q.type) && hp.y < cellPos(o, at).y + 1 && std::fabs(n.y) > .5f) { s.ok = false; s.why = "Внутри отсека не ставится: цельтесь в стену или крышу снаружи"; }
   }
   if (s.ok && !space && s.p.gy == 0) {
     float g = q.ground(q.ctx, c.x, c.z);
@@ -254,6 +263,7 @@ void Builder::tick(float dt, float sun, float humidity, int sx, int sy, int plan
     b.charge = clampf(b.charge + (b.gen - b.use) * dt, 0, b.capacity());
     b.powered = b.charge > .5f || b.gen >= b.use;
     for (Piece& p : b.pieces) {
+      if (p.type == MD_PLOT) p.stored = std::min(6.f, p.stored + dt / 120.f * (.6f + std::max(0.f, humidity)));
       if (!b.powered) continue;
       if (p.type == MD_WATER && live) p.stored = std::min(4.f, p.stored + dt * std::max(0.f, humidity) / 90.f);
       if (p.type == MD_GARDEN) p.stored = std::min(4.f, p.stored + dt / 220.f * (rainwater ? 1.6f : 1.f));
@@ -263,7 +273,8 @@ void Builder::tick(float dt, float sun, float humidity, int sx, int sy, int plan
 
 // ---------------- сетки ----------------
 struct Builder::Meshes {
-  std::unique_ptr<GpuMesh> floor, ceil, win, door, trim, glass, wall, post, panel, panelFrame, tank, funnel, planter, sprout, lamp, lampHead, ghostCube, leg, rim, airlock, light;
+  std::unique_ptr<GpuMesh> floor, ceil, win, door, trim, glass, wall, post, panel, panelFrame, tank, funnel, planter, sprout, lamp, lampHead, ghostCube, leg, rim, airlock, light, flame;
+  rnd::Material wood, woodDark, stone, straw, cloth, blanket, fireA, fireB, berry;
   rnd::Material hull, frame, floorMat, glassMat, solar, accent, soil, leaf, lampGlow, ghostOk, ghostBad, dark, field;
   const assets::Model* generator = nullptr; const assets::Model* barrel = nullptr; const assets::Model* compressor = nullptr; const assets::Model* crate = nullptr; const assets::Model* sconce = nullptr;
 };
@@ -303,6 +314,18 @@ void Builder::init() {
   { MeshData d; for (int s = -1; s <= 1; s += 2) { addBox(d, {0, -.15f, s * (h - .06f)}, {CELL + .04f, .34f, .12f}); addBox(d, {s * (h - .06f), -.15f, 0}, {.12f, .34f, CELL + .04f}); } g.rim = up(d); }
   { MeshData d; addBox(d, {0, FLOOR - .24f, 0}, {1.2f, .06f, .25f}, .01f); g.light = up(d); }
 
+  { MeshData d = mg::ellipsoid({1, 1, 1}, 8, 6); mg::finish(d); g.flame = upload(d); }
+  g.wood = assets::flat(srgbToLin({.52f, .36f, .21f}), .85f); g.woodDark = assets::flat(srgbToLin({.32f, .21f, .12f}), .9f);
+  g.stone = assets::flat(srgbToLin({.4f, .39f, .37f}), .95f); g.straw = assets::flat(srgbToLin({.72f, .62f, .34f}), .95f);
+  g.cloth = assets::flat(srgbToLin({.8f, .78f, .7f}), .95f); g.blanket = assets::flat(srgbToLin({.45f, .2f, .15f}), .95f);
+  g.fireA = assets::flat({1.f, .35f, .05f}, .5f, 0, {9.f, 2.4f, .25f}); g.fireB = assets::flat({1.f, .6f, .1f}, .5f, 0, {12.f, 6.f, .9f});
+  g.berry = assets::flat(srgbToLin({.85f, .12f, .35f}), .35f, 0, {.25f, .02f, .08f});
+  // настоящая фактура дерева — с отсканированных брёвен
+  if (const assets::Model* logs = assets::model("stump")) if (!logs->vars.empty() && !logs->vars[0].parts.empty()) {
+    rnd::Material bark = logs->vars[0].parts[0].mat;
+    g.wood = bark; g.wood.albedo = {1.5f, 1.15f, .82f, 1}; g.wood.uv = {.9f, .3f, 0, 0};
+    g.woodDark = bark; g.woodDark.albedo = {.8f, .6f, .45f, 1}; g.woodDark.uv = {1.2f, .4f, 0, 0};
+  }
   g.hull = assets::pbr("metal_painted", {.92f, .93f, .95f}, .75f, .25f, {.45f, .45f});
   g.floorMat = assets::pbr("metal_plate", {.4f, .42f, .46f}, .85f, .7f, {.8f, .8f});
   g.frame = assets::flat({.07f, .09f, .11f}, .45f, .85f);
@@ -323,7 +346,7 @@ Builder::Builder() = default;
 Builder::~Builder() { release(); }
 void Builder::release() {
   if (!m) return;
-  for (auto* u : {&m->floor, &m->ceil, &m->win, &m->door, &m->trim, &m->glass, &m->wall, &m->post, &m->panel, &m->panelFrame, &m->tank, &m->funnel, &m->planter, &m->sprout, &m->lamp, &m->lampHead, &m->ghostCube, &m->leg, &m->rim, &m->airlock, &m->light})
+  for (auto* u : {&m->floor, &m->ceil, &m->win, &m->door, &m->trim, &m->glass, &m->wall, &m->post, &m->panel, &m->panelFrame, &m->tank, &m->funnel, &m->planter, &m->sprout, &m->lamp, &m->lampHead, &m->ghostCube, &m->leg, &m->rim, &m->airlock, &m->light, &m->flame})
     if (*u) meshes::release(u->release());
   m.reset();
 }
@@ -341,14 +364,14 @@ void Builder::draw(Frame& f, const Base& b, vec3 o, float time, float (*ground)(
   for (size_t k = 0; k < b.pieces.size(); k++) {
     const Piece& p = b.pieces[k]; vec3 c = cellPos(o, p); mat4 T = translate(c);
     if (length(c - f.cam.pos) > 500) continue;
-    if (p.type == MD_FOUNDATION && has(b, p, MD_ROOM)) continue;   // у отсека свой пол
+    if (p.type == MD_FOUNDATION && (has(b, p, MD_ROOM) || has(b, p, MD_HUT))) continue;   // у отсека свой пол
     // сваи под платформой и отсеком; одиночное устройство — на своих опорах
-    bool floor_ = p.type == MD_FOUNDATION || p.type == MD_ROOM;
-    if (ground && p.gy == 0 && p.type != MD_WALL && (floor_ || (!has(b, p, MD_FOUNDATION) && !has(b, p, MD_ROOM)))) {
+    bool floor_ = p.type == MD_FOUNDATION || roomModule(p.type);
+    if (ground && p.gy == 0 && !edgeModule(p.type) && (floor_ || (!has(b, p, MD_FOUNDATION) && !has(b, p, MD_ROOM) && !has(b, p, MD_HUT)))) {
       float spread = floor_ ? 1.75f : .45f;
       for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
         vec3 foot = c + vec3(i * spread, floor_ ? -.3f : 0.f, j * spread); float len = foot.y - ground(ctx, foot.x, foot.z) + .2f;
-        if (len > .05f) f.add(g.leg.get(), translate(foot) * scale(vec3(1, len, 1)), g.frame);
+        if (len > .05f) f.add(g.leg.get(), translate(foot) * scale(vec3(1, len, 1)), p.type >= MD_CAMPFIRE ? g.woodDark : g.frame);
       }
     }
     switch (p.type) {
@@ -370,6 +393,57 @@ void Builder::draw(Frame& f, const Base& b, vec3 o, float time, float (*ground)(
       case MD_WALL: {
         mat4 R = T * rotY(p.rot == 0 ? PI * .5f : p.rot == 1 ? 0 : p.rot == 2 ? -PI * .5f : PI);
         f.add(g.wall.get(), R, g.hull); break;
+      }
+      case MD_HUT: {
+        f.add(g.floor.get(), T, g.wood); f.add(g.rim.get(), T, g.woodDark);
+        for (int s = 0; s < 4; s++) {
+          if (isRoom(b, p.gx + DIR[s][0], p.gy, p.gz + DIR[s][1])) continue;
+          mat4 R = T * rotY(s == 0 ? PI * .5f : s == 1 ? 0 : s == 2 ? -PI * .5f : PI);
+          if (s == p.rot) { f.add(g.door.get(), R, g.wood); f.add(g.trim.get(), R, g.woodDark); }
+          else { f.add(g.win.get(), R, g.wood); f.add(g.glass.get(), R, g.glassMat, false); }
+        }
+        if (!isRoom(b, p.gx, p.gy + 1, p.gz)) {   // двускатная крыша
+          f.add(g.ceil.get(), T, g.woodDark);
+          for (int e = -1; e <= 1; e += 2) for (int i = 0; i < 4; i++) f.add(g.ghostCube.get(), translate(c + vec3(0, FLOOR + .1f + i * .27f, e * 1.9f)) * scale(vec3(3.5f - i * .95f, .27f, .1f)), g.wood);   // фронтоны
+          for (int s = -1; s <= 1; s += 2) f.add(g.ghostCube.get(), translate(c + vec3(s * 1.05f, FLOOR + .62f, 0)) * rotZ(-s * .48f) * scale(vec3(2.45f, .12f, CELL + .5f)), g.woodDark);
+        }
+        if (lights < 6 && length(c - f.cam.pos) < 40) { f.light(c + vec3(0, 2.3f, 0), {1.f, .78f, .5f}, 3.5f, 6, false, 700 + lights); lights++; }
+        break;
+      }
+      case MD_FENCE: {
+        mat4 R = T * rotY(p.rot == 0 ? PI * .5f : p.rot == 1 ? 0 : p.rot == 2 ? -PI * .5f : PI);
+        f.add(g.wall.get(), R, g.wood); break;
+      }
+      case MD_CAMPFIRE: {
+        for (int i = 0; i < 9; i++) { float a = i * TAU / 9; f.add(g.ghostCube.get(), translate(c + vec3(std::cos(a) * .52f, .08f, std::sin(a) * .52f)) * rotY(-a) * scale(vec3(.2f, .17f + .03f * (i % 3), .26f)), g.stone); }
+        for (int i = 0; i < 4; i++) f.add(g.ghostCube.get(), translate(c + vec3(0, .17f, 0)) * rotY(i * PI * .25f) * rotZ(.3f) * scale(vec3(.78f, .1f, .11f)), g.woodDark);
+        if (fire) {
+          for (int i = 0; i < 6; i++) {   // языки пламени
+            float t = time * (3.1f + i * .37f) + i * 2.1f, h = .32f + .16f * std::sin(t) + (i == 0 ? .22f : 0);
+            vec3 at = c + vec3(std::sin(t * .7f + i) * .13f * (i > 0), .2f + h * .5f, std::cos(t * .9f + i * 2) * .13f * (i > 0));
+            f.add(g.flame.get(), translate(at) * rotY(t) * scale(vec3(.09f, h * .6f, .09f)), i % 2 ? g.fireA : g.fireB, false);
+          }
+          if (length(c - f.cam.pos) < 70 && lights < 8) { f.light(c + vec3(0, .9f, 0), {1.f, .55f, .2f}, 9.f + 2.f * std::sin(time * 11) + std::sin(time * 23), 14, false, 700 + lights); lights++; }
+        }
+        break;
+      }
+      case MD_BED: {
+        f.add(g.ghostCube.get(), translate(c + vec3(0, .14f, 0)) * scale(vec3(1.15f, .2f, 2.2f)), g.wood);
+        f.add(g.ghostCube.get(), translate(c + vec3(0, .31f, .08f)) * scale(vec3(1.0f, .16f, 1.95f)), g.straw);
+        f.add(g.ghostCube.get(), translate(c + vec3(0, .43f, -.72f)) * scale(vec3(.72f, .14f, .4f)), g.cloth);
+        f.add(g.ghostCube.get(), translate(c + vec3(0, .41f, .42f)) * rotY(.03f) * scale(vec3(1.04f, .07f, 1.2f)), g.blanket);
+        break;
+      }
+      case MD_PLOT: {
+        f.add(g.ghostCube.get(), translate(c + vec3(0, .09f, 0)) * scale(vec3(2.6f, .16f, 2.0f)), g.soil);
+        for (int s = -1; s <= 1; s += 2) { f.add(g.ghostCube.get(), translate(c + vec3(0, .13f, s * 1.05f)) * scale(vec3(2.8f, .24f, .12f)), g.wood); f.add(g.ghostCube.get(), translate(c + vec3(s * 1.36f, .13f, 0)) * scale(vec3(.12f, .24f, 2.1f)), g.wood); }
+        float grow = .4f + .6f * saturate(p.stored / 2);
+        for (int i = 0; i < 12; i++) {
+          vec3 at = c + vec3(-.95f + (i % 4) * .63f, .17f, -.62f + (i / 4) * .62f);
+          f.add(g.sprout.get(), translate(at) * rotY((float)(i * 53 + p.gx)) * scale(vec3(grow * 1.1f)), g.leaf, true);
+          if (i < (int)(p.stored * 2)) f.add(g.flame.get(), translate(at + vec3(.05f, .3f * grow, .03f)) * scale(vec3(.055f)), g.berry, false);
+        }
+        break;
       }
       case MD_SOLAR: {
         f.add(g.post.get(), T, g.frame);
@@ -415,8 +489,11 @@ void Builder::ghost(Frame& f, const Spot& s, vec3 o, float time) {
   auto cube = [&](vec3 at, vec3 size) { f.add(g.ghostCube.get(), translate(at) * scale(size * k), mat, false); };
   switch (s.p.type) {
     case MD_FOUNDATION: cube(c + vec3(0, -.15f, 0), {CELL, .3f, CELL}); break;
-    case MD_ROOM: cube(c + vec3(0, FLOOR * .5f, 0), {CELL, FLOOR, CELL}); break;
-    case MD_WALL: { float x = (float)DIR[s.p.rot][0], z = (float)DIR[s.p.rot][1]; cube(c + vec3(x * 1.88f, 1.15f, z * 1.88f), {x != 0 ? .25f : CELL, 2.3f, z != 0 ? .25f : CELL}); break; }
+    case MD_ROOM: case MD_HUT: cube(c + vec3(0, FLOOR * .5f, 0), {CELL, FLOOR, CELL}); break;
+    case MD_CAMPFIRE: cube(c + vec3(0, .25f, 0), {1.1f, .5f, 1.1f}); break;
+    case MD_BED: cube(c + vec3(0, .25f, 0), {1.2f, .5f, 2.2f}); break;
+    case MD_PLOT: cube(c + vec3(0, .15f, 0), {2.8f, .3f, 2.2f}); break;
+    case MD_WALL: case MD_FENCE: { float x = (float)DIR[s.p.rot][0], z = (float)DIR[s.p.rot][1]; cube(c + vec3(x * 1.88f, 1.15f, z * 1.88f), {x != 0 ? .25f : CELL, 2.3f, z != 0 ? .25f : CELL}); break; }
     case MD_SOLAR: cube(c + vec3(0, 1.35f, 0), {3.2f, .15f, 2.2f}); cube(c + vec3(0, .6f, 0), {.2f, 1.2f, .2f}); break;
     case MD_O2GEN: cube(c + vec3(0, .68f, 0), {1.5f, 1.35f, 1.1f}); break;
     case MD_WATER: cube(c + vec3(0, .65f, 0), {1.1f, 1.3f, 1.1f}); break;
@@ -424,7 +501,7 @@ void Builder::ghost(Frame& f, const Spot& s, vec3 o, float time) {
     case MD_LIGHT: cube(c + vec3(0, 1.55f, 0), {.3f, 3.1f, .3f}); break;
   }
   // где будет дверь
-  if (s.p.type == MD_ROOM) { float x = (float)DIR[s.p.rot][0], z = (float)DIR[s.p.rot][1]; f.add(g.ghostCube.get(), translate(c + vec3(x * 2.02f, 1.1f, z * 2.02f)) * scale(vec3(x != 0 ? .05f : 1.7f, 2.2f, z != 0 ? .05f : 1.7f)), g.ghostOk, false); }
+  if (roomModule(s.p.type)) { float x = (float)DIR[s.p.rot][0], z = (float)DIR[s.p.rot][1]; f.add(g.ghostCube.get(), translate(c + vec3(x * 2.02f, 1.1f, z * 2.02f)) * scale(vec3(x != 0 ? .05f : 1.7f, 2.2f, z != 0 ? .05f : 1.7f)), g.ghostOk, false); }
 }
 
 // ---------------- сохранение ----------------

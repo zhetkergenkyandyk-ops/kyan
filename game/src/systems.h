@@ -12,6 +12,10 @@ struct Cost { int res, n; };
 enum Gear { G_SPEAR, G_NAILER, G_SHOTGUN, G_NAILS, G_SHELLS, G_FLARES, G_MEDKIT, G_COUNT };
 struct GearDef { const char *name, *info; Cost need[3]; int amount; };
 const GearDef& gearDef(int g);
+// то, что мастерят руками где угодно (клавиша I)
+enum HandCraft { HC_FLARES, HC_BANDAGE, HC_BREW, HC_RATION, HC_CHARCOAL, HC_POLYMER, HC_FILTER, HC_DARTS, HC_SPEAR, HC_BIOFUEL, HC_COUNT };
+struct HandDef { const char *name, *info; Cost need[3]; };
+const HandDef& handDef(int i);
 struct FaultDef { const char *name, *where, *part, *symptom; Cost need[3]; bool outside; };
 struct UpgradeDef { const char *name, *gain, *price; Cost need[3]; int max; };
 const FaultDef& faultDef(int f);
@@ -46,6 +50,8 @@ struct Systems {
   void pay(const Cost* c);
   bool craft(int f);          // деталь на верстаке
   bool craftGear(int g);      // оружие и боеприпасы
+  bool canHandCraft(int i) const;
+  bool handCraft(int i);      // из того, что выросло вокруг
   bool install(int f);        // установить деталь на место
   bool upgrade(int u);
   bool refine(int res);       // сырьё → топливо

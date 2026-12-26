@@ -2,7 +2,7 @@
 #pragma once
 #include "eco.h"
 
-enum Held { H_DRILL, H_SPEAR, H_NAILER, H_SHOTGUN, H_SCANNER, H_COUNT };
+enum Held { H_DRILL, H_SPEAR, H_NAILER, H_SHOTGUN, H_SCANNER, H_AXE, H_COUNT };
 
 struct Arms {
   struct Blip { float x, y; int kind; };   // отметка на экране сканера: −1..1; 0 травоядное, 1 хищник, 2 туша

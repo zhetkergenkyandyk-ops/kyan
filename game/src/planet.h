@@ -66,6 +66,13 @@ struct Planet {
   static const char* landmarkName(int type);
   bool nearLandmark(vec3 p, float radius) const { vec3 q = p; collideMarks(q, radius); return q.x != p.x || q.z != p.z; }
   static constexpr float REGION = 420;
+  // растения можно рубить топором и собирать руками
+  enum { PY_NONE, PY_TREE, PY_BUSH, PY_HERB, PY_LOG, PY_ALIEN };
+  struct Plant { uint64_t id = 0; int kind = PY_NONE; vec3 p; float scale = 1, radius = .4f, height = 1, dist = 0; };
+  bool findPlant(vec3 eye, vec3 look, float reach, Plant& out) const;   // что под взглядом
+  bool nearestPlant(vec3 from, int kind, Plant& out) const;
+  void fell(const Plant& plant, vec3 dir);                              // срубить или сорвать: дерево падает
+  std::function<bool(uint64_t)> felled;                                 // уже срублено — не растёт (спрашивает игра)
   ~Planet() { freeMeshes(); }
 
 private:
@@ -76,10 +83,13 @@ private:
     std::unique_ptr<GpuMesh> mesh[3][3]; rnd::Material mat[3]; int nparts = 0, nvars = 1;
     float view = 200, baseScale = 1, sink = 0; bool shadow = true; float glow = 0;
     float trunk = 0; bool leafTint = false;   // радиус ствола; оттенок только листве
+    int yield = 0;                       // что даёт при сборе (PY_*)
     vec3 stretch{1, 1, 1}; bool living = false;   // приспособление к миру: рост и толщина
   };
   struct Rule { float density, mMin, mMax, slope, sMin, sMax; };   // правила расселения вида (шт. на гектар)
   std::vector<Rule> rules;
+  struct Falling { Inst in; float dir = 0, start = -1; };
+  std::vector<Falling> falling;
   struct Chunk {
     int cx = 0, cz = 0;
     std::vector<float> h;                // высоты с полями в клетку: (CHUNK+3)²
@@ -142,6 +152,9 @@ private:
   void buildFlora();
   void scatterChunk(Chunk& c) const;
   void clearPad(Chunk& c) const;
+  void prune(Chunk& c) const;                        // убрать то, что уже срублено
+  Plant plantOf(const Inst& in) const;
+  mat4 instMatrix(const Inst& in) const;
   void depositsChunk(Chunk& c) const;
   void placeDeposits();
   void buildFar();

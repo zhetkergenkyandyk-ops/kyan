@@ -15,7 +15,7 @@ enum Screen { SCR_MENU, SCR_PLAY, SCR_DEAD };
 // корабль: стоит на земле, в открытом космосе, летит над поверхностью, прыгает между звёздами (первые три пишутся в сохранение)
 enum Loc { LOC_SURFACE, LOC_SPACE, LOC_FLIGHT, LOC_JUMP };
 enum Who { IN_SHIP, ON_FOOT, EVA };
-enum PanelId { P_NONE, P_NAV, P_MAP, P_BENCH, P_O2, P_ENGINE, P_POWER, P_STATUS, P_PAUSE, P_HELP };
+enum PanelId { P_NONE, P_NAV, P_MAP, P_BENCH, P_O2, P_ENGINE, P_POWER, P_STATUS, P_PAUSE, P_HELP, P_CRAFT };
 
 struct Controls {   // ввод одного кадра (в тестовых снимках — пустой)
   float mx = 0, my = 0, move = 0, strafe = 0, vert = 0, wheel = 0;
@@ -24,8 +24,9 @@ struct Controls {   // ввод одного кадра (в тестовых с�
   bool crouch = false, flare = false;
   bool look = false, jumpDrive = false, stand = false, view = false;   // ПКМ — осмотреться из кресла, J — прыжок, Q — встать, V — вид снаружи
   bool eat = false, drink = false, heal = false;   // R — поесть, T — попить, H — аптечка
+  bool craft = false;                                             // I — крафт и припасы
   bool map = false, build = false, rotate = false, dismantle = false;   // M — карта, B — стройка, ПКМ — повернуть, X — разобрать
-  int slot = 0;                        // 1..4 — выбрать инструмент
+  int slot = 0;                        // 1..5 — выбрать инструмент
 };
 
 // что сейчас на экране сканера
@@ -54,6 +55,14 @@ struct Game {
   Rng rng{12};
   std::map<uint64_t, float> mined;     // остаток в разработанных месторождениях
   Gore gore; Arms arms;
+  // сбор растений: что уже срублено (и когда — через четверть часа отрастает)
+  std::map<uint64_t, float> cut;
+  uint64_t plantKey(uint64_t id) const { return id ^ ((uint64_t)system.seed * 0x9E3779B97F4A7C15ull) ^ ((uint64_t)pidx << 56); }
+  uint64_t chopId = 0; int chopHits = 0; float gatherT = 0; bool nearFire = false;
+  void chop();                                  // удар топором
+  void gather(const Planet::Plant& plant);      // срублено или сорвано: добыча в трюм
+  static int chopsNeeded(const Planet::Plant& p);
+  void sleep();
   // стройка: модули баз на планетах и в космосе
   Builder base; bool buildMode = false; int buildSel = 0, buildRot = 0, shelter = -1; float buildHold = 0, unbuildHold = 0;
   Spot spot; vec3 aimPiece{0}; bool hintBuild = false;

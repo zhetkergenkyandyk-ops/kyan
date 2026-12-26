@@ -55,6 +55,48 @@ bool Systems::craftGear(int g) {
   say(std::string("Собрано: ") + d.name); return true;
 }
 
+const HandDef& handDef(int i) {
+  static const HandDef d[HC_COUNT] = {
+    {"Факелы ×2", "сигнальные огни, отпугивают зверей (G)", {{R_WOOD, 1}, {R_FIBER, 1}, {0, 0}}},
+    {"Травяная повязка", "аптечка: +45 здоровья, останавливает кровь (H)", {{R_HERB, 3}, {R_FIBER, 1}, {0, 0}}},
+    {"Травяной отвар", "выпить сразу: +25 здоровья и воды, силы восстановлены", {{R_HERB, 2}, {R_BERRY, 2}, {0, 0}}},
+    {"Плодовый паёк", "съесть сразу: +45 сытости", {{R_BERRY, 4}, {0, 0}, {0, 0}}},
+    {"Древесный уголь", "1 углерод: для деталей и топлива", {{R_WOOD, 3}, {0, 0}, {0, 0}}},
+    {"Растительный полимер", "1 полимер из волокна", {{R_FIBER, 4}, {0, 0}, {0, 0}}},
+    {"Чистый фильтр", "фильтр скафандра как новый", {{R_FIBER, 3}, {R_WOOD, 1}, {0, 0}}},
+    {"Деревянные дротики ×20", "заряд для гвоздемёта", {{R_WOOD, 2}, {0, 0}, {0, 0}}},
+    {"Деревянное копьё", "копьё без единого куска железа", {{R_WOOD, 4}, {R_FIBER, 3}, {0, 0}}},
+    {"Биотопливо", "+25 топлива кораблю", {{R_WOOD, 4}, {R_FIBER, 2}, {0, 0}}},
+  };
+  return d[clampi(i, 0, HC_COUNT - 1)];
+}
+bool Systems::canHandCraft(int i) const {
+  if (!canPay(handDef(i).need)) return false;
+  if (i == HC_SPEAR) return !gear[G_SPEAR];
+  if (i == HC_BREW) return health < 99 || water < 96 || stamina < 90;
+  if (i == HC_RATION) return food <= 92;
+  if (i == HC_FILTER) return filter < 95;
+  if (i == HC_BIOFUEL) return fuel < fuelCap() - 1;
+  return true;
+}
+bool Systems::handCraft(int i) {
+  if (i < 0 || i >= HC_COUNT || !canHandCraft(i)) return false;
+  pay(handDef(i).need);
+  switch (i) {
+    case HC_FLARES: flares += 2; break;
+    case HC_BANDAGE: medkits++; break;
+    case HC_BREW: health = std::min(100.f, health + 25); water = std::min(100.f, water + 25); stamina = 100; break;
+    case HC_RATION: food = std::min(100.f, food + 45); break;
+    case HC_CHARCOAL: inv[R_CARBON]++; break;
+    case HC_POLYMER: inv[R_POLYMER]++; break;
+    case HC_FILTER: filter = 100; break;
+    case HC_DARTS: nails += 20; break;
+    case HC_SPEAR: gear[G_SPEAR] = true; break;
+    case HC_BIOFUEL: fuel = std::min(fuelCap(), fuel + 25); break;
+  }
+  say(std::string("Готово: ") + handDef(i).name); return true;
+}
+
 void Systems::breakPart(int f) {
   if (fault[f]) return;
   fault[f] = true; known[f] = false;
@@ -91,7 +133,11 @@ bool Systems::drink() {
   canteen--; water = std::min(100.f, water + 36); return true;
 }
 bool Systems::eat(bool cooked, Rng& r) {
-  if (inv[R_BIOMASS] <= 0 || food > 96) return false;
+  if (food > 96) return false;
+  if (inv[R_BERRY] > 0 && (inv[R_BIOMASS] <= 0 || !cooked)) {   // плоды безопаснее сырого мяса
+    inv[R_BERRY]--; food = std::min(100.f, food + 12); water = std::min(100.f, water + 7); say("Горсть плодов"); return true;
+  }
+  if (inv[R_BIOMASS] <= 0) return false;
   inv[R_BIOMASS]--; food = std::min(100.f, food + (cooked ? 40.f : 20.f)); water = std::min(100.f, water + 3);
   if (cooked) say("Жареное мясо: сытно");
   else if (r.chance(.3f)) { health = std::max(1.f, health - 12); say("Отравление сырым мясом. Жарьте его на корабле"); }

@@ -388,7 +388,7 @@ void Planet::buildMeshes() {
   std::vector<Chunk*> all; for (auto& it : chunks) all.push_back(it.second.get());
   std::vector<MeshData> md(all.size() * 4);
   jobs::each(all.size(), 1, [&](size_t k) { Chunk& c = *all[k]; for (int l = 0; l < 4; l++) buildChunkMesh(c, l, md[k * 4 + l]); scatterChunk(c); depositsChunk(c); });
-  for (size_t k = 0; k < all.size(); k++) { for (int l = 0; l < 4; l++) all[k]->lod[l] = upload(md[k * 4 + l]); for (const Deposit& d : all[k]->found) { deposits.push_back(d); if (onDeposit) onDeposit(deposits.back()); } }
+  for (size_t k = 0; k < all.size(); k++) { prune(*all[k]); for (int l = 0; l < 4; l++) all[k]->lod[l] = upload(md[k * 4 + l]); for (const Deposit& d : all[k]->found) { deposits.push_back(d); if (onDeposit) onDeposit(deposits.back()); } }
   showWindow(drawX, drawZ);
   startWorker();
 }
@@ -404,7 +404,7 @@ void Planet::accept(Built& b) {
   uint64_t id = key(b.c->cx, b.c->cz); pending.erase(id);
   auto it = chunks.find(id);
   if (it != chunks.end() && it->second->lod[0]) return;   // уже есть
-  clearPad(*b.c);
+  clearPad(*b.c); prune(*b.c);
   for (int l = 0; l < 4; l++) b.c->lod[l] = upload(b.mesh[l]);
   for (const Deposit& d : b.c->found) { deposits.push_back(d); if (onDeposit) onDeposit(deposits.back()); }
   chunks[id] = std::move(b.c);
@@ -417,6 +417,66 @@ void Planet::clearPad(Chunk& c) const {
     float dx = in.p.x - ship.x, dz = in.p.z - ship.z; return dx * dx + dz * dz < r * r;
   }), c.scatter.end());
 }
+// ---------------- сбор растений ----------------
+Planet::Plant Planet::plantOf(const Inst& in) const {
+  const Species& s = species[in.species];
+  Plant p; p.kind = s.yield; p.p = in.p; p.scale = in.scale;
+  p.id = (uint64_t)(uint32_t)(int32_t)std::lround(in.p.x * 8) * 0x9E3779B97F4A7C15ull ^ (uint64_t)(uint32_t)(int32_t)std::lround(in.p.z * 8) * 0xC2B2AE3D27D4EB4Full ^ (uint64_t)in.species * 2654435761u;
+  float w = .5f, h = .6f;
+  if (s.model && !s.model->vars.empty()) {
+    const AABB& b = s.model->vars[in.variant % s.model->vars.size()].box;
+    w = std::max(b.hi.x - b.lo.x, b.hi.z - b.lo.z) * .5f * in.scale * s.stretch.x; h = (b.hi.y - b.lo.y) * in.scale * s.stretch.y;
+  } else if (s.kind == 2) { w = .45f * in.scale; h = 1.6f * in.scale; }
+  p.radius = s.yield == PY_TREE ? clampf(std::max(s.trunk * in.scale, .2f) + .25f, .35f, 1.2f) : clampf(w * .75f, .3f, 1.1f);
+  p.height = std::max(h, .35f);
+  return p;
+}
+bool Planet::findPlant(vec3 eye, vec3 look, float reach, Plant& out) const {
+  std::vector<Plant> near_;
+  int cx = (int)std::floor(eye.x / SPAN), cz = (int)std::floor(eye.z / SPAN);
+  for (int j = cz - 1; j <= cz + 1; j++) for (int i = cx - 1; i <= cx + 1; i++) {
+    const Chunk* c = chunkAt(i, j); if (!c) continue;
+    for (const Inst& in : c->scatter) {
+      if (!species[in.species].yield) continue;
+      float dx = in.p.x - eye.x, dz = in.p.z - eye.z; if (dx * dx + dz * dz > (reach + 1.3f) * (reach + 1.3f)) continue;
+      near_.push_back(plantOf(in));
+    }
+  }
+  for (float t = .3f; t <= reach; t += .12f) {   // идём по взгляду до первого растения
+    vec3 q = eye + look * t;
+    for (const Plant& p : near_) {
+      float dx = q.x - p.p.x, dz = q.z - p.p.z;
+      if (dx * dx + dz * dz < p.radius * p.radius && q.y > p.p.y - .3f && q.y < p.p.y + p.height + .2f) { out = p; out.dist = t; return true; }
+    }
+  }
+  return false;
+}
+bool Planet::nearestPlant(vec3 from, int kind, Plant& out) const {
+  float best = 1e9f;
+  for (const auto& it : chunks) for (const Inst& in : it.second->scatter) {
+    if (species[in.species].yield != kind) continue;
+    float d = length(in.p - from); if (d < best) { best = d; out = plantOf(in); out.dist = d; }
+  }
+  return best < 1e9f;
+}
+void Planet::fell(const Plant& plant, vec3 dir) {
+  int cx = (int)std::floor(plant.p.x / SPAN), cz = (int)std::floor(plant.p.z / SPAN);
+  auto it = chunks.find(key(cx, cz)); if (it == chunks.end()) return;
+  auto& v = it->second->scatter;
+  for (size_t k = 0; k < v.size(); k++) if (plantOf(v[k]).id == plant.id) {
+    if (plant.kind == PY_TREE) falling.push_back({v[k], std::atan2(dir.x, dir.z), -1});
+    v.erase(v.begin() + (long)k); return;
+  }
+}
+void Planet::prune(Chunk& c) const {
+  if (!felled) return;
+  c.scatter.erase(std::remove_if(c.scatter.begin(), c.scatter.end(), [&](const Inst& in) { return species[in.species].yield && felled(plantOf(in).id); }), c.scatter.end());
+}
+mat4 Planet::instMatrix(const Inst& in) const {
+  const Species& s = species[in.species];
+  return translate(in.p - vec3(0, s.sink * in.scale * .5f, 0)) * rotY(in.yaw) * scale(s.stretch * in.scale);
+}
+
 void Planet::park(vec3 at) {
   ship = at;
   for (auto& it : chunks) clearPad(*it.second);
@@ -575,12 +635,16 @@ void Planet::buildFlora() {
     const assets::Model* m = assets::model(name); if (!m) return;
     Species sp; sp.kind = 0; sp.model = m; sp.view = view; sp.tint = tint; sp.shadow = shadow; sp.sink = sink; sp.nvars = (int)m->vars.size();
     for (const char* n : {"fern", "shrub_a", "shrub_b", "nettle", "weed", "iceplant", "rooibos", "quiver_tree", "succulent"}) if (std::string(name) == n) sp.living = true;
+    for (const char* n : {"fern", "nettle", "weed", "iceplant"}) if (std::string(name) == n) sp.yield = PY_HERB;
+    for (const char* n : {"shrub_a", "shrub_b", "rooibos", "succulent"}) if (std::string(name) == n) sp.yield = PY_BUSH;
+    for (const char* n : {"log", "stump", "dead_trunk"}) if (std::string(name) == n) sp.yield = PY_LOG;
+    if (std::string(name) == "quiver_tree") sp.yield = PY_TREE;
     species.push_back(std::move(sp)); rules.push_back({density, mMin, mMax, slope, s0, s1});
   };
   // дерево: крона из «сфотографированных» настоящих листьев, оттенок чужого мира красит только листву
   auto addTree = [&](const char* name, float density, float mMin, float mMax, float s0, float s1, float trunk, vec3 tint) {
     const assets::Model* m = assets::model(name); if (!m) return;
-    Species sp; sp.kind = 0; sp.model = m; sp.view = 620; sp.tint = tint; sp.nvars = (int)m->vars.size(); sp.trunk = trunk; sp.leafTint = true; sp.living = true;
+    Species sp; sp.kind = 0; sp.model = m; sp.view = 620; sp.tint = tint; sp.nvars = (int)m->vars.size(); sp.trunk = trunk; sp.leafTint = true; sp.living = true; sp.yield = PY_TREE;
     species.push_back(std::move(sp)); rules.push_back({density, mMin, mMax, .72f, s0, s1});
   };
   auto addAlien = [&](int form, float density, float mMin, float mMax, float view, float s0, float s1) {
@@ -596,7 +660,7 @@ void Planet::buildFlora() {
     rnd::Material m; m.flags = 8 | 32; m.rough = form == 2 ? .08f : form == 0 ? .45f : .6f; m.metal = form == 2 ? .3f : 0; m.wind = form == 2 ? 0 : .07f; m.doubleSided = form == 4 || form == 0;
     rnd::Material gm = m; gm.albedo = vec4(srgbToLin(g), 1); gm.emission = srgbToLin(g) * (desc.biome == B_TOXIC ? 2.4f : 1.3f); gm.rough = .25f;
     if (form == 2) m.albedo = {1, 1, 1, 1};
-    sp.mat[0] = m; sp.mat[1] = gm; sp.glow = form == 2 ? .8f : .5f; sp.living = form != 2;
+    sp.mat[0] = m; sp.mat[1] = gm; sp.glow = form == 2 ? .8f : .5f; sp.living = form != 2; sp.yield = form == 2 ? PY_NONE : PY_ALIEN;
     species.push_back(std::move(sp)); rules.push_back({density, mMin, mMax, .8f, s0, s1});
   };
 
@@ -735,7 +799,7 @@ void Planet::buildFlora() {
     if (floraTraits.empty()) trait("мягкий климат: обычный рост");
   }
   // трава: отсканированные кустики с настоящими травинками
-  tufts.clear(); grassStep = 0;
+  tufts.clear(); falling.clear(); grassStep = 0;
   bool meadow = desc.biome == B_FOREST || desc.biome == B_STEPPE || desc.biome == B_OCEAN || desc.biome == B_TOXIC;
   if (meadow && desc.life > .05f) {
     grassModel[0] = assets::model("grass_a"); grassModel[1] = assets::model("grass_b");
@@ -937,11 +1001,20 @@ void Planet::draw(Frame& f, float time) {
       if (d > view) continue;
       vec3 to = in.p - eye; float dist2 = dot(to, to); if (dist2 > view * view) continue;
       float dist = std::sqrt(dist2);
-      float sink = s.sink * in.scale * .5f;
-      mat4 M = translate(in.p - vec3(0, sink, 0)) * rotY(in.yaw) * scale(s.stretch * in.scale);
+      mat4 M = instMatrix(in);
       if (s.kind == 0) f.addModel(s.model, in.variant, M, s.tint, 1, s.shadow, nullptr, s.leafTint);
       else for (int part = 0; part < 2; part++) if (s.mesh[in.variant][part]) f.add(s.mesh[in.variant][part].get(), M, s.mat[part], dist < 90);
     }
+  }
+  // срубленные деревья: валятся от удара и исчезают
+  for (size_t k = 0; k < falling.size();) {
+    Falling& q = falling[k]; if (q.start < 0) q.start = time;
+    float t = time - q.start; if (t > 2.6f) { falling.erase(falling.begin() + (long)k); continue; }
+    const Species& s = species[q.in.species];
+    float a = 1.5f * std::min(1.f, t * t / 2.2f);
+    mat4 M = translate(q.in.p) * rotY(q.dir) * rotX(a) * rotY(-q.dir) * translate(q.in.p * -1.f) * instMatrix(q.in);
+    if (s.kind == 0 && s.model) f.addModel(s.model, q.in.variant, M, s.tint, 1, s.shadow, nullptr, s.leafTint);
+    k++;
   }
   drawGrass(f);
   f.snow = false;

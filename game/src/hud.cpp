@@ -83,7 +83,8 @@ static const char* HELP =
   "M — карта миров · B — стройка (снаружи): колесо, ПКМ, ЛКМ, X\n"
   "В открытом космосе: трос 90 м, E — заварить пробоину, строить станцию\n"
   "E — действие (удерживать: чинить, разделывать тушу)\n"
-  "1 бур · 2 копьё · 3 гвоздемёт · 4 картечница\n"
+  "1 бур · 2 копьё · 3 гвоздемёт · 4 картечница · 5 топор\n"
+  "I — крафт и припасы: что можно сделать из дерева, волокна и трав\n"
   "ЛКМ — удар / выстрел       G — сигнальный огонь\n"
   "F — сканер (в нём ЛКМ — анализ планеты)\n"
   "R — съесть мясо   T — попить   H — аптечка   E у воды — набрать флягу\n"
@@ -157,6 +158,8 @@ void Game::uiHud() {
     gauge("Сытость", sys.food, 100, rgba(1.f, .68f, .3f, .9f));
     gauge("Здоровье", sys.health, 100, rgba(.45f, 1.f, .55f, .9f));
     std::string bag = "R мясо " + std::to_string(sys.inv[R_BIOMASS]) + "   T фляга " + std::to_string(sys.canteen) + "   H аптечки " + std::to_string(sys.medkits);
+    for (int r : {(int)R_BERRY, (int)R_WOOD, (int)R_FIBER, (int)R_HERB}) if (sys.inv[r]) bag += std::string("   ") + resName(r) + " " + std::to_string(sys.inv[r]);
+    bag += "   ·   I крафт";
     text(d, {x, sz.y - 36 * S}, 12, rgba(.75f, .85f, .95f, .8f), bag, 0, 0, false);
     const char* warn = sys.bleed > 0 ? "КРОВОТЕЧЕНИЕ" : sys.water <= 0 ? "ОБЕЗВОЖИВАНИЕ" : sys.food <= 0 ? "ГОЛОД" : sys.water < 25 ? "Хочется пить" : sys.food < 25 ? "Хочется есть" : nullptr;
     if (warn) text(d, {c.x, sz.y - 112 * S}, 17, rgba(1.f, .42f, .28f, .75f + .25f * std::sin(time * 4)), warn, 1);
@@ -170,13 +173,14 @@ void Game::uiHud() {
     }
   }
   if (panel == P_NONE && buildMode) {   // набор модулей
-    float w = std::min(132 * S, (sz.x - 80 * S) / MD_COUNT), x = c.x - w * MD_COUNT * .5f, y = sz.y - 196 * S;
+    const int per = 7; float w = std::min(132 * S, (sz.x - 80 * S) / per), y = sz.y - 196 * S;
     for (int i = 0; i < MD_COUNT; i++) {
+      int row = i / per, inRow = std::min(per, MD_COUNT - row * per);
+      float x = c.x - w * inRow * .5f + w * (i % per), ry = y - (1 - row) * 44 * S;
       const ModuleDef& md = moduleDef(i); bool on = i == buildSel, can = sys.canPay(md.need);
-      d->AddRectFilled({x + 2 * S, y}, {x + w - 2 * S, y + 40 * S}, on ? rgba(.12f, .36f, .5f, .9f) : rgba(.02f, .07f, .11f, .7f), 5 * S);
-      if (on) d->AddRect({x + 2 * S, y}, {x + w - 2 * S, y + 40 * S}, rgba(.45f, .9f, 1.f), 5 * S, 0, 1.5f * S);
-      text(d, {x + w * .5f, y + 5 * S}, 11, can ? rgba(.92f, .97f, 1.f) : rgba(.6f, .66f, .72f, .8f), md.name, 1, 128);
-      x += w;
+      d->AddRectFilled({x + 2 * S, ry}, {x + w - 2 * S, ry + 40 * S}, on ? rgba(.12f, .36f, .5f, .9f) : rgba(.02f, .07f, .11f, .7f), 5 * S);
+      if (on) d->AddRect({x + 2 * S, ry}, {x + w - 2 * S, ry + 40 * S}, rgba(.45f, .9f, 1.f), 5 * S, 0, 1.5f * S);
+      text(d, {x + w * .5f, ry + 5 * S}, 11, can ? rgba(.92f, .97f, 1.f) : rgba(.6f, .66f, .72f, .8f), md.name, 1, 128);
     }
     const ModuleDef& md = moduleDef(buildSel); std::string cost;
     for (const Cost& k : md.need) if (k.n > 0) { if (!cost.empty()) cost += ",  "; cost += std::string(resName(k.res)) + " " + std::to_string(sys.inv[k.res]) + "/" + std::to_string(k.n); }
@@ -186,17 +190,18 @@ void Game::uiHud() {
   if (panel == P_NONE && stepT > 0 && !step.empty()) text(d, {40 * S, 58 * S}, 14, rgba(1.f, .82f, .5f, .95f * saturate(stepT)), ("Дальше: " + step).c_str());
   if (who == ON_FOOT && planet && panel == P_NONE) {
     // что в руках и сколько зарядов — одной строкой в углу
-    const char* names[] = {"Бур", "Копьё", "Гвоздемёт", "Картечница", "Сканер"};
+    const char* names[] = {"Бур", "Копьё", "Гвоздемёт", "Картечница", "Сканер", "Топор"};
     std::string now = names[held];
     if (held == H_NAILER) now += "  " + std::to_string(sys.nails);
     if (held == H_SHOTGUN) now += "  " + std::to_string(sys.shells);
     text(d, {sz.x - 40 * S, sz.y - 56 * S}, 17, rgba(.93f, .97f, 1.f, .92f), now, 2);
     text(d, {sz.x - 40 * S, sz.y - 34 * S}, 12, rgba(1.f, .66f, .4f, .8f), "G · огни " + std::to_string(sys.flares), 2);
     if (slotT > 0) {   // ряд инструментов появляется при смене и гаснет
-      float a = saturate(slotT), w = 96 * S, x = c.x - w * 2.5f, y = sz.y - 48 * S;
-      for (int i = 0; i < 5; i++) {
-        bool have = i == H_DRILL || i == H_SCANNER || sys.gear[i - 1], on = held == i;
-        std::string label = (i == 4 ? std::string("F") : std::to_string(i + 1)) + "  " + (i == 3 ? "Картечь" : names[i]);
+      float a = saturate(slotT), w = 96 * S, x = c.x - w * 3, y = sz.y - 48 * S;
+      for (int n = 0; n < 6; n++) {
+        int i = n < 4 ? n : n == 4 ? (int)H_AXE : (int)H_SCANNER;
+        bool have = i == H_DRILL || i == H_SCANNER || i == H_AXE || sys.gear[i - 1], on = held == i;
+        std::string label = (i == H_SCANNER ? std::string("F") : std::to_string(n + 1)) + "  " + (i == 3 ? "Картечь" : names[i]);
         text(d, {x + w * .5f, y}, 12, on ? rgba(1.f, .72f, .3f, a) : rgba(.85f, .92f, 1.f, (have ? .75f : .28f) * a), label, 1);
         if (on) d->AddRectFilled({x + 14 * S, y + 19 * S}, {x + w - 14 * S, y + 21 * S}, rgba(1.f, .65f, .2f, a), 1 * S);
         x += w;
@@ -414,7 +419,24 @@ void Game::uiPanels() {
   if (panel == P_NAV) { uiNav(); return; }
   if (panel == P_MAP) { uiMap(); return; }
   char b[240];
-  if (panel == P_BENCH) {
+  if (panel == P_CRAFT) {
+    if (beginPanel("КРАФТ И ПРИПАСЫ", 920, 680)) {
+      cargo(sys.inv);
+      ImGui::Text("Здоровье %.0f · сытость %.0f · вода %.0f · аптечек %d · фляга %d/%d", sys.health, sys.food, sys.water, sys.medkits, sys.canteen, Systems::CANTEEN);
+      ImGui::TextDisabled("Дерево, волокно, плоды и травы дают растения: топор — клавиша 5, траву и кусты можно рвать руками (E).");
+      ImGui::BeginChild("hand", {0, -44 * S});
+      for (int i = 0; i < HC_COUNT; i++) {
+        const HandDef& h = handDef(i); ImGui::PushID(300 + i);
+        if (button("Сделать", 110, sys.canHandCraft(i))) { if (sys.handCraft(i)) audio::play(SFX_CRAFT, .9f, 1.2f); }
+        ImGui::SameLine(); ImGui::BeginGroup();
+        ImGui::Text("%s — %s", h.name, h.info); ImGui::TextDisabled("%s", costText(h.need, sys.inv).c_str());
+        ImGui::EndGroup(); ImGui::PopID();
+      }
+      ImGui::EndChild();
+      if (button("Закрыть (I)", 200)) panel = P_NONE;
+    }
+    endPanel();
+  } else if (panel == P_BENCH) {
     if (beginPanel("ВЕРСТАК", 920, 640)) {
       cargo(sys.inv);
       if (ImGui::BeginTabBar("bench")) {

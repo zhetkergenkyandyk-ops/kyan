@@ -31,6 +31,12 @@ void Arms::init() {
   rod(H_DRILL, {{0, 0, -.19f}, {0, 0, -.27f}, {0, 0, -.36f}}, {.024f, .017f, .002f}, steel);
   { std::vector<vec3> sp; std::vector<float> r; for (int i = 0; i <= 40; i++) { float u = i / 40.f, a = u * TAU * 4, rr = lerpf(.025f, .006f, u); sp.push_back({std::cos(a) * rr, std::sin(a) * rr, lerpf(-.19f, -.34f, u)}); r.push_back(lerpf(.005f, .0015f, u)); } rod(H_DRILL, sp, r, steel, 6); }
   hand(H_DRILL, {0, -.092f, .058f}, {0, .961f, .276f}, {1, 0, 0}, {0, 0, -1}, .025f, {.56f, -.3f, .3f});
+  // топор: рукоять, стальная голова с лезвием
+  rod(H_AXE, {{0, -.02f, .13f}, {0, 0, .02f}, {0, .004f, -.14f}, {0, 0, -.36f}}, {.02f, .016f, .015f, .017f}, wood);
+  rod(H_AXE, {{0, -.012f, .1f}, {0, -.004f, .02f}}, {.021f, .019f}, rubber);
+  box(H_AXE, {.03f, .075f, .07f}, {0, .016f, -.34f}, dark, .008f); box(H_AXE, {.018f, .1f, .085f}, {0, .088f, -.34f}, steel, .006f);
+  box(H_AXE, {.007f, .03f, .13f}, {0, .15f, -.34f}, steel, .002f); box(H_AXE, {.024f, .03f, .05f}, {0, -.035f, -.34f}, orange, .006f);
+  hand(H_AXE, {0, 0, .045f}, {0, 0, -1}, {.75f, -.66f, 0}, {-.66f, -.75f, 0}, .02f, {.52f, -.32f, .32f});
   // копьё
   rod(H_SPEAR, {{0, 0, .42f}, {0, 0, -.62f}}, {.014f, .014f}, dark);
   rod(H_SPEAR, {{0, 0, .13f}, {0, 0, -.07f}}, {.019f, .019f}, rubber);
@@ -79,7 +85,7 @@ mat4 Arms::along(vec3 p, vec3 dir, vec3 up) {   // −Z вдоль направ�
 }
 
 mat4 Arms::hand(const Pose& p) const {
-  static const vec3 at[H_COUNT] = {{.19f, -.125f, -.46f}, {.2f, -.16f, -.42f}, {.18f, -.125f, -.46f}, {.17f, -.16f, -.46f}, {.13f, -.1f, -.42f}};
+  static const vec3 at[H_COUNT] = {{.19f, -.125f, -.46f}, {.2f, -.16f, -.42f}, {.18f, -.125f, -.46f}, {.17f, -.16f, -.46f}, {.13f, -.1f, -.42f}, {.17f, -.045f, -.5f}};
   vec3 o = at[p.item];
   o.x += std::sin(p.bob) * .008f; o.y += std::fabs(std::cos(p.bob)) * -.008f + std::sin(p.time * 1.7f) * .002f - (1 - p.raise) * .28f;
   o.z += p.kick * .09f; o.y += p.kick * .02f;
@@ -88,6 +94,11 @@ mat4 Arms::hand(const Pose& p) const {
   if (p.item == H_SPEAR) { o.z -= sw * .36f; o.x -= sw * .12f; o.y += sw * .06f; pitch += .12f; yaw += .2f; }
   if (p.item == H_DRILL) { o.z -= sw * .1f; if (p.working) { o.x += std::sin(p.time * 90) * .003f; o.y += std::cos(p.time * 77) * .003f; o.z -= .05f; } yaw += .15f; pitch += .06f; roll += .17f; }
   if (p.item == H_SHOTGUN) { yaw += .11f; pitch += .05f; }
+  if (p.item == H_AXE) {   // замах вверх-вправо и рубящий удар наискось
+    float u = 1 - p.swing, wind = p.swing > 0 ? std::sin(PI * std::min(u / .45f, 1.f)) : 0, hit = p.swing > 0 ? std::sin(PI * saturate((u - .3f) / .7f)) : 0;
+    o.x += wind * .07f - hit * .17f; o.y += wind * .07f - hit * .04f; o.z += wind * .04f - hit * .14f;
+    pitch += .5f + wind * .5f - hit * .95f; yaw += .2f + hit * .25f; roll += .15f + hit * .5f;
+  }
   if (p.item == H_NAILER) { yaw += .15f; pitch += .05f; roll += .17f; }
   if (p.item == H_SCANNER) { yaw -= .32f; pitch -= .1f; roll += .03f; }
   return along(p.eye, p.dir, p.up) * translate(o) * rotY(yaw) * rotX(pitch) * rotZ(roll) * scale(vec3(p.item == H_SCANNER ? .9f : .82f));

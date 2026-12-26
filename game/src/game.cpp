@@ -28,7 +28,7 @@ void Game::init(uint32_t seed) {
 
 void Game::newGame() {
   galaxy::findStart(gx, gy); system = galaxy::system(gx, gy);
-  sys = Systems(); dropWorld(); mined.clear(); visited.clear(); base.bases.clear(); buildMode = false; shelter = -1; foundX = 1 << 30;
+  sys = Systems(); dropWorld(); mined.clear(); cut.clear(); visited.clear(); base.bases.clear(); buildMode = false; shelter = -1; foundX = 1 << 30;
   held = weapon = H_DRILL;
   pidx = 0; for (size_t i = 0; i < system.planets.size(); i++) if (system.planets[i].biome == B_FOREST) pidx = (int)i;
   loc = LOC_SPACE; who = IN_SHIP; panel = P_NONE; screen = SCR_PLAY;
@@ -101,6 +101,7 @@ void Game::buildSurface() {
   planet = std::make_unique<Planet>();
   planet->generate(system, pidx);
   planet->detail = quality <= 0 ? .4f : quality == 1 ? .6f : quality == 2 ? .8f : 1.f;
+  planet->felled = [this](uint64_t id) { auto it = cut.find(plantKey(id)); return it != cut.end() && playTime - it->second < 900; };
   planet->onDeposit = [this](Deposit& d) { auto it = mined.find(depKey(d.id)); if (it != mined.end()) d.amount = it->second; };
   planet->buildMeshes();
   fauna.spawn(*planet);
@@ -391,6 +392,21 @@ void Game::interact(float dt, const Controls& in) {
         prompt = p.stored >= 1 ? "E — сорвать и съесть зелень (+20 к сытости)" : b.powered ? "Зелень растёт…" : "Теплице нужна энергия";
         if (in.usePressed && p.stored >= 1) { if (sys.food > 90) say("Вы сыты"); else { p.stored -= 1; sys.food = std::min(100.f, sys.food + 20); sys.water = std::min(100.f, sys.water + 6); audio::play(SFX_FLESH, .4f, 1.7f); say("Свежая зелень"); } }
         atDent = true;
+      } else if (p.type == MD_PLOT) {
+        prompt = p.stored >= 1 ? "E — собрать урожай (плодов: " + std::to_string((int)p.stored) + ")" : "Грядка: плоды зреют…";
+        if (in.usePressed && p.stored >= 1) { int n_ = (int)p.stored; sys.inv[R_BERRY] += n_; p.stored -= (float)n_; audio::play(SFX_PICK, .7f, 1.2f); say("+" + std::to_string(n_) + " плодов"); }
+        atDent = true;
+      } else if (p.type == MD_BED) {
+        prompt = "E — поспать до утра";
+        if (in.usePressed) sleep();
+        atDent = true;
+      } else if (p.type == MD_CAMPFIRE) {
+        if (!base.fire) prompt = "Костёр не горит: в здешнем воздухе нет кислорода";
+        else {
+          prompt = sys.inv[R_BIOMASS] > 0 ? "E — зажарить и съесть мясо (" + std::to_string(sys.inv[R_BIOMASS]) + ")" : "Костёр: тепло и свет. Мясо жарится тут же";
+          if (in.usePressed && sys.inv[R_BIOMASS] > 0) { if (sys.food > 96) say("Вы сыты"); else { sys.eat(true, rng); audio::play(SFX_FLESH, .5f, 1.5f); } }
+        }
+        atDent = true;
       } else if (p.type == MD_O2GEN) { prompt = b.powered ? "Кислородная станция заправляет скафандр" : "Кислородной станции нужна энергия"; atDent = true; }
     }
   }
@@ -424,6 +440,16 @@ void Game::interact(float dt, const Controls& in) {
         if (drill >= 1.1f) { drill = 0; sys.inv[dep->res]++; dep->amount -= 1; mined[depKey(dep->id)] = dep->amount; audio::play(SFX_PICK, .7f); say(std::string("+1 ") + resName(dep->res)); }
         hold = drill / 1.1f;
       }
+    } else if (Planet::Plant pl; held != H_SCANNER && planet->findPlant(eye, look, 3.2f, pl)) {
+      bool tree = pl.kind == Planet::PY_TREE;
+      if (held == H_AXE) {
+        int left = chopsNeeded(pl) - (chopId == pl.id ? chopHits : 0);
+        prompt = std::string(tree ? "ЛКМ — рубить дерево" : "ЛКМ — срубить") + " · ударов: " + std::to_string(left);
+      } else if (tree) prompt = "Дерево: рубить топором (клавиша 5)";
+      else {
+        prompt = pl.kind == Planet::PY_LOG ? "E (держать) — собрать дрова" : pl.kind == Planet::PY_BUSH ? "E (держать) — обобрать куст" : "E (держать) — нарвать травы";
+        if (in.use) { working = drillBusy = true; gatherT += dt / (pl.kind == Planet::PY_HERB ? .5f : 1.1f); hold = gatherT; if (gatherT >= 1) { gatherT = 0; gather(pl); } }
+      }
     } else {   // набрать воды: смотрим на открытую воду рядом или стоим в ней
       const Planet& P = *planet; vec3 eye2 = eyeWorld(); bool near_ = false;
       if (P.water && !P.lava && liquidWater(P.desc)) for (float t = .8f; t <= 3.4f && !near_; t += .35f) { vec3 q = eye2 + look * t; near_ = q.y < P.waterLevel && P.height(q.x, q.z) < P.waterLevel - .05f; }
@@ -439,6 +465,7 @@ void Game::interact(float dt, const Controls& in) {
     }
   }
   if (!drillBusy) harvestT = 0;
+  if (!drillBusy || !in.use) gatherT = 0;
   if (!drilling) drill = std::max(0.f, drill - dt);
   if (!working && !drillBusy) hold = 0;
   if (who == ON_FOOT) combat(dt, in, !drillBusy);
@@ -493,6 +520,7 @@ void Game::combat(float dt, const Controls& in, bool free) {
   vec3 eye = eyeWorld(), look = fwdOf(yaw, pitch);
   attackCool -= dt; raise = std::min(1.f, raise + dt * 4); swing = std::max(0.f, swing - dt / .34f); kick *= std::exp(-dt * 11); flash = std::max(0.f, flash - dt);
   if (in.slot >= 1 && in.slot <= 4) select(in.slot - 1);
+  if (in.slot == 5) select(H_AXE);
   if (in.scan) select(held == H_SCANNER ? weapon : H_SCANNER);
   if (in.flare) {
     if (sys.flares > 0) {
@@ -520,12 +548,14 @@ void Game::combat(float dt, const Controls& in, bool free) {
     return;
   }
   scan = ScanInfo();
-  if (strikeIn > 0) { strikeIn -= dt; if (strikeIn <= 0) strike(3.3f, 32, .35f, look, .12f); }
+  if (strikeIn > 0) { strikeIn -= dt; if (strikeIn <= 0) { if (held == H_AXE) chop(); else strike(3.3f, 32, .35f, look, .12f); } }
   if (!free) return;
   if (held == H_DRILL && in.fire) {
     noise = std::max(noise, 25.f); working = true; work = std::max(work, .35f);
     if (lureT <= 0) { lureT = 2; fauna.noise(pos, 30); }
     if (attackCool <= 0) { attackCool = .3f; swing = std::max(swing, .5f); strike(2.4f, 7, 0, look, .1f); if (rng.chance(.5f)) audio::play(SFX_DRILL_HIT, .25f, rng.range(.7f, 1.3f)); }
+  } else if (held == H_AXE && in.fire && attackCool <= 0 && sys.stamina > 3) {
+    sys.stamina = std::max(0.f, sys.stamina - 4); attackCool = .62f; swing = 1; strikeIn = .22f; noise = std::max(noise, 18.f); work = std::max(work, .35f); audio::play(SFX_SWISH, .6f, rng.range(.7f, .85f));
   } else if (held == H_SPEAR && (in.firePressed || in.fire) && attackCool <= 0 && sys.stamina > 4) {
     sys.stamina = std::max(0.f, sys.stamina - 9); attackCool = .7f; swing = 1; strikeIn = .15f; noise = std::max(noise, 10.f); audio::play(SFX_SWISH, .7f, rng.range(.9f, 1.1f));
   } else if (held == H_NAILER && in.fire && attackCool <= 0) {
@@ -554,13 +584,58 @@ void Game::combat(float dt, const Controls& in, bool free) {
   }
 }
 
+// ---------------- топор и сбор ----------------
+int Game::chopsNeeded(const Planet::Plant& p) { return p.kind == Planet::PY_TREE ? clampi(2 + (int)(p.scale * 1.6f), 3, 7) : p.kind == Planet::PY_LOG ? 2 : 1; }
+
+void Game::chop() {
+  if (!planet) return;
+  vec3 eye = eyeWorld(), look = fwdOf(yaw, pitch);
+  Ecosystem::Hit h;
+  if (fauna.raycast(eye, look, 2.7f, h, .2f)) { strike(2.7f, 24, .3f, look, .2f); return; }
+  Planet::Plant pl; if (!planet->findPlant(eye, look, 3.4f, pl)) return;
+  if (chopId != pl.id) { chopId = pl.id; chopHits = 0; }
+  chopHits++; shake = std::max(shake, pl.kind == Planet::PY_TREE ? .16f : .06f);
+  audio::play(SFX_DRILL_HIT, .8f, pl.kind == Planet::PY_TREE || pl.kind == Planet::PY_LOG ? rng.range(.5f, .65f) : rng.range(1.2f, 1.5f));
+  if (lureT <= 0) { lureT = 2; fauna.noise(pos, 35); }
+  if (chopHits >= chopsNeeded(pl)) { gather(pl); chopId = 0; chopHits = 0; }
+  else hitT = .15f;
+}
+
+void Game::gather(const Planet::Plant& pl) {
+  if (!planet || !pl.kind) return;
+  int got[R_COUNT] = {};
+  switch (pl.kind) {
+    case Planet::PY_TREE: got[R_WOOD] = 3 + (int)(pl.scale * 1.8f); got[R_FIBER] = 2; if (rng.chance(.45f)) got[R_BERRY] = 2; audio::play(SFX_BOOM, .35f, .55f); break;
+    case Planet::PY_BUSH: got[R_FIBER] = 2; got[R_WOOD] = 1; if (rng.chance(.65f)) got[R_BERRY] = 2; break;
+    case Planet::PY_HERB: got[R_HERB] = 1; got[R_FIBER] = 1; if (rng.chance(.15f)) got[R_BERRY] = 1; break;
+    case Planet::PY_LOG: got[R_WOOD] = 2; break;
+    case Planet::PY_ALIEN: got[R_FIBER] = 2; got[R_HERB] = 1; if (rng.chance(.4f)) got[R_BERRY] = 1; break;
+    default: break;
+  }
+  std::string s;
+  for (int i = 0; i < R_COUNT; i++) if (got[i]) { sys.inv[i] += got[i]; if (!s.empty()) s += ", "; s += "+" + std::to_string(got[i]) + " " + resName(i); }
+  cut[plantKey(pl.id)] = playTime;
+  planet->fell(pl, fwdOf(yaw, 0));
+  audio::play(SFX_PICK, .7f, .9f); say(s);
+}
+
+void Game::sleep() {
+  if (!onPlanet()) return;
+  if (hunters) { say("Не уснуть: рядом хищник"); audio::play(SFX_ERROR, .5f); return; }
+  if (!here().breathable() && shelter < 0) { say("Без воздуха не уснуть: поставьте лежанку в жилом отсеке"); audio::play(SFX_ERROR, .5f); return; }
+  float add = .29f - dayT(); add -= std::floor(add); dayBase += add;   // до раннего утра
+  sys.health = std::min(100.f, sys.health + 40); sys.stamina = 100; sys.bleed = 0;
+  sys.food = std::max(5.f, sys.food - 9); sys.water = std::max(5.f, sys.water - 11);
+  fade = 2.6f; say("Вы проспали до утра"); save();
+}
+
 // поломка → диагностика → ресурсы → верстак → установка; дальше топливо
 std::string Game::nextStep() const {
   static const int order[] = {F_BREACH, F_PUMP, F_FILTER, F_COOLANT, F_WIRING, F_REGULATOR, F_PANEL, F_NOZZLE, F_LAMP};
   // сначала — остаться в живых
   if (sys.bleed > 0 && sys.medkits > 0) return "перевязать рану: H";
   if (sys.water < 30) return sys.canteen > 0 ? "попить: T" : sys.inv[R_ICE] > 0 ? "растопить лёд в воду (кислородный блок)" : "набрать воды у водоёма или добыть лёд";
-  if (sys.food < 30) return sys.inv[R_BIOMASS] > 0 ? "поесть: R (на корабле мясо жарится и сытнее)" : sys.gear[0] ? "добыть мясо: охота" : "добыть мясо: соберите копьё на верстаке";
+  if (sys.food < 30) return sys.inv[R_BERRY] > 0 ? "поесть плодов: R" : sys.inv[R_BIOMASS] > 0 ? "поесть: R (на корабле мясо жарится и сытнее)" : sys.gear[0] ? "добыть мясо: охота" : "добыть мясо: соберите копьё на верстаке";
   if (sys.health < 35 && sys.medkits > 0) return "аптечка: H";
   for (int f : order) {
     if (!sys.fault[f]) continue;
@@ -626,6 +701,7 @@ void Game::update(float dt, const Controls& in) {
 
   if (in.esc) { if (panel == P_NONE) panel = P_PAUSE; else panel = P_NONE; audio::play(SFX_CLICK); }
   if (panel == P_PAUSE || panel == P_HELP) { audio::State a; a.hum = .3f; audio::set(a); return; }
+  if (in.craft && (panel == P_NONE || panel == P_CRAFT)) { panel = panel == P_CRAFT ? P_NONE : P_CRAFT; audio::play(SFX_CLICK); }
   if (in.tab) { panel = panel == P_STATUS ? P_NONE : P_STATUS; audio::play(SFX_CLICK); }
   playTime += dt;
 
@@ -648,8 +724,8 @@ void Game::update(float dt, const Controls& in) {
   Controls c = ui ? Controls() : in;
   // еда, вода, аптечка — где угодно
   if (c.eat) {
-    if (sys.eat(who == IN_SHIP && sys.power > 1, rng)) audio::play(SFX_FLESH, .5f, 1.5f);
-    else { say(sys.inv[R_BIOMASS] <= 0 ? "Есть нечего: добудьте мясо на охоте" : "Вы сыты"); audio::play(SFX_ERROR, .5f); }
+    if (sys.eat((who == IN_SHIP && sys.power > 1) || nearFire, rng)) audio::play(SFX_FLESH, .5f, 1.5f);
+    else { say(sys.inv[R_BIOMASS] <= 0 && sys.inv[R_BERRY] <= 0 ? "Есть нечего: соберите плоды или добудьте мясо" : "Вы сыты"); audio::play(SFX_ERROR, .5f); }
   }
   if (c.drink) {
     if (sys.drink()) audio::play(SFX_SUIT, .6f, .9f);
@@ -704,8 +780,13 @@ void Game::update(float dt, const Controls& in) {
     if (who != IN_SHIP && shelter < 0 && wx.sand > .5f) sys.suitO2 = std::max(0.f, sys.suitO2 - dt * .12f * wx.sand);   // фильтр забивается пылью
     if (wx.sand > .6f) sys.hull = std::max(0.f, sys.hull - dt * .03f * wx.sand);   // песок точит обшивку
   }
+  base.fire = onSurface && p.o2 > .1f;
   base.tick(dt, w.sun, onSurface ? p.humidity : 0, gx, gy, baseWorld());
-  if (shelter >= 0 && base.bases[(size_t)shelter].powered) { w.shelter = true; w.breathable = true; w.toxin = 0; w.tempC = 20; w.radiation *= .2f; }
+  nearFire = false;
+  if (base.fire) for (const Base& b : base.bases) if (Builder::here(b, gx, gy, pidx)) for (const Piece& q : b.pieces) if (q.type == MD_CAMPFIRE && length(Builder::cellPos(b.anchor, q) - pos) < 6) nearFire = who == ON_FOOT;
+  if (nearFire) w.tempC = std::max(w.tempC, 18.f);
+  if (shelter >= 0 && base.inHut) { w.tempC = 20; w.radiation *= .4f; w.shelter = p.breathable(); }
+  else if (shelter >= 0 && base.bases[(size_t)shelter].powered) { w.shelter = true; w.breathable = true; w.toxin = 0; w.tempC = 20; w.radiation *= .2f; }
   if (who != IN_SHIP) {   // кислородная станция рядом заправляет скафандр и баки
     for (const Base& b : base.bases) if (b.powered && Builder::here(b, gx, gy, baseWorld())) for (const Piece& q : b.pieces) if (q.type == MD_O2GEN) {
       vec3 at = Builder::cellPos(base.origin(b, baseShift()), q);
@@ -719,7 +800,7 @@ void Game::update(float dt, const Controls& in) {
   hunters = 0; threatDist = 1e9f;
   if (onSurface && planet) {
     fauna.lamps.clear();
-    for (const Base& b : base.bases) if (b.powered && Builder::here(b, gx, gy, pidx)) for (const Piece& q : b.pieces) if (q.type == MD_LIGHT) fauna.lamps.push_back(Builder::cellPos(b.anchor, q));
+    for (const Base& b : base.bases) if (Builder::here(b, gx, gy, pidx)) for (const Piece& q : b.pieces) if ((q.type == MD_LIGHT && b.powered) || (q.type == MD_CAMPFIRE && base.fire)) fauna.lamps.push_back(Builder::cellPos(b.anchor, q));
     // погода: гроза гремит, в непогоду звери хуже видят и слышат, после дождя гуще трава
     planet->tickWeather(playTime, dt, (shipAt * (who == IN_SHIP ? 1.f : 0.f)) + pos * (who == IN_SHIP ? 0.f : 1.f));
     if (planet->wx.struck) { float d = length(planet->wx.bolt - (who == IN_SHIP ? shipAt : pos)); audio::play(SFX_BOOM, clampf(1.2f - d / 500, .25f, .9f) * (who == IN_SHIP ? .5f : 1), rng.range(.35f, .55f)); planet->wx.struck = false; }
@@ -911,6 +992,7 @@ bool Game::save() const {
   o << sys.save();
   for (auto& m : mined) o << "mined " << m.first << ' ' << m.second << '\n';
   for (uint64_t v : visited) o << "seen " << v << '\n';
+  for (auto& k : cut) if (playTime - k.second < 900) o << "cut " << k.first << ' ' << k.second << '\n';
   o << base.save();
   return fs::writeText(savePath(), o.str());
 }
@@ -918,7 +1000,7 @@ bool Game::load() {
   std::string text, line; if (!fs::readText(savePath(), text)) return false;
   std::istringstream lines(text);
   Systems s; if (!s.load(text)) return false;
-  uint32_t seed = 0; int x = 0, y = 0, p = 0, l = 0; float t = 0, day = .34f; mined.clear(); visited.clear(); foundX = 1 << 30; bool got = false;
+  uint32_t seed = 0; int x = 0, y = 0, p = 0, l = 0; float t = 0, day = .34f; cut.clear(); mined.clear(); visited.clear(); foundX = 1 << 30; bool got = false;
   vec3 at{0}; float sy = 0, sp = 0; bool placed = false;
   base.bases.clear(); buildMode = false; shelter = -1;
   while (std::getline(lines, line)) {
@@ -926,6 +1008,7 @@ bool Game::load() {
     if (k == "world") { r >> seed >> x >> y >> p >> l >> t >> day; got = (bool)r; }
     else if (k == "ship") { r >> at.x >> at.y >> at.z >> sy >> sp; placed = (bool)r; }
     else if (k == "mined") { uint64_t id; float v; if (r >> id >> v) mined[id] = v; }
+    else if (k == "cut") { uint64_t id; float v; if (r >> id >> v) cut[id] = v; }
     else if (k == "seen") { uint64_t id; if (r >> id) visited.insert(id); }
     else base.loadLine(k, r);
   }
