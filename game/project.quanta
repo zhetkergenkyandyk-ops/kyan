@@ -1,0 +1,36 @@
+[application]
+config/name = "Мико и Сердце Джунглей"
+run/main_scene = "res://main.tscn"
+
+[display]
+window/width = 1280
+window/height = 720
+window/fullscreen = true
+debug/poly_counter = false
+
+[rendering]
+quality = 2
+
+[input]
+ui_accept = ["Enter", "Space", "Pad A"]
+ui_cancel = ["Escape", "Pad B"]
+ui_left = ["Left", "Pad Left", "Pad LX-"]
+ui_right = ["Right", "Pad Right", "Pad LX+"]
+ui_up = ["Up", "Pad Up", "Pad LY-"]
+ui_down = ["Down", "Pad Down", "Pad LY+"]
+move_left = ["A", "Left", "Pad LX-"]
+move_right = ["D", "Right", "Pad LX+"]
+move_forward = ["W", "Up", "Pad LY-"]
+move_back = ["S", "Down", "Pad LY+"]
+look_left = ["Pad RX-"]
+look_right = ["Pad RX+"]
+look_up = ["Pad RY-"]
+look_down = ["Pad RY+"]
+jump = ["Space", "Pad A"]
+fire = ["Mouse Left", "J", "Pad X"]
+pound = ["C", "Ctrl", "Pad B"]
+dash = ["Shift", "Mouse Right", "Pad RB"]
+light = ["Q", "Pad Y"]
+interact = ["E", "Pad LB"]
+pause = ["Escape", "Pad Start"]
+restart = ["R", "Pad Back"]

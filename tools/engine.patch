@@ -1,0 +1,62 @@
+diff -ru a/src/game/lua_api.cpp b/src/game/lua_api.cpp
+--- a/src/game/lua_api.cpp	2026-12-27 17:09:25.857885122 +0000
++++ b/src/game/lua_api.cpp	2026-12-27 17:09:25.863248290 +0000
+@@ -738,6 +738,14 @@
+   lua_call(L, 0, 1); if (lua_isnil(L, -1)) { lua_pop(L, 1); lua_pushboolean(L, 1); }
+   lua_pushvalue(L, -1); lua_setfield(L, -3, p.c_str()); return 1;
+ }
++// Сохранения игры: имя — только латиница, цифры, «_-.»; файл лежит в папке настроек пользователя (%APPDATA%/Quanta/saves).
++static std::string savePath(lua_State* L, int i) {
++  std::string n = luaL_checkstring(L, i);
++  if (n.empty() || n[0] == '.' || n.size() > 64 || n.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") != std::string::npos) luaL_error(L, "недопустимое имя сохранения");
++  std::string d = fs::join(fs::configDir(), "saves"); fs::mkdirs(d); return fs::join(d, n);
++}
++static int g_save_text(lua_State* L) { std::string p = savePath(L, 1); size_t len; const char* t = luaL_checklstring(L, 2, &len); lua_pushboolean(L, fs::writeBytes(p, t, len)); return 1; }
++static int g_load_text(lua_State* L) { std::string t; if (!fs::readText(savePath(L, 1), t)) { lua_pushnil(L); return 1; } lua_pushlstring(L, t.data(), t.size()); return 1; }
+ static int g_node_new(lua_State* L) { const char* t = luaL_checkstring(L, lua_istable(L, 1) ? 2 : 1); if (!classdb::get(t)) return luaL_error(L, "нет класса %s", t);
+   Runtime* R = needRT(L); auto n = makeNode(t, luaL_optstring(L, lua_istable(L, 1) ? 3 : 2, t)); Node* raw = n.get(); R->orphans.push_back(std::move(n)); R->registerNode(raw); pushNode(L, raw); return 1; }
+ static int g_class_new(lua_State* L) { const char* t = lua_tostring(L, lua_upvalueindex(1)); Runtime* R = needRT(L);
+@@ -938,7 +946,7 @@
+     {"randi", g_randi}, {"randi_range", g_randi_range}, {"move_toward", g_move_toward}, {"lerp_angle", g_lerp_angle}, {"wrapf", g_wrapf}, {"smoothstep", g_smoothstep},
+     {"is_instance_valid", g_is_instance_valid}, {"export", g_export}, {"go", g_go}, {"load", g_load}, {"preload", g_load}, {"require", g_require},
+     {"game_get", g_game_get}, {"set_checkpoint", g_set_checkpoint}, {"game_set", g_game_set}, {"game_add", g_game_add}, {"tr", g_tr}, {"set_locale", g_set_locale}, {"get_locale", g_get_locale},
+-    {"get_locales", g_get_locales}, {"damage", g_damage}, {nullptr, nullptr}};
++    {"get_locales", g_get_locales}, {"damage", g_damage}, {"save_text", g_save_text}, {"load_text", g_load_text}, {nullptr, nullptr}};
+   for (auto* f = g; f->name; f++) reg(L, f->name, f->func);
+   lua_pushnumber(L, PI); lua_setfield(L, api, "PI"); lua_pushnumber(L, TAU); lua_setfield(L, api, "TAU"); lua_pushnumber(L, HUGE_VAL); lua_setfield(L, api, "INF");
+   for (const char* k : {"abs", "floor", "ceil", "sqrt", "sin", "cos", "tan", "asin", "acos", "exp", "log", "min", "max", "fmod"}) { lua_getglobal(L, "math"); lua_getfield(L, -1, k); lua_setfield(L, api, k); lua_pop(L, 1); }
+diff -ru a/src/render/model.cpp b/src/render/model.cpp
+--- a/src/render/model.cpp	2026-12-27 17:09:25.859296512 +0000
++++ b/src/render/model.cpp	2026-12-27 17:09:25.864409654 +0000
+@@ -199,6 +199,7 @@
+       size_t nv = ap->count; std::vector<Vertex> V(nv); Prim P;
+       for (cgltf_accessor** q : {&an, &at, &aj, &aw, &ad}) if (*q && (!gltfAccessorOK(*q) || (*q)->count < nv)) { logf("%s: испорченный атрибут вершин пропущен", path.c_str()); *q = nullptr; }
+       if (pr.indices && !gltfAccessorOK(pr.indices)) { logf("%s: примитив пропущен — индексы за пределами буфера", path.c_str()); continue; }
++      P.vcol = ad != nullptr;
+       for (size_t v = 0; v < nv; v++) {
+         float f[4] = {0, 0, 0, 0}; Vertex& vx = V[v];
+         cgltf_accessor_read_float(ap, v, f, 3); vx.px = f[0]; vx.py = f[1]; vx.pz = f[2]; P.box.add({f[0], f[1], f[2]});
+diff -ru a/src/render/model.h b/src/render/model.h
+--- a/src/render/model.h	2026-12-27 17:09:25.859354883 +0000
++++ b/src/render/model.h	2026-12-27 17:09:25.864431576 +0000
+@@ -19,7 +19,7 @@
+ struct Vertex { float px = 0, py = 0, pz = 0, nx = 0, ny = 1, nz = 0, u = 0, v = 0; uint8_t j[4] = {0, 0, 0, 0}; uint8_t w[4] = {255, 0, 0, 0}; uint8_t col[4] = {255, 255, 255, 255}; };   // 44 байта
+ struct Prim {
+   VkBuffer buf = VK_NULL_HANDLE; VkDeviceSize vOff = 0, iOff = 0; VkDeviceAddress vAddr = 0, iAddr = 0; uint32_t nVerts = 0;
+-  int count = 0; int mat = 0; bool skinned = false; AABB box;
++  int count = 0; int mat = 0; bool skinned = false; bool vcol = false; AABB box;   // vcol: в файле есть цвета вершин
+   gpu::AS blas; int rtGeom = -1;   // ускоряющая структура (строится по требованию) и запись в таблице геометрии для лучей
+   std::vector<vec3> cpuPos; std::vector<uint32_t> cpuIdx;   // для коллизий (по желанию)
+   std::shared_ptr<bvh::Tree> tree;   // BVH для лучей (строится при первом луче)
+diff -ru a/src/scene/world.cpp b/src/scene/world.cpp
+--- a/src/scene/world.cpp	2026-12-27 17:09:25.860848415 +0000
++++ b/src/scene/world.cpp	2026-12-27 17:09:25.865631868 +0000
+@@ -482,7 +482,7 @@
+               if (rc.own || P.mat < 0 || P.mat >= (int)md->mats.size()) d.mat = rc.mat;
+               else { const Material& mm = md->mats[P.mat]; rnd::Material r; r.albedo = mm.baseColor; r.tAlb = mm.albedo; r.tNrm = mm.normal; r.tORM = mm.mr;
+                 r.rough = mm.rough; r.metal = mm.metal; r.normalScale = mm.normalScale; r.aoK = 0; r.emission = mm.emissiveF; r.tEm = mm.emissive;
+-                r.flags = mm.blend ? 16 : mm.mask ? 1 : 0; r.kind = mm.kind == 5 ? 1 : 0; r.refract = mm.kind == 5 ? .5f : 0.f; if (mm.kind == 5) r.flags = 16; r.alphaCut = mm.alphaCut; r.doubleSided = mm.doubleSided; d.mat = r; }
++                r.flags = mm.blend ? 16 : mm.mask ? 1 : 0; r.kind = mm.kind == 5 ? 1 : 0; r.refract = mm.kind == 5 ? .5f : 0.f; if (mm.kind == 5) r.flags = 16; r.alphaCut = mm.alphaCut; r.doubleSided = mm.doubleSided; if (P.vcol) r.flags |= 8; d.mat = r; }
+               d.castShadow = rc.castShadow; d.box = sk >= 0 && sbox.valid() ? sbox : xformBox(P.box, d.M); if (sk < 0) cluDraw(d, P.clu.get());
+               F.draws.push_back(d); F.drawNodes.push_back(n); }
+           }
