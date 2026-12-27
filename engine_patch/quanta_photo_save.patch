@@ -1,6 +1,6 @@
 diff -ruN QuantaEngine_orig/src/editor/game_view.cpp QuantaEngine_source/src/editor/game_view.cpp
 --- QuantaEngine_orig/src/editor/game_view.cpp	2026-12-27 18:08:24.112974658 +0000
-+++ QuantaEngine_source/src/editor/game_view.cpp	2026-12-27 18:08:24.165119137 +0000
++++ QuantaEngine_source/src/editor/game_view.cpp	2026-12-27 19:20:04.254230702 +0000
 @@ -1,4 +1,5 @@
  // Рабочая область «Игра»: запущенная игра внутри редактора (как встроенное окно игры в Godot 4.4)
 +#include <stb_image_write.h>
@@ -12,7 +12,7 @@ diff -ruN QuantaEngine_orig/src/editor/game_view.cpp QuantaEngine_source/src/edi
    if (!S.game) return;   // игра могла завершиться (get_tree():quit())
    rnd::resize(S.gameView, (int)sz.x, (int)sz.y);
 +  if (!R->photoRequest.empty()) {   // capture_photo: сохраняется прошлый готовый кадр
-+    if (gpu::Image* im = rnd::viewImage(S.gameView)) { std::vector<uint8_t> px; if (im->layout != VK_IMAGE_LAYOUT_UNDEFINED) { gpu::readback(*im, px); for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; stbi_write_jpg(R->photoRequest.c_str(), im->w, im->h, 4, px.data(), 88); } }
++    if (gpu::Image* im = rnd::viewImage(S.gameView)) { std::vector<uint8_t> px; if (im->layout != VK_IMAGE_LAYOUT_UNDEFINED) { gpu::readback(*im, px); for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; std::string out; stbi_write_jpg_to_func([](void* c2, void* d, int n) { static_cast<std::string*>(c2)->append(static_cast<char*>(d), (size_t)n); }, &out, im->w, im->h, 4, px.data(), 88); fs::writeText(R->photoRequest, out); } }
 +    R->photoRequest.clear(); }
    R->render(c, S.gameView, 1, S.dt);
    dl->AddImage(ui::tex(rnd::viewTex(S.gameView)), pos, {pos.x + sz.x, pos.y + sz.y});
@@ -65,8 +65,8 @@ diff -ruN QuantaEngine_orig/src/game/runtime.h QuantaEngine_source/src/game/runt
    std::vector<ScriptError> errors; int errorsTotal = 0;
 diff -ruN QuantaEngine_orig/src/main.cpp QuantaEngine_source/src/main.cpp
 --- QuantaEngine_orig/src/main.cpp	2026-12-27 18:08:24.115458991 +0000
-+++ QuantaEngine_source/src/main.cpp	2026-12-27 18:08:24.164631870 +0000
-@@ -46,6 +46,12 @@
++++ QuantaEngine_source/src/main.cpp	2026-12-27 19:20:04.253603711 +0000
+@@ -46,6 +46,14 @@
    if (!imgs.empty()) glfwSetWindowIcon(app::win, (int)imgs.size(), imgs.data());
    for (auto* p : px) stbi_image_free(p);
  }
@@ -74,12 +74,14 @@ diff -ruN QuantaEngine_orig/src/main.cpp QuantaEngine_source/src/main.cpp
 +  gpu::Image* im = rnd::viewImage(v); if (!im) return;
 +  std::vector<uint8_t> px; gpu::waitIdle(); gpu::readback(*im, px);
 +  for (size_t i = 3; i < px.size(); i += 4) px[i] = 255;
-+  stbi_write_jpg(path.c_str(), im->w, im->h, 4, px.data(), 88);
++  std::string out;   // через fs: на Windows в пути может быть кириллица
++  stbi_write_jpg_to_func([](void* c, void* d, int n) { static_cast<std::string*>(c)->append(static_cast<char*>(d), (size_t)n); }, &out, im->w, im->h, 4, px.data(), 88);
++  fs::writeText(path, out);
 +}
  static void saveShot(gpu::Image& img, const std::string& shot) {
    std::vector<uint8_t> px; gpu::readback(img, px);
    for (size_t i = 3; i < px.size(); i += 4) px[i] = 255;
-@@ -142,6 +148,7 @@
+@@ -142,6 +150,7 @@
      } else { dl->AddRectFilled({0, 0}, sz, IM_COL32(20, 22, 28, 255)); dl->AddText({40, 40}, IM_COL32(255, 140, 140, 255), fatal.c_str()); }
      ui::render(c, uiImg, {0, 0, 0, 1});
      gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();

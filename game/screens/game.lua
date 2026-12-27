@@ -21,7 +21,6 @@ local rings
 
 local function set_mouse_mode_safe(m) Input.set_mouse_mode(m) end
 local panel    -- открытая панель (пауза, досье, фургон)
-local mouse_dx, mouse_dy = 0, 0
 
 local EYE = 1.62
 
@@ -307,7 +306,7 @@ local function take_photo()
   for _, m in ipairs(G.monsters) do
     if m.id == "ten" and m:alive() and U.fdist(m:pos(), G.player_pos()) < 12 then m.lit = 1.2 m.model.visible = true m.hidden = false end
   end
-  flash_light.light_energy = 9
+  flash_light.light_energy = 18
   P.flash_t = 0.12
 
   local best, vw, vh = best_subject()
@@ -335,7 +334,7 @@ local function take_photo()
   P.photo_hide = 0.05
   if capture_photo then
     S.data.photo_no = (S.data.photo_no % 400) + 1
-    local name = "photo_" .. S.data.photo_no .. ".png"
+    local name = "photo_" .. S.data.photo_no .. ".jpg"
     if info and info.value == 0 and info.id == "graf" then
       local g = info.mon
       g.model.visible = false
@@ -549,17 +548,6 @@ function Game.stop()
   A.stop_all()
 end
 
-function Game.input(ev)
-  if ev.type == "mouse_motion" then
-    mouse_dx = mouse_dx + ev.relative.x
-    mouse_dy = mouse_dy + ev.relative.y
-  elseif ev.type == "mouse_wheel" and not panel then
-    local n = #ars.slots
-    local w = Input.get_mouse_wheel()
-    ars:select((ars.cur - 1 + (w > 0 and -1 or 1)) % n + 1)
-  end
-end
-
 ------------------------------------------------------------------ такт
 local function move(dt)
   local sens = 0.0022 * (S.data.sens or 1) * (P.viewfinder and 0.55 or 1)
@@ -735,7 +723,7 @@ function Game.update(dt)
     if P.timer.keep <= 0 then P.timer = nil end
   end
 
-  P.viewfinder = Input.is_action_pressed("aim") and not P.grab
+  P.viewfinder = (Input.is_action_pressed("aim") or Game.force_aim == true) and not P.grab
   cam.fov = lerp(cam.fov, P.viewfinder and 44 or (P.sprinting and 79 or 72), math.min(1, dt * 12))
 
   move(dt)
@@ -779,6 +767,8 @@ function Game.update(dt)
 
   -- оружие
   for i = 1, 5 do if Input.is_action_just_pressed("weapon" .. i) then ars:select(i) end end
+  local wheel = Input.get_mouse_wheel()
+  if wheel ~= 0 and #ars.slots > 0 then ars:select((ars.cur - 1 + (wheel > 0 and -1 or 1)) % #ars.slots + 1) end
   ars:set_visible(not P.viewfinder and P.photo_hide <= 0)
   P.photo_hide = P.photo_hide - dt
   local holding = not P.viewfinder and not P.grab and (Input.is_action_pressed("fire") or Game.force_hold)
