@@ -3,7 +3,7 @@ local D = {}
 
 D.DAY = 90                -- секунд в одном рабочем дне (скорость x1)
 D.START_MONEY = 3500
-D.BANKRUPT = -2000        -- ниже этого в конце дня фирма закрывается
+D.BANKRUPT = -6000        -- ниже этого в конце дня фирма закрывается
 D.TAX = 0.12              -- налог с дневной прибыли
 D.RENT_TILE = 0.16        -- аренда за клетку в день
 D.WALK = 1.7              -- скорость ходьбы, м/с
@@ -26,14 +26,14 @@ D.finishes = {
 -- price: базовая цена; cap: сколько штук в день рынок берёт, прежде чем цена упадёт на 40%
 D.goodsOrder = { "lead", "contract", "design", "module", "campaign", "site", "app", "game" }
 D.goods = {
-  lead     = { name = "Заявки",     one = "заявка",     price = 8,    cap = 30, color = "#7fb0d8" },
-  contract = { name = "Договоры",   one = "договор",    price = 52,   cap = 18, color = "#d3b06a" },
-  design   = { name = "Макеты",     one = "макет",      price = 135,  cap = 10,  color = "#b497d1" },
-  module   = { name = "Модули",     one = "модуль",     price = 140,  cap = 10,  color = "#82b88c" },
-  campaign = { name = "Кампании",   one = "кампания",   price = 320,  cap = 6,  color = "#d9937a" },
-  site     = { name = "Сайты",      one = "сайт",       price = 430,  cap = 6,  color = "#6fb8b0" },
-  app      = { name = "Приложения", one = "приложение", price = 840,  cap = 4,  color = "#8f9fe0" },
-  game     = { name = "Игры",       one = "игра",       price = 3800, cap = 1.5, color = "#c9c46b" },
+  lead     = { name = "Заявки",     one = "заявка",     price = 10,    cap = 30, color = "#7fb0d8" },
+  contract = { name = "Договоры",   one = "договор",    price = 68,   cap = 18, color = "#d3b06a" },
+  design   = { name = "Макеты",     one = "макет",      price = 175,  cap = 10,  color = "#b497d1" },
+  module   = { name = "Модули",     one = "модуль",     price = 180,  cap = 10,  color = "#82b88c" },
+  campaign = { name = "Кампании",   one = "кампания",   price = 420,  cap = 6,  color = "#d9937a" },
+  site     = { name = "Сайты",      one = "сайт",       price = 560,  cap = 6,  color = "#6fb8b0" },
+  app      = { name = "Приложения", one = "приложение", price = 1100,  cap = 4,  color = "#8f9fe0" },
+  game     = { name = "Игры",       one = "игра",       price = 4800, cap = 1.5, color = "#c9c46b" },
 }
 
 -- ---------------- дела ----------------
