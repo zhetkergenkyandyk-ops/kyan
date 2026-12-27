@@ -165,10 +165,11 @@ void skinDetail(inout vec3 N, inout vec3 alb, inout float rough) {
   else { float r = 1.0 - abs(sNoise(p * fq + sNoise(p * fq * 0.5) * 1.5) * 2.0 - 1.0); h = (1.0 - pow(r, 6.0)) * 0.6 + sNoise(p * fq * 2.7) * 0.4; amp = 0.0048; }
   h = mix(0.5, h, fade);
   // нормаль из высоты по экранным производным (не требует касательных, переживает скелетную анимацию)
-  float H = h * amp * size; vec3 sx = dFdx(vWP), sy = dFdy(vWP), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1);
+  float soft = style == 4 ? 1.0 : 0.3;   // на шкуре рельеф едва заметный, иначе зверь рассыпается на шарики
+  float H = h * amp * size * soft; vec3 sx = dFdx(vWP), sy = dFdy(vWP), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1);
   N = normalize(abs(det) * N - sign(det) * (dFdx(H) * r1 + dFdy(H) * r2));
-  alb *= style == 4 ? 0.84 + 0.32 * h : 0.62 + 0.76 * h;
-  rough = clamp(rough * (1.18 - 0.36 * h), 0.08, 1.0);
+  alb *= style == 4 ? 0.84 + 0.32 * h : 0.9 + 0.2 * h;
+  rough = clamp(rough * (1.0 + (0.18 - 0.36 * h) * soft), 0.08, 1.0);
 }
 #endif
 void main() {
