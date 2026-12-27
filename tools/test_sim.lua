@@ -1,157 +1,341 @@
--- Проверка правил игры без графики: lua5.4 tools/test_sim.lua
--- Простой «бот-игрок» нанимает, строит, задаёт маршруты и растит фирму до ракет.
+-- Проверка правил без графики: lua5.4 tools/test_sim.lua [дней] [зерно]
+-- «Бот-игрок» ставит мебель, нанимает, рисует маршруты и растит фирму.
 package.path = (arg[0]:match("^(.*)tools[/\\][^/\\]*$") or "./") .. "game/?.lua;" .. package.path
 local D = require("scripts/data")
 local sim = require("scripts/sim")
+local G = require("scripts/gen")
 
-local function check(c, msg) if not c then error("ПРОВЕРКА: " .. msg, 2) end end
+local DAYS = tonumber(arg[1]) or 90
+math.randomseed(tonumber(arg[2]) or 7)
+local VERBOSE = arg[3] == "v"
 
--- цепочки: какие действия делает один сотрудник по кругу
-local CHAINS = {
-  [1] = { { "phone", "call" }, { "papers", "sort" }, { "cash", "sell_contract" }, { "coffee", "coffee" } },
-  [2] = { { "phone", "call" }, { "papers", "sort" }, { "computer", "code" }, { "tester", "test" }, { "cash", "sell_app" }, { "coffee", "coffee" } },
-  [3] = { { "phone", "call" }, { "easel", "draw" }, { "phone", "call" }, { "papers", "sort" }, { "tablet", "design" }, { "cash", "sell_design" }, { "couch", "nap" } },
-  [4] = { { "phone", "call" }, { "easel", "draw" }, { "sewing", "sew" }, { "phone", "call" }, { "papers", "sort" }, { "packing", "pack" }, { "truck", "ship" }, { "couch", "nap" } },
-  [5] = { { "board", "flyers" }, { "papers", "sort" }, { "computer", "code" }, { "tester", "test" }, { "easel", "draw" }, { "tablet", "design" }, { "lab", "invent" }, { "cash", "sell_invention" }, { "kitchen", "snack" } },
-  [6] = { { "board", "flyers" }, { "papers", "sort" }, { "computer", "code" }, { "easel", "draw" }, { "tablet", "design" }, { "gamedesk", "makegame" }, { "cash", "sell_game" }, { "arcade", "play" } },
-  [7] = { { "board", "flyers" }, { "papers", "sort" }, { "computer", "code" }, { "tester", "test" }, { "easel", "draw" }, { "tablet", "design" }, { "lab", "invent" }, { "sewing", "sew" }, { "rocketbench", "rocket" }, { "launchpad", "launch" }, { "kitchen", "snack" } },
-}
+local fails = 0
+local function check(c, msg) if not c then fails = fails + 1; print("ПРОВАЛ: " .. msg) end end
 
-local function freeCell(f)
-  for y = 0, D.ROWS - 1 do
-    for x = 0, D.COLS - 1 do if sim.canPlace(f, x, y) then return x, y end end
+-- ---------------- базовые проверки ----------------
+sim.new()
+local S = sim.S
+check(#S.candidates == 3, "три кандидата на старте")
+for _, c in ipairs(S.candidates) do
+  check(c.min <= c.ask, "минимум не больше запроса")
+  check(#G.parts(c.look) >= 6, "у кандидата есть детали внешности")
+  for _, q in ipairs(G.QUESTIONS) do
+    local a = G.ask(c, q.id)
+    check(type(a) == "string" and #a > 3 and not a:find("[{}|]"), "ответ на вопрос " .. q.id .. ": " .. tostring(a))
+  end
+end
+for _ = 1, 3000 do
+  local c = G.candidate(1, math.random(1, 5), math.random(0, 5))
+  for _, q in ipairs(G.QUESTIONS) do
+    local a = G.ask(c, q.id)
+    if a:find("[{}|]") then check(false, "шаблон не раскрылся: " .. a) break end
+  end
+  for _, j in ipairs(c.jobs) do if j.did:find("[{}|]") then check(false, j.did) end end
+  if c.about:find("[{}|]") then check(false, c.about) end
+end
+for id in pairs(D.items) do
+  for rot = 0, 3 do
+    local f = sim.foot(id, rot)
+    local seen = {}
+    for _, b in ipairs(f.body) do
+      check(b[1] >= 0 and b[1] < f.W and b[2] >= 0 and b[2] < f.H, id .. " корпус вне габарита, поворот " .. rot)
+      seen[b[1] .. ":" .. b[2]] = true
+    end
+    if f.use then
+      check(f.use[1] >= 0 and f.use[1] < f.W and f.use[2] >= 0 and f.use[2] < f.H, id .. " кресло вне габарита " .. rot)
+      check(not seen[f.use[1] .. ":" .. f.use[2]], id .. " кресло внутри стола " .. rot)
+    end
   end
 end
 
-local function findStation(f, key, nth)
-  local n = 0
-  local last
-  for _, st in ipairs(sim.S.floors[f].stations) do
-    if st.key == key then
-      n = n + 1
-      last = st
-      if n == nth then return st end
-    end
-  end
-  return nil, last, n
-end
+-- ---------------- бот ----------------
+sim.new()
+S = sim.S
 
--- каждым трём сотрудникам этажа — свой комплект станций
-local function setupRoute(w)
-  local chain = CHAINS[math.min(w.floor, 7)]
-  local idx = 0
-  for _, o in ipairs(sim.S.workers) do if o.floor == w.floor then idx = idx + 1 end if o == w then break end end
-  local set = (idx - 1) // 3 + 1
-  local route = {}
-  for _, step in ipairs(chain) do
-    local key, act = step[1], step[2]
-    local st, last = findStation(w.floor, key, set)
-    if not st then
-      local x, y = freeCell(w.floor)
-      if x and sim.S.money > sim.stationCost(key) * 1.2 and sim.buy(key, w.floor, x, y) then
-        st = sim.stationAt(w.floor, x, y)
-      else
-        st = last
-      end
-    end
-    if not st then return false end
-    route[#route + 1] = { x = st.x, y = st.y, a = act }
+-- расстановка рядами с проходами (глубина стола 2 клетки + 1 клетка проход)
+local function reachable(f)
+  for _, it in ipairs(S.floors[f].items) do
+    local x, y = sim.useCell(it)
+    if x and not (x == 1 and y == 5) and not sim.route(f, 1, 5, x, y) then return false end
   end
-  sim.pasteRoute(w, route)
   return true
 end
 
-local function botTurn()
-  local S = sim.S
-  if S.order then sim.completeOrder() end
-  -- этаж
-  local perFloor = sim.countOnFloor(#S.floors)
-  if #S.floors < 9 and S.money > sim.nextFloorCost() * 1.15 and perFloor >= 3 then sim.buyFloor() end
-  -- найм
-  if #S.workers < sim.capacity() and #S.inbox > 0 then
-    local f = #S.floors
-    while f > 1 and sim.countOnFloor(f) >= 6 do f = f - 1 end
-    if sim.countOnFloor(f) < 6 then
-      local c = S.inbox[#S.inbox]
-      if S.money >= c.fee + 40 and sim.payroll() < math.max(60, S.income * 0.5 + S.money * 0.05) then sim.hire(#S.inbox, f) end
+local function findSpot(f, id)
+  local W, H = sim.sizeOf(f)
+  local def = D.items[id]
+  for y = 0, H - 1, 3 do
+    for x = 1, W - 1 do
+      if sim.canPlace(f, id, x, y, 0) then
+        local tmp = { id = id, x = x, y = y, rot = 0, level = 1, uid = -1 }
+        table.insert(S.floors[f].items, tmp)
+        local ok = reachable(f)
+        table.remove(S.floors[f].items)
+        if ok then return x, y, 0 end
+      end
+    end
+  end
+end
+
+local function count(id) return sim.goalStat("item_" .. id) end
+
+local function buy(id)
+  if S.money < D.items[id].cost or D.items[id].level > S.level then return nil end
+  for f = 1, #S.floors do
+    local x, y, rot = findSpot(f, id)
+    if x then return sim.place(f, id, x, y, rot) end
+  end
+  return nil
+end
+
+local function itemsOf(f, id)
+  local r = {}
+  for _, it in ipairs(S.floors[f].items) do if it.id == id then r[#r + 1] = it end end
+  return r
+end
+
+-- замкнутый маршрут через кресла перечисленных предметов
+local function makePath(f, list)
+  local cells = {}
+  local px, py = sim.useCell(list[1].it)
+  cells[1] = { x = px, y = py, act = list[1].act }
+  for i = 2, #list + 1 do
+    local e = list[i] or list[1]
+    local x, y = sim.useCell(e.it)
+    local r = sim.route(f, px, py, x, y)
+    if not r then return nil end
+    for k, c in ipairs(r) do
+      if not (i == #list + 1 and k == #r) then
+        local act = "skip"
+        if k == #r then act = e.act end
+        cells[#cells + 1] = { x = c.x, y = c.y, act = act }
+      end
+    end
+    px, py = x, y
+  end
+  return cells
+end
+
+-- роли: кто что делает
+local ROLES = {
+  { "starter", { "phone:call", "papers", "sales" } },
+  { "caller", { "phone:call", "papers" } },
+  { "seller", { "sales" } },
+  { "designer", { "design" } },
+  { "coder", { "dev:module" } },
+  { "webmaster", { "dev:site" } },
+  { "marketer", { "marketing:campaign" } },
+  { "tester", { "testlab" } },
+  { "admin", { "server" } },
+  { "support", { "support" } },
+  { "boss", { "boss" } },
+  { "gamer", { "studio" } },
+  { "accountant", { "accountant" } },
+}
+local roleOf = {}
+
+local function roleItems(f, role, taken)
+  local list = {}
+  for _, spec in ipairs(role) do
+    local id, act = spec:match("^([^:]+):?(.*)$")
+    local found
+    for _, it in ipairs(itemsOf(f, id)) do
+      if not taken[it.uid] then found = it break end
+    end
+    if not found then return nil end
+    list[#list + 1] = { it = found, act = act ~= "" and act or nil }
+  end
+  return list
+end
+
+local function assign()
+  local taken = {}
+  for _, w in ipairs(S.workers) do
+    for _, st in ipairs(sim.stops(w)) do
+      if st.item.id == "phone" or st.item.id == "papers" or D.items[st.item.id].cat == "work" then taken[st.item.uid] = true end
     end
   end
   for _, w in ipairs(S.workers) do
-    if #w.route == 0 then setupRoute(w) end
-  end
-  -- улучшения: самое дешёвое, если денег с запасом
-  for _, k in ipairs(D.upgradeOrder) do
-    if sim.up(k) < D.upgrades[k].max and S.money > sim.upCost(k) * 4 then sim.buyUpgrade(k) end
-  end
-  for _, F in ipairs(S.floors) do
-    for _, st in ipairs(F.stations) do
-      if st.level < D.MAX_STATION_LEVEL and S.money > sim.upgradeCost(st) * 6 then sim.upgradeStation(st) end
+    if #w.path == 0 and roleOf[w.id] then
+      local role = ROLES[roleOf[w.id]][2]
+      for f = 1, #S.floors do
+        local list = roleItems(f, role, taken)
+        if list then
+          -- по дороге — отдых
+          for _, group in ipairs({ { "coffee", "cooler" }, { "kitchen", "arcade", "sofa" } }) do
+            for _, rid in ipairs(group) do
+              local r = itemsOf(f, rid)[1]
+              if r then list[#list + 1] = { it = r }; break end
+            end
+          end
+          local cells = makePath(f, list)
+          if not cells and VERBOSE then print("  нет маршрута для роли " .. roleOf[w.id]) end
+          if cells then
+            sim.setPath(w, f, cells)
+            for _, e in ipairs(list) do if D.items[e.it.id].cat == "work" then taken[e.it.uid] = true end end
+            break
+          end
+        end
+      end
     end
   end
 end
 
-math.randomseed(12345)
-sim.new(0)
-local t, dt = 0, 0.1
-local reached = {}
-local function mm(s) return string.format("%d:%02d", s // 60, math.floor(s % 60)) end
-local limit = tonumber(arg[1]) or 4 * 3600
-while t < limit do
-  sim.update(dt)
-  t = t + dt
-  if math.floor(t * 10) % 20 == 0 then botTurn() end
-  sim.events = {}
-  local S = sim.S
-  check(S.money >= -1e-6, "деньги ушли в минус: " .. S.money)
-  check(S.money == S.money, "деньги стали NaN")
-  for g, n in pairs(S.stock) do check(n >= 0, "склад в минусе: " .. g .. " " .. n) end
-  if not reached[#S.floors] then
-    reached[#S.floors] = true
-    print(string.format("этажей %d — на %s, команда %d, заработано %s, доход %s/мин", #S.floors, mm(t), #S.workers, sim.money(S.earned), sim.money(S.income)))
+-- план развития: что строить и кого брать по порядку
+local PLAN = {
+  { build = { "phone", "papers", "sales", "coffee" }, hire = 2 },
+  { build = { "plant", "ficus" }, hire = 3 },
+  { build = { "phone", "papers", "lamp", "cooler" }, hire = 2 },
+  { level = 2, build = { "design" }, hire = 4 },
+  { level = 2, build = { "sofa", "painting", "dev" }, hire = 5 },
+  { level = 2, build = { "phone", "papers" }, hire = 2 },
+  { level = 2, build = { "dev" }, hire = 6 },
+  { level = 2, build = { "sales" }, hire = 3 },
+  { level = 3, build = { "kitchen", "design" }, hire = 4 },
+  { level = 3, build = { "dev" }, hire = 5 },
+  { level = 3, build = { "testlab" }, hire = 8 },
+  { level = 3, build = { "marketing" }, hire = 7 },
+  { level = 3, build = { "server" }, hire = 9 },
+  { level = 3, build = { "support" }, hire = 10 },
+  { level = 3, build = { "phone", "papers", "sales", "aquarium" }, hire = 2 },
+  { level = 4, build = { "boss" }, hire = 11 },
+  { level = 4, build = { "dev", "dev", "design" }, hire = 5 },
+  { level = 4, build = { "testlab" }, hire = 8 },
+  { level = 4, build = { "accountant" }, hire = 13 },
+  { level = 4, build = { "design", "dev", "phone", "papers" }, hire = 4 },
+  { level = 4, build = { "studio" }, hire = 12 },
+}
+local step, built, lastHire = 1, 0, 0
+
+local function develop()
+  for _ = 1, 4 do
+    local p = PLAN[step]
+    if not p or (p.level and S.level < p.level) then return end
+    local costs = sim.dailyCosts()
+    local reserve = 200 + costs * 2
+    while built < #p.build do
+      local id = p.build[built + 1]
+      if S.money - D.items[id].cost < reserve then return end
+      if not buy(id) then
+        for f = 1, #S.floors do
+          local c = sim.expandCost(f)
+          if c and S.money - c > reserve then sim.expand(f); return end
+        end
+        local fc = sim.floorCost()
+        if fc and S.money - fc > reserve then sim.buyFloor() end
+        return
+      end
+      built = built + 1
+    end
+    if p.hire then
+      -- новый человек раз в день и только если есть запас
+      if S.day == lastHire and #S.workers >= 2 then return end
+      if S.money < reserve + 200 then return end
+      if #S.workers >= sim.capacity() then
+        local c = sim.expandCost(1)
+        if c and S.money > c then sim.expand(1) elseif sim.floorCost() and S.money > sim.floorCost() then sim.buyFloor() end
+        return
+      end
+      local best, bv = nil, -1e9
+      local role = ROLES[p.hire][2][1]:match("^[^:]+")
+      local skill = D.actions[D.items[role].acts[1]].skill
+      for _, c in ipairs(S.candidates) do
+        local v = c.skills[skill] * 10 - c.ask * 0.2
+        if v > bv then best, bv = c, v end
+      end
+      if not best then return end
+      local w = sim.hire(best, math.max(best.min, math.floor(best.ask * 0.9)), 1)
+      if not w then return end
+      roleOf[w.id] = p.hire
+      lastHire = S.day
+    end
+    step, built = step + 1, 0
   end
-  if S.stats.launches and not reached.launch then reached.launch = true; print("первая ракета — на " .. mm(t)) end
 end
 
-local S = sim.S
-print(string.format("\nитог за %s: этажей %d, команда %d, цель %d/%d, всего %s, ракет %d", mm(limit), #S.floors, #S.workers, S.goal - 1, #D.goals, sim.money(S.earned), S.stats.launches or 0))
-local parts = {}
-for _, g in ipairs(D.goodsOrder) do parts[#parts + 1] = D.goods[g].one .. "=" .. (S.stats["made_" .. g] or 0) end
-print(table.concat(parts, "  "))
-
-if arg[2] then
-  local f = assert(io.open(arg[2], "wb"))
-  f:write(sim.serialize())
-  f:close()
-  print("сохранение записано: " .. arg[2])
+local idleSince = {}
+local function upkeep()
+  -- кого не к чему приставить, того незачем держать на зарплате
+  for _, w in ipairs({ table.unpack(S.workers) }) do
+    if #w.path > 0 then idleSince[w.id] = nil
+    else
+      idleSince[w.id] = idleSince[w.id] or S.day
+      if S.day - idleSince[w.id] >= 3 then sim.fire(w) end
+    end
+  end
+  local taken = 0
+  for _, o in ipairs(S.orders) do if o.taken then taken = taken + 1 end end
+  for _, o in ipairs({ table.unpack(S.orders) }) do
+    if not o.taken and taken < 1 + math.floor(#S.workers / 4) and o.need <= 4 + #S.workers * 2 then
+      sim.acceptOrder(o); taken = taken + 1
+    end
+  end
+  for _, r in ipairs({ table.unpack(S.raises) }) do sim.answerRaise(r, true) end
+  for _, F in ipairs(S.floors) do
+    for _, it in ipairs(F.items) do
+      if it.broken then sim.repair(it) end
+    end
+  end
+  if S.level >= 3 and step > 10 then
+    for _, k in ipairs({ "brand", "tools", "ads", "shoes", "chairs", "training" }) do
+      local c = sim.upCost(k)
+      if c and S.money > c * 3 then sim.buyUpgrade(k) end
+    end
+  end
+  if step > #PLAN then
+    for _, F in ipairs(S.floors) do
+      for _, it in ipairs(F.items) do
+        if D.items[it.id].cat == "work" and it.level < 5 and S.money > sim.upgradeCost(it) * 4 then sim.upgradeItem(it) end
+      end
+    end
+  end
 end
+
+local reports = {}
+local levelDay = {}
+local lastDay = 0
+local DT = 0.1
+while S.day <= DAYS and not S.over do
+  if math.floor(S.dayT * 10) % 30 == 0 then develop(); assign(); upkeep() end
+  sim.update(DT)
+  for _, e in ipairs(sim.events) do
+    if e.kind == "report" then reports[#reports + 1] = e.report
+    elseif e.kind == "level" then levelDay[S.level] = S.day end
+    if VERBOSE and e.kind == "toast" then print("  день " .. S.day .. ": " .. e.text) end
+  end
+  sim.events = {}
+  if S.day ~= lastDay then
+    lastDay = S.day
+    local r = reports[#reports]
+    if r and (S.day <= 12 or S.day % 5 == 0) then
+      print(string.format("день %3d  доход %6d (заказы %5d, подписки %4d)  зарплаты %5d  прочее %4d  прибыль %6d  деньги %7d  ур.%d  людей %2d  шаг %d",
+        r.day, r.sales + r.orders + r.subs, r.orders, r.subs, r.salaries, r.rent + r.power + r.tax + r.interest, r.profit,
+        math.floor(r.money), S.level, #S.workers, step))
+    end
+  end
+  for _, g in ipairs(D.goodsOrder) do check(S.stock[g] >= 0, "склад ушёл в минус: " .. g) end
+  if fails > 10 then break end
+end
+
+print(string.format("итог: день %d, деньги %d, уровень %d, репутация %d, людей %d, этажей %d, цель %d из %d, шаг плана %d из %d",
+  S.day, math.floor(S.money), S.level, math.floor(S.rep), #S.workers, #S.floors, S.goal - 1, #D.goals, step - 1, #PLAN))
+io.write("уровни по дням:")
+for l = 2, 5 do io.write(" " .. l .. "->" .. tostring(levelDay[l])) end
+print()
+io.write("сделано:")
+for _, g in ipairs(D.goodsOrder) do io.write(string.format(" %s %d", g, S.stats["made_" .. g] or 0)) end
+print(" | заказов", S.stats.orders or 0, "подписчиков", S.subs)
+local moods = {}
+for _, w in ipairs(S.workers) do moods[#moods + 1] = math.floor(w.mood) end
+print("настроение:", table.concat(moods, " "))
 
 -- сохранение и загрузка
 local text = sim.serialize()
-local money, workers, floors = S.money, #S.workers, #S.floors
-local stationsBefore = #S.floors[1].stations
-check(sim.deserialize(text), "сохранение не загрузилось")
-check(math.abs(sim.S.money - money) < 1e-6, "деньги после загрузки")
-check(#sim.S.workers == workers and #sim.S.floors == floors, "команда/этажи после загрузки")
-check(#sim.S.floors[1].stations == stationsBefore, "станции после загрузки")
-check(not sim.deserialize("мусор"), "мусор принят за сохранение")
-check(not sim.deserialize(text:sub(1, #text // 2)), "обрезанное сохранение принято")
-for _ = 1, 600 do sim.update(0.1) end
-
--- перенос станции уносит с собой маршрут; продажа не ломает маршрут
-local w = sim.S.workers[1]
-local step = w.route[1]
-local st = sim.stationAt(w.floor, step.x, step.y)
-local x, y = freeCell(w.floor)
-if st and x then
-  check(sim.moveStation(w.floor, st, x, y), "перенос")
-  check(w.route[1].x == x and w.route[1].y == y, "маршрут не переехал вместе со станцией")
-  sim.sellStation(w.floor, x, y)
-  for _ = 1, 600 do sim.update(0.1) end
-end
--- филиал
-if sim.prestigeGain() >= 1 then
-  local stars = sim.prestigeGain()
-  check(sim.prestige(), "филиал")
-  check(sim.S.stars == stars and #sim.S.floors == 1 and sim.S.money == D.START_MONEY, "состояние после филиала")
-end
-print("все проверки пройдены")
+if os.getenv('SAVE_TO') then local f = io.open(os.getenv('SAVE_TO'), 'w'); f:write(text); f:close() end
+local before = S.money
+check(sim.deserialize(text), "сохранение читается")
+check(sim.S.money == before and #sim.S.workers == #S.workers, "сохранение не теряет данные")
+for _ = 1, 3000 do sim.update(DT) end
+check(sim.deserialize("мусор") == false, "мусор не грузится")
+check(not S.over, "фирма не разорилась")
+print(fails == 0 and "ВСЕ ПРОВЕРКИ ПРОШЛИ" or ("ПРОВАЛОВ: " .. fails))

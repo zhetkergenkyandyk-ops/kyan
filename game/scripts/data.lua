@@ -1,253 +1,177 @@
--- Милый Офис: все данные игры (товары, станции, действия, сотрудники, улучшения, цели).
--- Чтобы добавить новую станцию или профессию, достаточно дописать строчки здесь.
+-- Милый Офис: все числа и справочники. Баланс правится здесь.
 local D = {}
 
-D.COLS, D.ROWS = 10, 7                 -- размер одного этажа в клетках
-D.DOOR = { x = 0, y = 6 }              -- лифт: сюда приходят новые сотрудники
-D.DAY = 60                             -- длина игрового дня, секунд
-D.START_MONEY = 600
-
--- ---------------- товары ----------------
-D.goodsOrder = { "lead", "contract", "program", "app", "sketch", "design", "video", "toy", "gift", "invention", "game", "rocket" }
-D.goods = {
-  lead      = { name = "Заявки",      one = "заявка",      price = 8,     color = "#7ec8ff" },
-  contract  = { name = "Договоры",    one = "договор",     price = 30,    color = "#ffd978" },
-  program   = { name = "Программы",   one = "программа",   price = 130,   color = "#9be48a" },
-  app       = { name = "Приложения",  one = "приложение",  price = 340,   color = "#62d6c4" },
-  sketch    = { name = "Эскизы",      one = "эскиз",       price = 18,    color = "#ffb3d1" },
-  design    = { name = "Дизайны",     one = "дизайн",      price = 150,   color = "#d6a4ff" },
-  video     = { name = "Ролики",      one = "ролик",       price = 70,    color = "#ff9d8a" },
-  toy       = { name = "Игрушки",     one = "игрушка",     price = 90,    color = "#ffc48c" },
-  gift      = { name = "Подарки",     one = "подарок",     price = 320,   color = "#ff8fab" },
-  invention = { name = "Изобретения", one = "изобретение", price = 1900,  color = "#8fa8ff" },
-  game      = { name = "Игры",        one = "игра",        price = 2300,  color = "#c9e86b" },
-  rocket    = { name = "Ракеты",      one = "ракета",      price = 11000, color = "#ffffff" },
-}
-
--- ---------------- действия ----------------
--- skill: talk (болтливость), tidy (аккуратность), brain (ум), art (творчество)
-D.actions = {
-  call      = { name = "Звонить клиентам",        short = "звонит",       time = 3.0, skill = "talk",  outs = { lead = 1 } },
-  callAd    = { name = "Обзвон по рекламе",       short = "обзванивает",  time = 3.5, skill = "talk",  ins = { video = 1 }, outs = { lead = 7 } },
-  flyers    = { name = "Расклеить объявления",    short = "клеит",        time = 4.5, skill = "tidy",  outs = { lead = 2 } },
-  sort      = { name = "Сортировать бумаги",      short = "сортирует",    time = 3.0, skill = "tidy",  ins = { lead = 1 }, outs = { contract = 1 } },
-  code      = { name = "Писать программу",        short = "кодит",        time = 5.0, skill = "brain", ins = { contract = 1 }, outs = { program = 1 } },
-  test      = { name = "Тестировать",             short = "тестирует",    time = 5.0, skill = "tidy",  ins = { program = 1 }, outs = { app = 1 } },
-  subscribe = { name = "Запустить подписку",      short = "настраивает",  time = 6.0, skill = "brain", ins = { program = 1 }, special = "subscribe" },
-  draw      = { name = "Рисовать эскиз",          short = "рисует",       time = 3.0, skill = "art",   ins = { lead = 1 }, outs = { sketch = 1 } },
-  design    = { name = "Делать дизайн",           short = "дизайнит",     time = 4.5, skill = "art",   ins = { sketch = 1, contract = 1 }, outs = { design = 1 } },
-  film      = { name = "Снимать ролик",           short = "снимает",      time = 4.0, skill = "art",   ins = { sketch = 1 }, outs = { video = 1 } },
-  sew       = { name = "Шить игрушку",            short = "шьёт",         time = 4.0, skill = "art",   ins = { sketch = 1 }, outs = { toy = 1 } },
-  pack      = { name = "Упаковать подарок",       short = "пакует",       time = 3.0, skill = "tidy",  ins = { toy = 1, contract = 1 }, outs = { gift = 1 } },
-  ship      = { name = "Развезти подарки (x1.5)", short = "везёт",        time = 5.0, skill = "talk",  special = "ship" },
-  invent    = { name = "Изобретать",              short = "изобретает",   time = 8.0, skill = "brain", ins = { app = 1, design = 1 }, outs = { invention = 1 } },
-  makegame  = { name = "Делать игру",             short = "делает игру",  time = 8.0, skill = "brain", ins = { program = 2, design = 2 }, outs = { game = 1 } },
-  rocket    = { name = "Собрать ракету",          short = "собирает",     time = 12.0, skill = "brain", ins = { invention = 1, toy = 3 }, outs = { rocket = 1 } },
-  launch    = { name = "Запустить ракету (x2)",   short = "запускает",    time = 6.0, skill = "talk",  special = "launch" },
-  meeting   = { name = "Провести планёрку",       short = "вдохновляет",  time = 5.0, skill = "talk",  special = "meeting" },
-
-  coffee    = { name = "Выпить кофе",        short = "пьёт кофе",   time = 2.0, rest = { energy = 40, mood = 3, cost = 2 } },
-  nap       = { name = "Вздремнуть",         short = "спит",        time = 5.0, rest = { energy = 85, mood = 6 } },
-  snack     = { name = "Перекусить",         short = "кушает",      time = 3.5, rest = { energy = 60, mood = 15, cost = 8 } },
-  play      = { name = "Поиграть",           short = "играет",      time = 4.0, rest = { energy = 40, mood = 35 } },
-  pet       = { name = "Погладить котика",   short = "гладит кота", time = 2.5, rest = { energy = 25, mood = 30 } },
-  stretch   = { name = "Потянуться",         short = "тянется",     time = 3.0, rest = { energy = 16 } },
-  dance     = { name = "Потанцевать",        short = "танцует",     time = 3.0, rest = { mood = 14 }, always = true },
-  sweep     = { name = "Подмести пол",       short = "подметает",   time = 3.0, skill = "tidy", special = "sweep" },
-  wait      = { name = "Постоять 2 секунды", short = "ждёт",        time = 2.0, special = "wait" },
-}
--- действия на пустой клетке
-D.floorActions = { "stretch", "dance", "sweep", "wait" }
-
--- действия кассы: продажа товаров (создаются из списка товаров)
-D.cashActions = { "sell_best" }
-D.actions.sell_best = { name = "Продать самое дорогое", short = "продаёт", time = 2.0, skill = "talk", sell = "best" }
-for _, g in ipairs(D.goodsOrder) do
-  if g ~= "lead" then
-    local key = "sell_" .. g
-    D.actions[key] = { name = "Продать: " .. D.goods[g].name, short = "продаёт", time = 2.0, skill = "talk", sell = g }
-    D.cashActions[#D.cashActions + 1] = key
-  end
-end
-
--- ---------------- станции (предметы на клетках) ----------------
--- floor: сколько этажей нужно купить, чтобы станция открылась
-D.stationOrder = {
-  "phone", "papers", "cash", "coffee", "plant", "board", "couch",
-  "computer", "tester", "server", "aquarium",
-  "easel", "tablet", "camera", "kitchen",
-  "sewing", "packing", "truck", "cattree",
-  "lab", "meeting", "arcade",
-  "gamedesk",
-  "rocketbench", "launchpad",
-}
-D.stations = {
-  phone     = { name = "Телефон",          floor = 1, cost = 120,    actions = { "call", "callAd" },          desc = "Звонки приносят заявки." },
-  papers    = { name = "Стол с бумагами",  floor = 1, cost = 150,    actions = { "sort" },                    desc = "Заявка -> договор." },
-  cash      = { name = "Касса",            floor = 1, cost = 200,    actions = D.cashActions,                 desc = "Превращает товары в деньги." },
-  coffee    = { name = "Кофемашина",       floor = 1, cost = 180,    actions = { "coffee" },                  desc = "Бодрит. Чашка стоит $2." },
-  plant     = { name = "Цветочек",         floor = 1, cost = 80,     actions = {}, cozy = 3,                  desc = "Уют: все на этаже устают медленнее." },
-  board     = { name = "Доска объявлений", floor = 1, cost = 260,    actions = { "flyers" },                  desc = "Две заявки за раз, но долго." },
-  couch     = { name = "Диванчик",         floor = 1, cost = 400,    actions = { "nap" },                     desc = "Полный отдых для сонь." },
-  computer  = { name = "Компьютер",        floor = 2, cost = 900,    actions = { "code" },                    desc = "Договор -> программа." },
-  tester    = { name = "Тест-стенд",       floor = 2, cost = 2200,   actions = { "test" },                    desc = "Программа -> приложение." },
-  server    = { name = "Сервер",           floor = 2, cost = 3500,   actions = { "subscribe" },               desc = "Программа -> вечный доход каждую секунду." },
-  aquarium  = { name = "Аквариум",         floor = 2, cost = 1200,   actions = {}, cozy = 8,                  desc = "Много уюта. Буль-буль." },
-  easel     = { name = "Мольберт",         floor = 3, cost = 2500,   actions = { "draw" },                    desc = "Заявка -> эскиз." },
-  tablet    = { name = "Планшет дизайнера", floor = 3, cost = 5000,  actions = { "design" },                  desc = "Эскиз + договор -> дизайн." },
-  camera    = { name = "Видеокамера",      floor = 3, cost = 4200,   actions = { "film" },                    desc = "Эскиз -> ролик (реклама для телефона)." },
-  kitchen   = { name = "Кухня",            floor = 3, cost = 3000,   actions = { "snack" },                   desc = "Энергия и настроение. Обед $8." },
-  sewing    = { name = "Швейный стол",     floor = 4, cost = 9000,   actions = { "sew" },                     desc = "Эскиз -> игрушка." },
-  packing   = { name = "Упаковка",         floor = 4, cost = 12000,  actions = { "pack" },                    desc = "Игрушка + договор -> подарок." },
-  truck     = { name = "Фургончик",        floor = 4, cost = 16000,  actions = { "ship" },                    desc = "Продаёт подарки в полтора раза дороже." },
-  cattree   = { name = "Офисный котик",    floor = 4, cost = 8000,   actions = { "pet" }, cozy = 10,          desc = "Мур. Настроение и уют." },
-  lab       = { name = "Лаборатория",      floor = 5, cost = 45000,  actions = { "invent" },                  desc = "Приложение + дизайн -> изобретение." },
-  meeting   = { name = "Стол директора",   floor = 5, cost = 30000,  actions = { "meeting" },                 desc = "Планёрка ускоряет всю фирму на 25 секунд." },
-  arcade    = { name = "Игровой автомат",  floor = 5, cost = 22000,  actions = { "play" }, cozy = 4,          desc = "Очень много настроения." },
-  gamedesk  = { name = "Игровая студия",   floor = 6, cost = 90000,  actions = { "makegame" },                desc = "2 программы + 2 дизайна -> игра." },
-  rocketbench = { name = "Сборочный цех",  floor = 7, cost = 350000, actions = { "rocket" },                  desc = "Изобретение + 3 игрушки -> ракета." },
-  launchpad = { name = "Космодром",        floor = 7, cost = 500000, actions = { "launch" },                  desc = "Запуск ракеты: двойная цена." },
-}
-D.MAX_STATION_LEVEL = 15
+D.DAY = 90                -- секунд в одном рабочем дне (скорость x1)
+D.START_MONEY = 3500
+D.BANKRUPT = -2000        -- ниже этого в конце дня фирма закрывается
+D.TAX = 0.12              -- налог с дневной прибыли
+D.RENT_TILE = 0.16        -- аренда за клетку в день
+D.WALK = 1.7              -- скорость ходьбы, м/с
+D.TILE = 0.5
+D.MAX_PATH = 160
 
 -- ---------------- этажи ----------------
-D.floorNames = { "Приёмная", "IT-отдел", "Дизайн-студия", "Фабрика игрушек", "Лаборатория", "Игровая студия", "Космодром" }
-D.floorColors = {
-  { "#f6dcc0", "#efd0af", "#c9a3a3" }, { "#cfe6f5", "#bddcef", "#8fa9c9" }, { "#f4d3e6", "#eec3dc", "#b892c4" },
-  { "#d9efc9", "#cbe7b6", "#93b98a" }, { "#ded9f7", "#d0c9f2", "#9a93c9" }, { "#fbe9a9", "#f6df8e", "#d1ad6b" },
-  { "#3f4a73", "#384268", "#252c4c" },
+D.sizes = { { 14, 10 }, { 18, 12 }, { 22, 14 }, { 26, 16 } }
+D.expandCost = { 1800, 6000, 18000 }              -- переход к размеру 2, 3, 4
+D.floorCost = { 0, 9000, 40000, 150000, 500000 }  -- цена этажа номер n
+D.finishOrder = { "oak", "walnut", "carpet_grey", "carpet_blue", "carpet_green", "tile", "concrete" }
+D.finishes = {
+  oak = { name = "Паркет светлый", cost = 8 }, walnut = { name = "Паркет тёмный", cost = 12 },
+  carpet_grey = { name = "Ковролин серый", cost = 7 }, carpet_blue = { name = "Ковролин синий", cost = 7 },
+  carpet_green = { name = "Ковролин зелёный", cost = 7 }, tile = { name = "Плитка", cost = 9 },
+  concrete = { name = "Бетон", cost = 3 },
 }
-local floorCosts = { 0, 1500, 8000, 30000, 100000, 350000, 1200000 }
-function D.floorCost(n)                       -- цена этажа номер n
-  if floorCosts[n] then return floorCosts[n] end
-  return math.floor(1200000 * 3.2 ^ (n - 7))
-end
-function D.floorName(n) return D.floorNames[n] or ("Башня " .. n) end
 
--- ---------------- сотрудники ----------------
--- ears: pointy, long, round, floppy, none, frog
-D.species = {
-  { name = "Котик",       body = "#f2a65a", belly = "#ffe9cf", ears = "pointy" },
-  { name = "Зайка",       body = "#eee7e4", belly = "#ffd6df", ears = "long" },
-  { name = "Мишка",       body = "#a9744f", belly = "#e8c9a8", ears = "round" },
-  { name = "Лягушонок",   body = "#7ccf6b", belly = "#e3f7b6", ears = "frog" },
-  { name = "Панда",       body = "#f5f5f5", belly = "#ffffff", ears = "round", earColor = "#333340" },
-  { name = "Лисёнок",     body = "#ee7b3d", belly = "#fff3e6", ears = "pointy", earColor = "#7a3b25" },
-  { name = "Пингвин",     body = "#44506e", belly = "#ffffff", ears = "none" },
-  { name = "Хомячок",     body = "#f3c583", belly = "#fff4de", ears = "round" },
-  { name = "Щенок",       body = "#d9a86c", belly = "#f8e4c5", ears = "floppy", earColor = "#8a5a36" },
-  { name = "Цыплёнок",    body = "#ffdc4f", belly = "#fff1a8", ears = "none" },
-  { name = "Коала",       body = "#a8b0bd", belly = "#e4e8ee", ears = "round" },
-  { name = "Поросёнок",   body = "#ffb1bd", belly = "#ffd5db", ears = "pointy" },
+-- ---------------- товары ----------------
+-- price: базовая цена; cap: сколько штук в день рынок берёт, прежде чем цена упадёт на 40%
+D.goodsOrder = { "lead", "contract", "design", "module", "campaign", "site", "app", "game" }
+D.goods = {
+  lead     = { name = "Заявки",     one = "заявка",     price = 8,    cap = 30, color = "#7fb0d8" },
+  contract = { name = "Договоры",   one = "договор",    price = 52,   cap = 18, color = "#d3b06a" },
+  design   = { name = "Макеты",     one = "макет",      price = 135,  cap = 10,  color = "#b497d1" },
+  module   = { name = "Модули",     one = "модуль",     price = 140,  cap = 10,  color = "#82b88c" },
+  campaign = { name = "Кампании",   one = "кампания",   price = 320,  cap = 6,  color = "#d9937a" },
+  site     = { name = "Сайты",      one = "сайт",       price = 430,  cap = 6,  color = "#6fb8b0" },
+  app      = { name = "Приложения", one = "приложение", price = 840,  cap = 4,  color = "#8f9fe0" },
+  game     = { name = "Игры",       one = "игра",       price = 3800, cap = 1.5, color = "#c9c46b" },
 }
-D.names = {
-  "Барсик", "Муся", "Пушок", "Бублик", "Кнопка", "Зефир", "Плюша", "Шарик", "Ириска", "Персик", "Тимоша", "Лапка",
-  "Пельмень", "Айка", "Тошик", "Булочка", "Кекс", "Сонечка", "Мотя", "Фунтик", "Жужа", "Баурсак", "Нурик", "Айсулу",
-  "Дамир", "Карамелька", "Пончик", "Изюм", "Финик", "Мармелад", "Чупа", "Снежок", "Рыжик", "Тучка", "Василёк", "Ёжик",
-  "Крендель", "Варежка", "Томми", "Лимон", "Кефирчик", "Алма", "Боня", "Гоша", "Зузу", "Манго", "Пиксель", "Бусинка",
-}
-D.shirts = { "#ff7a8a", "#5fb0ff", "#8ad06b", "#ffc34d", "#b18cff", "#4fd0c0", "#ff9e5e", "#f2f2f2", "#6d7bd6", "#e56fc0" }
 
+-- ---------------- дела ----------------
+-- skill: talk (общение), tidy (аккуратность), brain (ум), art (творчество)
+D.actions = {
+  call     = { name = "Звонить клиентам",      time = 3.5, skill = "talk",  outs = { lead = 1 } },
+  papers   = { name = "Оформлять договор",     time = 3.5, skill = "tidy",  ins = { lead = 1 }, outs = { contract = 1 } },
+  sell     = { name = "Продавать",             time = 2.5, skill = "talk",  special = "sell" },
+  design   = { name = "Рисовать макет",        time = 7.0, skill = "art",   ins = { contract = 1 }, outs = { design = 1 }, quiet = true },
+  module   = { name = "Писать модуль",         time = 7.0, skill = "brain", ins = { contract = 1 }, outs = { module = 1 }, quiet = true },
+  site     = { name = "Собирать сайт",         time = 8.0, skill = "brain", ins = { design = 1, module = 1 }, outs = { site = 1 }, quiet = true },
+  campaign = { name = "Готовить кампанию",     time = 8.0, skill = "art",   ins = { design = 1, lead = 2 }, outs = { campaign = 1 } },
+  promote  = { name = "Раскручивать фирму",    time = 7.0, skill = "talk",  ins = { campaign = 1 }, special = "promote" },
+  app      = { name = "Выпускать приложение",  time = 12.0, skill = "tidy", ins = { module = 2, design = 1 }, outs = { app = 1 }, quiet = true },
+  game     = { name = "Делать игру",           time = 22.0, skill = "brain", ins = { module = 4, design = 3, campaign = 1 }, outs = { game = 1 }, quiet = true },
+  deploy   = { name = "Запускать подписку",    time = 9.0, skill = "brain", ins = { module = 2 }, special = "deploy", quiet = true },
+  support  = { name = "Помогать подписчикам",  time = 5.0, skill = "talk",  special = "support" },
+  meeting  = { name = "Проводить планёрку",    time = 7.0, skill = "talk",  special = "meeting" },
+  recruit  = { name = "Искать людей",          time = 14.0, skill = "talk", special = "recruit" },
+  audit    = { name = "Считать налоги",        time = 9.0, skill = "tidy",  special = "audit", quiet = true },
+  -- отдых: выполняется только когда сотрудник устал или грустит
+  water    = { name = "Попить воды",      time = 2.0, rest = { energy = 28 } },
+  coffee   = { name = "Выпить кофе",      time = 3.0, rest = { energy = 50, mood = 3, cost = 3 } },
+  lunch    = { name = "Пообедать",        time = 5.0, rest = { energy = 70, mood = 16, cost = 9 } },
+  nap      = { name = "Отдохнуть",        time = 6.0, rest = { energy = 90, mood = 8 } },
+  pingpong = { name = "Партия в теннис",  time = 5.0, rest = { energy = 25, mood = 30 } },
+  arcade   = { name = "Поиграть",         time = 4.0, rest = { energy = 15, mood = 34 } },
+}
+
+-- ---------------- предметы ----------------
+-- cat: work, rest, decor; level: с какого уровня фирмы; power: электричество в день
+D.itemOrder = {
+  work = { "phone", "papers", "sales", "design", "dev", "support", "marketing", "testlab", "server", "hr", "accountant", "boss", "studio" },
+  rest = { "cooler", "coffee", "sofa", "kitchen", "pingpong", "arcade" },
+  decor = { "plant", "cactus", "bin", "ficus", "lamp", "painting", "coatrack", "partition", "cabinet", "rug", "printer",
+            "palm", "shelf", "whiteboard", "tv", "aquarium" },
+}
+D.items = {
+  phone      = { name = "Стол менеджера",    cat = "work", cost = 320,  power = 4,  level = 1, acts = { "call" },  noise = 2, desc = "Звонки приносят заявки." },
+  papers     = { name = "Стол оформления",   cat = "work", cost = 280,  power = 3,  level = 1, acts = { "papers" }, desc = "Заявка превращается в договор." },
+  sales      = { name = "Стол продаж",       cat = "work", cost = 380,  power = 4,  level = 1, acts = { "sell" },  noise = 1, desc = "Продаёт то, что сделала фирма." },
+  design     = { name = "Стол дизайнера",    cat = "work", cost = 900,  power = 6,  level = 2, acts = { "design" }, desc = "Договор превращается в макет." },
+  dev        = { name = "Рабочая станция",   cat = "work", cost = 1100, power = 8,  level = 2, acts = { "module", "site" }, desc = "Модуль из договора, сайт из макета и модуля." },
+  support    = { name = "Техподдержка",      cat = "work", cost = 900,  power = 5,  level = 3, acts = { "support" }, noise = 2, desc = "Удерживает подписчиков." },
+  marketing  = { name = "Доска маркетинга",  cat = "work", cost = 1500, power = 2,  level = 3, acts = { "campaign", "promote" }, desc = "Кампании продаются или раскручивают фирму." },
+  testlab    = { name = "Тест-стенд",        cat = "work", cost = 2600, power = 10, level = 3, acts = { "app" },   desc = "Два модуля и макет дают приложение." },
+  server     = { name = "Сервер",            cat = "work", cost = 3200, power = 22, level = 3, acts = { "deploy" }, noise = 1, desc = "Подписка приносит деньги каждый день." },
+  hr         = { name = "Стол кадровика",    cat = "work", cost = 1600, power = 4,  level = 4, acts = { "recruit" }, desc = "Приводит новых кандидатов." },
+  accountant = { name = "Бухгалтерия",       cat = "work", cost = 2200, power = 5,  level = 4, acts = { "audit" }, desc = "Снижает налог за день." },
+  boss       = { name = "Кабинет директора", cat = "work", cost = 4200, power = 6,  level = 4, acts = { "meeting" }, desc = "Планёрка ускоряет всю фирму." },
+  studio     = { name = "Игровая студия",    cat = "work", cost = 9500, power = 26, level = 4, acts = { "game" },  desc = "Самый дорогой продукт." },
+
+  cooler     = { name = "Кулер",             cat = "rest", cost = 120,  power = 1, level = 1, acts = { "water" },  desc = "Быстрый глоток бодрости." },
+  coffee     = { name = "Кофемашина",        cat = "rest", cost = 340,  power = 3, level = 1, acts = { "coffee" }, desc = "Бодрит. Чашка стоит $3." },
+  sofa       = { name = "Диван",             cat = "rest", cost = 480,  power = 0, level = 2, acts = { "nap" },    comfort = 2, desc = "Полный отдых." },
+  kitchen    = { name = "Кухня",             cat = "rest", cost = 1400, power = 6, level = 3, acts = { "lunch" },  noise = 1, desc = "Силы и настроение. Обед $9." },
+  pingpong   = { name = "Теннисный стол",    cat = "rest", cost = 900,  power = 0, level = 3, acts = { "pingpong" }, noise = 3, desc = "Много настроения, но шумно." },
+  arcade     = { name = "Игровой автомат",   cat = "rest", cost = 1800, power = 5, level = 4, acts = { "arcade" }, noise = 3, desc = "Радость в чистом виде." },
+
+  plant      = { name = "Цветок",            cat = "decor", cost = 60,   level = 1, comfort = 2 },
+  cactus     = { name = "Кактус",            cat = "decor", cost = 45,   level = 1, comfort = 1 },
+  bin        = { name = "Корзина",           cat = "decor", cost = 25,   level = 1, comfort = 0.5 },
+  ficus      = { name = "Фикус",             cat = "decor", cost = 140,  level = 1, comfort = 3 },
+  palm       = { name = "Пальма",            cat = "decor", cost = 220,  level = 2, comfort = 4 },
+  lamp       = { name = "Торшер",            cat = "decor", cost = 110,  level = 1, comfort = 2, power = 1 },
+  partition  = { name = "Перегородка",       cat = "decor", cost = 90,   level = 1, comfort = 0, desc = "Заслоняет от шума." },
+  printer    = { name = "Принтер",           cat = "decor", cost = 420,  level = 1, comfort = 0, power = 3, noise = 1, desc = "Рядом с ним договоры оформляются на 25% быстрее." },
+  cabinet    = { name = "Картотека",         cat = "decor", cost = 180,  level = 1, comfort = 1 },
+  shelf      = { name = "Книжный шкаф",      cat = "decor", cost = 320,  level = 2, comfort = 3 },
+  painting   = { name = "Картина",           cat = "decor", cost = 160,  level = 1, comfort = 3 },
+  coatrack   = { name = "Вешалка",           cat = "decor", cost = 80,   level = 1, comfort = 1 },
+  rug        = { name = "Ковёр",             cat = "decor", cost = 200,  level = 1, comfort = 2, flat = true },
+  whiteboard = { name = "Белая доска",       cat = "decor", cost = 240,  level = 2, comfort = 1 },
+  tv         = { name = "Экран с графиками", cat = "decor", cost = 700,  level = 3, comfort = 3, power = 3 },
+  aquarium   = { name = "Аквариум",          cat = "decor", cost = 1200, level = 3, comfort = 7, power = 4 },
+}
+D.MAX_ITEM_LEVEL = 5   -- каждый уровень рабочего стола: +12% скорости
+
+-- ---------------- уровень фирмы ----------------
+D.levels = { 0, 60, 220, 650, 1600 }   -- очки репутации
+D.levelNames = { "Комнатка", "Уютный офис", "Студия", "Компания", "Корпорация" }
+
+-- ---------------- навыки и характеры ----------------
 D.skills = { "talk", "tidy", "brain", "art" }
-D.skillNames = { talk = "Болтливость", tidy = "Аккуратность", brain = "Ум", art = "Творчество" }
-
+D.skillNames = { talk = "Общение", tidy = "Аккуратность", brain = "Ум", art = "Творчество" }
 D.traits = {
-  chatter  = { name = "Болтун",        desc = "Звонит и продаёт на 50% быстрее.", mult = { talk = 1.5 } },
-  neat     = { name = "Аккуратист",    desc = "Бумаги и тесты на 40% быстрее.",   mult = { tidy = 1.4 } },
-  silly    = { name = "Дурашка",       desc = "Не дружит с умом, зато бумаги сортирует как чемпион.", mult = { brain = 0.5, tidy = 1.7 } },
-  genius   = { name = "Гений",         desc = "Ум +60%, но просит большую зарплату.", mult = { brain = 1.6 }, salary = 1.5 },
-  artist   = { name = "Художник",      desc = "Творческие дела на 50% быстрее.",  mult = { art = 1.5 } },
-  hasty    = { name = "Торопыга",      desc = "Бегает на 40% быстрее, иногда роняет работу.", walk = 1.4, fail = 0.08 },
-  sleepy   = { name = "Соня",          desc = "Быстро устаёт, но отдыхает вдвое лучше.", drain = 1.3, restMult = 2 },
-  coffee   = { name = "Кофеман",       desc = "Кофе действует вдвое сильнее.",    coffeeMult = 2 },
-  worker   = { name = "Трудяга",       desc = "Устаёт на 35% медленнее.",         drain = 0.65 },
-  lucky    = { name = "Везунчик",      desc = "15% шанс сделать вдвое больше.",   double = 0.15 },
-  soul     = { name = "Душа компании", desc = "Коллеги на этаже работают на 8% быстрее.", aura = 0.08 },
-  dreamer  = { name = "Мечтатель",     desc = "Опыт x2, но немного медленнее.",   xp = 2, all = 0.9 },
-  modest   = { name = "Скромняга",     desc = "Зарплата на 40% меньше.",          salary = 0.6 },
-  greedy   = { name = "Деловой",       desc = "Всё делает на 25% быстрее, зарплата +60%.", all = 1.25, salary = 1.6 },
-  owl      = { name = "Сова",          desc = "Вечером работает на 50% быстрее.", night = 1.5 },
-  cleaner  = { name = "Чистюля",       desc = "Добавляет этажу уюта.",            cozy = 3 },
-  seller   = { name = "Торгаш",        desc = "Продаёт на 15% дороже.",           sellBonus = 1.15 },
-  purr     = { name = "Позитивчик",    desc = "Почти никогда не грустит.",        moodKeep = true },
+  diligent  = { name = "Трудолюбие",       desc = "Устаёт на 30% медленнее.", drain = 0.7, good = true },
+  quick     = { name = "Шустрость",        desc = "Ходит на 30% быстрее.", walk = 1.3, good = true },
+  focused   = { name = "Сосредоточенность", desc = "Шум почти не мешает.", noise = 0.2, good = true },
+  friendly  = { name = "Душа компании",    desc = "Коллеги на этаже работают на 5% быстрее.", aura = 0.05, good = true },
+  lucky     = { name = "Везучесть",        desc = "Иногда делает вдвое больше.", double = 0.12, good = true },
+  learner   = { name = "Всё на лету",      desc = "Растёт вдвое быстрее.", xp = 2, good = true },
+  seller    = { name = "Торговая жилка",   desc = "Продаёт на 12% дороже.", sell = 1.12, good = true },
+  cheerful  = { name = "Неунывание",       desc = "Настроение почти не падает.", mood = 0.3, good = true },
+  modest    = { name = "Скромность",       desc = "Просит меньше денег.", salary = 0.82, good = true },
+  sleepy    = { name = "Сонливость",       desc = "Устаёт на 35% быстрее.", drain = 1.35 },
+  slow      = { name = "Неторопливость",   desc = "Ходит на 20% медленнее.", walk = 0.8 },
+  clumsy    = { name = "Неуклюжесть",      desc = "Иногда портит работу.", fail = 0.08 },
+  moody     = { name = "Обидчивость",      desc = "Настроение падает вдвое быстрее.", mood = 2.0 },
+  greedy    = { name = "Меркантильность",  desc = "Чаще просит прибавку.", raise = 2, salary = 1.12 },
+  gossip    = { name = "Болтливость",      desc = "Отвлекает соседей: этажу минус 4% скорости.", aura = -0.04 },
+  anxious   = { name = "Тревожность",      desc = "Шум мешает вдвое сильнее.", noise = 2 },
 }
-D.traitOrder = { "chatter", "neat", "silly", "genius", "artist", "hasty", "sleepy", "coffee", "worker", "lucky", "soul", "dreamer", "modest", "greedy", "owl", "cleaner", "seller", "purr" }
+D.traitOrder = { "diligent", "quick", "focused", "friendly", "lucky", "learner", "seller", "cheerful", "modest",
+                 "sleepy", "slow", "clumsy", "moody", "greedy", "gossip", "anxious" }
 
-D.rarities = {
-  { name = "Обычный",     color = "#c9ced8", min = 1, max = 5,  traits = 1, fee = 40 },
-  { name = "Хороший",     color = "#86e08a", min = 3, max = 7,  traits = 1, fee = 180 },
-  { name = "Отличный",    color = "#7fb8ff", min = 5, max = 9,  traits = 2, fee = 900 },
-  { name = "Легендарный", color = "#ffcf4d", min = 8, max = 10, traits = 3, fee = 6000 },
-}
-
-D.resumeExp = {
-  "3 года спал на клавиатуре в крупной фирме", "был старшим по печенькам", "работал автоответчиком", "охранял степлер",
-  "полгода считал скрепки", "стажировался у кота соседа", "руководил отделом обнимашек", "носил важные бумажки туда-сюда",
-  "дегустировал кофе", "играл в офисе на укулеле", "чинил принтер взглядом", "был талисманом бухгалтерии",
-  "опыта нет, зато есть желание", "продавал снег пингвинам", "разводил фикусы", "отвечал за пятницу",
-}
-D.resumeAbout = {
-  "Люблю обед.", "Умею делать вид, что занят.", "Пунктуален по четвергам.", "Не кусаюсь (почти).",
-  "Приношу с собой плед.", "Знаю все клавиши, кроме одной.", "Считаю до ста без бумажки.", "Обожаю звук степлера.",
-  "Стрессоустойчив, если есть печенька.", "Могу работать в команде и в коробке.", "Мама говорит, я талант.", "Честно читаю инструкции.",
-}
-D.resumeDream = {
-  "стать директором", "накопить на домик", "увидеть море", "получить свой кактус", "сесть в кресло на колёсиках",
-  "полететь на ракете", "открыть пекарню", "выспаться", "придумать игру", "быть работником месяца",
-}
-
--- ---------------- улучшения фирмы ----------------
-D.upgradeOrder = { "ads", "speed", "shoes", "desks", "training", "hr", "coffeeUp", "accountant", "storage", "autosell" }
+-- ---------------- развитие фирмы ----------------
+D.upgradeOrder = { "brand", "tools", "shoes", "chairs", "training", "ads", "hr" }
 D.upgrades = {
-  ads        = { name = "Реклама",            desc = "Все товары дороже на 10%.",                cost = 600,   grow = 2.0, max = 25 },
-  speed      = { name = "Крутые инструменты", desc = "Вся работа быстрее на 8%.",                cost = 900,   grow = 2.0, max = 25 },
-  shoes      = { name = "Мягкие тапочки",     desc = "Сотрудники ходят быстрее на 12%.",         cost = 250,   grow = 1.9, max = 10 },
-  desks      = { name = "Рабочие места",      desc = "+1 сотрудник на каждый этаж.",             cost = 1200,  grow = 3.0, max = 6 },
-  training   = { name = "Курсы",              desc = "Опыт копится на 30% быстрее.",             cost = 700,   grow = 2.0, max = 10 },
-  hr         = { name = "Отдел кадров",       desc = "Чаще приходят редкие кандидаты.",          cost = 800,   grow = 2.6, max = 8 },
-  coffeeUp   = { name = "Вкусные зёрна",      desc = "Отдых восстанавливает на 15% больше.",     cost = 400,   grow = 2.0, max = 8 },
-  accountant = { name = "Бухгалтер",          desc = "Зарплаты меньше на 6%.",                   cost = 1500,  grow = 2.4, max = 8 },
-  storage    = { name = "Гибкий график",      desc = "Энергия тратится на 8% медленнее.",        cost = 1100,  grow = 2.3, max = 8 },
-  autosell   = { name = "Интернет-магазин",   desc = "Раз в день сам продаёт часть излишков.",   cost = 5000,  grow = 3.0, max = 5 },
+  brand    = { name = "Узнаваемый бренд",  desc = "Все товары дороже на 6%.",          cost = 1500, grow = 2.0, max = 10 },
+  tools    = { name = "Хорошие программы", desc = "Вся работа быстрее на 6%.",         cost = 1800, grow = 2.1, max = 10 },
+  shoes    = { name = "Удобная обувь",     desc = "Все ходят быстрее на 8%.",          cost = 700,  grow = 2.0, max = 6 },
+  chairs   = { name = "Дорогие кресла",    desc = "Энергия тратится на 8% медленнее.", cost = 900,  grow = 2.0, max = 8 },
+  training = { name = "Курсы",             desc = "Сотрудники растут на 30% быстрее.", cost = 1200, grow = 2.1, max = 6 },
+  ads      = { name = "Реклама",           desc = "Рынок берёт на 20% больше товара.", cost = 1600, grow = 1.9, max = 10 },
+  hr       = { name = "Имя работодателя",  desc = "Приходят кандидаты посильнее.",     cost = 1300, grow = 2.4, max = 5 },
 }
 
 -- ---------------- цели ----------------
--- stat: имя показателя из sim.stat(); need: сколько нужно
 D.goals = {
-  { text = "Прими на работу первого сотрудника (вкладка «Резюме»)", stat = "hired",     need = 1,   reward = 50 },
-  { text = "Составь маршрут: выбери сотрудника и нажми «Маршрут»",  stat = "routes",    need = 1,   reward = 50 },
-  { text = "Получи 5 заявок по телефону",                           stat = "made_lead", need = 5,   reward = 50 },
-  { text = "Рассортируй бумаги: сделай 5 договоров",                stat = "made_contract", need = 5, reward = 80 },
-  { text = "Заработай $300",                                        stat = "earned",    need = 300, reward = 150 },
-  { text = "В команде 3 сотрудника",                                stat = "workers",   need = 3,   reward = 200 },
-  { text = "Улучши любую станцию (кликни по ней)",                  stat = "stUp",      need = 1,   reward = 200 },
-  { text = "Купи 2-й этаж (кнопка слева)",                          stat = "floors",    need = 2,   reward = 500 },
-  { text = "Напиши 10 программ",                                    stat = "made_program", need = 10, reward = 800 },
-  { text = "Выполни заказ клиента",                                 stat = "orders",    need = 1,   reward = 600 },
-  { text = "В команде 8 сотрудников",                               stat = "workers",   need = 8,   reward = 1500 },
-  { text = "Подписки приносят $5 в секунду",                        stat = "subs",      need = 5,   reward = 2500 },
-  { text = "Открой Дизайн-студию (3 этажа)",                        stat = "floors",    need = 3,   reward = 3000 },
-  { text = "Сделай 20 дизайнов",                                    stat = "made_design", need = 20, reward = 5000 },
-  { text = "Заработай $50 000 всего",                               stat = "earned",    need = 50000, reward = 7000 },
-  { text = "Открой Фабрику игрушек (4 этажа)",                      stat = "floors",    need = 4,   reward = 8000 },
-  { text = "Упакуй 30 подарков",                                    stat = "made_gift", need = 30,  reward = 15000 },
-  { text = "В команде 20 сотрудников",                              stat = "workers",   need = 20,  reward = 25000 },
-  { text = "Открой Лабораторию (5 этажей)",                         stat = "floors",    need = 5,   reward = 30000 },
-  { text = "Сделай первое изобретение",                             stat = "made_invention", need = 1, reward = 20000 },
-  { text = "Заработай $1 000 000 всего",                            stat = "earned",    need = 1000000, reward = 100000 },
-  { text = "Выпусти 10 игр",                                        stat = "made_game", need = 10,  reward = 150000 },
-  { text = "Открой Космодром (7 этажей)",                           stat = "floors",    need = 7,   reward = 300000 },
-  { text = "Запусти ракету!",                                       stat = "launches",  need = 1,   reward = 500000 },
-  { text = "Открой филиал в новом городе (вкладка «Фирма»)",        stat = "stars",     need = 1,   reward = 1000 },
-  { text = "Башня из 10 этажей",                                    stat = "floors",    need = 10,  reward = 5000000 },
-  { text = "Империя: заработай $1 000 000 000",                     stat = "earned",    need = 1000000000, reward = 100000000 },
+  { text = "Открой «Стройку» и поставь стол менеджера", stat = "item_phone", need = 1, reward = 100 },
+  { text = "Нажми «Найм» и проведи собеседование", stat = "hired", need = 1, reward = 100 },
+  { text = "Выбери сотрудника и нарисуй ему путь", stat = "paths", need = 1, reward = 100 },
+  { text = "Продай первый договор: телефон, оформление, продажи", stat = "sold_contract", need = 1, reward = 150 },
+  { text = "Заработай $1 500", stat = "earned", need = 1500, reward = 300 },
+  { text = "Возьми в команду 3 человек", stat = "workers", need = 3, reward = 400 },
+  { text = "Дорасти до 2-го уровня фирмы", stat = "level", need = 2, reward = 600 },
+  { text = "Выполни заказ клиента", stat = "orders", need = 1, reward = 700 },
+  { text = "Расширь офис", stat = "size", need = 2, reward = 900 },
+  { text = "Сделай 5 сайтов", stat = "made_site", need = 5, reward = 1500 },
+  { text = "Дорасти до 3-го уровня фирмы", stat = "level", need = 3, reward = 2000 },
+  { text = "Набери 10 подписчиков", stat = "subs", need = 10, reward = 3000 },
+  { text = "Открой второй этаж", stat = "floors", need = 2, reward = 4000 },
+  { text = "Выпусти 5 приложений", stat = "made_app", need = 5, reward = 6000 },
+  { text = "Дорасти до 4-го уровня фирмы", stat = "level", need = 4, reward = 8000 },
+  { text = "Выпусти игру", stat = "made_game", need = 1, reward = 15000 },
+  { text = "Стань корпорацией: 5-й уровень", stat = "level", need = 5, reward = 30000 },
+  { text = "Заработай $1 000 000", stat = "earned", need = 1000000, reward = 100000 },
 }
-
-D.ranks = {
-  { 0, "Каморка" }, { 2000, "Уютный офис" }, { 15000, "Маленькая фирма" }, { 80000, "Компания" },
-  { 500000, "Большая компания" }, { 3000000, "Корпорация" }, { 25000000, "Мега-корпорация" }, { 1000000000, "Империя милоты" },
-}
-D.PRESTIGE_AT = 500000
-D.cities = { "Алматы", "Астана", "Шымкент", "Токио", "Париж", "Нью-Йорк", "Луна", "Марс" }
 
 return D

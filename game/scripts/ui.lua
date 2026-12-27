@@ -1,23 +1,27 @@
--- Милый Офис: весь интерфейс (панели, резюме, магазин, маршруты). Координаты — для экрана 1600x900.
+-- Интерфейс: верхняя строка, нижнее меню, одна боковая панель по запросу, кабинет найма.
+-- Координаты — для окна 1600x900, дальше масштабируется.
 local D = require("scripts/data")
+local G_ = require("scripts/gen")
+local GEOM = require("scripts/geom")
 local sim = require("scripts/sim")
 local V = require("scripts/view")
+
 local U = {}
-local floor, min, max, ceil = math.floor, math.min, math.max, math.ceil
+local floor, min, max, ceil, abs = math.floor, math.min, math.max, math.ceil, math.abs
 
-local G                 -- общее состояние из main.lua (режим, выбранный сотрудник…)
+local BG, CARD, CARD2, LINE = "#20242fee", "#2b303d", "#343a49", "#404759"
+local TEXT, MUTED, DIM = "#e4e6eb", "#9aa2b2", "#6d7587"
+local ACCENT, GOOD, BAD, GOLD = "#5f7fb0", "#6fa87c", "#b96a62", "#cfae6b"
+
+local G                                   -- общее состояние из main.lua
 local W, H, S = 1600, 900, 1
-local slots, order = {}, { "overlay", "goal", "floors", "stock", "order", "top", "right", "card", "popup", "hint", "toast", "modal" }
-local toasts = {}
-local bars = {}
-local building          -- какая часть интерфейса сейчас строится
+local slots, order = {}, { "bubbles", "top", "tools", "floors", "rotate", "side", "hint", "room_left", "room_right",
+  "room_bottom", "toast", "modal" }
+local toasts, pops = {}, {}
 
-local INK, SOFT = "#4a3b52", "#8a7b94"
-local PAPER, CARD, LINE = "#fffaf3", "#f6ecf0", "#e7d3df"
-local PINK, MINT, BLUE, YELLOW, GREY, RED = "#ff85ab", "#6fcf9f", "#6fb2ff", "#ffcf5c", "#d8d2de", "#ff8080"
-U.money = sim.money
+local money = sim.money
 
--- ---------------- мелкие детали ----------------
+-- ====================================================================== детали
 local function shade(hex, k)
   local c = Color(hex)
   if k < 0 then return Color(c.r * (1 + k), c.g * (1 + k), c.b * (1 + k), c.a) end
@@ -27,722 +31,885 @@ end
 local function panel(p, x, y, w, h, color, radius, border)
   local n = Panel.new()
   n.position, n.size = Vector2(x, y), Vector2(w, h)
-  n.color = color or PAPER
-  n.corner_radius = radius or 14
-  if border then n.border_color = border; n.border_width = 2 else n.border_width = 0 end
+  n.color = color or CARD
+  n.corner_radius = radius or 8
+  if border then n.border_color = border; n.border_width = 1.5 else n.border_width = 0 end
   p:add_child(n)
   return n
 end
--- панель верхнего уровня: запоминаем прямоугольник, чтобы клики не проваливались в офис
-local function window(slot, anchor, x, y, w, h, color, radius, border)
-  local n = panel(slot.box, x, y, w, h, color or PAPER, radius or 18, border or LINE)
+
+local function window(sl, anchor, x, y, w, h, color)
+  local n = panel(sl.box, x, y, w, h, color or BG, 12, LINE)
   n.anchor = anchor
-  slot.rects[#slot.rects + 1] = { a = anchor, x = x, y = y, w = w, h = h }
+  sl.rects[#sl.rects + 1] = { a = anchor, x = x, y = y, w = w, h = h }
   return n
 end
-local function label(p, x, y, w, h, txt, size, color, align)
+
+local function label(p, x, y, w, h, text, size, color, align)
   local n = Label.new()
   n.position, n.size = Vector2(x, y), Vector2(w, h)
-  n.text = txt
-  n.font_size = size or 18
-  n.font_color = color or INK
+  n.text = text
+  n.font_size = size or 16
+  n.font_color = color or TEXT
   n.outline = false
   n.horizontal_alignment = align or 0
   n.vertical_alignment = 1
   p:add_child(n)
   return n
 end
-local function para(p, x, y, w, h, txt, size, color)
-  local n = label(p, x, y, w, h, txt, size, color)
+
+local function para(p, x, y, w, h, text, size, color, align)
+  local n = label(p, x, y, w, h, text, size, color, align)
   n.vertical_alignment = 0
   n.autowrap = true
   return n
 end
-local function button(p, x, y, w, h, txt, color, fn, size, ink)
+
+local function button(p, x, y, w, h, text, color, fn, size, ink, align)
   local b = Button.new()
   b.position, b.size = Vector2(x, y), Vector2(w, h)
-  b.text = txt
-  b.font_size = size or 17
-  b.font_color = ink or INK
-  b.color_normal = color
-  b.color_hover = shade(color, 0.3)
-  b.color_pressed = shade(color, -0.15)
-  b.border_color = shade(color, -0.18)
-  b.border_hover = PINK
-  b.border_width = 1.5
-  b.corner_radius = 10
+  b.text = text
+  b.font_size = size or 15
+  b.font_color = ink or TEXT
+  b.color_normal = color or CARD2
+  b.color_hover = shade(color or CARD2, 0.12)
+  b.color_pressed = shade(color or CARD2, -0.18)
+  b.border_color = shade(color or CARD2, 0.08)
+  b.border_hover = "#8ea6cc"
+  b.border_width = 1
+  b.corner_radius = 8
+  if align then b.horizontal_alignment = align end
   p:add_child(b)
-  local owner = building
-  b:connect("pressed", function()
-    -- движок не заслоняет кнопки окном поверх них, поэтому проверяем сами
-    if (G.modal and owner ~= "modal") or (G.choose and owner ~= "popup" and owner ~= "modal") then return end
-    G.queue(fn)
-  end)
+  b:connect("pressed", function() G.queue(fn) end)
   return b
 end
-local function rect(p, x, y, w, h, color)
-  local n = ColorRect.new()
-  n.position, n.size = Vector2(x, y), Vector2(max(0, w), h)
-  n.color = color
+
+local function image(p, x, y, w, h, path, tint)
+  local n = TextureRect.new()
+  n.position, n.size = Vector2(x, y), Vector2(w, h)
+  n.texture = path
+  n.stretch_mode = 1
+  if tint then n.modulate = Color(tint) end
   p:add_child(n)
   return n
 end
-local function bar(p, x, y, w, h, value, color)
-  panel(p, x, y, w, h, "#eadfe6", h / 2)
-  local f = panel(p, x, y, max(h, w * value), h, color, h / 2)
-  local last = value
-  return function(v)
-    v = max(0, min(1, v))
-    if math.abs(v - last) > 0.005 then last = v; f.size = Vector2(max(h, w * v), h) end
+
+local function bar(p, x, y, w, h, v, color)
+  panel(p, x, y, w, h, "#1a1e27", h / 2)
+  local f = panel(p, x, y, max(h, w * v), h, color, h / 2)
+  local last = v
+  return function(nv, c)
+    nv = max(0, min(1, nv))
+    if abs(nv - last) > 0.004 then last = nv; f.size = Vector2(max(h, w * nv), h) end
+    if c then f.color = c end
   end
 end
 
-local function upd(slot, fn) slot.upd[#slot.upd + 1] = fn; fn() end
-local function setText(n, t) if n.text ~= t then n.text = t end end
-local function setDisabled(b, v) v = v and true or false; if b.disabled ~= v then b.disabled = v end end
-
-local function result(ok, err)
-  if not ok and err then U.toast(err, "#ffb0a0"); G.sound("oops") end
-  if ok then G.changed() end
-end
-
-local function workerState(w)
-  if w.state == "sleep" then return "спит от усталости", RED end
-  if #w.route == 0 then return "стоит без маршрута", "#d68a00" end
-  if w.state == "walk" then return "идёт", SOFT end
-  if w.state == "work" then return w.msg or "работает", "#2f9a6a" end
-  return w.msg or "думает", "#d0605a"
-end
-
-local function traitNames(t)
-  local r = {}
-  for _, k in ipairs(t) do r[#r + 1] = D.traits[k].name end
-  return table.concat(r, ", ")
-end
-
-local function skillLine(c)
-  local s = c.skills
-  return "Болт " .. s.talk .. "   Аккур " .. s.tidy .. "   Ум " .. s.brain .. "   Творч " .. s.art .. "   Ноги " .. c.speed
-end
-
-local function actionChain(a)
-  local A = D.actions[a]
+-- портрет из слоёв той же внешности, что и 3D-модель
+local function portrait(p, x, y, w, h, look, bg)
+  panel(p, x, y, w, h, bg or "#46506a", 8)
   local parts = {}
-  if A.ins then
-    for _, g in ipairs(D.goodsOrder) do if A.ins[g] then parts[#parts + 1] = A.ins[g] .. " " .. D.goods[g].one end end
-    parts = { table.concat(parts, " + ") }
-  end
-  local left = parts[1] or ""
-  local right = ""
-  if A.outs then
-    for g, q in pairs(A.outs) do right = q .. " " .. D.goods[g].one end
-  elseif A.sell and A.sell ~= "best" then right = sim.money(sim.price(A.sell)) .. " за штуку"
-  elseif A.sell then right = "деньги"
-  elseif A.special == "subscribe" then right = "доход в секунду"
-  elseif A.special == "ship" or A.special == "launch" then right = "деньги"
-  elseif A.special == "meeting" then right = "ускорение всем"
-  elseif A.special == "sweep" then right = "уют на этаже"
-  elseif A.rest then
-    local r = {}
-    if A.rest.energy then r[#r + 1] = "энергия" end
-    if A.rest.mood then r[#r + 1] = "настроение" end
-    if A.rest.cost then r[#r + 1] = "-$" .. A.rest.cost end
-    right = table.concat(r, ", ")
-  end
-  if left ~= "" then return left .. "  ->  " .. right end
-  return right
+  for _, part in ipairs(G_.parts(look)) do if part.photo then parts[#parts + 1] = part end end
+  table.sort(parts, function(a, b) return a.order < b.order end)
+  for _, part in ipairs(parts) do image(p, x, y, w, h, "res://ui/face/" .. part.photo .. ".png", part.color) end
 end
 
--- ---------------- уведомления ----------------
-function U.toast(txt, color)
-  if #toasts > 0 and toasts[#toasts].text == txt then toasts[#toasts].t = 0; return end
-  toasts[#toasts + 1] = { text = txt, color = color or "#ffffff", t = 0 }
-  if #toasts > 4 then table.remove(toasts, 1) end
+local function upd(sl, fn) sl.upd[#sl.upd + 1] = fn; fn() end
+local function setText(n, t) if n.text ~= t then n.text = t end end
+local function result(ok, err) if not ok and err then U.toast(err, BAD) else G.changed() end end
+
+local function closeButton(p, w) button(p, w - 40, 8, 32, 30, "x", CARD2, function() G.cancel(true) end, 16) end
+local function title(p, w, text, sub)
+  label(p, 16, 8, w - 70, 28, text, 20)
+  if sub then label(p, 16, 34, w - 32, 18, sub, 13, MUTED) end
+  closeButton(p, w)
+end
+
+-- ====================================================================== уведомления
+function U.toast(text, color)
+  if #toasts > 0 and toasts[#toasts].text == text then toasts[#toasts].t = 0; return end
+  toasts[#toasts + 1] = { text = text, color = color or TEXT, t = 0 }
+  if #toasts > 3 then table.remove(toasts, 1) end
   if slots.toast then slots.toast.key = nil end
 end
 
--- ---------------- верхняя панель ----------------
+function U.pop(id, text, color)
+  if #pops < 24 then pops[#pops + 1] = { id = id, text = text, color = color, t = 0 } end
+end
+
+-- ====================================================================== верхняя строка
 local function buildTop(sl)
-  local p = window(sl, 1, 0, 8, 1580, 50)
-  local money = label(p, 18, 0, 210, 50, "", 30, "#2f9a6a")
-  local inc = label(p, 232, 4, 230, 22, "", 15, SOFT)
-  local subs = label(p, 232, 25, 230, 22, "", 15, SOFT)
-  local rank = label(p, 470, 4, 260, 22, "", 17, "#c2588a")
-  local team = label(p, 470, 25, 300, 22, "", 15, SOFT)
-  local day = label(p, 770, 4, 260, 22, "", 16, INK)
-  local dayBar = bar(p, 770, 31, 250, 10, 0, YELLOW)
-  local pay = label(p, 1040, 0, 230, 50, "", 15, SOFT)
-  upd(sl, function()
-    local s = sim.S
-    setText(money, sim.money(s.money))
-    setText(inc, "продажи ~" .. sim.money(s.income) .. " в мин")
-    setText(subs, s.subs > 0 and string.format("подписки $%.1f в сек", s.subs) or "")
-    setText(rank, sim.rank() .. (s.stars > 0 and ("  (звёзд: " .. s.stars .. ")") or ""))
-    setText(team, sim.city() .. " · команда " .. #s.workers .. " из " .. sim.capacity())
-    setText(day, "День " .. s.day .. (sim.night() and " · вечер" or " · день") .. (s.boost > 0 and "  УСКОРЕНИЕ" or "") .. (s.promo > 0 and "  ЦЕНЫ x2" or ""))
-    dayBar(s.dayT / D.DAY)
-    setText(pay, "зарплата в конце дня: " .. sim.money(sim.payroll()))
-  end)
-  local names = { "Пауза", "x1", "x2", "x3" }
-  for i = 0, 3 do
-    local x = 1292 + i * 70 + (i > 0 and 8 or 0)
-    button(p, x, 8, i == 0 and 72 or 64, 34, names[i + 1], G.speed == i and PINK or GREY, function() G.speed = i; G.dirty = true end, 17)
-  end
-end
-
--- ---------------- цель ----------------
-local function buildGoal(sl)
-  local p = window(sl, 0, 10, 66, 340, 78, "#fff3d6", 16, "#f2d48a")
-  label(p, 14, 4, 312, 20, "ЦЕЛЬ " .. min(sim.S.goal, #D.goals) .. " из " .. #D.goals, 14, "#b07d10")
+  local p = window(sl, 1, 0, 8, 1580, 52)
+  local cash = label(p, 18, 0, 190, 52, "", 28, "#9fd3a8")
+  local day = label(p, 214, 5, 150, 20, "", 14, TEXT)
+  local dayBar = bar(p, 214, 32, 140, 8, 0, ACCENT)
+  local lvl = label(p, 386, 5, 240, 20, "", 14, GOLD)
+  local lvlBar = bar(p, 386, 32, 220, 8, 0, GOLD)
   local g = D.goals[sim.S.goal]
-  if not g then
-    para(p, 14, 26, 312, 48, "Все цели выполнены. Ты легенда!", 16)
-    return
-  end
-  para(p, 14, 24, 312, 36, g.text, 15)
-  local pr = label(p, 14, 58, 312, 16, "", 13, SOFT)
-  upd(sl, function()
-    local v = sim.stat(g.stat)
-    local function f(x) if x >= 10000 then return sim.money(x):sub(2) end return tostring(floor(x)) end
-    setText(pr, "сделано " .. f(min(v, g.need)) .. " из " .. f(g.need) .. " · награда " .. sim.money(g.reward))
-  end)
-end
-
--- ---------------- этажи ----------------
-local function buildFloors(sl)
-  local n = #sim.S.floors
-  local shown = min(n, 7)
-  local first = max(1, min(V.floor - 3, n - shown + 1))
-  local h = 34 + shown * 38 + 62
-  local p = window(sl, 0, 10, 152, 176, h)
-  label(p, 0, 4, 176, 24, "ЭТАЖИ", 14, SOFT, 1)
-  for k = 0, shown - 1 do
-    local f = first + shown - 1 - k
-    local name = D.floorName(f)
-    button(p, 8, 30 + k * 38, 160, 34, f .. ". " .. name, V.floor == f and PINK or CARD, function()
-      V.floor = f; G.cancel(); G.selStation = nil; G.dirty = true
-    end, 14)
-  end
-  local y = 34 + shown * 38
-  local b = button(p, 8, y, 160, 54, "", MINT, function()
-    local ok, err = sim.buyFloor()
-    if ok then V.floor = #sim.S.floors; G.cancel(); G.selStation = nil end
-    result(ok, err)
-  end, 15)
-  upd(sl, function()
-    local c = sim.nextFloorCost()
-    setText(b, "+ Этаж " .. sim.money(c))
-    setDisabled(b, sim.S.money < c)
-  end)
-end
-
--- ---------------- склад ----------------
-local function buildStock(sl)
-  local list = {}
-  for _, g in ipairs(D.goodsOrder) do
-    local show = g == "lead" or g == "contract" or (sim.S.stats["made_" .. g] or 0) > 0 or sim.S.stock[g] > 0
-    if show then list[#list + 1] = g end
-  end
-  local p = window(sl, 6, 10, -10, 14 + #list * 96, 58)
-  for i, g in ipairs(list) do
-    local x = 10 + (i - 1) * 96
-    panel(p, x, 6, 90, 46, shade(D.goods[g].color, 0.45), 10, D.goods[g].color)
-    label(p, x, 7, 90, 18, D.goods[g].name, 12, INK, 1)
-    local v = label(p, x, 25, 90, 24, "", 20, INK, 1)
-    upd(sl, function() setText(v, tostring(floor(sim.S.stock[g]))) end)
-  end
-end
-
-local function buildOrder(sl)
-  local o = sim.S.order
-  if not o then return end
-  local p = window(sl, 6, 10, -76, 430, 74, "#e4f2ff", 16, "#a9d0f5")
-  label(p, 14, 4, 300, 20, "ЗАКАЗ: " .. o.client, 14, "#2f6fb0")
-  label(p, 14, 26, 300, 22, "нужно " .. o.qty .. " x " .. D.goods[o.good].one .. " — заплатят " .. sim.money(o.reward), 15)
-  local t = label(p, 14, 50, 300, 18, "", 13, SOFT)
-  local b = button(p, 322, 18, 96, 40, "Сдать", MINT, function() result(sim.completeOrder()) end, 17)
-  upd(sl, function()
-    local cur = sim.S.order
-    if not cur then return end
-    setText(t, "на складе " .. floor(sim.S.stock[cur.good]) .. " · осталось " .. ceil(cur.left) .. " сек")
-    setDisabled(b, sim.S.stock[cur.good] < cur.qty)
-  end)
-end
-
--- ---------------- правая панель ----------------
-local function pager(p, y, page, pages, set)
-  if pages <= 1 then return end
-  button(p, 14, y, 70, 30, "<", CARD, function() set((page - 2) % pages + 1) end)
-  label(p, 90, y, 208, 30, page .. " / " .. pages, 15, SOFT, 1)
-  button(p, 304, y, 70, 30, ">", CARD, function() set(page % pages + 1) end)
-end
-
-local function tabTeam(sl, p)
-  local ws = sim.S.workers
-  if #ws == 0 then
-    para(p, 20, 70, 350, 200, "Пока тут никого.\n\nОткрой вкладку «Резюме» и прими кого-нибудь на работу. Первые двое придут бесплатно.", 17)
-    return
-  end
-  local per = 10
-  local pages = ceil(#ws / per)
-  G.page.team = min(G.page.team or 1, pages)
-  local first = (G.page.team - 1) * per
-  for k = 1, per do
-    local w = ws[first + k]
-    if not w then break end
-    local y = 56 + (k - 1) * 70
-    local b = button(p, 14, y, 360, 64, "", CARD, function() G.select(w) end)
-    label(p, 26, y + 4, 230, 24, w.name .. " · " .. D.species[w.species].name, 17, INK)
-    label(p, 250, y + 4, 112, 24, "этаж " .. w.floor .. " · ур." .. w.level, 13, SOFT, 2)
-    local st = label(p, 26, y + 28, 200, 20, "", 14, SOFT)
-    label(p, 226, y + 28, 20, 20, "Э", 12, SOFT, 2)
-    local e = bar(p, 250, y + 34, 110, 8, w.energy / 100, MINT)
-    label(p, 226, y + 43, 20, 16, "Н", 12, SOFT, 2)
-    local m = bar(p, 250, y + 48, 110, 8, w.mood / 100, PINK)
-    upd(sl, function()
-      local t, c = workerState(w)
-      setText(st, t); st.font_color = c
-      e(w.energy / 100); m(w.mood / 100)
-    end)
-  end
-  pager(p, 788, G.page.team, pages, function(n) G.page.team = n; G.dirty = true end)
-end
-
-local function workerCard(sl, p, w)
-  local sp = D.species[w.species]
-  local R = D.rarities[w.rarity]
-  panel(p, 14, 54, 54, 54, sp.body, 27, R.color)
-  panel(p, 29, 70, 8, 8, "#2b2b36", 4); panel(p, 45, 70, 8, 8, "#2b2b36", 4); panel(p, 30, 83, 22, 14, sp.belly, 7)
-  label(p, 78, 52, 220, 28, w.name, 23)
-  label(p, 78, 79, 290, 18, sp.name .. " · " .. R.name .. " · уровень " .. w.level, 13, SOFT)
-  button(p, 302, 54, 72, 26, "Назад", CARD, function() G.select(nil) end, 14)
-  local st = label(p, 78, 96, 296, 18, "", 14)
-  label(p, 14, 120, 80, 16, "Энергия", 13, SOFT)
-  local e = bar(p, 100, 124, 274, 10, w.energy / 100, MINT)
-  label(p, 14, 138, 80, 16, "Настроение", 13, SOFT)
-  local m = bar(p, 100, 142, 274, 10, w.mood / 100, PINK)
-  upd(sl, function()
-    local t, c = workerState(w)
-    setText(st, t); st.font_color = c
-    e(w.energy / 100); m(w.mood / 100)
-  end)
-  local vals = { w.skills.talk, w.skills.tidy, w.skills.brain, w.skills.art, w.speed }
-  local names = { "Болтливость", "Аккуратность", "Ум", "Творчество", "Ноги" }
-  for i = 1, 5 do
-    local y = 160 + (i - 1) * 18
-    label(p, 14, y, 100, 16, names[i], 13, SOFT)
-    bar(p, 118, y + 4, 226, 9, min(1, vals[i] / 15), BLUE)
-    label(p, 348, y, 26, 16, tostring(vals[i]), 13, INK, 2)
-  end
-  local ty = 254
-  for _, k in ipairs(w.traits) do
-    para(p, 14, ty, 362, 34, D.traits[k].name .. ": " .. D.traits[k].desc, 13, "#7a4f8a")
-    ty = ty + 34
-  end
-  label(p, 14, 356, 362, 18, "Зарплата " .. sim.money(sim.salary(w)) .. " в день · сделано дел: " .. w.done, 13, SOFT)
-
-  label(p, 14, 380, 200, 22, "МАРШРУТ (по кругу)", 14, "#c2588a")
-  local lines = {}
-  for i = 1, sim.MAX_STEPS do
-    local s = w.route[i]
-    local y = 404 + (i - 1) * 21
-    if s then
-      local st2 = sim.stationAt(w.floor, s.x, s.y)
-      local place = st2 and D.stations[st2.key].name or "пол"
-      lines[i] = label(p, 14, y, 362, 20, i .. ". " .. D.actions[s.a].name .. "  ·  " .. place, 14)
-    end
-  end
-  if #w.route == 0 then
-    para(p, 14, 406, 362, 80, "Пусто — сотрудник сам не работает!\nНажми «Задать маршрут» и кликай по клеткам офиса по порядку.", 15, "#d0605a")
-  end
-  upd(sl, function()
-    for i, l in pairs(lines) do
-      local col = (w.step == i) and "#e0447c" or INK
-      if l.font_color ~= Color(col) then l.font_color = col end
-    end
-  end)
-
-  button(p, 14, 664, 362, 40, G.mode == "route" and "Готово" or "Задать маршрут", G.mode == "route" and MINT or PINK, function()
-    if G.mode == "route" then G.cancel() else G.startRoute(w) end
-  end, 19)
-  button(p, 14, 710, 178, 30, "Убрать последний", CARD, function() sim.popStep(w); G.changed() end, 14)
-  button(p, 196, 710, 178, 30, "Очистить", CARD, function() sim.clearRoute(w); G.changed() end, 14)
-  button(p, 14, 744, 178, 30, "Копировать маршрут", CARD, function()
-    G.clip = { floor = w.floor, route = sim.copyRoute(w) }
-    U.toast("Маршрут скопирован. Открой другого сотрудника и вставь."); G.dirty = true
-  end, 14)
-  local paste = button(p, 196, 744, 178, 30, "Вставить маршрут", CARD, function()
-    if not G.clip then return end
-    if G.clip.floor ~= w.floor then U.toast("Этот маршрут с этажа " .. G.clip.floor .. ". Сначала переведи туда сотрудника.", "#ffb0a0"); return end
-    sim.pasteRoute(w, G.clip.route); G.changed()
-  end, 14)
-  setDisabled(paste, not G.clip)
-  local function move(d)
-    local f = w.floor + d
-    local ok, err = sim.moveWorker(w, f)
-    if ok then V.floor = f; G.cancel() end
-    result(ok, err)
-  end
-  local down = button(p, 14, 782, 118, 30, "Этажом ниже", CARD, function() move(-1) end, 13)
-  local up = button(p, 136, 782, 118, 30, "Этажом выше", CARD, function() move(1) end, 13)
-  setDisabled(down, w.floor <= 1); setDisabled(up, w.floor >= #sim.S.floors)
-  button(p, 258, 782, 116, 30, "Уволить", "#ffd0d0", function()
-    G.confirm("Уволить " .. w.name .. "?", function() sim.fire(w); G.select(nil); G.changed() end)
-  end, 14)
-end
-
-local function tabResume(sl, p)
-  local inbox = sim.S.inbox
-  local sb = button(p, 14, 54, 360, 34, "", YELLOW, function() result(sim.search()) end, 16)
-  upd(sl, function()
-    setText(sb, "Дать объявление: 4 новых за " .. sim.money(sim.searchCost()))
-    setDisabled(sb, sim.S.money < sim.searchCost())
-  end)
-  if #inbox == 0 then para(p, 20, 110, 350, 60, "Писем пока нет. Новое резюме приходит каждые 30 секунд.", 16) end
-  local shown = 0
-  for i = #inbox, 1, -1 do
-    local c = inbox[i]
-    if shown >= 4 then break end
-    local y = 94 + shown * 182
-    shown = shown + 1
-    local R = D.rarities[c.rarity]
-    panel(p, 14, y, 360, 176, "#ffffff", 14, R.color)
-    panel(p, 24, y + 10, 40, 40, D.species[c.species].body, 20, R.color)
-    panel(p, 35, y + 22, 6, 6, "#2b2b36", 3); panel(p, 47, y + 22, 6, 6, "#2b2b36", 3); panel(p, 36, y + 33, 16, 9, D.species[c.species].belly, 4)
-    label(p, 72, y + 8, 200, 22, c.name .. ", " .. string.lower(D.species[c.species].name), 17)
-    label(p, 72, y + 30, 200, 18, R.name, 13, "#8a6ab0")
-    label(p, 230, y + 8, 134, 20, "взнос " .. (c.fee == 0 and "0" or sim.money(c.fee)), 13, SOFT, 2)
-    label(p, 230, y + 28, 134, 20, "ЗП " .. sim.money(sim.salary(c)) .. "/день", 13, SOFT, 2)
-    label(p, 24, y + 54, 342, 18, skillLine(c), 13, "#2f6fb0")
-    label(p, 24, y + 72, 342, 18, "Характер: " .. traitNames(c.traits), 13, "#7a4f8a")
-    para(p, 24, y + 92, 342, 46, "Опыт: " .. c.exp .. ". " .. c.about .. " Мечта: " .. c.dream .. ".", 12, SOFT)
-    local hb = button(p, 24, y + 140, 222, 30, "Принять на работу", MINT, function()
-      local ok, res = sim.hire(sim.inboxIndex(c), V.floor)
-      if ok then
-        V.floor = res.floor
-        G.changed()
-      else result(ok, res) end
-    end, 15)
-    button(p, 252, y + 140, 112, 30, "Отклонить", "#ffd9d9", function() sim.reject(sim.inboxIndex(c)); G.changed() end, 15)
-    upd(sl, function() setDisabled(hb, sim.S.money < c.fee or #sim.S.workers >= sim.capacity()) end)
-  end
-end
-
-local function tabShop(sl, p)
-  local list = {}
-  local nextFloor
-  for _, k in ipairs(D.stationOrder) do
-    local S_ = D.stations[k]
-    if sim.unlocked(k) then list[#list + 1] = k
-    elseif not nextFloor or S_.floor == nextFloor then nextFloor = S_.floor; list[#list + 1] = k end
-  end
-  local per = 8
-  local pages = ceil(#list / per)
-  G.page.shop = max(1, min(G.page.shop or 1, pages))
-  local first = (G.page.shop - 1) * per
-  label(p, 14, 50, 360, 20, "Купи предмет и поставь его на клетку этажа " .. V.floor, 13, SOFT, 1)
-  for k = 1, per do
-    local key = list[first + k]
-    if not key then break end
-    local St = D.stations[key]
-    local y = 76 + (k - 1) * 87
-    local open = sim.unlocked(key)
-    panel(p, 14, y, 360, 82, open and "#ffffff" or "#eeeaf0", 12, LINE)
-    label(p, 24, y + 4, 240, 24, St.name, 17, open and INK or SOFT)
-    para(p, 24, y + 30, 236, 48, St.desc, 13, SOFT)
-    if open then
-      local b = button(p, 266, y + 22, 100, 40, "", G.mode == "place" and G.placeKey == key and PINK or MINT, function()
-        G.startPlace(key)
-      end, 16)
-      upd(sl, function()
-        local c = sim.stationCost(key)
-        setText(b, sim.money(c))
-        setDisabled(b, sim.S.money < c)
-      end)
-    else
-      label(p, 262, y + 24, 106, 36, "этажей: " .. St.floor, 14, "#c2588a", 1)
-    end
-  end
-  pager(p, 782, G.page.shop, pages, function(n) G.page.shop = n; G.dirty = true end)
-end
-
-local function tabUp(sl, p)
-  for i, k in ipairs(D.upgradeOrder) do
-    local Up = D.upgrades[k]
-    local y = 54 + (i - 1) * 76
-    panel(p, 14, y, 360, 71, "#ffffff", 12, LINE)
-    label(p, 24, y + 3, 250, 24, Up.name .. "  " .. sim.up(k) .. "/" .. Up.max, 16)
-    para(p, 24, y + 30, 232, 38, Up.desc, 13, SOFT)
-    local b = button(p, 262, y + 16, 104, 40, "", YELLOW, function() result(sim.buyUpgrade(k)) end, 15)
-    upd(sl, function()
-      if sim.up(k) >= Up.max then setText(b, "Макс."); setDisabled(b, true)
-      else
-        local c = sim.upCost(k)
-        setText(b, sim.money(c)); setDisabled(b, sim.S.money < c)
-      end
-    end)
-  end
-end
-
-local function tabFirm(sl, p)
-  local info = para(p, 20, 56, 350, 250, "", 16)
+  panel(p, 646, 6, 626, 40, CARD, 8)
+  label(p, 660, 6, 70, 40, "ЦЕЛЬ", 12, DIM)
+  local gt = label(p, 712, 6, 470, 40, g and g.text or "Все цели выполнены. Ты легенда!", 15)
+  label(p, 1186, 6, 76, 40, g and ("+" .. money(g.reward)) or "", 14, GOLD, 2)
   upd(sl, function()
     local s = sim.S
-    setText(info, "Статус: " .. sim.rank() ..
-      "\nГород: " .. sim.city() ..
-      "\nВсего заработано: " .. sim.money(s.earned) ..
-      "\nСотрудников: " .. #s.workers .. " из " .. sim.capacity() ..
-      "\nЭтажей: " .. #s.floors ..
-      "\nУют на этом этаже: " .. sim.cozy(V.floor) ..
-      "\nЦены: x" .. string.format("%.2f", sim.priceMult()) ..
-      "\nЗаказов выполнено: " .. (s.stats.orders or 0) ..
-      "\nРакет запущено: " .. (s.stats.launches or 0))
+    setText(cash, money(s.money))
+    cash.font_color = s.money < 0 and "#e29a92" or "#9fd3a8"
+    setText(day, "День " .. s.day .. " · людей " .. #s.workers .. "/" .. sim.capacity())
+    dayBar(s.dayT / D.DAY)
+    local lo, hi = D.levels[s.level], D.levels[s.level + 1]
+    setText(lvl, D.levelNames[s.level] .. " · ур. " .. s.level)
+    lvlBar(hi and (s.rep - lo) / (hi - lo) or 1)
+    if g and g.need > 1 then setText(gt, g.text .. "  (" .. floor(min(sim.goalStat(g.stat), g.need)) .. "/" .. g.need .. ")") end
   end)
-  label(p, 20, 316, 350, 22, "ФИЛИАЛ В НОВОМ ГОРОДЕ", 15, "#c2588a")
-  para(p, 20, 342, 350, 80, "Начни заново в новом городе со звёздами: каждая звезда навсегда даёт +25% к ценам.", 14, SOFT)
-  local pb = button(p, 20, 424, 350, 44, "", YELLOW, function()
-    G.confirm("Открыть филиал? Офис начнётся заново, звёзды останутся.", function()
-      local ok, err = sim.prestige()
-      if ok then G.restart() end
-      result(ok, err)
-    end)
-  end, 16)
-  upd(sl, function()
-    local n = sim.prestigeGain()
-    setText(pb, n > 0 and ("Открыть филиал (+" .. n .. " зв.)") or ("Нужно заработать " .. sim.money(D.PRESTIGE_AT)))
-    setDisabled(pb, n < 1)
-  end)
-  button(p, 20, 486, 172, 36, sim.S.sound and "Звуки: вкл" or "Звуки: выкл", CARD, function() sim.S.sound = not sim.S.sound; G.changed() end, 15)
-  button(p, 198, 486, 172, 36, sim.S.music and "Музыка: вкл" or "Музыка: выкл", CARD, function() sim.S.music = not sim.S.music; G.changed() end, 15)
-  label(p, 20, 540, 350, 22, "КАК ИГРАТЬ", 15, "#c2588a")
-  para(p, 20, 566, 350, 200,
-    "1. Прими сотрудника по резюме.\n2. Задай ему маршрут: клетки по порядку и что делать на каждой.\n3. Следи за цепочками: заявка -> договор -> деньги.\n4. Добавь в маршрут отдых — он сработает, только когда сотрудник устал.\n5. Покупай станции, этажи и бонусы.\n\nПробел — пауза, 1 2 3 — скорость, Esc — отмена.", 14)
-  button(p, 20, 778, 350, 34, "Начать игру заново", "#ffd0d0", function()
-    G.confirm("Стереть весь прогресс и начать с нуля?", function() sim.new(0); G.restart() end)
-  end, 15)
+  local names = { [0] = "II", "1x", "2x", "3x" }
+  for i = 0, 3 do
+    button(p, 1290 + i * 48, 10, 44, 32, names[i], G.speed == i and ACCENT or CARD2, function() G.speed = i end, 14)
+  end
+  button(p, 1490, 10, 80, 32, "Меню", CARD2, function() G.openPanel("menu") end, 14)
 end
 
-local TABS = { { "team", "Команда" }, { "resume", "Резюме" }, { "shop", "Магазин" }, { "up", "Бонусы" }, { "firm", "Фирма" } }
-local function buildRight(sl)
-  local p = window(sl, 2, -10, 66, 388, 824)
-  for i, t in ipairs(TABS) do
-    local name = t[2]
-    if t[1] == "resume" and #sim.S.inbox > 0 then name = name .. " " .. #sim.S.inbox end
-    button(p, 8 + (i - 1) * 75, 8, 72, 36, name, G.tab == t[1] and PINK or CARD, function()
-      if G.tab == t[1] and t[1] == "team" then G.selected = nil end
-      G.tab = t[1]; G.cancel(); G.dirty = true
-    end, 13)
+-- ====================================================================== нижнее меню
+local TOOLS = { { "build", "Стройка" }, { "hire", "Найм" }, { "team", "Команда" }, { "orders", "Заказы" },
+  { "stock", "Склад" }, { "firm", "Фирма" } }
+
+local function badge(key)
+  if key == "hire" then return #sim.S.candidates end
+  if key == "team" then return #sim.S.raises end
+  if key == "orders" then
+    local n = 0
+    for _, o in ipairs(sim.S.orders) do if not o.taken then n = n + 1 end end
+    return n
   end
-  if G.tab == "team" then
-    if G.selected then workerCard(sl, p, G.selected) else tabTeam(sl, p) end
-  elseif G.tab == "resume" then tabResume(sl, p)
-  elseif G.tab == "shop" then tabShop(sl, p)
-  elseif G.tab == "up" then tabUp(sl, p)
-  else tabFirm(sl, p) end
+  return 0
 end
 
--- ---------------- карточка станции ----------------
-local function buildCard(sl)
-  local st = G.selStation
-  if not st or G.mode ~= "none" then return end
-  local Sd = D.stations[st.key]
-  local p = window(sl, 7, -120, -86, 460, 170, PAPER, 18, PINK)
-  label(p, 16, 6, 340, 28, Sd.name .. " · уровень " .. st.level, 20)
-  button(p, 420, 8, 30, 28, "X", CARD, function() G.selStation = nil; G.dirty = true end, 15)
-  para(p, 16, 38, 430, 40, Sd.desc, 14, SOFT)
-  local info = ""
-  local first = Sd.actions[1]
-  if first and D.actions[first].rest then
-    info = "Отдых быстрее: x" .. string.format("%.2f", sim.stationSpeed(st)) .. " · сильнее на " .. (8 * (st.level - 1)) .. "%"
-  elseif first then
-    info = "Скорость x" .. string.format("%.2f", sim.stationSpeed(st)) .. " · за раз: " .. sim.batch(st) .. " шт."
-  else
-    info = "Уют: " .. floor((Sd.cozy or 0) * (1 + 0.25 * (st.level - 1)))
+local function buildTools(sl)
+  local p = window(sl, 7, 0, -10, 852, 60)
+  for i, t in ipairs(TOOLS) do
+    local key, name = t[1], t[2]
+    local n = badge(key)
+    button(p, 8 + (i - 1) * 140, 8, 136, 44, n > 0 and (name .. "  " .. n) or name, G.panel == key and ACCENT or CARD2,
+      function() if key == "hire" then G.openRoom() else G.openPanel(key) end end, 17)
   end
-  label(p, 16, 80, 430, 20, info, 14, "#2f6fb0")
-  local b = button(p, 16, 114, 200, 42, "", MINT, function() result(sim.upgradeStation(st)) end, 16)
+end
+
+local function buildFloors(sl)
+  local p = window(sl, 6, 10, -10, 220, 60)
+  button(p, 8, 8, 44, 44, "<", CARD2, function() G.setFloor(V.floor - 1) end, 18)
+  label(p, 56, 0, 108, 60, "Этаж " .. V.floor .. " из " .. #sim.S.floors, 15, TEXT, 1)
+  button(p, 168, 8, 44, 44, ">", CARD2, function() G.setFloor(V.floor + 1) end, 18)
+end
+
+local function buildRotate(sl)
+  local p = window(sl, 8, -10, -10, 220, 60)
+  button(p, 8, 8, 44, 44, "<", CARD2, function() V.rotate(-1) end, 18)
+  label(p, 56, 0, 108, 60, "Камера\nQ / E", 13, MUTED, 1)
+  button(p, 168, 8, 44, 44, ">", CARD2, function() V.rotate(1) end, 18)
+end
+
+-- ====================================================================== боковая панель: стройка
+local SW, SH = 400, 750
+local PER_PAGE = 12
+
+local function itemCard(p, x, y, id)
+  local def = D.items[id]
+  local locked = def.level > sim.S.level
+  local sel = G.mode == "build" and G.placeId == id
+  button(p, x, y, 120, 126, "", sel and ACCENT or CARD, function()
+    if locked then U.toast("Откроется на уровне «" .. D.levelNames[def.level] .. "»", GOLD)
+    else G.startBuild(id) end
+  end)
+  image(p, x + 8, y + 4, 104, 76, "res://ui/item_" .. id .. ".png", locked and "#5a5f6c" or nil)
+  local name = para(p, x + 4, y + 80, 112, 28, def.name, 12, locked and DIM or TEXT, 1)
+  name.line_spacing = 1.05
+  local price = label(p, x + 4, y + 106, 112, 16, locked and ("ур. " .. def.level) or money(def.cost), 13, GOLD, 1)
+  return price, def, locked
+end
+
+local BUILD_TABS = { { "work", "Работа" }, { "rest", "Отдых" }, { "decor", "Декор" }, { "floor", "Этаж и полы" } }
+
+local function buildBuild(sl)
+  local p = window(sl, 2, -10, 68, SW, SH)
+  title(p, SW, "Стройка")
+  local widths, x = { 76, 76, 76, 140 }, 12
+  for i, t in ipairs(BUILD_TABS) do
+    button(p, x, 46, widths[i], 32, t[2], G.buildTab == t[1] and ACCENT or CARD2,
+      function() G.buildTab, G.buildPage = t[1], 1; G.cancel() end, 14)
+    x = x + widths[i] + 3
+  end
+  if G.buildTab == "floor" then
+    local F = sim.S.floors[V.floor]
+    local w, h = sim.sizeOf(V.floor)
+    panel(p, 12, 90, SW - 24, 118, CARD)
+    label(p, 24, 96, 340, 22, "Этаж " .. V.floor .. ": " .. w .. " x " .. h .. " клеток", 16)
+    local c = sim.expandCost(V.floor)
+    button(p, 24, 122, SW - 48, 34, c and ("Расширить этаж · " .. money(c)) or "Этаж максимального размера", c and ACCENT or CARD2,
+      function() result(sim.expand(V.floor)) end)
+    local fc = sim.floorCost()
+    button(p, 24, 162, SW - 48, 34, fc and ("Купить этаж " .. (#sim.S.floors + 1) .. " · " .. money(fc)) or "Все этажи куплены",
+      fc and GOOD or CARD2, function() result(sim.buyFloor()); G.setFloor(#sim.S.floors) end)
+    label(p, 16, 218, 360, 22, "Полы: выбери и красить по клеткам мышью", 14, MUTED)
+    for i, key in ipairs(D.finishOrder) do
+      local f = D.finishes[key]
+      local y = 244 + (i - 1) * 66
+      panel(p, 12, y, SW - 24, 60, (G.mode == "paint" and G.paintFin == key) and "#3c4a66" or CARD)
+      image(p, 20, y + 6, 48, 48, "res://tex/floor_" .. key .. ".png")
+      label(p, 78, y + 6, 160, 24, f.name, 15)
+      label(p, 78, y + 32, 160, 20, money(f.cost) .. " за клетку", 12, MUTED)
+      button(p, 222, y + 13, 70, 34, "Кисть", CARD2, function() G.startPaint(key) end, 13)
+      button(p, 298, y + 13, 82, 34, "Весь этаж", CARD2, function() result(sim.paintAll(V.floor, key)) end, 13)
+    end
+    return
+  end
+  local list = D.itemOrder[G.buildTab]
+  local pagesN = ceil(#list / PER_PAGE)
+  G.buildPage = max(1, min(G.buildPage, pagesN))
+  local prices = {}
+  for i = 1, PER_PAGE do
+    local id = list[(G.buildPage - 1) * PER_PAGE + i]
+    if id then
+      local cx, cy = 12 + ((i - 1) % 3) * 128, 88 + floor((i - 1) / 3) * 132
+      prices[#prices + 1] = { itemCard(p, cx, cy, id) }
+    end
+  end
+  if pagesN > 1 then
+    button(p, 12, 620, 90, 30, "< назад", CARD2, function() G.buildPage = G.buildPage - 1; G.changed() end, 13)
+    label(p, 108, 620, 184, 30, "стр. " .. G.buildPage .. " из " .. pagesN, 13, MUTED, 1)
+    button(p, 298, 620, 90, 30, "дальше >", CARD2, function() G.buildPage = G.buildPage + 1; G.changed() end, 13)
+  end
+  panel(p, 12, 660, SW - 24, 78, CARD)
+  local def = G.placeId and D.items[G.placeId]
+  local text = "Выбери предмет и щёлкни по полу.\nЩелчок по мебели на этаже — улучшить, передвинуть или продать."
+  if def then
+    text = def.name .. ". " .. (def.desc or ("Уют +" .. (def.comfort or 0) .. " рядом."))
+    if (def.power or 0) > 0 then text = text .. " Электричество " .. money(def.power) .. " в день." end
+  end
+  para(p, 22, 668, SW - 44, 64, text, 13, MUTED)
   upd(sl, function()
-    if st.level >= D.MAX_STATION_LEVEL then setText(b, "Максимум"); setDisabled(b, true)
-    else
-      local c = sim.upgradeCost(st)
-      setText(b, "Улучшить " .. sim.money(c)); setDisabled(b, sim.S.money < c)
+    for _, t in ipairs(prices) do
+      local price, d, locked = table.unpack(t)
+      if not locked then price.font_color = sim.S.money >= d.cost and GOLD or "#c4786f" end
     end
   end)
-  button(p, 224, 114, 108, 42, "Передвинуть", CARD, function() G.startMove(st) end, 14)
-  button(p, 340, 114, 106, 42, "Продать", "#ffd0d0", function()
-    G.confirm("Продать «" .. Sd.name .. "» за " .. sim.money(floor(Sd.cost * 0.5)) .. "?", function()
-      sim.sellStation(V.floor, st.x, st.y); G.selStation = nil; G.changed()
-    end)
-  end, 14)
 end
 
--- ---------------- выбор действия на клетке ----------------
-local function buildPopup(sl)
-  local c = G.choose
-  if not c then return end
-  local acts = c.actions
-  local cols = #acts > 5 and 2 or 1
-  local rows = ceil(#acts / cols)
-  local bw = 330
-  local w, h = cols * (bw + 8) + 20, 54 + rows * 52 + 46
-  local p = window(sl, 4, -200, 0, w, h, PAPER, 20, PINK)
-  label(p, 0, 8, w, 30, "Что делать здесь? (" .. c.title .. ")", 19, INK, 1)
-  for i, a in ipairs(acts) do
-    local col = (i - 1) % cols
-    local row = floor((i - 1) / cols)
-    local x, y = 14 + col * (bw + 8), 48 + row * 52
-    button(p, x, y, bw, 46, "", CARD, function() G.pickAction(a) end)
-    label(p, x, y + 3, bw, 22, D.actions[a].name, 16, INK, 1)
-    label(p, x, y + 24, bw, 18, actionChain(a), 12, SOFT, 1)
+-- ====================================================================== команда и сотрудник
+local function workerStatus(w)
+  if w.state == "sleep" then return "спит от усталости", "#e29a92" end
+  if #w.path == 0 then return "без маршрута", GOLD end
+  if w.state == "walk" then return "идёт", MUTED end
+  if w.state == "work" then return D.actions[w.act].name:lower(), "#9fd3a8" end
+  return w.say or "думает", MUTED
+end
+
+local function moodColor(v) return v < 30 and BAD or v < 55 and GOLD or GOOD end
+
+local function buildTeam(sl)
+  local p = window(sl, 2, -10, 68, SW, SH)
+  local list = sim.S.workers
+  title(p, SW, "Команда", "Зарплаты в день: " .. money((sim.dailyCosts())))
+  local y = 58
+  for i = 1, min(2, #sim.S.raises) do
+    local r = sim.S.raises[i]
+    local w = sim.workerById(r.id)
+    if w then
+      panel(p, 12, y, SW - 24, 66, "#4a4232", 8, GOLD)
+      para(p, 22, y + 6, 360, 22, w.name .. " просит " .. money(r.salary) .. " (сейчас " .. money(w.salary) .. ")", 14)
+      button(p, 22, y + 30, 170, 28, "Дать прибавку", GOOD, function() sim.answerRaise(r, true); G.changed() end, 13)
+      button(p, 200, y + 30, 170, 28, "Отказать", BAD, function() sim.answerRaise(r, false); G.changed() end, 13)
+      y = y + 72
+    end
   end
-  button(p, w / 2 - 70, h - 42, 140, 32, "Отмена", "#ffd9d9", function() G.choose = nil; G.dirty = true end, 15)
+  if #list == 0 then
+    para(p, 20, y + 10, 360, 80, "Пока никого. Нажми «Найм» внизу и пригласи кандидата на собеседование.", 15, MUTED)
+    return
+  end
+  local per = floor((SH - y - 46) / 66)
+  local pagesN = ceil(#list / per)
+  G.teamPage = max(1, min(G.teamPage, pagesN))
+  local rows = {}
+  for i = 1, per do
+    local w = list[(G.teamPage - 1) * per + i]
+    if w then
+      local ry = y + (i - 1) * 66
+      button(p, 12, ry, SW - 24, 60, "", CARD, function() G.selectWorker(w) end)
+      portrait(p, 18, ry + 4, 46, 52, w.look)
+      label(p, 74, ry + 6, 170, 22, w.name, 15)
+      local st = label(p, 74, ry + 30, 190, 20, "", 12, MUTED)
+      label(p, 270, ry + 6, 50, 18, "силы", 11, DIM)
+      local e = bar(p, 308, ry + 12, 68, 7, w.energy / 100, ACCENT)
+      label(p, 270, ry + 32, 50, 18, "настр.", 11, DIM)
+      local m = bar(p, 308, ry + 38, 68, 7, w.mood / 100, moodColor(w.mood))
+      rows[#rows + 1] = function()
+        local t, c = workerStatus(w)
+        setText(st, "эт. " .. w.floor .. " · " .. t)
+        st.font_color = c
+        e(w.energy / 100)
+        m(w.mood / 100, moodColor(w.mood))
+      end
+    end
+  end
+  if pagesN > 1 then
+    button(p, 12, SH - 40, 90, 30, "< назад", CARD2, function() G.teamPage = G.teamPage - 1; G.changed() end, 13)
+    label(p, 108, SH - 40, 184, 30, G.teamPage .. " / " .. pagesN, 13, MUTED, 1)
+    button(p, 298, SH - 40, 90, 30, "дальше >", CARD2, function() G.teamPage = G.teamPage + 1; G.changed() end, 13)
+  end
+  upd(sl, function() for _, f in ipairs(rows) do f() end end)
 end
 
--- ---------------- подсказка режима ----------------
-local function buildHint(sl)
-  if G.mode == "none" then return end
-  local p = window(sl, 1, -130, 66, 600, 64, "#ffe3ee", 16, PINK)
-  local title, sub
-  if G.mode == "route" then
-    title = "Маршрут для " .. G.selected.name .. ": кликай по клеткам по порядку"
-    sub = "правый клик — убрать последний шаг · шагов: " .. #G.selected.route
-  elseif G.mode == "place" then
-    title = "Куда поставить: " .. D.stations[G.placeKey].name
-    sub = "кликни по свободной клетке · правый клик — отмена"
+local function buildWorker(sl)
+  local w = sim.workerById(G.selW)
+  if not w then return end
+  local p = window(sl, 2, -10, 68, SW, SH)
+  closeButton(p, SW)
+  portrait(p, 14, 14, 112, 126, w.look)
+  label(p, 138, 12, 200, 24, w.name, 19)
+  label(p, 138, 36, 220, 18, w.surname .. ", " .. w.age, 13, MUTED)
+  label(p, 138, 58, 220, 20, "Зарплата " .. money(w.salary) .. " в день", 13, GOLD)
+  local st = label(p, 138, 80, 244, 18, "", 13, MUTED)
+  label(p, 138, 102, 50, 16, "силы", 12, DIM)
+  local e = bar(p, 196, 106, 180, 8, w.energy / 100, ACCENT)
+  label(p, 138, 122, 58, 16, "настрой", 12, DIM)
+  local m = bar(p, 196, 126, 180, 8, w.mood / 100, moodColor(w.mood))
+  local y = 150
+  for i, k in ipairs(D.skills) do
+    local x = 14 + ((i - 1) % 2) * 188
+    local yy = y + floor((i - 1) / 2) * 26
+    label(p, x, yy, 100, 20, D.skillNames[k], 13, MUTED)
+    bar(p, x + 100, yy + 7, 58, 7, w.skills[k] / 10, "#8f9fd0")
+    label(p, x + 162, yy, 20, 20, tostring(w.skills[k]), 13, TEXT, 2)
+  end
+  y = 206
+  for _, t in ipairs(w.traits) do
+    local tr = D.traits[t]
+    label(p, 14, y, 130, 18, tr.name, 13, tr.good and "#9fd3a8" or "#e0a49c")
+    label(p, 146, y, 250, 18, tr.desc, 12, MUTED)
+    y = y + 20
+  end
+  y = max(y + 6, 250)
+  panel(p, 12, y, SW - 24, 1, LINE)
+  -- «пройти мимо» показываем только для мест, где сотрудник нигде не останавливается
+  local all, stops, used = sim.stops(w), {}, {}
+  for _, st in ipairs(all) do if not st.skip then used[st.item.uid] = true end end
+  for _, st in ipairs(all) do
+    if not st.skip then stops[#stops + 1] = st
+    elseif not used[st.item.uid] then used[st.item.uid] = true; stops[#stops + 1] = st end
+  end
+  label(p, 14, y + 6, 370, 22, #w.path == 0 and "Маршрут не задан" or
+    ("Маршрут: " .. #w.path .. " кл., " .. (sim.isLoop(w.path) and "по кругу" or "туда и обратно")), 15)
+  button(p, 14, y + 32, 244, 38, #w.path == 0 and "Нарисовать маршрут" or "Нарисовать заново", ACCENT,
+    function() G.startDraw(w) end, 15)
+  button(p, 264, y + 32, 122, 38, "Стереть", CARD2, function() sim.setPath(w, w.floor, {}); G.changed() end, 14)
+  y = y + 78
+  if #stops > 0 then
+    label(p, 14, y, 372, 18, "Остановки (щелчок меняет дело):", 12, DIM)
+    y = y + 22
+  elseif #w.path > 0 then
+    para(p, 14, y, 372, 40, "На маршруте нет ни одного рабочего места. Проведи его через кресла у столов.", 13, "#e0a49c")
+  end
+  local fit = floor((SH - 56 - y) / 34)
+  for n, s in ipairs(stops) do
+    if n > fit then
+      label(p, 14, y, 372, 18, "…и ещё " .. (#stops - fit), 12, DIM)
+      break
+    end
+    local def = D.items[s.item.id]
+    local what = s.skip and "пройти мимо" or D.actions[s.act].name
+    button(p, 14, y, 372, 30, n .. ".  " .. def.name .. " — " .. what, s.skip and CARD or CARD2,
+      function() sim.cycleStop(w, s); G.changed() end, 13, s.skip and DIM or TEXT, 0)
+    y = y + 34
+  end
+  button(p, 264, SH - 44, 122, 32, "Уволить", BAD,
+    function() G.confirm("Уволить сотрудника " .. w.name .. "?", function() sim.fire(w); G.cancel(true) end) end, 13)
+  local info = label(p, 14, SH - 44, 244, 32, "", 12, DIM)
+  upd(sl, function()
+    local t, c = workerStatus(w)
+    setText(st, "эт. " .. w.floor .. " · " .. t)
+    st.font_color = c
+    e(w.energy / 100)
+    m(w.mood / 100, moodColor(w.mood))
+    local k = w.act and sim.speedOf(w, w.act) or nil
+    setText(info, "сделано дел: " .. w.done .. (k and ("  ·  скорость " .. floor(k * 100) .. "%") or ""))
+  end)
+end
+
+-- ====================================================================== предмет
+local function findItem()
+  for _, it in ipairs(sim.S.floors[V.floor].items) do if it.uid == G.selItem then return it end end
+end
+
+local function buildItem(sl)
+  local it = findItem()
+  if not it then return end
+  local def = D.items[it.id]
+  local p = window(sl, 2, -10, 68, SW, 420)
+  title(p, SW, def.name, def.cat == "work" and ("уровень " .. it.level .. " из " .. D.MAX_ITEM_LEVEL) or nil)
+  panel(p, 90, 62, 220, 170, CARD)
+  image(p, 100, 66, 200, 164, "res://ui/item_" .. it.id .. ".png")
+  local text = def.desc or ""
+  if def.comfort and def.comfort > 0 then text = text .. " Уют +" .. def.comfort .. " тем, кто работает рядом." end
+  if def.noise then text = text .. " Шумит." end
+  if (def.power or 0) > 0 then text = text .. " Электричество: " .. money(def.power) .. " в день." end
+  if def.acts then
+    local t = {}
+    for _, a in ipairs(def.acts) do t[#t + 1] = D.actions[a].name:lower() end
+    text = text .. "\nЗдесь можно: " .. table.concat(t, ", ") .. "."
+  end
+  para(p, 16, 240, SW - 32, 70, text, 13, MUTED)
+  local y = 314
+  if it.broken then
+    button(p, 14, y, SW - 28, 34, "Починить · " .. money(sim.repairCost(it)), BAD, function() result(sim.repair(it)) end)
+    y = y + 40
+  elseif def.cat == "work" and it.level < D.MAX_ITEM_LEVEL then
+    button(p, 14, y, SW - 28, 34, "Улучшить · " .. money(sim.upgradeCost(it)) .. "  (+12% скорости)", GOOD,
+      function() result(sim.upgradeItem(it)) end)
+    y = y + 40
+  end
+  button(p, 14, y, 182, 34, "Передвинуть", CARD2, function() G.startMove(it) end)
+  button(p, 204, y, 182, 34, "Продать · +" .. money(sim.refund(it)), CARD2,
+    function() sim.sell(V.floor, it); G.cancel(true); G.changed() end)
+end
+
+-- ====================================================================== заказы, склад, фирма
+local function buildOrders(sl)
+  local p = window(sl, 2, -10, 68, SW, SH)
+  title(p, SW, "Заказы клиентов", "Продажник сам несёт товар в принятые заказы")
+  local y, shown = 58, 0
+  local rows = {}
+  for _, o in ipairs(sim.S.orders) do
+    if shown >= 6 then break end
+    shown = shown + 1
+    local gd = D.goods[o.good]
+    panel(p, 12, y, SW - 24, 102, o.taken and "#2f3a4e" or CARD, 8, o.taken and ACCENT or nil)
+    label(p, 24, y + 6, 240, 22, o.firm, 15)
+    label(p, 264, y + 6, 112, 22, money(o.reward), 16, GOLD, 2)
+    local need = label(p, 24, y + 32, 350, 18, "", 13, MUTED)
+    local pr = bar(p, 24, y + 56, SW - 48, 6, o.have / o.need, gd.color)
+    if o.taken then
+      button(p, 24, y + 68, 170, 28, "Отдать со склада", CARD2, function()
+        if sim.deliver(o) == 0 then U.toast("На складе нет: " .. gd.one, BAD) end
+        G.changed()
+      end, 13)
+      rows[#rows + 1] = function()
+        setText(need, gd.name .. ": " .. o.have .. " из " .. o.need .. " · на складе " .. sim.S.stock[o.good] ..
+          " · дней: " .. max(0, o.until_ - sim.S.day + 1))
+        pr(o.have / o.need)
+      end
+    else
+      button(p, 24, y + 68, 170, 28, "Принять", GOOD, function() result(sim.acceptOrder(o)) end, 13)
+      button(p, 204, y + 68, 172, 28, "Не надо", CARD2, function() sim.rejectOrder(o); G.changed() end, 13)
+      rows[#rows + 1] = function() setText(need, gd.name .. ": " .. o.need .. " шт. · срок " .. o.days .. " дн.") end
+    end
+    y = y + 108
+  end
+  if shown == 0 then
+    para(p, 20, 70, 360, 60, "Пока предложений нет. Они приходят в конце дня, начиная со второго.", 15, MUTED)
+  end
+  upd(sl, function() for _, f in ipairs(rows) do f() end end)
+end
+
+local function buildStock(sl)
+  local p = window(sl, 2, -10, 68, SW, SH)
+  title(p, SW, "Склад и рынок", "Чем больше продаёшь одного, тем ниже цена")
+  local rows = {}
+  for i, g in ipairs(D.goodsOrder) do
+    local gd = D.goods[g]
+    local y = 58 + (i - 1) * 72
+    panel(p, 12, y, SW - 24, 66, CARD)
+    panel(p, 22, y + 12, 10, 10, gd.color, 5)
+    label(p, 40, y + 6, 130, 22, gd.name, 15)
+    local n = label(p, 170, y + 6, 60, 22, "", 18, TEXT, 2)
+    local price = label(p, 22, y + 36, 130, 20, "", 13, GOLD)
+    local demand = bar(p, 150, y + 43, 80, 6, 1, GOOD)
+    local keep = label(p, 240, y + 40, 140, 18, "", 11, DIM, 1)
+    button(p, 250, y + 8, 128, 30, sim.S.nosell[g] and "Не продавать" or "Продавать", sim.S.nosell[g] and CARD2 or "#3e5a48",
+      function() sim.S.nosell[g] = not sim.S.nosell[g] or nil; G.changed() end, 13)
+    rows[#rows + 1] = function()
+      setText(n, tostring(sim.S.stock[g]))
+      setText(price, money(sim.price(g)) .. " за штуку")
+      local m = sim.S.market[g]
+      demand(min(1, m), m < 0.55 and BAD or m < 0.8 and GOLD or GOOD)
+      local k = sim.keep(g)
+      setText(keep, k > 0 and ("запас для команды: " .. k) or "полоса — спрос")
+    end
+  end
+  para(p, 16, 640, SW - 32, 90, "Продают за столом продаж. Запас, нужный коллегам для работы, продажник не трогает. " ..
+    "Цена восстанавливается со временем; реклама и уровень фирмы расширяют рынок.", 13, MUTED)
+  upd(sl, function() for _, f in ipairs(rows) do f() end end)
+end
+
+local function buildFirm(sl)
+  local p = window(sl, 2, -10, 68, SW, SH)
+  local s = sim.S
+  title(p, SW, "Фирма")
+  panel(p, 12, 46, SW - 24, 154, CARD)
+  local r = s.history[#s.history]
+  local sal, rent, power, interest = sim.dailyCosts()
+  if r then
+    label(p, 24, 52, 240, 20, "Итог дня " .. r.day, 14, MUTED)
+    label(p, 250, 52, 126, 20, (r.profit >= 0 and "+" or "") .. money(r.profit), 17, r.profit >= 0 and "#9fd3a8" or "#e29a92", 2)
+    local lines = { { "Продажи", r.sales }, { "Заказы", r.orders }, { "Подписки", r.subs }, { "Зарплаты", -r.salaries },
+      { "Аренда и свет", -(r.rent + r.power) }, { "Налог и проценты", -(r.tax + r.interest) } }
+    for i, l in ipairs(lines) do
+      label(p, 24, 58 + i * 20, 220, 20, l[1], 13, MUTED)
+      label(p, 250, 58 + i * 20, 126, 20, money(l[2]), 13, TEXT, 2)
+    end
   else
-    title = "Новое место для: " .. D.stations[G.moving.key].name
-    sub = "кликни по свободной клетке · правый клик — отмена"
+    para(p, 24, 54, 352, 100, "Первый день ещё идёт. В конце дня платятся зарплаты (" .. money(sal) .. "), аренда (" ..
+      money(rent) .. ") и электричество (" .. money(power) .. ").", 14, MUTED)
   end
-  label(p, 16, 8, 450, 24, title, 16)
-  label(p, 16, 34, 450, 20, sub, 13, SOFT)
-  button(p, 490, 12, 96, 40, "Готово", MINT, function() G.cancel() end, 16)
+  label(p, 16, 206, 200, 26, "Подписчиков: " .. s.subs .. "   Долг: " .. money(s.loan), 13, MUTED)
+  button(p, 14, 236, 182, 30, "Взять кредит " .. money(sim.LOAN_STEP), CARD2, function() result(sim.takeLoan()) end, 13)
+  button(p, 204, 236, 182, 30, "Вернуть " .. money(min(s.loan, sim.LOAN_STEP)), CARD2, function() result(sim.repay()) end, 13)
+  label(p, 16, 274, 370, 22, "Развитие", 16)
+  local costs = {}
+  for i, k in ipairs(D.upgradeOrder) do
+    local u = D.upgrades[k]
+    local y = 300 + (i - 1) * 62
+    panel(p, 12, y, SW - 24, 56, CARD)
+    label(p, 22, y + 5, 240, 22, u.name .. "  " .. (s.up[k] or 0) .. "/" .. u.max, 14)
+    label(p, 22, y + 30, 250, 18, u.desc, 12, MUTED)
+    local c = sim.upCost(k)
+    local b = button(p, 278, y + 12, 100, 32, c and money(c) or "макс.", c and ACCENT or CARD2,
+      function() result(sim.buyUpgrade(k)) end, 14)
+    if c then costs[#costs + 1] = { b, c } end
+  end
+  upd(sl, function() for _, t in ipairs(costs) do t[1].font_color = sim.S.money >= t[2] and TEXT or "#d9968e" end end)
+end
+
+local function buildMenu(sl)
+  local p = window(sl, 2, -10, 68, SW, 430)
+  title(p, SW, "Меню")
+  button(p, 14, 54, 372, 36, "Звуки: " .. (sim.S.sound and "включены" or "выключены"), CARD2,
+    function() sim.S.sound = not sim.S.sound; G.changed() end)
+  button(p, 14, 96, 372, 36, "Музыка: " .. (sim.S.music and "включена" or "выключена"), CARD2,
+    function() sim.S.music = not sim.S.music; G.changed() end)
+  button(p, 14, 138, 372, 36, "Начать заново", BAD,
+    function() G.confirm("Начать новую фирму? Текущая пропадёт.", function() G.newGame() end) end)
+  para(p, 16, 188, 368, 230,
+    "Управление\nЛевая кнопка — выбрать, поставить, рисовать маршрут\nПравая кнопка или Esc — отмена\nR — повернуть мебель\n" ..
+    "Q / E — повернуть камеру\nКолесо — приблизить\nWASD или стрелки — двигать камеру\nПробел — пауза, 1-3 — скорость", 14, MUTED)
+end
+
+local SIDE = { build = buildBuild, team = buildTeam, orders = buildOrders, stock = buildStock, firm = buildFirm,
+  menu = buildMenu, worker = buildWorker, item = buildItem }
+
+-- ====================================================================== подсказка внизу
+local function buildHint(sl)
+  local text, buttons = nil, {}
+  if G.mode == "build" then
+    text = D.items[G.placeId].name .. ": щёлкни по полу. R — повернуть."
+    buttons = { { "Повернуть", function() G.rotateItem() end }, { "Отмена", function() G.cancel() end } }
+  elseif G.mode == "move" then
+    text = "Куда передвинуть? R — повернуть."
+    buttons = { { "Повернуть", function() G.rotateItem() end }, { "Отмена", function() G.cancel() end } }
+  elseif G.mode == "paint" then
+    text = "Веди по полу с зажатой кнопкой: " .. D.finishes[G.paintFin].name:lower() .. "."
+    buttons = { { "Готово", function() G.cancel() end } }
+  elseif G.mode == "draw" then
+    text = #G.draw == 0 and "Щёлкай по столам по порядку или веди мышью по клеткам." or
+      ("Клеток: " .. #G.draw .. ". Замкни на начало — будет круг.")
+    buttons = { { "Готово", function() G.finishDraw() end, GOOD }, { "Шаг назад", function() G.undoDraw() end },
+      { "Отмена", function() G.cancel() end } }
+  else
+    return
+  end
+  local bw = #buttons * 108
+  local p = window(sl, 7, 0, -78, 760, 46)
+  label(p, 16, 0, 736 - bw, 46, text, 14)
+  for i, b in ipairs(buttons) do button(p, 752 - bw + (i - 1) * 108, 7, 102, 32, b[1], b[3] or CARD2, b[2], 14) end
+end
+
+-- ====================================================================== кабинет найма
+local function buildRoomLeft(sl)
+  local c = G.room
+  local p = window(sl, 0, 14, 14, 420, 872)
+  label(p, 16, 8, 300, 26, "Резюме", 19)
+  for i, o in ipairs(sim.S.candidates) do
+    if i > 6 then break end
+    local x = 14 + (i - 1) * 66
+    button(p, x, 40, 60, 68, "", o == c and ACCENT or CARD, function() G.openRoom(o) end)
+    portrait(p, x + 4, 44, 52, 60, o.look)
+  end
+  if not c then return end
+  portrait(p, 16, 120, 148, 166, c.look)
+  label(p, 176, 122, 230, 24, c.name, 20)
+  label(p, 176, 146, 230, 20, c.surname, 16)
+  label(p, 176, 172, 230, 18, c.age .. " лет, " .. c.district .. " р-н", 13, MUTED)
+  label(p, 176, 196, 230, 18, "Хочет: " .. money(c.ask) .. " в день", 14, GOLD)
+  para(p, 176, 222, 232, 62, "«" .. c.about .. "»", 13, MUTED)
+  label(p, 16, 296, 390, 20, "Навыки (как написано в резюме):", 13, DIM)
+  for i, k in ipairs(D.skills) do
+    local y = 320 + (i - 1) * 24
+    local known = c.known[k]
+    label(p, 16, y, 120, 20, D.skillNames[k], 14)
+    bar(p, 140, y + 6, 170, 8, (known and c.skills[k] or c.claimed[k]) / 10,
+      known and (c.skills[k] < c.claimed[k] and BAD or GOOD) or "#8f9fd0")
+    label(p, 318, y, 90, 20, known and ("на деле " .. c.skills[k]) or tostring(c.claimed[k]), 13, known and TEXT or MUTED)
+  end
+  local y = 422
+  label(p, 16, y, 390, 20, "Характер:", 13, DIM)
+  y = y + 22
+  for i, t in ipairs(c.traits) do
+    local tr = D.traits[t]
+    if c.known["trait" .. i] then
+      label(p, 16, y, 150, 18, tr.name, 13, tr.good and "#9fd3a8" or "#e0a49c")
+      label(p, 168, y, 244, 18, tr.desc, 12, MUTED)
+    else
+      label(p, 16, y, 390, 18, "??? — узнаешь на собеседовании", 13, DIM)
+    end
+    y = y + 20
+  end
+  y = y + 10
+  label(p, 16, y, 390, 20, "Образование: " .. c.school, 13, MUTED)
+  y = y + 28
+  label(p, 16, y, 390, 20, "Опыт работы:", 13, DIM)
+  y = y + 22
+  if #c.jobs == 0 then
+    label(p, 16, y, 390, 20, "без опыта", 13, MUTED); y = y + 24
+  end
+  for _, j in ipairs(c.jobs) do
+    label(p, 16, y, 390, 18, j.from .. "–" .. j.to .. "  " .. j.title .. ", " .. j.firm, 13)
+    para(p, 30, y + 19, 376, 34, j.did, 12, MUTED)
+    y = y + 56
+  end
+  y = y + 4
+  para(p, 16, y, 390, 36, "Увлечения: " .. c.hobby .. ".", 13, MUTED)
+  para(p, 16, y + 40, 390, 36, "Мечта: " .. c.dream .. ".", 13, MUTED)
+end
+
+local function buildRoomRight(sl)
+  local c = G.room
+  local p = window(sl, 2, -14, 14, 380, 640)
+  label(p, 16, 8, 250, 26, "Собеседование", 19)
+  button(p, 252, 8, 114, 30, "В офис", CARD2, function() G.closeRoom() end, 14)
+  if not c then
+    para(p, 16, 60, 350, 120, "Резюме закончились. Новые приходят в конце дня — или их приносит кадровик.", 15, MUTED)
+    return
+  end
+  local asked = 0
+  for _ in pairs(c.asked) do asked = asked + 1 end
+  local left = G_.QUESTION_LIMIT - asked
+  label(p, 16, 42, 350, 20, "Можно задать вопросов: " .. max(0, left), 13, MUTED)
+  for i, q in ipairs(G_.QUESTIONS) do
+    local done = c.asked[q.id]
+    button(p, 14, 68 + (i - 1) * 42, 352, 36, q.text, done and CARD or CARD2, function() G.roomAsk(q.id) end, 14,
+      (done or left <= 0) and DIM or TEXT)
+  end
+  label(p, 16, 410, 350, 20, "Что выяснилось:", 13, DIM)
+  local y = 434
+  for i = max(1, #G.notes - 5), #G.notes do
+    para(p, 16, y, 352, 34, G.notes[i], 13, TEXT)
+    y = y + 34
+  end
+end
+
+local function buildRoomBottom(sl)
+  local c = G.room
+  if not c then return end
+  local p = window(sl, 7, 0, -14, 660, 212)
+  label(p, 18, 8, 400, 22, c.name .. " · " .. G_.temperNames[c.temper], 13, DIM)
+  para(p, 18, 34, 624, 72, G.say, 17)
+  if G.hired then
+    button(p, 180, 156, 300, 40, "Отлично! Вернуться в офис", GOOD, function() G.closeRoom(true) end, 16)
+    return
+  end
+  panel(p, 14, 112, 632, 1, LINE)
+  label(p, 18, 118, 300, 22, "Твоё предложение, в день:", 13, MUTED)
+  button(p, 18, 156, 44, 40, "-", CARD2, function() G.offer = max(5, G.offer - 5); G.changed() end, 20)
+  label(p, 68, 156, 96, 40, money(G.offer), 22, GOLD, 1)
+  button(p, 170, 156, 44, 40, "+", CARD2, function() G.offer = G.offer + 5; G.changed() end, 20)
+  button(p, 226, 156, 210, 40, "Нанять за " .. money(G.offer), GOOD, function() G.roomOffer() end, 16)
+  button(p, 448, 156, 196, 40, "Отказать", BAD, function() G.roomReject() end, 15)
+end
+
+-- ====================================================================== окна поверх
+local function buildModal(sl)
+  local m = G.modal
+  if not m then return end
+  if m.kind == "welcome" then
+    local p = window(sl, 4, 0, 0, 640, 440, "#232836f8")
+    label(p, 30, 22, 580, 36, "Милый Офис", 30, TEXT, 1)
+    para(p, 40, 72, 560, 50, "Маленькая комнатка, немного денег и большие планы. Сотрудники сами не знают, что делать — это решаешь ты.", 16, MUTED, 1)
+    local steps = { "Стройка: расставь столы, как тебе нравится.", "Найм: позови кандидата в кабинет и расспроси его.",
+      "Выбери сотрудника и нарисуй ему маршрут по клеткам.", "Цепочка: звонки, оформление, продажи. Дальше — больше." }
+    for i, t in ipairs(steps) do
+      panel(p, 50, 134 + (i - 1) * 54, 540, 44, CARD)
+      label(p, 68, 134 + (i - 1) * 54, 30, 44, tostring(i), 20, GOLD)
+      label(p, 104, 134 + (i - 1) * 54, 470, 44, t, 15)
+    end
+    button(p, 220, 368, 200, 46, "Начать", GOOD, function() G.modal = nil end, 18)
+  elseif m.kind == "over" then
+    local p = window(sl, 4, 0, 0, 520, 240, "#232836f8")
+    label(p, 30, 24, 460, 36, "Фирма закрылась", 28, "#e29a92", 1)
+    para(p, 40, 76, 440, 70, "Долги оказались слишком большими. Ничего: в следующий раз следи за зарплатами и спросом.", 16, MUTED, 1)
+    button(p, 160, 170, 200, 44, "Начать заново", GOOD, function() G.newGame() end, 17)
+  else
+    local p = window(sl, 4, 0, 0, 480, 180, "#232836f8")
+    para(p, 30, 30, 420, 60, m.text, 18, TEXT, 1)
+    button(p, 60, 112, 170, 42, "Да", BAD, function() G.modal = nil; m.yes(); G.changed() end, 16)
+    button(p, 250, 112, 170, 42, "Нет", CARD2, function() G.modal = nil end, 16)
+  end
 end
 
 local function buildToast(sl)
   for i, t in ipairs(toasts) do
-    local y = 138 + (i - 1) * 46
-    local p = panel(sl.box, -130, y, 620, 40, "#3f3350", 12)
+    local p = panel(sl.box, 0, (G.room and 14 or 68) + (i - 1) * 40, 560, 34, "#20242fee", 8, LINE)
     p.anchor = 1
-    p.modulate = Color(1, 1, 1, 0.94)
-    label(p, 10, 0, 600, 40, t.text, #t.text > 130 and 12 or 15, t.color, 1)
+    label(p, 12, 0, 536, 34, t.text, 14, t.color, 1)
   end
 end
 
-local function buildModal(sl)
-  local m = G.modal
-  if not m then return end
-  local dim = ColorRect.new()
-  dim.anchor = 9
-  dim.color = Color(0.15, 0.1, 0.2, 0.55)
-  sl.box:add_child(dim)
-  sl.rects[#sl.rects + 1] = { a = 9 }
-  local p = window(sl, 4, 0, 0, m.big and 640 or 480, m.big and 400 or 190, PAPER, 22, PINK)
-  if m.big then
-    label(p, 0, 14, 640, 40, "Милый Офис", 32, "#e0447c", 1)
-    para(p, 36, 66, 570, 260,
-      "Ты открыл крошечный офис! Пушистые сотрудники шлют резюме, но сами работать не умеют.\n\n" ..
-      "1. Прими кого-нибудь на работу (вкладка «Резюме» справа).\n" ..
-      "2. Нажми «Задать маршрут» и кликай по клеткам: телефон -> стол с бумагами -> касса.\n" ..
-      "3. Зарабатывай, покупай мебель и этажи, дорасти от каморки до космодрома.\n\n" ..
-      "Игра сохраняется сама.", 17)
-    button(p, 220, 334, 200, 46, "Начинаем!", PINK, function() G.modal = nil; G.dirty = true end, 20)
-  else
-    local q = para(p, 30, 24, 420, 80, m.text, 18)
-    q.horizontal_alignment = 1
-    button(p, 60, 126, 170, 44, "Да", MINT, function() G.modal = nil; m.yes(); G.dirty = true end, 18)
-    button(p, 250, 126, 170, 44, "Нет", "#ffd9d9", function() G.modal = nil; G.dirty = true end, 18)
-  end
+-- ====================================================================== над головами
+local pool = {}
+local function bubble(sl, i)
+  local b = pool[i]
+  if b then return b end
+  b = {}
+  b.panel = panel(sl.box, 0, 0, 10, 20, "#1d212bdd", 6)
+  b.label = label(b.panel, 0, 0, 10, 20, "", 12, TEXT, 1)
+  b.track = panel(sl.box, 0, 0, 36, 5, "#1d212bcc", 2)
+  b.fill = panel(sl.box, 0, 0, 1, 5, GOOD, 2)
+  pool[i] = b
+  return b
 end
 
--- ---------------- полоски над головами ----------------
-local function updateOverlay(sl)
+local function updateBubbles(sl, dt)
   local used = 0
-  for _, w in ipairs(sim.S.workers) do
-    if w.floor == V.floor and (w.state == "work" or w.state == "sleep") and w.dur and w.dur > 0 then
-      used = used + 1
-      local b = bars[used]
-      if not b then
-        b = { back = panel(sl.box, 0, 0, 46, 8, "#4a3b52", 4), fill = panel(sl.box, 0, 0, 10, 6, MINT, 3) }
-        bars[used] = b
-      end
-      local q = V.project(V.wx(w.x), 1.94, V.wz(w.y))
-      local x, y = q.x / S - 23, q.y / S - 8
-      b.back.visible, b.fill.visible = true, true
-      b.back.position = Vector2(x, y)
-      b.fill.position = Vector2(x + 1, y + 1)
-      b.fill.size = Vector2(max(4, 44 * min(1, w.t / w.dur)), 6)
-      b.fill.color = w.state == "sleep" and BLUE or MINT
+  local function show(x, y, text, color, progress)
+    used = used + 1
+    local b = bubble(sl, used)
+    local has = text ~= nil
+    b.panel.visible = has
+    if has then
+      local n = 0
+      for _ in text:gmatch("[^\128-\191]") do n = n + 1 end
+      local w = 12 + n * 6.6
+      setText(b.label, text)
+      b.label.font_color = color
+      b.panel.position = Vector2(x - w / 2, y - 20)
+      b.panel.size = Vector2(w, 20)
+      b.label.size = Vector2(w, 20)
+    end
+    b.track.visible = progress ~= nil
+    b.fill.visible = progress ~= nil
+    if progress then
+      b.track.position = Vector2(x - 18, y + 3)
+      b.fill.position = Vector2(x - 18, y + 3)
+      b.fill.size = Vector2(max(3, 36 * min(1, progress)), 5)
     end
   end
-  for i = used + 1, #bars do bars[i].back.visible, bars[i].fill.visible = false, false end
+  if not G.room and not G.modal then
+    local limit = G.panel and (W - SW - 30) or W
+    for _, w in ipairs(sim.S.workers) do
+      if w.floor == V.floor then
+        local q = V.headScreen(w.id, 1.52)
+        if q then
+          local x, y = q.x / S, q.y / S
+          if x > 0 and x < limit and y > 70 and y < H - 80 then
+            local text, color = w.say, TEXT
+            if not text and #w.path == 0 and w.state ~= "sleep" then text, color = "Жду маршрут", GOLD end
+            if not text and G.selW == w.id then text = w.name end
+            show(x, y, text, color, w.state == "work" and w.progress or nil)
+          end
+        end
+      end
+    end
+    -- номера остановок выбранного или рисуемого маршрута
+    local list = G.stopMarks
+    if list then
+      for _, m in ipairs(list) do
+        local q = V.stopScreen(m.x, m.y)
+        if q.x / S < limit then show(q.x / S, q.y / S + 8, m.text, GOLD, nil) end
+      end
+    end
+    if G.hoverName then
+      local mp = Input.get_mouse_position()
+      show(mp.x / S, mp.y / S - 14, G.hoverName, TEXT, nil)
+    end
+    for i = #pops, 1, -1 do
+      local o = pops[i]
+      o.t = o.t + dt
+      local q = V.headScreen(o.id, 1.75)
+      if o.t > 1.3 or not q then table.remove(pops, i)
+      elseif q.x / S < limit then show(q.x / S, q.y / S - o.t * 34, o.text, o.color, nil) end
+    end
+  end
+  for i = used + 1, #pool do
+    pool[i].panel.visible, pool[i].track.visible, pool[i].fill.visible = false, false, false
+  end
 end
 
--- ---------------- сборка ----------------
-local builders = {
-  goal = buildGoal, floors = buildFloors, stock = buildStock, order = buildOrder, top = buildTop, right = buildRight,
-  card = buildCard, popup = buildPopup, hint = buildHint, toast = buildToast, modal = buildModal,
-}
+-- ====================================================================== сборка
+local BUILDERS = { top = buildTop, tools = buildTools, floors = buildFloors, rotate = buildRotate, hint = buildHint,
+  room_left = buildRoomLeft, room_right = buildRoomRight, room_bottom = buildRoomBottom, toast = buildToast,
+  modal = buildModal, side = function(sl) if SIDE[G.panel] then SIDE[G.panel](sl) end end }
+
+local function sig(list, f)
+  local t = {}
+  for _, x in ipairs(list) do t[#t + 1] = f(x) end
+  return table.concat(t, ",")
+end
 
 local function keyOf(name)
   local s = sim.S
-  local rev = G.rev
-  if name == "goal" then return rev .. ":" .. s.goal end
-  if name == "floors" then return rev .. ":" .. #s.floors .. ":" .. V.floor end
-  if name == "top" then return rev .. ":" .. G.speed end
-  if name == "stock" then
-    local k = rev .. ":"
-    for _, g in ipairs(D.goodsOrder) do k = k .. (((s.stats["made_" .. g] or 0) > 0 or s.stock[g] > 0) and "1" or "0") end
-    return k
+  if name == "toast" then return sig(toasts, function(t) return t.text end) .. (G.room and "r" or "") end
+  if name == "modal" then return tostring(G.modal) end
+  if G.modal then return "hidden" end
+  local room = name:sub(1, 5) == "room_"
+  if room ~= (G.room ~= nil) then return "hidden" end
+  local r = G.rev
+  if name == "room_left" or name == "room_right" or name == "room_bottom" then
+    return r .. "|" .. tostring(G.room and G.room.id) .. "|" .. #s.candidates .. "|" .. #G.notes .. "|" .. G.offer .. "|" .. tostring(G.hired)
   end
-  if name == "order" then return rev .. ":" .. tostring(s.order) end
-  if name == "right" then
-    local k = rev .. ":" .. G.tab .. ":" .. #s.inbox
-    if G.tab == "resume" then for _, c in ipairs(s.inbox) do k = k .. tostring(c) end end
-    if G.tab == "team" then
-      local w = G.selected
-      if w then k = k .. w.id .. ":" .. w.level .. ":" .. #w.route .. ":" .. w.floor .. ":" .. w.done // 10 .. G.mode .. #s.floors
-      else
-        for _, o in ipairs(s.workers) do k = k .. o.id .. "." .. o.level .. "." .. o.floor .. "," end
-      end
-    end
-    if G.tab == "shop" then k = k .. V.floor .. ":" .. #s.floors .. G.mode .. tostring(G.placeKey) end
-    if G.tab == "up" then for _, u in ipairs(D.upgradeOrder) do k = k .. sim.up(u) .. "," end end
-    return k
+  if name == "top" then return r .. "|" .. G.speed .. "|" .. s.level .. "|" .. s.goal end
+  if name == "tools" then return r .. "|" .. badge("hire") .. "," .. badge("team") .. "," .. badge("orders") .. "|" .. tostring(G.panel) end
+  if name == "floors" then return r .. "|" .. V.floor .. "|" .. #s.floors end
+  if name == "rotate" then return "1" end
+  if name == "hint" then return r .. "|" .. G.mode .. "|" .. tostring(G.placeId) .. "|" .. (G.draw and #G.draw or 0) end
+  -- боковая панель
+  local k = r .. "|" .. tostring(G.panel) .. "|" .. V.floor
+  local pn = G.panel
+  if pn == "build" then return k .. "|" .. G.buildTab .. G.buildPage .. "|" .. s.level .. "|" .. tostring(G.placeId) .. "|" .. G.mode end
+  if pn == "team" then return k .. "|" .. #s.workers .. "|" .. #s.raises .. "|" .. G.teamPage end
+  if pn == "orders" then return k .. "|" .. sig(s.orders, function(o) return o.id .. (o.taken and "t" or "") end) end
+  if pn == "firm" then return k .. "|" .. s.day .. "|" .. s.subs end
+  if pn == "worker" then
+    local w = sim.workerById(G.selW)
+    if not w then return "none" end
+    local t = { k, w.id, w.salary }
+    for _, sk in ipairs(D.skills) do t[#t + 1] = w.skills[sk] end
+    for _, st in ipairs(sim.stops(w)) do t[#t + 1] = st.item.uid .. (st.skip and "s" or st.act) end
+    t[#t + 1] = #w.path
+    return table.concat(t, "|")
   end
-  if name == "card" then
-    local st = G.selStation
-    return rev .. ":" .. tostring(st) .. (st and st.level or "") .. G.mode
+  if pn == "item" then
+    local it = findItem()
+    return k .. "|" .. (it and (it.uid .. ":" .. it.level .. tostring(it.broken)) or "none")
   end
-  if name == "popup" then return rev .. ":" .. tostring(G.choose) end
-  if name == "hint" then return rev .. ":" .. G.mode .. (G.selected and #G.selected.route or "") end
-  if name == "toast" then return tostring(#toasts) end
-  if name == "modal" then return rev .. ":" .. tostring(G.modal) end
+  return k
 end
 
 local function rebuild(name)
   local sl = slots[name]
-  if sl.box then sl.box:queue_free() end
-  local box = Control.new()
-  box.anchor = 9
-  sl.node:add_child(box)
-  sl.box, sl.rects, sl.upd = box, {}, {}
-  building = name
-  builders[name](sl)
+  if sl.holder then sl.holder:queue_free() end
+  local b = Control.new()
+  b.anchor = 9
+  sl.node:add_child(b)
+  sl.holder, sl.box = b, b
+  sl.rects, sl.upd = {}, {}
+  if sl.key ~= "hidden" then BUILDERS[name](sl) end
 end
 
 function U.init(root, state)
   G = state
-  toasts, bars, slots = {}, {}, {}
+  slots, toasts, pops, pool = {}, {}, {}, {}
   for _, name in ipairs(order) do
     local c = Control.new()
     c.anchor = 9
     root:add_child(c)
     slots[name] = { node = c, rects = {}, upd = {} }
   end
-  local b = Control.new()
-  b.anchor = 9
-  slots.overlay.node:add_child(b)
-  slots.overlay.box = b
 end
 
 function U.resize(w, h, s) W, H, S = w / s, h / s, s end
@@ -750,10 +917,10 @@ function U.resize(w, h, s) W, H, S = w / s, h / s, s end
 function U.update(dt)
   for i = #toasts, 1, -1 do
     toasts[i].t = toasts[i].t + dt
-    if toasts[i].t > 4.5 then table.remove(toasts, i); slots.toast.key = nil end
+    if toasts[i].t > 4.5 then table.remove(toasts, i) end
   end
   for _, name in ipairs(order) do
-    if name ~= "overlay" then
+    if name ~= "bubbles" then
       local sl = slots[name]
       local k = keyOf(name)
       if k ~= sl.key then
@@ -764,16 +931,17 @@ function U.update(dt)
       end
     end
   end
-  updateOverlay(slots.overlay)
+  local b = slots.bubbles
+  if not b.box then b.box = b.node end
+  updateBubbles(b, dt)
 end
 
 -- мышь (в пикселях окна) над какой-нибудь панелью?
 function U.over(mouse)
   local mx, my = mouse.x / S, mouse.y / S
-  if G.modal or G.choose then return true end
+  if G.modal or G.room ~= nil then return true end
   for _, sl in pairs(slots) do
     for _, r in ipairs(sl.rects) do
-      if r.a == 9 then return true end
       local ax, ay = (r.a % 3) * 0.5, floor(r.a / 3) * 0.5
       local x = W * ax + r.x - r.w * ax
       local y = H * ay + r.y - r.h * ay
