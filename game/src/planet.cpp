@@ -916,7 +916,7 @@ void Planet::scatterChunk(Chunk& c) const {
 // залежи в дальних краях: каждый кусок решает за себя, поэтому при возвращении они на тех же местах
 // железо и полимер нужны чаще всего: их залежей больше и они крупнее
 static bool commonRes(int res) { return res == R_IRON || res == R_POLYMER; }
-static float depositAmount(int res, float ab) { return commonRes(res) ? 4.f + ab * 6 : 2.f + ab * 3; }
+static float depositAmount(int res, float ab) { return res == R_IRON ? 12.f + ab * 12 : commonRes(res) ? 9.f + ab * 10 : 5.f + ab * 7; }
 
 void Planet::depositsChunk(Chunk& c) const {
   c.found.clear();
@@ -926,7 +926,7 @@ void Planet::depositsChunk(Chunk& c) const {
   for (int res = 0; res < R_COUNT; res++) {
     float ab = desc.res[res]; if (ab <= 0) continue;
     Rng r(mix(desc.seed + 77u + (uint32_t)res * 911u, c.cx, c.cz));
-    if (r.f() > (commonRes(res) ? .2f + ab * .3f : .03f + ab * .07f)) continue;
+    if (r.f() > (res == R_IRON ? .75f + ab * .25f : commonRes(res) ? .45f + ab * .35f : .12f + ab * .22f)) continue;
     float x = (c.cx + r.range(.1f, .9f)) * SPAN, z = (c.cz + r.range(.1f, .9f)) * SPAN, y = localHeight(c, x, z);
     if ((water && y < waterLevel + .5f) || localNormal(c, x, z).y < .72f) continue;
     int id = FAR_ID | (c.cx + 2048) << 17 | (c.cz + 2048) << 5 | res;
@@ -938,7 +938,7 @@ void Planet::placeDeposits() {
   deposits.clear(); Rng r(desc.seed ^ 0xD0D0);
   for (int res = 0; res < R_COUNT; res++) {
     float ab = desc.res[res]; if (ab <= 0) continue;
-    int n = (3 + (int)(ab * 9)) * (commonRes(res) ? 5 : 2) / 2, placed = 0, close = commonRes(res) ? 6 : 2;
+    int n = (3 + (int)(ab * 9)) * (res == R_IRON ? 12 : commonRes(res) ? 8 : 4) / 2, placed = 0, close = res == R_IRON ? 14 : commonRes(res) ? 9 : 4;
     for (int it = 0; it < 500 && placed < n; it++) {
       // первые — в нескольких десятках метров от корабля, остальные дальше
       float d = placed < close ? r.range(18, 75) : r.range(50, 480), a = r.range(0, TAU);

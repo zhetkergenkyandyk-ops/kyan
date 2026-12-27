@@ -46,7 +46,7 @@ static std::string beastName(Rng& r) {
 
 const char* formName(int f) {
   static const char* n[FM_COUNT] = {"пасущийся", "рогач", "панцирник", "долгошей", "клыкач", "иглоспин", "бегунец", "гребенчатый",
-                                    "кошачий", "волчий", "медвежий", "ящер-двуног", "ползун", "саблезуб", ""};
+                                    "кошачий", "волчий", "медвежий", "ящер-двуног", "ползун", "саблезуб", "", "прыгун", "мохнач", "трёхрог", "горбач", "ходуля", "пастезуб", "жалохвост", "падальщик", "громила"};
   return f >= 0 && f < FM_COUNT ? n[f] : "";
 }
 
@@ -69,13 +69,14 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
   if (tactic == TC_SOARER) size *= 8.5f;
   if (big) size *= 1.4f;
   // телосложение и пропорции к нему
-  if (diet == 0) k.form = form >= 0 ? form : (int)(hashU(seed * 7u + 3u) % 8u);
+  if (diet == 0) { static const int herb[13] = {0, 1, 2, 3, 4, 5, 6, 7, FM_HOPPER, FM_MAMMOTH, FM_FRILL, FM_CAMEL, FM_STILT}; k.form = form >= 0 ? form : herb[hashU(seed * 7u + 3u) % 13u]; }
   else if (diet == 1) {
-    static const int by[4][3] = {{FM_CAT, FM_SABRE, FM_CRAWLER}, {FM_WOLF, FM_RAPTOR, FM_WOLF}, {FM_CAT, FM_CRAWLER, FM_RAPTOR}, {FM_BEAR, FM_RAPTOR, FM_SABRE}};
+    static const int by[4][5] = {{FM_CAT, FM_SABRE, FM_CRAWLER, FM_CROC, FM_SCORPION}, {FM_WOLF, FM_RAPTOR, FM_HYENA, FM_WOLF, FM_HYENA},
+                                 {FM_CAT, FM_CRAWLER, FM_RAPTOR, FM_SCORPION, FM_HYENA}, {FM_BEAR, FM_RAPTOR, FM_SABRE, FM_GORILLA, FM_CROC}};
     int row = pack ? 1 : night ? 2 : apex ? 3 : 0;
-    k.form = form >= 0 ? form : by[row][hashU(seed * 7u + 5u) % 3u];
+    k.form = form >= 0 ? form : by[row][hashU(seed * 7u + 5u) % 5u];
   }
-  float fSize = 1, fLeg = 1, fNeck = 1, fTail = 1, fBody = 1, fLen = 1, fHead = 1, fRun = 1, fHp = 1, fBite = 1;
+  float fSnout = 1, fFront = 1, fSize = 1, fLeg = 1, fNeck = 1, fTail = 1, fBody = 1, fLen = 1, fHead = 1, fRun = 1, fHp = 1, fBite = 1;
   switch (k.form) {
     case FM_ANTLER: fLeg = 1.25f; fBody = .85f; fTail = .45f; fRun = 1.12f; break;
     case FM_SHELL: fLeg = .62f; fBody = 1.4f; fLen = 1.1f; fNeck = .55f; fRun = .72f; fHp = 1.5f; break;
@@ -90,13 +91,23 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
     case FM_RAPTOR: fLeg = 1.2f; fBody = .85f; fTail = 1.7f; fNeck = 1.4f; fRun = 1.12f; fHp = .9f; break;
     case FM_CRAWLER: fLeg = .7f; fBody = .95f; fLen = 1.35f; fNeck = .6f; fTail = .7f; break;
     case FM_SABRE: fSize = 1.1f; fBody = 1.1f; fHead = 1.2f; fBite = 1.3f; fRun = .95f; break;
+    case FM_HOPPER: fSize = .85f; fLeg = 1.2f; fBody = .9f; fTail = 1.7f; fNeck = .8f; fRun = 1.15f; break;
+    case FM_MAMMOTH: fSize = 1.6f; fBody = 1.45f; fLeg = .95f; fNeck = .4f; fHead = 1.3f; fTail = .4f; fRun = .8f; fHp = 1.6f; break;
+    case FM_FRILL: fSize = 1.25f; fBody = 1.3f; fLeg = .8f; fNeck = .5f; fHead = 1.35f; fHp = 1.4f; fRun = .9f; break;
+    case FM_CAMEL: fSize = 1.2f; fBody = .95f; fLeg = 1.35f; fNeck = 1.8f; fHead = .85f; fTail = .5f; break;
+    case FM_STILT: fSize = .9f; fLeg = 1.9f; fBody = .65f; fNeck = 1.5f; fHead = .8f; fRun = 1.1f; fHp = .75f; break;
+    case FM_CROC: fSize = 1.1f; fLeg = .52f; fBody = .95f; fLen = 1.5f; fNeck = .4f; fTail = 1.9f; fSnout = 2.2f; fRun = .92f; fBite = 1.25f; fHp = 1.2f; break;
+    case FM_SCORPION: fLeg = .75f; fBody = .9f; fLen = 1.15f; fNeck = .3f; fTail = .3f; fBite = 1.1f; break;
+    case FM_HYENA: fBody = 1.0f; fLeg = 1.05f; fTail = .55f; fHead = 1.2f; fFront = 1.15f; break;
+    case FM_GORILLA: fSize = 1.3f; fBody = 1.2f; fLeg = .9f; fNeck = .35f; fTail = .1f; fFront = 1.45f; fHp = 1.6f; fBite = 1.2f; break;
     default: break;
   }
   size *= fSize;
   k.size = size;
   k.legs = diet == 2 ? 0 : apex ? (g > 1.15f || r.chance(.3f) ? 6 : 4) : pack || stalker ? (toxic && r.chance(.3f) ? 6 : 4) : (g > 1.15f ? (r.chance(.6f) ? 6 : 4) : toxic && r.chance(.45f) ? 6 : r.chance(.22f) ? 2 : 4);
-  if (k.form == FM_RUNNER || k.form == FM_RAPTOR) k.legs = 2;
-  else if (k.form == FM_CRAWLER) k.legs = 6;
+  if (k.form == FM_RUNNER || k.form == FM_RAPTOR || k.form == FM_HOPPER) k.legs = 2;
+  else if (k.form == FM_CRAWLER || k.form == FM_SCORPION) k.legs = 6;
+  else if (k.form > FM_OTHER) k.legs = 4;
   else if (k.form == FM_SHELL || k.form == FM_TUSKER || k.form == FM_ANTLER || k.form == FM_LONGNECK || k.form == FM_CAT || k.form == FM_WOLF || k.form == FM_BEAR || k.form == FM_SABRE) k.legs = g > 1.25f && k.form == FM_SHELL ? 6 : 4;
   float bodyR = .24f * size * std::sqrt(stocky) * r.range(.85f, 1.15f) * (pack ? .86f : 1) * (big ? 1.1f : 1);
   float L = size * (k.legs == 6 ? r.range(1.0f, 1.35f) : k.legs == 2 ? r.range(.45f, .6f) : r.range(.6f, 1.0f)) * (cold ? .85f : 1) * (stalker ? 1.18f : 1);
@@ -137,13 +148,14 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
     bone({0, cy + hump, 0}, {0, cy + (k.legs == 2 ? .12f * size : 0), z1}, bodyR * r.range(.95f, 1.15f), bodyR * r.range(.85f, 1.05f) * (apex ? 1.15f : 1));   // грудь
     vec3 n0 = k.bones[1].b, n1 = n0 + normalize(vec3(0, neckUp, 1)) * neckL;
     bone(n0, n1, bodyR * .55f, headR * .72f);
-    vec3 h1 = n1 + normalize(vec3(0, -.25f, 1)) * (headR * r.range(1.7f, 2.5f));
+    vec3 h1 = n1 + normalize(vec3(0, -.25f / fSnout, 1)) * (headR * r.range(1.7f, 2.5f) * fSnout);
     bone(n1, h1, headR, headR * r.range(.34f, .55f));
     bone(n1 + vec3(0, -headR * .5f, headR * .2f), h1 + vec3(0, -headR * .48f, -headR * .15f), headR * .42f, headR * .16f);   // челюсть
     vec3 t0 = k.bones[0].a, t1 = t0 + vec3(0, -.05f, -1) * (tailL * .4f), t2 = t1 + vec3(0, -.22f, -1) * (tailL * .33f), t3 = t2 + vec3(0, -.2f, -1) * (tailL * .3f);
     bone(t0, t1, bodyR * .55f, bodyR * .3f);
     bone(t1, t2, bodyR * .3f, bodyR * .16f);
     bone(t2, t3, bodyR * .16f, bodyR * .05f);
+    if (fFront != 1) { k.bones[1].rb *= fFront; k.bones[1].ra *= (1 + fFront) * .5f; k.bones[0].ra /= fFront; }
     if (dry && diet == 0) { k.bones[0].rb *= 1.18f; k.bones[1].ra *= 1.3f; }   // горб с запасом воды и жира
     if (d.pressure < .6f) k.bones[1].rb *= 1.25f;                              // бочкообразная грудь: большие лёгкие
     // ноги
@@ -189,8 +201,9 @@ BeastKind planKind(const PlanetDesc& d, int diet, int tactic, uint32_t seed, boo
   k.bite *= fBite;
   if (diet == 0) {
     static const int def[8] = {DF_FLEE, DF_CHARGE, DF_ARMOR, DF_KICK, DF_CHARGE, DF_SPINES, DF_FLEE, DF_MOB};
-    k.defense = def[k.form % 8];
-    k.bite = danger * (k.form == FM_TUSKER ? 13.f : k.form == FM_LONGNECK ? 14.f : k.form == FM_ANTLER ? 10.f : k.form == FM_SHELL ? 8.f : 6.f);
+    static const int more[5] = {DF_KICK, DF_CHARGE, DF_CHARGE, DF_KICK, DF_FLEE};
+    k.defense = k.form < FM_OTHER ? def[k.form] : more[clampi(k.form - FM_HOPPER, 0, 4)];
+    k.bite = danger * (k.form == FM_TUSKER ? 13.f : k.form == FM_LONGNECK || k.form == FM_MAMMOTH ? 14.f : k.form == FM_FRILL ? 12.f : k.form == FM_ANTLER ? 10.f : k.form == FM_HOPPER || k.form == FM_CAMEL || k.form == FM_SHELL ? 8.f : 6.f);
   }
   k.aggression = r.range(.2f, .9f); k.caution = r.range(.15f, .85f);
   k.voice = clampf(1.3f / size * (d.pressure > 1.3f ? .8f : d.pressure < .5f ? 1.35f : 1), .3f, 3.f);
@@ -478,8 +491,8 @@ void Ecosystem::spawn(const Planet& p) {
       kinds[(size_t)k].count = total;
     };
     // пять-шесть разных пород: телосложения на одной планете не повторяются
-    int order[8] = {0, 1, 2, 3, 4, 5, 6, 7}; Rng fr(d.seed ^ 0x51F0);
-    for (int i = 7; i > 0; i--) std::swap(order[i], order[fr.irange(0, i)]);
+    int order[13] = {0, 1, 2, 3, 4, 5, 6, 7, FM_HOPPER, FM_MAMMOTH, FM_FRILL, FM_CAMEL, FM_STILT}; Rng fr(d.seed ^ 0x51F0);
+    for (int i = 12; i > 0; i--) std::swap(order[i], order[fr.irange(0, i)]);
     herds(addKind(0, TC_HERD, clampi((int)d.herbivores + 9, 9, 16), d.seed * 13u, false, order[0]), {{25, 60}, {90, 190}});
     herds(addKind(0, TC_HERD, clampi((int)d.herbivores + 7, 7, 13), d.seed * 13u + 2, false, order[1]), {{35, 90}, {150, 280}});
     herd(addKind(0, TC_HERD, clampi((int)(d.herbivores * .5f) + 5, 5, 9), d.seed * 13u + 3, false, order[2]), 50, 120);
@@ -487,6 +500,8 @@ void Ecosystem::spawn(const Planet& p) {
       herd(addKind(0, TC_HERD, clampi((int)(d.herbivores * .5f) + 5, 5, 9), d.seed * 13u + 4, false, order[3]), 70, 160);
       herd(addKind(0, TC_HERD, clampi((int)(d.herbivores * .6f) + 4, 4, 8), d.seed * 13u + 1, true, order[4]), 100, 230);
       if (d.life > .5f) herd(addKind(0, TC_HERD, 5, d.seed * 13u + 5, false, order[5]), 120, 270);
+      if (d.life > .35f) herd(addKind(0, TC_HERD, 4, d.seed * 13u + 6, false, order[6]), 45, 140);
+      if (d.life > .45f) herd(addKind(0, TC_HERD, 4, d.seed * 13u + 7, false, order[7]), 80, 210);
     }
   }
   // хищники: чем богаче жизнь, тем разнообразнее
@@ -577,6 +592,32 @@ void Ecosystem::census() {
   for (Lineage& L : lines) { L.peak = std::max(L.peak, L.alive); L.history.push_back((uint8_t)std::min(255, L.alive)); if (L.history.size() > 30) L.history.erase(L.history.begin()); }
 }
 
+void Ecosystem::blast(vec3 at, float radius, float damage, const Prey& me) {
+  for (int i = 0; i < (int)beasts.size(); i++) {
+    const Beast& b = beasts[(size_t)i]; if (!b.alive()) continue;
+    vec3 mid = b.pos + vec3(0, kinds[(size_t)b.kind].hipY * b.scale(), 0); float d = length(mid - at); if (d > radius) continue;
+    Hit h; h.beast = i; h.bone = 0; h.point = mid; h.dist = 10;
+    wound(h, dirTo(at, mid), damage * (1 - .6f * d / radius), 2.5f, true, me);
+  }
+  noise(at, 90);
+}
+void Ecosystem::stunAround(vec3 at, float radius, float seconds) {
+  for (Beast& b : beasts) if (b.alive() && flatDist(b.pos, at) < radius) { b.stun = std::max(b.stun, seconds); b.leap = -1; }
+}
+bool Ecosystem::turretShot(vec3 from, float range, float damage, const Prey& me, vec3& hit) {
+  int best = -1; float bd = range;
+  for (int i = 0; i < (int)beasts.size(); i++) {
+    const Beast& b = beasts[(size_t)i]; if (!b.alive()) continue;
+    const BeastKind& k = kinds[(size_t)b.kind]; if (!(k.diet == 1 || (b.state == BS_DEFEND && b.target == -1))) continue;
+    float d = flatDist(b.pos, from); if (d < bd) { bd = d; best = i; }
+  }
+  if (best < 0) return false;
+  const Beast& b = beasts[(size_t)best]; hit = b.pos + vec3(0, kinds[(size_t)b.kind].hipY * b.scale(), 0);
+  Hit h; h.beast = best; h.bone = 0; h.point = hit; h.dist = bd;
+  wound(h, dirTo(from, hit), damage, .2f, false, me);
+  return true;
+}
+
 // ---------------- шум ----------------
 void Ecosystem::noise(vec3 at, float loud) {
   for (Beast& b : beasts) {
@@ -623,6 +664,17 @@ void Ecosystem::think(const Planet& p, int i, const Prey& me, bool night) {
         if (b.state != BS_DEFEND) calls.push_back({b.pos, k.voice, CALL_GROWL});
         b.state = BS_DEFEND; b.target = -1; b.timer = 5; return;
       }
+      // смелые не бегут, а гонят чужака со своей земли; загнанные в угол бьют все
+      if (b.age >= 1 && grace <= 0 && !me.repel && b.cool <= 0 && b.state != BS_DEFEND && flatDist(me.pos, p.ship) >= SAFE && b.hp > maxHp(b) * .35f) {
+        float brave = k.aggression * .55f + b.gene.bold * .6f + mem.anger * .5f - mem.trust * .9f - mem.fear * .25f - (k.defense == DF_FLEE ? .2f : 0);
+        bool territory = brave > .62f && dP < (6.f + k.aggression * 9.f) * me.stealth * (me.crouch ? .5f : 1.f);
+        bool cornered = dP < 3.0f && b.state == BS_FLEE && brave > .25f;
+        if (territory || cornered) {
+          int busy = 0; for (const Beast& o : beasts) if (o.alive() && o.state == BS_DEFEND && o.target == -1) busy++;
+          if (busy < 2) { b.state = BS_DEFEND; b.target = -1; b.timer = 7; calls.push_back({b.pos, k.voice, CALL_GROWL}); return; }
+        }
+      }
+      if (b.state == BS_DEFEND && b.target == -1 && b.timer > 0) return;
       if (dP < r * .6f || sees(r, -.5f)) { scared = true; from = me.pos; }
     }
     int threat = -1; float near_ = 1e9f;
@@ -789,7 +841,7 @@ void Ecosystem::bite(int attacker, int victim, float damage) {
   blood.push_back({point, dirTo(a.pos, v.pos), 1});
   if (v.hp <= 0) { kill(victim, DIE_HUNTED); return; }
   v.cause = DIE_HUNTED;
-  if (k.defends && v.hp > maxHp(v) * .4f && rng.chance(.3f + .5f * v.gene.bold)) { v.state = BS_DEFEND; v.target = attacker; v.timer = 4; }
+  if ((k.defends || v.gene.bold > .55f) && v.hp > maxHp(v) * .4f && rng.chance(.3f + .5f * v.gene.bold)) { v.state = BS_DEFEND; v.target = attacker; v.timer = 4; }
   else { v.state = BS_FLEE; v.timer = 5; v.goal = v.pos + dirTo(a.pos, v.pos) * 20.f; }
 }
 
@@ -856,7 +908,7 @@ bool Ecosystem::wound(const Hit& h, vec3 dir, float damage, float stun, bool fro
   const float full = maxHp(b);
   if (b.hp < full * .6f && !(k.diet == 0 && k.defends && b.hp > full * .35f)) chain.fled++;
   if (k.diet == 0) {
-    if (k.defends && b.hp > full * .35f) { b.state = BS_DEFEND; b.target = -1; b.timer = 6; calls.push_back({b.pos, k.voice, CALL_GROWL}); }
+    if ((k.defends || (k.diet == 0 && b.gene.bold > .45f)) && b.hp > full * .35f) { b.state = BS_DEFEND; b.target = -1; b.timer = 6; calls.push_back({b.pos, k.voice, CALL_GROWL}); }
     else { b.state = BS_FLEE; b.timer = 7; b.goal = b.pos + dirTo(me.pos, b.pos) * 25.f; }
     for (Beast& o : beasts) if (&o != &b && o.alive() && o.kind == b.kind && flatDist(o.pos, b.pos) < 30 && o.state != BS_DEFEND) { o.state = BS_FLEE; o.timer = 5; o.goal = o.pos + dirTo(me.pos, o.pos) * 22.f; }
   } else if (k.diet == 1) {
@@ -961,14 +1013,20 @@ void Ecosystem::act(const Planet& p, int i, float dt, const Prey& me, Events& ev
     case BS_DEFEND:
       if (b.target == -2 || (!human && tgt < 0) || (human && !me.outside)) { b.state = BS_IDLE; break; }
       b.goal = tp; want = k.run * .8f;
-      if (d < reach + (k.defense == DF_KICK ? .5f : 0)) {
+      if (b.leap >= 0) {   // прыжок на обидчика
+        b.leap += dt / .55f; want = k.run * 1.5f;
+        if (!b.struck && d < reach + .5f) { b.struck = true; strike(1.2f); }
+        if (b.leap >= 1) { b.leap = -1; b.cool = 1.8f; }
+      } else if (d > reach + .9f && d < reach + 4.5f && b.cool <= 0 && std::fabs(angDiff(std::atan2(tp.x - b.pos.x, tp.z - b.pos.z), b.yaw)) < .6f) {
+        b.leap = 0; b.struck = false; calls.push_back({b.pos, k.voice * 1.2f, CALL_GROWL});
+      } else if (d < reach + (k.defense == DF_KICK ? .5f : 0)) {
         want = 0;
         if (b.cool <= 0) {
           strike(1); b.cool = 1.6f;
           if (tgt >= 0 && beasts[(size_t)tgt].alive()) { Beast& o = beasts[(size_t)tgt]; o.stun = std::max(o.stun, k.defense == DF_CHARGE || k.defense == DF_KICK ? 1.2f : .4f); o.pos += dirTo(b.pos, o.pos) * (k.defense == DF_CHARGE ? .8f : .3f); if (o.hp < maxHp(o) * .55f && o.alive()) { o.state = BS_FLEE; o.timer = 6; o.target = -2; o.cool = 14; o.goal = o.pos + dirTo(b.pos, o.pos) * 25.f; b.state = BS_IDLE; b.target = -2; b.timer = 2; } }
         }
       }
-      if (b.timer <= 0) { b.state = BS_FLEE; b.timer = 4; b.target = -2; b.goal = b.pos + dirTo(tp, b.pos) * 20.f; }
+      if (b.timer <= 0 && b.leap < 0) { b.state = BS_FLEE; b.timer = 4; b.target = -2; b.cool = 9; b.goal = b.pos + dirTo(tp, b.pos) * 20.f; }
       break;
     case BS_STALK:
       b.goal = tp; want = k.speed * .7f;
@@ -990,7 +1048,7 @@ void Ecosystem::act(const Planet& p, int i, float dt, const Prey& me, Events& ev
         if (dot(me.look, to) > .96f) b.goal = tp + vec3(-to.z, 0, to.x) * (std::sin(b.t * 2.6f + i) * (4 + 5 * mind(b.kind).guns));
       }
       bool turn = k.tactic != TC_PACK || packTurn <= 0;
-      if (d < reach + .9f + k.size * 1.4f && b.cool <= 0 && turn && std::fabs(angDiff(std::atan2(tp.x - b.pos.x, tp.z - b.pos.z), b.yaw)) < .7f) {
+      if (d < reach + 2.0f + k.size * 1.6f && b.cool <= 0 && turn && std::fabs(angDiff(std::atan2(tp.x - b.pos.x, tp.z - b.pos.z), b.yaw)) < .7f) {
         b.state = BS_WINDUP; b.timer = k.tactic == TC_APEX ? .6f : .4f; if (k.tactic == TC_PACK) packTurn = 1.3f; calls.push_back({b.pos, k.voice * 1.15f, CALL_GROWL});
       } else if (d < reach + 1.2f) want = k.speed * .5f;
       if (b.stamina <= 0) giveUp();
@@ -1005,10 +1063,10 @@ void Ecosystem::act(const Planet& p, int i, float dt, const Prey& me, Events& ev
     } break;
     case BS_WINDUP:
       b.goal = tp;
-      if (b.timer <= 0) { b.state = BS_POUNCE; b.timer = .42f; b.leap = 0; b.struck = false; b.goal = tp + dirTo(b.pos, tp) * 1.2f; }
+      if (b.timer <= 0) { b.state = BS_POUNCE; b.timer = .52f; b.leap = 0; b.struck = false; b.goal = tp + dirTo(b.pos, tp) * 1.2f; }
       break;
     case BS_POUNCE:
-      b.leap = saturate(1 - b.timer / .42f);
+      b.leap = saturate(1 - b.timer / .52f);
       want = clampf(flatDist(b.pos, b.goal) / std::max(b.timer, .1f), k.run, k.run * 1.6f);
       if (!b.struck && d < reach + .15f) { b.struck = true; strike(k.tactic == TC_STALKER ? 1.25f : 1); }
       if (b.timer <= 0) {
@@ -1033,6 +1091,8 @@ void Ecosystem::act(const Planet& p, int i, float dt, const Prey& me, Events& ev
   }
   want *= mobility(b);
   if (b.stun > 0) want = 0;
+  if (b.state != BS_DEFEND && b.state != BS_POUNCE) b.leap = -1;
+  if (k.form == FM_HOPPER && b.leap < 0 && want > k.speed * .5f && b.stun <= 0 && b.state != BS_DEFEND) b.leap = std::fmod(b.t * 1.5f + i * .13f, 1.f);   // скачет
   b.crouch += clampf((b.state == BS_STALK ? .8f : b.state == BS_WINDUP ? 1.f : b.stun > 0 ? .35f : 0.f) - b.crouch, -dt * 4, dt * 4);
   b.lie += clampf((b.state == BS_SLEEP ? 1.f : 0.f) - b.lie, -dt * 1.4f, dt * .6f);
   bool headDown = b.state == BS_GRAZE || b.state == BS_DRINK || (b.state == BS_EAT && want == 0);

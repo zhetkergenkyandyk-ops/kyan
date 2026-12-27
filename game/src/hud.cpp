@@ -1,6 +1,7 @@
 // Интерфейс: меню, шлем, подсказки, панели корабля и карта галактики.
 #include "editor/ui.h"
 #include "game.h"
+#include "build_extra.h"
 #include "space.h"
 #include "uikit.h"
 #include <algorithm>
@@ -173,19 +174,25 @@ void Game::uiHud() {
     }
   }
   if (panel == P_NONE && buildMode) {   // набор модулей
-    const int per = 8; float w = std::min(132 * S, (sz.x - 80 * S) / per), y = sz.y - 196 * S;
-    for (int i = 0; i < MD_COUNT; i++) {
-      int row = i / per, inRow = std::min(per, MD_COUNT - row * per);
-      float x = c.x - w * inRow * .5f + w * (i % per), ry = y - (1 - row) * 44 * S;
-      const ModuleDef& md = moduleDef(i); bool on = i == buildSel, can = sys.canPay(md.need);
+    const std::vector<int> list = modulesIn(moduleCat(buildSel));
+    const int per = 8, rows = ((int)list.size() + per - 1) / per; float w = std::min(132 * S, (sz.x - 80 * S) / per), y = sz.y - 170 * S, top = y - (rows - 1) * 44 * S;
+    for (int i = 0; i < (int)list.size(); i++) {
+      int row = i / per, inRow = std::min(per, (int)list.size() - row * per);
+      float x = c.x - w * inRow * .5f + w * (i % per), ry = top + row * 44 * S;
+      const ModuleDef& md = moduleDef(list[(size_t)i]); bool on = list[(size_t)i] == buildSel, can = sys.canPay(md.need);
       d->AddRectFilled({x + 2 * S, ry}, {x + w - 2 * S, ry + 40 * S}, on ? rgba(.12f, .36f, .5f, .9f) : rgba(.02f, .07f, .11f, .7f), 5 * S);
       if (on) d->AddRect({x + 2 * S, ry}, {x + w - 2 * S, ry + 40 * S}, rgba(.45f, .9f, 1.f), 5 * S, 0, 1.5f * S);
       text(d, {x + w * .5f, ry + 5 * S}, 11, can ? rgba(.92f, .97f, 1.f) : rgba(.6f, .66f, .72f, .8f), md.name, 1, 128);
     }
+    for (int i = 0; i < BUILD_CATS; i++) {   // разделы: клавиши 1–6
+      float tw = 118 * S, x = c.x - tw * BUILD_CATS * .5f + tw * i; bool on = i == moduleCat(buildSel);
+      d->AddRectFilled({x + 2 * S, top - 30 * S}, {x + tw - 2 * S, top - 6 * S}, on ? rgba(.2f, .45f, .3f, .92f) : rgba(.02f, .07f, .11f, .6f), 4 * S);
+      text(d, {x + tw * .5f, top - 26 * S}, 12, on ? rgba(1, 1, 1) : rgba(.7f, .8f, .9f, .85f), std::to_string(i + 1) + "  " + buildCatName(i), 1);
+    }
     const ModuleDef& md = moduleDef(buildSel); std::string cost;
     for (const Cost& k : md.need) if (k.n > 0) { if (!cost.empty()) cost += ",  "; cost += std::string(resName(k.res)) + " " + std::to_string(sys.inv[k.res]) + "/" + std::to_string(k.n); }
     text(d, {c.x, y + 48 * S}, 14, sys.canPay(md.need) ? rgba(.65f, 1.f, .75f) : rgba(1.f, .62f, .4f), std::string(md.info) + "  ·  " + cost, 1);
-    text(d, {c.x, y + 68 * S}, 12, rgba(.75f, .85f, .95f, .85f), spot.ok ? "колесо — модуль · ПКМ — повернуть · ЛКМ (держать) — построить · X (держать) — разобрать · B — выйти" : (std::string(spot.why) + " · B — выйти").c_str(), 1, 0, false);
+    text(d, {c.x, y + 68 * S}, 12, rgba(.75f, .85f, .95f, .85f), spot.ok ? "1–6 — раздел · колесо — модуль · ПКМ — повернуть · ЛКМ (держать) — построить · X (держать) — разобрать · B — выйти" : (std::string(spot.why) + " · B — выйти").c_str(), 1, 0, false);
   }
   if (panel == P_NONE && stepT > 0 && !step.empty()) text(d, {40 * S, 58 * S}, 14, rgba(1.f, .82f, .5f, .95f * saturate(stepT)), ("Дальше: " + step).c_str());
   if (who == ON_FOOT && planet && panel == P_NONE) {

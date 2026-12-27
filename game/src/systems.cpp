@@ -56,7 +56,7 @@ bool Systems::craftGear(int g) {
 }
 
 const HandDef& handDef(int i) {
-  static const HandDef d[HC_COUNT] = {
+  static const HandDef d[HC_BASE_COUNT] = {
     {"Факелы ×2", "сигнальные огни, отпугивают зверей (G)", {{R_WOOD, 1}, {R_FIBER, 1}, {0, 0}}},
     {"Травяная повязка", "аптечка: +45 здоровья, останавливает кровь (H)", {{R_HERB, 3}, {R_FIBER, 1}, {0, 0}}},
     {"Травяной отвар", "выпить сразу: +25 здоровья и воды, силы восстановлены", {{R_HERB, 2}, {R_BERRY, 2}, {0, 0}}},
@@ -99,9 +99,16 @@ const HandDef& handDef(int i) {
     {"Калёные наконечники", "дротики и гвозди бьют сильнее", {{R_BONE, 4}, {R_CARBON, 2}, {0, 0}}},
     {"Ядовитая обмазка", "удар копьём надолго оглушает", {{R_GLAND, 3}, {R_HERB, 2}, {0, 0}}},
   };
-  return d[clampi(i, 0, HC_COUNT - 1)];
+  if (i < HC_BASE_COUNT) return d[std::max(i, 0)];
+  static std::vector<HandDef> more; static std::vector<std::string> text;
+  if (more.empty()) {
+    for (int k = 0; k < HC_COUNT - HC_BASE_COUNT; k++) text.push_back(extraInfo(extraDef(k)));
+    for (int k = 0; k < HC_COUNT - HC_BASE_COUNT; k++) { const ExtraDef& e = extraDef(k); more.push_back({e.name, text[(size_t)k].c_str(), {e.need[0], e.need[1], e.need[2]}}); }
+  }
+  return more[(size_t)clampi(i - HC_BASE_COUNT, 0, HC_COUNT - HC_BASE_COUNT - 1)];
 }
 int handCategory(int i) {
+  if (i >= HC_BASE_COUNT) return (i - HC_BASE_COUNT) / HC_PER_TAB;   // порядок вкладок: еда, охота, материалы, снаряжение
   if (i >= HC_FUR || i == HC_SPEAR) return CAT_KIT;
   if (i == HC_FLARES || i == HC_DARTS || (i >= HC_LURE && i <= HC_BONEDARTS)) return CAT_HUNT;
   if (i == HC_CHARCOAL || i == HC_POLYMER || i == HC_BIOFUEL || i >= HC_SINEW) return CAT_STUFF;
@@ -109,6 +116,7 @@ int handCategory(int i) {
 }
 bool Systems::canHandCraft(int i) const {
   if (!canPay(handDef(i).need)) return false;
+  if (i >= HC_BASE_COUNT) return canExtra(i - HC_BASE_COUNT);
   if (i >= HC_FUR) return !has(i - HC_FUR);
   if (i == HC_JERKY) return food <= 92;
   if (i == HC_STEW) return food <= 92 || water <= 92;
@@ -127,6 +135,7 @@ bool Systems::canHandCraft(int i) const {
 bool Systems::handCraft(int i) {
   if (i < 0 || i >= HC_COUNT || !canHandCraft(i)) return false;
   pay(handDef(i).need);
+  if (i >= HC_BASE_COUNT) { useExtra(i - HC_BASE_COUNT); say(std::string("Готово: ") + handDef(i).name); return true; }
   if (i >= HC_FUR) kit |= 1u << (i - HC_FUR);
   switch (i) {
     case HC_JERKY: food = std::min(100.f, food + 65); break;
@@ -226,7 +235,7 @@ void Systems::tick(float dt, const World& w, Rng& r) {
   // охлаждение
   float cool = (fault[F_COOLANT] ? .7f : 3.8f) * (1 + up[U_RADIATOR] * .5f);
   if (!w.moving) heat = std::max(w.space ? 5.f : clampf(w.tempC * .35f, 5, 60), heat - cool * dt);
-  if (heat > 92) { hull = std::max(0.f, hull - .5f * dt); if (r.chance(dt * .02f)) breakPart(r.chance(.5f) ? F_COOLANT : F_WIRING); }
+  if (heat > 92) { hull = std::max(0.f, hull - .5f * dt); if (r.chance(dt * .005f)) breakPart(r.chance(.5f) ? F_COOLANT : F_WIRING); }
   // кислород корабля и воздух кабины
   if (live && !fault[F_FILTER]) o2 = std::min(100.f, o2 + .06f * dt);
   bool pumpOk = !fault[F_PUMP] && live;
@@ -249,11 +258,11 @@ void Systems::tick(float dt, const World& w, Rng& r) {
     suitO2 = std::max(0.f, suitO2 - use * dt);
     if (w.breathable) suitO2 = std::min(suitCap(), suitO2 + 1.5f * dt);
     if (suitO2 <= 0) health -= 6 * dt;
-    if (w.toxin > .004f && buff[BF_ANTIDOTE] <= 0) { filter = std::max(0.f, filter - (.4f + w.toxin * 9) * (up[U_SUITFILTER] ? .25f : 1) * (has(KT_SPONGE) ? .5f : 1) * dt); if (filter <= 0) health -= (1 + w.toxin * 30) * dt; }
+    if (w.toxin > .004f && buff[BF_ANTIDOTE] <= 0) { filter = std::max(0.f, filter - (.4f + w.toxin * 9) * (up[U_SUITFILTER] ? .25f : 1) * (has(KT_SPONGE) ? .5f : 1) * (1 - stats[SK_FILTER]) * dt); if (filter <= 0) health -= (1 + w.toxin * 30) * dt; }
     float prot = up[U_SUITTHERMO] ? .12f : 1;
-    if (w.tempC > 48 && buff[BF_COOL] <= 0) health -= std::min(2.5f, (w.tempC - 48) * .03f) * prot * (has(KT_SHADE) ? .25f : 1) * dt;
-    if (w.tempC < -45 && buff[BF_WARM] <= 0) health -= std::min(2.5f, (-45 - w.tempC) * .025f) * prot * (has(KT_FUR) ? .25f : 1) * dt;
-    if (w.radiation > .55f) health -= (w.radiation - .55f) * .8f * dt;
+    if (w.tempC > 48 && buff[BF_COOL] <= 0) health -= std::min(2.5f, (w.tempC - 48) * .03f) * prot * (has(KT_SHADE) ? .25f : 1) * (1 - stats[SK_COOL]) * dt;
+    if (w.tempC < -45 && buff[BF_WARM] <= 0) health -= std::min(2.5f, (-45 - w.tempC) * .025f) * prot * (has(KT_FUR) ? .25f : 1) * (1 - stats[SK_WARM]) * dt;
+    if (w.radiation > .55f) health -= (w.radiation - .55f) * .8f * (1 - stats[SK_RAD]) * dt;
   }
   if (!w.inside && w.shelter) {   // в отсеке базы: скафандр заправляется, раны затягиваются
     suitO2 = std::min(suitCap(), suitO2 + 9 * dt); filter = std::min(100.f, filter + 1.5f * dt);
@@ -261,22 +270,24 @@ void Systems::tick(float dt, const World& w, Rng& r) {
   }
   // голод, жажда, силы и кровь
   float hot = !w.inside && !has(KT_SHADE) && buff[BF_COOL] <= 0 ? saturate((w.tempC - 28) / 40) : 0, cold = !w.inside && !has(KT_FUR) && buff[BF_WARM] <= 0 ? saturate(-w.tempC / 50) : 0;
-  water = std::max(0.f, water - (.11f + .09f * hot + .1f * w.work) * dt);
-  food = std::max(0.f, food - (.075f + .06f * cold + .07f * w.work) * dt);
+  water = std::max(0.f, water - (.11f + .09f * hot + .1f * w.work) * (1 - stats[SK_THIRST]) * dt);
+  food = std::max(0.f, food - (.075f + .06f * cold + .07f * w.work) * (1 - stats[SK_HUNGER]) * dt);
+  if (food > 20 && water > 20 && bleed <= 0) health = std::min(100.f, health + (stats[SK_REGEN] + (buff[BF_REGEN] > 0 ? .7f : 0)) * dt);
   if (water <= 0) health -= 1.1f * dt;
   if (food <= 0) health -= .6f * dt;
-  if (bleed > 0) { bleed = std::max(0.f, bleed - dt); health -= .7f * dt; }
+  if (bleed > 0) { bleed = std::max(0.f, bleed - dt); health -= .7f * (1 - stats[SK_BLEED]) * dt; }
   float fit = food < 25 || water < 25 ? .4f : 1.f;   // голодный и жаждущий восстанавливается плохо
-  stamina = clampf(stamina + (w.work > 0 ? -7.f * w.work * (buff[BF_STAMINA] > 0 ? 0.f : has(KT_BOOTS) ? .6f : 1.f) : 15.f * fit) * dt, 0, 100);
+  stamina = clampf(stamina + (w.work > 0 ? -7.f * w.work * (buff[BF_STAMINA] > 0 ? 0.f : has(KT_BOOTS) ? .6f : 1.f) * (1 - stats[SK_ENDURE]) : 15.f * fit) * dt, 0, 100);
   for (float& v : buff) v = std::max(0.f, v - dt);
   if (live && canteen < canteenCap()) { condense += dt / 360; if (condense >= 1) { condense = 0; canteen++; } }   // конденсат системы жизнеобеспечения
   health = clampf(health, 0, 100);
   if (hull <= 0) { breakPart(F_BREACH); }
   // износ со временем
-  if (r.chance(dt / 420.f)) { static const int age[] = {F_LAMP, F_FILTER, F_PUMP, F_WIRING, F_COOLANT}; breakPart(age[r.irange(0, 4)]); }
-  if (w.space && r.chance(dt / 500.f * (1 + up[U_PANELS] * .6f))) {   // метеорит
+  if (r.chance(dt / 2700.f)) {   // примерно раз в 45 минут
+    static const int age[] = {F_LAMP, F_FILTER, F_PUMP, F_WIRING, F_COOLANT}; breakPart(age[r.irange(0, 4)]); }
+  if (w.space && r.chance(dt / 2200.f * (1 + up[U_PANELS] * .3f))) {   // метеорит
     hull = std::max(0.f, hull - r.range(6, 16) * (up[U_ARMOR] ? .5f : 1)); say("Удар по корпусу");
-    if (r.chance(.5f * (up[U_ARMOR] ? .5f : 1))) breakPart(r.chance(.5f) ? F_PANEL : F_BREACH);
+    if (r.chance(.25f * (up[U_ARMOR] ? .5f : 1))) breakPart(r.chance(.5f) ? F_PANEL : F_BREACH);
   }
 }
 
@@ -286,17 +297,17 @@ float Systems::takeoffFuel(float gravity) const { return (.8f + gravity * .15f) 
 void Systems::onLanding(float gravity, float wind, Rng& r) {
   float hit = std::max(0.f, gravity / 9.81f * 3.5f + wind * .3f - 2) * r.range(.5f, 1.5f) * (up[U_ARMOR] ? .5f : 1);
   hull = std::max(0.f, hull - hit);
-  if (r.chance(.08f + hit * .01f)) { static const int f[] = {F_PANEL, F_NOZZLE, F_BREACH, F_LAMP}; breakPart(f[r.irange(0, 3)]); }
+  if (r.chance(.015f + hit * .004f)) { static const int f[] = {F_PANEL, F_NOZZLE, F_BREACH, F_LAMP}; breakPart(f[r.irange(0, 3)]); }
 }
 void Systems::onTravel(bool warp, float danger, Rng& r) {
   if (!warp) return;
   heat = std::min(100.f, heat + 26 * (1 + up[U_ENGINE] * .3f + up[U_WARP] * .1f));
-  if (r.chance(.05f + danger * .08f)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
+  if (r.chance(.012f + danger * .025f)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
 }
 
 void Systems::onBoost(float dt, float danger, Rng& r) {
   heat = std::min(100.f, heat + 1.4f * (1 + up[U_ENGINE] * .15f) / (1 + up[U_RADIATOR] * .35f) * dt);
-  if (r.chance((.001f + danger * .0015f) * dt)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
+  if (r.chance((.00018f + danger * .0003f) * dt)) { static const int f[] = {F_COOLANT, F_NOZZLE, F_WIRING, F_REGULATOR, F_PUMP}; breakPart(f[r.irange(0, 4)]); }
 }
 
 std::string Systems::save() const {
@@ -304,6 +315,7 @@ std::string Systems::save() const {
   o << "sys " << fuel << ' ' << o2 << ' ' << power << ' ' << heat << ' ' << hull << ' ' << air << ' ' << suitO2 << ' ' << health << ' ' << filter << '\n';
   o << "inv"; for (int v : inv) o << ' ' << v; o << '\n';
   o << "kit " << kit; for (float v : buff) o << ' ' << v; o << '\n';
+  o << "extra " << extra.to_string() << '\n';
   o << "parts"; for (int v : parts) o << ' ' << v; o << '\n';
   o << "fault"; for (bool v : fault) o << ' ' << v; o << '\n';
   o << "known"; for (bool v : known) o << ' ' << v; o << '\n';
@@ -319,7 +331,8 @@ bool Systems::load(const std::string& text) {
     std::istringstream s(line); std::string k; s >> k;
     if (k == "sys") { s >> fuel >> o2 >> power >> heat >> hull >> air >> suitO2 >> health >> filter; if (s) got++; }
     else if (k == "inv") for (int& v : inv) s >> v;
-    else if (k == "kit") { s >> kit; for (float& v : buff) s >> v; }
+    else if (k == "kit") { s >> kit; for (float& v : buff) if (!(s >> v)) v = 0; }
+    else if (k == "extra") { std::string b; if (s >> b && b.size() == HC_PER_TAB && b.find_first_not_of("01") == std::string::npos) extra = std::bitset<HC_PER_TAB>(b); recount(); }
     else if (k == "parts") for (int& v : parts) s >> v;
     else if (k == "fault") for (bool& v : fault) s >> v;
     else if (k == "known") for (bool& v : known) s >> v;

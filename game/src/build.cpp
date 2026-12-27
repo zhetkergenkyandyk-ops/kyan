@@ -1,10 +1,11 @@
 #include "build.h"
+#include "build_extra.h"
 #include "gfx/res.h"
 #include <algorithm>
 #include <sstream>
 
 const ModuleDef& moduleDef(int t) {
-  static const ModuleDef d[MD_COUNT] = {
+  static const ModuleDef d[MD_BASE_COUNT] = {
     {"Платформа", "пол на сваях: основание для всего остального", {{R_IRON, 2}, {0, 0}, {0, 0}}, 0},
     {"Жилой отсек", "воздух, тепло и защита от зверей", {{R_IRON, 4}, {R_SILICON, 2}, {0, 0}}, -.35f},
     {"Ограда", "стена на краю клетки: зверь не пройдёт", {{R_IRON, 1}, {0, 0}, {0, 0}}, 0},
@@ -22,11 +23,46 @@ const ModuleDef& moduleDef(int t) {
     {"Колодец", "копит воду без энергии; E — набрать", {{R_WOOD, 6}, {R_FIBER, 2}, {0, 0}}, 0},
     {"Костяной тотем", "хищники обходят это место", {{R_BONE, 6}, {R_HIDE, 2}, {R_WOOD, 2}}, 0},
   };
-  return d[clampi(t, 0, MD_COUNT - 1)];
+  if (t < MD_BASE_COUNT) return d[std::max(t, 0)];
+  // у добавленных описание собирается из того, что они делают
+  static std::vector<ModuleDef> more; static std::vector<std::string> text;
+  if (more.empty()) {
+    for (int i = 0; i < MD_EXTRA; i++) {
+      const BuildExtra& e = buildExtra(i); char b[160]; std::string s;
+      switch (e.fn) {
+        case FN_MAKE: snprintf(b, sizeof b, "сам добывает: %s, %.1f в минуту; E — забрать", resName(e.arg), e.value); s = b; break;
+        case FN_WATER: snprintf(b, sizeof b, "копит воду: %.1f порции в минуту; E — набрать", e.value); s = b; break;
+        case FN_AMMO: { static const char* n[] = {"гвозди", "картечь", "сигнальные огни", "аптечки"}; snprintf(b, sizeof b, "делает %s: %.1f в минуту; E — забрать", n[e.arg], e.value); s = b; } break;
+        case FN_SOLAR: s = "даёт энергию днём"; break;
+        case FN_WIND: s = "даёт энергию от ветра, и ночью тоже"; break;
+        case FN_STEADY: s = "даёт энергию всегда"; break;
+        case FN_BATTERY: snprintf(b, sizeof b, "запас энергии базы +%.0f", e.value); s = b; break;
+        case FN_LIGHT: s = "свет ночью; хищники держатся подальше"; break;
+        case FN_WARD: s = "хищники обходят это место"; break;
+        case FN_THORN: s = "ранит хищника, что лезет через край"; break;
+        case FN_TURRET: snprintf(b, sizeof b, "сама стреляет по хищникам рядом, урон %.0f", e.value); s = b; break;
+        case FN_HEAL: snprintf(b, sizeof b, "E — лечиться: +%.0f здоровья", e.value); s = b; break;
+        case FN_REST: s = "E — поспать до утра"; break;
+        case FN_COOK: s = "E — приготовить и съесть мясо"; break;
+        case FN_O2: s = "заправляет кислородом скафандр и корабль рядом"; break;
+        case FN_REPAIR: s = "чинит корпус корабля, если стоит рядом с ним"; break;
+        case FN_FUEL: s = "гонит топливо кораблю, если стоит рядом с ним"; break;
+        case FN_COMFORT: s = "рядом быстрее возвращаются силы и здоровье"; break;
+        case FN_HEAT: s = "греет всех вокруг"; break;
+        case FN_COOL: s = "охлаждает всех вокруг"; break;
+        default: s = e.shape == SH_FLOOR ? "пол: на него можно ставить другое" : e.shape == SH_EDGE ? "стена на краю клетки" : "для уюта и вида";
+      }
+      text.push_back(s);
+    }
+    for (int i = 0; i < MD_EXTRA; i++) { const BuildExtra& e = buildExtra(i); more.push_back({e.name, text[(size_t)i].c_str(), {e.need[0], e.need[1], e.need[2]}, e.power}); }
+  }
+  return more[(size_t)clampi(t - MD_BASE_COUNT, 0, MD_EXTRA - 1)];
 }
+bool edgeModule(int t) { const BuildExtra* e = extraOf(t); return e ? e->shape == SH_EDGE : t == MD_WALL || t == MD_FENCE || t == MD_SPIKES; }
+bool floorModule(int t) { const BuildExtra* e = extraOf(t); return e ? e->shape == SH_FLOOR : t == MD_FOUNDATION; }
 
 float Base::capacity() const {
-  float c = 60; for (const Piece& p : pieces) if (p.type == MD_ROOM) c += 60;
+  float c = 60; for (const Piece& p : pieces) { if (p.type == MD_ROOM) c += 60; float v; if (moduleFn(p.type, nullptr, &v) == FN_BATTERY) c += v; }
   return c;
 }
 
@@ -56,8 +92,29 @@ static AABB sideBox(vec3 c, int side, float u0, float u1, float y0, float y1, fl
   return box3({std::min(p0.x, p1.x), std::min(p0.y, p1.y), std::min(p0.z, p1.z)}, {std::max(p0.x, p1.x), std::max(p0.y, p1.y), std::max(p0.z, p1.z)});
 }
 
+// где кусок окажется в клетке с учётом поворота: у стен координаты — (вдоль края, высота, наружу)
+static void partPlace(const BuildExtra& e, int rot, const PartDef& q, vec3& at, vec3& size) {
+  size = q.size;
+  if (e.shape == SH_EDGE) {
+    float x = (float)DIR[rot & 3][0], z = (float)DIR[rot & 3][1];
+    at = vec3(x * (1.9f + q.at.z) + std::fabs(z) * q.at.x, q.at.y, z * (1.9f + q.at.z) + std::fabs(x) * q.at.x);
+    if (x != 0) std::swap(size.x, size.z);
+    return;
+  }
+  at = q.at;
+  for (int k = 0; k < (rot & 3); k++) { at = vec3(-at.z, at.y, at.x); std::swap(size.x, size.z); }
+}
+
 void Builder::boxes(const Base& b, const Piece& p, vec3 origin, std::vector<AABB>& out) const {
   vec3 c = cellPos(origin, p); float h = CELL * .5f;
+  if (const BuildExtra* e = extraOf(p.type)) {
+    if (e->shape == SH_OPEN) { out.push_back(box3(c + vec3(-.5f, 0, -.5f), c + vec3(.5f, .06f, .5f))); return; }
+    for (const PartDef& q : e->parts) {
+      vec3 at, size; partPlace(*e, p.rot, q, at, size);
+      out.push_back(box3(c + at - size * .5f, c + at + size * .5f));
+    }
+    return;
+  }
   switch (p.type) {
     case MD_FOUNDATION: out.push_back(box3(c + vec3(-h, -.3f, -h), c + vec3(h, 0, h))); break;
     case MD_ROOM: case MD_HUT: {
@@ -203,7 +260,7 @@ Spot Builder::aim(const Query& q) const {
         if (std::fabs(d.x) > std::fabs(d.z)) s.p.rot = d.x > 0 ? 0 : 2; else s.p.rot = d.z > 0 ? 1 : 3;
         s.p.gy = at.gy;
       } else if (std::fabs(n.y) > .5f) {
-        if (n.y > 0 && at.type == MD_FOUNDATION && q.type != MD_FOUNDATION) s.p.gy = at.gy;   // устройства и отсеки — на платформу
+        if (n.y > 0 && floorModule(at.type) && !floorModule(q.type)) s.p.gy = at.gy;   // устройства и отсеки — на платформу
         else s.p.gy = at.gy + (n.y > 0 ? 1 : -1);
       } else { s.p.gx += (int)std::round(n.x); s.p.gz += (int)std::round(n.z); }
     } else {
@@ -220,9 +277,9 @@ Spot Builder::aim(const Query& q) const {
     if (edgeModule(q.type)) {
       for (const Piece& p : b.pieces) if (edgeModule(p.type) && p.gx == s.p.gx && p.gy == s.p.gy && p.gz == s.p.gz && p.rot == s.p.rot) s.ok = false;
       if (occ >= 0 && roomModule(b.pieces[(size_t)occ].type)) s.ok = false;
-    } else if (occ >= 0 && !(b.pieces[(size_t)occ].type == MD_FOUNDATION && q.type != MD_FOUNDATION)) s.ok = false;
-    else if (occ >= 0 && b.pieces[(size_t)occ].type == MD_FOUNDATION) {
-      for (const Piece& p : b.pieces) if (p.type != MD_FOUNDATION && !edgeModule(p.type) && p.gx == s.p.gx && p.gy == s.p.gy && p.gz == s.p.gz) s.ok = false;
+    } else if (occ >= 0 && !(floorModule(b.pieces[(size_t)occ].type) && !floorModule(q.type))) s.ok = false;
+    else if (occ >= 0) {
+      for (const Piece& p : b.pieces) if (!floorModule(p.type) && !edgeModule(p.type) && p.gx == s.p.gx && p.gy == s.p.gy && p.gz == s.p.gz) s.ok = false;
     }
     if (!s.ok) s.why = "Здесь уже занято";
     // опора: модуль должен касаться базы
@@ -255,19 +312,23 @@ void Builder::remove(int base, int piece) {
 }
 
 // ---------------- жизнь базы ----------------
-void Builder::tick(float dt, float sun, float humidity, int sx, int sy, int planet) {
+void Builder::tick(float dt, float sun, float humidity, int sx, int sy, int planet, float wind) {
   for (Base& b : bases) {
     if (b.sx != sx || b.sy != sy) continue;
     bool live = b.planet == planet;
     b.gen = b.use = 0; bool rainwater = false;
     for (const Piece& p : b.pieces) {
       float pw = moduleDef(p.type).power;
-      if (p.type == MD_SOLAR) b.gen += pw * sun; else if (pw < 0) b.use -= pw;
+      int fn = moduleFn(p.type);
+      if (p.type == MD_SOLAR || fn == FN_SOLAR) b.gen += pw * sun; else if (fn == FN_WIND) b.gen += pw * clampf(.3f + wind * .12f, .3f, 1.6f); else if (pw < 0) b.use -= pw; else b.gen += pw;
       if (p.type == MD_WATER) rainwater = true;
     }
     b.charge = clampf(b.charge + (b.gen - b.use) * dt, 0, b.capacity());
     b.powered = b.charge > .5f || b.gen >= b.use;
     for (Piece& p : b.pieces) {
+      float v; int fn = moduleFn(p.type, nullptr, &v);
+      if ((fn == FN_MAKE || fn == FN_WATER || fn == FN_AMMO) && (b.powered || moduleDef(p.type).power >= 0)) p.stored = std::min(fn == FN_WATER ? 10.f : fn == FN_AMMO ? std::max(12.f, v * 10) : 30.f, p.stored + dt * v / 60);
+      if (fn == FN_HEAL) p.stored = std::min(1.f, p.stored + dt / 90);
       if (p.type == MD_PLOT) p.stored = std::min(6.f, p.stored + dt / 120.f * (.6f + std::max(0.f, humidity)));
       if (p.type == MD_WELL) p.stored = std::min(8.f, p.stored + dt / 90.f * (.5f + std::max(0.f, humidity)));
       if (!b.powered) continue;
@@ -279,7 +340,8 @@ void Builder::tick(float dt, float sun, float humidity, int sx, int sy, int plan
 
 // ---------------- сетки ----------------
 struct Builder::Meshes {
-  std::unique_ptr<GpuMesh> floor, ceil, win, door, trim, glass, wall, post, panel, panelFrame, tank, funnel, planter, sprout, lamp, lampHead, ghostCube, leg, rim, airlock, light, flame;
+  std::unique_ptr<GpuMesh> floor, ceil, win, door, trim, glass, wall, post, panel, panelFrame, tank, funnel, planter, sprout, lamp, lampHead, ghostCube, leg, rim, airlock, light, flame, ucyl, ucone, uball;
+  rnd::Material water, copper;
   rnd::Material wood, woodDark, stone, straw, cloth, blanket, fireA, fireB, berry;
   rnd::Material hull, frame, floorMat, glassMat, solar, accent, soil, leaf, lampGlow, ghostOk, ghostBad, dark, field;
   const assets::Model* generator = nullptr; const assets::Model* barrel = nullptr; const assets::Model* compressor = nullptr; const assets::Model* crate = nullptr; const assets::Model* sconce = nullptr;
@@ -321,6 +383,10 @@ void Builder::init() {
   { MeshData d; addBox(d, {0, FLOOR - .24f, 0}, {1.2f, .06f, .25f}, .01f); g.light = up(d); }
 
   { MeshData d = mg::ellipsoid({1, 1, 1}, 8, 6); mg::finish(d); g.flame = upload(d); }
+  { MeshData d = meshes::cylinder(.5f, .5f, 1, 18, 1); g.ucyl = up(d); }
+  { MeshData d = meshes::cylinder(.02f, .5f, 1, 18, 1); g.ucone = up(d); }
+  { MeshData d = meshes::sphere(.5f, 1, 18, 12); g.uball = up(d); }
+  g.water = assets::flat({.03f, .16f, .28f}, .06f, .3f, {.01f, .06f, .1f}); g.copper = assets::flat(srgbToLin({.8f, .48f, .28f}), .35f, .9f);
   g.wood = assets::flat(srgbToLin({.52f, .36f, .21f}), .85f); g.woodDark = assets::flat(srgbToLin({.32f, .21f, .12f}), .9f);
   g.stone = assets::flat(srgbToLin({.4f, .39f, .37f}), .95f); g.straw = assets::flat(srgbToLin({.72f, .62f, .34f}), .95f);
   g.cloth = assets::flat(srgbToLin({.8f, .78f, .7f}), .95f); g.blanket = assets::flat(srgbToLin({.45f, .2f, .15f}), .95f);
@@ -352,7 +418,7 @@ Builder::Builder() = default;
 Builder::~Builder() { release(); }
 void Builder::release() {
   if (!m) return;
-  for (auto* u : {&m->floor, &m->ceil, &m->win, &m->door, &m->trim, &m->glass, &m->wall, &m->post, &m->panel, &m->panelFrame, &m->tank, &m->funnel, &m->planter, &m->sprout, &m->lamp, &m->lampHead, &m->ghostCube, &m->leg, &m->rim, &m->airlock, &m->light, &m->flame})
+  for (auto* u : {&m->floor, &m->ceil, &m->win, &m->door, &m->trim, &m->glass, &m->wall, &m->post, &m->panel, &m->panelFrame, &m->tank, &m->funnel, &m->planter, &m->sprout, &m->lamp, &m->lampHead, &m->ghostCube, &m->leg, &m->rim, &m->airlock, &m->light, &m->flame, &m->ucyl, &m->ucone, &m->uball})
     if (*u) meshes::release(u->release());
   m.reset();
 }
@@ -370,15 +436,43 @@ void Builder::draw(Frame& f, const Base& b, vec3 o, float time, float (*ground)(
   for (size_t k = 0; k < b.pieces.size(); k++) {
     const Piece& p = b.pieces[k]; vec3 c = cellPos(o, p); mat4 T = translate(c);
     if (length(c - f.cam.pos) > 500) continue;
-    if (p.type == MD_FOUNDATION && (has(b, p, MD_ROOM) || has(b, p, MD_HUT))) continue;   // у отсека свой пол
+    if (floorModule(p.type) && (has(b, p, MD_ROOM) || has(b, p, MD_HUT))) continue;   // у отсека свой пол
     // сваи под платформой и отсеком; одиночное устройство — на своих опорах
-    bool floor_ = p.type == MD_FOUNDATION || roomModule(p.type);
-    if (ground && p.gy == 0 && !edgeModule(p.type) && (floor_ || (!has(b, p, MD_FOUNDATION) && !has(b, p, MD_ROOM) && !has(b, p, MD_HUT)))) {
+    bool floor_ = floorModule(p.type) || roomModule(p.type);
+    bool based = false; for (const Piece& q : b.pieces) if (floorModule(q.type) && q.gx == p.gx && q.gy == p.gy && q.gz == p.gz) based = true;
+    if (ground && p.gy == 0 && !edgeModule(p.type) && (floor_ || (!based && !has(b, p, MD_ROOM) && !has(b, p, MD_HUT)))) {
       float spread = floor_ ? 1.75f : .45f;
       for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
         vec3 foot = c + vec3(i * spread, floor_ ? -.3f : 0.f, j * spread); float len = foot.y - ground(ctx, foot.x, foot.z) + .2f;
         if (len > .05f) f.add(g.leg.get(), translate(foot) * scale(vec3(1, len, 1)), p.type >= MD_CAMPFIRE ? g.woodDark : g.frame);
       }
+    }
+    if (const BuildExtra* e = extraOf(p.type)) {
+      bool on = e->power >= 0 || b.powered;
+      const rnd::Material* mats[M_COUNT] = {&g.hull, &g.frame, &g.wood, &g.woodDark, &g.stone, &g.floorMat, &g.glassMat, &g.soil, &g.leaf, &g.straw, &g.cloth, &g.blanket, &g.solar, &g.accent,
+                                            on ? &g.lampGlow : &g.dark, on ? &g.fireA : &g.dark, &g.water, &g.berry, &g.copper, &g.dark};
+      mat4 turn = e->shape == SH_EDGE ? mat4() : rotY(-(p.rot & 3) * PI * .5f);
+      for (const PartDef& q : e->parts) {
+        vec3 at = q.at, size = q.size; if (e->shape == SH_EDGE) partPlace(*e, p.rot, q, at, size);
+        mat4 M = T * turn * translate(at); const rnd::Material& mat = *mats[q.mat];
+        bool solid = q.mat != M_GLASS;
+        if (q.kind == 'c') f.add(g.ucyl.get(), M * scale(size), mat, solid);
+        else if (q.kind == 'n') f.add(g.ucone.get(), M * scale(size), mat, solid);
+        else if (q.kind == 's') f.add(g.uball.get(), M * scale(size), mat, solid);
+        else if (q.kind == 'r') {   // лопасти: у ветряка и охладителя — стоймя, у машин — плашмя
+          bool up_ = e->fn == FN_WIND || e->fn == FN_COOL; float a = on ? time * (e->fn == FN_WIND ? 2.2f : 5.f) : .4f;
+          for (int i = 0; i < (e->fn == FN_WIND ? 3 : 2); i++) {
+            float ph = a + i * PI / (e->fn == FN_WIND ? 3 : 2);
+            f.add(g.ghostCube.get(), M * (up_ ? rotZ(ph) : rotY(ph)) * scale(vec3(size.x, up_ ? size.y : .06f, up_ ? .05f : size.y)), mat);
+          }
+        } else if (q.kind == 'g') f.add(g.ghostCube.get(), M * rotY(p.aim - (-(p.rot & 3) * PI * .5f)) * translate(vec3(0, 0, size.z * .5f)) * scale(size), mat);
+        else f.add(g.ghostCube.get(), M * rotX(q.tilt) * scale(size), mat, solid);
+      }
+      if (on && lights < 7 && length(c - f.cam.pos) < 60) {
+        if (e->fn == FN_LIGHT && night > .15f) { f.light(c + vec3(0, e->parts.back().at.y + .2f, 0), {1.f, .94f, .8f}, 14.f * night, 20, false, 700 + lights); lights++; }
+        if (e->fn == FN_HEAT) { f.light(c + vec3(0, 1.0f, 0), {1.f, .5f, .2f}, 5.f, 9, false, 700 + lights); lights++; }
+      }
+      continue;
     }
     switch (p.type) {
       case MD_FOUNDATION: f.add(g.floor.get(), T, g.floorMat); f.add(g.rim.get(), T, g.frame); break;
@@ -518,6 +612,10 @@ void Builder::ghost(Frame& f, const Spot& s, vec3 o, float time) {
   vec3 c = cellPos(o, s.p); const rnd::Material& mat = s.ok ? g.ghostOk : g.ghostBad;
   float k = 1 + .01f * std::sin(time * 6);
   auto cube = [&](vec3 at, vec3 size) { f.add(g.ghostCube.get(), translate(at) * scale(size * k), mat, false); };
+  if (const BuildExtra* e = extraOf(s.p.type)) {
+    for (const PartDef& q : e->parts) { vec3 at, size; partPlace(*e, s.p.rot, q, at, size); cube(c + at, size); }
+    return;
+  }
   switch (s.p.type) {
     case MD_FOUNDATION: cube(c + vec3(0, -.15f, 0), {CELL, .3f, CELL}); break;
     case MD_ROOM: case MD_HUT: cube(c + vec3(0, FLOOR * .5f, 0), {CELL, FLOOR, CELL}); break;

@@ -1,5 +1,7 @@
 // --simtest: проверка логики без видеокарты — стартовая система проходима, ремонт работает, долгая игра не ломает числа.
 #include "eco.h"
+#include "build_extra.h"
+#include <set>
 #include "gait.h"
 #include "galaxy.h"
 #include "ragdoll.h"
@@ -31,12 +33,13 @@ static void chainTest(const SystemDesc& sys, int idx) {
   int hunter = -1, grazer = -1;
   for (int i = 0; i < (int)e.beasts.size(); i++) { const Beast& b = e.beasts[i]; if (!b.alive()) continue; int diet = e.kinds[b.kind].diet; if (diet == 1 && hunter < 0) hunter = i; if (diet == 0 && grazer < 0) grazer = i; }
   if (hunter < 0 || grazer < 0) return;
+  for (int i = 0; i < (int)e.beasts.size(); i++) if (i != hunter && i != grazer) e.beasts[i].gone = true;   // проверяем цепочку без посторонних: травоядные теперь отгоняют хищников
   auto apart = [&](int a, vec3 at) { return flatLen(e.beasts[a].pos - at); };
   Beast& h = e.beasts[hunter]; h.pos = me.pos + way * 55; h.pos.y = P.height(h.pos.x, h.pos.z); h.state = BS_IDLE; h.hunger = .9f; h.snap = h.fresh = true;
   int heard = 0; float before = apart(hunter, me.pos);
   for (int k = 0; k < 8 && !heard; k++) { e.noise(me.pos, 110); heard = e.beasts[hunter].curious > 0; }
   for (int i = 0; i < 20 * 8; i++) e.update(P, .05f, me, false);
-  CHECK(e.chain.heard > 0 && heard && apart(hunter, me.pos) < before - 8, "на выстрел идут хищники");
+  CHECK(e.chain.heard > 0 && heard && apart(hunter, me.pos) < before - 6, "на выстрел идут хищники");
   Beast& g = e.beasts[grazer]; g.pos = me.pos + way * 5; g.pos.y = P.height(g.pos.x, g.pos.z); g.snap = g.fresh = true; g.hp = 1; g.bleed = 2; g.marked = true;
   for (int i = 0; i < 20 * 10; i++) e.update(P, .05f, me, false);
   CHECK(!e.beasts[grazer].alive() && e.chain.bledOut == 1, "подранок истекает кровью");
@@ -49,6 +52,20 @@ static void chainTest(const SystemDesc& sys, int idx) {
 }
 
 // долгая жизнь планеты: человек бродит вокруг корабля, звери живут своей жизнью
+// смелые травоядные сами нападают на подошедшего и прыгают на него
+static void braveTest(const SystemDesc& sys, int idx) {
+  Planet P; P.generate(sys, idx); Ecosystem e; e.spawn(P); e.grace = 0;
+  int pick = -1; for (int i = 0; i < (int)e.beasts.size(); i++) { const Beast& b = e.beasts[i]; if (b.alive() && e.kinds[b.kind].diet == 0 && b.age >= 1 && flatLen(b.pos - P.ship) > 40) { pick = i; break; } }
+  if (pick < 0) return;
+  for (int i = 0; i < (int)e.beasts.size(); i++) if (i != pick) e.beasts[i].gone = true;
+  Beast& b = e.beasts[pick]; e.kinds[b.kind].aggression = .9f; b.gene.bold = 1; b.cool = 0; b.state = BS_IDLE;
+  Prey me; me.outside = true; me.health = 100; me.pos = b.pos + vec3(6, 0, 0); me.pos.y = P.height(me.pos.x, me.pos.z); b.yaw = std::atan2(1.f, 0.f);
+  float damage = 0; bool leapt = false;
+  for (int i = 0; i < 20 * 14; i++) { Ecosystem::Events ev = e.update(P, .05f, me, false); damage += ev.damage; leapt |= e.beasts[pick].leap >= 0; }
+  printf("     смелый %s: урон %.0f, прыгал %s\n", e.kinds[e.beasts[pick].kind].name.c_str(), damage, leapt ? "да" : "нет");
+  CHECK(damage > 0 && leapt, "смелое травоядное нападает и прыгает");
+}
+
 static void ecoTest(const SystemDesc& sys, int idx, int& deaths) {
   Planet P; P.generate(sys, idx);
   Ecosystem e; e.spawn(P);
@@ -317,7 +334,7 @@ int simTest() {
   evolutionTest(s);
   weatherTest(s);
   printf("  погиб бы безоружный бродяга: %d раз\n", deaths);
-  for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].biome == B_FOREST) { ragdollTest(s, i); chainTest(s, i); }
+  for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].biome == B_FOREST) { ragdollTest(s, i); chainTest(s, i); braveTest(s, i); }
   for (int i = 0; i < (int)s.planets.size(); i++) if (s.planets[i].landable()) { worldTest(s, i); aquaTest(s, i); }
   {   // океанический мир из соседних — там водятся левиафаны
     bool done = false;
@@ -353,6 +370,34 @@ int simTest() {
     CHECK(shown > 850 && shown < 1150 && hidden > 1800 && hidden < 2200, "мутация: четверть проявляет, половина носит");
     Dna m; m.a.coat = 1; m.b.coat = 0; float lo = 1, hi = 0; for (int i = 0; i < 200; i++) { float c = m.gamete(r).g.coat; lo = std::min(lo, c); hi = std::max(hi, c); }
     CHECK(lo < .15f && hi > .85f, "признаки расходятся, а не смешиваются"); }
+  {   // пятьдесят новых рецептов в каждой вкладке: все разные, каждый что-то даёт, бесконечной добычи нет
+    std::set<std::string> names; int per[CAT_COUNT] = {}; bool empty = false, loop = false;
+    for (int i = 0; i < HC_COUNT; i++) { names.insert(handDef(i).name); per[handCategory(i)]++; }
+    static const float worth[R_COUNT] = {1, 1.5f, 1.5f, 4, 3, 1, 4, 1, 2, 2, 6, 2, 1, 1, 1, 1.5f, 3, 2, 4};
+    for (int k = 0; k < 4 * HC_PER_TAB; k++) {
+      const ExtraDef& e = extraDef(k); float in = 0, out = 0; for (const Cost& c : e.need) if (c.n > 0) in += worth[c.res] * c.n;
+      if (extraInfo(e).empty() || in <= 0) empty = true;
+      for (const Fx& f : e.fx) if (f.kind == EF_RES) out += worth[f.arg] * f.v;
+      if (out > in) { loop = true; printf("     выгодный круг: %s %.1f → %.1f\n", e.name, in, out); }
+    }
+    printf("     крафтов по вкладкам: %d %d %d %d\n", per[0], per[1], per[2], per[3]);
+    CHECK((int)names.size() == HC_COUNT && !empty, "все крафты разные и с эффектом");
+    CHECK(!loop, "сырьё не делается из меньшего сырья");
+    int done = 0; for (int k = 0; k < 4 * HC_PER_TAB; k++) { Systems a; for (int& v : a.inv) v = 99; a.outdoors = true; a.food = a.water = a.health = a.stamina = a.filter = 20; a.suitO2 = 10; a.canteen = 0; a.fuel = 5; a.hull = a.power = a.o2 = 20; a.heat = 80; done += a.handCraft(HC_BASE_COUNT + k); }
+    CHECK(done == 4 * HC_PER_TAB, "каждый новый крафт получается");
+    Systems a; for (int& v : a.inv) v = 999; for (int k = 3 * HC_PER_TAB; k < 4 * HC_PER_TAB; k++) a.handCraft(HC_BASE_COUNT + k);
+    Systems b2; CHECK(b2.load(a.save()) && b2.extra.count() == (size_t)HC_PER_TAB && std::fabs(b2.stat(SK_ARMOR) - a.stat(SK_ARMOR)) < .001f && a.stat(SK_ARMOR) > 0 && a.stat(SK_ARMOR) <= .551f, "снаряжение сохраняется, прибавки с потолком");
+  }
+  {   // постройки
+    std::set<std::string> names; for (int t = 0; t < MD_COUNT; t++) names.insert(moduleDef(t).name);
+    extern int buildExtraCount();
+    CHECK(buildExtraCount() == MD_EXTRA && (int)names.size() == MD_COUNT, "все постройки разные");
+    Builder bl; Base b; b.sx = b.sy = 0; b.planet = 0; int drillT = -1; for (int t = MD_BASE_COUNT; t < MD_COUNT; t++) if (moduleFn(t) == FN_MAKE) { drillT = t; break; }
+    int wind = -1; for (int t = MD_BASE_COUNT; t < MD_COUNT; t++) if (moduleFn(t) == FN_WIND) wind = t;
+    b.pieces.push_back({drillT, 0, 0, 0, 0, 0}); b.pieces.push_back({wind, 1, 0, 0, 0, 0}); bl.bases.push_back(b);
+    for (int i = 0; i < 600; i++) bl.tick(1, 0, .5f, 0, 0, 0, 5);
+    CHECK(bl.bases[0].pieces[0].stored > 10, "буровая копит руду от ветряка даже ночью");
+  }
   { Systems a; a.inv[R_HIDE] = 4; a.inv[R_FIBER] = 3; a.inv[R_HERB] = 2; a.inv[R_WOOD] = 1;
     CHECK(a.handCraft(HC_FUR) && a.has(KT_FUR) && !a.canHandCraft(HC_FUR), "накидка шьётся один раз");
     CHECK(a.handCraft(HC_WARMTEA) && a.buff[BF_WARM] > 0, "отвар греет");

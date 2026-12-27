@@ -630,7 +630,7 @@ int main(int argc, char** argv) {
         c.look = in.mdown(1); c.jumpDrive = in.pressed(K_J); c.stand = in.pressed(K_Q); c.view = in.pressed(K_V);
         c.eat = in.pressed(K_R); c.drink = in.pressed(K_T); c.heal = in.pressed(K_H);
         c.build = in.pressed(K_B); c.rotate = in.mpressed(1); c.dismantle = in.down(K_X); c.wheel = (float)in.wheel;
-        for (int i = 0; i < 5; i++) if (in.pressed(K_1 + i)) c.slot = i + 1;
+        for (int i = 0; i < 6; i++) if (in.pressed(K_1 + i)) c.slot = i + 1;
       }
     }
     VkCommandBuffer cmd = gpu::beginFrame(); int sw, sh; gpu::resized(sw, sh);

@@ -18,7 +18,10 @@ const char* tacticName(int t);
 // телосложение: по нему видно, чего от зверя ждать. Травоядные — копыта и глаза по бокам, хищники — когти, клыки и взгляд вперёд
 enum Form { FM_GRAZER, FM_ANTLER, FM_SHELL, FM_LONGNECK, FM_TUSKER, FM_SPINY, FM_RUNNER, FM_CRESTED,   // травоядные
             FM_CAT, FM_WOLF, FM_BEAR, FM_RAPTOR, FM_CRAWLER, FM_SABRE,                                   // хищники
-            FM_OTHER, FM_COUNT };
+            FM_OTHER,
+            FM_HOPPER, FM_MAMMOTH, FM_FRILL, FM_CAMEL, FM_STILT,   // ещё травоядные
+            FM_CROC, FM_SCORPION, FM_HYENA, FM_GORILLA,            // ещё хищники
+            FM_COUNT };
 const char* formName(int f);
 // чем травоядное отвечает
 enum Defense { DF_FLEE, DF_CHARGE, DF_KICK, DF_ARMOR, DF_SPINES, DF_MOB };
@@ -166,6 +169,9 @@ struct Ecosystem {
   bool feed(int i);                         // угостить плодами: доверие растёт
   void prick(vec3 mid, vec3 half, float dt); // колья: ранят хищника, прижавшегося к отрезку mid±half
   void lure(vec3 at, float range);          // приманка: хищники идут на запах
+  void blast(vec3 at, float radius, float damage, const Prey& me);   // взрыв заряда человека
+  void stunAround(vec3 at, float radius, float seconds);
+  bool turretShot(vec3 from, float range, float damage, const Prey& me, vec3& hit);   // турель бьёт хищника или нападающего
   float gravity = 1, temperature = 15;      // мир, к которому приспосабливаются
   float vision = 1, rain = 0, growClock = 0;   // погода: дальность чутья и дождь, от которого отрастает трава
   float maxHp(const Beast& b) const { return kinds[b.kind].hp * b.gene.size * b.gene.size; }

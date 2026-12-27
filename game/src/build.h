@@ -6,13 +6,15 @@
 #include <memory>
 
 enum Module { MD_FOUNDATION, MD_ROOM, MD_WALL, MD_SOLAR, MD_O2GEN, MD_WATER, MD_GARDEN, MD_LIGHT,
-              MD_CAMPFIRE, MD_BED, MD_PLOT, MD_HUT, MD_FENCE, MD_SPIKES, MD_WELL, MD_TOTEM, MD_COUNT };   // деревянное: без железа и без энергии
-inline bool edgeModule(int t) { return t == MD_WALL || t == MD_FENCE || t == MD_SPIKES; }   // стоят на краю клетки
+              MD_CAMPFIRE, MD_BED, MD_PLOT, MD_HUT, MD_FENCE, MD_SPIKES, MD_WELL, MD_TOTEM, MD_BASE_COUNT };   // деревянное: без железа и без энергии
+constexpr int MD_EXTRA = 70, MD_COUNT = MD_BASE_COUNT + MD_EXTRA;   // остальные — таблицей в build_extra.cpp
+bool edgeModule(int t);      // стоят на краю клетки
+bool floorModule(int t);     // пол: на него ставятся другие
 inline bool roomModule(int t) { return t == MD_ROOM || t == MD_HUT; }     // в них можно войти
 struct ModuleDef { const char *name, *info; Cost need[3]; float power; };   // power: + даёт, − берёт (ед./с)
 const ModuleDef& moduleDef(int t);
 
-struct Piece { int type = 0, gx = 0, gy = 0, gz = 0, rot = 0; float stored = 0; };
+struct Piece { int type = 0, gx = 0, gy = 0, gz = 0, rot = 0; float stored = 0; float aim = 0; };   // aim — куда смотрит турель
 
 struct Base {
   int sx = 0, sy = 0, planet = -1;   // система; planet −1 — станция в открытом космосе
@@ -62,7 +64,7 @@ struct Builder {
   float nearestDist(int sx, int sy, int planet, vec3 p, vec3 spaceShift) const;
 
   // энергия, вода, теплицы
-  void tick(float dt, float sun, float humidity, int sx, int sy, int planet);
+  void tick(float dt, float sun, float humidity, int sx, int sy, int planet, float wind = 3);
 
   void init(); void release();
   void draw(Frame& f, const Base& b, vec3 origin, float time, float (*ground)(const void*, float, float) = nullptr, const void* ctx = nullptr, float night = 0);

@@ -136,6 +136,9 @@ static void resources(PlanetDesc& p, Rng& r, float rich) {
   else { set(R_CARBON, .25f, .15f, .4f); set(R_POLYMER, .35f, .3f, .55f); }
   set(R_LEAD, p.biome == B_BARREN || p.biome == B_VOLCANIC ? .5f : .15f, .2f, .5f);
   set(R_URANIUM, p.radiation > .7f || p.biome == B_VOLCANIC ? .5f : .06f, .15f, .45f);
+  // руды везде с запасом: на любой твёрдой планете есть из чего строить
+  auto least = [&](int i, float v) { p.res[i] = std::max(p.res[i], v); };
+  least(R_IRON, .85f); least(R_SILICON, .45f); least(R_COPPER, .4f); least(R_TITANIUM, .18f); least(R_CARBON, .25f);
 }
 
 static void look(PlanetDesc& p, Rng& r) {
