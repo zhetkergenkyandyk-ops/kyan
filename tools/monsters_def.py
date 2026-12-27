@@ -186,3 +186,9 @@ mon('mater', dict(arms='out', twitch=0.2, gait='float', attack='scream', special
     clawcol=(10, 8, 12), blood=0.3, height=3.0)
 
 assert len(M) == 50, len(M)
+
+# главный редактор (не монстр — человек за столом)
+mon('shef', dict(arms='hang', twitch=0.05, attack='grab', special='bow'),
+    head='human', mouth='closed', eyes='human', skin=(196, 146, 118), skinkind='skin', build=1.05, waist=1.15,
+    wear=('coat', 'pants', 'shirt'), c1=(70, 52, 38), c2=(36, 30, 26), hair='short', haircol=(130, 122, 112),
+    feats=('glasses', 'mustache', 'cigar', 'tie'), blood=0.0, feet='shoe', height=1.76)

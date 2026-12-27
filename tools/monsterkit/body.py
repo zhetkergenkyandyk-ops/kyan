@@ -905,6 +905,38 @@ class Monster:
             rm = self.reg('rope', 'sack', (110, 86, 52))
             v, f = torus(J('neck', (0, 0.035, 0.002)), 0.058 * k, 0.012 * k); self.part(v, f, 'neck', rm)
             v, f = tube([J('neck', (0, 0.04, 0.06)), J('head', (0, 0.22, 0.09)), J('head', (0.02, 0.55, 0.06))], np.ones(3) * 0.012 * k, 6); self.part(v, f, 'neck', rm)
+        if 'glasses' in F:
+            gold = self.reg('gold', 'metal', (190, 150, 70), rough=0.25, metal=0.95)
+            def ring(c, r, th):
+                pts = [c + V(np.cos(a) * r, np.sin(a) * r * 0.82, 0) * k for a in np.linspace(0, 2 * np.pi, 22)]
+                v, f = tube(pts, np.full(len(pts), th) * k, 6); self.part(v, f, 'head', gold)
+            for sx in (-1, 1):
+                c = self.head_c + V(sx * 0.033, 0.01, -0.102) * k
+                ring(c, 0.025, 0.0028)
+                v, f = tube([c + V(sx * 0.025, 0, 0) * k, c + V(sx * 0.052, 0.004, 0.02) * k, self.head_c + V(sx * 0.082, 0.008, 0.0) * k], np.full(3, 0.0024) * k, 5)
+                self.part(v, f, 'head', gold)
+            v, f = tube([self.head_c + V(-0.009, 0.018, -0.103) * k, self.head_c + V(0.009, 0.018, -0.103) * k], np.full(2, 0.0024) * k, 5); self.part(v, f, 'head', gold)
+        if 'mustache' in F:
+            mm = self.reg('mustache', 'cloth', (120, 112, 104), rough=0.8)
+            for sx in (-1, 1):
+                v, f = tube(bezier(self.head_c + V(0.002 * sx, -0.033, -0.098) * k, self.head_c + V(sx * 0.03, -0.035, -0.096) * k,
+                                   self.head_c + V(sx * 0.047, -0.056, -0.08) * k, 8), np.linspace(0.011, 0.003, 8) * k, 8)
+                self.part(v, f, 'head', mm)
+        if 'cigar' in F:
+            cm = self.reg('cigar', 'bark', (92, 48, 24), rough=0.6)
+            em = self.reg('ember', 'flat', (255, 120, 30), glow=2.0)
+            a = self.head_c + V(0.018, -0.056, -0.085) * k
+            b = self.head_c + V(0.07, -0.066, -0.17) * k
+            v, f = tube([a, b], np.array([0.0085, 0.01]) * k, 10); self.part(v, f, 'head', cm)
+            v, f = ellipsoid(b, V(0.01, 0.01, 0.01) * k, 10, 6); self.part(v, f, 'head', em)
+        if 'tie' in F:
+            tm = self.reg('tie', 'cloth', (110, 14, 18), rough=0.5)
+            top = self.J['neck'] + V(0, 0.01, -0.085) * k
+            rows = []
+            for t, w, z in ((0, 0.016, 0.0), (0.12, 0.022, -0.028), (0.5, 0.032, -0.052), (0.85, 0.04, -0.048), (1.0, 0.002, -0.046)):
+                c = top + V(0, -0.4 * t, z) * k
+                rows.append([c + V(-w, 0, 0) * k, c + V(0, 0, -0.008) * k, c + V(w, 0, 0) * k])
+            v, f = sheet(rows); self.part(v, f, 'chest', tm)
         if 'pie' in F:
             pm = self.reg('pie', 'sack', (170, 112, 50), rough=0.5)
             tray = self.reg('tray', 'bark', (80, 52, 30), rough=0.4)

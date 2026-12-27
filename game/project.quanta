@@ -1,0 +1,35 @@
+[application]
+config/name="ПоследнийКадр"
+run/main_scene="res://main.tscn"
+
+[display]
+window/width=1280
+window/height=720
+window/fullscreen=true
+debug/poly_counter=false
+debug/frame_stats=false
+
+[rendering]
+quality=3
+
+[input]
+move_forward = ["W", "Up"]
+move_back = ["S", "Down"]
+move_left = ["A", "Left"]
+move_right = ["D", "Right"]
+sprint = ["Shift"]
+crouch = ["Ctrl", "C"]
+jump = ["Space"]
+interact = ["E"]
+fire = ["Mouse Left"]
+aim = ["Mouse Right"]
+flashlight = ["F"]
+medkit = ["Q"]
+journal = ["Tab"]
+weapon1 = ["1"]
+weapon2 = ["2"]
+weapon3 = ["3"]
+weapon4 = ["4"]
+weapon5 = ["5"]
+ui_accept = ["Enter", "Space"]
+ui_cancel = ["Escape"]
