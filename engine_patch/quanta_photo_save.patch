@@ -1,0 +1,89 @@
+diff -ruN QuantaEngine_orig/src/editor/game_view.cpp QuantaEngine_source/src/editor/game_view.cpp
+--- QuantaEngine_orig/src/editor/game_view.cpp	2026-12-27 18:08:24.112974658 +0000
++++ QuantaEngine_source/src/editor/game_view.cpp	2026-12-27 18:08:24.165119137 +0000
+@@ -1,4 +1,5 @@
+ // Рабочая область «Игра»: запущенная игра внутри редактора (как встроенное окно игры в Godot 4.4)
++#include <stb_image_write.h>
+ #include "ed.h"
+ #include "../platform/app.h"
+ #include <imgui_internal.h>
+@@ -56,6 +57,9 @@
+   R->update(fi);
+   if (!S.game) return;   // игра могла завершиться (get_tree():quit())
+   rnd::resize(S.gameView, (int)sz.x, (int)sz.y);
++  if (!R->photoRequest.empty()) {   // capture_photo: сохраняется прошлый готовый кадр
++    if (gpu::Image* im = rnd::viewImage(S.gameView)) { std::vector<uint8_t> px; if (im->layout != VK_IMAGE_LAYOUT_UNDEFINED) { gpu::readback(*im, px); for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; stbi_write_jpg(R->photoRequest.c_str(), im->w, im->h, 4, px.data(), 88); } }
++    R->photoRequest.clear(); }
+   R->render(c, S.gameView, 1, S.dt);
+   dl->AddImage(ui::tex(rnd::viewTex(S.gameView)), pos, {pos.x + sz.x, pos.y + sz.y});
+   dl->PushClipRect(pos, {pos.x + sz.x, pos.y + sz.y}, true);
+diff -ruN QuantaEngine_orig/src/game/lua_api.cpp QuantaEngine_source/src/game/lua_api.cpp
+--- QuantaEngine_orig/src/game/lua_api.cpp	2026-12-27 18:08:24.114213457 +0000
++++ QuantaEngine_source/src/game/lua_api.cpp	2026-12-27 18:08:24.163194062 +0000
+@@ -742,6 +742,22 @@
+   Runtime* R = needRT(L); auto n = makeNode(t, luaL_optstring(L, lua_istable(L, 1) ? 3 : 2, t)); Node* raw = n.get(); R->orphans.push_back(std::move(n)); R->registerNode(raw); pushNode(L, raw); return 1; }
+ static int g_class_new(lua_State* L) { const char* t = lua_tostring(L, lua_upvalueindex(1)); Runtime* R = needRT(L);
+   auto n = makeNode(t, luaL_optstring(L, lua_istable(L, 1) ? 2 : 1, t)); Node* raw = n.get(); R->orphans.push_back(std::move(n)); R->registerNode(raw); pushNode(L, raw); return 1; }
++// ---- фото и сохранения (для игр): capture_photo, user_path, save_data, load_data ----
++static std::string userDir(lua_State* L) {
++  Runtime* R = needRT(L); std::string nm; for (unsigned char ch : R->cfg.name) nm += (ch >= 0x80 || isalnum(ch) || ch == '-' || ch == '_' || ch == ' ') ? (char)ch : '_';
++  if (nm.empty()) nm = "game";
++  std::string d = fs::join(fs::join(fs::configDir(), "games"), nm); fs::mkdirs(d); return d;
++}
++static std::string safeFile(lua_State* L, int i) {
++  std::string n = luaL_checkstring(L, i);
++  if (n.empty() || n[0] == '.' || n.find_first_of("/\\:") != std::string::npos) luaL_error(L, "имя файла без папок: %s", n.c_str());
++  return n;
++}
++static int g_user_path(lua_State* L) { std::string p = fs::join(userDir(L), safeFile(L, 1)); lua_pushstring(L, p.c_str()); return 1; }
++static int g_capture_photo(lua_State* L) { std::string p = fs::join(userDir(L), safeFile(L, 1)); needRT(L)->photoRequest = p; lua_pushstring(L, p.c_str()); return 1; }
++static int g_save_data(lua_State* L) { std::string n = safeFile(L, 1); size_t len = 0; const char* s = luaL_checklstring(L, 2, &len);
++  lua_pushboolean(L, fs::writeText(fs::join(userDir(L), n), std::string(s, len))); return 1; }
++static int g_load_data(lua_State* L) { std::string n = safeFile(L, 1), t; if (!fs::readText(fs::join(userDir(L), n), t)) return 0; lua_pushlstring(L, t.data(), t.size()); return 1; }
+ // Input
+ static int in_pressed(lua_State* L) { Runtime* R = needRT(L); lua_pushboolean(L, R->actionPressed(luaL_checkstring(L, 1))); return 1; }
+ static int in_just_pressed(lua_State* L) { Runtime* R = needRT(L); lua_pushboolean(L, R->actionJust(luaL_checkstring(L, 1), true)); return 1; }
+@@ -938,7 +954,7 @@
+     {"randi", g_randi}, {"randi_range", g_randi_range}, {"move_toward", g_move_toward}, {"lerp_angle", g_lerp_angle}, {"wrapf", g_wrapf}, {"smoothstep", g_smoothstep},
+     {"is_instance_valid", g_is_instance_valid}, {"export", g_export}, {"go", g_go}, {"load", g_load}, {"preload", g_load}, {"require", g_require},
+     {"game_get", g_game_get}, {"set_checkpoint", g_set_checkpoint}, {"game_set", g_game_set}, {"game_add", g_game_add}, {"tr", g_tr}, {"set_locale", g_set_locale}, {"get_locale", g_get_locale},
+-    {"get_locales", g_get_locales}, {"damage", g_damage}, {nullptr, nullptr}};
++    {"get_locales", g_get_locales}, {"damage", g_damage}, {"user_path", g_user_path}, {"capture_photo", g_capture_photo}, {"save_data", g_save_data}, {"load_data", g_load_data}, {nullptr, nullptr}};
+   for (auto* f = g; f->name; f++) reg(L, f->name, f->func);
+   lua_pushnumber(L, PI); lua_setfield(L, api, "PI"); lua_pushnumber(L, TAU); lua_setfield(L, api, "TAU"); lua_pushnumber(L, HUGE_VAL); lua_setfield(L, api, "INF");
+   for (const char* k : {"abs", "floor", "ceil", "sqrt", "sin", "cos", "tan", "asin", "acos", "exp", "log", "min", "max", "fmod"}) { lua_getglobal(L, "math"); lua_getfield(L, -1, k); lua_setfield(L, api, k); lua_pop(L, 1); }
+diff -ruN QuantaEngine_orig/src/game/runtime.h QuantaEngine_source/src/game/runtime.h
+--- QuantaEngine_orig/src/game/runtime.h	2026-12-27 18:08:24.114336675 +0000
++++ QuantaEngine_source/src/game/runtime.h	2026-12-27 18:08:24.161461558 +0000
+@@ -83,6 +83,7 @@
+   double time = 0; float physAcc = 0; uint64_t frames = 0, physFrames = 0; float fps = 0, timeScale = 1;
+   bool paused = false, quit = false, started = false, embedded = true;
+   std::string changeTo; bool reload = false;
++  std::string photoRequest;                                      // capture_photo(путь): снимок 3D-кадра без интерфейса (jpg)
+   // кадр
+   rnd::Camera cam; mat4 view, proj; ImVec2 vpPos, vpSize{1, 1}; world::Frame frame;
+   std::vector<ScriptError> errors; int errorsTotal = 0;
+diff -ruN QuantaEngine_orig/src/main.cpp QuantaEngine_source/src/main.cpp
+--- QuantaEngine_orig/src/main.cpp	2026-12-27 18:08:24.115458991 +0000
++++ QuantaEngine_source/src/main.cpp	2026-12-27 18:08:24.164631870 +0000
+@@ -46,6 +46,12 @@
+   if (!imgs.empty()) glfwSetWindowIcon(app::win, (int)imgs.size(), imgs.data());
+   for (auto* p : px) stbi_image_free(p);
+ }
++static void savePhoto(rnd::View* v, const std::string& path) {
++  gpu::Image* im = rnd::viewImage(v); if (!im) return;
++  std::vector<uint8_t> px; gpu::waitIdle(); gpu::readback(*im, px);
++  for (size_t i = 3; i < px.size(); i += 4) px[i] = 255;
++  stbi_write_jpg(path.c_str(), im->w, im->h, 4, px.data(), 88);
++}
+ static void saveShot(gpu::Image& img, const std::string& shot) {
+   std::vector<uint8_t> px; gpu::readback(img, px);
+   for (size_t i = 3; i < px.size(); i += 4) px[i] = 255;
+@@ -142,6 +148,7 @@
+     } else { dl->AddRectFilled({0, 0}, sz, IM_COL32(20, 22, 28, 255)); dl->AddText({40, 40}, IM_COL32(255, 140, 140, 255), fatal.c_str()); }
+     ui::render(c, uiImg, {0, 0, 0, 1});
+     gpu::endFrame(uiImg); meshes::nextFrame(); world::tick();
++    if (!R->photoRequest.empty()) { savePhoto(view, R->photoRequest); R->photoRequest.clear(); }
+     if (!hidden && cap > 0) app::pace(cap);   // «Не больше N кадров» или «на 3 ниже частоты монитора» из настроек проекта
+     static std::vector<double> paceT; if (s_quitAfter > 0) paceT.push_back(app::time());   // проверка: моменты начала кадров после ограничителя
+     if (shot.empty()) f++;
