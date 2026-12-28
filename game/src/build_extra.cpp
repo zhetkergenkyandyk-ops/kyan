@@ -14,15 +14,21 @@ PartDef cyl(int m, float x, float y, float z, float d, float h) { return {'c', m
 PartDef cone(int m, float x, float y, float z, float d, float h) { return {'n', m, {x, y, z}, {d, h, d}, 0}; }
 PartDef ball(int m, float x, float y, float z, float d) { return {'s', m, {x, y, z}, {d, d, d}, 0}; }
 PartDef rotor(int m, float x, float y, float z, float len) { return {'r', m, {x, y, z}, {len, .14f, .1f}, 0}; }
+PartDef leaf_(int m, float y, float w, float h) { return {'d', m, {0, y, 0}, {w, h, .09f}, 0}; }   // дверь: петля слева
 PartDef gun(int m, float x, float y, float z, float len) { return {'g', m, {x, y, z}, {.16f, .16f, len}, 0}; }
 
 Parts floorSlab(int top, int rim) { return {box(top, 0, -.12f, 0, 3.9f, .24f, 3.9f), box(rim, 0, .005f, 1.93f, 3.9f, .03f, .1f), box(rim, 0, .005f, -1.93f, 3.9f, .03f, .1f), box(rim, 1.93f, .005f, 0, .1f, .03f, 3.9f), box(rim, -1.93f, .005f, 0, .1f, .03f, 3.9f)}; }
 Parts solidWall(int m, int trim, float h) { return {box(m, 0, h * .5f, 0, 4, h, .22f), box(trim, 0, h + .04f, 0, 4, .1f, .28f), box(trim, -1.9f, h * .5f, 0, .2f, h, .28f), box(trim, 1.9f, h * .5f, 0, .2f, h, .28f)}; }
 Parts holeWall(int m, int trim, int fill) {   // стена с проёмом или стеклом
-  Parts p = {box(m, -1.4f, 1.2f, 0, 1.2f, 2.4f, .2f), box(m, 1.4f, 1.2f, 0, 1.2f, 2.4f, .2f), box(m, 0, 2.5f, 0, 4, .3f, .22f), box(trim, -.82f, 1.15f, 0, .1f, 2.3f, .26f), box(trim, .82f, 1.15f, 0, .1f, 2.3f, .26f)};
-  if (fill >= 0) { p.push_back(box(m, 0, .45f, 0, 1.6f, .9f, .2f)); p.push_back(box(fill, 0, 1.62f, 0, 1.56f, 1.44f, .05f)); }
+  Parts p = {box(m, -1.4f, 1.38f, 0, 1.2f, 2.76f, .2f), box(m, 1.4f, 1.38f, 0, 1.2f, 2.76f, .2f), box(m, 0, 2.55f, 0, 1.6f, .42f, .2f), box(trim, -.82f, 1.17f, 0, .12f, 2.34f, .28f), box(trim, .82f, 1.17f, 0, .12f, 2.34f, .28f), box(trim, 0, 2.38f, 0, 1.9f, .13f, .3f)};
+  if (fill >= 0) { p.push_back(box(m, 0, .45f, 0, 1.6f, .9f, .2f)); p.push_back(box(fill, 0, 1.6f, 0, 1.54f, 1.42f, .05f)); p.push_back(box(trim, 0, .93f, 0, 1.8f, .07f, .36f)); }
   return p;
 }
+Parts doorWall(int m, int trim, int door) { Parts p = holeWall(m, trim, -1); p.push_back(leaf_(door, .02f, 1.5f, 2.28f)); return p; }
+// ступеньки для столкновений: крыша со скатом и лестница
+Parts gableHit() { Parts p; for (int i = 0; i < 6; i++) for (int s = -1; s <= 1; s += 2) { float x = .2f + i * .4f; p.push_back(box(M_WOOD, s * x, 1.45f - x * .78f - .1f, 0, .4f, .3f, 4)); } return p; }
+Parts shedHit() { Parts p; for (int i = 0; i < 11; i++) { float x = -2.2f + i * .4f; p.push_back(box(M_WOOD, x, .55f + x * .45f, 0, .4f, .22f, 4)); } return p; }
+Parts stairHit() { Parts p; for (int i = 0; i < 12; i++) p.push_back(box(M_WOOD, 0, (i + 1) * .125f, -2 + (i + .5f) / 3, 1.6f, (i + 1) * .25f, .34f)); return p; }
 Parts drill(int body, int head) {   // буровая: ноги, бур, бункер
   return {box(M_FRAME, -.8f, .7f, -.8f, .14f, 1.4f, .14f), box(M_FRAME, .8f, .7f, -.8f, .14f, 1.4f, .14f), box(M_FRAME, -.8f, .7f, .8f, .14f, 1.4f, .14f), box(M_FRAME, .8f, .7f, .8f, .14f, 1.4f, .14f),
           box(body, 0, 1.6f, 0, 1.9f, .5f, 1.9f), cyl(M_METAL, 0, 1.0f, 0, .3f, .9f), cone(head, 0, .28f, 0, .55f, .55f), rotor(M_METAL, 0, 1.95f, 0, 1.3f), box(head, 1.15f, .35f, 0, .55f, .7f, 1.0f)};
@@ -47,15 +53,15 @@ const std::vector<BuildExtra>& table() {
     {"Каменный пол", {{Si, 2}}, 0, HOUSE, SH_FLOOR, FN_NONE, 0, 0, floorSlab(M_STONE, M_STONE)},
     {"Дощатый пол", {{Wd, 3}}, 0, HOUSE, SH_FLOOR, FN_NONE, 0, 0, floorSlab(M_WOOD, M_WOODDARK)},
     {"Металлический пол", {{Fe, 2}}, 0, HOUSE, SH_FLOOR, FN_NONE, 0, 0, floorSlab(M_METAL, M_FRAME)},
-    {"Каменная стена", {{Si, 3}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, solidWall(M_STONE, M_STONE, 2.6f)},
-    {"Стальная стена", {{Fe, 3}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, solidWall(M_HULL, M_FRAME, 2.6f)},
+    {"Каменная стена", {{Si, 3}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, solidWall(M_STONE, M_STONE, 2.67f)},
+    {"Стальная стена", {{Fe, 3}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, solidWall(M_HULL, M_FRAME, 2.67f)},
     {"Стена с окном", {{Wd, 3}, {Si, 1}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, holeWall(M_WOOD, M_WOODDARK, M_GLASS)},
     {"Стеклянная стена", {{Si, 3}, {Fe, 1}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, {box(M_GLASS, 0, 1.3f, 0, 3.8f, 2.5f, .08f), box(M_FRAME, 0, 2.6f, 0, 4, .12f, .2f), box(M_FRAME, -1.94f, 1.3f, 0, .12f, 2.6f, .2f), box(M_FRAME, 1.94f, 1.3f, 0, .12f, 2.6f, .2f), box(M_FRAME, 0, .06f, 0, 4, .12f, .2f)}},
     {"Дверной проём", {{Wd, 2}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, holeWall(M_WOOD, M_WOODDARK, -1)},
     {"Парапет", {{Si, 1}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, solidWall(M_STONE, M_FRAME, 1.0f)},
     {"Перила", {{Fe, 1}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, {box(M_FRAME, 0, 1.05f, 0, 4, .09f, .09f), box(M_FRAME, 0, .6f, 0, 4, .06f, .06f), box(M_FRAME, -1.9f, .52f, 0, .09f, 1.05f, .09f), box(M_FRAME, 0, .52f, 0, .09f, 1.05f, .09f), box(M_FRAME, 1.9f, .52f, 0, .09f, 1.05f, .09f)}},
     {"Колонна", {{Si, 2}}, 0, HOUSE, SH_SOLID, FN_NONE, 0, 0, {box(M_STONE, 0, .15f, 0, 1.0f, .3f, 1.0f), cyl(M_STONE, 0, 1.45f, 0, .62f, 2.3f), box(M_STONE, 0, 2.75f, 0, 1.0f, .3f, 1.0f)}},
-    {"Лестница", {{Wd, 6}}, 0, HOUSE, SH_SOLID, FN_NONE, 0, 0, [] { Parts p; for (int i = 0; i < 10; i++) p.push_back(box(M_WOOD, 0, (i + 1) * .15f, -1.8f + i * .4f, 1.6f, (i + 1) * .3f, .42f)); return p; }()},
+    {"Лестница", {{Wd, 6}}, 0, HOUSE, SH_SOLID, FN_NONE, 0, 0, stairHit(), LK_STAIR_WOOD},
     {"Навес", {{Wd, 6}, {Fi, 4}}, 0, HOUSE, SH_SOLID, FN_NONE, 0, 0, {cyl(M_WOODDARK, -1.7f, 1.35f, -1.7f, .2f, 2.7f), cyl(M_WOODDARK, 1.7f, 1.35f, -1.7f, .2f, 2.7f), cyl(M_WOODDARK, -1.7f, 1.35f, 1.7f, .2f, 2.7f), cyl(M_WOODDARK, 1.7f, 1.35f, 1.7f, .2f, 2.7f), box(M_STRAW, 0, 2.8f, 0, 4.1f, .2f, 4.1f)}},
 
     // ---------------- энергия ----------------
@@ -102,7 +108,7 @@ const std::vector<BuildExtra>& table() {
     {"Прожекторная мачта", {{Fe, 4}, {Cu, 3}, {Si, 3}}, -.6f, GUARD, SH_SOLID, FN_LIGHT, 0, 0, {cyl(M_FRAME, 0, 2.5f, 0, .22f, 5.0f), box(M_FRAME, 0, 5.0f, 0, 1.4f, .1f, .1f), box(M_LAMP, -.55f, 5.12f, 0, .4f, .24f, .3f), box(M_LAMP, .55f, 5.12f, 0, .4f, .24f, .3f)}},
     {"Дозорная вышка", {{Wd, 14}, {Fe, 2}}, 0, GUARD, SH_SOLID, FN_NONE, 0, 0, [] { Parts p; for (int i = 0; i < 10; i++) p.push_back(box(M_WOOD, -1.3f, (i + 1) * .15f, -1.8f + i * .36f, 1.0f, (i + 1) * .3f, .38f)); p.push_back(box(M_WOOD, .5f, 2.9f, .9f, 2.6f, .2f, 2.0f)); p.push_back(box(M_WOODDARK, .5f, 3.5f, 1.85f, 2.6f, .9f, .12f)); p.push_back(box(M_WOODDARK, 1.75f, 3.5f, .9f, .12f, .9f, 2.0f)); p.push_back(cyl(M_WOODDARK, 1.7f, 1.4f, .1f, .2f, 2.8f)); p.push_back(cyl(M_WOODDARK, 1.7f, 1.4f, 1.8f, .2f, 2.8f)); p.push_back(cyl(M_WOODDARK, -.6f, 1.4f, 1.8f, .2f, 2.8f)); return p; }()},
     {"Сторожевой колокол", {{Fe, 3}, {Wd, 3}}, 0, GUARD, SH_SOLID, FN_WARD, 0, 0, {cyl(M_WOODDARK, -.6f, 1.1f, 0, .14f, 2.2f), cyl(M_WOODDARK, .6f, 1.1f, 0, .14f, 2.2f), box(M_WOODDARK, 0, 2.2f, 0, 1.5f, .14f, .14f), cone(M_COPPER, 0, 1.75f, 0, .65f, .65f), ball(M_METAL, 0, 1.4f, 0, .14f)}},
-    {"Костяная арка черепов", {{Bo, 8}, {Hi, 2}}, 0, GUARD, SH_EDGE, FN_WARD, 0, 0, {cyl(M_HULL, -1.7f, 1.4f, 0, .24f, 2.8f), cyl(M_HULL, 1.7f, 1.4f, 0, .24f, 2.8f), box(M_HULL, 0, 2.85f, 0, 3.7f, .18f, .18f), ball(M_HULL, -1.7f, 3.0f, 0, .42f), ball(M_HULL, 0, 3.1f, 0, .5f), ball(M_HULL, 1.7f, 3.0f, 0, .42f)}},
+    {"Костяная арка черепов", {{Bo, 8}, {Hi, 2}}, 0, GUARD, SH_EDGE, FN_WARD, 0, 0, {cyl(M_BONE, -1.7f, 1.4f, 0, .24f, 2.8f), cyl(M_BONE, 1.7f, 1.4f, 0, .24f, 2.8f), box(M_BONE, 0, 2.85f, 0, 3.7f, .18f, .18f), ball(M_BONE, -1.7f, 3.0f, 0, .42f), ball(M_BONE, 0, 3.1f, 0, .5f), ball(M_BONE, 1.7f, 3.0f, 0, .42f)}},
 
     // ---------------- быт и служба ----------------
     {"Медпункт", {{Fe, 3}, {Po, 3}, {He, 6}}, -.4f, COMFORT, SH_SOLID, FN_HEAL, 0, 60, {box(M_HULL, 0, .45f, 0, 2.0f, .9f, 1.0f), box(M_CLOTH, 0, .96f, 0, 1.8f, .12f, .85f), box(M_HULL, -1.25f, 1.0f, 0, .4f, 2.0f, .7f), box(M_BERRY, -1.03f, 1.55f, 0, .03f, .4f, .14f), box(M_BERRY, -1.03f, 1.55f, 0, .03f, .14f, .4f)}},
@@ -124,6 +130,37 @@ const std::vector<BuildExtra>& table() {
     {"Флаг первопроходца", {{Wd, 2}, {Fi, 4}}, 0, COMFORT, SH_SOLID, FN_NONE, 0, 0, {box(M_STONE, 0, .12f, 0, .8f, .24f, .8f), cyl(M_FRAME, 0, 2.2f, 0, .12f, 4.2f), box(M_ACCENT, .7f, 3.85f, 0, 1.3f, .8f, .05f), ball(M_COPPER, 0, 4.38f, 0, .2f)}},
     {"Садовый светильник", {{Cu, 1}, {Si, 1}}, -.08f, COMFORT, SH_SOLID, FN_LIGHT, 0, 0, {cyl(M_FRAME, 0, .5f, 0, .14f, 1.0f), ball(M_LAMP, 0, 1.14f, 0, .34f), cone(M_FRAME, 0, 1.42f, 0, .56f, .2f)}},
     {"Ковёр", {{Fi, 6}, {Hi, 1}}, 0, COMFORT, SH_OPEN, FN_NONE, 0, 0, {box(M_BLANKET, 0, .02f, 0, 2.8f, .03f, 2.0f), box(M_CLOTH, 0, .035f, 0, 2.2f, .02f, 1.4f), box(M_BLANKET, 0, .048f, 0, 1.0f, .012f, .7f)}},
+    // ---------------- второй набор: крыши, двери, стены, мебель ----------------
+    {"Крыша из дранки", {{Wd, 6}}, 0, HOUSE, SH_ROOF, FN_NONE, 0, 0, gableHit(), LK_GABLE_SHINGLE},
+    {"Черепичная крыша", {{Si, 5}, {Wd, 2}}, 0, HOUSE, SH_ROOF, FN_NONE, 0, 0, gableHit(), LK_GABLE_TILE},
+    {"Соломенная крыша", {{Fi, 6}, {Wd, 2}}, 0, HOUSE, SH_ROOF, FN_NONE, 0, 0, gableHit(), LK_GABLE_THATCH},
+    {"Скат из дранки", {{Wd, 5}}, 0, HOUSE, SH_ROOF, FN_NONE, 0, 0, shedHit(), LK_SHED_SHINGLE},
+    {"Скат из листа", {{Fe, 4}}, 0, HOUSE, SH_ROOF, FN_NONE, 0, 0, shedHit(), LK_SHED_SHEET},
+    {"Черепичный скат", {{Si, 4}, {Wd, 2}}, 0, HOUSE, SH_ROOF, FN_NONE, 0, 0, shedHit(), LK_SHED_TILE},
+    {"Плоская крыша", {{Si, 4}, {Fe, 1}}, 0, HOUSE, SH_FLOOR, FN_NONE, 0, 0, {box(M_CONCRETE, 0, -.12f, 0, 4, .26f, 4)}, LK_FLATROOF},
+    {"Деревянная дверь", {{Wd, 4}, {Fe, 1}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, doorWall(M_WOOD, M_WOODDARK, M_WOOD)},
+    {"Дверь в камне", {{Si, 3}, {Wd, 2}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, doorWall(M_STONE, M_WOODDARK, M_WOOD)},
+    {"Стальная дверь", {{Fe, 4}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, doorWall(M_HULL, M_FRAME, M_HULL)},
+    {"Дощатая стена", {{Wd, 3}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, solidWall(M_WOOD, M_WOODDARK, 2.67f)},
+    {"Сруб", {{Wd, 5}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, {box(M_WOOD, 0, 1.38f, 0, 4, 2.76f, .24f)}, LK_LOGS},
+    {"Фахверк", {{Wd, 3}, {Si, 1}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, {box(M_PLASTER, 0, 1.38f, 0, 4, 2.76f, .22f)}, LK_TIMBER},
+    {"Фахверк с окном", {{Wd, 3}, {Si, 2}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, {box(M_PLASTER, 0, 1.38f, 0, 4, 2.76f, .22f)}, LK_TIMBER_WIN},
+    {"Кирпичная стена", {{Si, 3}, {C, 1}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, solidWall(M_BRICK, M_CONCRETE, 2.67f)},
+    {"Кирпичная с окном", {{Si, 4}, {C, 1}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, holeWall(M_BRICK, M_CONCRETE, M_GLASS)},
+    {"Каменная с окном", {{Si, 4}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, holeWall(M_STONE, M_WOODDARK, M_GLASS)},
+    {"Бетонная стена", {{Si, 2}, {Fe, 1}}, 0, HOUSE, SH_EDGE, FN_NONE, 0, 0, solidWall(M_CONCRETE, M_CONCRETE, 2.67f)},
+    {"Лакированный пол", {{Wd, 4}}, 0, HOUSE, SH_FLOOR, FN_NONE, 0, 0, floorSlab(M_DECK, M_WOODDARK)},
+    {"Каменная лестница", {{Si, 6}}, 0, HOUSE, SH_SOLID, FN_NONE, 0, 0, stairHit(), LK_STAIR_STONE},
+    {"Камин", {{Si, 6}, {Wd, 4}}, 0, COMFORT, SH_SOLID, FN_HEAT, 0, 0, {box(M_BRICK, 0, .75f, 0, 1.6f, 1.5f, .8f), box(M_BRICK, 0, 2.12f, -.08f, .95f, 1.3f, .6f)}, LK_HEARTH},
+    {"Книжный шкаф", {{Wd, 6}, {Hi, 1}}, 0, COMFORT, SH_SOLID, FN_COMFORT, 0, 0, {box(M_WOOD, 0, 1, 0, 1.62f, 2, .4f)}, LK_SHELF},
+    {"Люстра", {{Fe, 2}, {Fi, 2}}, 0, COMFORT, SH_OPEN, FN_LIGHT, 0, 0, {box(M_FRAME, 0, 2.2f, 0, 1, .3f, 1)}, LK_CHANDELIER},
+    {"Стул", {{Wd, 2}}, 0, COMFORT, SH_SOLID, FN_COMFORT, 0, 0, {box(M_WOOD, 0, .24f, 0, .48f, .48f, .48f), box(M_WOOD, 0, .72f, -.2f, .48f, .5f, .06f)}, LK_CHAIR},
+    {"Сундук", {{Wd, 4}, {Fe, 1}}, 0, COMFORT, SH_SOLID, FN_NONE, 0, 0, {box(M_WOOD, 0, .35f, 0, 1.12f, .7f, .62f)}, LK_CHEST},
+    {"Настенный фонарь", {{Cu, 1}, {Si, 1}}, 0, COMFORT, SH_HANG, FN_LIGHT, 0, 0, {box(M_FRAME, 0, 1.75f, -.3f, .26f, .5f, .34f)}, LK_LANTERN},
+    {"Уличный фонарь", {{Fe, 2}, {Cu, 1}}, -.1f, GUARD, SH_SOLID, FN_LIGHT, 0, 0, {box(M_FRAME, 0, .25f, 0, .4f, .5f, .4f), box(M_FRAME, 0, 1.9f, 0, .14f, 3, .14f)}, LK_STREETLAMP},
+    {"Растение в горшке", {{Si, 1}, {He, 1}}, 0, COMFORT, SH_SOLID, FN_COMFORT, 0, 0, {box(M_TERRA, 0, .22f, 0, .56f, .44f, .56f)}, LK_POTPLANT},
+    {"Ящики и бочка", {{Wd, 5}}, 0, COMFORT, SH_SOLID, FN_NONE, 0, 0, {box(M_WOOD, -.35f, .36f, 0, .74f, .72f, .74f), box(M_WOOD, .42f, .29f, .1f, .66f, .58f, .66f), box(M_WOOD, -.28f, .98f, 0, .58f, .5f, .58f), box(M_WOOD, .45f, .42f, -.65f, .6f, .84f, .6f)}, LK_CRATES},
+    {"Мощёный пол", {{Si, 3}}, 0, HOUSE, SH_FLOOR, FN_NONE, 0, 0, floorSlab(M_FLAG, M_STONE)},
   };
   return t;
 }

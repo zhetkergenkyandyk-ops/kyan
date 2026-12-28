@@ -133,8 +133,9 @@ void main() {
     if (uCloud1.z > 0.5 && sh > 0.0) sh *= cloudShadow(P);   // тени облаков бегут по земле
     col += shadeEx(N, V, uSunDir.xyz, diffC, f0, a, rough, uSunCol.rgb, ms, matAO) * sh;
     if (foliage) {   // просвет: мягкий свет с обратной стороны и яркий ореол против солнца
-      float back = saturate(-nl) * 0.35 + pow(saturate(dot(-V, uSunDir.xyz)), 4.0) * 0.9;
-      col += diffC * diffC * 2.2 * uSunCol.rgb * (sh * back / PI);
+      float back = saturate(0.35 - nl) * 0.55 + pow(saturate(dot(-V, uSunDir.xyz)), 4.0) * 0.9;
+      vec3 through = mix(diffC, diffC * diffC / max(max(diffC.r, max(diffC.g, diffC.b)), 0.02), 0.5) * vec3(1.12, 1.08, 0.75);   // лист на просвет теплее и насыщеннее
+      col += through * uSunCol.rgb * ((0.25 + 0.75 * sh) * back / PI);
     }
   }
   // огни своего кластера
@@ -158,6 +159,7 @@ void main() {
   // окружение
   vec3 R = reflect(-V, N);
   vec3 aoMB = max(vec3(ao * matAO), ((ao * matAO * (2.0404 * alb - 0.3324) + (-4.7951 * alb + 0.6417)) * ao * matAO + (2.7552 * alb + 0.6903)) * ao * matAO);
+  if (foliage) aoMB = mix(vec3(1.0), aoMB, 0.6);   // в кроне свет рассеивается: щели не чернеют
   float mips = uAtmo.w;
   vec3 irr; int ambMode = int(uAmb.w + 0.5);
   if (ambMode == 1) irr = uAmb.rgb; else if (ambMode == 2) irr = vec3(0); else irr = textureLod(tEnv, N, mips).rgb;

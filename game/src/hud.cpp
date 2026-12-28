@@ -102,14 +102,12 @@ void Game::uiHud() {
   ImGuiIO& io = ImGui::GetIO(); ImDrawList* d = ImGui::GetBackgroundDrawList(); ImVec2 sz = io.DisplaySize; ImVec2 c{sz.x * .5f, sz.y * .5f};
   bool outside = who != IN_SHIP, scanning = who == ON_FOOT && held == H_SCANNER;
   if (outside) {
-    // стекло шлема: лёгкое затемнение по краям
-    for (int i = 0; i < 3; i++) {
-      float ex = sz.x * (.04f + i * .04f), ey = sz.y * (.05f + i * .05f); ImU32 k = rgba(0, 0, 0, .17f), o = rgba(0, 0, 0, 0);
+    // стекло шлема: едва заметное затемнение по самым краям
+    for (int i = 0; i < 2; i++) {
+      float ex = sz.x * (.03f + i * .04f), ey = sz.y * (.04f + i * .05f); ImU32 k = rgba(0, 0, 0, .07f), o = rgba(0, 0, 0, 0);
       d->AddRectFilledMultiColor({0, 0}, {ex, sz.y}, k, o, o, k); d->AddRectFilledMultiColor({sz.x - ex, 0}, sz, o, k, k, o);
       d->AddRectFilledMultiColor({0, 0}, {sz.x, ey}, k, k, o, o); d->AddRectFilledMultiColor({0, sz.y - ey}, sz, o, o, k, k);
     }
-    float r = std::sqrt(c.x * c.x + c.y * c.y);
-    d->AddCircle(c, r * 1.02f, rgba(.012f, .015f, .02f, 1), 160, r * .1f);
     char b[200];
     if (who == ON_FOOT && planet) {
       const PlanetDesc& p = here();
@@ -169,21 +167,25 @@ void Game::uiHud() {
     int bi = shelter >= 0 ? shelter : spot.base;
     if (bi >= 0 && bi < (int)base.bases.size()) {
       const Base& bs = base.bases[(size_t)bi]; char m[160];
-      snprintf(m, sizeof m, "%sЭнергия базы %.0f / %.0f · приход %.1f · расход %.1f%s", shelter >= 0 ? (bs.powered ? "Отсек: воздух и тепло · " : "Отсек обесточен · ") : "", bs.charge, bs.capacity(), bs.gen, bs.use, bs.powered ? "" : " — поставьте панели");
+      snprintf(m, sizeof m, "%sЭнергия базы %.0f / %.0f · приход %.1f · расход %.1f%s", shelter >= 0 ? (base.inHut ? "Дом: тепло и безопасно · " : bs.powered ? "Воздух и тепло · " : "Отсек обесточен · ") : "", bs.charge, bs.capacity(), bs.gen, bs.use, bs.powered ? "" : " — поставьте панели");
       text(d, {sz.x - 40 * S, 34 * S}, 13, bs.powered ? rgba(.6f, 1.f, .75f, .9f) : rgba(1.f, .55f, .35f, .95f), m, 2);
     }
   }
   if (panel == P_NONE && buildMode) {   // набор модулей
     const std::vector<int> list = modulesIn(moduleCat(buildSel));
-    const int per = 8, rows = ((int)list.size() + per - 1) / per; float w = std::min(132 * S, (sz.x - 80 * S) / per), y = sz.y - 170 * S, top = y - (rows - 1) * 44 * S;
-    for (int i = 0; i < (int)list.size(); i++) {
-      int row = i / per, inRow = std::min(per, (int)list.size() - row * per);
-      float x = c.x - w * inRow * .5f + w * (i % per), ry = top + row * 44 * S;
-      const ModuleDef& md = moduleDef(list[(size_t)i]); bool on = list[(size_t)i] == buildSel, can = sys.canPay(md.need);
-      d->AddRectFilled({x + 2 * S, ry}, {x + w - 2 * S, ry + 40 * S}, on ? rgba(.12f, .36f, .5f, .9f) : rgba(.02f, .07f, .11f, .7f), 5 * S);
-      if (on) d->AddRect({x + 2 * S, ry}, {x + w - 2 * S, ry + 40 * S}, rgba(.45f, .9f, 1.f), 5 * S, 0, 1.5f * S);
-      text(d, {x + w * .5f, ry + 5 * S}, 11, can ? rgba(.92f, .97f, 1.f) : rgba(.6f, .66f, .72f, .8f), md.name, 1, 128);
+    const int n = (int)list.size(), per = std::min(9, n), at = (int)(std::find(list.begin(), list.end(), buildSel) - list.begin()); float w = std::min(136 * S, (sz.x - 110 * S) / per), y = sz.y - 158 * S, top = y;
+    const int from = clampi(at - per / 2, 0, n - per);   // лента: выбранное посередине
+    for (int k = 0; k < per; k++) {
+      int i = from + k; float x = c.x - w * per * .5f + w * k, edge = (k == 0 && from > 0) || (k == per - 1 && from + per < n) ? .45f : 1.f;
+      const ModuleDef& md = moduleDef(list[(size_t)i]); bool on = i == at, can = sys.canPay(md.need);
+      d->AddRectFilled({x + 2 * S, y}, {x + w - 2 * S, y + 40 * S}, on ? rgba(.12f, .36f, .5f, .92f) : rgba(.02f, .07f, .11f, .66f * edge), 6 * S);
+      if (on) d->AddRect({x + 2 * S, y}, {x + w - 2 * S, y + 40 * S}, rgba(.45f, .9f, 1.f), 6 * S, 0, 1.5f * S);
+      d->AddRectFilled({x + 8 * S, y + 35 * S}, {x + w - 8 * S, y + 37 * S}, can ? rgba(.4f, .95f, .6f, .8f * edge) : rgba(.9f, .45f, .3f, .45f * edge), S);   // хватает ли сырья
+      text(d, {x + w * .5f, y + 11 * S}, on ? 13 : 12, can ? rgba(.92f, .97f, 1.f, edge) : rgba(.66f, .71f, .77f, .85f * edge), md.name, 1);
     }
+    if (from > 0) text(d, {c.x - w * per * .5f - 14 * S, y + 9 * S}, 16, rgba(.8f, .9f, 1.f, .8f), "‹", 1);
+    if (from + per < n) text(d, {c.x + w * per * .5f + 14 * S, y + 9 * S}, 16, rgba(.8f, .9f, 1.f, .8f), "›", 1);
+    text(d, {c.x + w * per * .5f, y - 26 * S}, 11, rgba(.7f, .8f, .9f, .7f), std::to_string(at + 1) + " / " + std::to_string(n), 2, 0, false);
     for (int i = 0; i < BUILD_CATS; i++) {   // разделы: клавиши 1–6
       float tw = 118 * S, x = c.x - tw * BUILD_CATS * .5f + tw * i; bool on = i == moduleCat(buildSel);
       d->AddRectFilled({x + 2 * S, top - 30 * S}, {x + tw - 2 * S, top - 6 * S}, on ? rgba(.2f, .45f, .3f, .92f) : rgba(.02f, .07f, .11f, .6f), 4 * S);
@@ -192,7 +194,7 @@ void Game::uiHud() {
     const ModuleDef& md = moduleDef(buildSel); std::string cost;
     for (const Cost& k : md.need) if (k.n > 0) { if (!cost.empty()) cost += ",  "; cost += std::string(resName(k.res)) + " " + std::to_string(sys.inv[k.res]) + "/" + std::to_string(k.n); }
     text(d, {c.x, y + 48 * S}, 14, sys.canPay(md.need) ? rgba(.65f, 1.f, .75f) : rgba(1.f, .62f, .4f), std::string(md.info) + "  ·  " + cost, 1);
-    text(d, {c.x, y + 68 * S}, 12, rgba(.75f, .85f, .95f, .85f), spot.ok ? "1–6 — раздел · колесо — модуль · ПКМ — повернуть · ЛКМ (держать) — построить · X (держать) — разобрать · B — выйти" : (std::string(spot.why) + " · B — выйти").c_str(), 1, 0, false);
+    text(d, {c.x, y + 68 * S}, 12, rgba(.75f, .85f, .95f, .85f), spot.ok ? "1–6 — раздел · колесо — модуль · ПКМ — повернуть · ЛКМ (держать) — построить · СКМ — взять такую же · Z — отменить · X (держать) — разобрать · B — выйти" : (std::string(spot.why) + " · B — выйти").c_str(), 1, 0, false);
   }
   if (panel == P_NONE && stepT > 0 && !step.empty()) text(d, {40 * S, 58 * S}, 14, rgba(1.f, .82f, .5f, .95f * saturate(stepT)), ("Дальше: " + step).c_str());
   if (who == ON_FOOT && planet && panel == P_NONE) {

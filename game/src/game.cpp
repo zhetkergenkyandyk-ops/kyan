@@ -29,7 +29,7 @@ void Game::init(uint32_t seed) {
 
 void Game::newGame() {
   galaxy::findStart(gx, gy); system = galaxy::system(gx, gy);
-  sys = Systems(); dropWorld(); mined.clear(); cut.clear(); visited.clear(); base.bases.clear(); buildMode = false; shelter = -1; foundX = 1 << 30;
+  sys = Systems(); dropWorld(); mined.clear(); cut.clear(); visited.clear(); base.bases.clear(); undo.clear(); buildMode = false; shelter = -1; foundX = 1 << 30;
   held = weapon = H_DRILL;
   pidx = 0; for (size_t i = 0; i < system.planets.size(); i++) if (system.planets[i].biome == B_FOREST) pidx = (int)i;
   loc = LOC_SPACE; who = IN_SHIP; panel = P_NONE; screen = SCR_PLAY;
@@ -66,8 +66,19 @@ void Game::construct(float dt, const Controls& in) {
   if (in.rotate) { buildRot = (buildRot + 1) % 4; audio::play(SFX_CLICK, .4f, .8f); }
   Builder::Query q = buildQuery();
   int bi = -1, pi = -1;
+  if (in.pick && base.pick(gx, gy, q.planet, q.eye, q.look, 9, q.spaceShift, bi, pi)) {   // пипетка: взять такую же
+    const Piece& p = base.bases[(size_t)bi].pieces[(size_t)pi]; buildSel = p.type; buildRot = p.rot & 3; audio::play(SFX_CLICK, .5f, 1.5f); say(std::string("Выбрано: ") + moduleDef(p.type).name);
+  }
+  if (in.undo && !undo.empty()) {   // отменить последнее построенное
+    Piece last = undo.back().second; vec3 anchor = undo.back().first; undo.pop_back(); bool done = false;
+    for (size_t i = 0; i < base.bases.size() && !done; i++) { Base& b = base.bases[i]; if (!Builder::here(b, gx, gy, q.planet) || length(b.anchor - anchor) > .01f) continue;
+      for (size_t k = b.pieces.size(); k-- > 0;) { const Piece& p = b.pieces[k]; if (p.type != last.type || p.gx != last.gx || p.gy != last.gy || p.gz != last.gz || p.rot != last.rot || p.ox != last.ox || p.oz != last.oz) continue;
+        for (const Cost& c : moduleDef(p.type).need) if (c.n > 0) sys.inv[c.res] += c.n;
+        say(std::string("Отменено: ") + moduleDef(p.type).name); audio::play(SFX_PICK, .6f, .7f); base.remove((int)i, (int)k); done = true; break; } }
+  }
+  bi = pi = -1;
   if (in.dismantle && base.pick(gx, gy, q.planet, q.eye, q.look, 7, q.spaceShift, bi, pi)) {
-    unbuildHold += dt / 1.1f; buildHold = 0; hold = unbuildHold; working = true;
+    unbuildHold += dt / .7f; buildHold = 0; hold = unbuildHold; working = true;
     if (rng.chance(dt * 6)) audio::play(SFX_CRAFT, .3f, rng.range(.6f, .8f));
     if (unbuildHold >= 1) {
       unbuildHold = 0; hold = 0; const ModuleDef& d = moduleDef(base.bases[(size_t)bi].pieces[(size_t)pi].type);
@@ -88,9 +99,9 @@ void Game::construct(float dt, const Controls& in) {
     if (!spot.ok) { if (in.firePressed) { say(spot.why); audio::play(SFX_ERROR, .5f); } buildHold = 0; }
     else if (!sys.canPay(d.need)) { if (in.firePressed) { say(std::string("Не хватает сырья на «") + d.name + "»"); audio::play(SFX_ERROR, .5f); } buildHold = 0; }
     else {
-      buildHold += dt / 1.2f; hold = buildHold; working = true; work = std::max(work, .3f); noise = std::max(noise, 14.f);
+      buildHold += dt / .5f; hold = buildHold; working = true; work = std::max(work, .3f); noise = std::max(noise, 14.f);
       if (rng.chance(dt * 7)) audio::play(SFX_CRAFT, .3f, rng.range(.9f, 1.4f));
-      if (buildHold >= 1) { buildHold = 0; hold = 0; sys.pay(d.need); base.place(spot, q); audio::play(SFX_PICK); say(std::string("Построено: ") + d.name); }
+      if (buildHold >= 1) { buildHold = 0; hold = 0; sys.pay(d.need); base.place(spot, q); undo.push_back({spot.anchor, spot.p}); if (undo.size() > 40) undo.erase(undo.begin()); audio::play(SFX_IMPACT, .25f, rng.range(1.5f, 1.9f)); audio::play(SFX_PICK, .6f); say(std::string("Построено: ") + d.name); }
     }
   } else buildHold = 0;
 }
@@ -437,6 +448,10 @@ void Game::interact(float dt, const Controls& in) {
         else if (fn == FN_COOK) {
           prompt = !on ? off : sys.inv[R_BIOMASS] > 0 ? "E — приготовить и съесть мясо (" + std::to_string(sys.inv[R_BIOMASS]) + ")" : "Плита: нужно мясо";
           if (in.usePressed && on && sys.inv[R_BIOMASS] > 0) { if (sys.food > 96) say("Вы сыты"); else { sys.eat(true, rng); audio::play(SFX_FLESH, .5f, 1.5f); } }
+          atDent = true;
+        } else if (base.doorAt(p)) {
+          prompt = p.stored > .5f ? "E — закрыть дверь" : "E — открыть дверь";
+          if (in.usePressed) { p.stored = p.stored > .5f ? 0.f : 1.f; audio::play(SFX_DOOR, .5f, moduleDef(p.type).need[0].res == R_WOOD ? 1.5f : 1.1f); }
           atDent = true;
         } else { prompt = on ? std::string(name) + " — " + moduleDef(p.type).info : off; }
       }
@@ -1037,12 +1052,13 @@ void Game::compose(Frame& f, float dt) {
     if (surface && planet) {
       planet->sky(f, dayT(), time, eye.y - planet->landing.y);
       planet->draw(f, time);
-      for (const Base& b : base.bases) if (Builder::here(b, gx, gy, pidx)) base.draw(f, b, b.anchor, time, planetGround, planet.get(), 1 - sstep(-.05f, .2f, f.sun.dir.y));
+      for (const Base& b : base.bases) if (Builder::here(b, gx, gy, pidx)) base.draw(f, b, b.anchor, time, planetGround, planet.get(), 1 - sstep(-.05f, .2f, std::sin((dayT() - .25f) * TAU)));   // ночью «солнце» в кадре — луна: время берём с часов
+      base.effects(f, time, vec3(0));
       if (buildMode && spot.p.type >= 0 && who == ON_FOOT) base.ghost(f, spot, spot.anchor, time);
       fauna.draw(f);
       gore.draw(f, dt, eye);
       arms.drawWorld(f, fauna, dt);
-      if (who != IN_SHIP) planet->weather(f, dt, eye);
+      if (who != IN_SHIP && shelter < 0) planet->weather(f, dt, eye);   // под крышей не каплет
       // под водой: мгла цвета моря, ближнее видно, дальнее тонет
       if (planet->water && !planet->lava && liquidWater(planet->desc) && eye.y < planet->waterLevel && planet->height(eye.x, eye.z) < eye.y) {
         rnd::Env& e = f.env; float day = saturate(f.sun.dir.y * 2.5f + .15f), deep = std::exp(-(planet->waterLevel - eye.y) * .09f);
@@ -1086,6 +1102,7 @@ void Game::compose(Frame& f, float dt) {
       look.ramp = false;
       ship.draw(f, W, look);
       for (const Base& b : base.bases) if (Builder::here(b, gx, gy, -1) && length(b.anchor - spacePos) < 4000) base.draw(f, b, b.anchor - spacePos, time, nullptr, nullptr, 1);
+      base.effects(f, time, spacePos);
       if (buildMode && who == EVA) base.ghost(f, spot, spot.anchor - spacePos, time);
       if (look.inside) { f.env.ambEnergy = .6f; f.env.reflEnergy = .5f; f.env.ssil = true; }
       if (who == EVA) {
@@ -1132,7 +1149,7 @@ bool Game::load() {
   Systems s; if (!s.load(text)) return false;
   uint32_t seed = 0; int x = 0, y = 0, p = 0, l = 0; float t = 0, day = .34f; cut.clear(); mined.clear(); visited.clear(); fauna.memory.clear(); foundX = 1 << 30; bool got = false;
   vec3 at{0}; float sy = 0, sp = 0; bool placed = false;
-  base.bases.clear(); buildMode = false; shelter = -1;
+  base.bases.clear(); undo.clear(); buildMode = false; shelter = -1;
   while (std::getline(lines, line)) {
     std::istringstream r(line); std::string k; r >> k;
     if (k == "world") { r >> seed >> x >> y >> p >> l >> t >> day; got = (bool)r; }

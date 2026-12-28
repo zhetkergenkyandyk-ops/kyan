@@ -7,14 +7,22 @@
 
 enum Module { MD_FOUNDATION, MD_ROOM, MD_WALL, MD_SOLAR, MD_O2GEN, MD_WATER, MD_GARDEN, MD_LIGHT,
               MD_CAMPFIRE, MD_BED, MD_PLOT, MD_HUT, MD_FENCE, MD_SPIKES, MD_WELL, MD_TOTEM, MD_BASE_COUNT };   // деревянное: без железа и без энергии
-constexpr int MD_EXTRA = 70, MD_COUNT = MD_BASE_COUNT + MD_EXTRA;   // остальные — таблицей в build_extra.cpp
+constexpr int MD_EXTRA = 100, MD_COUNT = MD_BASE_COUNT + MD_EXTRA;   // остальные — таблицей в build_extra.cpp
 bool edgeModule(int t);      // стоят на краю клетки
 bool floorModule(int t);     // пол: на него ставятся другие
 inline bool roomModule(int t) { return t == MD_ROOM || t == MD_HUT; }     // в них можно войти
 struct ModuleDef { const char *name, *info; Cost need[3]; float power; };   // power: + даёт, − берёт (ед./с)
 const ModuleDef& moduleDef(int t);
 
-struct Piece { int type = 0, gx = 0, gy = 0, gz = 0, rot = 0; float stored = 0; float aim = 0; };   // aim — куда смотрит турель
+bool hangModule(int t);      // навеска на стену: место не занимает
+bool roofModule(int t);      // крыша со скатом: ставится клеткой выше стен
+bool looseModule(int t);     // мебель и мелкие устройства: ставятся куда угодно внутри клетки
+struct Piece {
+  int type = 0, gx = 0, gy = 0, gz = 0, rot = 0; float stored = 0;   // stored у двери — открыта ли
+  float aim = 0;             // куда смотрит турель; у двери — насколько открыта
+  float ox = 0, oz = 0;      // сдвиг мебели от середины клетки
+  float born = 1;            // 0..1 — собирается на глазах
+};
 
 struct Base {
   int sx = 0, sy = 0, planet = -1;   // система; planet −1 — станция в открытом космосе
@@ -31,12 +39,13 @@ struct Spot { bool ok = false, fresh = false; int base = -1; vec3 anchor{0}; Pie
 struct Builder {
   static constexpr float CELL = 4, FLOOR = 3, REACH_NEW = 60;
   bool fire = true;   // в здешнем воздухе есть чему гореть
-  mutable bool inHut = false;   // последнее inside(): это деревянная хижина
+  mutable bool inHut = false;   // последнее inside(): это деревянная хижина или свой дом
+  mutable bool sealedHouse = false;   // свой дом без открытых проёмов: с кислородной станцией держит воздух
   std::vector<Base> bases;
 
   // база в этой системе и на этом месте (planet −1 — космос)
   static bool here(const Base& b, int sx, int sy, int planet) { return b.sx == sx && b.sy == sy && b.planet == planet; }
-  static vec3 cellPos(const vec3& origin, const Piece& p) { return origin + vec3(p.gx * CELL, p.gy * FLOOR, p.gz * CELL); }
+  static vec3 cellPos(const vec3& origin, const Piece& p) { return origin + vec3(p.gx * CELL + p.ox, p.gy * FLOOR, p.gz * CELL + p.oz); }
   int find(const Base& b, int gx, int gy, int gz) const;       // не стена
   bool isRoom(const Base& b, int gx, int gy, int gz) const;
   bool has(const Base& b, const Piece& at, int type) const;     // есть ли в той же клетке модуль этого вида
@@ -63,11 +72,15 @@ struct Builder {
   int inside(int sx, int sy, int planet, vec3 eye, vec3 spaceShift) const;
   float nearestDist(int sx, int sy, int planet, vec3 p, vec3 spaceShift) const;
 
+  // свой дом: стены, двери и крыша вокруг клетки замкнуты; closed — ещё и без открытых проёмов
+  bool house(const Base& b, int gx, int gy, int gz, bool& closed) const;
+  bool doorAt(const Piece& p) const;
   // энергия, вода, теплицы
   void tick(float dt, float sun, float humidity, int sx, int sy, int planet, float wind = 3);
 
   void init(); void release();
   void draw(Frame& f, const Base& b, vec3 origin, float time, float (*ground)(const void*, float, float) = nullptr, const void* ctx = nullptr, float night = 0);
+  void effects(Frame& f, float time, vec3 shift);
   void ghost(Frame& f, const Spot& s, vec3 origin, float time);
 
   std::string save() const;
@@ -77,4 +90,7 @@ struct Builder {
 private:
   struct Meshes; std::unique_ptr<Meshes> m;
   void boxes(const Base& b, const Piece& p, vec3 origin, std::vector<AABB>& out) const;
+  int openMask(const Base& b, const Piece& p) const;            // где продолжается такая же крыша или отсек
+  int hangShift(const Base& b, const Piece& p) const;           // навеска снаружи чужой стены
+  float lastT = -1; float puffT = 0; vec3 puffAt{0}; bool puffWood = true;   // пыль и искры только что построенного
 };

@@ -112,6 +112,18 @@ TEXTURES = {
     "skin": ("ph", "leather_white"),
     "fabric": ("ph", "denim_fabric"),
     "bark": ("ph", "bark_brown_02"),
+    # постройки
+    "b_wood": ("ph", "rough_wood"),
+    "b_deck": ("ph", "wood_floor_deck"),
+    "b_block": ("ph", "castle_wall_slates"),
+    "b_flag": ("ph", "stone_floor"),
+    "b_brick": ("ph", "red_brick_03"),
+    "b_concrete": ("ph", "concrete_wall_008"),
+    "b_shingle": ("ph", "roof_slates_02"),
+    "b_tile": ("ph", "clay_roof_tiles_02"),
+    "b_thatch": ("ph", "thatch_roof_angled"),
+    "b_sheet": ("ph", "corrugated_iron_02"),
+    "b_burlap": ("ph", "hessian_230"),
 }
 
 

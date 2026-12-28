@@ -95,6 +95,12 @@ def cook_textures(cache, out):
             g = Image.open(os.path.join(d, "rough.jpg")).convert("L")
             img = Image.merge("RGB", (Image.new("L", g.size, 255), g, Image.new("L", g.size, 0)))
         save(img, os.path.join(tdir, name + "_orm.jpg"), 512)
+    # крашеный металл построек: потёртости синего листа без его цвета
+    g = np.asarray(Image.open(os.path.join(tdir, "metal_blue_col.jpg")).convert("RGB")).astype(float).mean(-1)
+    g = np.clip(196 + (g - g.mean()) / g.std() * 13, 90, 245)
+    Image.fromarray(np.stack([g, g * .995, g * .985], -1).astype("uint8")).save(os.path.join(tdir, "b_paint_col.jpg"), quality=88)
+    for k in ("nrm", "orm"):
+        Image.open(os.path.join(tdir, "metal_blue_" + k + ".jpg")).save(os.path.join(tdir, "b_paint_" + k + ".jpg"), quality=88)
 
 
 def fbm(n, seed, octaves=6, base=4):

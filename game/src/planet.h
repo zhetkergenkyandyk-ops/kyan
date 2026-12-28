@@ -131,6 +131,10 @@ private:
   vec3 flowerTint{1, 1, 1}; float flowers = 0;
   vec3 grassTint[3] = {{1, 1, 1}, {1, 1, 1}, {1, 1, 1}};
   float grassStep = 0, grassSize = 1;
+  // травостой: сплошной ковёр из настоящих травинок поверх редких отсканированных кустиков
+  struct Sward { vec3 p; mat4 M; float rank, size; uint8_t var; vec3 tint; };
+  std::unordered_map<uint64_t, std::vector<Sward>> swards; std::unique_ptr<GpuMesh> swardMesh[3][3]; vec3 swardCol{0};
+  void drawSward(Frame& f);
   void drawGrass(Frame& f);
   rnd::Material terrainMat, farMat, waterMat;
   std::unique_ptr<GpuMesh> crystal[3];

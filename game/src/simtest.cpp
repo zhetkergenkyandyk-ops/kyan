@@ -2,6 +2,7 @@
 #include "eco.h"
 #include "build_extra.h"
 #include <set>
+#include <sstream>
 #include "gait.h"
 #include "galaxy.h"
 #include "ragdoll.h"
@@ -397,6 +398,28 @@ int simTest() {
     b.pieces.push_back({drillT, 0, 0, 0, 0, 0}); b.pieces.push_back({wind, 1, 0, 0, 0, 0}); bl.bases.push_back(b);
     for (int i = 0; i < 600; i++) bl.tick(1, 0, .5f, 0, 0, 0, 5);
     CHECK(bl.bases[0].pieces[0].stored > 10, "буровая копит руду от ветряка даже ночью");
+    // свой дом: пол, стены, дверь, крыша — всё ставится прицелом, как в игре
+    auto named = [](const char* n) { for (int t = 0; t < MD_COUNT; t++) if (std::string(moduleDef(t).name) == n) return t; return -1; };
+    Builder h; auto flat0 = [](const void*, float, float) { return 0.f; };
+    auto build = [&](const char* n, vec3 eye, vec3 at, int rot = 0) { Builder::Query q; q.eye = eye; q.look = normalize(at - eye); q.sx = q.sy = q.planet = 0; q.type = named(n); q.rot = rot; q.ground = flat0; Spot sp = h.aim(q); if (sp.ok) h.place(sp, q); else printf("  не встало: %s (%s)\n", n, sp.why); return sp.ok; };
+    bool ok = build("Дощатый пол", {0, 1.7f, 5}, {0, 0, 0}); vec3 o = h.bases.empty() ? vec3(0) : h.bases[0].anchor, in_ = o + vec3(0, 1.6f, 0);
+    ok = ok && build("Сруб", in_, o + vec3(1.7f, 0, 0)) && build("Фахверк с окном", in_, o + vec3(-1.7f, 0, 0)) && build("Кирпичная стена", in_, o + vec3(0, 0, -1.7f)) && build("Деревянная дверь", in_, o + vec3(0, 0, 1.7f));
+    CHECK(ok, "пол и стены ставятся прицелом");
+    auto shelterAt = [&](vec3 p) { return h.inside(0, 0, 0, p, vec3(0)); };
+    CHECK(shelterAt(in_) < 0, "без крыши — не дом");
+    ok = build("Черепичная крыша", in_, o + vec3(1.9f, 2.4f, 0)); CHECK(ok && h.bases[0].pieces.back().gy == 1, "крыша ложится на стены");
+    CHECK(shelterAt(in_) == 0 && h.inHut && h.sealedHouse, "закрытый дом — укрытие"); CHECK(shelterAt(o + vec3(6, 1.6f, 0)) < 0, "снаружи укрытия нет");
+    CHECK(!build("Сруб", in_, o + vec3(1.7f, 0, 0)) || h.bases[0].pieces.back().gx != 0, "вторая стена на то же место не встаёт");
+    while (h.bases[0].pieces.size() > 6) h.remove(0, (int)h.bases[0].pieces.size() - 1);
+    ok = build("Стул", in_, o + vec3(1.0f, 0, .75f)) && build("Сундук", in_, o + vec3(-1.0f, 0, -1.0f)); CHECK(ok && h.bases[0].pieces.back().ox < -.5f && h.bases[0].pieces.back().gx == 0, "мебель ставится туда, куда смотришь");
+    CHECK(!build("Стул", in_ + vec3(0, .1f, 0), o + vec3(1.0f, 0, .4f)), "мебель не встаёт сквозь мебель");
+    size_t doorI = 4; CHECK(h.doorAt(h.bases[0].pieces[doorI]), "дверь на месте"); vec3 walk = o + vec3(0, .02f, 1.2f), was = walk;
+    for (int i = 0; i < 40; i++) { walk.z += .05f; h.collide(0, 0, 0, walk, .32f, 1.75f, vec3(0)); } CHECK(walk.z < o.z + 1.95f, "закрытая дверь не пускает");
+    h.bases[0].pieces[doorI].stored = 1; walk = was; for (int i = 0; i < 40; i++) { walk.z += .05f; h.collide(0, 0, 0, walk, .32f, 1.75f, vec3(0)); } CHECK(walk.z > o.z + 2.5f, "в открытую дверь проходишь");
+    CHECK(shelterAt(in_) == 0 && !h.sealedHouse, "с открытой дверью тепло, но не герметично");
+    std::istringstream sv(h.save()); Builder h2; std::string ln; while (std::getline(sv, ln)) { std::istringstream r(ln); std::string k; r >> k; h2.loadLine(k, r); }
+    CHECK(h2.save() == h.save() && h2.bases[0].pieces.size() == h.bases[0].pieces.size() && h2.bases[0].pieces.back().ox != 0, "дом с мебелью сохраняется");
+    h.remove(0, 1); CHECK(shelterAt(in_) < 0, "без стены дом — не укрытие");
   }
   { Systems a; a.inv[R_HIDE] = 4; a.inv[R_FIBER] = 3; a.inv[R_HERB] = 2; a.inv[R_WOOD] = 1;
     CHECK(a.handCraft(HC_FUR) && a.has(KT_FUR) && !a.canHandCraft(HC_FUR), "накидка шьётся один раз");

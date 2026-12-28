@@ -25,7 +25,7 @@ struct Controls {   // ввод одного кадра (в тестовых с�
   bool look = false, jumpDrive = false, stand = false, view = false;   // ПКМ — осмотреться из кресла, J — прыжок, Q — встать, V — вид снаружи
   bool eat = false, drink = false, heal = false;   // R — поесть, T — попить, H — аптечка
   bool craft = false;                                             // I — крафт и припасы
-  bool map = false, build = false, rotate = false, dismantle = false;   // M — карта, B — стройка, ПКМ — повернуть, X — разобрать
+  bool map = false, build = false, rotate = false, dismantle = false, pick = false, undo = false;   // СКМ — взять такую же постройку, Z — отменить; M — карта, B — стройка, ПКМ — повернуть, X — разобрать
   int slot = 0;                        // 1..5 — выбрать инструмент
 };
 
@@ -65,7 +65,7 @@ struct Game {
   static int chopsNeeded(const Planet::Plant& p);
   void sleep();
   // стройка: модули баз на планетах и в космосе
-  Builder base; bool buildMode = false; int buildSel = 0, buildRot = 0, shelter = -1; float buildHold = 0, unbuildHold = 0;
+  Builder base; bool buildMode = false; int buildSel = 0, buildRot = 0, shelter = -1; float buildHold = 0, unbuildHold = 0; std::vector<std::pair<vec3, Piece>> undo;   // undo — что построено последним
   Spot spot; vec3 aimPiece{0}; bool hintBuild = false;
   int baseWorld() const { return onPlanet() ? pidx : loc == LOC_SPACE ? -1 : -2; }
   vec3 baseShift() const { return loc == LOC_SPACE ? spacePos : vec3(0); }

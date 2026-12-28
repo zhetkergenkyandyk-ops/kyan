@@ -575,6 +575,7 @@ void Planet::freeMeshes() {
   stopWorker();
   if (chunks.empty()) return;
   auto rel = [](std::unique_ptr<GpuMesh>& m) { if (m) meshes::release(m.release()); };
+  for (auto& l : swardMesh) for (auto& m : l) rel(m);
   bool gpuUsed = farRing || plane || !species.empty();
   if (gpuUsed) gpu::waitIdle();
   for (auto& c : chunks) for (auto& l : c.second->lod) rel(l);
@@ -679,7 +680,7 @@ void Planet::buildFlora() {
   // дерево: крона из «сфотографированных» настоящих листьев, оттенок чужого мира красит только листву
   auto addTree = [&](const char* name, float density, float mMin, float mMax, float s0, float s1, float trunk, vec3 tint) {
     const assets::Model* m = assets::model(name); if (!m) return;
-    Species sp; sp.kind = 0; sp.model = m; sp.view = 620; sp.tint = tint; sp.nvars = (int)m->vars.size(); sp.trunk = trunk; sp.leafTint = true; sp.living = true; sp.yield = PY_TREE;
+    Species sp; sp.kind = 0; sp.model = m; sp.view = 620; sp.tint = tint * 1.35f; sp.nvars = (int)m->vars.size(); sp.trunk = trunk; sp.leafTint = true; sp.living = true; sp.yield = PY_TREE;
     species.push_back(std::move(sp)); rules.push_back({density, mMin, mMax, .72f, s0, s1});
   };
   auto addAlien = [&](int form, float density, float mMin, float mMax, float view, float s0, float s1) {
@@ -840,7 +841,9 @@ void Planet::buildFlora() {
     if (floraTraits.empty()) trait("мягкий климат: обычный рост");
   }
   // трава: отсканированные кустики с настоящими травинками
-  tufts.clear(); falling.clear(); grassStep = 0;
+  tufts.clear(); swards.clear(); falling.clear(); grassStep = 0;
+  if (desc.theme != 4 && desc.life > .05f) { float l = dot(tintA, vec3(.3f, .59f, .11f)); tintA = lerp(vec3(l), tintA, .82f); }   // зелень без кислотного оттенка
+  { vec3 avg = std::string(layers[0]) == "grass_dry" ? vec3(.40f, .29f, .18f) : vec3(.31f, .23f, .10f); swardCol = avg * tintA * 1.35f; }
   bool meadow = desc.biome == B_FOREST || desc.biome == B_STEPPE || desc.biome == B_OCEAN || desc.biome == B_TOXIC;
   if (meadow && desc.life > .05f) {
     grassModel[0] = assets::model("grass_a"); grassModel[1] = assets::model("grass_b");
@@ -1022,6 +1025,56 @@ void Planet::drawGrass(Frame& f) {
   }
 }
 
+// ковёр: латки 1.1 м из изогнутых травинок; вдали травинок меньше, но они шире
+static MeshData swardPatch(int lod, uint32_t seed) {
+  static const int count[] = {300, 95, 34}; static const float wide[] = {.0052f, .0125f, .030f}; static const int segs[] = {3, 2, 1};
+  MeshData m; Rng r(seed); int sg = segs[lod];
+  for (int k = 0; k < count[lod]; k++) {
+    float x = r.range(-.62f, .62f), z = r.range(-.62f, .62f), a = r.range(0, TAU), h = .05f + .15f * std::pow(r.f(), 1.4f) + .10f * vnoise2(x * 3 + seed, z * 3, 5), lean = r.range(.15f, .8f) * h, w = wide[lod] * r.range(.7f, 1.35f), tone = r.range(.72f, 1.12f), dry = r.chance(.12f) ? r.range(.3f, 1.f) : 0;
+    vec3 d{std::cos(a), 0, std::sin(a)}, sd{-d.z, 0, d.x}; uint32_t base = (uint32_t)m.v.size(); vec3 nn = normalize(vec3(d.x * -.35f, 1.f, d.z * -.35f));
+    for (int j = 0; j <= sg; j++) {
+      float u = (float)j / sg; vec3 c = vec3(x, 0, z) + d * (lean * u * u) + vec3(0, h * (u - .18f * u * u), 0); float ww = w * (j == sg ? .06f : 1 - .45f * u), sh = (.34f + .72f * u) * tone;
+      for (int s = -1; s <= 1; s += 2) { Vertex v; v.px = c.x + sd.x * ww * s; v.py = c.y; v.pz = c.z + sd.z * ww * s; v.nx = nn.x + sd.x * .25f * s; v.ny = nn.y; v.nz = nn.z + sd.z * .25f * s; v.col[0] = (uint8_t)(255 * saturate(sh * (.86f + .3f * dry))); v.col[1] = (uint8_t)(255 * saturate(sh * (.92f - .16f * dry))); v.col[2] = (uint8_t)(255 * saturate(sh * (.8f - .1f * dry))); v.col[3] = (uint8_t)(255 * u * u); m.v.push_back(v); }
+    }
+    for (uint32_t j = 0; j < (uint32_t)sg; j++) { uint32_t q = base + j * 2; m.i.insert(m.i.end(), {q, q + 1, q + 3, q, q + 3, q + 2}); }
+  }
+  mg::finish(m); return m;
+}
+void Planet::drawSward(Frame& f) {
+  bool lawn = desc.life > .05f && (desc.biome == B_FOREST || desc.biome == B_OCEAN || desc.biome == B_STEPPE || desc.biome == B_TOXIC); if (!lawn) return;
+  vec3 eye = f.cam.pos, camDir{-f.cam.view(2, 0), -f.cam.view(2, 1), -f.cam.view(2, 2)}; const float CELLG = 11; const int per = 11; float radius = 16 + 30 * detail; if (eye.y - height(eye.x, eye.z) > radius) return;
+  if (!swardMesh[0][0]) for (int l = 0; l < 3; l++) for (int v = 0; v < 3; v++) { MeshData m = swardPatch(l, (uint32_t)(v * 7 + 3)); swardMesh[l][v] = upload(m); }
+  if (swards.size() > 260) swards.clear();
+  int n = (int)std::ceil(radius / CELLG), cx = (int)std::floor(eye.x / CELLG), cz = (int)std::floor(eye.z / CELLG);
+  float thr = desc.biome == B_STEPPE ? .04f : .16f; vec3 st = seasonTint(); float swardH = desc.biome == B_STEPPE ? 1.5f : 1.15f;
+  rnd::Material mat; mat.flags = 8 | 32 | 64; mat.wind = .07f; mat.rough = .62f; mat.doubleSided = true; if (f.snow) mat.flags |= 512;
+  for (int j = cz - n; j <= cz + n; j++) for (int i = cx - n; i <= cx + n; i++) {
+    float x0 = i * CELLG, z0 = j * CELLG, dx = std::max(0.f, std::max(x0 - eye.x, eye.x - x0 - CELLG)), dz = std::max(0.f, std::max(z0 - eye.z, eye.z - z0 - CELLG));
+    if (dx * dx + dz * dz > radius * radius) continue;
+    uint64_t id = key(i, j); auto it = swards.find(id);
+    if (it == swards.end()) {
+      it = swards.emplace(id, std::vector<Sward>()).first; Rng r((uint64_t)desc.seed * 1319u + id);
+      for (int b = 0; b < per; b++) for (int a = 0; a < per; a++) {
+        float x = x0 + (a + r.range(.3f, .7f)) * CELLG / per, z = z0 + (b + r.range(.3f, .7f)) * CELLG / per, yaw = r.range(0, TAU), rank = r.f(), jit = r.range(.8f, 1.2f); uint8_t var = (uint8_t)r.irange(0, 2);
+        float y = height(x, z); if (water && y < waterLevel + .3f) continue;
+        vec3 nn = normal(x, z); float m = moisture(x, z), fit = sstep(.80f, .90f, nn.y) * sstep(thr - .05f, thr + .10f, m) * sstep(-.55f, -.1f, fbm2(x / 13, z / 13, 3, desc.seed + 60)); if (fit < .15f) continue;
+        float dl = (x - ship.x) * (x - ship.x) + (z - ship.z) * (z - ship.z); if (dl < 62) continue;
+        // стоит по склону
+        vec3 ex = normalize(cross(nn, vec3(std::sin(yaw), 0, std::cos(yaw)))), ez = cross(ex, nn); mat4 M; for (int k = 0; k < 3; k++) { M(k, 0) = ex[k]; M(k, 1) = nn[k]; M(k, 2) = ez[k]; } M(0, 3) = x; M(1, 3) = y - .02f; M(2, 3) = z;
+        float tone = vnoise2(x / 17, z / 17, desc.seed + 72), pale = vnoise2(x / 5, z / 5, desc.seed + 73); vec3 t = lerp(vec3(.82f, .95f, .85f), vec3(1.35f, 1.12f, .75f), sstep(.45f, .8f, tone)) * (.86f + .3f * pale);
+        it->second.push_back({vec3(x, y, z), M, rank, (.45f + .75f * fit) * jit * (.8f + .5f * vnoise2(x / 7, z / 7, desc.seed + 75)), var, t});
+      }
+    }
+    for (const Sward& u : it->second) {
+      float ddx = u.p.x - eye.x, ddz = u.p.z - eye.z, d2 = ddx * ddx + ddz * ddz; if (d2 > radius * radius) continue;
+      vec3 to = u.p - eye; if (d2 > 9 && dot(to, camDir) < -1.5f) continue;
+      float d = std::sqrt(d2), fade = sstep(radius, radius * .7f, d); if (fade < .05f) continue;
+      int l = d < 7 ? 0 : d < 20 ? 1 : 2; mat.albedo = vec4(swardCol * u.tint * st, 1);
+      f.add(swardMesh[l][u.var].get(), u.M * scale(vec3(1, u.size * swardH * fade, 1)), mat, false);
+    }
+  }
+}
+
 // ---------------- рисование ----------------
 void Planet::draw(Frame& f, float time) {
   vec3 eye = f.cam.pos; float cs = SPAN;
@@ -1062,7 +1115,7 @@ void Planet::draw(Frame& f, float time) {
     if (s.kind == 0 && s.model) f.addModel(s.model, q.in.variant, M, s.living ? s.tint * seasonTint() : s.tint, 1, s.shadow, nullptr, s.leafTint);
     k++;
   }
-  drawGrass(f);
+  drawSward(f); drawGrass(f);
   f.snow = false;
   drawMarks(f, time);
   if (farRing) f.add(farRing.get(), mat4(), farMat, false);
@@ -1156,23 +1209,23 @@ void Planet::sky(Frame& f, float dayT, float time, float altitude) {
   e.skyTop = lerp({.0015f, .002f, .004f}, lerp(night, zen, day), thick);
   e.skyHor = lerp({.006f, .007f, .012f}, lerp(night * 2.2f, h2, day), thick);
   e.groundHor = e.skyHor * .8f; e.groundBot = e.skyHor * .22f; e.skyCurve = .12f; e.skyEnergy = 1;
-  e.stars = 1.1f * saturate(1 - day * thick * 1.3f); e.nebula = sys.nebula * .5f * (1 - thick * .5f); e.nebulaColor = sys.nebulaColor; e.nebulaSeed = (float)(sys.seed % 97); e.galaxyRot = sys.galaxyRot;
+  e.stars = 1.1f * saturate(1 - day * thick * 1.3f) * (1 - .9f * day * sstep(.15f, .5f, thick)); e.nebula = sys.nebula * .5f * (1 - thick * .5f); e.nebulaColor = sys.nebulaColor; e.nebulaSeed = (float)(sys.seed % 97); e.galaxyRot = sys.galaxyRot;
   vec3 sc = sys.starColor;
   vec3 warm = lerp(sc, sc * (desc.co2 > .3f ? vec3(.85f, .85f, 1.f) : vec3(1.f, .56f, .28f)), low * thick);
   sun.on = sd.y > -.06f; sun.dir = sd; sun.color = warm;
   float flux = clampf(std::pow(sys.lum / (desc.orbitAU * desc.orbitAU), .22f), .55f, 1.6f);
   sun.energy = 3.1f * flux * sstep(-.06f, .16f, sd.y) * (desc.biome == B_TOXIC ? .75f : desc.biome == B_VOLCANIC ? .6f : 1.f);
   sun.shadows = true; sun.maxDist = 220;
-  e.ambEnergy = 1.35f; e.reflEnergy = 1;
+  e.ambEnergy = 1.75f; e.reflEnergy = 1;
   e.tonemap = 4; e.exposure = 1.0f + .2f * low; e.white = 6; e.autoExposure = false;
-  e.glow = true; e.glowIntensity = .8f; e.ssao = true; e.ssaoRadius = 1.2f; e.ssaoIntensity = 2.2f; e.ssr = false;
+  e.glow = true; e.glowIntensity = .8f; e.ssao = true; e.ssaoRadius = 1.0f; e.ssaoIntensity = 1.5f; e.ssr = false;
   e.adjust = true; e.contrast = 1.05f; e.satur = 1.06f;
-  e.ssil = false; e.contactShadows = true; e.vignette = .25f; e.sharpen = .35f; e.chromatic = .1f;
+  e.ssil = false; e.contactShadows = true; e.vignette = .10f; e.sharpen = .4f; e.chromatic = .04f;
   float haze = desc.humidity * .00022f + (desc.biome == B_TOXIC ? .0022f : 0) + (desc.biome == B_DESERT ? .00045f : 0) + (desc.biome == B_VOLCANIC ? .0011f : 0) + (desc.biome == B_ICE ? .0005f : 0);
-  e.fog = thick > .05f; e.fogDensity = (haze + .00016f) * thick * air;
+  e.fog = thick > .05f; e.fogDensity = (haze * .7f + .00009f) * thick * air;
   e.fogColor = lerp(e.skyHor, e.skyTop, .12f); e.fogHeight = water ? waterLevel : landing.y - 5; e.fogHeightDensity = desc.biome == B_TOXIC ? .08f : .045f; e.fogSunScatter = .35f * day;
   e.volumetric = thick > .3f && (desc.biome == B_FOREST || desc.biome == B_TOXIC || desc.biome == B_OCEAN);
-  e.volDensity = desc.biome == B_TOXIC ? .014f : .0045f; e.volAnisotropy = .65f; e.volLength = 90; e.volIntensity = 1;
+  e.volDensity = desc.biome == B_TOXIC ? .014f : .0022f; e.volAnisotropy = .65f; e.volLength = 90; e.volIntensity = 1;
   e.clouds = clouded > .4f && desc.humidity > .08f && desc.biome != B_VOLCANIC;
   e.cloudCover = clampf(.26f + desc.humidity * .42f + fbm2(time / 900, 0, 2, desc.seed) * .12f, .1f, .8f);
   if (desc.biome == B_TOXIC) e.cloudCover = .62f;
@@ -1215,13 +1268,14 @@ void Planet::sky(Frame& f, float dayT, float time, float altitude) {
     for (int i = 0; i < e.nBodies; i++) { const rnd::Env::Body& b = e.bodies[i]; if (b.kind == 3 || b.dir.y < 0) continue; float k = std::min(b.radius * 9, 1.f); moon += k * .8f; shine = lerp(shine, b.colA * .3f + vec3(.04f, .07f, .14f), k * .5f); }
     moon = std::min(moon, 1.5f) * dusk;
     e.skyHor = lerp(e.skyHor, vec3(std::max(e.skyHor.x, shine.x * .3f), std::max(e.skyHor.y, shine.y * .3f), std::max(e.skyHor.z, shine.z * .3f)), thick);
-    if (dusk > .6f) { e.ambSource = 1; e.ambColor = shine * (1.9f + moon * 1.0f); e.ambEnergy = 1.3f; }   // рассеянный свет неба
+    e.skyTop = lerp(e.skyTop, vec3(std::max(e.skyTop.x, shine.x * .07f), std::max(e.skyTop.y, shine.y * .08f), std::max(e.skyTop.z, shine.z * .11f)), thick);
+    if (dusk > .6f) { e.ambSource = 1; e.ambColor = shine * (1.9f + moon * 1.0f); e.ambEnergy = .55f; }   // рассеянный свет неба
     else e.ambEnergy *= 1 + 2.5f * moon + 3.5f * dusk;
-    e.exposure += .45f * dusk + .5f * dusk * (1 - dusk) * 2;   // сумерки: солнца уже нет, луна ещё не светит
+    e.exposure += .32f * dusk + .5f * dusk * (1 - dusk) * 2;   // сумерки: солнца уже нет, луна ещё не светит
     if (dusk > .1f) e.volumetric = false;   // иначе луч фонаря превращает ночь в белое молоко
     if (sd.y < -.06f) {   // луна: холодный направленный свет с тенями, чтобы читались холмы и звери
       sun.on = true; sun.dir = normalize(vec3(-sd.x * .5f + .25f, .75f, -sd.z * .5f + .3f)); sun.color = {.55f, .68f, 1.f}; sun.angular = .7f;
-      sun.energy = (.75f + .25f * moon) * sstep(.06f, .2f, -sd.y) * (1 - .6f * wx.overcast()) * (desc.biome == B_VOLCANIC || desc.biome == B_TOXIC ? .7f : 1.f);
+      sun.energy = (.42f + .2f * moon) * sstep(.06f, .2f, -sd.y) * (1 - .6f * wx.overcast()) * (desc.biome == B_VOLCANIC || desc.biome == B_TOXIC ? .7f : 1.f);
     }
     e.fogColor = lerp(e.fogColor, shine * .22f, dusk * .6f);
   }

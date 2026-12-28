@@ -2,6 +2,7 @@
 #include "core/util.h"
 #include "editor/ui.h"
 #include "game.h"
+#include "build_extra.h"
 #include "space.h"
 #include "gfx/res.h"
 #include "gfx/vk.h"
@@ -337,6 +338,21 @@ static void showBase(Game& g, vec3 anchor) {
   g.base.bases.push_back(b);
 }
 
+// усадьба для снимков: фахверковый дом с мебелью, мастерская, двор и огород
+static int moduleNamed(const char* name) { for (int t = 0; t < MD_COUNT; t++) if (!strcmp(moduleDef(t).name, name)) return t; printf("нет постройки %s\n", name); return 0; }
+static void showHome(Game& g, vec3 anchor) {
+  Base b; b.sx = g.gx; b.sy = g.gy; b.planet = g.baseWorld(); b.anchor = anchor; b.charge = 300;
+  auto put = [&](const char* name, int x, int y, int z, int rot = 0, float ox = 0, float oz = 0, float stored = 0) { Piece p{moduleNamed(name), x, y, z, rot, stored}; p.ox = ox; p.oz = oz; b.pieces.push_back(p); };
+  for (int x = 0; x < 2; x++) for (int z = -1; z < 1; z++) put("Лакированный пол", x, 0, z);
+  put("Фахверк с окном", 0, 0, 0, 1); put("Деревянная дверь", 1, 0, 0, 1, 0, 0, 1); put("Фахверк с окном", 0, 0, 0, 2); put("Фахверк", 0, 0, -1, 2); put("Фахверк с окном", 0, 0, -1, 3); put("Фахверк", 1, 0, -1, 3); put("Фахверк с окном", 1, 0, 0, 0); put("Фахверк", 1, 0, -1, 0);
+  for (int z = -1; z < 1; z++) { put("Черепичный скат", 0, 1, z, 0); put("Черепичный скат", 1, 1, z, 2); }
+  put("Камин", 0, 0, -1, 0, 0, -1.25f); put("Книжный шкаф", 1, 0, -1, 0, .5f, -1.5f); put("Стол со скамьями", 1, 0, -1, 0, 0, .5f); put("Люстра", 1, 0, -1); put("Ковёр", 0, 0, -1, 0, 0, .75f); put("Стул", 0, 0, -1, 2, .75f, .75f); put("Растение в горшке", 0, 0, 0, 0, -1.25f, 1.25f); put("Сундук", 0, 0, 0, 1, -1.25f, 0); put("Кровать", 0, 0, 0, 0, .75f, -.25f); put("Настенный фонарь", 1, 0, 1, 3);
+  put("Каменный пол", 0, 0, 1); put("Каменный пол", 1, 0, 1); put("Уличный фонарь", 0, 0, 1, 0, -1.5f, 1.5f); put("Скамья", 0, 0, 1, 0, .25f, -1.25f); put("Растение в горшке", 1, 0, 1, 0, 1.25f, -1.25f); put("Ящики и бочка", 0, 0, 1, 1, -1.25f, -.75f);
+  put("Дощатый пол", 3, 0, -1); put("Сруб", 3, 0, -1, 0); put("Сруб", 3, 0, -1, 2); put("Сруб", 3, 0, -1, 3); put("Дверной проём", 3, 0, -1, 1); put("Соломенная крыша", 3, 1, -1);
+  put("Грядка", -2, 0, 0, 0, 0, 0, 4); put("Частокол", -2, 0, 0, 2); put("Частокол", -2, 0, -1, 2); put("Колодец", 3, 0, 1); put("Костёр", 1, 0, 2, 0, 1, .5f); put("Ветряк", -2, 0, -2);
+  g.base.bases.push_back(b);
+}
+
 // расставляет игру в нужное для снимка положение
 static void stage(Game& g, const Shot& s) {
   if (s.scene == "menu") return;
@@ -361,8 +377,25 @@ static void stage(Game& g, const Shot& s) {
     g.enterAtmosphere(); g.touchdown(g.planet->height(g.shipAt.x, g.shipAt.z)); g.exitShip(); openSpot(g, 34);
     g.yaw = 0;   // постройки стоят по сторонам света: смотрим на них с юга
     Base b; b.sx = g.gx; b.sy = g.gy; b.planet = g.pidx; vec3 at = g.pos + vec3(0, 0, -7); at.y = g.planet->height(at.x, at.z) + .25f; b.anchor = at;
+    if (s.tod >= 0) g.dayBase = s.tod;
     b.pieces = {{MD_CAMPFIRE, 0, 0, 0, 0, 0}, {MD_BED, -1, 0, 0, 0, 0}, {MD_PLOT, 1, 0, 0, 0, 4}, {MD_HUT, 0, 0, -1, 1, 0}, {MD_FENCE, -2, 0, 0, 2, 0}};
-    g.base.bases.push_back(b); g.planet->park(at + vec3(0, 0, -1)); g.pos.y = g.planet->height(g.pos.x, g.pos.z); g.select(H_AXE); g.pitch = -.16f; g.fauna.grace = 1e6f;
+    g.base.bases.push_back(b); g.planet->park(at + vec3(0, 0, -1)); g.pos.y = g.planet->height(g.pos.x, g.pos.z); g.select(H_AXE); g.pitch = -.16f; g.fauna.grace = 1e6f; if (s.walk > 0) { g.pos.z -= s.walk; g.pos.y = g.planet->height(g.pos.x, g.pos.z); g.pitch = -.35f; }
+  }
+  else if (s.scene == "home" || s.scene == "homein" || s.scene == "ghost" || s.scene == "kit") {   // усадьба снаружи и изнутри; все постройки одного раздела
+    g.enterAtmosphere(); if (s.tod >= 0) g.dayBase = s.tod; g.touchdown(g.planet->height(g.shipAt.x, g.shipAt.z)); g.exitShip(); openSpot(g, 40); g.yaw = 0; Controls none;
+    vec3 at = g.pos + vec3(-1, 0, -12); float top = -1e9f; for (int i = -3; i <= 4; i++) for (int j = -3; j <= 3; j++) top = std::max(top, g.planet->height(at.x + i * 4.f, at.z + j * 4.f));
+    at.y = top + .1f;
+    if (s.scene == "kit") {
+      Base b; b.sx = g.gx; b.sy = g.gy; b.planet = g.pidx; at = g.pos + vec3(0, 40, 0); b.anchor = at; b.charge = 300; int cat = s.diet, n = 0, from = std::max(0, s.tactic) * 15;   // --diet — раздел, --tactic — страница
+      for (int t : modulesIn(cat)) { if (n >= from && n < from + 15) { int i = n - from; Piece p{t, (i % 5 - 2) * 2, 0, -(i / 5) * 2, edgeModule(t) ? 1 : 0, 3}; p.aim = .4f; if (!floorModule(t)) b.pieces.push_back({(int)MD_FOUNDATION, p.gx, 0, p.gz, 0, 0}); b.pieces.push_back(p); } n++; }
+      b.pieces.push_back({(int)MD_FOUNDATION, 0, 0, 3, 0, 0}); g.base.bases.push_back(b); g.pos = at + vec3(0, 3.2f, 11.5f); g.pitch = -.2f; g.sys.gear[0] = true; g.yaw = 0;
+    } else {
+      showHome(g, at); if (s.scene == "homein") { g.pos = at + vec3(4.6f, .05f, .9f); g.yaw = .72f; g.pitch = -.12f; } else { g.pos = at + vec3(9.f, 0, 13.f); g.pos.y = g.planet->height(g.pos.x, g.pos.z); }
+      g.planet->park(at); for (int i = 0; i < 20; i++) { g.sys.health = 100; g.update(1 / 30.f, none); } if (s.scene == "home") aimAt(g, at + vec3(3, 1.6f, 0));
+      if (s.scene == "ghost") { for (int& v : g.sys.inv) v = 40; g.base.bases.back().pieces.resize(12); g.pos = at + vec3(6.5f, .05f, 6.5f); aimAt(g, at + vec3(4, 2.5f, 1.9f)); Controls c; c.build = true; g.update(1 / 30.f, c); g.buildSel = moduleNamed("Черепичная крыша"); }
+      printf("укрытие: %d, свой дом: %d, замкнут: %d\n", g.shelter, g.base.inHut, g.base.sealedHouse);
+    }
+    g.fauna.grace = 1e6f; g.fauna.beasts.clear();
   }
   else if (s.scene == "craft") { g.pos = {0, 0, -2.4f}; g.panel = P_CRAFT; for (int r : {(int)R_WOOD, (int)R_FIBER, (int)R_BERRY, (int)R_HERB}) g.sys.inv[r] = 9; g.sys.food = 50; }
   else if (s.scene == "nav") { g.pos = {0, 0, -2.4f}; g.seated = true; g.openNav(); }
@@ -629,7 +662,7 @@ int main(int argc, char** argv) {
         c.crouch = in.down(K_LCTRL) || in.down(K_C); c.flare = in.pressed(K_G);
         c.look = in.mdown(1); c.jumpDrive = in.pressed(K_J); c.stand = in.pressed(K_Q); c.view = in.pressed(K_V);
         c.eat = in.pressed(K_R); c.drink = in.pressed(K_T); c.heal = in.pressed(K_H);
-        c.build = in.pressed(K_B); c.rotate = in.mpressed(1); c.dismantle = in.down(K_X); c.wheel = (float)in.wheel;
+        c.build = in.pressed(K_B); c.rotate = in.mpressed(1); c.dismantle = in.down(K_X); c.pick = in.mpressed(2); c.undo = in.pressed(K_Z); c.wheel = (float)in.wheel;
         for (int i = 0; i < 6; i++) if (in.pressed(K_1 + i)) c.slot = i + 1;
       }
     }
@@ -641,7 +674,7 @@ int main(int argc, char** argv) {
     if (flowing) flow.run(g);
     else if (!test) g.update(dt, c);
     else if (shot.record) { autoFight(g, f); g.noticeT = 0; g.fade = 0; }
-    else if (f > 0) { Controls none; bool live = (shot.scene == "creature" && shot.walk < 0) || shot.scene == "scan"; g.update(live ? 1 / 30.f : 1e-4f, none); if (shot.scene == "warp") g.boostK = 1; g.noticeT = 0; g.fade = 0; }
+    else if (f > 0) { Controls none; bool live = (shot.scene == "creature" && shot.walk < 0) || shot.scene == "scan" || shot.scene == "camp" || shot.scene == "home" || shot.scene == "homein" || shot.scene == "ghost"; g.update(live ? 1 / 30.f : 1e-4f, none); if (shot.scene == "warp") g.boostK = 1; g.noticeT = 0; g.fade = 0; }
     else g.update(1e-4f, Controls());
     g.compose(frame, dt);
     if (test && shot.body >= 0 && f == 1 && frame.env.nBodies > 0) {
