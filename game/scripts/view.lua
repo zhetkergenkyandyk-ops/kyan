@@ -63,14 +63,14 @@ local function model(parent, path, x, y, z, ry)
 end
 local function prop(parent, id, x, y, z, ry) return model(parent, "res://models/" .. id .. ".glb", x, y, z, ry) end
 
--- ====================================================================== люди
+-- ====================================================================== звери
 local CLIP_PROP = { phone = "prop_phone", drink = "prop_cup", eat = "prop_bun" }
 
 function V.person(parent, look, clip)
   local root = node(parent)
   local p = { root = root, parts = {}, props = {}, clip = clip or "idle" }
   local function add(name, color, pattern)
-    local m = model(root, "res://models/people/" .. name .. ".glb")
+    local m = model(root, "res://models/animals/" .. name .. ".glb")
     if color then m.albedo_color = Color(color); m.roughness = 0.82 end
     if pattern then m.albedo_texture = "res://tex/pat_" .. pattern .. ".png" end
     m.animation = p.clip

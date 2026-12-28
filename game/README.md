@@ -1,6 +1,6 @@
 # Милый Офис
 
-Уютный 3D-симулятор фирмы на Quanta Engine. Ты нанимаешь людей на собеседовании, сам расставляешь мебель
+Уютный 3D-симулятор фирмы на Quanta Engine. Ты нанимаешь зверят-кубиков на собеседовании, сам расставляешь мебель
 и каждому рисуешь по клеткам маршрут: где остановиться и что там делать. Сами они работать не умеют.
 
 ## Как играть
@@ -61,16 +61,17 @@ python3 путь/к/kyan/tools/pack_game.py winbuild/Quanta.exe MilyOffice.exe
 |---|---|
 | `scripts/data.lua` | цены, товары, мебель, улучшения, цели — баланс правится здесь |
 | `scripts/sim.lua` | правила игры без графики |
-| `scripts/gen.lua` | генерация людей: внешность, резюме, ответы на собеседовании |
-| `scripts/view.lua` | 3D: этажи, мебель, люди, камера, кабинет найма |
+| `scripts/gen.lua` | генерация зверят: вид, одежда, резюме, ответы на собеседовании |
+| `scripts/view.lua` | 3D: этажи, мебель, зверята, камера, кабинет найма |
 | `scripts/ui.lua` | интерфейс |
 | `scripts/main.lua` | ввод, режимы, звук, сохранение |
 
 Модели, портреты и текстуры генерируются скриптами из `tools/art/` (нужен Python-модуль `bpy`, numpy, pillow):
 
 ```sh
-cd tools/art && python textures.py && python furniture.py && python people.py
+cd tools/art && python textures.py && python furniture.py && python animals.py
 ```
 
-`furniture.py` заодно записывает `scripts/geom.lua` — размеры предметов в клетках.
+`furniture.py` заодно записывает `scripts/geom.lua` (размеры предметов в клетках), `animals.py` — `scripts/species.lua`
+(12 видов зверят и цвет шерсти).
 Звуки и музыка: `tools/make_sounds.py`. Проверка правил без движка: `lua5.4 tools/test_sim.lua`.

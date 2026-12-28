@@ -18,93 +18,94 @@ end
 function G.g(text, sex) return (text:gsub("{([^{}|]*)|([^{}|]*)}", function(m, f) return sex == "f" and f or m end)) end
 
 -- ====================================================================== внешность
-G.skins = { "#f6d3bd", "#efc4a3", "#e6b290", "#d79d77", "#bd825c", "#9a6444", "#74472f" }
-G.hairColors = { "#201a19", "#33241d", "#4d3022", "#6b4228", "#8a5a30", "#b98a45", "#d6b06a", "#a34a28" }
-G.grayHair = { "#8d8d90", "#aeadac", "#cfccc7" }
+-- звери-кубики: вид и расцветка задают голову с ушами и хвостом (tools/art/animals.py), остальное — одежда и мелочи
+G.species = require("scripts/species")
+local speciesById = {}
+for _, sp in ipairs(G.species) do speciesById[sp.id] = sp end
+function G.speciesName(L) return speciesById[L.species].name end
+
 G.topColors = { "#f4f5f2", "#dce7f3", "#b9d0e8", "#8fb0cf", "#cfe3d4", "#9dbfa4", "#f1d9d6", "#d99b9b", "#e8dcf2",
                 "#b7a0cc", "#f3e4b8", "#d9b56a", "#9c4a3c", "#6f86a8", "#5c7d72", "#8b5f6d", "#d8d8d8", "#7f8892" }
 G.outerColors = { "#3d4654", "#56616f", "#2f3a52", "#5a4a42", "#4f6b52", "#7a3f52", "#8a6a4a", "#2c2c30", "#7d7f86" }
 G.bottomColors = { "#2f333d", "#3a3f4a", "#2f3a52", "#4a4038", "#6b6a66", "#8a7a62", "#23262c" }
 G.shoeColors = { "#2a2422", "#4a3022", "#6b4a32", "#e4e0d8", "#3a3d45", "#7a3038" }
 G.tieColors = { "#35507a", "#8a2f34", "#2f6b5a", "#6a3f7a", "#c08a2a", "#33363f", "#b0563a" }
+G.bowColors = { "#e0606e", "#f08ab0", "#7fa8e0", "#b08ae0", "#f0c04a", "#5fc0a8" }
 
-local HAIR_M = { "crop", "crop", "side", "side", "buzz", "quiff", "sweep", "messy", "curly", "afro", "none", "long", "bun" }
-local HAIR_F = { "bob", "bob", "long", "long", "wavy", "wavy", "bun", "ponytail", "ponytail", "pigtails", "curly", "afro", "side", "messy" }
-
+-- глаза: 0 точки, 1 с радужкой, 2 смеются, 3 с ресницами, 4 спокойные, 5 с бликами
 function G.look(sex, age)
-  local L = { sex = sex, head = rnd(0, 2), skin = pick(G.skins), brows = rnd(0, 2) }
-  local faces = sex == "f" and { 0, 1, 2, 3, 3, 3, 4 } or { 0, 0, 1, 1, 2, 4, 5 }
-  L.face = pick(faces)
-  L.hair = pick(sex == "f" and HAIR_F or HAIR_M)
-  if L.hair == "none" and age < 30 then L.hair = "crop" end
-  L.hairColor = pick(G.hairColors)
-  if age > 48 and chance((age - 45) / 16) then L.hairColor = pick(G.grayHair) end
-  if sex == "m" and chance(age > 30 and 0.34 or 0.14) then L.beard = pick({ "full", "goatee", "mustache" }) end
-  if chance(0.24 + (age > 45 and 0.18 or 0)) then L.glasses = pick({ "round", "square", "half" }) end
-  if age < 32 and chance(0.07) then L.headphones = true end
+  local kind = pick(G.species)
+  local v = rnd(#kind.fur)
+  local L = { sex = sex, species = kind.id, variant = v - 1, fur = kind.fur[v] }
+  L.face = pick(sex == "f" and { 1, 2, 3, 3, 3, 5 } or { 0, 0, 1, 2, 4, 5 })
+  if chance(0.2 + (age > 45 and 0.3 or 0)) then L.glasses = pick({ "round", "square", "half" }) end
+  if age < 32 and chance(0.08) then L.headphones = true end
+  if sex == "f" and chance(0.6) then
+    L.acc, L.accColor = pick({ "bow", "bow", "flower" }), pick(G.bowColors)
+  end
 
   L.top = chance(0.78) and "shirt" or "tee"
   L.pattern = chance(0.34) and pick({ "stripes", "check", "dots" }) or nil
   L.topColor = pick(G.topColors)
   L.collarColor = chance(0.75) and "#f7f6f1" or L.topColor
   if L.top == "shirt" and chance(sex == "m" and 0.45 or 0.08) then
-    L.tie = chance(0.82) and "tie" or "bowtie"
+    L.tie = chance(0.75) and "tie" or "bowtie"
     L.tieColor = pick(G.tieColors)
   end
   if chance(0.34) then
     L.outer = (L.top == "tee" or chance(0.35)) and "vest" or "jacket"
     L.outerColor = pick(G.outerColors)
   end
-  L.skirt = sex == "f" and chance(0.45) or false
+  L.skirt = sex == "f" and chance(0.55) or false
   L.bottomColor = pick(G.bottomColors)
   L.shoeColor = pick(G.shoeColors)
-  L.build = floor((0.92 + rnd() * 0.16) * 100) / 100
-  L.height = floor((0.93 + rnd() * 0.12 + (sex == "m" and 0.02 or -0.01)) * 100) / 100
+  L.build = floor((0.94 + rnd() * 0.14) * 100) / 100
+  L.height = floor((0.92 + rnd() * 0.12) * 100) / 100
   return L
 end
 
 -- список деталей: { модель, цвет или nil, слой фото или nil, картинка фото }
 function G.parts(L)
-  local s, out = L.sex, {}
+  local out = {}
   local function add(model, color, order, photo) out[#out + 1] = { model = model, color = color, order = order, photo = photo } end
-  add("head" .. L.head, L.skin, 1, "head" .. L.head)
-  local top = (L.top == "tee" and "tee_" or "shirt_") .. s
-  add(top, L.topColor, 2, top .. (L.pattern and ("_" .. L.pattern) or ""))
+  local head = L.species .. L.variant
+  add(head, nil, 1, head)
+  local top = L.top == "tee" and "tee" or "shirt"
+  add(top, L.topColor, 2, top == "tee" and "tee" or "shirt")
+  out[#out].photo = top .. (L.pattern and ("_" .. L.pattern) or "")
   out[#out].pattern = L.pattern
-  if L.top == "tee" then add("arms_" .. s, L.skin)
+  if L.top == "tee" then add("arms", L.fur)
   else
-    add("collar_" .. s, L.collarColor, 3, "collar_" .. s)
-    if L.outer ~= "jacket" then add("cuffs_" .. s, L.collarColor) end
+    add("collar", L.collarColor, 3, "collar")
+    if L.outer ~= "jacket" then add("cuffs", L.collarColor) end
   end
-  if L.tie then add(L.tie .. "_" .. s, L.tieColor, 4, L.tie .. "_" .. s) end
-  if L.outer then add(L.outer .. "_" .. s, L.outerColor, 5, L.outer .. "_" .. s) end
+  if L.tie then add(L.tie, L.tieColor, 4, L.tie) end
+  if L.outer then add(L.outer, L.outerColor, 5, L.outer) end
   add("face" .. L.face, nil, 6, "face" .. L.face)
-  add("brows" .. L.brows, L.hairColor, 7, "brows" .. L.brows)
-  if L.beard then add("beard_" .. L.beard, L.hairColor, 8, "beard_" .. L.beard) end
-  if L.glasses then add("glasses_" .. L.glasses, nil, 9, "glasses_" .. L.glasses) end
-  if L.hair ~= "none" then add("hair_" .. L.hair, L.hairColor, 10, "hair_" .. L.hair) end
-  if L.headphones then add("headphones") end
+  if L.glasses then add("glasses_" .. L.glasses, nil, 7, "glasses_" .. L.glasses) end
+  if L.acc then add(L.acc, L.accColor, 8, L.acc) end
+  if L.headphones then add("headphones", nil, 9, "headphones") end
   if L.skirt then
     add("skirt", L.bottomColor)
-    add("legs", L.skin)
+    add("legs", L.fur)
   else
-    add("pants_" .. s, L.bottomColor)
-    add("belt_" .. s)
+    add("pants", L.bottomColor)
+    add("belt")
   end
   add("shoes", L.shoeColor)
   return out
 end
 
 -- ====================================================================== имена и биография
-local NAMES_M = { "Алихан", "Данияр", "Ерлан", "Нурсултан", "Арман", "Тимур", "Санжар", "Бауыржан", "Асхат", "Руслан",
-  "Мирас", "Алибек", "Дамир", "Ильяс", "Максим", "Артём", "Иван", "Кирилл", "Никита", "Олег", "Сергей", "Павел",
-  "Егор", "Марат", "Азамат", "Рустам", "Глеб", "Роман", "Вадим", "Жандос", "Ернар", "Михаил", "Антон", "Фарид" }
-local NAMES_F = { "Айгерим", "Дана", "Мадина", "Асель", "Жанна", "Динара", "Гульнара", "Камила", "Аружан", "Томирис",
-  "Сабина", "Алия", "Нургуль", "Инкар", "Анна", "Мария", "Екатерина", "Ольга", "Полина", "Дарья", "Вероника", "Елена",
-  "Юлия", "Алина", "Светлана", "Ксения", "Назерке", "Айдана", "Лаура", "Эльмира", "Виктория", "Зарина", "Милана", "Ирина" }
-local SURNAMES = { "Ахметов", "Нурланов", "Сейтказиев", "Оспанов", "Жумабаев", "Калиев", "Мукашев", "Абенов", "Тулегенов",
-  "Иванов", "Петров", "Смирнов", "Ким", "Цой", "Шевченко", "Кузнецов", "Попов", "Соколов", "Ибрагимов", "Каримов",
-  "Байжанов", "Есенов", "Морозов", "Волков", "Султанов", "Досымов", "Рахимов", "Лебедев", "Новиков", "Орлов" }
+local NAMES_M = { "Барсик", "Пушок", "Бублик", "Зефир", "Шарик", "Персик", "Тимоша", "Пельмень", "Тошик", "Кекс", "Фунтик",
+  "Баурсак", "Нурик", "Пончик", "Изюм", "Финик", "Мармелад", "Снежок", "Рыжик", "Василёк", "Ёжик", "Крендель", "Томми",
+  "Лимон", "Кефирчик", "Гоша", "Манго", "Пиксель", "Мотя", "Кузя" }
+local NAMES_F = { "Муся", "Кнопка", "Плюша", "Ириска", "Лапка", "Айка", "Булочка", "Сонечка", "Жужа", "Айсулу", "Карамелька",
+  "Чупа", "Тучка", "Варежка", "Алма", "Боня", "Зузу", "Бусинка", "Мурка", "Ватрушка", "Пуговка", "Клубничка", "Мандаринка",
+  "Вишенка" }
+local SURNAMES = { "Пушистов", "Хвостиков", "Лапкин", "Ушастиков", "Мурлыкин", "Мягков", "Клубочков", "Норкин", "Вареников",
+  "Сметанин", "Печенькин", "Морковкин", "Медовиков", "Бантиков", "Усатов", "Шерстяков", "Колокольчиков", "Сушкин", "Орешкин",
+  "Пряников" }
 local function surname(base, sex)
   if sex == "f" and (base:sub(-4) == "ов" or base:sub(-4) == "ев" or base:sub(-4) == "ин") then return base .. "а" end
   return base
@@ -139,7 +140,7 @@ local HOBBIES = { "катается на велосипеде в горы", "п�
 local DREAMS = { "купить квартиру с видом на горы", "открыть свою пекарню", "стать начальником отдела", "объехать всю Азию",
   "накопить на машину", "сделать игру мечты", "научиться не откладывать дела", "перевезти родителей в город" }
 local ABOUT = {
-  cheerful  = { "Заряжаю коллектив, проверено!", "Люблю людей, кофе и понедельники.", "Со мной не скучно." },
+  cheerful  = { "Заряжаю коллектив, проверено!", "Люблю всех вокруг, кофе и понедельники.", "Со мной не скучно." },
   shy       = { "Тихо делаю своё дело.", "Не люблю быть в центре внимания.", "Лучше напишу, чем позвоню." },
   confident = { "Привык{|ла} быть лучш{им|ей}.", "Беру сложное и довожу до конца.", "Результат — мой второй язык." },
   nervous   = { "Очень стараюсь, правда.", "Перепроверяю всё по три раза.", "Надеюсь, вам понравится." },
@@ -150,13 +151,15 @@ local TEMPER = { "cheerful", "shy", "confident", "nervous", "serious", "funny" }
 G.temperNames = { cheerful = "бодрый настрой", shy = "стесняется", confident = "держится уверенно", nervous = "волнуется",
   serious = "серьёзный вид", funny = "шутит" }
 
+function G.petName(sex) return pick(sex == "f" and NAMES_F or NAMES_M), surname(pick(SURNAMES), sex) end
+
 -- ====================================================================== кандидат
 -- level: уровень фирмы, hr: уровень улучшения «Имя работодателя»
 function G.candidate(id, level, hr)
   local sex = chance(0.5) and "m" or "f"
   local age = floor(clamp(gauss(29, 14), 18, 60))
-  local c = { id = id, sex = sex, age = age, name = pick(sex == "f" and NAMES_F or NAMES_M),
-              surname = surname(pick(SURNAMES), sex), district = pick(DISTRICTS), temper = pick(TEMPER) }
+  local name, family = G.petName(sex)
+  local c = { id = id, sex = sex, age = age, name = name, surname = family, district = pick(DISTRICTS), temper = pick(TEMPER) }
   c.look = G.look(sex, age)
 
   local mean = 2.6 + (level - 1) * 0.55 + hr * 0.35
@@ -226,7 +229,7 @@ local FILLER = {
   confident = { "Легко. ", "Смотрите. ", "Это моё. " },
   nervous = { "Ой, только не смейтесь. ", "Секунду, я волнуюсь… ", "Сейчас, сейчас… " },
   serious = { "Отвечаю по порядку. ", "Хорошо. ", "" },
-  funny = { "Держитесь крепче. ", "Как говорил мой кот… ", "Так, где камера? " },
+  funny = { "Держитесь крепче. ", "Как говорила моя бабушка… ", "Так, где камера? " },
 }
 local SKILL_ANSWER = {
   logic = {

@@ -195,9 +195,22 @@ local function nextId()
   return sim.S.nextId
 end
 
+-- чтобы в команде и среди кандидатов не было тёзок
+local function uniqueName(p)
+  for _ = 1, 30 do
+    local taken = false
+    for _, list in ipairs({ sim.S.workers, sim.S.candidates }) do
+      for _, o in ipairs(list) do if o ~= p and o.name == p.name then taken = true end end
+    end
+    if not taken then return end
+    p.name, p.surname = G.petName(p.sex)
+  end
+end
+
 local function addCandidate(bonus)
   local S = sim.S
   local c = G.candidate(nextId(), S.level, (S.up.hr or 0) + (bonus or 0))
+  uniqueName(c)
   c.expires = S.day + 3
   S.candidates[#S.candidates + 1] = c
   return c
@@ -1290,6 +1303,16 @@ function sim.deserialize(text)
   end
   for _, c in ipairs(t.candidates) do
     c.known = c.known or {}; c.asked = c.asked or {}; c.jobs = c.jobs or {}
+  end
+  -- сохранения из версии с людьми: команда и кандидаты превращаются в зверят, прогресс остаётся
+  for _, list in ipairs({ t.workers, t.candidates }) do
+    for _, p in ipairs(list) do
+      if not (p.look and p.look.species) then
+        p.look = G.look(p.sex, p.age)
+        p.name, p.surname = G.petName(p.sex)
+        uniqueName(p)
+      end
+    end
   end
   return true
 end

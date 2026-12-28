@@ -154,7 +154,7 @@ local function buildTop(sl)
     local s = sim.S
     setText(cash, money(s.money))
     cash.font_color = s.money < 0 and "#e29a92" or "#9fd3a8"
-    setText(day, "День " .. s.day .. " · людей " .. #s.workers .. "/" .. sim.capacity())
+    setText(day, "День " .. s.day .. " · команда " .. #s.workers .. "/" .. sim.capacity())
     dayBar(s.dayT / D.DAY)
     local lo, hi = D.levels[s.level], D.levels[s.level + 1]
     setText(lvl, D.levelNames[s.level] .. " · ур. " .. s.level)
@@ -364,7 +364,7 @@ local function buildWorker(sl)
   closeButton(p, SW)
   portrait(p, 14, 14, 112, 126, w.look)
   label(p, 138, 12, 200, 24, w.name, 19)
-  label(p, 138, 36, 220, 18, w.surname .. ", " .. w.age, 13, MUTED)
+  label(p, 138, 36, 220, 18, w.surname .. " · " .. G_.speciesName(w.look):lower() .. ", " .. w.age, 13, MUTED)
   label(p, 138, 58, 220, 20, "Зарплата " .. money(w.salary) .. " в день", 13, GOLD)
   local st = label(p, 138, 80, 244, 18, "", 13, MUTED)
   label(p, 138, 102, 50, 16, "силы", 12, DIM)
@@ -635,7 +635,7 @@ local function buildRoomLeft(sl)
   portrait(p, 16, 120, 148, 166, c.look)
   label(p, 176, 122, 230, 24, c.name, 20)
   label(p, 176, 146, 230, 20, c.surname, 16)
-  label(p, 176, 172, 230, 18, c.age .. " лет, " .. c.district .. " р-н", 13, MUTED)
+  label(p, 176, 172, 230, 18, G_.speciesName(c.look) .. ", " .. c.age .. " лет", 13, MUTED)
   label(p, 176, 196, 230, 18, "Хочет: " .. money(c.ask) .. " в день", 14, GOLD)
   para(p, 176, 222, 232, 62, "«" .. c.about .. "»", 13, MUTED)
   label(p, 16, 296, 390, 20, "Навыки (как написано в резюме):", 13, DIM)
@@ -803,7 +803,7 @@ local function updateBubbles(sl, dt)
     local limit = G.panel and (W - SW - 30) or W
     for _, w in ipairs(sim.S.workers) do
       if w.floor == V.floor then
-        local q = V.headScreen(w.id, 1.52)
+        local q = V.headScreen(w.id, 1.66)
         if q then
           local x, y = q.x / S, q.y / S
           if x > 0 and x < limit and y > 70 and y < H - 80 then
@@ -830,7 +830,7 @@ local function updateBubbles(sl, dt)
     for i = #pops, 1, -1 do
       local o = pops[i]
       o.t = o.t + dt
-      local q = V.headScreen(o.id, 1.75)
+      local q = V.headScreen(o.id, 1.86)
       if o.t > 1.3 or not q then table.remove(pops, i)
       elseif q.x / S < limit then show(q.x / S, q.y / S - o.t * 34, o.text, o.color, nil) end
     end
