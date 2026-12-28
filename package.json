@@ -1,0 +1,8 @@
+{
+  "name": "model-graphics",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "three": "0.160.0", "n8ao": "1.9.2", "postprocessing": "6.35.0" },
+  "devDependencies": { "esbuild": "^0.24.0" }
+}
