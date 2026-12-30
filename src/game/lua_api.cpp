@@ -265,10 +265,12 @@ static void pushNode(lua_State* L, Node* n) {
   lua_pop(L, 1); LNode* u = (LNode*)lua_newuserdatauv(L, sizeof(LNode), 0); u->id = n->id; luaL_setmetatable(L, NODE_MT);
   lua_pushvalue(L, -1); lua_rawseti(L, -3, (lua_Integer)n->id); lua_remove(L, -2);
 }
-static Node* toNode(lua_State* L, int i) { LNode* u = (LNode*)luaL_testudata(L, i, NODE_MT); return u ? lookup(L, u->id) : nullptr; }
+// спящий объект (ленивый мир) сначала приводится к нынешнему моменту; обращение к самому поведению его будит
+static Node* fresh(lua_State* L, Node* n) { if (n) if (Runtime* R = RT(L)) if (!R->beh.lazy.groups.empty()) lazy::touch(*R, n); return n; }
+static Node* toNode(lua_State* L, int i) { LNode* u = (LNode*)luaL_testudata(L, i, NODE_MT); return u ? fresh(L, lookup(L, u->id)) : nullptr; }
 static Node* checkNode(lua_State* L, int i) {
   LNode* u = (LNode*)luaL_testudata(L, i, NODE_MT); if (!u) { luaL_typeerror(L, i, "объект (Node)"); return nullptr; }
-  Node* n = lookup(L, u->id); if (!n) luaL_error(L, "объект уже удалён (проверяйте is_instance_valid(node))"); return n;
+  Node* n = lookup(L, u->id); if (!n) luaL_error(L, "объект уже удалён (проверяйте is_instance_valid(node))"); return fresh(L, n);
 }
 static void pushEnv(lua_State* L, Node* n) { if (n->luaEnv >= 0) lua_rawgeti(L, LUA_REGISTRYINDEX, n->luaEnv); else lua_pushnil(L); }
 
@@ -332,7 +334,7 @@ static void nodeSet(lua_State* L, Node* n, const char* k, int vi, bool env) {
   luaL_error(L, "у объекта %s (%s) нет свойства «%s»", n->name.c_str(), n->type.c_str(), k);
 }
 static int node_index(lua_State* L) {
-  LNode* u = (LNode*)luaL_checkudata(L, 1, NODE_MT); Node* n = lookup(L, u->id); const char* k = luaL_checkstring(L, 2);
+  LNode* u = (LNode*)luaL_checkudata(L, 1, NODE_MT); Node* n = fresh(L, lookup(L, u->id)); const char* k = luaL_checkstring(L, 2);
   if (!n) return luaL_error(L, "объект уже удалён: обращение к «%s» (проверяйте is_instance_valid(node))", k);
   return nodeGet(L, n, k, 1, true);
 }
@@ -454,7 +456,7 @@ static int m_get_child(lua_State* L) { NODE; int i = (int)luaL_checkinteger(L, 2
 static int m_get_child_count(lua_State* L) { NODE; int k = 0; for (auto& c : n->children) if (!c->freed) k++; lua_pushinteger(L, k); return 1; }
 static int m_add_child(lua_State* L) { NODE; Node* c = checkNode(L, 2); Runtime* R = needRT(L); if (c->parent) return luaL_error(L, "add_child: у объекта %s уже есть родитель (используйте reparent)", c->name.c_str()); R->addChild(n, c); return 0; }
 static int m_remove_child(lua_State* L) { NODE; Node* c = checkNode(L, 2); Runtime* R = needRT(L); if (c->parent != n) return luaL_error(L, "remove_child: %s не ребёнок %s", c->name.c_str(), n->name.c_str());
-  c->walk([&](Node* q) { if (q->inTree) lapi::call(R, q, "_exit_tree"); q->inTree = false; }); R->orphans.push_back(c->detach()); return 0; }
+  lazy::wakeAll(*R, c); c->walk([&](Node* q) { if (q->inTree) lapi::call(R, q, "_exit_tree"); q->inTree = false; }); R->orphans.push_back(c->detach()); return 0; }
 static int m_queue_free(lua_State* L) { NODE; needRT(L)->queueFree(n); return 0; }
 static int m_is_inside_tree(lua_State* L) { NODE; lua_pushboolean(L, n->inTree); return 1; }
 static int m_get_tree(lua_State* L) { checkNode(L, 1); lua_rawgetp(L, LUA_REGISTRYINDEX, &K_TREE); return 1; }
@@ -463,7 +465,7 @@ static int m_duplicate(lua_State* L) { NODE; Runtime* R = needRT(L); auto c = cl
   Node* raw = c.get(); R->orphans.push_back(std::move(c)); R->registerNode(raw); pushNode(L, raw); return 1; }
 static int m_reparent(lua_State* L) { NODE; Node* np = checkNode(L, 2); bool keep = lua_isnoneornil(L, 3) ? true : lua_toboolean(L, 3); if (!n->parent) return luaL_error(L, "reparent: у объекта нет родителя");
   for (Node* q = np; q; q = q->parent) if (q == n) return luaL_error(L, "reparent: нельзя сделать объект ребёнком своего потомка");
-  mat4 G = n->global(); auto u = n->detach(); np->add(std::move(u)); if (keep && n->spatial()) n->setGlobal(G); return 0; }
+  lazy::wakeAll(*needRT(L), n); mat4 G = n->global(); auto u = n->detach(); np->add(std::move(u)); if (keep && n->spatial()) n->setGlobal(G); return 0; }
 static int m_move_child(lua_State* L) { NODE; Node* c = checkNode(L, 2); int to = (int)luaL_checkinteger(L, 3); if (c->parent != n) return 0;
   auto u = c->detach(); int sz = (int)n->children.size(); if (to < 0) to += sz + 1; to = clampi(to, 0, sz); n->children.insert(n->children.begin() + to, std::move(u)); c->parent = n; return 0; }
 static int m_get_index(lua_State* L) { NODE; lua_pushinteger(L, n->index()); return 1; }
@@ -754,6 +756,7 @@ static std::vector<Method>& methods() {
     {"is_playing", "Oscillator3D", m_bplaying, "is_playing()", "Едет ли сейчас."},
     {"play", "PathFollow3D", m_bplay, "play()", "Ехать по пути."}, {"play_backwards", "PathFollow3D", m_bback, "play_backwards()", "Ехать по пути назад."},
     {"stop", "PathFollow3D", m_bstop, "stop()", "Остановиться."}, {"is_playing", "PathFollow3D", m_bplaying, "is_playing()", "Едет ли сейчас."},
+    {"play", "OverTime", m_bplay, "play()", "Начать (после конца — заново)."}, {"stop", "OverTime", m_bstop, "stop()", "Остановить на месте."}, {"is_playing", "OverTime", m_bplaying, "is_playing()", "Идёт ли сейчас."},
     {"play", "Rotator3D", m_bplay, "play()", "Начать вращение."}, {"stop", "Rotator3D", m_bstop, "stop()", "Остановить вращение."},
     {"start", "Spawner3D", m_bplay, "start()", "Начать создавать копии."}, {"stop", "Spawner3D", m_bstop, "stop()", "Перестать создавать."},
     {"spawn", "Spawner3D", m_bspawn, "spawn()", "Создать одну копию прямо сейчас (возвращает её)."},
@@ -1155,7 +1158,7 @@ bool attach(Runtime* R, Node* n) {
   if (!fs::readText(project::abs(n->script), code)) { R->error("не найден скрипт " + n->script + " (объект " + n->name + ")"); return false; }
   if (luaL_loadbuffer(L, code.data(), code.size(), ("@" + n->script).c_str()) != LUA_OK) { R->error(lua_tostring(L, -1)); lua_pop(L, 1); return false; }
   lua_newtable(L); setEnvMeta(L); lua_pushliteral(L, "self"); pushNode(L, n); lua_rawset(L, -3);
-  lua_pushvalue(L, -1); n->luaEnv = luaL_ref(L, LUA_REGISTRYINDEX);
+  lua_pushvalue(L, -1); n->luaEnv = luaL_ref(L, LUA_REGISTRYINDEX); R->scriptVer++;
   lua_setupvalue(L, -2, 1);
   lua_pushnil(L); lua_rawsetp(L, LUA_REGISTRYINDEX, &K_EXPORT);
   lua_pushcfunction(L, [](lua_State* L) -> int { luaL_traceback(L, L, lua_tostring(L, 1), 1); return 1; }); lua_insert(L, -2);
@@ -1197,6 +1200,15 @@ void callDt(Runtime* R, Node* n, const char* fn, double dt) {
   if (st != LUA_OK) { R->error(lua_tostring(L, -1)); lua_pop(L, 1); }
   lua_pop(L, 1);
 }
+void wakeCall(Runtime* R, Node* n, double seconds) { if (!pushFn(R, n, "_wake")) return; lua_pushnumber(R->L, seconds); runFn(R, R->L, 1, n->id); }
+double sleepFor(Runtime* R, Node* n) {   // _sleep() — сколько секунд объект может не обновляться (без неё — пока не увидят)
+  if (!pushFn(R, n, "_sleep")) return 0; lua_State* L = R->L; int st; { Busy busy(L); st = lua_pcall(L, 0, 1, 0); }
+  double r = 0; if (st != LUA_OK) R->error(lua_tostring(L, -1)); else r = lua_tonumber(L, -1); lua_pop(L, 1); return r;
+}
+bool heard(Runtime* R, Node* n) {   // к сигналам узла кто-то подключён
+  lua_State* L = R->L; if (!L) return false; bool r = false; lua_rawgetp(L, LUA_REGISTRYINDEX, &K_SIG); lua_rawgeti(L, -1, (lua_Integer)n->id);
+  if (lua_istable(L, -1)) { lua_pushnil(L); while (!r && lua_next(L, -2)) { r = lua_istable(L, -1) && lua_rawlen(L, -1) > 0; lua_pop(L, 1); if (r) lua_pop(L, 1); } } lua_pop(L, 2); return r;
+}
 void callInput(Runtime* R, Node* n, const game::InputEvent& e) {
   lua_State* L = R->L; bool a = pushFn(R, n, "_input"); if (!a) return;
   static const char* types[] = {"key", "mouse_button", "mouse_motion", "mouse_wheel"};
@@ -1221,7 +1233,7 @@ void emitVar(Runtime* R, Node* n, const std::string& sig, const Var& v) {
 }
 void forget(Runtime* R, Node* n) {
   lua_State* L = R->L; if (!L) return;
-  if (n->luaEnv >= 0) { luaL_unref(L, LUA_REGISTRYINDEX, n->luaEnv); n->luaEnv = -1; }
+  if (n->luaEnv >= 0) { luaL_unref(L, LUA_REGISTRYINDEX, n->luaEnv); n->luaEnv = -1; R->scriptVer++; }
   lua_rawgetp(L, LUA_REGISTRYINDEX, &K_SIG); lua_pushnil(L); lua_rawseti(L, -2, (lua_Integer)n->id); lua_pop(L, 1);
 }
 void tick(Runtime* R) {
@@ -1298,6 +1310,8 @@ const std::vector<DocClass>& docs() {
     {"_physics_process", "function _physics_process(delta)", "Каждый шаг физики (60 раз в секунду): движение тел, move_and_slide()."},
     {"_input", "function _input(event)", "События ввода: event.type (\"key\", \"mouse_button\", \"mouse_motion\", \"mouse_wheel\"), event.keycode, event.pressed, event.position, event.relative, event:is_action_pressed(\"jump\")."},
     {"_exit_tree", "function _exit_tree()", "Объект удаляется из дерева."},
+    {"_wake", "function _wake(seconds)", "Ленивый мир: объект снова нужен, прошло seconds секунд. С этой функцией скрипт не вызывается, пока объект вне кадра."},
+    {"_sleep", "function _sleep()", "Ленивый мир: вернуть, через сколько секунд разбудить, даже если объект не увидели."},
     {"self и свойства", "self.position, position, velocity, text…", "Свойства объекта доступны по имени: position.y = position.y + 1 или self.position. Переменные скрипта — поля объекта (other.health)."}};
   d.push_back(cb);
   std::map<std::string, DocClass> byCls;

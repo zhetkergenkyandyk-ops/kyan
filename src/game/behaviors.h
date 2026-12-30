@@ -7,6 +7,7 @@
 #include "../scene/animation.h"
 #include "../scene/live_anim.h"
 #include "../scene/commands.h"
+#include "lazy.h"
 #include <map>
 #include <unordered_map>
 #include <vector>
@@ -18,6 +19,9 @@ struct ImDrawList;
 struct ImVec2;
 namespace game { struct Runtime; }
 namespace beh {
+// вид поведения; до LAZY — такие, чьё состояние считается сразу на любой момент времени (см. lazy.h)
+enum Kind : uint8_t { NONE, ROTATOR, OSCILLATOR, PATH, FLICKER, ANIM, CHARACTER, PARTICLES, OVERTIME, SCRIPT, LAZY,
+  FOLLOW, LOOKAT, SPRINGARM, REMOTE, LIFETIME, SPAWNER, ONSCREEN, LISTENER, FORCE, CONTROLLER, VEHICLE, HEALTH, ZONE, PICKUP, CHANGER, IMPULSE, TRIGGER, RESPAWN, SHAKE, VARLABEL, LIVE, GPARTICLES };
 struct Program {   // команды «Авто-персонажу» по очереди
   std::vector<cmds::Cmd> list; size_t at = 0; int phase = 0, left = 1; float t = 0, still = 0; std::string text;
   vec3 goal, dir, start, last; float vup = 0, vfwd = 0; uint64_t node = 0;
@@ -30,6 +34,7 @@ struct St {
   std::vector<uint64_t> alive; int spawned = 0;                // спавнер: живые копии, всего создано
   uint64_t target = 0;                                         // найденная цель (по пути или группе)
   bool reached = false; double phase = 0;
+  std::vector<vec3> pts; double pathLen = 0; uint64_t pathSig = 0;   // движение по пути: разбитая кривая, пока метки не сдвинуты
   // 1.1: управление персонажем (прыжки, запас после края, обзор), компоненты зон (кто внутри, перезарядка по телам), здоровье
   float coyote = 0, buffer = 0; int jumps = 0; bool wasFloor = true; float yaw = 0, pitch = 0; bool lookInit = false;
   std::vector<uint64_t> inside; std::unordered_map<uint64_t, double> cool; double cd = 0;
@@ -38,23 +43,29 @@ struct St {
   live::State live;                                             // 1.4: живая анимация
   // 1.4: «Авто-персонаж», который ходит сам
   vec3 goal, home, walk, stuckPos; bool hasGoal = false, goalRun = false, homeSet = false, moved = false; float vy = 0, avoidT = 0, avoidAng = 0, stuckT = 0, pause = 1;
+  size_t at = 0; double hidden = -1;                            // место в списке; с какого времени не виден камерой
   Program prog; bool halted = false;                           // «Авто-персонаж»: команды из say(); «стой» — не ходить самому
 };
+struct Unit { uint64_t id; Node* n; St* s; Kind kind; bool doze; };       // doze — спит (ленивый мир)
 struct Data {
-  std::unordered_map<uint64_t, St> st; std::vector<uint64_t> ids;        // узлы-поведения в порядке входа в дерево
+  std::unordered_map<uint64_t, St> st; std::vector<Unit> units; int holes = 0;   // узлы-поведения в порядке входа в дерево (удалённые — n пуст)
+  double physT = 0, frameT = 0;                                         // время мира: по шагам физики и по кадрам
+  lazy::State lazy;
   std::unordered_map<uint64_t, std::unique_ptr<Node>> templates;          // образцы спавнеров (первый ребёнок, убранный из дерева)
   std::unordered_map<std::string, std::unique_ptr<Node>> scenes;          // сцены спавнеров (.tscn), загруженные один раз
   bool hasCheckpoint = false; vec3 checkpoint;                          // последняя контрольная точка
   std::map<std::string, std::string> words;                             // выученные слова «Авто-персонажей»: слово → команды
-  void clear() { st.clear(); ids.clear(); templates.clear(); scenes.clear(); words.clear(); hasCheckpoint = false; }
+  void clear() { st.clear(); units.clear(); holes = 0; lazy = lazy::State(); templates.clear(); scenes.clear(); words.clear(); hasCheckpoint = false; }
 };
-bool isBehavior(const Node* n);
+Kind kindOf(const Node* n); bool isBehavior(const Node* n);
 void prepare(game::Runtime& R, Node* top);    // перед входом ветки в дерево: развернуть повторы и разбросы, забрать образцы спавнеров
 void enter(game::Runtime& R, Node* n);        // узел вошёл в дерево
-void forget(game::Runtime& R, uint64_t id);
+void forget(game::Runtime& R, Node* n);
 void physicsMove(game::Runtime& R, float h);  // шаг физики, до сборки тел: вращение, качание, путь, постоянная сила
 void physicsLate(game::Runtime& R, float h);  // шаг физики, после скриптов: следование, поворот к цели, штанга, копирование
 void process(game::Runtime& R, float dt);     // кадр: время жизни, спавнер, мерцание, датчик видимости, клавиши
+// перенести состояние сразу на dt секунд вперёд — тем же кодом, что и обычный шаг (ленивый мир); время до ближайшего события (конец пути, край качания)
+void advance(game::Runtime& R, Node* n, St& s, Kind k, double dt); double nextEvent(Node* n, const St& s, Kind k); bool strolls(Node* n, const St& s);
 // для скриптов и подключённых сигналов
 void play(game::Runtime& R, Node* n, int dir);   // 1 — вперёд, -1 — назад, 0 — в другую сторону (дверь: открыть/закрыть)
 void stop(game::Runtime& R, Node* n);

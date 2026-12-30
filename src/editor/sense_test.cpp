@@ -23,7 +23,7 @@ int test(const std::vector<std::string>& files) {
   // слова: свои переменные, свойства объекта, функции движка
   expect(F("local speed_max = 5\n  velocity.x = spee|"), "speed_max"); expect(F("velo|"), "velocity"); expect(F("move_and|"), "move_and_slide"); expect(F("iof|"), "is_on_floor"); expect(F("postion|"), "position");
   expect("export { jump_force = 5.0 }\n" + F("velocity.y = jump|"), "jump_force"); expect(F("later|") + "function later_call() end\n", "later_call"); expect(F("if x then\n    local inner = 1\n  end\n  inn|"), "", {}, {"inner"}); expect(F("GetNode|"), "get_node");
-  expect("function _phy|", "_physics_process"); expect("local fun|", "function"); expect(F("-- velo|"), "", {}, {"velocity"}); expect(F("local a = 12|"), "", {}, {"velocity"}); expect(F("Gam|"), "Game");
+  expect("function _phy|", "_physics_process"); expect("function _wa|", "_wake"); expect("local fun|", "function"); expect(F("-- velo|"), "", {}, {"velocity"}); expect(F("local a = 12|"), "", {}, {"velocity"}); expect(F("Gam|"), "Game");
   // члены: тип берётся из выражения
   expect(F("local p = position\n  p:norm|"), "normalized"); expect(F("local d = (position - Vector3(0, 1, 0)):normalized()\n  d.|"), "", {"x", "y", "z", "length"}, {"queue_free", "ZERO"}); expect(F("Vector3.U|"), "UP"); expect(F("velocity.|"), "", {"x", "y"}, {"add_child"});
   expect(F("local c = get_node(\"Камера\")\n  c.fo|"), "fov"); expect(F("get_node(\"../Враг\").hea|"), "health"); expect(F("get_node(\"../Враг\"):h|"), "hit"); expect(F("get_node(\"../Таймер\"):sta|"), "start"); expect(F("get_parent().|"), "", {"name"}); expect(F("get_tree():|"), "", {"get_nodes_in_group", "change_scene_to_file"}, {"velocity"});

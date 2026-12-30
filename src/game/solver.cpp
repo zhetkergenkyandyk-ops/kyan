@@ -307,6 +307,7 @@ void World::solveRigid(float dt) {
     const Node* P = n->parent && n->parent->spatial() ? n->parent : nullptr; static thread_local struct { const Node* p; uint64_t sig; mat4 I; bool unit; } pc = {};
     if (P) { const mat4& G = P->globalRef(); if (pc.p != P || pc.sig != P->gcSig) { static const mat4 one; pc = {P, P->gcSig, inverse(G), !std::memcmp(G.m, one.m, sizeof one.m)}; } }
     if (!P || pc.unit) n->putPose(b.R); else { mat4 L = pc.I * b.R; for (int c = 0; c < 3; c++) { vec3 a = normalize(L.col(c)); L.m[c * 4] = a.x; L.m[c * 4 + 1] = a.y; L.m[c * 4 + 2] = a.z; } n->putPose(L); } n->put("linear_velocity", b.v); n->put("angular_velocity", b.w); if (same) b.ver = n->ver; n->globalRef(); b.gsig = n->gcSig; };
+  if (Node::moves) for (int k = 1; k < NV; k++) if (Body& b = bodies[S.act[k]]; b.dynamic()) b.n->moving();   // в журнал сдвигов — до потоков
   auto solo = [&](size_t k) { return bodies[S.act[k + 1]].alone; }; if (mt && NV > 129) jobs::each(NV - 1, 64, [&](size_t k) { if (!solo(k)) write(k); }); else for (int k = 0; k < NV - 1; k++) if (!solo(k)) write(k);
   for (int k = 0; k < NV - 1; k++) if (solo(k)) write(k); for (int k = 1; k < NV; k++) if (bodies[S.act[k]].dynamic()) link(S.act[k], 0);
   // 8) сигналы: разрушение суставов, начало и конец касаний (после записи — обработчик может менять что угодно)

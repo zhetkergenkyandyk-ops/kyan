@@ -537,7 +537,8 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
       s_repl++;
       for (const mat4& M : rc.vInst) { mat4 GM = G * M; for (size_t i = 0; i < n->children.size(); i++) walk(n->children[i].get(), GM, true, F); }
       s_repl--; return; } break;
-    case RC::AUTOCHAR: autochar::draw(n, G, F.gameTime >= 0 ? F.gameTime : s_now, F, rc.mat.tAlb); break;
+    case RC::AUTOCHAR: if (n->lazy >= 0 || n->dozing) break;   // спит (ленивый мир): его точно не видно
+      autochar::draw(n, G, F.gameTime >= 0 ? F.gameTime : s_now, F, rc.mat.tAlb); break;
     case RC::HUMANOID: if (GpuMesh* g = rc.mesh) {
       // персонаж-манекен: скорость — по смещению за кадр, поворот — по направлению движения, поза — процедурная
       auto& A = rc.anim; vec3 pos = G.pos(); vec3 fw = -vec3(G.col(2)); float nodeYaw = std::atan2(-fw.x, -fw.z);

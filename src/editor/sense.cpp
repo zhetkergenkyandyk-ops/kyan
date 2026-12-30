@@ -281,7 +281,7 @@ struct Parser {
       eat("do"); open(); for (size_t k = 0; k < v.size(); k++) declare(*v[k], k < t.size() && t[k] ? t[k] : guess(v[k]->s)); block(); close(); eat("end"); return; }
     if (is("function")) { i++; const Tok& n = cur(); if (n.k != Tok::Name) { body(nullptr, false); return; } i++;
       TypeP o; const Tok* last = &n; bool m = false; while (is(".") || is(":")) { m = is(":"); i++; if (cur().k != Tok::Name) break; if (!o) o = lookup(n, true); else { const Sym* s = member(o, last->s); o = s ? s->type : nullptr; } last = &cur(); i++; }
-      static const std::map<std::string, std::string> cbs = {{"_process", "number"}, {"_physics_process", "number"}, {"_input", "InputEvent"}}; std::vector<TypeP> cb; auto c = cbs.find(n.s); if (last == &n && c != cbs.end()) cb.push_back(ty(c->second));
+      static const std::map<std::string, std::string> cbs = {{"_process", "number"}, {"_physics_process", "number"}, {"_input", "InputEvent"}, {"_wake", "number"}}; std::vector<TypeP> cb; auto c = cbs.find(n.s); if (last == &n && c != cbs.end()) cb.push_back(ty(c->second));
       if (last == &n) { if (!local(n.s)) setGlobal(n, nullptr, FUNC); assigned.insert(n.s); }
       TypeP ms = methodSelf; if (m) methodSelf = o; size_t uAt = uses.size(); uses.push_back({last == &n ? nullptr : o, nullptr, last->s, "", last->pos, last->pos + last->len, false}); TypeP f = body(&cb, m); uses[uAt].fn = f; methodSelf = ms; std::string sg = last->s + sigOf(f);
       if (last == &n) { if (Sym* l = local(n.s)) l->type = f, l->sig = sg; else { setGlobal(n, f, FUNC, sg); if (Sym* g = global(n.s)) { g->kind = FUNC; g->type = f; } } }
@@ -341,6 +341,8 @@ const std::vector<Snip>& snippets() {
     {"Функции движка", "_process — каждый кадр", "_process", "function _process(dt)\n  $\nend", "Каждый кадр; dt — время кадра в секундах."},
     {"Функции движка", "_physics_process — шаг физики", "_physics_process", "function _physics_process(dt)\n  $\nend", "60 раз в секунду: движение тел, move_and_slide()."},
     {"Функции движка", "_input — нажатия", "_input", "function _input(event)\n  if event:is_action_pressed(\"jump\") then\n    $\n  end\nend", "События клавиатуры, мыши и геймпада."},
+    {"Функции движка", "_wake — вернулся в кадр", "_wake", "function _wake(seconds)\n  $\nend", "Ленивый мир: с этой функцией скрипт не вызывается, пока объект не видно. seconds — сколько прошло: домотайте состояние на это время."},
+    {"Функции движка", "_sleep — на сколько уснуть", "_sleep", "function _sleep()\n  return $10\nend", "Ленивый мир: разбудить не позже чем через столько секунд, даже если объект так и не увидели. Работает вместе с _wake."},
     {"Функции движка", "Переменные в инспекторе", "export", "export {\n  speed = 5.0,$\n}", "Эти значения видны и меняются в «Свойствах» объекта."},
     {"Lua", "if … then", "if", "if $ then\nend", "Условие."},
     {"Lua", "if … else", "ifelse", "if $ then\nelse\nend", "Условие с иначе."},

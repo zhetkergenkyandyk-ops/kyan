@@ -299,7 +299,7 @@ void Runtime::stop() {
 }
 void Runtime::registerNode(Node* n) { n->walk([&](Node* q) { nodes[q->id] = q; }); }
 void Runtime::forget(Node* n) {
-  n->walk([&](Node* q) { nodes.erase(q->id); lapi::forget(this, q); timers.erase(q->id); noProcess.erase(q->id); noPhysics.erase(q->id); beh::forget(*this, q->id); });
+  n->walk([&](Node* q) { nodes.erase(q->id); lapi::forget(this, q); timers.erase(q->id); noProcess.erase(q->id); noPhysics.erase(q->id); beh::forget(*this, q); });
 }
 void Runtime::error(const std::string& full) {
   std::string first = full.substr(0, full.find('\n')); ScriptError e; e.msg = first; e.time = time;
@@ -453,8 +453,9 @@ void Runtime::update(const FrameIn& f) {
 
   const bool away = !focused && !embedded && !app::hidden, hold = paused || (cfg.pauseUnfocused && away);
   if (scene && !hold) {
-    auto snapshot = [&]() { std::vector<uint64_t> ids; for (auto& a : autoloads) ids.push_back(a->id); scene->walk([&](Node* q) { if (!q->freed && q->luaEnv >= 0) ids.push_back(q->id); }); return ids; };
-    auto each = [&](const std::vector<uint64_t>& ids, const std::function<void(Node*)>& fn) { for (uint64_t id : ids) { auto it = nodes.find(id); if (it != nodes.end() && !it->second->freed && it->second->inTree) fn(it->second); } };
+    auto snapshot = [&]() { return listed().scripts; };
+    auto each = [&](const std::vector<uint64_t>& ids, auto fn) { for (uint64_t id : ids) { auto it = nodes.find(id); if (it != nodes.end() && !it->second->freed && it->second->inTree) fn(it->second); } };
+    auto naps = [&](Node* n) { if (!n->dozing) return false; auto it = beh.st.find(n->id); return it != beh.st.end() && beh.units[it->second.at].doze && beh.units[it->second.at].kind == beh::SCRIPT; };   // спит до _wake
     if (!events.empty()) { auto ids = snapshot(); std::reverse(ids.begin(), ids.end());
       for (auto& e : events) each(ids, [&](Node* n) { lapi::callInput(this, n, e); }); }
     physAcc += dt; int steps = 0; const float h = 1.f / (float)clampi(cfg.physicsTps, 10, 1000); double tS = 0, tP = 0;
@@ -470,12 +471,12 @@ void Runtime::update(const FrameIn& f) {
       auto tStep = std::chrono::steady_clock::now();
       physAcc -= h; steps++; if (cfg.physInterp) interpBefore(); beh::physicsMove(*this, h); world.sync(scene.get()); stepDt = h; inPhysics = true;
       auto t0 = std::chrono::steady_clock::now();
-      auto ids = snapshot(); each(ids, [&](Node* n) { if (!noPhysics.count(n->id)) lapi::callDt(this, n, "_physics_process", h); });
+      auto ids = snapshot(); each(ids, [&](Node* n) { if (!noPhysics.count(n->id) && !naps(n)) lapi::callDt(this, n, "_physics_process", h); });
       beh::physicsLate(*this, h);
       auto t1 = std::chrono::steady_clock::now();
       inPhysics = false; memset(physJustP, 0, sizeof physJustP); memset(physJustR, 0, sizeof physJustR);
-      world.sync(scene.get()); world.step(h); world.stepFluids(scene.get(), h); physFrames++;
-      scene->walk([&](Node* q) { if (q->type == "RayCast3D" && !q->freed) updateRay(q); });
+      world.sync(scene.get()); world.step(h); if (listed().fluids) world.stepFluids(scene.get(), h); physFrames++;
+      each(listed().rays, [&](Node* q) { updateRay(q); });
       if (cfg.physInterp) interpAfter();
       auto t2 = std::chrono::steady_clock::now();
       tS += std::chrono::duration<double, std::milli>(t1 - t0).count(); tP += std::chrono::duration<double, std::milli>(t2 - t1).count();
@@ -486,15 +487,15 @@ void Runtime::update(const FrameIn& f) {
     if (physAcc >= h) { physLost += physAcc - std::fmod(physAcc, h); physAcc = std::fmod(physAcc, h); }
     lastSteps = steps;
     auto t3 = std::chrono::steady_clock::now();
-    stepDt = dt; auto ids = snapshot(); each(ids, [&](Node* n) { if (!noProcess.count(n->id)) lapi::callDt(this, n, "_process", dt); });
+    stepDt = dt; auto ids = snapshot(); each(ids, [&](Node* n) { if (!noProcess.count(n->id) && !naps(n)) lapi::callDt(this, n, "_process", dt); });
     tS += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t3).count();
     msScripts = msScripts * .9f + (float)tS * .1f; msPhysics = msPhysics * .9f + (float)tP * .1f;
     for (auto& t : timers) { if (!t.second.running) continue; auto it = nodes.find(t.first); if (it == nodes.end()) continue; Node* n = it->second;
       t.second.left -= dt; if (t.second.left <= 0) { if (n->b("one_shot")) t.second.running = false; else { t.second.left += n->f("wait_time"); if (t.second.left <= 0) t.second.left = n->f("wait_time"); }
         emitSignal(n, "timeout"); } }
-    beh::process(*this, dt);
+    particles::amountScale = cfg.particleScale; beh::process(*this, dt);
     time += dt; lapi::tick(this);
-    particles::amountScale = cfg.particleScale; particles::step(scene.get(), dt);
+    lazy::frame(*this);   // последним: камера уже там, где её нарисуют
   }
   if (hold != wasPaused) { audio::setPaused(this, hold); wasPaused = hold; }
   audio::update(this, inverse(cam.view), cfg.muteUnfocused && away);
@@ -518,11 +519,12 @@ void Runtime::update(const FrameIn& f) {
 std::string Runtime::perfLine() const {
   float fm = std::max(gpu::frameMs(), 1e-3f), cpu = gpu::cpuMs(), g = gpu::gpuMs();
   const char* lim = g >= cpu * .9f ? "видеокарта" : msUpdate > msRender ? (msPhysics >= msScripts ? "процессор: физика" : "процессор: скрипты") : "процессор: рендер (запись команд)";
-  char b[384], th[48] = "";
+  char b[512], th[48] = "";
   if (world.lastLanes > 1) snprintf(th, sizeof th, ", потоков %d", world.lastLanes);
-  snprintf(b, sizeof b, "Кадр %.1f мс: скрипты %.1f, физика %.1f (%d из %d шаг. по %.1f мс%s), рендер %.1f, GPU %.1f — упор: %s%s",
+  char zz[64] = ""; if (beh.lazy.asleep) snprintf(zz, sizeof zz, "; вне кадра спят %d из %d", beh.lazy.asleep, beh.lazy.units);
+  snprintf(b, sizeof b, "Кадр %.1f мс: скрипты %.1f, физика %.1f (%d из %d шаг. по %.1f мс%s), рендер %.1f, GPU %.1f — упор: %s%s%s",
            fm, msScripts, msPhysics, lastSteps, maxSteps, msStep, th, msRender, g, lim,
-           physSpeed < .97f ? (physSpeed < .5f ? "; физика замедлена (не успевает)" : "; физика чуть замедлена") : "");
+           physSpeed < .97f ? (physSpeed < .5f ? "; физика замедлена (не успевает)" : "; физика чуть замедлена") : "", zz);
   return b;
 }
 void Runtime::perfHint() {
@@ -537,19 +539,17 @@ void Runtime::perfHint() {
 // Физика — 60 шагов в секунду, а кадров может быть сколько угодно (без ограничения — сотни). Без сглаживания тела, персонаж и камера
 // стояли бы на месте несколько кадров подряд и прыгали на следующем шаге. Поэтому рисуется промежуточное положение между двумя
 // последними шагами (как physics interpolation в Godot и Unity): отставание — не больше шага (16,7 мс), зато движение плавное
-void Runtime::interpBefore() {
-  interpPre.clear(); interpSkip.clear(); interpTick = true; if (!scene) return;
-  scene->walk([&](Node* q) { if (!q->freed && q->spatial()) interpPre.push_back({q->id, q->tver, q->local()}); });
-}
+void Runtime::interpBefore() { moved.clear(); interpSkip.clear(); interpTick = true; Node::moves = &moved; Node::moveSeq++; bornAt = Node::nextSerial(); }
 void Runtime::interpAfter() {
-  for (auto& p : interpPre) {
-    auto it = nodes.find(p.id); if (it == nodes.end() || it->second->freed) { interp.erase(p.id); continue; }
-    Node* q = it->second;
-    if (interpSkip.count(p.id)) { interp.erase(p.id); continue; }                                            // телепорт: reset_physics_interpolation()
-    if (q->tver != p.tver) { Interp& I = interp[p.id]; I.tver = q->tver; I.a = p.local; I.b = q->local(); }   // сдвинут этим шагом
-    else interp.erase(p.id);                                                                                 // стоит — рисуется как есть
-  }
-  interpPre.clear(); interpSkip.clear(); interpTick = false;
+  Node::moves = nullptr; interp.clear();
+  for (auto& m : moved) { auto it = nodes.find(m.id); if (it == nodes.end() || it->second->freed || interpSkip.count(m.id)) continue; Node* q = it->second;   // удалён; телепорт: reset_physics_interpolation()
+    if (q->tver != m.tver && q->serial < bornAt) interp[m.id] = {q->tver, m.local, q->local()}; }
+  moved.clear(); interpSkip.clear(); interpTick = false;
+}
+const Runtime::Lists& Runtime::listed() {
+  Lists& l = lists; const uint64_t v = Node::sver; if (l.tree == v && l.script == scriptVer && l.root == scene.get()) return l;
+  l.tree = v; l.script = scriptVer; l.root = scene.get(); l.scripts.clear(); l.rays.clear(); l.fluids = false; for (auto& a : autoloads) l.scripts.push_back(a->id);
+  if (scene) scene->walk([&](Node* q) { if (q->freed) return; if (q->luaEnv >= 0) l.scripts.push_back(q->id); if (q->type == "RayCast3D") l.rays.push_back(q->id); l.fluids |= q->type == "Fluid3D"; }); return l;
 }
 // промежуточная матрица: положение и масштаб — по прямой, поворот — по дуге. Скачок больше 5 м или поворот больше 90° — телепорт
 static bool lerpTRS(const mat4& a, const mat4& b, float t, mat4& out) {

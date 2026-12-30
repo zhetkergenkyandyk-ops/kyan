@@ -28,4 +28,6 @@ std::vector<std::string> methodsOf(const std::string& cls);    // для спр�
 struct DocEntry { std::string name, sig, desc; };
 struct DocClass { std::string name, desc; std::vector<DocEntry> methods; };
 const std::vector<DocClass>& docs();
+// ленивый мир: _wake(секунд) — сколько прошло, _sleep() — на сколько можно уснуть; heard — слушает ли кто-то сигналы узла
+void wakeCall(game::Runtime* R, Node* n, double seconds); double sleepFor(game::Runtime* R, Node* n); bool heard(game::Runtime* R, Node* n);
 }

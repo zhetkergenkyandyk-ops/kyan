@@ -59,11 +59,21 @@ static void stepClock(Node* n, float dt) {
   if (n->b("emitting")) k.t += sdt;
   k.dt = sdt; k.motion += sdt; k.step++;
 }
+void tick() {
+  if ((++s_gcTick & 255) == 0) for (auto it = s_gc.begin(); it != s_gc.end();) if (it->second.seen + 600 < s_gcTick) it = s_gc.erase(it); else ++it;
+}
+void advance(Node* n, double dt) {
+  if (dt <= 0) return; if (n->type == "GPUParticles3D") { stepClock(n, (float)std::min(dt, .1)); return; }
+  if (dt <= .1) { stepOne(n, (float)dt); return; }
+  // долго не считались: живы только рождённые за последнюю жизнь частицы — её и проигрываем, шагами покрупнее
+  const float life = std::max(.01f, n->f("lifetime")); Em& e = s_em[n->id]; const double span = std::min(dt, (double)life * (n->b("one_shot") ? 3 : 1));
+  if (dt > span) e.ps.clear(), e.time += (float)(dt - span);
+  const int k = clampi((int)std::ceil(span * 30), 1, 90); for (int i = 0; i < k; i++) stepOne(n, (float)(span / k));
+}
 void step(Node* root, float dt) {
   if (!root || dt <= 0) return;
-  s_gcTick++;
+  tick();
   root->walk([&](Node* q) { if (q->freed) return; if (q->type == "CPUParticles3D") stepOne(q, std::min(dt, .1f)); else if (q->type == "GPUParticles3D") stepClock(q, std::min(dt, .1f)); });
-  if ((s_gcTick & 255) == 0) for (auto it = s_gc.begin(); it != s_gc.end();) if (it->second.seen + 600 < s_gcTick) it = s_gc.erase(it); else ++it;
 }
 void restart(Node* n) {
   s_em.erase(n->id);

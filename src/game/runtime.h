@@ -25,6 +25,7 @@ struct Settings {
   float gravity = 9.8f; vec4 clearColor{.3f, .3f, .3f, 1};
   vec3 gravityDir{0, -1, 0};   // направление тяжести
   int physicsTps = 60;         // шагов физики в секунду
+  lazy::Config lazy;           // «ленивый мир»: что не видно, то не обновляется
   int maxPhysicsSteps = 6;     // больше шагов за кадр не делается (иначе физика идёт медленнее настоящего времени)
   phys::Config phys;           // точные настройки решателя
   bool physInterp = true;  // сглаживание физики: между шагами физики (60 в секунду) положения тел и персонажей интерполируются — плавно при любой частоте кадров
@@ -142,12 +143,14 @@ struct Runtime {
   std::string tr(const std::string& key) const;                  // перевод на текущий язык (нет — ключ как есть)
   std::string expand(const std::string& text) const;             // tr + подстановка {переменных}
   rnd::AutoScale dyn;                                               // динамическое разрешение: текущий масштаб, сглаженное время видеокарты
+  // узлы со скриптами и лучами — готовыми списками: дерево обходится, только когда в нём что-то добавили или убрали
+  struct Lists { uint64_t tree = 0, script = 0; const Node* root = nullptr; std::vector<uint64_t> scripts, rays; bool fluids = false; } lists; uint64_t scriptVer = 1; const Lists& listed();
   float stepDt = 1 / 60.f; bool inPhysics = false;              // шаг текущего вызова (_process / _physics_process)
   // сглаживание физики: узлы, сдвинутые последним шагом физики (local до и после шага, tver после); при рисовании — промежуточное
   // положение по доле накопленного времени до следующего шага. Сдвинутые после шага (в _process, из Lua) рисуются как есть
   struct Interp { uint32_t tver = 0; mat4 a, b; };
   std::unordered_map<uint64_t, Interp> interp; std::unordered_map<const Node*, mat4> interpL;
-  struct InterpPre { uint64_t id; uint32_t tver; mat4 local; }; std::vector<InterpPre> interpPre;
+  std::vector<Node::Moved> moved; uint64_t bornAt = 0;            // кого сдвинул этот шаг; узлы новее bornAt появились на нём же
   std::unordered_set<uint64_t> interpSkip; bool interpTick = false;   // сброшены (телепорт) во время шага — этот шаг не сглаживается
   void interpBefore(); void interpAfter(); void interpFrame();
   void resetInterpolation(Node* n) { interp.erase(n->id); if (interpTick) interpSkip.insert(n->id); }
@@ -181,5 +184,6 @@ struct Runtime {
   std::vector<uint64_t> pendingFree; bool weLocked = false, escReleased = false;
   bool mouseDownPrev = false;
 };
+int benchWorld(int n, double seconds); int worldTest(); std::unique_ptr<Node> livingWorld(int n, bool chars);   // world_test.cpp: замер и проверка без окна
 extern Runtime* active;   // текущая запущенная игра (для привязок)
 }

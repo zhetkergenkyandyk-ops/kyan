@@ -559,6 +559,9 @@ int main(int argc, char** argv) {
   }
   for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--phys-preset") s_physPreset = std::min(std::max(atoi(argv[i + 1]), 0), 2);
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--phys-test") return runPhysTest();
+  for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--world-test") return game::worldTest();
+  for (int i = 1; i + 2 < argc; i++) if (std::string(argv[i]) == "--world-save") { classdb::init(); return fs::writeText(argv[i + 1], saveScene(game::livingWorld(atoi(argv[i + 2]), argc > i + 3).get())) ? 0 : 1; }   // та же сцена — файлом
+  for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--bench-world") return game::benchWorld(atoi(argv[i + 1]), 5);
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--sense-test") return classdb::init(), sense::test(std::vector<std::string>(argv + i + 1, argv + argc));
   if (benchPhys > 0) return runPhysBench(benchPhys, std::max(benchSteps, 1));
   if (bench > 0) return runBench(bench, benchN, benchK, benchW, benchH, shot, benchStatic, benchLampSh, benchNight, benchScale, benchFx);

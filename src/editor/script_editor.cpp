@@ -56,7 +56,7 @@ static const TextEditor::LanguageDefinition& luaDef() {
     for (auto& m : c.methods) { std::string n = m.name; size_t p = n.find_last_of(".:"); if (p != std::string::npos) n = n.substr(p + 1); add(n, m.sig + "\n" + m.desc); }
   }
   for (const ClassDef* c : classdb::all()) { add(c->name, c->desc); for (auto& p : c->props) add(p.name, c->name + "." + p.name + " — " + p.label); for (auto& sg : c->signals) add(sg.substr(0, sg.find('(')), "сигнал " + c->name + "." + sg); }
-  for (const char* cb : {"_ready", "_process", "_physics_process", "_input", "_exit_tree", "self"}) add(cb, "функция обратного вызова движка");
+  for (const char* cb : {"_ready", "_process", "_physics_process", "_input", "_exit_tree", "_wake", "_sleep", "self"}) add(cb, "функция обратного вызова движка");
   return s_lua;
 }
 static const TextEditor::Palette& palette() {

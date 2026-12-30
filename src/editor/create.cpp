@@ -94,6 +94,7 @@ static std::unique_ptr<Node> buildRaw(const std::string& id) {
   // ---- движение и логика ----
   if (id == "rotator") return makeNode("Rotator3D", "Вращение");
   if (id == "oscillator") return makeNode("Oscillator3D", "Качание");
+  if (id == "over_time") return makeNode("OverTime", "Меняется со временем");
   if (id == "path") {
     auto p = makeNode("Path3D", "Путь"); const vec3 pts[4] = {{-4, 0, -4}, {4, 0, -4}, {4, 0, 4}, {-4, 0, 4}}; p->set("closed", Var::Bool(true));
     for (int i = 0; i < 4; i++) { auto m = makeNode("Marker3D", "Точка" + std::to_string(i + 1)); m->set("position", Var::Vec3(pts[i])); p->add(std::move(m)); }
@@ -508,6 +509,7 @@ const std::vector<QuickItem>& quickItems() {
     {"remote", "RemoteTransform3D", "Копировать положение", "Движение и логика", "Цель всё время там же, где этот объект: оружие в руке, камера на объекте.", "привязать копировать remotetransform"},
     {"anim_player", "AnimationPlayer", "Анимация (AnimationPlayer)", "Движение и логика", "Ключевые кадры для любых свойств: двери, платформы, свет, цвет. Правится на панели «Анимация» внизу.", "анимация ключи кадры animation player keyframe"},
     {"live_anim", "AnimationPlayer", "Живая анимация", "Движение и логика", "Движения на лету без ключей: парение, дыхание, прыжки, покачивание, желе и инерция. Положите внутрь объекта.", "живая анимация процедурная пружина желе прыжок парение live procedural spring jiggle"},
+    {"over_time", "OverTime", "Меняется со временем", "Движение и логика", "Выделенный объект растёт, опускается или гаснет за заданное время: дерево вырастает, костёр догорает. Вне кадра не тратит ничего.", "рост растёт вырастает дерево догорает костёр гаснет время постепенно over time grow"},
     {"lifetime", "Lifetime", "Время жизни", "Движение и логика", "Удаляет выделенный объект через N секунд: пули, следы, эффекты.", "удалить исчезнуть время жизни lifetime"},
     {"spawner", "Spawner3D", "Спавнер", "Движение и логика", "Создаёт копии своего первого ребёнка или сцены каждые N секунд: враги, монеты, пули.", "спавн появление создавать spawner"},
     {"array", "Array3D", "Повтор (массив)", "Движение и логика", "Дети повторяются рядами: заборы, колонны, окна, ступени. Положите внутрь образец.", "массив ряд повтор забор array"},
@@ -615,7 +617,7 @@ static bool attachesToSelection(const std::string& id, const Node* sel) {
   if (id == "c_shake") return sel->is("Camera3D");
   if (id == "c_respawn") return sel->spatial();
   if (id == "anim_player" || id == "live_anim") return sel->spatial();
-  static const char* k[] = {"rotator", "oscillator", "follow", "look_at", "lifetime", "spring_arm", "notifier", "remote"};
+  static const char* k[] = {"rotator", "oscillator", "over_time", "follow", "look_at", "lifetime", "spring_arm", "notifier", "remote"};
   for (const char* x : k) if (id == x) return sel->spatial();
   return false;
 }
@@ -630,7 +632,7 @@ static const char* behaviorHint(const std::string& id) {
   if (id == "c_damage" || id == "c_pickup" || id == "c_teleport" || id == "c_jumppad" || id == "c_scene" || id == "c_trigger" || id == "c_checkpoint") return "Компонент работает внутри зоны (Area3D)";
   if (id == "c_shake") return "Тряска работает внутри камеры (Camera3D): перетащите её в камеру";
   if (id == "c_respawn") return "Возрождение возвращает родителя: перетащите его в игрока";
-  static const char* k[] = {"rotator", "oscillator", "follow", "look_at", "lifetime", "notifier"};
+  static const char* k[] = {"rotator", "oscillator", "over_time", "follow", "look_at", "lifetime", "notifier"};
   for (const char* x : k) if (id == x) return "Поведение действует на родителя: положите внутрь объекта (или выделите объект и создайте снова)";
   return nullptr;
 }

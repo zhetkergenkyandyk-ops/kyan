@@ -595,6 +595,16 @@ void init() {
     F(c, "delay", "Задержка старта", 0, 0, 100000, .01f).hint = "с";
     F(c, "pause", "Пауза на краях", 0, 0, 100000, .01f).hint = "с";
     c.signals = {"finished", "reached_end", "reached_start"}; }
+  { auto& c = def("OverTime", "Node", "Timer", "Меняется со временем: родитель растёт, опускается, гаснет — дерево вырастает за час, костёр догорает за десять минут, снег копится всю ночь. "
+      "Пока не видно камере, ничего не считается: вернулись — и всё уже такое, каким должно стать.", false);
+    B(c, "active", "Запуск сразу", true); E(c, "what", "Что меняется", "Размер,Сдвиг,Поворот,Яркость (свет или свечение),Любое число", 0);
+    { auto& p = P(c, "property", "Свойство", PT::String, Var::Str("")); p.tip = "Имя свойства родителя, например omni_range или transparency"; p.visible = [](const Node& n) { return n.i("what") == 4; }; }
+    auto num = [](const Node& n) { int w = n.i("what"); return w == 0 || w > 2; }; auto vec = [](const Node& n) { int w = n.i("what"); return w == 1 || w == 2; };
+    F(c, "from", "Сначала", .1f, -1e6f, 1e6f, .01f).visible = num; c.props.back().tip = "Размер и яркость — во сколько раз от исходных (1 — как есть)"; F(c, "to", "В конце", 1, -1e6f, 1e6f, .01f).visible = num;
+    V3(c, "amount", "На сколько", {0, 1, 0}).visible = vec; c.props.back().tip = "Метры для сдвига, градусы для поворота";
+    F(c, "duration", "За сколько", 60, .01f, 1e8f, .1f).hint = "с"; F(c, "elapsed", "Уже прошло", 0, 0, 1e8f, .1f).hint = "с"; c.props.back().tip = "Начать не сначала: полувыросшее дерево";
+    E(c, "curve", "Как", "Ровно,Плавно,Быстро вначале,Быстро в конце", 0); E(c, "repeat", "Повтор", "Один раз,Туда-обратно,По кругу", 0);
+    E(c, "at_end", "Потом", "Ничего,Скрыть родителя,Удалить родителя", 0).visible = [](const Node& n) { return n.i("repeat") == 0; }; c.signals = {"finished"}; }
   { auto& c = def("Path3D", "Node3D", "Path3D", "Путь: кривая через дочерние метки (Marker3D) по порядку. Вдоль неё ездит «Движение по пути» (PathFollow3D).", true);
     B(c, "closed", "Замкнутый", false); B(c, "smooth", "Плавный", true); }
   { auto& c = def("PathFollow3D", "Node3D", "PathFollow3D", "Движение по пути: должен быть ребёнком Path3D; едет по кривой и везёт своих детей (вагонетка, патруль, пролёт камеры).", true);
@@ -911,7 +921,7 @@ void init() {
     {"TextureRect", "Картинка"}, {"AudioStreamPlayer", "Звук"}, {"AudioStreamPlayer3D", "3D-звук"}, {"CPUParticles3D", "Частицы (процессор)"}, {"GPUParticles3D", "Частицы"}, {"Fluid3D", "Жидкость / газ"}, {"RayCast3D", "Луч"},
     {"Humanoid3D", "Человек"}, {"Grass3D", "Трава"}, {"Tree3D", "Дерево / лес"}, {"Terrain3D", "Ландшафт"},
     {"AnimatableBody3D", "Движущееся тело"}, {"ConstantForce3D", "Постоянная сила"}, {"Label3D", "Текст 3D"}, {"Sprite3D", "Картинка 3D"},
-    {"Rotator3D", "Вращение"}, {"Oscillator3D", "Качание"}, {"Path3D", "Путь"}, {"PathFollow3D", "Движение по пути"}, {"Follow3D", "Следование"},
+    {"Rotator3D", "Вращение"}, {"Oscillator3D", "Качание"}, {"OverTime", "Меняется со временем"}, {"Path3D", "Путь"}, {"PathFollow3D", "Движение по пути"}, {"Follow3D", "Следование"},
     {"LookAt3D", "Поворот к цели"}, {"SpringArm3D", "Штанга камеры"}, {"RemoteTransform3D", "Копировать положение"}, {"Lifetime", "Время жизни"},
     {"Spawner3D", "Спавнер"}, {"Array3D", "Повтор (массив)"}, {"Scatter3D", "Разброс"}, {"LightFlicker3D", "Мерцание"},
     {"VisibleOnScreenNotifier3D", "Датчик видимости"}, {"ActionListener", "Реакция на клавишу"},
@@ -923,6 +933,9 @@ void init() {
     {"RadialImpulse3D", "Взрывная волна"}, {"CharacterController3D", "Управление персонажем"}, {"VehicleController", "Управление машиной"}, {"Health", "Здоровье"},
     {"DamageZone", "Зона урона"}, {"Pickup", "Подбираемое"}, {"Teleporter", "Телепорт"}, {"JumpPad", "Батут-ускоритель"}, {"SceneChanger", "Переход на сцену"},
     {"AnimationPlayer", "Анимация"}, {"TriggerAction", "Действие при входе"}, {"Checkpoint", "Контрольная точка"}, {"Respawn", "Возрождение"}, {"CameraShake", "Тряска камеры"}, {"LiveAnimation3D", "Живая анимация"}, {"VarLabel", "Надпись-счётчик"}, {"AutoCharacter3D", "Авто-персонаж"}};
+  for (const char* t : {"Rotator3D", "Oscillator3D", "PathFollow3D", "LightFlicker3D", "AnimationPlayer", "AutoCharacter3D", "CPUParticles3D", "OverTime"}) if (auto it = s_by.find(t); it != s_by.end())
+    E(*it->second, "offscreen", "Когда не видно", "Решит движок,Обновлять всегда,Считать и с физическим телом", 0, "Ленивый мир").tip =
+      "Что не видит камера, то не обновляется каждый кадр: состояние вычисляется сразу, когда объект снова попадает в кадр.\n«Обновлять всегда» — если на него незаметно для движка полагаются другие объекты.\n«С физическим телом» — разрешить это и объектам с телом: пока их не видно, они ни с чем не сталкиваются";
   for (auto& c : s_classes) { c->title = c->name; for (auto& t : kTitles) if (c->name == t[0]) c->title = t[1]; }
   for (auto& c : s_classes) ::buildFlat(c.get());
 }
@@ -954,11 +967,11 @@ bool ClassDef::isA(std::string_view base) const { buildFlat(this); for (const Cl
 static std::atomic<uint64_t> s_nextId{1};
 uint64_t newNodeId() { return s_nextId++; }
 static const Var s_nil;
-// тип меняется только при создании узла и через смену типа (там touch() меняет tver), поэтому строки сравниваются, лишь когда сменился tver
+// тип меняется только при создании узла и через смену типа (там touch() меняет kindVer), поэтому строки сравниваются один раз
 const ClassDef* Node::cls() const {
-  if (cdef && cdefT == tver) return cdef;
+  if (cdef && cdefT == kindVer) return cdef;
   if (!cdef || cdefType != type) { cdef = classdb::get(type); cdefType = type; }
-  cdefT = tver; return cdef;
+  cdefT = kindVer; return cdef;
 }
 bool Node::is(std::string_view c) const { const ClassDef* d = cls(); return d && d->isA(c); }
 const Var& Node::get(std::string_view k) const {
@@ -967,7 +980,8 @@ const Var& Node::get(std::string_view k) const {
   return s_nil;
 }
 void Node::set(const std::string& k, const Var& v) {
-  mark(); if (k == "position" || k == "rotation" || k == "scale") tver++; else ver++;
+  if (dozing) disturbed(this);
+  mark(); if (k == "position" || k == "rotation" || k == "scale") moving(), tver++; else ver++;
   const ClassDef* cd = cls(); const PropDef* d = cd ? cd->findProp(k) : nullptr;
   if (!d) { p[k] = v; return; }
   Var x = v;   // приведение к типу свойства
@@ -984,14 +998,16 @@ void Node::set(const std::string& k, const Var& v) {
 }
 void Node::put(std::string_view k, vec3 v) {
   auto it = p.find(k); if (it == p.end() || it->second.t != Var::VEC3) { set(std::string(k), Var::Vec3(v)); return; }
-  it->second.v = vec4(v, 0); mark(); if (k == "position" || k == "rotation" || k == "scale") tver++; else ver++;
+  if (dozing) disturbed(this);
+  const bool pose = k == "position" || k == "rotation" || k == "scale"; if (pose) moving();
+  it->second.v = vec4(v, 0); mark(); if (pose) tver++; else ver++;
 }
 void Node::putPose(const mat4& L) {
   vec3 r; float m = L(1, 2); if (std::fabs(m) < .99999f) r = {std::asin(-m), std::atan2(L(0, 2), L(2, 2)), std::atan2(L(1, 0), L(1, 1))}; else r = {m < 0 ? PI * .5f : -PI * .5f, std::atan2(-L(2, 0), L(0, 0)), 0};
   put("position", L.pos()); put("rotation", r); const vec3 s = v3("scale"); lcM = L; for (int c = 0; c < 3; c++) for (int k = 0; k < 3; k++) lcM.m[c * 4 + k] *= s[c];   // матрица — сразу, точнее и без синусов
   lcR = r; lcS = s; lcRS = lcSp = true; lcT = tver;
 }
-std::atomic<uint64_t> Node::sver{1}; uint64_t Node::tick = 1;
+std::atomic<uint64_t> Node::sver{1}; uint64_t Node::tick = 1; std::vector<Node::Moved>* Node::moves = nullptr; uint32_t Node::moveSeq = 0; void (*Node::disturbed)(Node*) = [](Node*) {};
 mat4 eulerTRS(vec3 pos, vec3 r, vec3 s) { return translate(pos) * rotY(r.y) * rotX(r.x) * rotZ(r.z) * scale(s); }
 void decompose(const mat4& m, vec3& pos, vec3& rot, vec3& scl) {
   pos = m.pos(); vec3 c0 = m.col(0), c1 = m.col(1), c2 = m.col(2);

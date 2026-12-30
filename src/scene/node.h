@@ -92,13 +92,18 @@ struct Node {
   // «в этой ветке что-то менялось»: отметка счётчиком кадров идёт вверх до первого уже отмеченного предка; рендер пропускает ветки без свежих отметок
   uint64_t below = 0; static uint64_t tick;
   void mark() { const uint64_t t = __atomic_load_n(&tick, __ATOMIC_RELAXED); for (Node* p = this; p && __atomic_load_n(&p->below, __ATOMIC_RELAXED) != t; p = p->parent) __atomic_store_n(&p->below, t, __ATOMIC_RELAXED); }
-  void touch() { ver++; tver++; mark(); }              // после прямой правки p или type
+  // журнал сдвигов: пока включён, узел перед первым изменением положения кладёт сюда прежнюю матрицу (сглаживание физики) — без обхода дерева
+  struct Moved { Node* n; uint64_t id; uint32_t tver; mat4 local; }; static std::vector<Moved>* moves; static uint32_t moveSeq; uint32_t moveAt = 0;
+  void moving() { if (moves && moveAt != moveSeq) { moveAt = moveSeq; if (spatial()) moves->push_back({this, id, tver, local()}); } }
+  // «ленивый мир» (game/lazy): lazy — номер спящей группы, корнем которой узел служит; dozing — узел спящей группы, правка которого её будит
+  int lazy = -1; bool dozing = false, movable = false; static void (*disturbed)(Node*);
+  void touch() { ver++; tver++; kindVer++; mark(); }              // после прямой правки p или type
   // кэш матриц: local — по tver, global — по подписи цепочки предков (их serial и tver; serial не повторяется даже у узла,
   // созданного на месте удалённого). Раньше каждый вызов global() заново считал синусы и косинусы всех предков.
   const uint64_t serial = nextSerial();
   mutable mat4 lcM, gcM; mutable uint64_t gcSig = 0; mutable uint32_t lcT = 0; mutable bool lcSp = false, lcRS = false;
   mutable vec3 lcR, lcS;                       // поворот и масштаб, из которых посчитан lcM: сдвиг без поворота — без синусов
-  mutable const ClassDef* spCls = nullptr; mutable bool spV = false; mutable uint32_t cdefT = 0;
+  mutable const ClassDef* spCls = nullptr; mutable bool spV = false; mutable uint32_t cdefT = 0; uint32_t kindVer = 1;
   static uint64_t nextSerial() { static std::atomic<uint64_t> s{1}; return s++; }
 
   const ClassDef* cls() const;                 // описание класса (кэшируется по type)
