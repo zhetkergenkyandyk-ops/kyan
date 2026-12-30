@@ -194,6 +194,7 @@ static void follow(Runtime& R, Node* n, St& s, float h) {
   } else {
     vec3 d = tp - pos; bool ch = p->is("CharacterBody3D"); if (ch) d.y = 0; float dist = length(d), sp = n->f("speed"), stopD = n->f("stop_distance");
     bool go = dist > stopD + 1e-3f; vec3 dir = dist > 1e-5f ? d / dist : vec3(0, 0, 0);
+    if (go && n->b("around")) { vec3 d2; bool hop; if (crowd::steer(R, t->id, tp, pos, 0, true, d2, hop)) dir = d2; }
     if (!go && !s.reached) { s.reached = true; R.emitSignal(n, "reached"); } else if (go && dist > stopD + .5f) s.reached = false;
     if (ch) {
       vec3 v = p->v3("velocity"); v.x = go ? dir.x * sp : 0; v.z = go ? dir.z * sp : 0;
@@ -229,6 +230,7 @@ static void remoteTransform(Runtime& R, Node* n, St& s) {
 }
 static void autoCharacter(Runtime& R, Node* n, St& s, float h);
 void physicsLate(Runtime& R, float h) {
+  crowd::begin(R, h);
   run(R, LATE, [&](Kind k, Node* n, St& s) {
     if (k == FOLLOW) follow(R, n, s, h); else if (k == LOOKAT) lookAt(R, n, s, h); else if (k == CONTROLLER) characterController(R, n, s, h); else if (k == CHARACTER) autoCharacter(R, n, s, h);
     else if (k == IMPULSE) { if (s.playing) { s.playing = false; fireImpulse(R, n); } } else zoneComponents(R, n, s, h); });
@@ -510,7 +512,11 @@ static void characterController(Runtime& R, Node* n, St& s, float h) {
 }
 // ---------------- «Авто-персонаж» ходит сам ----------------
 bool strolls(Node* n, const St& s) { const int m = n->i("control"); return !s.prog.active() && s.vy == 0 && (m == 0 || m == 2) && !(s.halted && m == 2); }   // идёт по простому плану — можно считать формулой
-static bool autoWants(Node* n, St& s) { return s.hasGoal || n->i("control") != 0 || s.moved || s.prog.active() || s.vy != 0; }
+static const St::Traits& traits(Node* n, St& s) {
+  St::Traits& t = s.traits; if (t.ver == n->ver) return t; t.ver = n->ver; t.mode = n->i("control"); t.walk = n->f("walk_speed"); t.run = std::max(n->f("run_speed"), t.walk); t.jump = n->f("jump_height"); t.far = n->f("run_distance"); t.stop = n->f("stop_distance");
+  t.over = n->b("jump_over"); t.avoid = n->b("avoid"); return t;
+}
+static bool autoWants(Node* n, St& s) { return s.hasGoal || traits(n, s).mode != 0 || s.moved || s.prog.active() || s.vy != 0; }
 static void pickGoal(Runtime& R, Node* n, St& s) {   // новое место для прогулки
   uint64_t k = n->id * 2654435761u + (uint64_t)R.physFrames * 40503u; float a = (float)(k % 628) * .01f, r = n->f("radius") * (.35f + .65f * (float)((k / 628) % 100) * .01f);
   s.goal = s.home + vec3(std::cos(a) * r, 0, std::sin(a) * r); s.hasGoal = true; s.goalRun = (k / 62800) % 6 == 0;
@@ -542,38 +548,51 @@ static void autoCharacter(Runtime& R, Node* n, St& s, float h) {
   bool body = actor != n;
   vec3 feet = n->global().pos();
   if (!s.homeSet) { s.homeSet = true; s.home = feet; s.stuckPos = feet; }
-  int mode = n->i("control");
-  float walk = n->f("walk_speed"), run = std::max(n->f("run_speed"), walk), g = std::max(length(R.world.gravity), .01f);
+  const St::Traits T = traits(n, s); const int mode = T.mode; float walk = T.walk, run = T.run, g = std::max(length(R.world.gravity), .01f);
   auto flat = [](vec3 v) { v.y = 0; return v; };
   auto norm = [](vec3 v) { float l = length(v); return l > 1e-5f ? v / l : vec3(0, 0, 0); };
   Node* tgt = mode == 1 ? target(R, n, s) : nullptr;
   // лучи не должны задевать самого себя (и цель, к которой идём)
-  std::vector<uint64_t> skip; for (Node* q = actor; q; q = q->parent) skip.push_back(q->id); actor->walk([&](Node* q) { skip.push_back(q->id); }); if (tgt) tgt->walk([&](Node* q) { skip.push_back(q->id); });
+  std::vector<uint64_t> list; Node* also = nullptr;
+  auto skip = [&]() -> const std::vector<uint64_t>& { if (list.empty()) { for (Node* q = actor; q; q = q->parent) list.push_back(q->id); for (Node* t : {actor, tgt, also}) if (t) t->walk([&](Node* q) { list.push_back(q->id); }); } return list; };   // собирается, только если дойдёт до лучей
+  const crowd::Config& cc = R.cfg.crowd; bool wall = false; const bool many = cc.on && R.crowd.agents >= cc.minGroup; const crowd::Soul soul = many ? crowd::soulOf(n->id, cc) : crowd::Soul(); const float jh = T.jump; walk *= soul.pace; run *= soul.pace;
 
   vec3 dir(0, 0, 0); float speed = 0; bool jump = false;
   bool ground = body ? R.world.st(actor).onFloor : s.vy == 0;
   auto held = [&](const char* k) { int i = game::keyCode(k); return i >= 0 && i < 1024 && R.key[i]; };
   if (s.prog.active() && mode == 3 && (held("w") || held("a") || held("s") || held("d") || held("up") || held("down") || held("left") || held("right") || held("space"))) cancelCommand(R, n);
   CharStep cs; bool command = s.prog.active();
-  if (command) { commandStep(R, n, s, h, ground, cs); dir = cs.dir; speed = cs.speed; jump = cs.jump > 0; if (cs.skip) { auto it = R.nodes.find(cs.skip); if (it != R.nodes.end()) it->second->walk([&](Node* q) { skip.push_back(q->id); }); } }
+  if (command) { commandStep(R, n, s, h, ground, cs); dir = cs.dir; speed = cs.speed; jump = cs.jump > 0; if (cs.skip) { auto it = R.nodes.find(cs.skip); if (it != R.nodes.end()) also = it->second; } }
   auto toward = [&](vec3 p, float stop, bool fast) {   // true — ещё идти
     vec3 d = flat(p - feet); float dist = length(d); if (dist <= stop) return false;
-    dir = norm(d); speed = fast || dist > n->f("run_distance") ? run : walk;
+    dir = norm(d); speed = fast || dist > T.far ? run : walk;
     if (!fast && speed == walk) speed = std::min(walk, std::max((dist - stop) * 3.f, .5f));   // у цели притормаживает
     return true;
   };
   if (mode == 4 && R.physJustP[600]) { cancelCommand(R, n); command = false;   // клик левой кнопкой: идти туда
     mat4 IVP = inverse(R.proj * R.view); float x = R.mouse.x / std::max(R.vpSize.x, 1.f) * 2 - 1, y = R.mouse.y / std::max(R.vpSize.y, 1.f) * 2 - 1;
     vec4 a = IVP * vec4(x, y, 1, 1), b = IVP * vec4(x, y, .001f, 1); vec3 o = a.xyz() / a.w, d = normalize(b.xyz() / b.w - o);
-    phys::Hit hit; if (R.world.raycast(o, o + d * 500.f, hit, skip)) { s.goal = hit.pos; s.hasGoal = true; s.goalRun = false; }
+    phys::Hit hit; if (R.world.raycast(o, o + d * 500.f, hit, skip())) { s.goal = hit.pos; s.hasGoal = true; s.goalRun = false; }
   }
+  if ((R.physFrames + n->id) % 3 == 0 || h > .03f) s.crush = crowd::push(R, n, feet, s.steer, s.queue); bool queue = s.queue; const vec3 crush = s.crush;   // соседей смотрит 20 раз в секунду
+  auto sway = [&](vec3 d) {   // не строем: каждый чуть забирает в свою сторону
+    const float a = soul.side * (.18f + .22f * std::sin(soul.phase + (float)R.time * (.5f + soul.nerve))), c0 = std::cos(a), s0 = std::sin(a); const vec3 d2{d.x * c0 + d.z * s0, 0, -d.x * s0 + d.z * c0}; return crowd::open(R, feet, d2, 1) ? d2 : d; };
+  const float ring = .4f + std::sqrt((float)R.crowd.agents) * cc.space * .6f;   // на сколько толпа разрастается вокруг цели
+  auto led = [&](uint64_t key, vec3 to) {   // куда шагать, решает общее поле; спрашивает о нём каждый в свой момент
+    if (!cc.on) return; s.steerT -= h; if (s.steerT <= 0) { s.steerT = cc.think * (.6f + .8f * soul.nerve); s.led = crowd::steer(R, key, to, feet, T.over ? jh : 0, s.lost && T.avoid, s.steer, s.hop) != 0; if (!s.led) s.steer = dir; else if (many) s.steer = sway(s.steer); }
+    if (s.led) { dir = s.steer; jump |= s.hop && ground; }
+  };
   if (command || (s.halted && mode != 3)) {   // выполняет команду или ему велели стоять
   } else if (s.hasGoal) {
-    if (!toward(s.goal, .25f, s.goalRun)) { s.hasGoal = false; rest(R, n, s); }
+    const float left = length(flat(s.goal - feet));
+    if (!toward(s.goal, .25f, s.goalRun) || (queue && left < ring)) { rest(R, n, s); speed = 0; s.lost = s.led = false; s.arrived = true; } else { s.arrived = false; if (mode != 2 || s.lost) led(crowd::keyOf(s.goal), s.goal); else s.led = false; }
   } else if (mode == 1 && tgt && tgt->spatial()) {
-    vec3 tp = tgt->global().pos(); float stop = n->f("stop_distance");
+    vec3 tp = tgt->global().pos(); float stop = T.stop;
     bool was = length(s.walk) > .05f;
-    if (!toward(tp, was ? stop : stop + .4f, false)) { if (was) R.emitSignal(n, "arrived"); autochar::lookTo(n, flat(tp - feet)); }
+    const float left = length(flat(tp - feet)); if (left > stop + (s.arrived ? ring + .8f : ring)) queue = false;
+    if (!toward(tp, was ? stop : stop + .4f, false) || queue || (s.arrived && left < stop + ring + .4f)) { speed = 0; if (!s.arrived) { if (was) R.emitSignal(n, "arrived"); s.arrived = true; s.react = soul.delay; } s.lost = false; if (!was) autochar::lookTo(n, flat(tp - feet)); }
+    else if (s.arrived && (s.react -= h) > 0) speed = 0;   // цель ушла — каждый замечает это в свой миг
+    else { s.arrived = false; led(tgt->id, tp); }
   } else if (mode == 2) {   // гуляет: выбрал место — дошёл — постоял — выбрал другое
     s.pause -= h;
     if (s.pause <= 0) {
@@ -589,24 +608,27 @@ static void autoCharacter(Runtime& R, Node* n, St& s, float h) {
   }
 
   // препятствия: смотрим под ноги вперёд; низкое — перепрыгнуть, высокое — обойти
-  if (speed > 0 && (command ? cs.avoid : mode != 3)) {
-    float look = .45f + speed * .22f, jh = n->f("jump_height");
-    auto clear = [&](vec3 d, float y) { vec3 side = cross(vec3(0, 1, 0), d) * .22f; for (float k : {-1.f, 0.f, 1.f}) { vec3 from = feet + side * k + vec3(0, y, 0); phys::Hit hit; if (R.world.raycast(from, from + d * look, hit, skip) && hit.normal.y < .7f) return false; } return true; };
+  if (speed > 0 && !(s.led && !command && mode != 3) && (command ? cs.avoid : mode != 3)) {
+    float look = .45f + speed * .22f;
+    auto clear = [&](vec3 d, float y) { if (y <= .3f && crowd::open(R, feet, d, look)) return true; wall = true; vec3 side = cross(vec3(0, 1, 0), d) * .22f; for (float k : {-1.f, 0.f, 1.f}) { vec3 from = feet + side * k + vec3(0, y, 0); phys::Hit hit; if (R.world.raycast(from, from + d * look, hit, skip()) && hit.normal.y < .7f) return false; } return true; };
     if (s.avoidT > 0) { s.avoidT -= h; float c0 = std::cos(s.avoidAng), s0 = std::sin(s.avoidAng); dir = {dir.x * c0 + dir.z * s0, 0, -dir.x * s0 + dir.z * c0}; }
     float dist = command ? cs.dist : s.hasGoal ? length(flat(s.goal - feet)) : tgt ? length(flat(tgt->global().pos() - feet)) : 1e9f;
     if (dist > .7f && !clear(dir, .3f)) {
-      if (n->b("jump_over") && jh > .2f && clear(dir, jh)) { if (ground) jump = true; }
-      else if (n->b("avoid") && s.avoidT <= 0) {
+      if (T.over && jh > .2f && clear(dir, jh)) { if (ground) jump = true; }
+      else if (T.avoid && s.avoidT <= 0) {
         for (float a : {.6f, -.6f, 1.2f, -1.2f, 1.9f, -1.9f, 2.6f}) { float c0 = std::cos(a), s0 = std::sin(a); vec3 d2{dir.x * c0 + dir.z * s0, 0, -dir.x * s0 + dir.z * c0};
           if (clear(d2, .3f)) { s.avoidAng = a; s.avoidT = .45f; dir = d2; break; } }
       }
     }
     // застрял: долго почти не сдвигается
-    s.stuckT += h; if (s.stuckT > 1.2f) { if (length(flat(feet - s.stuckPos)) < std::min(.35f, speed * .25f)) { if (mode == 2 && !command) { s.hasGoal = false; s.pause = .2f; } else if (ground && n->b("jump_over")) jump = true; } s.stuckT = 0; s.stuckPos = feet; }
+    s.stuckT += h; if (s.stuckT > 1.2f) { if (length(flat(feet - s.stuckPos)) < std::min(.35f, speed * .25f)) { if (mode == 2 && !command) { s.hasGoal = false; s.pause = .2f; } else if (cc.on && !command && !s.lost) s.lost = true; else if (ground && T.over) jump = true; } s.stuckT = 0; s.stuckPos = feet; }
   } else { s.stuckT = 0; s.stuckPos = feet; s.avoidT = 0; }
 
-  vec3 want = dir * speed, dv = want - s.walk; float dl = length(dv), step = 14.f * h; s.walk = dl <= step || cs.air ? want : s.walk + dv * (step / dl);
-  float jumpV = cs.jump > 0 ? cs.jump : std::sqrt(2 * g * n->f("jump_height") * 1.15f);
+  vec3 want = dir * speed;
+  if (dot(crush, crush) > (speed > 0 ? 1e-4f : .07f) && !command && mode != 3) { const vec3 w2 = want + crush * (walk * .9f); const float l = length(w2); if (l > 1e-3f && (body || crowd::open(R, feet, w2 / l, .3f))) want = w2; }   // расступиться, но не в стену
+  vec3 dv = want - s.walk; float dl = length(dv), step = 14.f * h; s.walk = dl <= step || cs.air ? want : s.walk + dv * (step / dl);
+  if (many && ground && !jump && !body && !command && mode != 3) crowd::slide(R, feet, s.walk);
+  float jumpV = cs.jump > 0 ? cs.jump : std::sqrt(2 * g * T.jump * 1.15f);
   s.moved = speed > 0 || length(s.walk) > .02f;
   if (body) {
     vec3 v = actor->v3("velocity"); v.x = s.walk.x; v.z = s.walk.z;
@@ -615,8 +637,10 @@ static void autoCharacter(Runtime& R, Node* n, St& s, float h) {
     v = v + R.world.gravity * h; actor->set("velocity", Var::Vec3(v)); R.world.moveAndSlide(actor, h);
   } else {   // без физического тела: сам стоит на полу (луч вниз), идёт по ступенькам и падает
     if (jump && ground) s.vy = jumpV;
+    else if (!ground && !command && mode != 3 && s.moved) { const vec3 a = feet + vec3(0, .25f, 0), d = norm(s.walk); phys::Hit w; if (R.world.raycast(a, a + d * (.3f + length(s.walk) * h), w, skip()) && w.normal.y < .7f) s.walk = {}; }   // в прыжке сквозь стену не пролетает
     vec3 p = feet + s.walk * h;
-    phys::Hit hit; bool has = R.world.raycast(p + vec3(0, .55f, 0), p + vec3(0, -100.f, 0), hit, skip);
+    float fy; if (!jump && s.vy == 0 && !wall && crowd::flat(R, p, fy) && std::fabs(fy - p.y) < .4f) { p.y = fy; if (length(p - feet) > 1e-5f) actor->setGlobalPos(p); return; }   // ровный пол знают все
+    phys::Hit hit; bool has = R.world.raycast(p + vec3(0, .55f, 0), p + vec3(0, -100.f, 0), hit, skip());
     if (has && s.vy <= 0 && p.y - hit.pos.y < (s.vy == 0 ? .4f : .02f - s.vy * h)) { p.y = hit.pos.y; s.vy = 0; }
     else if (has || s.vy > 0) { s.vy -= g * h; p.y += s.vy * h; if (has && s.vy <= 0 && p.y < hit.pos.y) { p.y = hit.pos.y; s.vy = 0; } }
     else s.vy = 0;

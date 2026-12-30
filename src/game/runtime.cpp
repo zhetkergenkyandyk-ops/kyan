@@ -294,7 +294,7 @@ void Runtime::stop() {
   audio::stopAll(this);
   if (!L) return;
   lapi::close(this);
-  scene.reset(); orphans.clear(); autoloads.clear(); nodes.clear(); world.clear(); beh.clear();   // в мире физики не должно остаться указателей на удалённые узлы
+  scene.reset(); orphans.clear(); autoloads.clear(); nodes.clear(); world.clear(); beh.clear(); crowd = crowd::State(); thoughts.clear();   // в мире физики не должно остаться указателей на удалённые узлы
   if (active == this) active = nullptr;
 }
 void Runtime::registerNode(Node* n) { n->walk([&](Node* q) { nodes[q->id] = q; }); }
@@ -403,7 +403,7 @@ std::string Runtime::expand(const std::string& text) const {
 void Runtime::applyWorld() { vec3 gd = cfg.gravityDir; float gl = length(gd); world.gravity = (gl > 1e-6f ? gd / gl : vec3(0, -1, 0)) * cfg.gravity; world.cfg = cfg.phys; }
 bool Runtime::start(std::unique_ptr<Node> root, const std::string& path) {
   loadTranslations();
-  world.clear(); beh.clear(); scene = std::move(root); scenePath = path; applyWorld();
+  world.clear(); beh.clear(); crowd = crowd::State(); thoughts.clear(); scene = std::move(root); scenePath = path; applyWorld();
   if (!scene) return false;
   if (autoloads.empty()) for (auto& a : cfg.autoload) {
     auto n = makeNode("Node", a.first); n->script = a.second; Node* raw = n.get(); autoloads.push_back(std::move(n)); registerNode(raw); raw->inTree = true;
@@ -510,7 +510,7 @@ void Runtime::update(const FrameIn& f) {
     auto ns = loadSceneFile(project::abs(p), &err);
     if (!ns) error("change_scene_to_file: не загружена сцена " + p + " " + err);
     else { if (scene) { std::vector<Node*> sub; scene->walk([&](Node* q) { sub.push_back(q); }); for (Node* q : sub) lapi::call(this, q, "_exit_tree"); forget(scene.get()); scene.reset(); }
-      waiting.clear(); timers.clear(); world.clear(); beh.clear(); scene = std::move(ns); scenePath = p; registerNode(scene.get()); enterTree(scene.get()); }
+      waiting.clear(); timers.clear(); world.clear(); beh.clear(); crowd = crowd::State(); thoughts.clear(); scene = std::move(ns); scenePath = p; registerNode(scene.get()); enterTree(scene.get()); }
   }
 }
 // ---------------- что ограничивает кадр ----------------
@@ -521,10 +521,11 @@ std::string Runtime::perfLine() const {
   const char* lim = g >= cpu * .9f ? "видеокарта" : msUpdate > msRender ? (msPhysics >= msScripts ? "процессор: физика" : "процессор: скрипты") : "процессор: рендер (запись команд)";
   char b[512], th[48] = "";
   if (world.lastLanes > 1) snprintf(th, sizeof th, ", потоков %d", world.lastLanes);
-  char zz[64] = ""; if (beh.lazy.asleep) snprintf(zz, sizeof zz, "; вне кадра спят %d из %d", beh.lazy.asleep, beh.lazy.units);
-  snprintf(b, sizeof b, "Кадр %.1f мс: скрипты %.1f, физика %.1f (%d из %d шаг. по %.1f мс%s), рендер %.1f, GPU %.1f — упор: %s%s%s",
+  char zz[64] = "", ty[80] = ""; if (crowd.agents >= cfg.crowd.minGroup && cfg.crowd.on) snprintf(ty, sizeof ty, "; толпа %d — %.0f расчётов/с", crowd.agents, crowd.perSecond);
+  if (beh.lazy.asleep) snprintf(zz, sizeof zz, "; вне кадра спят %d из %d", beh.lazy.asleep, beh.lazy.units);
+  snprintf(b, sizeof b, "Кадр %.1f мс: скрипты %.1f, физика %.1f (%d из %d шаг. по %.1f мс%s), рендер %.1f, GPU %.1f — упор: %s%s%s%s",
            fm, msScripts, msPhysics, lastSteps, maxSteps, msStep, th, msRender, g, lim,
-           physSpeed < .97f ? (physSpeed < .5f ? "; физика замедлена (не успевает)" : "; физика чуть замедлена") : "", zz);
+           physSpeed < .97f ? (physSpeed < .5f ? "; физика замедлена (не успевает)" : "; физика чуть замедлена") : "", zz, ty);
   return b;
 }
 void Runtime::perfHint() {
@@ -601,6 +602,7 @@ void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
   interpFrame();
   { live::Layer layer; beh::liveApply(*this, layer, &interpL);   // живая анимация — только на этот кадр
     frame.interp = interpL.empty() ? nullptr : &interpL; frame.gameTime = time;
+    frame.posePx = cfg.crowd.on ? cfg.crowd.posePx : 0; frame.poses = cfg.crowd.poses; frame.eye = cam.pos; frame.eyePx = cam.ortho ? 0 : std::fabs(proj.m[5]) * vpSize.y * .5f;
     world::collect(scene.get(), frame, nullptr); frame.interp = nullptr; }
   if (!frame.hasEnv) { frame.env.bg = 2; vec4 cc = cfg.clearColor; frame.env.clear = {std::pow(cc.x, 2.2f), std::pow(cc.y, 2.2f), std::pow(cc.z, 2.2f)}; frame.env.tonemap = 0; }
   int w, h; rnd::viewSize(v, w, h); cam = rnd::Camera();

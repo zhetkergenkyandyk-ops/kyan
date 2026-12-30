@@ -6,6 +6,7 @@
 #include "../gfx/res.h"
 #include "../render/model.h"
 #include "../render/vzm.h"
+#include <meshoptimizer/meshoptimizer.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -23,7 +24,9 @@ const aa::Brain& brain() {
   return *b;
 }
 
-struct Part { GpuMesh* mesh = nullptr; int mat = -1; };
+struct Part { GpuMesh* mesh = nullptr; int mat = -1; uint32_t lod[2][2] = {}; };   // lod — (первый индекс, число) упрощённых вариантов в том же буфере
+// Общая поза: одна фаза одного шага на всех похожих. Считается раз за кадр, если на неё кто-то смотрит
+struct Loop { aa::Animator3 anim; std::vector<mat4> bones, prev; uint64_t tick = 0; double last = -1; uint32_t off = 0; };
 struct Rig {
   aa::Character3 ch;
   std::vector<Part> parts; std::vector<Material> mats; std::shared_ptr<Model> model;   // model держит текстуры
@@ -33,6 +36,7 @@ struct Rig {
   AABB box;                         // в единицах скелета
   bool fitHeight = false;           // нет «родного» размера (картинка, манекен) — 1.7 м
   bool hasUV = false;               // есть развёртка: своя текстура ложится по ней
+  std::map<uint32_t, std::unique_ptr<Loop>> loops; double swept = 0;   // общие позы толпы: (действие, темп, фаза)
   ~Rig() { for (auto& p : parts) meshes::release(p.mesh); if (atlas) gpu::freeTex(atlas); }
 };
 struct Source { aa::Mesh3 mesh; std::vector<Vertex> verts; std::vector<std::pair<int, std::pair<size_t, size_t>>> parts; };   // материал → диапазон индексов
@@ -82,7 +86,7 @@ float measure(const aa::Character3& ch, aa::Act act, float fallback) {
 // ---- построение скелета: в отдельном потоке, чтобы игра не замирала ----
 struct Job {
   std::shared_ptr<Rig> rig = std::make_shared<Rig>(); Source src; aa::Image image; std::string label;
-  bool mannequin = false; int force = -1; double t0 = nowSec(); std::vector<std::pair<MeshData, int>> meshes; aa::Image atlas; bool ok = false;
+  bool mannequin = false; int force = -1; double t0 = nowSec(); std::vector<std::pair<MeshData, Part>> meshes; aa::Image atlas; bool ok = false;
   std::future<void> work;
 };
 struct Entry { std::shared_ptr<Rig> rig; std::shared_ptr<Job> job; bool done = false; };   // done без rig — не получилось
@@ -157,7 +161,10 @@ void compute(Job& j) {
   for (auto& part : src.parts) {   // у каждой части свой кусок вершин и индексов
     MeshData d; std::vector<int> remap(nv, -1);
     for (size_t t = part.second.first; t < part.second.second; t++) { int i = ch.mesh.tris[t]; if (remap[i] < 0) { remap[i] = (int)d.v.size(); d.v.push_back(V[i]); d.box.add({V[i].px, V[i].py, V[i].pz}); } d.i.push_back((uint32_t)remap[i]); }
-    if (!d.i.empty()) j.meshes.push_back({std::move(d), part.first});
+    if (d.i.empty()) continue; Part p; p.mat = part.first; const size_t base = d.i.size(); p.lod[0][0] = (uint32_t)base;   // [0][0] при отсутствии вариантов — конец основной сетки
+    if (base > 1500) { std::vector<uint32_t> out(base); size_t was = base; const float share[2] = {.35f, .1f}, err[2] = {.004f, .015f};   // дальние варианты: ошибка — доли точки на том размере, где включаются
+      for (int l = 0; l < 2; l++) { float e = 0; const size_t k = meshopt_simplify(out.data(), d.i.data(), base, &d.v[0].px, d.v.size(), sizeof(Vertex), (size_t)(base / 3 * share[l]) * 3, err[l], 0, &e); if (!k || k > was * .8f) break; p.lod[l][0] = (uint32_t)d.i.size(); p.lod[l][1] = (uint32_t)k; d.i.insert(d.i.end(), out.begin(), out.begin() + k); was = k; } }
+    j.meshes.push_back({std::move(d), p});
   }
   // выборка вершин для поиска опоры: равномерно и по самым нижним точкам каждой кости
   {
@@ -175,7 +182,7 @@ void finish(Entry& e) {
   Job& j = *e.job; j.work.get(); e.done = true;
   if (j.ok) {
     Rig& r = *j.rig; if (!j.atlas.rgba.empty()) { r.atlas = texFromRGBA(j.atlas.rgba.data(), j.atlas.w, j.atlas.h, true); r.hasUV = true; }
-    for (auto& m : j.meshes) r.parts.push_back({meshes::upload(m.first, false), m.second});
+    for (auto& m : j.meshes) { Part p = m.second; p.mesh = meshes::upload(m.first, false); if (p.lod[0][1]) { p.mesh->count = p.lod[0][0]; p.mesh->idx.resize(p.mesh->count); } r.parts.push_back(p); }
     logf("Авто-персонаж %s: %s (%.0f%%), %zu вершин, %zu костей, %.0f мс", j.label.c_str(), aa::kindName(r.ch.kind), r.ch.prob[r.ch.kind] * 100, r.ch.mesh.pos.size(), r.ch.joints.size(), (nowSec() - j.t0) * 1000);
     e.rig = j.rig;
   } else logw("Авто-персонаж %s: не получилось поставить кости", j.label.c_str());
@@ -199,7 +206,9 @@ struct Instance {
   std::string key; std::shared_ptr<Rig> rig; aa::Animator3 anim;
   double last = -1; bool init = false, moving = false, running = false, inAir = false, faceSet = false;
   vec3 lastPos, vel; float yaw = 0, lastNodeYaw = 0, airT = 0, calm = 0, minVy = 0, landT = 0; vec3 look;
-  std::vector<mat4> prevBones; mat4 prevM;
+  std::vector<mat4> prevBones; mat4 prevM; bool drawn = false, shared = false; aa::Step step;   // drawn — был в прошлом кадре; shared — берёт общую позу; step — что делает
+  // свойства узла и материалы частей, прочитанные один раз: заново — когда узел изменился (и дважды в секунду: файл могли переписать)
+  struct Look { uint32_t ver = ~0u, tex = 0; double at = -1; float height = 0, speed = 1, turn = 0; bool brain = true, face = true, shadow = true; std::vector<rnd::Material> mats; } look_;
   // текстовые команды
   std::string pending, text;        // say(): новая и выполняемая
   float textT = 0; bool textOnce = false, playing = false;
@@ -234,7 +243,7 @@ bool startText(Instance& I, const std::string& text, bool once) {
   return true;
 }
 void stopText(Instance& I) { I.text.clear(); I.textOnce = false; I.playing = false; }
-void drive(Instance& I, const aa::Step& s) { I.anim.drive(s); I.playing = false; }
+void drive(Instance& I, const aa::Step& s) { I.step = s; I.anim.drive(s); I.playing = false; }
 // «крадётся», «грустно», «машет рукой» на ходу: что из фразы можно совместить с шагом
 void walkStyle(const std::string& phrase, aa::Step& s) {
   static aa::Animator parser; auto steps = parser.parse(phrase); if (steps.empty()) return;
@@ -268,8 +277,8 @@ std::shared_ptr<const poses::Anim> findAnim(Instance& I, const std::string& name
 // свойство «Действие»: понимает те же слова, что say(). Возвращает фразу для AutoAnim; жест запускает сам (по кругу)
 std::string standAction(Instance& I, Node* n) {
   std::string src = n->s("action");
-  std::vector<std::string> own; for (auto& e : I.own) own.push_back(e.first); for (auto& e : shared()) own.push_back(e.first);
   if (src != I.actionSrc) {
+    std::vector<std::string> own; for (auto& e : I.own) own.push_back(e.first); for (auto& e : shared()) own.push_back(e.first);
     if (!I.actionClip.empty() && I.clipName == I.actionClip) { I.clip = nullptr; I.clipName.clear(); }
     I.actionSrc = src; I.actionPhrase = src; I.actionClip.clear();
     if (!src.empty()) { cmds::Result r = cmds::parse(src, own); if (!r.list.empty()) {
@@ -374,75 +383,28 @@ std::string doing(Node* n) { if (!n || !n->actor) return ""; Instance& I = of(n)
 std::string kindName(Node* n) { if (!n || !n->actor) return ""; Instance& I = of(n); return I.rig ? aa::kindName(I.rig->ch.kind) : ""; }
 const AABB* bounds(const Node* n) { if (!n->actor) return nullptr; const Instance* I = (const Instance*)n->actor.get(); return I->world.valid() ? &I->world : nullptr; }
 
-void draw(Node* n, const mat4& G, double now, world::Frame& F, uint32_t userTex) {
-  Instance& I = of(n);
-  std::string file = n->s("model_file"); int kind = n->i("body");
-  std::string key = file + "|" + std::to_string(kind); if (!file.empty()) key += "|" + std::to_string(fs::mtime(project::abs(file)));
-  Entry& made = request(key, file, kind, n->name);
-  if (made.done && (key != I.key || I.rig != made.rig)) {   // пока новый скелет считается, виден прежний
-    I.key = key; I.rig = made.rig; I.anim = aa::Animator3(); I.anim.inPlace = true; I.prevBones.clear(); stopText(I); I.init = false; I.last = -1;
-    if (I.rig) I.anim.attach(&I.rig->ch);
-  }
-  if (!I.rig) return;
-  Rig& r = *I.rig;
-  float dt = I.last < 0 ? 0.f : (float)std::min(std::max(now - I.last, 0.0), .1); I.last = now;
-  vec3 pos = G.pos(); vec3 fw = -vec3(G.col(2)); float nodeYaw = std::atan2(fw.x, fw.z);   // «вперёд» узла — его −Z
-  float nodeScale = length(vec3(G.col(1))); if (nodeScale < 1e-6f) nodeScale = 1;
-  float want = n->f("height");   // «родного» размера у манекена и рисунка нет: наибольший размер — 1.7 м
-  float unit = (want > 0 ? want / r.height : r.fitHeight ? 1.7f / std::max({r.height, r.box.hi.x - r.box.lo.x, r.box.hi.z - r.box.lo.z}) : r.srcSize) * nodeScale;   // метров в единице скелета
-  if (!I.init || length(pos - I.lastPos) > std::max(3.f, 3 * unit)) { I.init = true; I.lastPos = pos; I.vel = {0, 0, 0}; I.yaw = I.lastNodeYaw = nodeYaw; I.moving = I.inAir = false; I.airT = I.landT = 0; I.prevBones.clear(); }
-  if (dt > 0) { vec3 v = (pos - I.lastPos) / dt; float k = 1 - std::exp(-dt * 12.f); I.vel = I.vel + (v - I.vel) * k; I.lastPos = pos; }
-  float hs = std::sqrt(I.vel.x * I.vel.x + I.vel.z * I.vel.z);
-  if (dt > 0) {
-    if (n->b("auto")) think(I, n, dt, hs, I.vel.y, unit);
-    else {   // авто выключено: только команды say() и свойство «Действие»
-      std::string say = I.pending, stand = standAction(I, n); I.pending.clear();
-      if (!say.empty()) startText(I, say, true);
-      else if (!I.textOnce && !stand.empty() && (!I.playing || I.text != stand)) startText(I, stand, false);
-      else if (!I.textOnce && stand.empty() && I.playing) { drive(I, aa::Step()); I.text.clear(); }
-      I.moving = I.inAir = false;
-    }
-    {   // косы и хвосты отстают, когда объект движется: сдвиг за кадр в осях модели
-      vec3 d = I.vel * (dt / unit); float c = std::cos(I.yaw), s = std::sin(I.yaw);
-      I.anim.carry = {d.x * c - d.z * s, d.y, d.x * s + d.z * c};
-    }
-    float adt = dt * std::max(n->f("animation_speed"), 0.f);
-    advance(I, adt);
-    I.unit = unit;
-    if (I.clip || !I.poseNow.empty()) {
-      I.anim.post = [&I](aa::Pose3& p) {
-        if (I.clip) poses::apply(poses::sample(*I.clip, I.clipT), I.rig->ch, p, I.unit, I.moving || I.inAir);
-        if (!I.poseNow.empty()) poses::apply(I.poseNow, I.rig->ch, p, I.unit, false);
-      };
-    } else I.anim.post = nullptr;
-    I.anim.update(adt);
-  }
-  // поворот: на ходу — по движению, стоя — как сказали (lookTo) или как повернули узел
-  float wantYaw = I.yaw;
-  if (I.lockT > 0) { I.lockT -= dt; wantYaw = I.lockYaw; }
-  else if (!n->b("face_motion")) wantYaw = nodeYaw;
-  else if (I.moving) { wantYaw = std::atan2(I.vel.x, I.vel.z); I.faceSet = false; }
-  else if (I.faceSet) wantYaw = std::atan2(I.look.x, I.look.z);
-  else if (std::fabs(wrapA(nodeYaw - I.lastNodeYaw)) > .002f) { I.look = fw; I.faceSet = true; wantYaw = nodeYaw; }
-  I.lastNodeYaw = nodeYaw;
-  I.yaw = wrapA(I.yaw + wrapA(wantYaw - I.yaw) * (dt > 0 ? 1 - std::exp(-dt * 10.f) : 0));
-
-  const aa::Animator3::Frame& fr = I.anim.frame(); int nb = (int)r.ch.joints.size();
-  if ((int)fr.bone.size() < nb || (int)fr.off.size() < nb) return;
-  std::vector<mat4> bones(nb);
-  for (int b = 0; b < nb; b++) { mat4 m; const float* s = fr.bone[b].m; for (int row = 0; row < 3; row++) for (int c = 0; c < 3; c++) m.m[c * 4 + row] = s[row * 3 + c]; m.m[12] = fr.off[b].x; m.m[13] = fr.off[b].y; m.m[14] = fr.off[b].z; bones[b] = m; }
-  float turn = n->f("turn_model") * PI / 180.f;
-  mat4 M = translate(pos) * rotY(I.yaw + turn) * scale({unit, unit, unit}) * translate({fr.root.x, fr.root.y, fr.root.z}) * scale({fr.sx, fr.sy, fr.sx});
-  uint32_t off = (uint32_t)F.bones.size(); F.bones.insert(F.bones.end(), bones.begin(), bones.end());
-  const std::vector<mat4>& prev = I.prevBones.size() == bones.size() ? I.prevBones : bones;
-  F.bones.insert(F.bones.end(), prev.begin(), prev.end());
-  mat4 prevM = I.prevBones.size() == bones.size() && n->hasPrev ? I.prevM : M;
-
-  vec4 tint = n->c("color"); auto lin = [](float x) { return x <= .04045f ? x / 12.92f : std::pow((x + .055f) / 1.055f, 2.4f); };
-  AABB lb = r.box; vec3 e{.45f, .25f, .45f}; lb.lo = lb.lo - e; lb.hi = lb.hi + e; AABB wbox = boxIn(lb, M);
+namespace {
+uint32_t crowdHash(uint64_t id) { id = (id + 1) * 0x9e3779b97f4a7c15ull; return (uint32_t)(id >> 37); }
+void bonesOf(const aa::Animator3::Frame& fr, int nb, std::vector<mat4>& out) {
+  out.resize(nb); for (int b = 0; b < nb; b++) { mat4 m; const float* s = fr.bone[b].m; for (int row = 0; row < 3; row++) for (int c = 0; c < 3; c++) m.m[c * 4 + row] = s[row * 3 + c]; m.m[12] = fr.off[b].x; m.m[13] = fr.off[b].y; m.m[14] = fr.off[b].z; out[b] = m; }
+}
+uint32_t pushBones(world::Frame& F, const std::vector<mat4>& now, const std::vector<mat4>& prev) {
+  const uint32_t off = (uint32_t)F.bones.size(); const std::vector<mat4>& p = prev.size() == now.size() ? prev : now; F.bones.insert(F.bones.end(), now.begin(), now.end()); F.bones.insert(F.bones.end(), p.begin(), p.end()); return off;
+}
+Loop& loopOf(Rig& r, aa::Step s, int slot, int slots, double now, world::Frame& F) {
+  const int pace = (int)std::lround(std::log(std::max(s.style.speed, .1f)) / .13f); if (s.base != aa::Idle) { s.style.speed = std::exp(pace * .13f); if (s.base == aa::Walk) s.style.amp = clampf(.65f + .35f * s.style.speed, .65f, 1.1f); }   // темп — ступенями по 13 %
+  auto& p = r.loops[(uint32_t)s.base << 16 | (uint32_t)(pace + 128) << 8 | (uint32_t)(slot & 255)]; const int nb = (int)r.ch.joints.size();
+  if (!p) { p = std::make_unique<Loop>(); p->anim.inPlace = true; p->anim.attach(&r.ch); p->anim.drive(s); for (int k = slot * 16 / slots; k >= 0; k--) p->anim.update(.05f); bonesOf(p->anim.frame(), nb, p->bones); p->last = now; }   // фазы — со сдвигом по времени
+  Loop& L = *p; if (L.tick == F.tick) return L; const double dt = std::min(now - L.last, .1); L.last = now; L.tick = F.tick; L.prev = L.bones;
+  if (dt > 0) { L.anim.carry = {0, 0, s.base == aa::Idle ? 0.f : (float)dt * s.style.speed * (s.base == aa::Run ? r.runV : r.walkV)}; L.anim.drive(s); L.anim.update((float)dt); if ((int)L.anim.frame().bone.size() >= nb) bonesOf(L.anim.frame(), nb, L.bones); }
+  L.off = pushBones(F, L.bones, L.prev);
+  if (now - r.swept > 3 || now < r.swept) { r.swept = now; for (auto it = r.loops.begin(); it != r.loops.end();) if (it->second.get() != &L && (now - it->second->last > 3 || now < it->second->last)) it = r.loops.erase(it); else ++it; }
+  return L;
+}
+// материалы частей: из файла модели, своя текстура, сплошной; оттенок узла
+void partMats(const Rig& r, Node* n, uint32_t userTex, std::vector<rnd::Material>& out) {
+  const vec4 tint = n->c("color"); auto lin = [](float x) { return x <= .04045f ? x / 12.92f : std::pow((x + .055f) / 1.055f, 2.4f); }; out.clear();
   for (const Part& p : r.parts) {
-    GpuMesh* g = p.mesh; if (!g || !g->count) continue;
-    rnd::Draw d; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = M; d.prevM = prevM;
     rnd::Material m; m.rough = .7f;
     if (p.mat >= 0 && p.mat < (int)r.mats.size()) {
       const Material& mm = r.mats[p.mat]; m.albedo = mm.baseColor; m.tAlb = mm.albedo; m.tNrm = mm.normal; m.tORM = mm.mr; m.rough = mm.rough; m.metal = mm.metal; m.normalScale = mm.normalScale; m.aoK = 0;
@@ -458,9 +420,86 @@ void draw(Node* n, const mat4& G, double now, world::Frame& F, uint32_t userTex)
       m.doubleSided = true;
     }
     m.albedo = {m.albedo.x * lin(tint.x), m.albedo.y * lin(tint.y), m.albedo.z * lin(tint.z), m.albedo.w};
-    d.mat = m; d.castShadow = n->b("cast_shadow"); d.nBones = nb; d.box = wbox;
+    out.push_back(m);
+  }
+}
+}
+
+void draw(Node* n, const mat4& G, double now, world::Frame& F, uint32_t userTex) {
+  Instance& I = of(n);
+  Instance::Look& K = I.look_; const double wall = nowSec(); const bool fresh = K.ver != n->ver || K.tex != userTex || wall - K.at > .5;
+  if (fresh || !I.rig) {
+    std::string file = n->s("model_file"); int kind = n->i("body");
+    std::string key = file + "|" + std::to_string(kind); if (!file.empty()) key += "|" + std::to_string(fs::mtime(project::abs(file)));
+    Entry& made = request(key, file, kind, n->name);
+    if (made.done && (key != I.key || I.rig != made.rig)) {   // пока новый скелет считается, виден прежний
+      I.key = key; I.rig = made.rig; I.anim = aa::Animator3(); I.anim.inPlace = true; I.prevBones.clear(); I.drawn = false; stopText(I); I.init = false; I.last = -1;
+      if (I.rig) I.anim.attach(&I.rig->ch);
+    }
+    K.ver = n->ver; K.tex = userTex; K.at = made.done ? wall : -1; K.height = n->f("height"); K.speed = std::max(n->f("animation_speed"), 0.f); K.turn = n->f("turn_model") * PI / 180.f; K.brain = n->b("auto"); K.face = n->b("face_motion"); K.shadow = n->b("cast_shadow");
+    if (I.rig) partMats(*I.rig, n, userTex, K.mats);
+  }
+  if (!I.rig) return;
+  Rig& r = *I.rig;
+  float dt = I.last < 0 ? 0.f : (float)std::min(std::max(now - I.last, 0.0), .1); I.last = now;
+  vec3 pos = G.pos(); vec3 fw = -vec3(G.col(2)); float nodeYaw = std::atan2(fw.x, fw.z);   // «вперёд» узла — его −Z
+  float nodeScale = length(vec3(G.col(1))); if (nodeScale < 1e-6f) nodeScale = 1;
+  float want = K.height;   // «родного» размера у манекена и рисунка нет: наибольший размер — 1.7 м
+  float unit = (want > 0 ? want / r.height : r.fitHeight ? 1.7f / std::max({r.height, r.box.hi.x - r.box.lo.x, r.box.hi.z - r.box.lo.z}) : r.srcSize) * nodeScale;   // метров в единице скелета
+  if (!I.init || length(pos - I.lastPos) > std::max(3.f, 3 * unit)) { I.init = true; I.lastPos = pos; I.vel = {0, 0, 0}; I.yaw = I.lastNodeYaw = nodeYaw; I.moving = I.inAir = false; I.airT = I.landT = 0; I.prevBones.clear(); I.drawn = false; }
+  if (dt > 0) { vec3 v = (pos - I.lastPos) / dt; float k = 1 - std::exp(-dt * 12.f); I.vel = I.vel + (v - I.vel) * k; I.lastPos = pos; }
+  float hs = std::sqrt(I.vel.x * I.vel.x + I.vel.z * I.vel.z); I.shared = I.shared && F.posePx > 0;
+  if (dt > 0) {
+    if (K.brain) think(I, n, dt, hs, I.vel.y, unit);
+    else {   // авто выключено: только команды say() и свойство «Действие»
+      std::string say = I.pending, stand = standAction(I, n); I.pending.clear();
+      if (!say.empty()) startText(I, say, true);
+      else if (!I.textOnce && !stand.empty() && (!I.playing || I.text != stand)) startText(I, stand, false);
+      else if (!I.textOnce && stand.empty() && I.playing) { drive(I, aa::Step()); I.text.clear(); }
+      I.moving = I.inAir = false;
+    }
+    {   // косы и хвосты отстают, когда объект движется: сдвиг за кадр в осях модели
+      vec3 d = I.vel * (dt / unit); float c = std::cos(I.yaw), s = std::sin(I.yaw);
+      I.anim.carry = {d.x * c - d.z * s, d.y, d.x * s + d.z * c};
+    }
+    float adt = dt * K.speed;
+    advance(I, adt);
+    I.unit = unit;
+    // издалека не разобрать, чей это шаг: маленькие на экране идут в одной из нескольких общих фаз
+    const float px = F.eyePx > 0 ? unit * r.height * F.eyePx / std::max(length(pos - F.eye), .1f) : 1e9f;
+    I.shared = px < F.posePx * (I.shared ? 1.2f : 1.f) && K.brain && K.speed == 1 && !I.clip && I.poseNow.empty() && !I.textOnce && !I.playing && !I.inAir && I.landT <= 0 && I.walkText.empty() && (I.step.base == aa::Walk || I.step.base == aa::Run || I.step.base == aa::Idle);
+    if (I.shared) I.anim.post = nullptr;
+    else { if (I.clip || !I.poseNow.empty()) {
+      I.anim.post = [&I](aa::Pose3& p) {
+        if (I.clip) poses::apply(poses::sample(*I.clip, I.clipT), I.rig->ch, p, I.unit, I.moving || I.inAir);
+        if (!I.poseNow.empty()) poses::apply(I.poseNow, I.rig->ch, p, I.unit, false);
+      };
+    } else I.anim.post = nullptr;
+    I.anim.update(adt); }
+  }
+  // поворот: на ходу — по движению, стоя — как сказали (lookTo) или как повернули узел
+  float wantYaw = I.yaw;
+  if (I.lockT > 0) { I.lockT -= dt; wantYaw = I.lockYaw; }
+  else if (!K.face) wantYaw = nodeYaw;
+  else if (I.moving) { wantYaw = std::atan2(I.vel.x, I.vel.z); I.faceSet = false; }
+  else if (I.faceSet) wantYaw = std::atan2(I.look.x, I.look.z);
+  else if (std::fabs(wrapA(nodeYaw - I.lastNodeYaw)) > .002f) { I.look = fw; I.faceSet = true; wantYaw = nodeYaw; }
+  I.lastNodeYaw = nodeYaw;
+  I.yaw = wrapA(I.yaw + wrapA(wantYaw - I.yaw) * (dt > 0 ? 1 - std::exp(-dt * 10.f) : 0));
+
+  const int nb = (int)r.ch.joints.size(); uint32_t off; const aa::Animator3::Frame* fr = &I.anim.frame();
+  if (I.shared) { Loop& L = loopOf(r, I.step, (int)(crowdHash(n->id) % (uint32_t)std::max(F.poses, 1)), std::max(F.poses, 1), now, F); off = L.off; fr = &L.anim.frame(); I.prevBones.clear(); }
+  if ((int)fr->bone.size() < nb || (int)fr->off.size() < nb) return;
+  if (!I.shared) { std::vector<mat4> bones; bonesOf(*fr, nb, bones); off = pushBones(F, bones, I.prevBones); I.prevBones = std::move(bones); }
+  mat4 M = translate(pos) * rotY(I.yaw + K.turn) * scale({unit, unit, unit}) * translate({fr->root.x, fr->root.y, fr->root.z}) * scale({fr->sx, fr->sy, fr->sx});
+  mat4 prevM = I.drawn && n->hasPrev ? I.prevM : M;
+  AABB lb = r.box; vec3 e{.45f, .25f, .45f}; lb.lo = lb.lo - e; lb.hi = lb.hi + e; AABB wbox = boxIn(lb, M);
+  for (size_t k = 0; k < r.parts.size(); k++) {
+    const Part& p = r.parts[k]; GpuMesh* g = p.mesh; if (!g || !g->count) continue;
+    rnd::Draw d; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = M; d.prevM = prevM; d.mat = K.mats[k]; d.castShadow = K.shadow; d.nBones = nb; d.box = wbox;
+    for (auto& l : p.lod) if (l[1]) d.lod[d.nLod++] = {g->buf.buf, 0, g->iOff + (VkDeviceSize)l[0] * 4, l[1]};
     F.boneFix.push_back({(uint32_t)F.draws.size(), off}); F.draws.push_back(d); F.drawNodes.push_back(n);
   }
-  I.prevBones = std::move(bones); I.prevM = M; I.world = boxIn(r.box, M); n->prevGlobal = G; n->hasPrev = true;
+  I.drawn = true; I.prevM = M; I.world = boxIn(r.box, M); n->prevGlobal = G; n->hasPrev = true;
 }
 }

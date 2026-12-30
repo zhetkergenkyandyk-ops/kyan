@@ -43,6 +43,8 @@ struct St {
   live::State live;                                             // 1.4: живая анимация
   // 1.4: «Авто-персонаж», который ходит сам
   vec3 goal, home, walk, stuckPos; bool hasGoal = false, goalRun = false, homeSet = false, moved = false; float vy = 0, avoidT = 0, avoidAng = 0, stuckT = 0, pause = 1;
+  struct Traits { uint32_t ver = ~0u; int mode = 0; float walk = 0, run = 0, jump = 0, far = 0, stop = 0; bool over = false, avoid = false; } traits;   // свойства персонажа, прочитанные один раз
+  vec3 steer, crush; bool queue = false; float steerT = 0, react = 0; bool led = false, hop = false, lost = false, arrived = false;   // толпа: общее направление и когда спросить снова; дошёл
   size_t at = 0; double hidden = -1;                            // место в списке; с какого времени не виден камерой
   Program prog; bool halted = false;                           // «Авто-персонаж»: команды из say(); «стой» — не ходить самому
 };

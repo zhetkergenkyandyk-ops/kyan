@@ -102,4 +102,49 @@ int worldTest() {
   check(b.num.count("wakes") && b.num["wakes"] >= 1, "_wake вызван");
   printf("Ленивый мир: проверок %d, ошибок %d, наибольшее расхождение положений %.5f (%s), спало до %d поведений\n", n, bad, worst, who.c_str(), b.slept); return bad ? 1 : 0;
 }
+
+// ---------------- толпа ----------------
+static Node* wall(Node* root, const std::string& nm, vec3 at, vec3 size, float yaw = 0) { Node* w = put(root, "StaticBody3D", nm, at); w->set("rotation", Var::Vec3({0, yaw, 0})); put(w, "CollisionShape3D", "Форма")->set("size", Var::Vec3(size)); return w; }
+static std::unique_ptr<Node> crowdWorld(int n, bool maze) {
+  auto root = makeNode("Node3D", "Мир"); s_rng = 99; wall(root.get(), "Пол", {0, -.5f, 0}, {400, 1, 400}); put(root.get(), "Camera3D", "Камера", {0, 30, 60});
+  Node* t = put(root.get(), "Node3D", "Цель", {0, 0, 0}); t->groups.push_back("игрок");
+  if (maze) { wall(root.get(), "Дно", {0, 1.5f, 5}, {16, 3, .5f}); wall(root.get(), "Левая", {-8, 1.5f, -1}, {.5f, 3, 12}); wall(root.get(), "Правая", {8, 1.5f, -1}, {.5f, 3, 12}); }   // подкова: прямой путь ведёт в тупик
+  else for (int i = 0; i < 40; i++) wall(root.get(), "Стена" + std::to_string(i), {(r01() - .5f) * 90, 1.5f, (r01() - .5f) * 90}, {2 + r01() * 7, 3, 1 + r01() * 3}, r01() * 3);
+  for (int i = 0; i < n; i++) { const float a = maze ? .6f + r01() * 1.9f : r01() * 6.283f, r = maze ? 18 + r01() * 14 : 15 + r01() * 45; put(root.get(), "AutoCharacter3D", "Житель" + std::to_string(i), {std::cos(a) * r, 0, std::sin(a) * r})->set("control", Var::Int(1)); }
+  return root;
+}
+static bool inWall(Runtime& R, vec3 p) { R.world.ghosts = true; const bool in = !R.world.overlapSphere(p + vec3(0, .9f, 0), .1f).empty(); R.world.ghosts = false; return in; }
+int benchCrowd(int n, double seconds) {
+  classdb::init(); Runtime R; R.embedded = false; loadSettings("", R.cfg); R.cfg.lazy.on = false; R.start(crowdWorld(n, false), "");
+  Runtime::FrameIn in; in.size = {1280, 720}; in.dt = 1 / 60.f; double t = 0, worst = 0; int thoughts = 0, inside = 0, samples = 0; Node* g = R.scene->find("Цель"); std::vector<Node*> who; for (auto& c : R.scene->children) if (c->type == "AutoCharacter3D") who.push_back(c.get());
+  const int warm = 120, frames = (int)(seconds * 60);
+  for (int f = 0; f < warm + frames; f++) { const float w = f / 60.f; g->set("position", Var::Vec3({std::sin(w * .25f) * 25, 0, std::cos(w * .33f) * 25})); auto a = std::chrono::steady_clock::now(); R.update(in);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count(); if (f >= warm) t += ms, worst = std::max(worst, ms); if (f >= warm) thoughts = std::max(thoughts, (int)R.crowd.perSecond); if (f % 30 == 0) for (Node* q : who) inside += inWall(R, q->global().pos()), samples++; }
+  double d = 0; for (Node* q : who) d += length(q->global().pos() - g->global().pos()) / who.size();
+  printf("Толпа: %d персонажей, кадр процессора %.2f мс (худший %.2f), расчётов пути в секунду %d, в стене %.2f%% времени, до цели в среднем %.1f м\n", n, t / frames, worst, thoughts, 100.0 * inside / std::max(samples, 1), d); return 0;
+}
+int crowdTest() {
+  classdb::init(); int bad = 0, n = 0; auto check = [&](bool ok, const std::string& what) { n++; if (!ok) bad++; printf("  %s %s\n", ok ? "[ OK ]" : "[ НЕТ ]", what.c_str()); };
+  auto num = [](double v) { char b[32]; snprintf(b, sizeof b, "%.2f", v); return std::string(b); };
+  auto run = [&](bool on, int count, float& reached, float& inside, float& spread, float& close) {
+    Runtime R; R.embedded = false; loadSettings("", R.cfg); R.cfg.crowd.on = on; R.cfg.lazy.on = false; R.start(crowdWorld(count, true), ""); Runtime::FrameIn in; in.size = {1280, 720}; in.dt = 1 / 60.f; std::vector<Node*> who; for (auto& c : R.scene->children) if (c->type == "AutoCharacter3D") who.push_back(c.get());
+    int bads = 0, all = 0; for (int f = 0; f < 60 * 45; f++) { R.update(in); if (f % 10 == 0) for (Node* q : who) bads += inWall(R, q->global().pos()), all++; }
+    int ok = 0; for (Node* q : who) { const vec3 p = q->global().pos(); ok += length(p) < 7.8f && p.z < 5; } reached = (float)ok / who.size(); inside = (float)bads / all;
+    close = 9; for (size_t i = 0; i < who.size(); i++) for (size_t j = 0; j < i; j++) close = std::min(close, length(who[i]->global().pos() - who[j]->global().pos()));
+    // цель убежала: кто когда тронется
+    std::vector<vec3> at; for (Node* q : who) at.push_back(q->global().pos()); std::vector<float> go(who.size(), -1); R.scene->find("Цель")->set("position", Var::Vec3({0, 0, -30}));
+    for (int f = 0; f < 120; f++) { R.update(in); for (size_t i = 0; i < who.size(); i++) if (go[i] < 0 && length(who[i]->global().pos() - at[i]) > .15f) go[i] = f / 60.f; } float lo = 9, hi = 0; for (float g : go) if (g >= 0) lo = std::min(lo, g), hi = std::max(hi, g); spread = hi - lo; };
+  float a, b, c, d, a0, b0, c0, d0; run(true, 40, a, b, c, d); run(false, 40, a0, b0, c0, d0);
+  printf("  подкова, 40 персонажей: дошли %.0f%% (поодиночке %.0f%%), в стене %.2f%% (%.2f%%), старт вразброс %.2f с (%.2f), ближе всех %.2f м (%.2f)\n", a * 100, a0 * 100, b * 100, b0 * 100, c, c0, d, d0);
+  check(a > .95f, "из тупика выходят в обход: дошли " + num(a * 100) + "%"); check(b < .002f, "никто не стоит в стене: " + num(b * 100) + "%"); check(c > .25f, "трогаются не разом: " + num(c) + " с"); check(d > .25f, "не слипаются: " + num(d) + " м");
+  // один заблудившийся: поле строится и для него
+  { Runtime R; R.embedded = false; loadSettings("", R.cfg); R.cfg.lazy.on = false; auto root = crowdWorld(1, true); Node* q = root->find("Житель0"); q->set("control", Var::Int(0)); q->set("position", Var::Vec3({0, 0, 14})); R.start(std::move(root), ""); q = R.scene->find("Житель0"); beh::autoWalk(R, q, {0, 0, 0}, false);
+    Runtime::FrameIn in; in.size = {1280, 720}; in.dt = 1 / 60.f; int f = 0; for (; f < 60 * 60 && length(q->global().pos()) > .5f; f++) R.update(in); check(length(q->global().pos()) < .5f, "одиночка обошёл подкову за " + num(f / 60.0) + " с"); }
+  // brain(): один расчёт на группу
+  { const std::string dir = std::filesystem::temp_directory_path().string() + "/quanta_world_test"; fs::mkdirs(dir);
+    fs::writeText(dir + "/mind.lua", "function _process(dt)\n  local side = position.x > 0 and 'право' or 'лево'\n  local d = brain('страж', side, function(me) game_add('calls', 1); return side end, 0.5)\n  if d ~= side then game_add('wrong', 1) end\n  game_add('asks', 1)\nend\n");
+    auto root = makeNode("Node3D", "Мир"); for (int i = 0; i < 200; i++) put(root.get(), "Node3D", "Страж" + std::to_string(i), {i % 2 ? 1.f : -1.f, 0, 0})->script = dir + "/mind.lua"; Runtime R; R.embedded = false; loadSettings("", R.cfg); R.start(std::move(root), ""); Runtime::FrameIn in; in.size = {1280, 720}; in.dt = 1 / 60.f; for (int f = 0; f < 600; f++) R.update(in);
+    const double calls = R.vars["calls"].num(), asks = R.vars["asks"].num(); check(calls <= 44 && calls >= 36 && R.vars["wrong"].num() == 0 && !R.errorsTotal, "brain(): " + num(asks) + " вопросов — " + num(calls) + " решений"); for (auto& e : R.errors) printf("    %s\n", e.msg.c_str()); }
+  printf("Толпа: проверок %d, ошибок %d\n", n, bad); return bad ? 1 : 0;
+}
 }

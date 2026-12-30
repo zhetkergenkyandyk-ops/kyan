@@ -82,6 +82,7 @@ struct World {
   // импульс J в точке at (смещение от начала тела, в мировых осях) и угловой импульс
   void applyImpulse(Node* n, vec3 J, vec3 at = {}, vec3 angular = {});
   int explode(vec3 center, float radius, float impulse, float upBias = .3f, uint32_t mask = ~0u, bool characters = true);   // сколько тел задето
+  bool ghosts = false;   // лучи и пробные фигуры проходят сквозь персонажей (карта толпы)
   bool raycast(vec3 from, vec3 to, Hit& h, const std::vector<uint64_t>& exclude = {}, uint32_t mask = ~0u) const;
   bool sphereCast(vec3 from, vec3 to, float r, Hit& h, const std::vector<uint64_t>& exclude = {}, uint32_t mask = ~0u) const;
   bool cast(const Shape& s, vec3 d, Hit& h, const std::vector<uint64_t>& exclude = {}, uint32_t mask = ~0u) const;          // любая форма летит на d

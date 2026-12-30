@@ -3,6 +3,7 @@
 #pragma once
 #include "../scene/node.h"
 #include "behaviors.h"
+#include "crowd.h"
 #include "../scene/world.h"
 #include "physics.h"
 #include <imgui.h>
@@ -25,6 +26,7 @@ struct Settings {
   float gravity = 9.8f; vec4 clearColor{.3f, .3f, .3f, 1};
   vec3 gravityDir{0, -1, 0};   // направление тяжести
   int physicsTps = 60;         // шагов физики в секунду
+  crowd::Config crowd;         // «общий мозг толпы»
   lazy::Config lazy;           // «ленивый мир»: что не видно, то не обновляется
   int maxPhysicsSteps = 6;     // больше шагов за кадр не делается (иначе физика идёт медленнее настоящего времени)
   phys::Config phys;           // точные настройки решателя
@@ -135,6 +137,8 @@ struct Runtime {
   // подсказка в журнал, если кадров мало, а упор — в один поток процессора (не чаще раза в 30 с); вызывается раз в кадр
   void perfHint();
   double hintAt = -100, slowSince = -1;
+  crowd::State crowd;                                            // карта проходимости, поля путей, общие решения
+  struct Thought { int now = -1, old = -1; double at = -1e9; }; std::unordered_map<std::string, Thought> thoughts;   // brain() в Lua: решение и предыдущее (ссылки)
   beh::Data beh;                                                  // поведения: состояние, образцы спавнеров
   std::map<std::string, Var, std::less<>> vars;                  // переменные игры: game_get/game_set в Lua, «Подбираемое», {имя} в надписях
   // перевод игры: res://translations.csv (ключ,ru,en,kk,…) — tr("ключ") в Lua, надписи с текстом-ключом переводятся сами
@@ -184,6 +188,6 @@ struct Runtime {
   std::vector<uint64_t> pendingFree; bool weLocked = false, escReleased = false;
   bool mouseDownPrev = false;
 };
-int benchWorld(int n, double seconds); int worldTest(); std::unique_ptr<Node> livingWorld(int n, bool chars);   // world_test.cpp: замер и проверка без окна
+int benchWorld(int n, double seconds); int worldTest(); int benchCrowd(int n, double seconds); int crowdTest(); std::unique_ptr<Node> livingWorld(int n, bool chars);   // world_test.cpp: замер и проверка без окна
 extern Runtime* active;   // текущая запущенная игра (для привязок)
 }

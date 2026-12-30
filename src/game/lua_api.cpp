@@ -491,6 +491,23 @@ static int m_disconnect(lua_State* L) {
 static int m_is_connected(lua_State* L) { NODE; const char* sig = luaL_checkstring(L, 2); sigList(L, n->id, sig, false); bool r = false;
   if (!lua_isnil(L, -1)) { int cnt = (int)lua_rawlen(L, -1); for (int i = 1; i <= cnt && !r; i++) { lua_rawgeti(L, -1, i); r = lua_rawequal(L, -1, 3); lua_pop(L, 1); } }
   lua_pushboolean(L, r); return 1; }
+// brain(имя, ситуация, функция, раз_в): думает один, а решением пользуются все, у кого те же имя и ситуация. Новое решение каждый замечает со своей задержкой
+static int m_brain(lua_State* L) {
+  NODE; Runtime* R = needRT(L); std::string key = luaL_checkstring(L, 2); luaL_checktype(L, 4, LUA_TFUNCTION); const double every = luaL_optnumber(L, 5, .25); const crowd::Config& c = R->cfg.crowd;
+  key += '|'; if (lua_istable(L, 3)) { lua_pushnil(L); while (lua_next(L, 3)) { key += luaL_tolstring(L, -1, nullptr); lua_pop(L, 2); key += ','; } } else { key += luaL_tolstring(L, 3, nullptr); lua_pop(L, 1); } if (!c.on) key += '#' + std::to_string(n->id);
+  Runtime::Thought& t = R->thoughts[key];
+  if (R->time - t.at >= every) { lua_pushvalue(L, 4); lua_pushvalue(L, 1); lua_call(L, 1, 1); Runtime::Thought& q = R->thoughts[key]; luaL_unref(L, LUA_REGISTRYINDEX, q.old); q.old = q.now == -1 ? LUA_NOREF : q.now; q.now = luaL_ref(L, LUA_REGISTRYINDEX); q.at = R->time; R->crowd.thoughts++; }
+  const Runtime::Thought& q = R->thoughts[key]; const bool late = q.old >= 0 && R->time - q.at < std::min((double)crowd::soulOf(n->id, c).delay, every * .9); lua_rawgeti(L, LUA_REGISTRYINDEX, late ? q.old : q.now); return 1;
+}
+static int m_soul(lua_State* L) {
+  NODE; const crowd::Soul s = crowd::soulOf(n->id, needRT(L)->cfg.crowd); lua_createtable(L, 0, 5);
+  auto put = [&](const char* k, float v) { lua_pushnumber(L, v); lua_setfield(L, -2, k); }; put("delay", s.delay); put("pace", s.pace); put("side", s.side); put("phase", s.phase); put("nerve", s.nerve); return 1;
+}
+static int m_way_to(lua_State* L) {   // куда шагать к цели в обход стен
+  NODE; Runtime* R = needRT(L); vec3 to; uint64_t key; if (Node* t = toNode(L, 2)) { to = t->global().pos(); key = t->id; } else { LVec* v = toVec(L, 2); if (!v) return luaL_typeerror(L, 2, "объект или Vector3"); to = vec3(v->v[0], v->v[1], v->v[2]); key = crowd::keyOf(to); }
+  const vec3 p = n->global().pos(); vec3 d = to - p; d.y = 0; bool hop = false; const float l = length(d); vec3 dir = l > 1e-3f ? d / l : vec3(); if (l > .3f) crowd::steer(*R, key, to, p, (float)luaL_optnumber(L, 3, 0), true, dir, hop);
+  push3(L, dir); lua_pushboolean(L, hop); return 2;
+}
 static int m_emit_signal(lua_State* L) { NODE; const char* sig = luaL_checkstring(L, 2); Runtime* R = needRT(L); emitArgs(R, L, n, sig, 3, lua_gettop(L) - 2); return 0; }
 static int m_call(lua_State* L) { NODE; const char* m = luaL_checkstring(L, 2); nodeGet(L, n, m, 1, true); if (!lua_isfunction(L, -1)) return luaL_error(L, "call: у %s нет функции %s", n->name.c_str(), m);
   lua_replace(L, 2); lua_remove(L, 1); lua_call(L, lua_gettop(L) - 1, LUA_MULTRET); return lua_gettop(L); }
@@ -756,6 +773,9 @@ static std::vector<Method>& methods() {
     {"is_playing", "Oscillator3D", m_bplaying, "is_playing()", "Едет ли сейчас."},
     {"play", "PathFollow3D", m_bplay, "play()", "Ехать по пути."}, {"play_backwards", "PathFollow3D", m_bback, "play_backwards()", "Ехать по пути назад."},
     {"stop", "PathFollow3D", m_bstop, "stop()", "Остановиться."}, {"is_playing", "PathFollow3D", m_bplaying, "is_playing()", "Едет ли сейчас."},
+    {"brain", "Node", m_brain, "brain(имя, ситуация, функция, раз_в=0.25)", "Общее решение толпы: функция(объект) вызывается одна на всех, у кого совпали имя и ситуация, остальные получают её ответ. Например: brain(\"страж\", {ворота, вижу}, function(я) return \"атака\" end)."},
+    {"soul", "Node", m_soul, "soul()", "Характер — свои постоянные числа у каждого объекта: delay (задержка реакции, с), pace (темп), side (−0.5…0.5), phase, nerve (0…1). Чтобы толпа не двигалась одинаково."},
+    {"way_to", "Node3D", m_way_to, "way_to(цель, прыжок=0)", "Направление, куда шагнуть, чтобы дойти до объекта или точки в обход стен. Считается один раз на всех, кто идёт к той же цели. Второе значение — пора прыгать."},
     {"play", "OverTime", m_bplay, "play()", "Начать (после конца — заново)."}, {"stop", "OverTime", m_bstop, "stop()", "Остановить на месте."}, {"is_playing", "OverTime", m_bplaying, "is_playing()", "Идёт ли сейчас."},
     {"play", "Rotator3D", m_bplay, "play()", "Начать вращение."}, {"stop", "Rotator3D", m_bstop, "stop()", "Остановить вращение."},
     {"start", "Spawner3D", m_bplay, "start()", "Начать создавать копии."}, {"stop", "Spawner3D", m_bstop, "stop()", "Перестать создавать."},

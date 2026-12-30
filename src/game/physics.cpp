@@ -233,7 +233,7 @@ int World::explode(vec3 c, float radius, float impulse, float upBias, uint32_t m
     else if (b.kind == 1 && characters) { b.n->put("velocity", b.n->v3("velocity") + dir * (impulse * k / std::max(b.n->f("mass"), .1f))); hit++; } }
   return hit;
 }
-static bool skip(const Body& b, const std::vector<uint64_t>& ex, uint32_t mask) { return b.kind == 3 || !(b.layer & mask) || (!ex.empty() && std::find(ex.begin(), ex.end(), b.n->id) != ex.end()); }
+static bool skip(const Body& b, const std::vector<uint64_t>& ex, uint32_t mask, bool ghosts = false) { return b.kind == 3 || (ghosts && b.kind == 1) || !(b.layer & mask) || (!ex.empty() && std::find(ex.begin(), ex.end(), b.n->id) != ex.end()); }
 bool World::raycast(vec3 from, vec3 to, Hit& h, const std::vector<uint64_t>& ex, uint32_t mask) const {
   vec3 d = to - from; float L = length(d), best = 2; if (L < 1e-8f || tree.root < 0) return false;
   // ближние узлы дерева первыми; дальше найденного касания не смотрим
@@ -242,7 +242,7 @@ bool World::raycast(vec3 from, vec3 to, Hit& h, const std::vector<uint64_t>& ex,
   std::pair<int, float> st[256]; int sp = 0; st[sp++] = {tree.root, enter(tree.n[tree.root].b)};
   while (sp) { auto e = st[--sp]; if (e.second >= best || e.second > 1) continue; const BoxTree::N& x = tree.n[e.first];
     if (x.l >= 0) { float a = enter(tree.n[x.l].b), b = enter(tree.n[x.r].b); if (sp > 253) continue; if (a < b) { st[sp++] = {x.r, b}; st[sp++] = {x.l, a}; } else { st[sp++] = {x.l, a}; st[sp++] = {x.r, b}; } continue; }
-    const Body& b = bodies[x.id]; if (skip(b, ex, mask)) continue; float t; vec3 n; for (auto& s : b.shapes) if (enter(s.box) < best && castRay(from, d, s, t, n) && t < best) { best = t; h = {from + d * t, n, b.n, t * L}; } }
+    const Body& b = bodies[x.id]; if (skip(b, ex, mask, ghosts)) continue; float t; vec3 n; for (auto& s : b.shapes) if (enter(s.box) < best && castRay(from, d, s, t, n) && t < best) { best = t; h = {from + d * t, n, b.n, t * L}; } }
   return best <= 1;
 }
 bool World::cast(const Shape& s, vec3 d, Hit& h, const std::vector<uint64_t>& ex, uint32_t mask) const {
@@ -256,7 +256,7 @@ static Shape ball(vec3 c, float r) { Shape s; s.type = 1; s.r = std::max(r, 1e-4
 bool World::sphereCast(vec3 from, vec3 to, float r, Hit& h, const std::vector<uint64_t>& ex, uint32_t mask) const { Shape s = ball(from, r); if (!cast(s, to - from, h, ex, mask)) return false; if (h.t == 0) h.pos = from - h.normal * s.r; return true; }
 std::vector<Node*> World::overlap(Shape s, uint32_t mask) const {
   std::vector<int> c; std::vector<Node*> r; vec3 n; float d; fitBox(s);
-  tree.query(s.box, [&](int i) { if (!skip(bodies[i], {}, mask)) for (auto& o : bodies[i].shapes) if (deepest(s, o, n, d)) { c.push_back(i); break; } }); std::sort(c.begin(), c.end()); for (int i : c) r.push_back(bodies[i].n); return r;
+  tree.query(s.box, [&](int i) { if (!skip(bodies[i], {}, mask, ghosts)) for (auto& o : bodies[i].shapes) if (deepest(s, o, n, d)) { c.push_back(i); break; } }); std::sort(c.begin(), c.end()); for (int i : c) r.push_back(bodies[i].n); return r;
 }
 std::vector<Node*> World::overlapSphere(vec3 c, float r, uint32_t mask) const { return overlap(ball(c, r), mask); }
 std::vector<Node*> World::overlapBox(const mat4& xf, vec3 half, uint32_t mask) const { Shape s; vec3 sc; s.R = unscaled(xf, sc); s.half = half * sc; return overlap(s, mask); }

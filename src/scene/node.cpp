@@ -620,6 +620,7 @@ void init() {
     c.props.back().visible = [](const Node& n) { return n.i("mode") == 0; };
     F(c, "speed", "Скорость", 3, 0, 10000, .01f).visible = [](const Node& n) { return n.i("mode") == 1; }; c.props.back().hint = "м/с";
     F(c, "stop_distance", "Остановиться за", 1.5f, 0, 10000, .01f).visible = [](const Node& n) { return n.i("mode") == 1; }; c.props.back().hint = "м";
+    B(c, "around", "Обходить стены", false).visible = [](const Node& n) { return n.i("mode") == 1; }; c.props.back().tip = "Путь считается один раз на всех, кто преследует эту цель (общий мозг толпы)";
     B(c, "look_at_target", "Смотреть на цель", true);
     c.signals = {"reached"}; }
   { auto& c = def("LookAt3D", "Node", "LookAt3D", "Поворот к цели: родитель всё время смотрит на цель осью −Z (турель, голова NPC, прожектор, камера наблюдения).", false);
