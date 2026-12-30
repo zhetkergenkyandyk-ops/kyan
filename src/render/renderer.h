@@ -119,6 +119,7 @@ uint32_t viewTex(View* v);              // bindless-индекс итогово�
 gpu::Image* viewImage(View* v);
 void viewSize(View* v, int& w, int& h);
 void resetHistory(View* v);
+void rewind(View* v);                  // как в самом первом кадре: и история, и счётчик кадров — одинаковые условия дают одинаковую картинку
 void setScale(View* v, float s);       // масштаб рендера 0.25..2: меньше 1 — TAA восстанавливает полное разрешение, больше 1 — суперсэмплинг
 float viewScale(View* v);               // действующий масштаб (с учётом maxScale)
 float maxScale(View* v);                // верхняя граница масштаба для размера вида: внутренняя картинка не больше 4K (200% в 1080p, ~150% в 1440p)

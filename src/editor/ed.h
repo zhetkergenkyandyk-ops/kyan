@@ -56,7 +56,7 @@ struct State {
   bool quit = false, manager = false, closeAsked = false; std::string clipboard; float dt = 1 / 60.f; double time = 0;
   std::vector<std::string> recentScenes, recentTypes;
   // окна
-  bool winSettings = false, winExport = false, winAbout = false, winDocs = false, winEditorSettings = false, winQuickOpen = false;
+  bool winSettings = false, winExport = false, winAbout = false, winDocs = false, winEditorSettings = false, winQuickOpen = false, winNight = false;
   std::string docsFocus;
   // вьюпорт
   bool previewSun = true, previewEnv = true, showGrid = true, showGizmos = true, showStats = false, realtime = true; int debugMode = 0;
@@ -107,7 +107,7 @@ void markAllDirty();
 // файлы сцен
 void newScene();
 bool openScene(const std::string& res);
-void settingsWindow();
+void settingsWindow(); void nightWindow();
 void openSettings(const std::string& tab);   // окно «Настройки проекта» на вкладке: general, fundamentals, physics, input, autoload
 bool saveTab(SceneTab* t, bool as);
 void saveAll();

@@ -42,5 +42,6 @@ bool open(game::Runtime& R, vec3 feet, vec3 dir, float dist);                   
 void slide(game::Runtime& R, vec3 feet, vec3& walk);                              // не войти в стену: гасит скорость поперёк занятой клетки
 bool flat(game::Runtime& R, vec3 p, float& y);                                   // пол вокруг ровный — высота без луча
 vec3 push(game::Runtime& R, const Node* n, vec3 feet, vec3 dir, bool& queue);    // расступиться; queue — впереди стоит тот, кто уже дошёл
+std::vector<vec3> reach(game::Runtime& R, vec3 from, float radius);               // куда отсюда можно дойти ногами (точки на полу через 2 м)
 uint64_t keyOf(vec3 p);                                                          // одна цель для тех, кто идёт почти в одно место
 }

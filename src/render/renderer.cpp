@@ -282,6 +282,7 @@ uint32_t viewTex(View* v) { return v ? v->outTex : 0; }
 gpu::Image* viewImage(View* v) { return v ? &v->out : nullptr; }
 void viewSize(View* v, int& w, int& h) { w = v ? v->w : 0; h = v ? v->h : 0; }
 void resetHistory(View* v) { if (v) v->reset = true; }
+void rewind(View* v) { if (!v) return; v->reset = true; v->frame = 0; v->hasPrev = v->hizPrevOK = v->rtValid = v->volValid = v->vxValid = false; v->rtSeen = v->vxSeen = 0; }
 void setScale(View* v, float s) {
   if (!v) return; s = clampf(s, .25f, 2.f); if (std::fabs(s - v->scale) < 1e-3f) return;
   float was = std::min(v->scale, maxScale(v)); v->scale = s;

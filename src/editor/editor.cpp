@@ -745,6 +745,7 @@ static void mainMenu() {
       if (ImGui::MenuItem("Открыть папку проекта")) openFolderExternally(S.projDir);
       ImGui::Separator();
       if (ImGui::MenuItem("Настройки проекта…")) S.winSettings = true;
+      if (ImGui::MenuItem("Ночной оптимизатор…")) S.winNight = true;
       if (ImGui::MenuItem("Экспорт игры…")) S.winExport = true;
       ImGui::EndMenu();
     }
@@ -1053,7 +1054,7 @@ void frame(VkCommandBuffer c, float dt) {
   // игра обновляется, даже если её вкладка не видна
   if (S.game && S.ws != 3) { game::Runtime::FrameIn fi; fi.dt = dt; fi.size = {800, 450}; S.game->update(fi); }
   rec::tick(dt);
-  createDialog(); scriptDialogs(); fsDialogs(); settingsWindow(); exportWindow(); aboutWindow(); editorSettings(); docsWindow(); quickOpen();
+  createDialog(); scriptDialogs(); fsDialogs(); settingsWindow(); exportWindow(); nightWindow(); aboutWindow(); editorSettings(); docsWindow(); quickOpen();
   drawResDialog(); drawAsks(); commandPalette();
   commit();
   if (app::shouldClose()) { glfwSetWindowShouldClose(app::win, 0); requestClose(); }

@@ -107,6 +107,7 @@ static std::vector<Cmd>& cmds() {
     {"Вид", "Полноэкранный режим", "Shift+F11", "ExternalLink", [] { app::toggleFullscreen(); }, nullptr},
     {"Вид", "Сбросить расположение панелей", "", "Panels2", [] { S.resetLayout = true; }, nullptr},
     {"Проект", "Настройки проекта…", "", "Tools", [] { S.winSettings = true; }, nullptr},
+    {"Проект", "Ночной оптимизатор…", "", "Ruler", [] { S.winNight = true; }, nullptr},
     {"Проект", "Экспорт игры…", "", "ExternalLink", [] { S.winExport = true; }, nullptr},
     {"Проект", "Импортировать файлы…", "", "Load", [] { auto r = pickExternalFile("Импорт в проект", std::string(modelFilePatterns()) + " *.png *.jpg *.jpeg *.tga *.bmp *.webp *.dds *.wav *.mp3 *.flac *.lua *.tscn"); if (!r.empty()) importExternal({r}, S.fsDir); }, nullptr},
     {"Проект", "Открыть папку проекта", "", "Folder", [] { openFolderExternally(S.projDir); }, nullptr},

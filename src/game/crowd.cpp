@@ -91,6 +91,12 @@ int steer(Runtime& R, uint64_t key, vec3 target, vec3 feet, float jump, bool alo
   vec3 aim = centre(path[std::min(n - 1, 1)]); if (length(to) < 12 && clear(feet, target)) aim = target; else for (int k = n - 1; k > 1; k = k * 2 / 3) if (clear(feet, centre(path[k]))) { aim = centre(path[k]); break; }
   vec3 d = aim - feet; d.y = 0; const float L = length(d); if (L < 1e-3f) return 0; dir = d / L; return 1;
 }
+std::vector<vec3> reach(Runtime& R, vec3 from, float radius) {
+  std::vector<vec3> out; State& S = R.crowd; const float s = R.cfg.crowd.cell; const int r = (int)(radius / s), w = 2 * r + 1, ox = (int)std::floor(from.x / s) - r, oz = (int)std::floor(from.z / s) - r, step = std::max(1, (int)(2 / s)); std::vector<uint8_t> was((size_t)w * w); std::vector<std::pair<int, float>> q = {{r * w + r, from.y}}; was[q[0].first] = 1; const int keep = S.probesLeft; S.probesLeft = 1 << 30;
+  for (size_t h = 0; h < q.size(); h++) { const int i = q[h].first, x = i % w, z = i / w; const float y = q[h].second; if (x % step == 0 && z % step == 0) out.push_back({(ox + x + .5f) * s, y, (oz + z + .5f) * s});
+    for (int k = 0; k < 4; k++) { const int a = x + DX[k], b = z + DZ[k]; if (a < 0 || b < 0 || a >= w || b >= w || was[b * w + a]) continue; const Cell* c = probe(R, ox + a, oz + b, y); if (!c || !c->ok || std::fabs(c->y - y) > .5f) continue; was[b * w + a] = 1; q.push_back({b * w + a, c->y}); } }
+  S.probesLeft = keep; return out;
+}
 // ---------------- личное пространство ----------------
 static void hash(Runtime& R) {
   State& S = R.crowd; if (S.hashedAt == R.physFrames) return; S.hashedAt = R.physFrames; S.bodies.clear(); S.heads.assign(4096, -1);

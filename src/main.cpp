@@ -25,6 +25,7 @@
 #include "editor/i18n.h"
 #include "editor/ed.h"
 #include "game/runtime.h"
+#include "game/night.h"
 #include "cli.h"
 #include <GLFW/glfw3.h>
 #include <stb_image.h>
@@ -560,6 +561,12 @@ int main(int argc, char** argv) {
   for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--phys-preset") s_physPreset = std::min(std::max(atoi(argv[i + 1]), 0), 2);
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--phys-test") return runPhysTest();
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--world-test") return game::worldTest(); else if (std::string(argv[i]) == "--crowd-test") return game::crowdTest();
+  // --optimize папка [--minutes 480] [--views 8] [--size 1280x720] [--tolerance 3] [--scene res://…] [--only shadows,lights,objects,materials,effects,settings]
+  { std::string dir, only; night::Options o; for (int i = 1; i < argc; i++) { std::string a = argv[i]; auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
+      if (a == "--night-test") return night::test(); else if (a == "--optimize") dir = next(); else if (a == "--minutes") o.minutes = atof(next().c_str()); else if (a == "--views") o.views = std::max(1, atoi(next().c_str())); else if (a == "--size") sscanf(next().c_str(), "%dx%d", &o.width, &o.height); else if (a == "--tolerance") o.tol = (float)atof(next().c_str());
+      else if (a == "--scene") o.scene = next(); else if (a == "--warm") o.frames = std::max(4, atoi(next().c_str())); else if (a == "--repeats") o.repeats = std::max(1, atoi(next().c_str())); else if (a == "--walk") o.play = (float)atof(next().c_str()); else if (a == "--only") only = next(); }
+    if (!only.empty()) { auto has = [&](const char* k) { return only.find(k) != std::string::npos; }; o.shadows = has("shadows"); o.lights = has("lights"); o.objects = has("objects"); o.materials = has("materials"); o.effects = has("effects"); o.settings = has("settings"); }
+    if (!dir.empty()) return night::run(fs::normalize(dir), o); }
   for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--bench-crowd") return game::benchCrowd(atoi(argv[i + 1]), 5);
   for (int i = 1; i + 2 < argc; i++) if (std::string(argv[i]) == "--world-save") { classdb::init(); return fs::writeText(argv[i + 1], saveScene(game::livingWorld(atoi(argv[i + 2]), argc > i + 3).get())) ? 0 : 1; }   // та же сцена — файлом
   for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--bench-world") return game::benchWorld(atoi(argv[i + 1]), 5);
