@@ -289,6 +289,7 @@ void init() {
   { auto& c = def("CharacterBody3D", "CollisionObject3D", "CharacterBody3D", "Тело персонажа: двигается кодом (velocity + move_and_slide()), скользит по стенам, стоит на полу.", true);
     V3(c, "velocity", "Скорость", {0, 0, 0}); auto& fa = F(c, "floor_max_angle", "Макс. угол пола", .785398f, 0, 1.5708f, .001f, "Пол и стены"); fa.degrees = true;
     F(c, "floor_snap_length", "Прилипание к полу", .12f, 0, 4, .01f, "Пол и стены").tip = "На сколько метров персонаж «дотягивается» вниз до пола на спусках и ступеньках (0 — не прилипать).";
+    { auto& p = F(c, "max_step_height", "Высота ступеньки", .35f, 0, 4, .01f, "Пол и стены"); p.hint = "м"; p.tip = "На ступеньки и бордюры не выше этого персонаж поднимается сам, без прыжка. 0 — не подниматься."; }
     B(c, "floor_stop_on_slope", "Не съезжать со склона", true, "Пол и стены").tip = "Стоя на склоне без движения, персонаж не сползает вниз под тяжестью.";
     B(c, "slide_on_ceiling", "Скользить по потолку", true, "Пол и стены").tip = "Выключено — ударившись головой о потолок, персонаж теряет и горизонтальную скорость.";
     I(c, "max_slides", "Итераций скольжения", 6, 1, 32, "Пол и стены").tip = "Сколько раз за шаг персонаж выталкивается из стен; больше — точнее в узких местах.";
@@ -331,10 +332,10 @@ void init() {
     F(c, "fluid_surface", "Уровень поверхности", 0, -1e4f, 1e4f, .01f, "Жидкость").visible = fl;
     F(c, "fluid_density", "Плотность, кг/м³", 1000, 0, 20000, 1, "Жидкость").visible = fl;
     F(c, "fluid_drag", "Вязкость", 1.5f, 0, 100, .01f, "Жидкость").visible = fl;
-    c.signals = {"body_entered(body)", "body_exited(body)"}; }
+    c.signals = {"body_entered(body)", "body_exited(body)", "area_entered(area)", "area_exited(area)"}; }
   { auto& c = def("CollisionShape3D", "Node3D", "CollisionShape3D", "Форма столкновений для физического тела (родителя).", true);
-    E(c, "shape", "Форма", "Коробка=BoxShape3D,Сфера=SphereShape3D,Капсула=CapsuleShape3D,Цилиндр=CylinderShape3D,По сетке модели=ConcavePolygonShape3D", 0).tip =
-      "ConcavePolygonShape3D берёт треугольники из MeshInstance3D: родителя тела или соседей формы. Только для StaticBody3D.";
+    E(c, "shape", "Форма", "Коробка=BoxShape3D,Сфера=SphereShape3D,Капсула=CapsuleShape3D,Цилиндр=CylinderShape3D,По сетке модели=ConcavePolygonShape3D,Выпуклая оболочка=ConvexPolygonShape3D", 0).tip =
+      "«По сетке» берёт треугольники из MeshInstance3D (родителя тела или соседей формы) — для неподвижных тел. «Выпуклая оболочка» обтягивает ту же модель — для падающих и движущихся.";
     V3(c, "size", "Размер", {1, 1, 1}).visible = [](const Node& n) { return n.i("shape") == 0; };
     F(c, "radius", "Радиус", .5f, .001f, 1e4f, .01f).visible = [](const Node& n) { int s = n.i("shape"); return s >= 1 && s <= 3; };
     F(c, "height", "Высота", 2, .001f, 1e4f, .01f).visible = [](const Node& n) { int s = n.i("shape"); return s == 2 || s == 3; };
@@ -981,6 +982,16 @@ void Node::set(const std::string& k, const Var& v) {
   }
   p[k] = x;
 }
+void Node::put(std::string_view k, vec3 v) {
+  auto it = p.find(k); if (it == p.end() || it->second.t != Var::VEC3) { set(std::string(k), Var::Vec3(v)); return; }
+  it->second.v = vec4(v, 0); if (k == "position" || k == "rotation" || k == "scale") tver++; else ver++;
+}
+void Node::putPose(const mat4& L) {
+  vec3 r; float m = L(1, 2); if (std::fabs(m) < .99999f) r = {std::asin(-m), std::atan2(L(0, 2), L(2, 2)), std::atan2(L(1, 0), L(1, 1))}; else r = {m < 0 ? PI * .5f : -PI * .5f, std::atan2(-L(2, 0), L(0, 0)), 0};
+  put("position", L.pos()); put("rotation", r); const vec3 s = v3("scale"); lcM = L; for (int c = 0; c < 3; c++) for (int k = 0; k < 3; k++) lcM.m[c * 4 + k] *= s[c];   // матрица — сразу, точнее и без синусов
+  lcR = r; lcS = s; lcRS = lcSp = true; lcT = tver;
+}
+std::atomic<uint64_t> Node::sver{1};
 mat4 eulerTRS(vec3 pos, vec3 r, vec3 s) { return translate(pos) * rotY(r.y) * rotX(r.x) * rotZ(r.z) * scale(s); }
 void decompose(const mat4& m, vec3& pos, vec3& rot, vec3& scl) {
   pos = m.pos(); vec3 c0 = m.col(0), c1 = m.col(1), c2 = m.col(2);
@@ -1036,12 +1047,12 @@ void Node::setGlobalPos(vec3 p) {
   set("position", Var::Vec3(lp));
 }
 Node* Node::add(std::unique_ptr<Node> n, int at) {
-  Node* r = n.get(); r->parent = this; std::string nm = r->name; uniqueName(nm); r->name = nm;
+  sver++; Node* r = n.get(); r->parent = this; std::string nm = r->name; uniqueName(nm); r->name = nm;
   if (at < 0 || at > (int)children.size()) children.push_back(std::move(n)); else children.insert(children.begin() + at, std::move(n));
   return r;
 }
 std::unique_ptr<Node> Node::detach() {
-  if (!parent) return nullptr;
+  if (!parent) return nullptr; sver++;
   auto& ch = parent->children; for (size_t i = 0; i < ch.size(); i++) if (ch[i].get() == this) { auto u = std::move(ch[i]); ch.erase(ch.begin() + i); u->parent = nullptr; return u; }
   return nullptr;
 }

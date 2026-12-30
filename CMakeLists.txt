@@ -84,6 +84,8 @@ target_compile_options(quanta PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-O2 -Wno-unused-
 # нейросеть «Авто-персонажа»: без -O3 компилятор не векторизует свёртки
 file(GLOB AUTOANIM_SRC ${CMAKE_SOURCE_DIR}/src/autoanim/*.cpp)
 set_source_files_properties(${AUTOANIM_SRC} PROPERTIES COMPILE_OPTIONS "-O3")
+# физика: горячие циклы решателя и столкновений (корни — одной командой процессора, без проверки errno)
+set_source_files_properties(${CMAKE_SOURCE_DIR}/src/game/solver.cpp ${CMAKE_SOURCE_DIR}/src/game/collide.cpp PROPERTIES COMPILE_OPTIONS "-O3;-fno-math-errno;-fno-trapping-math")
 # .vzm: арифметика должна совпадать с JS-декодером побитово — без слияния умножения со сложением (FMA)
 # .nsub: уточнение считается одинаково в сборщике и в движке на любой машине
 set_source_files_properties(${CMAKE_SOURCE_DIR}/src/render/vzm.cpp ${CMAKE_SOURCE_DIR}/src/render/nsub.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")

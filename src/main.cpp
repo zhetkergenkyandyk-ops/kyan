@@ -290,7 +290,7 @@ static int runPhysBench(int n, int steps) {
   printf("  step (тела и области): %8.3f мс/шаг\n", tStep / steps);
   printf("  последние %d шагов:    %8.3f мс/шаг (куча улеглась)\n", lastN, tLast / lastN);
   printf("  подпись положений: %.4f, в движении: %d\n", sig, awake);
-  printf("  потоков: %d, полос в последнем шаге: %d (QUANTA_PHYS_MT=0 — один поток)\n", w.lastLanes, w.lastRegions);
+  printf("  потоков: %d, контактов: %d, цветов: %d, тел в расчёте: %d\n", w.lastLanes, w.contacts, w.colors, w.awake);
   fflush(stdout); return 0;
 }
 
@@ -310,7 +310,7 @@ static int runPhysTest() {
     fl->set("position", Var::Vec3({0, -.5f, 0})); fl->set("rotation", Var::Vec3(rot)); fl->set("friction", Var::Float(fr)); fl->set("bounce", Var::Float(bo)); return root->add(std::move(fl)); };
   auto rigid = [&](Node* root, int t, vec3 pos, vec3 size, float r = .5f) { auto b = makeNode("RigidBody3D", "Body"); b->add(shape(t, size, r, 2)); b->set("position", Var::Vec3(pos)); return root->add(std::move(b)); };
   auto run = [](phys::World& w, Node* root, float sec, const std::function<void(int)>& each = nullptr) { int tps; physPreset(w, tps); int n = (int)std::lround(sec * tps), k = tps / 60;
-    for (int i = 0; i < n; i++) { w.sync(root); w.step(1.f / tps); w.notePlatforms(); if (each && (i + 1) % k == 0) each((i + 1) / k - 1); } };
+    for (int i = 0; i < n; i++) { w.sync(root); w.step(1.f / tps); if (each && (i + 1) % k == 0) each((i + 1) / k - 1); } };
   auto check = [&](const char* name, bool ok, const char* fmt, double a, double b = 0) { printf("  [%s] %-44s ", ok ? " OK " : "FAIL", name); printf(fmt, a, b); printf("\n"); if (!ok) fails++; };
   printf("\n=== Quanta: проверка физики%s ===\n", s_physPreset == 1 ? " («Точно»: 120 Гц, 8 подшагов)" : s_physPreset == 2 ? " («Очень точно»: 240 Гц, 16 подшагов)" : "");
   { // 1. упругий мяч: высота отскока ≈ e² · h
@@ -459,6 +459,63 @@ static int runPhysTest() {
     j2->set("use_limit", Var::Bool(true)); j2->set("lower_limit", Var::Float(-.5f)); j2->set("upper_limit", Var::Float(.8f));
     phys::World w2; run(w2, root2.get(), 3); mat4 G = l->global(); float ang = std::atan2(G.col(0).y, G.col(0).x);
     check("предел петли (−0,5…0,8): рычаг упал до −0,5 рад", std::fabs(ang + .5f) < .02f, "угол %.3f", ang); }
+  auto mover = [&](Node* root, vec3 pos) { auto c = makeNode("CharacterBody3D", "Hero"); c->add(shape(2, {}, .35f, 1.8f)); c->set("position", Var::Vec3(pos)); return root->add(std::move(c)); };
+  auto stat = [&](Node* root, vec3 pos, vec3 size, vec3 rot = {}, const char* type = "StaticBody3D") { auto b = makeNode(type, "Block"); b->add(shape(0, size)); b->set("position", Var::Vec3(pos)); b->set("rotation", Var::Vec3(rot)); return root->add(std::move(b)); };
+  // персонаж идёт: тяжесть + заданная горизонтальная скорость, как в обычном скрипте
+  auto walk = [](phys::World& w, Node* root, Node* c, vec3 v, float sec, const std::function<void(int)>& each = nullptr) { int n = (int)std::lround(sec * 60); for (int i = 0; i < n; i++) { w.sync(root); float vy = c->v3("velocity").y; c->set("velocity", Var::Vec3({v.x, w.st(c).onFloor ? 0 : vy - 9.8f / 60, v.z})); w.moveAndSlide(c, 1 / 60.f); w.sync(root); w.step(1 / 60.f); if (each) each(i); } };
+  { // 27. персонаж: стоит, идёт ровно, упирается в стену, поднимается по ступенькам, не лезет на крутой склон
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), 1, 0); Node* c = mover(root.get(), {0, 1.2f, 0}); phys::World w; walk(w, root.get(), c, {}, 1); vec3 p0 = c->global().pos();
+    check("персонаж встал на пол (y = 0,9)", std::fabs(p0.y - .9f) < .003f && w.st(c).onFloor, "y = %.4f", p0.y);
+    int off = 0; walk(w, root.get(), c, {3, 0, 0}, 2, [&](int) { off += !w.st(c).onFloor; }); vec3 p = c->global().pos();
+    check("персонаж прошёл 6 м за 2 с, не отрываясь от пола", std::fabs(p.x - p0.x - 6) < .02f && std::fabs(p.y - .9f) < .003f && !off, "путь %.3f м, в воздухе %.0f шагов", p.x - p0.x, off);
+    stat(root.get(), {p.x + 3, 1, 0}, {1, 4, 20}); walk(w, root.get(), c, {3, 0, 1}, 3); vec3 q = c->global().pos();
+    check("персонаж скользит вдоль стены", std::fabs(q.x - (p.x + 2.5f - .35f)) < .01f && q.z > 2.5f && w.st(c).onWall, "до стены %.4f м, вдоль %.2f м", p.x + 2.5f - .35f - q.x, q.z);
+    auto r2 = makeNode("Node3D", "T"); floorOf(r2.get(), 1, 0); for (int i = 0; i < 8; i++) stat(r2.get(), {2 + i * .4f + 5, .1f + i * .2f - 1, 0}, {10, 2, 4}); Node* d = mover(r2.get(), {0, 1, 0});
+    for (auto& ch : r2->children) if (ch->name.rfind("Block", 0) == 0) { vec3 bp = ch->v3("position"); bp.y -= 0; ch->set("position", Var::Vec3(bp)); }
+    phys::World w2; walk(w2, r2.get(), d, {}, .5f); walk(w2, r2.get(), d, {3, 0, 0}, 3); vec3 e = d->global().pos();
+    check("персонаж поднялся по лестнице (8 ступеней по 20 см)", e.y > .9f + 1.45f && e.x > 6, "высота %.2f м, путь %.2f м", e.y - .9f, e.x);
+    auto r3 = makeNode("Node3D", "T"); floorOf(r3.get(), 1, 0); stat(r3.get(), {4, 0, 0}, {6, .5f, 6}, {0, 0, 1.05f}); Node* g = mover(r3.get(), {0, 1, 0}); phys::World w3; walk(w3, r3.get(), g, {}, .5f); walk(w3, r3.get(), g, {4, 0, 0}, 3); vec3 gp = g->global().pos();
+    check("персонаж не взбирается на склон 60°", gp.y < 1.05f, "высота %.2f м, x = %.2f", gp.y, gp.x);
+    auto r4 = makeNode("Node3D", "T"); floorOf(r4.get(), 1, 0); stat(r4.get(), {4.2f, 0, 0}, {8, .5f, 6}, {0, 0, .52f}); Node* s = mover(r4.get(), {0, 1, 0}); phys::World w4; walk(w4, r4.get(), s, {}, .5f); int air = 0; walk(w4, r4.get(), s, {3, 0, 0}, 1.6f, [&](int) { air += !w4.st(s).onFloor; }); vec3 sp = s->global().pos(); walk(w4, r4.get(), s, {}, 1); vec3 sq = s->global().pos();
+    check("персонаж поднялся по склону 30° и не сползает", std::fabs(sp.y - 1.587f) < .02f && air <= 1 && length(sq - sp) < .005f, "высота %.2f м, сполз на %.4f м", sp.y, length(sq - sp)); }
+  { // 28. персонаж: не пролетает стену на 200 м/с, едет на платформе, толкает ящик, не проходит в щель
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), 1, 0); Node* c = mover(root.get(), {0, 1, 0}); stat(root.get(), {5, 2, 0}, {.1f, 4, 40}); phys::World w; walk(w, root.get(), c, {}, .3f); walk(w, root.get(), c, {200, 0, 0}, .5f);
+    check("персонаж 200 м/с не прошёл сквозь стену 10 см", c->global().pos().x < 4.7f, "x = %.3f", c->global().pos().x);
+    auto r2 = makeNode("Node3D", "T"); Node* pl = stat(r2.get(), {0, 0, 0}, {6, .5f, 6}, {}, "AnimatableBody3D"); Node* d = mover(r2.get(), {0, 1.3f, 0}); Node* box = rigid(r2.get(), 0, {1.5f, .75f, 0}, {1, 1, 1}); phys::World w2; walk(w2, r2.get(), d, {}, .5f); vec3 a0 = d->global().pos(), b0 = box->global().pos();
+    for (int i = 0; i < 120; i++) { vec3 pp = pl->v3("position"); pp += vec3(2, .5f, 0) / 60.f; pl->set("position", Var::Vec3(pp)); walk(w2, r2.get(), d, {}, 1 / 60.f); }
+    check("платформа везёт персонажа (4 м вбок, 1 м вверх)", length(d->global().pos() - a0 - vec3(4, 1, 0)) < .05f, "отстал на %.3f м", length(d->global().pos() - a0 - vec3(4, 1, 0)));
+    check("платформа везёт ящик", length(box->global().pos() - b0 - vec3(4, 1, 0)) < .25f, "отстал на %.3f м", length(box->global().pos() - b0 - vec3(4, 1, 0)));
+    auto r3 = makeNode("Node3D", "T"); floorOf(r3.get(), .5f, 0); Node* m = mover(r3.get(), {0, 1, 0}); Node* bx = rigid(r3.get(), 0, {1.5f, .5f, 0}, {1, 1, 1}); bx->set("mass", Var::Float(20)); phys::World w3; walk(w3, r3.get(), m, {}, .3f); walk(w3, r3.get(), m, {3, 0, 0}, 2);
+    check("персонаж толкает ящик", bx->global().pos().x > 3, "ящик уехал на %.2f м", bx->global().pos().x - 1.5f);
+    auto r4 = makeNode("Node3D", "T"); floorOf(r4.get(), 1, 0); stat(r4.get(), {3, 1, .8f}, {2, 2, 1}); stat(r4.get(), {3, 1, -.8f}, {2, 2, 1}); Node* s = mover(r4.get(), {0, 1, 0}); phys::World w4; walk(w4, r4.get(), s, {}, .3f); walk(w4, r4.get(), s, {4, 0, 0}, 3);
+    check("персонаж (0,7 м) не пролез в щель 0,6 м", s->global().pos().x < 2.2f, "x = %.2f", s->global().pos().x); }
+  { // 29. цилиндр: стоит на торце, катится на боку; оболочка по сетке модели падает и ложится; сетка — пол
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), .6f, 0); Node* a = rigid(root.get(), 3, {0, 1.1f, 0}, {}, .5f), *b = rigid(root.get(), 3, {4, .6f, 0}, {}, .5f); b->set("rotation", Var::Vec3({PI / 2, 0, 0})); b->set("linear_velocity", Var::Vec3({2, 0, 0}));
+    auto hb = makeNode("RigidBody3D", "Hull"); { auto cs = makeNode("CollisionShape3D", "S"); cs->set("shape", Var::Int(5)); auto mi = makeNode("MeshInstance3D", "M"); mi->set("mesh", Var::Int(1)); hb->add(std::move(cs)); hb->add(std::move(mi)); } hb->set("position", Var::Vec3({-4, 2, 0})); hb->set("rotation", Var::Vec3({.3f, .2f, .4f})); Node* h = root->add(std::move(hb));
+    phys::World w; run(w, root.get(), 3); mat4 A = a->global(), B = b->global(), H = h->global(); float up = std::max({std::fabs(H.col(0).y), std::fabs(H.col(1).y), std::fabs(H.col(2).y)});
+    check("цилиндр стоит на торце", std::fabs(A.pos().y - 1) < .01f && A.col(1).y > .999f, "y = %.3f, ось %.4f", A.pos().y, A.col(1).y);
+    check("цилиндр катится на боку", std::fabs(B.pos().y - .5f) < .01f && std::fabs(B.col(1).y) < .01f && B.pos().x > 5, "y = %.3f, уехал на %.2f м", B.pos().y, B.pos().x - 4);
+    check("выпуклая оболочка куба легла гранью", up > .999f && std::fabs(H.pos().y - .5f) < .02f, "ось вверх %.4f, y = %.3f", up, H.pos().y);
+    auto r2 = makeNode("Node3D", "T"); auto fl = makeNode("StaticBody3D", "F"); { auto cs = makeNode("CollisionShape3D", "S"); cs->set("shape", Var::Int(4)); auto mi = makeNode("MeshInstance3D", "M"); mi->set("mesh", Var::Int(1)); mi->set("size", Var::Vec3({40, 1, 40})); mi->set("subdivide", Var::Int(8)); fl->add(std::move(cs)); fl->add(std::move(mi)); } fl->set("position", Var::Vec3({3, -.5f, 1})); fl->set("rotation", Var::Vec3({0, .7f, 0})); r2->add(std::move(fl));
+    Node* bx = rigid(r2.get(), 0, {0, 1, 0}, {1, 1, 1}), *sp = rigid(r2.get(), 1, {3, 1, 0}, {}, .5f); sp->set("linear_velocity", Var::Vec3({3, 0, 0})); Node* ch = mover(r2.get(), {-4, 1, 0}); phys::World w2; float hop = 0; walk(w2, r2.get(), ch, {2, 0, .5f}, 1); walk(w2, r2.get(), ch, {2, 0, .5f}, 2, [&](int) { hop = std::max(hop, std::fabs(sp->global().pos().y - .5f)); });
+    check("пол-сетка: ящик лежит, шар катится без подскоков", std::fabs(bx->global().pos().y - .5f) < .01f && hop < .005f, "ящик y = %.3f, подскок %.4f м", bx->global().pos().y, hop);
+    check("пол-сетка: персонаж идёт", std::fabs(ch->global().pos().y - .9f) < .01f && ch->global().pos().x > 1.5f, "y = %.3f, x = %.2f", ch->global().pos().y, ch->global().pos().x); }
+  { // 30. сон: спящая башня просыпается, когда уходит опора; пуля не пролетает сквозь спящий ящик; гайка Джанибекова переворачивается
+    auto root = makeNode("Node3D", "T"); floorOf(root.get(), .6f, 0); Node* st = stat(root.get(), {0, .5f, 0}, {2, 1, 2}); Node* b = rigid(root.get(), 0, {0, 1.5f, 0}, {1, 1, 1}); b->set("bounce", Var::Float(0)); phys::World w; run(w, root.get(), 2); bool slept = w.body(b)->asleep; st->set("position", Var::Vec3({10, .5f, 0})); run(w, root.get(), 2);
+    check("спящий ящик проснулся, когда убрали опору", slept && std::fabs(b->global().pos().y - .5f) < .01f, "y = %.3f", b->global().pos().y);
+    Node* t = rigid(root.get(), 1, {-20, .5f, 0}, {}, .1f); t->set("gravity_scale", Var::Float(0)); t->set("mass", Var::Float(5)); t->set("linear_velocity", Var::Vec3({250, 0, 0})); run(w, root.get(), .5f);
+    check("пуля 250 м/с сбила спящий ящик", b->global().pos().x > .3f, "сдвинут на %.2f м", b->global().pos().x);
+    auto r2 = makeNode("Node3D", "T"); Node* n = rigid(r2.get(), 0, {}, {.4f, .1f, 1}); for (const char* k : {"gravity_scale", "linear_damp", "angular_damp"}) n->set(k, Var::Float(0)); n->set("angular_velocity", Var::Vec3({10, .01f, 0})); phys::World w2; int flips = 0; float side = 1; run(w2, r2.get(), 10, [&](int) { float x = n->global().col(0).x; if (x * side < -.5f) { flips++; side = -side; } });
+    check("гайка Джанибекова: тело само переворачивается", flips >= 1, "переворотов за 10 с: %.0f", flips); }
+  { // 31. лучи и пробная сфера: точные ответы по всем формам
+    auto root = makeNode("Node3D", "T"); for (int k = 0; k < 4; k++) { auto b = makeNode("StaticBody3D", "S"); b->add(shape(k, {1, 1, 1}, .5f, 2)); b->set("position", Var::Vec3({5, 0, k * 10.f})); root->add(std::move(b)); } phys::World w; w.sync(root.get()); float worst = 0; int hits = 0;
+    for (int k = 0; k < 4; k++) { phys::Hit h; if (w.raycast({0, .1f, k * 10.f}, {10, .1f, k * 10.f}, h)) { hits++; worst = std::max(worst, std::fabs(h.t - (k == 1 ? 5 - std::sqrt(.24f) : 4.5f)) + (k == 1 ? 0 : length(h.normal - vec3(-1, 0, 0)))); } }
+    for (int k = 0; k < 4; k++) { phys::Hit h; if (w.sphereCast({0, .1f, k * 10.f}, {10, .1f, k * 10.f}, .25f, h)) { hits++; worst = std::max(worst, std::fabs(h.t - (k == 1 ? 5 - std::sqrt(.75f * .75f - .01f) : 4.25f))); } }
+    check("лучи и сфера: 8 касаний, точность", hits == 8 && worst < 1e-3f, "касаний %.0f, ошибка %.5f м", hits, worst); }
+  { // 32. один и тот же итог на любом числе потоков; крупная куча засыпает
+    double sig[2]; int asleep = 0; for (int k = 0; k < 2; k++) { auto root = makeNode("Node3D", "T"); floorOf(root.get(), .6f, 0); std::vector<Node*> bs; for (int i = 0; i < 343; i++) { Node* b = rigid(root.get(), i % 5 == 4 ? 3 : i % 7 == 6 ? 2 : 0, {(i % 7) * 1.15f, .6f + (i / 49) * 2.2f, (i / 7 % 7) * 1.15f}, {1, 1, 1}, .45f); b->set("rotation", Var::Vec3({.3f * std::sin(i * 2.1f), i * .7f, .3f * std::cos(i * 1.3f)})); bs.push_back(b); }
+      phys::World w; physPreset(w, asleep); w.cfg.threads = k; for (int i = 0; i < 960; i++) { w.sync(root.get()); w.step(1 / 60.f); } sig[k] = 0; asleep = 0; for (Node* b : bs) { vec3 p = b->global().pos(); sig[k] += p.x * 1.3 + p.y * 7.1 + p.z * .7; asleep += w.body(b)->asleep; } }
+    check("куча из 343 тел: итог не зависит от потоков", sig[0] == sig[1], "%.6f и %.6f", sig[0], sig[1]); check("куча из 343 тел успокоилась за 16 с", asleep > 300, "спят %.0f из 343", asleep); }
   // 25. готовые детали палитры: 8 с симуляции на полу — ничего не «взрывается» и не улетает, суставы держатся
   for (const char* id : {"pendulum", "chain", "rope_bridge", "hinged_door", "seesaw", "windmill", "spring_platform", "wrecking_ball", "newton_cradle", "ragdoll", "car", "water_pool"}) {
     auto root = makeNode("Node3D", "T"); floorOf(root.get(), .6f, 0); Node* part = root->add(ed::buildPart(id));

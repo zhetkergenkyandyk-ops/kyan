@@ -15,5 +15,9 @@ template <class F> void each(size_t n, size_t grain, F&& f) { parallelFor(n, gra
 // «дорожки»: lanes задач, каждая — в одном потоке целиком (своя память для рабочих данных), работу берут из общего
 // счётчика; дорожек больше, чем потоков, — лишние просто найдут счётчик пустым
 void lanes(size_t lanes, const std::function<void(size_t lane)>& fn);
+// цепочка стадий: следующая начинается, когда готовы все куски предыдущей. Потоки входят один раз и между стадиями не
+// засыпают — так дёшево гонять сотни коротких стадий (решатель физики). Каждой стадии — номер и размер; порядок кусков не задан
+struct Stage { int op, arg; size_t n, grain; };
+void chain(const Stage* s, size_t count, const std::function<void(const Stage&, size_t, size_t)>& fn, int maxThreads = 256);
 void shutdown();   // остановить рабочие потоки (при выходе; пул поднимется снова при следующем вызове)
 }

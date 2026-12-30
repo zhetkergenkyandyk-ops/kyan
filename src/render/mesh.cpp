@@ -289,8 +289,7 @@ GpuMesh* upload(const MeshData& d, bool clusters) {
   size_t vb = d.v.size() * sizeof(Vertex), ib = I.size() * 4; g->iOff = (vb + 255) / 256 * 256;
   VkBufferUsageFlags u = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
   if (gpu::rtSupported) u |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;   // из сетки строится BLAS для лучей
-  g->buf = gpu::buffer(g->iOff + ib, u, false, true);
-  gpu::upload(g->buf, 0, d.v.data(), vb); gpu::upload(g->buf, g->iOff, I.data(), ib);
+  if (gpu::dev) { g->buf = gpu::buffer(g->iOff + ib, u, false, true); gpu::upload(g->buf, 0, d.v.data(), vb); gpu::upload(g->buf, g->iOff, I.data(), ib); }   // без видеокарты (проверки физики) сетка живёт только в памяти
   g->count = g->clu ? g->clu->baseCount : (uint32_t)d.i.size(); g->box = d.box; g->idx = d.i; g->pos.reserve(d.v.size());
   for (auto& v : d.v) g->pos.push_back({v.px, v.py, v.pz});
   return g;

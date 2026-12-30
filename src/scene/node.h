@@ -83,6 +83,8 @@ struct Node {
   // время выполнения
   int luaEnv = -1; bool ready = false, freed = false, inTree = false;
   mat4 prevGlobal; bool hasPrev = false; void* rt = nullptr;   // rt — данные физики/таймера
+  mutable int phys = -1;                       // место тела в мире физики (проверяется: миров может быть несколько)
+  static std::atomic<uint64_t> sver;           // состав деревьев: растёт при каждом добавлении и удалении узла
   // версии свойств: ver — любое изменение, tver — положение/поворот/масштаб (по ним рендер кэширует материал, сетку и матрицы)
   uint32_t ver = 1, tver = 1;
   mutable std::shared_ptr<void> rcache;        // кэш рендера (заполняет world)
@@ -99,6 +101,7 @@ struct Node {
   const ClassDef* cls() const;                 // описание класса (кэшируется по type)
   const Var& get(std::string_view k) const;
   void set(const std::string& k, const Var& v);
+  void put(std::string_view k, vec3 v);        // то же для Vector3, без лишних копий (физика пишет положения и скорости каждый шаг)
   float f(std::string_view k) const { return (float)get(k).num(); }
   int i(std::string_view k) const { return (int)get(k).num(); }
   bool b(std::string_view k) const { return get(k).truthy(); }
@@ -113,6 +116,7 @@ struct Node {
   void setGlobal(const mat4& g);
   void setGlobalPos(vec3 p);                   // только положение в мире (поворот и масштаб не трогаются и не пересчитываются)
   void setLocal(const mat4& m);
+  void putPose(const mat4& L);                 // местные положение и поворот (L — без масштаба; масштаб узла остаётся): быстрый путь физики
   Node* add(std::unique_ptr<Node> n, int at = -1);
   std::unique_ptr<Node> detach();
   int index() const;

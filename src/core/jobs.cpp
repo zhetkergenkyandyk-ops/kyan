@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <deque>
 #include <exception>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -80,6 +81,16 @@ void parallelFor(size_t n, size_t grain, const std::function<void(size_t, size_t
 
 void lanes(size_t n, const std::function<void(size_t)>& fn) {
   parallelFor(n, 1, [&](size_t a, size_t b) { for (size_t i = a; i < b; i++) fn(i); });
+}
+
+void chain(const Stage* s, size_t count, const std::function<void(const Stage&, size_t, size_t)>& fn, int maxThreads) {
+  int T = t_depth > 0 ? 1 : std::min(total(), maxThreads);
+  if (T <= 1) { for (size_t i = 0; i < count; i++) if (s[i].n) fn(s[i], 0, s[i].n); return; }
+  struct alignas(64) C { std::atomic<size_t> next{0}, done{0}; }; std::unique_ptr<C[]> c(new C[count]);
+  lanes(T, [&](size_t) {
+    for (size_t i = 0; i < count; i++) { const Stage& S = s[i]; size_t chunks = (S.n + S.grain - 1) / S.grain;
+      for (size_t k; (k = c[i].next.fetch_add(1, std::memory_order_relaxed)) < chunks;) { fn(S, k * S.grain, std::min(S.n, (k + 1) * S.grain)); c[i].done.fetch_add(1, std::memory_order_release); }
+      for (int spin = 0; c[i].done.load(std::memory_order_acquire) < chunks; spin++) if (spin > 4000) std::this_thread::yield(); } });
 }
 
 void shutdown() {
