@@ -1,0 +1,1205 @@
+# tr UI strings: Russian key <TAB> translation (missing strings fall back to English)
+AgX сочный	AgX canlı
+GI воксели	GI vokseller
+GI конусы	GI konileri
+Lua-консоль	Lua konsolu
+T = {0} с	T = {0} sn
+Аа	Aa
+Автозагрузка	Otomatik yükleme
+Автозапуск	Otomatik başlat
+Азимут	Azimut
+Амортизатор	Amortisör
+Анимация	Animasyon
+Аптечка	İlk yardım çantası
+Арка	Kemer
+Ассеты	Varlıklar
+Аудио	Ses
+Базовый {0}D	Temel {0}D
+Балка	Kiriş
+Бассейн	Havuz
+Батут	Trambolin
+Бег	Koşu
+Бедро	Uyluk
+Бежит	Koşuyor
+Без SSAO	SSAO yok
+Без вращения	Dönmesiz
+Без описания	Açıklama yok
+Белая точка	Beyaz noktası
+Белый	Beyaz
+Берёза	Huş
+Бессмертный	Ölümsüz
+Библиотека	Kütüphane
+Ближняя	Yakın
+Бортик	Kenar
+Бочка	Varil
+Быстро:	Hızlı:
+В избранное	Favorilere ekle
+В конце	Sonunda
+В осях зоны	Bölge eksenlerinde
+В пределах	Sınırlı
+Вариант	Varyant
+Варианты	Varyantlar
+Вверх	Yukarı
+Ведущее	Çekiş tekeri
+Вертикальный	Dikey
+Ветер	Rüzgar
+Взрыв	Patlama
+Взрыв (сила)	Patlama (kuvvet)
+Взрывность	Patlayıcılık
+Вид	Görünüm
+Вид сбоку	Yandan görünüm
+Видеокарта	Ekran kartı
+Видеокарта:	Ekran kartı:
+Видимость	Görünürlük
+Видимый	Görünür
+Видна до	Görünür mesafe
+Виньетка	Vinyet
+Витрина	Vitrin
+Вкл	Açık
+Включена	Etkin
+Включено	Etkin
+Включены	Etkin
+Включён	Etkin
+Влево	Sola
+Внимание	Dikkat
+Вода	Su
+Вода (рябь	Su (dalgacık
+Водоём	Gölet
+Возможности	Özellikler
+Вперёд	İleri
+Вписать кадр	Seçimi sığdır
+Вправо	Sağa
+Вращение	Döndürme
+Вращение (E)	Döndür (E)
+Вращение, °	Döndürme, °
+Время	Zaman
+Время GPU	GPU süresi
+Время до сна	Uykuya kadar süre
+Время жизни	Ömür
+Время кадра	Kare süresi
+Все	Tümü
+Все команды…	Tüm komutlar…
+Все файлы	Tüm dosyalar
+Всегда	Her zaman
+Всего	Toplam
+Вставить	Yapıştır
+Всё	Her şey
+Всё (тени	Her şey (gölgeler
+Выбран	Seçili
+Выбрать	Seç
+Выбрать файл	Dosya seç
+Выбрать…	Seç…
+Выделено:	Seçili:
+Выделить всё	Tümünü seç
+Выйти	Çık
+Выключена	Kapalı
+Выключено	Kapalı
+Выполнить	Çalıştır
+Выравнивание	Hizalama
+Вырезать	Kes
+Выровнять	Hizala
+Высокое	Yüksek
+Высота	Yükseklik
+Высота букв	Harf yüksekliği
+Высота гор	Dağ yüksekliği
+Высота окна	Pencere yüksekliği
+Высота пола	Zemin yüksekliği
+Высота тона	Perde
+Выход	Çıkış
+Вьюпорт	Görüntü alanı
+Вязкость	Viskozite
+Газ	Gaz
+Геометрия	Geometri
+Главная	Ana
+Голень	Baldır
+Голова	Baş
+Горка	Kaydırak
+Горы	Dağlar
+Готово:	Tamam:
+Гравитация	Yerçekimi
+Громкость	Ses düzeyi
+Груз	Ağırlık
+Группа	Grup
+Группы	Gruplar
+Группы:	Gruplar:
+Густота	Yoğunluk
+Гц	Hz
+Далее	İleri
+Дальность	Menzil
+Дальняя	Uzak
+Данные	Veri
+Две стороны	Çift taraflı
+Дверь	Kapı
+Движение	Hareket
+Действие	Eylem
+Дерево	Ağaç
+Дерево / лес	Ağaç / orman
+Деревьев	Ağaçlar
+Детализация	Ayrıntı
+Диск	Disk
+Длина	Uzunluk
+Дно	Taban
+Добавить	Ekle
+Добавить оба	İkisini ekle
+Добавлено «	Eklendi «
+Дождь	Yağmur
+Дом	Ev
+Домино	Domino
+Доска	Tahta
+Дублировать	Çoğalt
+Дублировать…	Çoğalt…
+Дым	Duman
+ЕСТЬ ОШИБКИ	HATALAR VAR
+Ель	Ladin
+Ельник	Ladin ormanı
+Ехать сразу	Hemen hareket et
+Ещё	Daha fazla
+Жидкость	Sıvı
+Журнал	Günlük
+Жёсткость	Sertlik
+Заголовок	Başlık
+Задачи	Görevler
+Задержка	Gecikme
+Задние	Arka yüzler
+Зазор	Boşluk
+Закреплено	Kilitli
+Закрыть	Kapat
+Закрыть все	Tümünü kapat
+Заменить	Değiştir
+Заменить все	Tümünü değiştir
+Заменить на	Şununla değiştir
+Замкнутый	Kapalı
+Заморожено	Dondurulmuş
+Заполнение	Dolgu
+Запуск	Çalıştır
+Запуск сразу	Hemen başlat
+Запустить	Çalıştır
+Засыпание	Uyku
+Затенение	Gölgelendirme
+Затухание	Sönümleme
+Звено	Halka
+Звук	Ses
+Звук {0}D	{0}D ses
+Звук:	Ses:
+Звуки	Sesler
+Здоровье	Sağlık
+Земля	Zemin
+Зеркало	Ayna
+Зерно плёнки	Film greni
+Значение	Değer
+Золото	Altın
+Зона	Bölge
+Зона урона	Hasar bölgesi
+Зона-триггер	Tetik bölgesi
+ИГРА	OYUN
+Игра	Oyun
+Игра: время	Oyun: zaman
+Играть	Oyna
+Играть сразу	Hemen oynat
+Игрок	Oyuncu
+Идёт	Yürüyor
+Иерархии	Hiyerarşi
+Иерархию	Hiyerarşi
+Иерархия	Hiyerarşi
+Из центра	Merkezden
+Избранных:	Favoriler:
+Изгиб неба	Gökyüzü eğriliği
+Излучение	Işıma
+Изменено:	Değişti:
+Изменён	Değişti
+Импорт	İçe aktar
+Имя	Ad
+Имя группы	Grup adı
+Интерфейс	Arayüz
+Искры	Kıvılcımlar
+Испускание	Yayım
+Испускать	Yayıyor
+История	Geçmiş
+Источник	Kaynak
+К камере	Kameraya
+К строке…	Satıra git…
+Кабина	Kabin
+Каждые	Her
+Как	Nasıl
+Как get_node	get_node gibi
+Как в Godot	Godot'taki gibi
+Как везде	Her yerdeki gibi
+Камень	Taş
+Камера	Kamera
+Камера сбоку	Yan kamera
+Камера сзади	Takip kamerası
+Камера:	Kamera:
+Капсула	Kapsül
+Карта ввода	Giriş haritası
+Картинка	Resim
+Качание	Salınım
+Качество	Kalite
+Квадрат	Dörtgen
+Кино	Sinema
+Кирпич	Tuğla
+Кирпич {0}	Tuğla {0}
+Клавиши	Tuşlar
+Клип	Klip
+Ключ	Anahtar
+Кнопка	Düğme
+Код	Kod
+Колено	Diz
+Колесо	Teker
+Колец	Halkalar
+Количество	Miktar
+Коллайдер	Çarpıştırıcı
+Колонна	Sütun
+Колоннада	Sütunlu galeri
+Кольцо	Halka
+Конец	Son
+Конец луча	Işın sonu
+Консоль	Konsol
+Консоль Lua	Lua konsolu
+Конструкции	Yapılar
+Контраст	Kontrast
+Конус	Koni
+Копий	Kopya
+Копий по X	X boyunca kopya
+Копий по Y	Y boyunca kopya
+Копий по Z	Z boyunca kopya
+Копировать	Kopyala
+Коробка	Kutu
+Коррекция	Düzeltme
+Косяк	Kapı kasası
+Крест	Haç
+Круг	Daire
+Круче чем	Şundan dik
+Кручение	Burulma
+Крюк	Kanca
+Куб	Küp
+Куб,Сфера	Küp,Küre
+Куда	Nereye
+Кузов	Gövde
+Л	S
+Лава	Lav
+Лампа тёплая	Sıcak lamba
+Лампочка	Ampul
+Ландшафт	Arazi
+Ледяной блок	Buz blok
+Ледяной пол	Buz zemin
+Лес	Orman
+Лес из	Orman:
+Лестница	Merdiven
+Лето	Yaz
+Лето,Осень	Yaz,Sonbahar
+Лечит	İyileştirir
+Лечит на {0}	{0} iyileştirir
+Линейный	Doğrusal
+Лиственное	Yaprak döken
+Локальное	Yerel
+Локоть	Dirsek
+Лопасти	Kanatlar
+Лопасть {0}	Kanat {0}
+Луг	Çayır
+Луна	Ay
+Луч	Işın
+Лучи света	Işık huzmeleri
+Магия	Büyü
+Макет	Düzen
+Макс. шагов	Maks. adım
+Максимум	Maksimum
+Марс	Mars
+Маска	Maske
+Масса	Kütle
+Масштаб	Ölçek
+Масштаб (R)	Ölçekle (R)
+Масштаб UV	UV ölçeği
+Масштаб до	Ölçek sonu
+Масштаб от	Ölçek başı
+Материал	Malzeme
+Машет рукой	El sallıyor
+Машина	Araba
+Маятник	Sarkaç
+Медь	Bakır
+Мерцание	Titreme
+Место	Konum
+Метка	İşaretçi
+Метод	Metot
+Механизмы	Mekanizmalar
+Меш	Örgü
+Минимум	Minimum
+Мир	Dünya
+Мировые	Küresel
+Модели	Modeller
+Модель	Model
+Модуляция	Modülasyon
+Монета	Para
+Монитор	Monitör
+Мотор	Motor
+Моя игра	Oyunum
+Музыка	Müzik
+Мяч	Top
+Н	N
+Н·м	N·m
+Н·м.	N·m.
+Н·с	N·s
+На рельеф	Araziye
+Наверх	Yukarı
+Надпись	Etiket
+Нажатая	Basılı
+Назад	Geri
+Название	Ad
+Назначение	Amaç
+Наибольшее	En büyük
+Найти	Bul
+Найти далее	Sonrakini bul
+Найти…	Bul…
+Направление	Yön
+Наследует:	Kalıtım:
+Настр.	Ayarlar
+Насыщенность	Doygunluk
+Начало	Başlangıç
+Не больше	En fazla
+Не длиннее	En uzun
+Не избранный	Favori değil
+Не короче	En kısa
+Не сохранять	Kaydetme
+Небо	Gökyüzü
+Невесомость	Ağırlıksızlık
+Недавние	Son kullanılanlar
+Неровность	Pürüzlülük
+Нет	Hayır
+Нет сцены.	Sahne yok.
+Нет файла «	Dosya yok «
+Низкое	Düşük
+Нить	İp
+Ничего	Hiçbiri
+Новая игра	Yeni oyun
+Новая папка	Yeni klasör
+Новая сцена	Yeni sahne
+Новый проект	Yeni proje
+Новый скрипт	Yeni betik
+Номер данных	Veri dizini
+Нормали	Normaller
+О движке	Hakkında
+Обводка	Dış çizgi
+Обзор мышью	Fareyle bakış
+Обзор…	Gözat…
+Облака	Bulutlar
+Область	Alan
+Обновить	Yenile
+Обнулить	Sıfırla
+Общие	Genel
+Объект	Nesne
+Объект скрыт	Nesne gizli
+Обычная	Normal
+Обычно	Normal
+Обычный	Normal
+Огонь	Ateş
+Ограничения	Sınırlar
+Ограничить	Sınırla
+Один раз	Bir kez
+Однократно	Tek seferlik
+Окно игры	Oyun penceresi
+Окружение	Ortam
+Описание	Açıklama
+Опора	Destek
+Опустить	İndir
+Освещается	Aydınlatılır
+Освещение	Aydınlatma
+Осень	Sonbahar
+Оси	Eksenler
+Оставить	Koru
+Оставить мой	Benimkini koru
+Остановить	Durdur
+Остановить.	Durdur.
+Остановиться	Dur
+Остров	Ada
+Ось	Eksen
+Отбросить	Geri itme
+Отключена	Devre dışı
+Отключить	Bağlantıyı kes
+Отключён	Bağlantı kesildi
+Открывание	Açılma
+Открытый мир	Açık dünya
+Открыть	Aç
+Открыть…	Aç…
+Отладка	Hata ayıklama
+Отладчик	Hata ayıklayıcı
+Отмена	İptal
+Отменить	Geri al
+Отражения	Yansımalar
+Отрисовка	Çizim
+Отсечение	Ayıklama
+Отслеживание	İzleme
+Отступы	Kenar boşlukları
+Оттенок	Ton
+Оттенок коры	Kabuk tonu
+Очень точно	Çok hassas
+Очистить	Temizle
+Ошибка	Hata
+Ошибка:	Hata:
+Ошибки	Hatalar
+Ошибок нет	Hata yok
+Ошибок нет.	Hata yok.
+Ошибок: {0}	Hatalar: {0}
+П	S
+ПАУЗА	DURAKLATILDI
+ПКМ (щелчок)	Sağ tık
+ПКМ + WASD	Sağ tık + WASD
+Пандус	Rampa
+Панели	Paneller
+Панель	Panel
+Папка	Klasör
+Папка: {0}	Klasör: {0}
+Папку…	Klasör…
+Пауза	Duraklat
+Пауза (F{0})	Duraklat (F{0})
+Пауза игры.	Oyunu duraklat.
+Первые шаги	İlk adımlar
+Перезарядка	Yeniden doldurma
+Перейти	Git
+Перекладина	Çapraz kiriş
+Перемещение	Taşı
+Персонаж	Karakter
+Перспектива	Perspektif
+Песок	Kum
+Петля	Menteşe
+Петля (ось)	Menteşe (eksen)
+Пирамида	Piramit
+Плавный	Yumuşak
+Пламя	Alev
+Пластик	Plastik
+Плато	Plato
+Платформа	Platform
+Плечо	Üst kol
+Плита	Döşeme
+Плитка	Karo
+Плоскость	Düzlem
+Плотность	Yoğunluk
+Площадка	Platform
+Площадной	Alan ışığı
+Плюс — влево	Artı — sol
+По вертикали	Dikey
+По изменению	Değişince
+По имени	Ada göre
+По кругу	Döngü
+По размеру	Boyuta göre
+По умолчанию	Varsayılan
+По центру	Ortalanmış
+Поворот	Dönüş
+Поворот руля	Direksiyon açısı
+Повтор	Tekrarla
+Повтор через	Tekrar süresi
+Повторить	Yinele
+Под курсором	İmleç altında
+Подбираемое	Toplanabilir
+Подброс	Fırlatma
+Подвес	Asma noktası
+Подвеска	Süspansiyon
+Подключить	Bağla
+Подключить…	Bağla…
+Поднять	Yükselt
+Подробно до	Ayrıntılı mesafe
+Подсказка	İpucu
+Поиск	Ara
+Поиск по API	API'de ara
+Поиск:	Ara:
+Поиск…	Ara…
+Показать	Göster
+Показать.	Göster.
+Показывать %	% göster
+Покрасить	Boya
+Покрытие	Kaplama
+Пол	Zemin
+Пол и стены	Zemin ve duvarlar
+Поле	Alan
+Поле ввода	Metin kutusu
+Поле зрения	Görüş alanı
+Ползун	Kızak
+Ползунок	Kaydırıcı
+Полный экран	Tam ekran
+Положение	Konum
+Полусфера	Yarım küre
+Попиксельно	Piksel başına
+Порог HDR	HDR eşiği
+Порог альфы	Alfa eşiği
+Порода	Tür
+Порывы	Esintiler
+Постамент	Kaide
+Поток	Akış
+Поток (ветер	Akış (rüzgar
+Потом	Sonra
+Правка	Düzen
+Предел угла	Açı sınırı
+Предел хода	Hareket sınırı
+Пределы	Sınırlar
+Предплечье	Ön kol
+Предпросмотр	Önizleme
+Преломление	Kırılma
+При смерти	Ölünce
+Привет!	Merhaba!
+Привязка	Yapıştırma
+Призма	Prizma
+Прикрепить	Ekle
+Приоритет	Öncelik
+Природа	Doğa
+Проверка	Kontrol
+Продолжить:	Devam et:
+Проект	Proje
+Проект:	Proje:
+Проектов:	Projeler:
+Проекты	Projeler
+Проекция	İzdüşüm
+Прожектор	Spot ışık
+Прозрачность	Saydamlık
+Прозрачных	Saydam
+Пройдено	Geçti
+Промежуток	Aralık
+Профайлер	Profil oluşturucu
+Профиль	Profil
+Процедурное	Prosedürel
+Прочее	Diğer
+Пружина	Yay
+Прыгучий мяч	Zıplayan top
+Прыжок	Zıplama
+Пульс	Nabız
+Пустая {0}D	Boş {0}D
+Пустая сцена	Boş sahne
+Пустой	Boş
+Путь	Yol
+Путь:	Yol:
+Радиус	Yarıçap
+Радиус леса	Orman yarıçapı
+Разбиение	Alt bölme
+Разброс	Saçılım
+Развёрнут	Genişletilmiş
+Разгон	Hızlanma
+Разделитель	Ayırıcı
+Размер	Boyut
+Размер поля	Alan boyutu
+Разрушение	Yıkım
+Рамка	Çerçeve
+Растяжение	Esneme
+Растянуть	Uzat
+Реалтайм	Gerçek zamanlı
+Редактор	Düzenleyici
+Режим	Mod
+Резкость	Keskinlik
+Рельеф	Kabartma
+Рендер	İşleme
+Рендер (ЦП)	İşleme (CPU)
+Рендер:	İşleme:
+Решатель	Çözücü
+Ровный	Düz
+Рост	Boy
+Рулевое	Direksiyon
+Ряд домино	Domino dizisi
+С тормозом	Frenli
+СДЕЛАТЬ	YAPILACAK
+Сварка	Kaynak
+Сведения	Bilgi
+Свернуть всё	Tümünü daralt
+Сверху	Üst
+Сверху вниз	Yukarıdan aşağı
+Свет	Işık
+Свет и мир	Işık ve dünya
+Свечение	Parlama
+Свободно	Serbest
+Свой цвет	Özel renk
+Свойства	Özellikler
+Сгладить	Yumuşat
+Сдвиг	Kaydırma
+Сдвиг по	Kaydırma ekseni
+Сдвиг по X	X kaydırma
+Сдвиг по Y	Y kaydırma
+Сезон	Mevsim
+Сейчас	Şimdi
+Сетка	Izgara
+Сзади	Arka
+Сигнал «	Sinyal «
+Сигналы	Sinyaller
+Сила	Kuvvet
+Сила ветра	Rüzgar gücü
+Сила мотора	Motor gücü
+Сила толчка	İtme gücü
+Сила тормоза	Fren gücü
+Сила тяжести	Yerçekimi
+Силы	Kuvvetler
+Скала	Kaya
+Скалы	Kayalar
+Сканировать	Tara
+Склоны	Yamaçlar
+Скорость	Hız
+Скрипт	Betik
+Скрипт:	Betik:
+Скрипты	Betikler
+Скрипты Lua	Lua betikleri
+Скрипт…	Betik…
+Скругление	Köşe yuvarlama
+Скрыть.	Gizle.
+Слева	Sol
+Слева сверху	Sol üst
+Слева снизу	Sol alt
+Следование	Takip
+Слой	Katman
+Слой {0}	Katman {0}
+Сменить	Değiştir
+Сменить тип…	Türü değiştir…
+Смещение	Ofset
+Смещение UV	UV ofseti
+Снег	Kar
+Снизу	Alt
+Снизу вверх	Aşağıdan yukarı
+Снимок: {0}	Ekran görüntüsü: {0}
+События	Olaylar
+Советов: {0}	İpuçları: {0}
+Совпадения:	Eşleşmeler:
+Содержимое	İçerik
+Соединение	Bağlantı
+Создано:	Oluşturuldu:
+Создать	Oluştur
+Солнце	Güneş
+Сообщения	Mesajlar
+Сохранено:	Kaydedildi:
+Сохранить	Kaydet
+Спавнер	Doğurucu
+Спереди	Ön
+Справа	Sağ
+Справа снизу	Sağ alt
+Справка	Yardım
+Среднее	Orta
+Стат.	İstat.
+Статистика	İstatistik
+Стекло	Cam
+Стена	Duvar
+Степень	Üs
+Стержень	Çubuk
+Стиль	Stil
+Стоит	Duruyor
+Столб	Direk
+Столбец	Sütun
+Столбцов	Sütunlar
+Столкновения	Çarpışmalar
+Сторона	Taraf
+Стрелки	Oklar
+Строка	Satır
+Ступеней	Basamaklar
+Сустав	Eklem
+Суставы	Eklemler
+Сухая трава	Kuru çimen
+Сфера	Küre
+Сцена	Sahne
+Сцена пуста	Sahne boş
+Сцена пуста.	Sahne boş.
+Сцену…	Sahne…
+Сцены	Sahneler
+Таймер	Zamanlayıcı
+Танцор	Dansçı
+Танцует	Dans ediyor
+Твины	Ara geçişler
+Твёрдое тело	Katı cisim
+Твёрдый шар	Katı top
+Текст	Metin
+Текст {0}D	{0}D metin
+Текстура	Doku
+Текстура ORM	ORM dokusu
+Текстуры	Dokular
+Текущая	Geçerli
+Телепорт	Işınlayıcı
+Тело	Cisim
+Тело A	Cisim A
+Тело B	Cisim B
+Тени	Gölgeler
+Тип	Tür
+Тип:	Tür:
+Толчки	İtmeler
+Толщина	Kalınlık
+Тонмаппинг	Ton eşleme
+Тор	Simit
+Торможение	Frenleme
+Тормоз	Fren
+Точечный	Noktasal
+Точка	Nokta
+Точно	Hassas
+Точно: {0}	Hassas: {0}
+Точность	Hassasiyet
+Трава	Çimen
+Трава и леса	Çimen ve ormanlar
+Травинки	Otlar
+Трение	Sürtünme
+Триггер-зона	Tetik bölgesi
+Трипланарно	Üç düzlemli
+Трос	Halat
+Труба	Boru
+Туда-обратно	İleri geri
+Туловище	Gövde
+Туман	Sis
+Тяга мотора	Motor çekişi
+Тяжёлый шар	Ağır top
+Убрать	Kaldır
+Увеличить	Yakınlaştır
+Углы:	Açılar:
+Угол	Açı
+Угол покоя	Durgun açı
+Удалено: {0}	Silindi: {0}
+Удалить	Sil
+Удалённое	Uzak
+Узел	Düğüm
+Ультра	Ultra
+Ультра (RT)	Ultra (RT)
+Уменьшить	Uzaklaştır
+Управление	Kontroller
+Упругость	Esneklik
+Урон	Hasar
+Утёс	Uçurum
+Файл	Dosya
+Файл Lua	Lua dosyası
+Файл glTF	glTF dosyası
+Файл модели	Model dosyası
+Файл рельефа	Yükseklik haritası
+Файлов	Dosyalar
+Файлы	Dosyalar
+Фигуры	Şekiller
+Физика	Fizik
+Физическое	Fiziksel
+Фильтр	Filtre
+Финиш	Bitiş
+Флаг	Bayrak
+Флагшток	Bayrak direği
+Флажок	Onay kutusu
+Фокус	Odak
+Фон	Arka plan
+Фон нажатой	Basılı arka plan
+Форма	Şekil
+Форма: сфера	Şekil: küre
+Функции	Fonksiyonlar
+Ход подвески	Süspansiyon yolu
+Холмы	Tepeler
+Хром	Krom
+Цвет	Renk
+Цвет альбедо	Albedo rengi
+Цвет брюк	Pantolon rengi
+Цвет в конце	Bitiş rengi
+Цвет волос	Saç rengi
+Цвет земли	Zemin rengi
+Цвет зенита	Başucu rengi
+Цвет кожи	Ten rengi
+Цвет кофты	Gömlek rengi
+Цвет обводки	Dış çizgi rengi
+Цвет обуви	Ayakkabı rengi
+Цвет очистки	Temizleme rengi
+Цвет рамки	Çerçeve rengi
+Цвет сухой	Kuru renk
+Цвет текста	Metin rengi
+Цвет у земли	Zemine yakın renk
+Цвет фона	Arka plan rengi
+Цвет цветов	Çiçek rengi
+Цвет шрифта	Yazı rengi
+Цветы	Çiçekler
+Цель	Hedef
+Центр	Merkez
+Цепь	Zincir
+Цилиндр	Silindir
+Части	Parçalar
+Частицы	Parçacıklar
+Часто нужные	Sık kullanılan
+Частота	Frekans
+Человек	İnsan
+Число детей.	Alt öğe sayısı.
+Шаблон	Şablon
+Шаблоны	Şablonlar
+Шаг	Adım
+Шаг физики	Fizik adımı
+Шар	Top
+Шар-таран	Yıkım topu
+Шарнир	Mafsal
+Шарнир-точка	Nokta mafsalı
+Шестигранник	Altıgen
+Шея	Boyun
+Шина	Lastik
+Шип	Diken
+Шипы	Dikenler
+Ширина	Genişlik
+Ширина кроны	Taç genişliği
+Ширина окна	Pencere genişliği
+Ширина углов	Köşe genişliği
+Шум	Gürültü
+Щёлкните	Tıklayın
+Экземпляр:	Örnek:
+Экспозиция	Pozlama
+Экспорт	Dışa aktar
+Экспорт игры	Oyunu dışa aktar
+Экспорт: {0}	Dışa aktarma: {0}
+Энергия	Enerji
+Эрозия	Erozyon
+Эффекты	Efektler
+Юпитер	Jüpiter
+Язык	Dil
+Яркость	Parlaklık
+Ящик	Sandık
++ Создать	+ Oluştur
+<пусто>	<boş>
+[пусто]	[boş]
+(авто)	(otomatik)
+(главная)	(ana)
+(скрипт)	(betik)
+(без текста)	(metinsiz)
+(встроенная)	(yerleşik)
+(дискретная)	(harici)
+только что	az önce
+мин назад	dk önce
+ч назад	sa önce
+дн назад	gün önce
+{0}D-сцена	{0}D sahne
+{0}D-объект	{0}D nesne
+{0}D-мир	{0}D dünya
+|  ПАУЗА	|  DURAKLATILDI
+|  Добавить:	|  Ekle:
+_копия	_kopya
+новая_папка	yeni_klasor
+пустая сцена	boş sahne
+рекомендуется	önerilir
+Игрок и транспорт	Oyuncu ve araçlar
+Игровые предметы	Oyun nesneleri
+Движение и логика	Hareket ve mantık
+Фильтр файлов	Dosya filtresi
+Поиск частей…	Parça ara…
+Фильтр: имя или тип	Filtre: ad veya tür
+Полигонов в кадре	Karedeki poligon
+в сцене	sahnede
+Команды и поиск…	Komutlar ve arama…
+Выделите объект в «{q}» или во вьюпорте,	«{q}» içinde veya görüntü alanında bir nesne seçin,
+чтобы увидеть и изменить его свойства.	özelliklerini görmek ve değiştirmek için.
+Фильтр свойств	Özellik filtresi
+Физический объект	Fizik nesnesi
+Статичное тело	Statik cisim
+Движение поверхности	Yüzey hareketi
+Преобразование	Dönüşüm
+Настройки проекта	Proje ayarları
+Настройки редактора	Düzenleyici ayarları
+Сохранить сцену	Sahneyi kaydet
+Открыть сцену	Sahne aç
+Горячие клавиши	Klavye kısayolları
+Создать проект	Proje oluştur
+Папка проектов	Proje klasörü
+Всего проектов: {0}	Toplam proje: {0}
+Избранных: {0}	Favoriler: {0}
+Папка по умолчанию:	Varsayılan klasör:
+Менеджер проектов	Proje yöneticisi
+Язык интерфейса	Arayüz dili
+Свет и мир	Işık ve dünya
+Проектов пока нет. Создайте первый.	Henüz proje yok. İlkini oluşturun.
+Выберите проект в списке,	Listeden bir proje seçin,
+чтобы увидеть подробности.	ayrıntıları görmek için.
+Двойной щелчок — открыть	Çift tık — aç
+{0} мин назад	{0} dk önce
+{0} ч назад	{0} sa önce
+{0} дн назад	{0} gün önce
+{0} сцен	{0} sahne
+{0} скриптов	{0} betik
+ПКМ — меню проекта	Sağ tık — proje menüsü
+Фильтр по названию или пути…	Ada veya yola göre filtrele…
+Компоненты	Bileşenler
+Транспорт	Araçlar
+Основы	Temeller
+Точные значения: Ctrl+клик или двойной клик по полю — ввести число с клавиатуры. {0} у настроек рендера — как в пресете качества	Kesin değerler: Sayı yazmak için alana Ctrl+tıklayın veya çift tıklayın. Render ayarlarında {0}, kalite ön ayarındaki değer demektir
+Во сколько раз игровое время быстрее настоящего при запуске: {0} — обычно, {1} — замедление вчетверо, {2} — вдвое быстрее.	Başlangıçta oyun zamanının gerçek zamandan kaç kat hızlı aktığı: {0} normal, {1} dört kat yavaş, {2} iki kat hızlı.
+Движение, анимации, таймеры и физика идут с этой скоростью. Из Lua — Engine.time_scale	Hareket, animasyonlar, zamanlayıcılar ve fizik bu hızda çalışır. Lua'dan: Engine.time_scale
+Наибольший шаг кадра	En büyük kare adımı
+Наибольший шаг кадра, с	En büyük kare adımı, sn
+Если кадр шёл дольше (загрузка, перетаскивание окна), игра продвигается только на это время: {0} с — обычно.	Bir kare daha uzun sürdüyse (yükleme, pencereyi sürükleme), oyun yalnızca bu kadar ilerler: {0} sn normaldir.
+Меньше — после рывка игра не перескакивает вперёд; физика всё равно считает ровными шагами	Daha küçük: takılmadan sonra oyun ileri sıçramaz; fizik yine eşit adımlarla hesaplar
+Тени солнца	Güneş gölgeleri
+Разрешение карты теней	Gölge haritası çözünürlüğü
+По качеству	Kaliteye göre
+Разрешение	Çözünürlük
+Разрешение, пикселей	Çözünürlük, piksel
+Каскадная карта теней солнца (а виртуальные тени уточняют её вблизи). По качеству — {0}, на ультра — {1}.	Güneşin kademeli gölge haritası (sanal gölgeler yakında onu iyileştirir). Kaliteye göre: {0}, Ultra'da: {1}.
+{0} и {1} — резче дальние тени, но много видеопамяти ({2} — {3} ГБ)	{0} ve {1} uzak gölgeleri keskinleştirir ama çok video belleği kullanır ({2} için {3} GB)
+Дальность теней, ×	Gölge mesafesi, ×
+Множитель дальности теней у всех солнц: меньше — резче тени вблизи, больше — тени дальше от камеры	Tüm güneşlerin gölge mesafesini çarpar: küçük değer yakında daha keskin gölge, büyük değer kameradan daha uzağa gölge verir
+Ошибка кластерной геометрии	Küme geometrisi hatası
+Ошибка кластерной геометрии, пикс	Küme geometrisi hatası, px
+пикс	px
+пикселей	piksel
+по качеству	kaliteye göre
+На сколько пикселей экрана упрощённая сетка (скалы, крупные модели) может отличаться от полной.	Basitleştirilmiş bir ağın (kayalar, büyük modeller) tam ağdan kaç ekran pikseli farklı olabileceği.
+По качеству: {0} на высоком и ультра, {1} в режиме Кино, {2} на среднем, {3} на низком. {4} — почти без упрощения, дороже	Kaliteye göre: Yüksek ve Ultra'da {0}, Sinema modunda {1}, Orta'da {2}, Düşük'te {3}. {4} neredeyse hiç basitleştirmez ve daha pahalıdır
+Дальность уровней LOD	LOD mesafesi
+Дальность уровней LOD, ×	LOD mesafesi, ×
+Для моделей с уровнями детализации: больше — полная сетка держится дальше от камеры, меньше — быстрее	Ayrıntı seviyeli modeller için: büyük değer tam ağı kameradan daha uzakta tutar, küçük değer daha hızlıdır
+Свет и отражения	Işık ve yansımalar
+Поправка экспозиции	Pozlama düzeltmesi
+Поправка экспозиции, EV	Pozlama düzeltmesi, EV
+Ко всем сценам: {0} — вдвое ярче, −{1} — вдвое темнее. Экспозицию отдельной сцены задаёт WorldEnvironment → Тонмаппинг	Tüm sahnelere: {0} iki kat parlak, −{1} iki kat karanlık. Tek bir sahnenin pozlaması WorldEnvironment → Ton eşleme içindedir
+Шагов отражений (SSR)	Yansıma adımları (SSR)
+Сколько шагов луч отражения делает по экрану: больше — точнее отражения тонких предметов, дороже. По качеству: как в сцене, на ультра — вдвое больше	Bir yansıma ışınının ekranda kaç adım attığı: daha fazlası ince nesnelerin yansımasını daha doğru yapar, daha pahalıdır. Kaliteye göre: sahnedeki gibi, Ultra'da iki kat
+Сбросить основы	Temelleri sıfırla
+Поддержать проект (DonationAlerts)	Projeye destek ol (DonationAlerts)
+Поддержать проект на DonationAlerts	Projeye DonationAlerts üzerinden destek ol
+Открываю страницу поддержки в браузере…	Destek sayfası tarayıcıda açılıyor…
+Quanta бесплатный. Если движок вам нравится, поддержите его развитие донатом.	Quanta ücretsiz. Motoru beğendiyseniz gelişimini bağışla destekleyin.
+Анимация (AnimationPlayer)	Animasyon (AnimationPlayer)
+Анимация (ключевые кадры)	Animasyon (anahtar kareler)
+Аним.	Anim.
++ Новая	+ Yeni
++ Дорожка	+ İz
++ Добавить AnimationPlayer	+ AnimationPlayer ekle
+(нет анимаций)	(animasyon yok)
+Дорожки	İzler
+Линейно	Doğrusal
+Плавно	Yumuşak
+Ступенькой	Basamaklı
+Ключ: положение	Anahtar: konum
+Ключ: поворот	Anahtar: dönüş
+Ключ: масштаб	Anahtar: ölçek
+Ключ: видимость	Anahtar: görünürlük
+Ключ: размер	Anahtar: boyut
+Ключ: яркость	Anahtar: parlaklık
+Ключ: текст	Anahtar: metin
+Другое…	Diğer…
+Взять текущее	Geçerli değeri al
+Удалить анимацию	Animasyonu sil
+Удалить дорожку	İzi sil
+Удалить ключ	Anahtarı sil
+Перейти к ключу	Anahtara git
+Копия анимации	Animasyonu çoğalt
+Имя анимации	Animasyon adı
+Действие при входе	Girişte eylem
+Контрольная точка	Kontrol noktası
+Возрождение	Yeniden doğma
+Тряска камеры	Kamera sarsıntısı
+Надпись-счётчик	Sayaç etiketi
+Дверь (открывается сама)	Kapı (kendiliğinden açılır)
+Зона-действие	Eylem bölgesi
+Кирпичики кода	Kod blokları
+Что сделать	Ne yapılsın
+Только один раз	Yalnızca bir kez
+При выходе — обратно	Çıkışta geri
+Кто включает (группа)	Kim tetikler (grup)
+Упал ниже	Altına düştü
+После смерти	Ölümden sonra
+От взрывов	Patlamalardan
+Сдвиг точки	Nokta kayması
+Подпрыгивает при изменении	Değişince zıplar
+Знаков после запятой	Ondalık basamak
+Корень путей	Yol kökü
+Анимации	Animasyonlar
+Показать или скрыть	Göster veya gizle
+Скрыть	Gizle
+Запустить движение	Hareketi başlat
+Удалить цель	Hedefi sil
+Проиграть анимацию	Animasyonu oynat
+Проиграть анимацию,Показать,Скрыть,Показать или скрыть,Запустить движение,Удалить цель,Только сигнал	Animasyonu oynat,Göster,Gizle,Göster veya gizle,Hareketi başlat,Hedefi sil,Yalnızca sinyal
+Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — открыть снова	Enter veya Tab — ekle, Esc — kapat, Ctrl+Space — yeniden aç
+Стоп: в начало и вернуть объекты как были	Durdur: başa dön ve nesneleri geri yükle
+Проиграть (во вьюпорте)	Oynat (görünümde)
+Счёт	Skor
+Монеты: {}	Paralar: {}
+Монеты: {0}	Paralar: {0}
+Функции движка	Motor işlevleri
+Жидкость / газ	Sıvı / gaz
+Жидкость и газ	Sıvılar ve gazlar
+Жидкость,Газ	Sıvı,Gaz
+Вещество	Madde
+Размер частицы	Parçacık boyutu
+Частиц не больше	En fazla parçacık
+Поверхностное натяжение	Yüzey gerilimi
+Трение о тела	Cisimlerle sürtünme
+Начальный объём	Başlangıç hacmi
+Источник включён	Kaynak açık
+Частиц в секунду	Saniyede parçacık
+Радиус струи	Jet yarıçapı
+Скорость струи	Jet hızı
+Место источника	Kaynak konumu
+Всплытие	Yükselme
+Остывание	Soğuma
+Расширение	Genleşme
+Увлечение ветром	Rüzgâr sürüklemesi
+Границы	Sınırlar
+Сосуд	Kap
+Размер сосуда	Kap boyutu
+Сталкиваться с телами	Cisimlerle çarpış
+Сила на тела	Cisimlere kuvvet
+Удалять ниже	Altında sil
+Вид жидкости	Sıvı görünümü
+Поверхность,Капли	Yüzey,Damlalar
+Рябь	Dalgacıklar
+Вид газа	Gaz görünümü
+Дым и пар,Свечение (огонь, плазма)	Duman ve buhar,Parıltı (ateş, plazma)
+Размер облачка в начале	Başta bulut boyutu
+Сила свечения	Parıltı gücü
+Костёр	Kamp ateşi
+Портал	Portal
+Пыль в воздухе	Havadaki toz
+Светлячки	Ateş böcekleri
+Брызги	Sıçrama
+Бассейн с водой	Su havuzu
+Струя воды	Su akıntısı
+Фонтан	Fıskiye
+Мёд	Bal
+Дым (газ)	Duman (gaz)
+Пар	Buhar
+Ядовитый газ	Zehirli gaz
+Пламя (газ)	Alev (gaz)
+Поток воздуха	Hava akımı
+Авто	Otomatik
+Всегда программная	Her zaman yazılım
+Только аппаратная	Yalnızca donanım
+Лучи в кадре (программные): {0}	Karedeki ışınlar (yazılım): {0}
+программная (без RT-ядер)	yazılım (RT çekirdeği yok)
+аппаратная	donanım
+Чаша	Havuz
+Стенка {0}	Duvar {0}
+Вспышка	Parlama
+Дым взрыва	Patlama dumanı
+Осколки	Enkaz
+Искры магии	Büyü kıvılcımları
+Поверхность	Yüzey
+Капли	Damlalar
+Жидкость,Газ или дым	Sıvı,Gaz veya duman
+Поведение газа	Gaz davranışı
+Газ или дым	Gaz veya duman
+Дым и пар	Duman ve buhar
+Свечение: огонь и плазма	Parıltı: ateş ve plazma
+APK для телефонов и планшетов Android (arm{0}): Android {1} и новее, видеокарта с Vulkan {2} (обычно Android {3}+).	Android telefon ve tabletler için APK (arm{0}): Android {1} veya üstü, Vulkan {2} destekli ekran kartı (genelde Android {3}+).
+Android SDK не нужен: редактор сам собирает и подписывает APK.	Android SDK gerekmez: editör APK'yı kendisi derler ve imzalar.
+Приложение	Uygulama
+Файл APK	APK dosyası
+Имя пакета	Paket adı
+Уникальное имя приложения: com.студия.игра (латиница). Одинаковое имя и ключ — новая версия ставится поверх старой с сохранениями	Benzersiz uygulama adı: com.studyo.oyun (Latin harfleri). Aynı ad ve anahtar — yeni sürüm eskisinin üzerine kayıtlar korunarak kurulur
+Нужно вида com.studio.game: латиница, цифры и точки	com.studio.game biçiminde olmalı: Latin harfleri, rakamlar ve noktalar
+Версия	Sürüm
+Номер сборки (растёт с каждым обновлением) и версия для людей	Derleme numarası (her güncellemede artar) ve okunabilir sürüm
+Ориентация экрана	Ekran yönü
+Альбомная	Yatay
+Книжная	Dikey
+Любая (поворот)	Herhangi (döner)
+Значок: icon.png в корне проекта (если нет — значок Quanta)	Simge: proje kökündeki icon.png (yoksa — Quanta simgesi)
+Графика на устройстве	Cihazdaki grafikler
+Пресет графики для Android. Мобильные видеокарты слабее настольных: «{q}» — хороший выбор	Android için grafik ön ayarı. Mobil ekran kartları masaüstündekilerden zayıftır: «{q}» iyi bir seçim
+Доля разрешения экрана для {0}D: {1} — заметно быстрее при почти той же чёткости	{0}D için ekran çözünürlüğü oranı: {1} neredeyse aynı netlikte belirgin şekilde daha hızlı
+Если кадр не успевает к {0} к/с, разрешение {1}D снижается само	Kare {0} fps'ye yetişemezse {1}D çözünürlüğü kendiliğinden düşer
+Сенсорное управление	Dokunmatik kontrol
+Экранное управление	Ekran kontrolleri
+Кнопки и джойстик поверх игры — игры для клавиатуры и мыши работают на сенсорном экране без переделки. С геймпадом скрывается	Oyunun üzerinde düğmeler ve joystick — klavye ve fare oyunları dokunmatik ekranda değişiklik olmadan çalışır. Gamepad ile gizlenir
+Джойстик слева	Solda joystick
+Левый палец: клавиши W A S D и левый стик геймпада	Sol parmak: W A S D tuşları ve gamepad sol çubuğu
+Обзор пальцем справа	Sağ parmakla bakış
+Правый палец двигает «{q}» (поворот камеры), короткое касание — щелчок левой кнопкой	Sağ parmak «{q}» hareket ettirir (kamera dönüşü), kısa dokunuş sol tıklamadır
+Чувствительность обзора	Bakış hassasiyeti
+Размер кнопок	Düğme boyutu
+Кнопки	Düğmeler
+Прыжок (Space)	Zıpla (Space)
+Действие (E)	Eylem (E)
+Огонь (левая кнопка мыши)	Ateş (sol fare düğmesi)
+Бег (Shift)	Koş (Shift)
+Прицел (правая кнопка мыши)	Nişan (sağ fare düğmesi)
+Перезарядка (R)	Şarjör değiştir (R)
+Прицел	Nişan
+Без экранного управления касание работает как левая кнопка мыши (для игр с меню и кнопками).	Ekran kontrolleri olmadan dokunuş sol fare düğmesi gibi çalışır (menülü ve düğmeli oyunlar için).
+Нет движка для Android (android/arm{0}-v{1}a/libquanta.so рядом с редактором)	Android motoru yok (editörün yanında android/arm{0}-v{1}a/libquanta.so)
+Нет движка для Android: рядом с Quanta.exe должна быть папка android/arm{0}-v{1}a с libquanta.so (она есть в архиве движка — распакуйте архив целиком).	Android motoru yok: Quanta.exe'nin yanında libquanta.so içeren android/arm{0}-v{1}a klasörü olmalı (motor arşivinde var — arşivin tamamını çıkarın).
+Собрать APK	APK derle
+Подпись: свой ключ (создаётся при первой сборке)	İmza: kendi anahtarınız (ilk derlemede oluşturulur)
+Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом	Anahtar dosyası — saklayın: güncelleme yalnızca aynı anahtarla imzalanmışsa eskisinin üzerine kurulur
+Подпись под значком на рабочем столе Android	Android ana ekranında simgenin altındaki yazı
+APK для телефонов и планшетов Android {0} и новее (arm{1}). Нет Vulkan {2} — игра пойдёт на встроенном.	Android {0} ve üzeri telefon ve tabletler için APK (arm{1}). Vulkan {2} yoksa oyun yerleşik olanla çalışır.
+Встроенный Vulkan {0}	Yerleşik Vulkan {0}
+В APK кладётся программный Vulkan {0} (Mesa lavapipe). Если у телефона нет Vulkan {1} или драйвер старый, игра запустится на нём: рисует процессор, медленнее видеокарты, качество — «{q}». С видеокартой Vulkan {2} используется она	APK, yazılımsal bir Vulkan {0} (Mesa lavapipe) içerir. Telefonda Vulkan {1} yoksa veya sürücü eskiyse oyun onunla çalışır: işlemci çizer, ekran kartından yavaştır, kalite «{q}». Vulkan {2} destekli ekran kartı varsa o kullanılır
+нет android/arm{0}-v{1}a/libvulkan_lvp.so рядом с редактором	editörün yanında android/arm{0}-v{1}a/libvulkan_lvp.so yok
++ ~{0} МБ к APK	APK'ya + ~{0} MB
+Кадр без видеокарты	Ekran kartı olmadan kare
+Длинная сторона кадра (в пикселях) на встроенном Vulkan; система растягивает его на весь экран. Меньше — быстрее	Yerleşik Vulkan'da karenin uzun kenarı (piksel); sistem onu tüm ekrana uzatır. Küçük olan daha hızlıdır
+встроенный Vulkan: вывод через процессор	yerleşik Vulkan: işlemci üzerinden çıktı
+AO и экранный непрямой свет	AO ve ekran dolaylı ışığı
+AO, непрямой свет и отражения: в половинном разрешении в {0} раза дешевле, в полном — резче мелкие детали. По пресету — полное только в «{q}»	AO, dolaylı ışık ve yansımalar: yarım çözünürlükte {0} kat daha ucuz, tam çözünürlükte küçük ayrıntılar daha net. Ön ayara göre — tam yalnızca «{q}» modunda
+LOD{0}, когда объект меньше, пикс	Nesne şundan küçükse LOD{0}, piksel
+LOD{0}, когда объект меньше	Nesne şundan küçükse LOD{0}
+когда объект меньше	nesne şundan küçükse
+LOD{0} дальше, м	LOD{0} şundan uzakta, m
+LOD{0} дальше	LOD{0} şundan uzakta
+{0} — везде на уровень проще (слабые устройства), −{1} — на уровень детальнее	{0} — her yerde bir seviye daha basit (zayıf cihazlar), −{1} — bir seviye daha ayrıntılı
+{0} — везде на уровень проще (слабые устройства)	{0} — her yerde bir seviye daha basit (zayıf cihazlar)
+−{0} — на уровень детальнее	−{0} — bir seviye daha ayrıntılı
+{0}–{1} — заметно меньше шума и мерцания в движении; стоимость растёт почти линейно	{0}–{1} — harekette belirgin şekilde daha az gürültü ve titreme; maliyet neredeyse doğrusal artar
+{0}–{1} — чистая полутень сразу, без шума в движении	{0}–{1} — anında temiz yarı gölge, harekette gürültü yok
+Баланс	Dengeli
+Быстро	Hızlı
+Эталон	Referans
+Больше шагов — точнее мелкие детали (по умолчанию {0}). Включаются в WorldEnvironment → Контактные тени	Daha çok adım — küçük ayrıntılar daha doğru (varsayılan {0}). WorldEnvironment → Temas gölgeleri ile açılır
+Больше — меньше шума, но свет дольше догоняет изменения (шлейф). {0} — без накопления: честный шум текущего кадра	Daha çok — daha az gürültü, ama ışık değişiklikleri daha geç yakalar (iz). {0} — biriktirme yok: mevcut karenin ham gürültüsü
+Всегда один уровень	Her zaman tek seviye
+Всегда один уровень — для проверки, как выглядит каждый LOD	Her zaman tek seviye — her LOD'un nasıl göründüğünü kontrol etmek için
+Всё лучами	Her şey ışınlarla
+Всё лучами — тени, AO, непрямой свет и отражения — на любом пресете качества	Her şey ışınlarla — gölgeler, AO, dolaylı ışık ve yansımalar — her kalite ön ayarında
+Выборок AO	AO örnekleri
+Выборок непрямого света (SSGI)	Dolaylı ışık örnekleri (SSGI)
+Выборок сглаживания тени	Gölge filtreleme örnekleri
+Выключены	Kapalı
+Где кончается каждый из {0} каскадов карты теней — доля дальности теней (по умолчанию {1} / {2} / {3}).	{0} gölge kaskadının her birinin bittiği yer — gölge mesafesinin oranı (varsayılan {1} / {2} / {3}).
+Границы каскадов, доли дальности	Kaskad sınırları, mesafe oranı
+Границы каскадов	Kaskad sınırları
+доли дальности	mesafe oranı
+Дальние каскады берут вдвое меньше — TAA добирает остальное	Uzak kaskadlar yarısı kadar alır — gerisini TAA tamamlar
+Дальность непрямого света, м	Dolaylı ışık mesafesi, m
+Дальность отражений, м	Yansıma mesafesi, m
+Дальность отражений	Yansıma mesafesi
+Дальше этого отражается небо (кубкарта). По умолчанию {0} м	Bunun ötesinde gökyüzü (küp harita) yansır. Varsayılan {0} m
+Длина контактных теней, ×	Temas gölgesi uzunluğu, ×
+Длина контактных теней	Temas gölgesi uzunluğu
+Для моделей с уровнями детализации (LOD{0} — полная сетка, LOD{1} — проще, LOD{2} — ещё проще).	Ayrıntı seviyeli modeller için (LOD{0} — tam ağ, LOD{1} — daha basit, LOD{2} — daha da basit).
+Для шероховатых отражений: больше лучей — ровнее размытое отражение. Зеркалам всегда хватает одного	Pürüzlü yansımalar için: daha çok ışın — daha düzgün bulanık yansıma. Aynalara her zaman bir tane yeter
+К солнцу и к каждой лампе. Мягкая полутень (размер солнца, радиус лампы) с {0} лучом копится по кадрам;	Güneşe ve her lambaya. Yumuşak yarı gölge (güneş boyutu, lamba yarıçapı) {0} ışınla kareler boyunca birikir;
+Как выбирать уровень	Seviye nasıl seçilir
+Как далеко ищет свет луч непрямого освещения. Дальше — правильнее большие помещения и долины, но дороже. {0} — как в WorldEnvironment ({1}–{2} м)	Dolaylı ışık ışınının ışığı ne kadar uzakta aradığı. Daha uzak — büyük odalar ve vadiler daha doğru, ama daha pahalı. {0} — WorldEnvironment'taki gibi ({1}–{2} m)
+Контактные тени — короткий луч к солнцу по глубине экрана: тени в щелях, под мелкими предметами, у травы.	Temas gölgeleri — ekran derinliğinde güneşe kısa bir ışın: aralıklarda, küçük nesnelerin altında, çimde gölgeler.
+Лучей непрямого света на пиксель	Piksel başına dolaylı ışık ışını
+Лучей отражений на пиксель	Piksel başına yansıma ışını
+Лучей тени на пиксель	Piksel başına gölge ışını
+Лучи (RT): точность	Işın izleme (RT): hassasiyet
+Лучи в кадре	Karedeki ışınlar
+Меньше первое число — резче тени вблизи; больше последнее — дальние тени точнее	İlk sayı küçükse — yakın gölgeler daha keskin; sonuncusu büyükse — uzak gölgeler daha doğru
+Меньше этого — LOD{0}. По умолчанию {1}. Должно быть меньше порога LOD{2}	Bunun altında — LOD{0}. Varsayılan {1}. LOD{2} eşiğinden küçük olmalı
+Множитель смещения (bias) у всех солнц: меньше — тень прилегает к предмету плотнее (предметы не парят над полом),	Tüm güneşlerin sapma (bias) çarpanı: daha az — gölge nesneye daha sıkı oturur (nesneler zeminde süzülmez),
+но на наклонных поверхностях могут появиться полосы (shadow acne). Больше — наоборот. {0} — как задано у солнца	ancak eğimli yüzeylerde çizgiler (shadow acne) çıkabilir. Daha çok — tersi. {0} — güneşte ayarlandığı gibi
+Накопление, кадров	Biriktirme, kare
+Накопление	Biriktirme
+кадров	kare
+Обычно длина луча — {0}% расстояния до камеры (от {1} см до {2} м). Больше — длиннее тени от мелких деталей, но больше ложных теней	Normalde ışın uzunluğu kamera mesafesinin %{0}'idir ({1} cm ile {2} m arası). Daha çok — küçük ayrıntılardan daha uzun gölgeler, ama daha çok sahte gölge
+Отражения лучами до шероховатости	Şu pürüzlülüğe kadar ışın yansımaları
+Перед лучом по сцене непрямой свет проверяет щели по буферу глубины (видно траву и частицы, которых нет в сцене лучей). {0} — по умолчанию	Sahne ışınından önce dolaylı ışık derinlik tamponunda aralıkları kontrol eder (ışın sahnesinde olmayan çim ve parçacıkları görür). {0} — varsayılan
+По пресету	Ön ayara göre
+По пресету и сцене	Ön ayara ve sahneye göre
+По пресету и сцене — «{q}» и «{q}» включают всё, иначе как в WorldEnvironment → Лучи.	Ön ayara ve sahneye göre — «{q}» ve «{q}» her şeyi açar, değilse WorldEnvironment → Işınlar'daki gibi.
+По размеру на экране (пиксели)	Ekran boyutuna göre (piksel)
+По размеру на экране — как в UE{0}: крупный далёкий объект остаётся детальным, мелкий упрощается раньше; не зависит от разрешения и угла обзора.	Ekran boyutuna göre — UE{0}'deki gibi: büyük uzak nesne ayrıntılı kalır, küçük olan daha erken sadeleşir; çözünürlük ve görüş açısından bağımsız.
+По расстоянию (метры)	Mesafeye göre (metre)
+По расстоянию — как в Godot и Unity: граница в метрах от камеры до центра объекта, одинаковая для всех.	Mesafeye göre — Godot ve Unity'deki gibi: kameradan nesne merkezine metre cinsinden, herkes için aynı sınır.
+Поверхности шероховатее берут отражение из кубкарты (дешевле). {0} — по умолчанию, {1} — лучами всё	Daha pürüzlü yüzeyler yansımayı küp haritadan alır (daha ucuz). {0} — varsayılan, {1} — her şey ışınla
+Полное	Tam
+Половинное	Yarım
+После этого расстояния — LOD{0}. По умолчанию {1} м. Должно быть больше границы LOD{2}	Bu mesafeden sonra — LOD{0}. Varsayılan {1} m. LOD{2} sınırından büyük olmalı
+При {0}p: ~{1} млн лучей за кадр (тени солнца; каждая лампа добавляет столько же)	{0}p'de: kare başına ~{1} milyon ışın (güneş gölgeleri; her lamba bir o kadar ekler)
+Пример: дальность {0} м и {1} — первый, самый резкий каскад покрывает {2} м от камеры.	Örnek: mesafe {0} m ve {1} — ilk ve en keskin kaskad kameradan {2} m'yi kapsar.
+Прореживание травы, дальность ×	Çim seyreltme, mesafe ×
+Прореживание травы	Çim seyreltme
+дальность ×	mesafe ×
+Радиус описанной сферы объекта на экране (в пикселях высоты кадра {0}p). Меньше этого — LOD{1}. По умолчанию {2}	Nesnenin sınırlayıcı küresinin ekrandaki yarıçapı ({0}p kare yüksekliğinde piksel). Bunun altında — LOD{1}. Varsayılan {2}
+Разрешение эффектов	Efekt çözünürlüğü
+Расстояние от камеры до центра объекта, после которого рисуется LOD{0}. По умолчанию {1} м	Kameradan nesne merkezine, sonrasında LOD{0} çizilen mesafe. Varsayılan {1} m
+Растягивает все границы сразу: больше — полная сетка держится дальше от камеры, меньше — быстрее	Tüm sınırları birden uzatır: daha çok — tam ağ kameradan daha uzakta kalır, daha az — daha hızlı
+Сдвиг уровня	Seviye kaydırma
+Сколько кадров усредняется (непрямой свет, AO, отражения). По умолчанию: непрямой свет — {0}, отражения — от {1} (гладкие) до {2} (шероховатые).	Kaç karenin ortalaması alınır (dolaylı ışık, AO, yansımalar). Varsayılan: dolaylı ışık — {0}, yansımalar — {1} (pürüzsüz) ile {2} (pürüzlü) arası.
+Сколько лучей непрямого света и AO пускается из каждого пикселя за кадр. {0} — по умолчанию (как Lumen: шум убирает накопление по кадрам).	Her pikselin kare başına attığı dolaylı ışık ve AO ışını sayısı. {0} — varsayılan (Lumen gibi: gürültüyü kareler arası biriktirme giderir).
+Сколько раз за пиксель читается карта теней (PCF): {0} — жёсткий пиксельный край, {1} — мягкий и ровный (по умолчанию).	Gölge haritasının piksel başına kaç kez okunduğu (PCF): {0} — sert pikselli kenar, {1} — yumuşak ve düzgün (varsayılan).
+Смещение теней, ×	Gölge sapması, ×
+Смещение теней	Gölge sapması
+Только тени	Yalnızca gölgeler
+Только тени — тени солнца и ламп лучами (точные, без карт теней), остальное экранное.	Yalnızca gölgeler — güneş ve lamba gölgeleri ışınla (kesin, gölge haritası yok), gerisi ekran uzayında.
+Трава и рассыпанные объекты (MultiMesh) редеют вдали. Больше — густо дальше от камеры; {0} — не прореживать совсем (дорого)	Çim ve dağınık nesneler (MultiMesh) uzakta seyrekleşir. Daha çok — kameradan uzakta da yoğun; {0} — hiç seyreltme (pahalı)
+не прореживать	seyreltme yok
+Уровень	Seviye
+Уровни детализации (LOD)	Ayrıntı seviyeleri (LOD)
+Шагов контактных теней	Temas gölgesi adımları
+Шагов луча по экрану	Ekran ışını adımları
+сразу по сцене	doğrudan sahnede
+Экранное затенение (SSAO, без лучей): точек на пиксель. {0} — по умолчанию, {1}–{2} — ровнее в углах	Ekran uzayı örtme (SSAO, ışınsız): piksel başına nokta. {0} — varsayılan, {1}–{2} — köşelerde daha düzgün
+Экранный непрямой свет (WorldEnvironment → Непрямой свет: экранный): направлений на пиксель. {0} — по умолчанию	Ekran dolaylı ışığı (WorldEnvironment → Dolaylı ışık: ekran): piksel başına yön. {0} — varsayılan
+по умолчанию	varsayılan

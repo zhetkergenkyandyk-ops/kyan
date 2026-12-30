@@ -1,0 +1,1205 @@
+# pt UI strings: Russian key <TAB> translation (missing strings fall back to English)
+AgX сочный	AgX intenso
+GI воксели	GI voxels
+GI конусы	GI cones
+Lua-консоль	Console Lua
+T = {0} с	T = {0} s
+Аа	Aa
+Автозагрузка	Autocarregamento
+Автозапуск	Início automático
+Азимут	Azimute
+Амортизатор	Amortecedor
+Анимация	Animação
+Аптечка	Kit médico
+Арка	Arco
+Ассеты	Recursos
+Аудио	Áudio
+Базовый {0}D	{0}D básico
+Балка	Viga
+Бассейн	Piscina
+Батут	Trampolim
+Бег	Corrida
+Бедро	Coxa
+Бежит	Corre
+Без SSAO	Sem SSAO
+Без вращения	Sem rotação
+Без описания	Sem descrição
+Белая точка	Ponto branco
+Белый	Branco
+Берёза	Bétula
+Бессмертный	Imortal
+Библиотека	Biblioteca
+Ближняя	Próxima
+Бортик	Borda
+Бочка	Barril
+Быстро:	Rápido:
+В избранное	Aos favoritos
+В конце	No final
+В осях зоны	Nos eixos da zona
+В пределах	Limitado
+Вариант	Variante
+Варианты	Variantes
+Вверх	Cima
+Ведущее	Tração
+Вертикальный	Vertical
+Ветер	Vento
+Взрыв	Explosão
+Взрыв (сила)	Explosão (força)
+Взрывность	Explosividade
+Вид	Visualizar
+Вид сбоку	Vista lateral
+Видеокарта	GPU
+Видеокарта:	GPU:
+Видимость	Visibilidade
+Видимый	Visível
+Видна до	Visível até
+Виньетка	Vinheta
+Витрина	Vitrine
+Вкл	Lig.
+Включена	Ativado
+Включено	Ativado
+Включены	Ativado
+Включён	Ativado
+Влево	Esquerda
+Внимание	Atenção
+Вода	Água
+Вода (рябь	Água (ondulações
+Водоём	Lago
+Возможности	Recursos
+Вперёд	Frente
+Вписать кадр	Enquadrar
+Вправо	Direita
+Вращение	Rotação
+Вращение (E)	Rotacionar (E)
+Вращение, °	Rotação, °
+Время	Tempo
+Время GPU	Tempo de GPU
+Время до сна	Tempo até dormir
+Время жизни	Tempo de vida
+Время кадра	Tempo de quadro
+Все	Tudo
+Все команды…	Todos os comandos…
+Все файлы	Todos os arquivos
+Всегда	Sempre
+Всего	Total
+Вставить	Colar
+Всё	Tudo
+Всё (тени	Tudo (sombras
+Выбран	Selecionado
+Выбрать	Selecionar
+Выбрать файл	Escolher arquivo
+Выбрать…	Escolher…
+Выделено:	Selecionado:
+Выделить всё	Selecionar tudo
+Выйти	Sair
+Выключена	Desligado
+Выключено	Desligado
+Выполнить	Executar
+Выравнивание	Alinhamento
+Вырезать	Recortar
+Выровнять	Alinhar
+Высокое	Alto
+Высота	Altura
+Высота букв	Altura das letras
+Высота гор	Altura das montanhas
+Высота окна	Altura da janela
+Высота пола	Altura do piso
+Высота тона	Tom
+Выход	Saída
+Вьюпорт	Viewport
+Вязкость	Viscosidade
+Газ	Acelerador
+Геометрия	Geometria
+Главная	Principal
+Голень	Canela
+Голова	Cabeça
+Горка	Escorregador
+Горы	Montanhas
+Готово:	Pronto:
+Гравитация	Gravidade
+Громкость	Volume
+Груз	Peso
+Группа	Grupo
+Группы	Grupos
+Группы:	Grupos:
+Густота	Densidade
+Гц	Hz
+Далее	Próximo
+Дальность	Alcance
+Дальняя	Distante
+Данные	Dados
+Две стороны	Dupla face
+Дверь	Porta
+Движение	Movimento
+Действие	Ação
+Дерево	Árvore
+Дерево / лес	Árvore / floresta
+Деревьев	Árvores
+Детализация	Detalhe
+Диск	Disco
+Длина	Comprimento
+Дно	Fundo
+Добавить	Adicionar
+Добавить оба	Adicionar ambos
+Добавлено «	Adicionado «
+Дождь	Chuva
+Дом	Casa
+Домино	Dominó
+Доска	Prancha
+Дублировать	Duplicar
+Дублировать…	Duplicar…
+Дым	Fumaça
+ЕСТЬ ОШИБКИ	HÁ ERROS
+Ель	Abeto
+Ельник	Floresta de abetos
+Ехать сразу	Mover imediatamente
+Ещё	Mais
+Жидкость	Fluido
+Журнал	Registro
+Жёсткость	Rigidez
+Заголовок	Título
+Задачи	Tarefas
+Задержка	Atraso
+Задние	Faces traseiras
+Зазор	Margem
+Закреплено	Travado
+Закрыть	Fechar
+Закрыть все	Fechar tudo
+Заменить	Substituir
+Заменить все	Substituir tudo
+Заменить на	Substituir por
+Замкнутый	Fechado
+Заморожено	Congelado
+Заполнение	Preenchimento
+Запуск	Executar
+Запуск сразу	Iniciar imediatamente
+Запустить	Executar
+Засыпание	Repouso
+Затенение	Sombreamento
+Затухание	Amortecimento
+Звено	Elo
+Звук	Som
+Звук {0}D	Som {0}D
+Звук:	Som:
+Звуки	Sons
+Здоровье	Vida
+Земля	Chão
+Зеркало	Espelho
+Зерно плёнки	Granulação
+Значение	Valor
+Золото	Ouro
+Зона	Zona
+Зона урона	Zona de dano
+Зона-триггер	Zona de gatilho
+ИГРА	JOGO
+Игра	Jogo
+Игра: время	Jogo: tempo
+Играть	Jogar
+Играть сразу	Tocar imediatamente
+Игрок	Jogador
+Идёт	Anda
+Иерархии	Hierarquia
+Иерархию	Hierarquia
+Иерархия	Hierarquia
+Из центра	Do centro
+Избранных:	Favoritos:
+Изгиб неба	Curvatura do céu
+Излучение	Emissão
+Изменено:	Alterado:
+Изменён	Alterado
+Импорт	Importar
+Имя	Nome
+Имя группы	Nome do grupo
+Интерфейс	Interface
+Искры	Faíscas
+Испускание	Emissão
+Испускать	Emitindo
+История	Histórico
+Источник	Fonte
+К камере	Para a câmera
+К строке…	Ir para linha…
+Кабина	Cabine
+Каждые	A cada
+Как	Como
+Как get_node	Como get_node
+Как в Godot	Como no Godot
+Как везде	Como em todo lugar
+Камень	Pedra
+Камера	Câmera
+Камера сбоку	Câmera lateral
+Камера сзади	Câmera traseira
+Камера:	Câmera:
+Капсула	Cápsula
+Карта ввода	Mapa de entrada
+Картинка	Imagem
+Качание	Oscilador
+Качество	Qualidade
+Квадрат	Quad
+Кино	Cinema
+Кирпич	Tijolo
+Кирпич {0}	Tijolo {0}
+Клавиши	Teclas
+Клип	Clipe
+Ключ	Chave
+Кнопка	Botão
+Код	Código
+Колено	Joelho
+Колесо	Roda
+Колец	Anéis
+Количество	Quantidade
+Коллайдер	Colisor
+Колонна	Coluna
+Колоннада	Colunata
+Кольцо	Anel
+Конец	Fim
+Конец луча	Fim do raio
+Консоль	Console
+Консоль Lua	Console Lua
+Конструкции	Estruturas
+Контраст	Contraste
+Конус	Cone
+Копий	Cópias
+Копий по X	Cópias em X
+Копий по Y	Cópias em Y
+Копий по Z	Cópias em Z
+Копировать	Copiar
+Коробка	Caixa
+Коррекция	Correção
+Косяк	Batente
+Крест	Cruz
+Круг	Círculo
+Круче чем	Mais íngreme que
+Кручение	Torção
+Крюк	Gancho
+Куб	Cubo
+Куб,Сфера	Cubo,Esfera
+Куда	Para onde
+Кузов	Carroceria
+Л	E
+Лава	Lava
+Лампа тёплая	Lâmpada quente
+Лампочка	Lâmpada
+Ландшафт	Terreno
+Ледяной блок	Bloco de gelo
+Ледяной пол	Piso de gelo
+Лес	Floresta
+Лес из	Floresta de
+Лестница	Escada
+Лето	Verão
+Лето,Осень	Verão,Outono
+Лечит	Cura
+Лечит на {0}	Cura {0}
+Линейный	Linear
+Лиственное	Caducifólia
+Локальное	Local
+Локоть	Cotovelo
+Лопасти	Pás
+Лопасть {0}	Pá {0}
+Луг	Prado
+Луна	Lua
+Луч	Raio
+Лучи света	Raios de luz
+Магия	Magia
+Макет	Layout
+Макс. шагов	Passos máx.
+Максимум	Máximo
+Марс	Marte
+Маска	Máscara
+Масса	Massa
+Масштаб	Escala
+Масштаб (R)	Escalar (R)
+Масштаб UV	Escala UV
+Масштаб до	Escala até
+Масштаб от	Escala de
+Материал	Material
+Машет рукой	Acena
+Машина	Carro
+Маятник	Pêndulo
+Медь	Cobre
+Мерцание	Cintilação
+Место	Local
+Метка	Marcador
+Метод	Método
+Механизмы	Mecanismos
+Меш	Malha
+Минимум	Mínimo
+Мир	Mundo
+Мировые	Globais
+Модели	Modelos
+Модель	Modelo
+Модуляция	Modulação
+Монета	Moeda
+Монитор	Monitor
+Мотор	Motor
+Моя игра	Meu jogo
+Музыка	Música
+Мяч	Bola
+Н	N
+Н·м	N·m
+Н·м.	N·m.
+Н·с	N·s
+На рельеф	No terreno
+Наверх	Para cima
+Надпись	Rótulo
+Нажатая	Pressionado
+Назад	Voltar
+Название	Nome
+Назначение	Finalidade
+Наибольшее	Máximo
+Найти	Localizar
+Найти далее	Localizar próximo
+Найти…	Localizar…
+Направление	Direção
+Наследует:	Herda:
+Настр.	Config.
+Насыщенность	Saturação
+Начало	Início
+Не больше	No máximo
+Не длиннее	Não mais longo que
+Не избранный	Não favorito
+Не короче	Não mais curto que
+Не сохранять	Não salvar
+Небо	Céu
+Невесомость	Gravidade zero
+Недавние	Recentes
+Неровность	Rugosidade
+Нет	Não
+Нет сцены.	Sem cena.
+Нет файла «	Sem arquivo «
+Низкое	Baixo
+Нить	Fio
+Ничего	Nada
+Новая игра	Novo jogo
+Новая папка	Nova pasta
+Новая сцена	Nova cena
+Новый проект	Novo projeto
+Новый скрипт	Novo script
+Номер данных	Índice de dados
+Нормали	Normais
+О движке	Sobre
+Обводка	Contorno
+Обзор мышью	Visão com mouse
+Обзор…	Procurar…
+Облака	Nuvens
+Область	Área
+Обновить	Atualizar
+Обнулить	Zerar
+Общие	Geral
+Объект	Objeto
+Объект скрыт	Objeto oculto
+Обычная	Normal
+Обычно	Normal
+Обычный	Normal
+Огонь	Fogo
+Ограничения	Limites
+Ограничить	Limitar
+Один раз	Uma vez
+Однократно	Disparo único
+Окно игры	Janela do jogo
+Окружение	Ambiente
+Описание	Descrição
+Опора	Suporte
+Опустить	Abaixar
+Освещается	Iluminado
+Освещение	Iluminação
+Осень	Outono
+Оси	Eixos
+Оставить	Manter
+Оставить мой	Manter o meu
+Остановить	Parar
+Остановить.	Parar.
+Остановиться	Parar
+Остров	Ilha
+Ось	Eixo
+Отбросить	Repulsão
+Отключена	Desativada
+Отключить	Desconectar
+Отключён	Desconectado
+Открывание	Abertura
+Открытый мир	Mundo aberto
+Открыть	Abrir
+Открыть…	Abrir…
+Отладка	Depuração
+Отладчик	Depurador
+Отмена	Cancelar
+Отменить	Desfazer
+Отражения	Reflexos
+Отрисовка	Renderização
+Отсечение	Descarte
+Отслеживание	Rastreamento
+Отступы	Margens
+Оттенок	Matiz
+Оттенок коры	Tom da casca
+Очень точно	Muito preciso
+Очистить	Limpar
+Ошибка	Erro
+Ошибка:	Erro:
+Ошибки	Erros
+Ошибок нет	Sem erros
+Ошибок нет.	Sem erros.
+Ошибок: {0}	Erros: {0}
+П	D
+ПАУЗА	PAUSA
+ПКМ (щелчок)	Botão direito
+ПКМ + WASD	Botão direito + WASD
+Пандус	Rampa
+Панели	Painéis
+Панель	Painel
+Папка	Pasta
+Папка: {0}	Pasta: {0}
+Папку…	Pasta…
+Пауза	Pausa
+Пауза (F{0})	Pausa (F{0})
+Пауза игры.	Pausar o jogo.
+Первые шаги	Primeiros passos
+Перезарядка	Recarga
+Перейти	Ir
+Перекладина	Travessa
+Перемещение	Mover
+Персонаж	Personagem
+Перспектива	Perspectiva
+Песок	Areia
+Петля	Dobradiça
+Петля (ось)	Dobradiça (eixo)
+Пирамида	Pirâmide
+Плавный	Suave
+Пламя	Chama
+Пластик	Plástico
+Плато	Planalto
+Платформа	Plataforma
+Плечо	Braço
+Плита	Laje
+Плитка	Ladrilho
+Плоскость	Plano
+Плотность	Densidade
+Площадка	Plataforma
+Площадной	Luz de área
+Плюс — влево	Mais — esquerda
+По вертикали	Vertical
+По изменению	Ao alterar
+По имени	Por nome
+По кругу	Em loop
+По размеру	Por tamanho
+По умолчанию	Padrão
+По центру	Centralizado
+Поворот	Rotação
+Поворот руля	Ângulo de direção
+Повтор	Repetir
+Повтор через	Repetir após
+Повторить	Refazer
+Под курсором	Sob o cursor
+Подбираемое	Coletável
+Подброс	Lançamento
+Подвес	Ponto de suspensão
+Подвеска	Suspensão
+Подключить	Conectar
+Подключить…	Conectar…
+Поднять	Elevar
+Подробно до	Detalhado até
+Подсказка	Dica
+Поиск	Pesquisa
+Поиск по API	Pesquisar API
+Поиск:	Pesquisa:
+Поиск…	Pesquisar…
+Показать	Mostrar
+Показать.	Mostrar.
+Показывать %	Mostrar %
+Покрасить	Pintar
+Покрытие	Cobertura
+Пол	Piso
+Пол и стены	Piso e paredes
+Поле	Campo
+Поле ввода	Campo de texto
+Поле зрения	Campo de visão
+Ползун	Deslizante
+Ползунок	Controle deslizante
+Полный экран	Tela cheia
+Положение	Posição
+Полусфера	Hemisfério
+Попиксельно	Por pixel
+Порог HDR	Limiar HDR
+Порог альфы	Limiar alfa
+Порода	Espécie
+Порывы	Rajadas
+Постамент	Pedestal
+Поток	Fluxo
+Поток (ветер	Fluxo (vento
+Потом	Depois
+Правка	Editar
+Предел угла	Limite de ângulo
+Предел хода	Limite de curso
+Пределы	Limites
+Предплечье	Antebraço
+Предпросмотр	Pré-visualização
+Преломление	Refração
+При смерти	Ao morrer
+Привет!	Olá!
+Привязка	Encaixe
+Призма	Prisma
+Прикрепить	Anexar
+Приоритет	Prioridade
+Природа	Natureza
+Проверка	Verificação
+Продолжить:	Continuar:
+Проект	Projeto
+Проект:	Projeto:
+Проектов:	Projetos:
+Проекты	Projetos
+Проекция	Projeção
+Прожектор	Holofote
+Прозрачность	Transparência
+Прозрачных	Transparentes
+Пройдено	Aprovado
+Промежуток	Espaço
+Профайлер	Profiler
+Профиль	Perfil
+Процедурное	Procedural
+Прочее	Outros
+Пружина	Mola
+Прыгучий мяч	Bola saltitante
+Прыжок	Pulo
+Пульс	Pulso
+Пустая {0}D	{0}D vazia
+Пустая сцена	Cena vazia
+Пустой	Vazio
+Путь	Caminho
+Путь:	Caminho:
+Радиус	Raio
+Радиус леса	Raio da floresta
+Разбиение	Subdivisão
+Разброс	Dispersão
+Развёрнут	Expandido
+Разгон	Aceleração
+Разделитель	Separador
+Размер	Tamanho
+Размер поля	Tamanho do campo
+Разрушение	Destruição
+Рамка	Moldura
+Растяжение	Estiramento
+Растянуть	Esticar
+Реалтайм	Tempo real
+Редактор	Editor
+Режим	Modo
+Резкость	Nitidez
+Рельеф	Relevo
+Рендер	Renderização
+Рендер (ЦП)	Renderização (CPU)
+Рендер:	Renderização:
+Решатель	Solucionador
+Ровный	Plano
+Рост	Altura
+Рулевое	Direção
+Ряд домино	Fileira de dominó
+С тормозом	Com freio
+СДЕЛАТЬ	A FAZER
+Сварка	Solda
+Сведения	Informações
+Свернуть всё	Recolher tudo
+Сверху	Topo
+Сверху вниз	De cima para baixo
+Свет	Luz
+Свет и мир	Luz e mundo
+Свечение	Brilho
+Свободно	Livre
+Свой цвет	Cor própria
+Свойства	Propriedades
+Сгладить	Suavizar
+Сдвиг	Deslocamento
+Сдвиг по	Deslocamento em
+Сдвиг по X	Deslocamento X
+Сдвиг по Y	Deslocamento Y
+Сезон	Estação
+Сейчас	Agora
+Сетка	Grade
+Сзади	Trás
+Сигнал «	Sinal «
+Сигналы	Sinais
+Сила	Força
+Сила ветра	Força do vento
+Сила мотора	Força do motor
+Сила толчка	Força do empurrão
+Сила тормоза	Força do freio
+Сила тяжести	Gravidade
+Силы	Forças
+Скала	Rocha
+Скалы	Rochas
+Сканировать	Escanear
+Склоны	Encostas
+Скорость	Velocidade
+Скрипт	Script
+Скрипт:	Script:
+Скрипты	Scripts
+Скрипты Lua	Scripts Lua
+Скрипт…	Script…
+Скругление	Raio do canto
+Скрыть.	Ocultar.
+Слева	Esquerda
+Слева сверху	Superior esquerdo
+Слева снизу	Inferior esquerdo
+Следование	Seguir
+Слой	Camada
+Слой {0}	Camada {0}
+Сменить	Alterar
+Сменить тип…	Alterar tipo…
+Смещение	Deslocamento
+Смещение UV	Deslocamento UV
+Снег	Neve
+Снизу	Base
+Снизу вверх	De baixo para cima
+Снимок: {0}	Captura: {0}
+События	Eventos
+Советов: {0}	Dicas: {0}
+Совпадения:	Correspondências:
+Содержимое	Conteúdo
+Соединение	Conexão
+Создано:	Criado:
+Создать	Criar
+Солнце	Sol
+Сообщения	Mensagens
+Сохранено:	Salvo:
+Сохранить	Salvar
+Спавнер	Gerador
+Спереди	Frente
+Справа	Direita
+Справа снизу	Inferior direito
+Справка	Ajuda
+Среднее	Médio
+Стат.	Estat.
+Статистика	Estatísticas
+Стекло	Vidro
+Стена	Parede
+Степень	Expoente
+Стержень	Haste
+Стиль	Estilo
+Стоит	Parado
+Столб	Pilar
+Столбец	Coluna
+Столбцов	Colunas
+Столкновения	Colisões
+Сторона	Lado
+Стрелки	Setas
+Строка	Linha
+Ступеней	Degraus
+Сустав	Junta
+Суставы	Juntas
+Сухая трава	Grama seca
+Сфера	Esfera
+Сцена	Cena
+Сцена пуста	A cena está vazia
+Сцена пуста.	A cena está vazia.
+Сцену…	Cena…
+Сцены	Cenas
+Таймер	Temporizador
+Танцор	Dançarino
+Танцует	Dança
+Твины	Tweens
+Твёрдое тело	Corpo rígido
+Твёрдый шар	Bola rígida
+Текст	Texto
+Текст {0}D	Texto {0}D
+Текстура	Textura
+Текстура ORM	Textura ORM
+Текстуры	Texturas
+Текущая	Atual
+Телепорт	Teletransporte
+Тело	Corpo
+Тело A	Corpo A
+Тело B	Corpo B
+Тени	Sombras
+Тип	Tipo
+Тип:	Tipo:
+Толчки	Empurrões
+Толщина	Espessura
+Тонмаппинг	Mapeamento de tons
+Тор	Toro
+Торможение	Frenagem
+Тормоз	Freio
+Точечный	Pontual
+Точка	Ponto
+Точно	Preciso
+Точно: {0}	Preciso: {0}
+Точность	Precisão
+Трава	Grama
+Трава и леса	Grama e florestas
+Травинки	Folhas
+Трение	Atrito
+Триггер-зона	Zona de gatilho
+Трипланарно	Triplanar
+Трос	Cabo
+Труба	Tubo
+Туда-обратно	Vai e volta
+Туловище	Tronco
+Туман	Névoa
+Тяга мотора	Força do motor
+Тяжёлый шар	Bola pesada
+Убрать	Remover
+Увеличить	Ampliar
+Углы:	Ângulos:
+Угол	Ângulo
+Угол покоя	Ângulo de repouso
+Удалено: {0}	Excluído: {0}
+Удалить	Excluir
+Удалённое	Remoto
+Узел	Nó
+Ультра	Ultra
+Ультра (RT)	Ultra (RT)
+Уменьшить	Reduzir
+Управление	Controles
+Упругость	Elasticidade
+Урон	Dano
+Утёс	Penhasco
+Файл	Arquivo
+Файл Lua	Arquivo Lua
+Файл glTF	Arquivo glTF
+Файл модели	Arquivo do modelo
+Файл рельефа	Mapa de altura
+Файлов	Arquivos
+Файлы	Arquivos
+Фигуры	Formas
+Физика	Física
+Физическое	Físico
+Фильтр	Filtro
+Финиш	Chegada
+Флаг	Bandeira
+Флагшток	Mastro
+Флажок	Caixa de seleção
+Фокус	Foco
+Фон	Fundo
+Фон нажатой	Fundo pressionado
+Форма	Forma
+Форма: сфера	Forma: esfera
+Функции	Funções
+Ход подвески	Curso da suspensão
+Холмы	Colinas
+Хром	Cromo
+Цвет	Cor
+Цвет альбедо	Cor albedo
+Цвет брюк	Cor da calça
+Цвет в конце	Cor final
+Цвет волос	Cor do cabelo
+Цвет земли	Cor do chão
+Цвет зенита	Cor do zênite
+Цвет кожи	Cor da pele
+Цвет кофты	Cor da camisa
+Цвет обводки	Cor do contorno
+Цвет обуви	Cor dos sapatos
+Цвет очистки	Cor de limpeza
+Цвет рамки	Cor da borda
+Цвет сухой	Cor seca
+Цвет текста	Cor do texto
+Цвет у земли	Cor junto ao chão
+Цвет фона	Cor de fundo
+Цвет цветов	Cor das flores
+Цвет шрифта	Cor da fonte
+Цветы	Flores
+Цель	Alvo
+Центр	Centro
+Цепь	Corrente
+Цилиндр	Cilindro
+Части	Peças
+Частицы	Partículas
+Часто нужные	Mais usados
+Частота	Frequência
+Человек	Humano
+Число детей.	Número de filhos.
+Шаблон	Modelo
+Шаблоны	Modelos
+Шаг	Passo
+Шаг физики	Passo de física
+Шар	Bola
+Шар-таран	Bola de demolição
+Шарнир	Pino
+Шарнир-точка	Junta de pino
+Шестигранник	Hexágono
+Шея	Pescoço
+Шина	Pneu
+Шип	Espinho
+Шипы	Espinhos
+Ширина	Largura
+Ширина кроны	Largura da copa
+Ширина окна	Largura da janela
+Ширина углов	Largura dos cantos
+Шум	Ruído
+Щёлкните	Clique
+Экземпляр:	Instância:
+Экспозиция	Exposição
+Экспорт	Exportar
+Экспорт игры	Exportar jogo
+Экспорт: {0}	Exportar: {0}
+Энергия	Energia
+Эрозия	Erosão
+Эффекты	Efeitos
+Юпитер	Júpiter
+Язык	Idioma
+Яркость	Brilho
+Ящик	Caixa
++ Создать	+ Criar
+<пусто>	<vazio>
+[пусто]	[vazio]
+(авто)	(auto)
+(главная)	(principal)
+(скрипт)	(script)
+(без текста)	(sem texto)
+(встроенная)	(integrada)
+(дискретная)	(dedicada)
+только что	agora mesmo
+мин назад	min atrás
+ч назад	h atrás
+дн назад	dias atrás
+{0}D-сцена	Cena {0}D
+{0}D-объект	Objeto {0}D
+{0}D-мир	Mundo {0}D
+|  ПАУЗА	|  PAUSA
+|  Добавить:	|  Adicionar:
+_копия	_cópia
+новая_папка	nova_pasta
+пустая сцена	cena vazia
+рекомендуется	recomendado
+Игрок и транспорт	Jogador e veículos
+Игровые предметы	Itens de jogo
+Движение и логика	Movimento e lógica
+Фильтр файлов	Filtrar arquivos
+Поиск частей…	Buscar peças…
+Фильтр: имя или тип	Filtro: nome ou tipo
+Полигонов в кадре	Polígonos por quadro
+в сцене	na cena
+Команды и поиск…	Comandos e pesquisa…
+Выделите объект в «{q}» или во вьюпорте,	Selecione um objeto em «{q}» ou na viewport,
+чтобы увидеть и изменить его свойства.	para ver e alterar suas propriedades.
+Фильтр свойств	Filtrar propriedades
+Физический объект	Objeto físico
+Статичное тело	Corpo estático
+Движение поверхности	Movimento da superfície
+Преобразование	Transformação
+Настройки проекта	Configurações do projeto
+Настройки редактора	Configurações do editor
+Сохранить сцену	Salvar cena
+Открыть сцену	Abrir cena
+Горячие клавиши	Atalhos de teclado
+Создать проект	Criar projeto
+Папка проектов	Pasta de projetos
+Всего проектов: {0}	Total de projetos: {0}
+Избранных: {0}	Favoritos: {0}
+Папка по умолчанию:	Pasta padrão:
+Менеджер проектов	Gerenciador de projetos
+Язык интерфейса	Idioma da interface
+Свет и мир	Luz e mundo
+Проектов пока нет. Создайте первый.	Ainda não há projetos. Crie o primeiro.
+Выберите проект в списке,	Selecione um projeto na lista,
+чтобы увидеть подробности.	para ver os detalhes.
+Двойной щелчок — открыть	Clique duplo — abrir
+{0} мин назад	há {0} min
+{0} ч назад	há {0} h
+{0} дн назад	há {0} dias
+{0} сцен	{0} cenas
+{0} скриптов	{0} scripts
+ПКМ — меню проекта	Botão direito — menu do projeto
+Фильтр по названию или пути…	Filtrar por nome ou caminho…
+Компоненты	Componentes
+Транспорт	Veículos
+Основы	Fundamentos
+Точные значения: Ctrl+клик или двойной клик по полю — ввести число с клавиатуры. {0} у настроек рендера — как в пресете качества	Valores exatos: Ctrl+clique ou duplo clique num campo para digitar um número. {0} nas configurações de renderização significa o valor da predefinição de qualidade
+Во сколько раз игровое время быстрее настоящего при запуске: {0} — обычно, {1} — замедление вчетверо, {2} — вдвое быстрее.	Quantas vezes o tempo do jogo corre mais rápido que o real ao iniciar: {0} é normal, {1} quatro vezes mais lento, {2} duas vezes mais rápido.
+Движение, анимации, таймеры и физика идут с этой скоростью. Из Lua — Engine.time_scale	Movimento, animações, temporizadores e física correm nesta velocidade. Em Lua: Engine.time_scale
+Наибольший шаг кадра	Passo máximo de quadro
+Наибольший шаг кадра, с	Passo máximo de quadro, s
+Если кадр шёл дольше (загрузка, перетаскивание окна), игра продвигается только на это время: {0} с — обычно.	Se um quadro demorou mais (carregamento, arrastar a janela), o jogo avança só este tempo: {0} s é o normal.
+Меньше — после рывка игра не перескакивает вперёд; физика всё равно считает ровными шагами	Menor: após um engasgo o jogo não salta à frente; a física continua a calcular em passos iguais
+Тени солнца	Sombras do sol
+Разрешение карты теней	Resolução do mapa de sombras
+По качеству	Pela qualidade
+Разрешение	Resolução
+Разрешение, пикселей	Resolução, pixels
+Каскадная карта теней солнца (а виртуальные тени уточняют её вблизи). По качеству — {0}, на ультра — {1}.	Mapa de sombras em cascata do sol (as sombras virtuais refinam-no de perto). Pela qualidade: {0}, em Ultra: {1}.
+{0} и {1} — резче дальние тени, но много видеопамяти ({2} — {3} ГБ)	{0} e {1} dão sombras distantes mais nítidas, mas usam muita memória de vídeo ({2} precisa de {3} GB)
+Дальность теней, ×	Distância das sombras, ×
+Множитель дальности теней у всех солнц: меньше — резче тени вблизи, больше — тени дальше от камеры	Multiplica a distância das sombras de todos os sóis: menor dá sombras mais nítidas de perto, maior projeta sombras mais longe da câmera
+Ошибка кластерной геометрии	Erro da geometria em clusters
+Ошибка кластерной геометрии, пикс	Erro da geometria em clusters, px
+пикс	px
+пикселей	pixels
+по качеству	pela qualidade
+На сколько пикселей экрана упрощённая сетка (скалы, крупные модели) может отличаться от полной.	Quantos pixels de ecrã uma malha simplificada (rochas, modelos grandes) pode diferir da completa.
+По качеству: {0} на высоком и ультра, {1} в режиме Кино, {2} на среднем, {3} на низком. {4} — почти без упрощения, дороже	Pela qualidade: {0} em Alta e Ultra, {1} no modo Cinema, {2} em Média, {3} em Baixa. {4} quase não simplifica e custa mais
+Дальность уровней LOD	Distância de LOD
+Дальность уровней LOD, ×	Distância de LOD, ×
+Для моделей с уровнями детализации: больше — полная сетка держится дальше от камеры, меньше — быстрее	Para modelos com níveis de detalhe: maior mantém a malha completa mais longe da câmera, menor é mais rápido
+Свет и отражения	Luz e reflexos
+Поправка экспозиции	Correção de exposição
+Поправка экспозиции, EV	Correção de exposição, EV
+Ко всем сценам: {0} — вдвое ярче, −{1} — вдвое темнее. Экспозицию отдельной сцены задаёт WorldEnvironment → Тонмаппинг	Para todas as cenas: {0} é duas vezes mais claro, −{1} duas vezes mais escuro. A exposição de cada cena fica em WorldEnvironment → Mapeamento de tons
+Шагов отражений (SSR)	Passos de reflexos (SSR)
+Сколько шагов луч отражения делает по экрану: больше — точнее отражения тонких предметов, дороже. По качеству: как в сцене, на ультра — вдвое больше	Quantos passos um raio de reflexo dá pelo ecrã: mais dá reflexos mais precisos de objetos finos e custa mais. Pela qualidade: como na cena, o dobro em Ultra
+Сбросить основы	Repor fundamentos
+Поддержать проект (DonationAlerts)	Apoiar o projeto (DonationAlerts)
+Поддержать проект на DonationAlerts	Apoiar o projeto no DonationAlerts
+Открываю страницу поддержки в браузере…	Abrindo a página de apoio no navegador…
+Quanta бесплатный. Если движок вам нравится, поддержите его развитие донатом.	Quanta é gratuito. Se você gosta do motor, apoie o desenvolvimento com uma doação.
+Анимация (AnimationPlayer)	Animação (AnimationPlayer)
+Анимация (ключевые кадры)	Animação (quadros-chave)
+Аним.	Anim.
++ Новая	+ Nova
++ Дорожка	+ Faixa
++ Добавить AnimationPlayer	+ Adicionar AnimationPlayer
+(нет анимаций)	(sem animações)
+Дорожки	Faixas
+Линейно	Linear
+Плавно	Suave
+Ступенькой	Em degraus
+Ключ: положение	Chave: posição
+Ключ: поворот	Chave: rotação
+Ключ: масштаб	Chave: escala
+Ключ: видимость	Chave: visibilidade
+Ключ: размер	Chave: tamanho
+Ключ: яркость	Chave: brilho
+Ключ: текст	Chave: texto
+Другое…	Outro…
+Взять текущее	Usar atual
+Удалить анимацию	Excluir animação
+Удалить дорожку	Excluir faixa
+Удалить ключ	Excluir chave
+Перейти к ключу	Ir para a chave
+Копия анимации	Duplicar animação
+Имя анимации	Nome da animação
+Действие при входе	Ação ao entrar
+Контрольная точка	Ponto de controle
+Возрождение	Renascimento
+Тряска камеры	Tremor de câmera
+Надпись-счётчик	Rótulo contador
+Дверь (открывается сама)	Porta (abre sozinha)
+Зона-действие	Zona de ação
+Кирпичики кода	Blocos de código
+Что сделать	O que fazer
+Только один раз	Apenas uma vez
+При выходе — обратно	Ao sair, voltar
+Кто включает (группа)	Quem ativa (grupo)
+Упал ниже	Caiu abaixo de
+После смерти	Após morrer
+От взрывов	Por explosões
+Сдвиг точки	Deslocamento do ponto
+Подпрыгивает при изменении	Pula ao mudar
+Знаков после запятой	Casas decimais
+Корень путей	Raiz dos caminhos
+Анимации	Animações
+Показать или скрыть	Mostrar ou ocultar
+Скрыть	Ocultar
+Запустить движение	Iniciar movimento
+Удалить цель	Excluir alvo
+Проиграть анимацию	Reproduzir animação
+Проиграть анимацию,Показать,Скрыть,Показать или скрыть,Запустить движение,Удалить цель,Только сигнал	Reproduzir animação,Mostrar,Ocultar,Mostrar ou ocultar,Iniciar movimento,Excluir alvo,Apenas sinal
+Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — открыть снова	Enter ou Tab — inserir, Esc — fechar, Ctrl+Space — abrir de novo
+Стоп: в начало и вернуть объекты как были	Parar: ao início e restaurar objetos
+Проиграть (во вьюпорте)	Reproduzir (na viewport)
+Счёт	Placar
+Монеты: {}	Moedas: {}
+Монеты: {0}	Moedas: {0}
+Функции движка	Funções do motor
+Жидкость / газ	Líquido / gás
+Жидкость и газ	Líquidos e gases
+Жидкость,Газ	Líquido,Gás
+Вещество	Substância
+Размер частицы	Tamanho da partícula
+Частиц не больше	Máx. partículas
+Поверхностное натяжение	Tensão superficial
+Трение о тела	Atrito com corpos
+Начальный объём	Volume inicial
+Источник включён	Fonte ligada
+Частиц в секунду	Partículas por segundo
+Радиус струи	Raio do jato
+Скорость струи	Velocidade do jato
+Место источника	Posição da fonte
+Всплытие	Subida
+Остывание	Resfriamento
+Расширение	Expansão
+Увлечение ветром	Arrasto do vento
+Границы	Limites
+Сосуд	Recipiente
+Размер сосуда	Tamanho do recipiente
+Сталкиваться с телами	Colidir com corpos
+Сила на тела	Força nos corpos
+Удалять ниже	Remover abaixo
+Вид жидкости	Aparência do líquido
+Поверхность,Капли	Superfície,Gotas
+Рябь	Ondulações
+Вид газа	Aparência do gás
+Дым и пар,Свечение (огонь, плазма)	Fumaça e vapor,Brilho (fogo, plasma)
+Размер облачка в начале	Tamanho da nuvem no início
+Сила свечения	Intensidade do brilho
+Костёр	Fogueira
+Портал	Portal
+Пыль в воздухе	Poeira no ar
+Светлячки	Vaga-lumes
+Брызги	Respingos
+Бассейн с водой	Piscina de água
+Струя воды	Jato de água
+Фонтан	Fonte
+Мёд	Mel
+Дым (газ)	Fumaça (gás)
+Пар	Vapor
+Ядовитый газ	Gás tóxico
+Пламя (газ)	Chama (gás)
+Поток воздуха	Fluxo de ar
+Авто	Auto
+Всегда программная	Sempre software
+Только аппаратная	Apenas hardware
+Лучи в кадре (программные): {0}	Raios no quadro (software): {0}
+программная (без RT-ядер)	software (sem núcleos RT)
+аппаратная	hardware
+Чаша	Bacia
+Стенка {0}	Parede {0}
+Вспышка	Clarão
+Дым взрыва	Fumaça da explosão
+Осколки	Destroços
+Искры магии	Faíscas mágicas
+Поверхность	Superfície
+Капли	Gotas
+Жидкость,Газ или дым	Líquido,Gás ou fumaça
+Поведение газа	Comportamento do gás
+Газ или дым	Gás ou fumaça
+Дым и пар	Fumaça e vapor
+Свечение: огонь и плазма	Brilho: fogo e plasma
+APK для телефонов и планшетов Android (arm{0}): Android {1} и новее, видеокарта с Vulkan {2} (обычно Android {3}+).	APK para telemóveis e tablets Android (arm{0}): Android {1} ou mais recente, GPU com Vulkan {2} (normalmente Android {3}+).
+Android SDK не нужен: редактор сам собирает и подписывает APK.	Não é preciso o Android SDK: o editor compila e assina o APK sozinho.
+Приложение	Aplicação
+Файл APK	Ficheiro APK
+Имя пакета	Nome do pacote
+Уникальное имя приложения: com.студия.игра (латиница). Одинаковое имя и ключ — новая версия ставится поверх старой с сохранениями	Nome único da app: com.estudio.jogo (letras latinas). Mesmo nome e chave — a nova versão instala-se por cima da antiga e mantém os saves
+Нужно вида com.studio.game: латиница, цифры и точки	Tem de ser do tipo com.studio.game: letras latinas, dígitos e pontos
+Версия	Versão
+Номер сборки (растёт с каждым обновлением) и версия для людей	Número da build (aumenta a cada atualização) e versão legível
+Ориентация экрана	Orientação do ecrã
+Альбомная	Paisagem
+Книжная	Retrato
+Любая (поворот)	Qualquer (roda)
+Значок: icon.png в корне проекта (если нет — значок Quanta)	Ícone: icon.png na raiz do projeto (se não existir — o ícone do Quanta)
+Графика на устройстве	Gráficos no dispositivo
+Пресет графики для Android. Мобильные видеокарты слабее настольных: «{q}» — хороший выбор	Predefinição gráfica para Android. As GPU móveis são mais fracas que as de computador: «{q}» é uma boa escolha
+Доля разрешения экрана для {0}D: {1} — заметно быстрее при почти той же чёткости	Fração da resolução do ecrã para {0}D: {1} é bem mais rápido com quase a mesma nitidez
+Если кадр не успевает к {0} к/с, разрешение {1}D снижается само	Se um frame não chega a {0} fps, a resolução {1}D baixa sozinha
+Сенсорное управление	Controlo tátil
+Экранное управление	Controlos no ecrã
+Кнопки и джойстик поверх игры — игры для клавиатуры и мыши работают на сенсорном экране без переделки. С геймпадом скрывается	Botões e joystick sobre o jogo — jogos de teclado e rato funcionam no ecrã tátil sem alterações. Escondem-se com um comando
+Джойстик слева	Joystick à esquerda
+Левый палец: клавиши W A S D и левый стик геймпада	Dedo esquerdo: teclas W A S D e stick esquerdo do comando
+Обзор пальцем справа	Olhar com o dedo direito
+Правый палец двигает «{q}» (поворот камеры), короткое касание — щелчок левой кнопкой	O dedo direito move o «{q}» (rodar a câmara), um toque curto é um clique esquerdo
+Чувствительность обзора	Sensibilidade da vista
+Размер кнопок	Tamanho dos botões
+Кнопки	Botões
+Прыжок (Space)	Saltar (Space)
+Действие (E)	Ação (E)
+Огонь (левая кнопка мыши)	Disparar (botão esquerdo do rato)
+Бег (Shift)	Correr (Shift)
+Прицел (правая кнопка мыши)	Apontar (botão direito do rato)
+Перезарядка (R)	Recarregar (R)
+Прицел	Apontar
+Без экранного управления касание работает как левая кнопка мыши (для игр с меню и кнопками).	Sem controlos no ecrã, um toque funciona como o botão esquerdo do rato (para jogos com menus e botões).
+Нет движка для Android (android/arm{0}-v{1}a/libquanta.so рядом с редактором)	Sem motor para Android (android/arm{0}-v{1}a/libquanta.so junto ao editor)
+Нет движка для Android: рядом с Quanta.exe должна быть папка android/arm{0}-v{1}a с libquanta.so (она есть в архиве движка — распакуйте архив целиком).	Sem motor para Android: junto ao Quanta.exe tem de estar a pasta android/arm{0}-v{1}a com libquanta.so (está no arquivo do motor — extraia o arquivo inteiro).
+Собрать APK	Compilar APK
+Подпись: свой ключ (создаётся при первой сборке)	Assinatura: a sua própria chave (criada na primeira compilação)
+Файл ключа — храните его: обновление ставится поверх, только если подписано тем же ключом	Ficheiro da chave — guarde-o: uma atualização só se instala por cima se for assinada com a mesma chave
+Подпись под значком на рабочем столе Android	Texto sob o ícone no ecrã inicial do Android
+APK для телефонов и планшетов Android {0} и новее (arm{1}). Нет Vulkan {2} — игра пойдёт на встроенном.	APK para telefones e tablets Android {0} ou mais recente (arm{1}). Sem Vulkan {2}, o jogo usa o embutido.
+Встроенный Vulkan {0}	Vulkan {0} embutido
+В APK кладётся программный Vulkan {0} (Mesa lavapipe). Если у телефона нет Vulkan {1} или драйвер старый, игра запустится на нём: рисует процессор, медленнее видеокарты, качество — «{q}». С видеокартой Vulkan {2} используется она	O APK leva um Vulkan {0} por software (Mesa lavapipe). Se o aparelho não tem Vulkan {1} ou o driver é antigo, o jogo roda nele: a CPU desenha, mais lento que uma GPU, qualidade «{q}». Com uma GPU Vulkan {2}, a GPU é usada
+нет android/arm{0}-v{1}a/libvulkan_lvp.so рядом с редактором	não há android/arm{0}-v{1}a/libvulkan_lvp.so junto ao editor
++ ~{0} МБ к APK	+ ~{0} MB no APK
+Кадр без видеокарты	Quadro sem GPU
+Длинная сторона кадра (в пикселях) на встроенном Vulkan; система растягивает его на весь экран. Меньше — быстрее	Lado maior do quadro (pixels) no Vulkan embutido; o sistema o estica para a tela inteira. Menor é mais rápido
+встроенный Vulkan: вывод через процессор	Vulkan embutido: saída pela CPU
+AO и экранный непрямой свет	AO e luz indireta em tela
+AO, непрямой свет и отражения: в половинном разрешении в {0} раза дешевле, в полном — резче мелкие детали. По пресету — полное только в «{q}»	AO, luz indireta e reflexos: em meia resolução {0}× mais barato; em resolução total, detalhes finos mais nítidos. Pelo preset — total só em «{q}»
+LOD{0}, когда объект меньше, пикс	LOD{0} quando o objeto é menor que, px
+LOD{0}, когда объект меньше	LOD{0} quando o objeto é menor que
+когда объект меньше	quando o objeto é menor que
+LOD{0} дальше, м	LOD{0} além de, m
+LOD{0} дальше	LOD{0} além de
+{0} — везде на уровень проще (слабые устройства), −{1} — на уровень детальнее	{0} — um nível mais simples em tudo (aparelhos fracos), −{1} — um nível mais detalhado
+{0} — везде на уровень проще (слабые устройства)	{0} — um nível mais simples em tudo (aparelhos fracos)
+−{0} — на уровень детальнее	−{0} — um nível mais detalhado
+{0}–{1} — заметно меньше шума и мерцания в движении; стоимость растёт почти линейно	{0}–{1} — bem menos ruído e cintilação em movimento; o custo cresce quase linearmente
+{0}–{1} — чистая полутень сразу, без шума в движении	{0}–{1} — penumbra limpa de imediato, sem ruído em movimento
+Баланс	Equilibrado
+Быстро	Rápido
+Эталон	Referência
+Больше шагов — точнее мелкие детали (по умолчанию {0}). Включаются в WorldEnvironment → Контактные тени	Mais passos — detalhes finos mais precisos (padrão {0}). Ativadas em WorldEnvironment → Sombras de contato
+Больше — меньше шума, но свет дольше догоняет изменения (шлейф). {0} — без накопления: честный шум текущего кадра	Mais — menos ruído, mas a luz demora mais para acompanhar mudanças (rastro). {0} — sem acumulação: o ruído real do quadro atual
+Всегда один уровень	Sempre um nível
+Всегда один уровень — для проверки, как выглядит каждый LOD	Sempre um nível — para conferir como cada LOD fica
+Всё лучами	Tudo com raios
+Всё лучами — тени, AO, непрямой свет и отражения — на любом пресете качества	Tudo com raios — sombras, AO, luz indireta e reflexos — em qualquer preset de qualidade
+Выборок AO	Amostras de AO
+Выборок непрямого света (SSGI)	Amostras de luz indireta (SSGI)
+Выборок сглаживания тени	Amostras de filtragem de sombra
+Выключены	Desligados
+Где кончается каждый из {0} каскадов карты теней — доля дальности теней (по умолчанию {1} / {2} / {3}).	Onde termina cada uma das {0} cascatas de sombra — fração da distância de sombra (padrão {1} / {2} / {3}).
+Границы каскадов, доли дальности	Limites das cascatas, fração da distância
+Границы каскадов	Limites das cascatas
+доли дальности	fração da distância
+Дальние каскады берут вдвое меньше — TAA добирает остальное	Cascatas distantes usam metade — o TAA completa o resto
+Дальность непрямого света, м	Distância da luz indireta, m
+Дальность отражений, м	Distância dos reflexos, m
+Дальность отражений	Distância dos reflexos
+Дальше этого отражается небо (кубкарта). По умолчанию {0} м	Além disso reflete-se o céu (cubemap). Padrão {0} m
+Длина контактных теней, ×	Comprimento das sombras de contato, ×
+Длина контактных теней	Comprimento das sombras de contato
+Для моделей с уровнями детализации (LOD{0} — полная сетка, LOD{1} — проще, LOD{2} — ещё проще).	Para modelos com níveis de detalhe (LOD{0} — malha completa, LOD{1} — mais simples, LOD{2} — mais simples ainda).
+Для шероховатых отражений: больше лучей — ровнее размытое отражение. Зеркалам всегда хватает одного	Para reflexos ásperos: mais raios — reflexo desfocado mais suave. Espelhos sempre precisam de um só
+К солнцу и к каждой лампе. Мягкая полутень (размер солнца, радиус лампы) с {0} лучом копится по кадрам;	Para o sol e cada lâmpada. A penumbra suave (tamanho do sol, raio da lâmpada) com {0} raio se acumula entre quadros;
+Как выбирать уровень	Como escolher o nível
+Как далеко ищет свет луч непрямого освещения. Дальше — правильнее большие помещения и долины, но дороже. {0} — как в WorldEnvironment ({1}–{2} м)	Até onde um raio de luz indireta busca luz. Mais longe — salas grandes e vales mais corretos, porém mais caro. {0} — como no WorldEnvironment ({1}–{2} m)
+Контактные тени — короткий луч к солнцу по глубине экрана: тени в щелях, под мелкими предметами, у травы.	Sombras de contato — um raio curto até o sol pela profundidade da tela: sombras em frestas, sob objetos pequenos, na grama.
+Лучей непрямого света на пиксель	Raios de luz indireta por pixel
+Лучей отражений на пиксель	Raios de reflexo por pixel
+Лучей тени на пиксель	Raios de sombra por pixel
+Лучи (RT): точность	Ray tracing (RT): precisão
+Лучи в кадре	Raios no quadro
+Меньше первое число — резче тени вблизи; больше последнее — дальние тени точнее	Primeiro número menor — sombras próximas mais nítidas; último maior — sombras distantes mais precisas
+Меньше этого — LOD{0}. По умолчанию {1}. Должно быть меньше порога LOD{2}	Abaixo disso — LOD{0}. Padrão {1}. Deve ser menor que o limite do LOD{2}
+Множитель смещения (bias) у всех солнц: меньше — тень прилегает к предмету плотнее (предметы не парят над полом),	Multiplicador de viés (bias) de todos os sóis: menos — a sombra cola mais no objeto (objetos não flutuam sobre o chão),
+но на наклонных поверхностях могут появиться полосы (shadow acne). Больше — наоборот. {0} — как задано у солнца	mas podem surgir listras (shadow acne) em superfícies inclinadas. Mais — o contrário. {0} — como definido no sol
+Накопление, кадров	Acumulação, quadros
+Накопление	Acumulação
+кадров	quadros
+Обычно длина луча — {0}% расстояния до камеры (от {1} см до {2} м). Больше — длиннее тени от мелких деталей, но больше ложных теней	Normalmente o raio mede {0}% da distância à câmera (de {1} cm a {2} m). Mais — sombras mais longas de detalhes pequenos, porém mais sombras falsas
+Отражения лучами до шероховатости	Reflexos com raios até a rugosidade
+Перед лучом по сцене непрямой свет проверяет щели по буферу глубины (видно траву и частицы, которых нет в сцене лучей). {0} — по умолчанию	Antes do raio pela cena, a luz indireta verifica frestas no buffer de profundidade (vê grama e partículas que não estão na cena de raios). {0} — padrão
+По пресету	Pelo preset
+По пресету и сцене	Pelo preset e cena
+По пресету и сцене — «{q}» и «{q}» включают всё, иначе как в WorldEnvironment → Лучи.	Pelo preset e cena — «{q}» e «{q}» ativam tudo; senão, como em WorldEnvironment → Raios.
+По размеру на экране (пиксели)	Pelo tamanho na tela (pixels)
+По размеру на экране — как в UE{0}: крупный далёкий объект остаётся детальным, мелкий упрощается раньше; не зависит от разрешения и угла обзора.	Pelo tamanho na tela — como no UE{0}: objeto grande distante continua detalhado, pequeno simplifica antes; não depende da resolução nem do campo de visão.
+По расстоянию (метры)	Pela distância (metros)
+По расстоянию — как в Godot и Unity: граница в метрах от камеры до центра объекта, одинаковая для всех.	Pela distância — como Godot e Unity: um limite em metros da câmera ao centro do objeto, igual para todos.
+Поверхности шероховатее берут отражение из кубкарты (дешевле). {0} — по умолчанию, {1} — лучами всё	Superfícies mais ásperas usam o reflexo do cubemap (mais barato). {0} — padrão, {1} — tudo com raios
+Полное	Total
+Половинное	Meia
+После этого расстояния — LOD{0}. По умолчанию {1} м. Должно быть больше границы LOD{2}	Além desta distância — LOD{0}. Padrão {1} m. Deve ser maior que o limite do LOD{2}
+При {0}p: ~{1} млн лучей за кадр (тени солнца; каждая лампа добавляет столько же)	Em {0}p: ~{1} milhões de raios por quadro (sombras do sol; cada lâmpada soma o mesmo)
+Пример: дальность {0} м и {1} — первый, самый резкий каскад покрывает {2} м от камеры.	Exemplo: distância {0} m e {1} — a primeira cascata, a mais nítida, cobre {2} m a partir da câmera.
+Прореживание травы, дальность ×	Rarefação da grama, distância ×
+Прореживание травы	Rarefação da grama
+дальность ×	distância ×
+Радиус описанной сферы объекта на экране (в пикселях высоты кадра {0}p). Меньше этого — LOD{1}. По умолчанию {2}	Raio da esfera envolvente do objeto na tela (em pixels de uma altura de {0}p). Abaixo disso — LOD{1}. Padrão {2}
+Разрешение эффектов	Resolução dos efeitos
+Расстояние от камеры до центра объекта, после которого рисуется LOD{0}. По умолчанию {1} м	Distância da câmera ao centro do objeto a partir da qual o LOD{0} é desenhado. Padrão {1} m
+Растягивает все границы сразу: больше — полная сетка держится дальше от камеры, меньше — быстрее	Estica todos os limites de uma vez: mais — a malha completa fica mais longe da câmera, menos — mais rápido
+Сдвиг уровня	Viés de nível
+Сколько кадров усредняется (непрямой свет, AO, отражения). По умолчанию: непрямой свет — {0}, отражения — от {1} (гладкие) до {2} (шероховатые).	Quantos quadros são combinados (luz indireta, AO, reflexos). Padrão: luz indireta — {0}, reflexos — de {1} (lisos) a {2} (ásperos).
+Сколько лучей непрямого света и AO пускается из каждого пикселя за кадр. {0} — по умолчанию (как Lumen: шум убирает накопление по кадрам).	Quantos raios de luz indireta e AO cada pixel lança por quadro. {0} — padrão (como o Lumen: a acumulação entre quadros remove o ruído).
+Сколько раз за пиксель читается карта теней (PCF): {0} — жёсткий пиксельный край, {1} — мягкий и ровный (по умолчанию).	Quantas vezes por pixel o mapa de sombras é lido (PCF): {0} — borda dura pixelada, {1} — suave e uniforme (padrão).
+Смещение теней, ×	Viés das sombras, ×
+Смещение теней	Viés das sombras
+Только тени	Só sombras
+Только тени — тени солнца и ламп лучами (точные, без карт теней), остальное экранное.	Só sombras — sombras do sol e lâmpadas com raios (exatas, sem mapas de sombra), o resto em tela.
+Трава и рассыпанные объекты (MultiMesh) редеют вдали. Больше — густо дальше от камеры; {0} — не прореживать совсем (дорого)	Grama e objetos espalhados (MultiMesh) rareiam à distância. Mais — denso mais longe da câmera; {0} — sem rarefação (caro)
+не прореживать	sem rarefação
+Уровень	Nível
+Уровни детализации (LOD)	Níveis de detalhe (LOD)
+Шагов контактных теней	Passos das sombras de contato
+Шагов луча по экрану	Passos do raio na tela
+сразу по сцене	direto na cena
+Экранное затенение (SSAO, без лучей): точек на пиксель. {0} — по умолчанию, {1}–{2} — ровнее в углах	Oclusão em tela (SSAO, sem raios): pontos por pixel. {0} — padrão, {1}–{2} — mais suave nos cantos
+Экранный непрямой свет (WorldEnvironment → Непрямой свет: экранный): направлений на пиксель. {0} — по умолчанию	Luz indireta em tela (WorldEnvironment → Luz indireta: tela): direções por pixel. {0} — padrão
+по умолчанию	padrão

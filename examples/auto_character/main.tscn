@@ -1,0 +1,158 @@
+[quanta_scene format=1]
+
+[node name="Главная" type="Node3D"]
+script = "res://demo.lua"
+
+[node name="Окружение" type="WorldEnvironment" parent="."]
+
+[node name="Солнце" type="DirectionalLight3D" parent="."]
+light_energy = 1.1
+rotation = Vector3(-0.84, -0.61, 0.0)
+
+[node name="Пол" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 0)
+
+[node name="Сетка" type="MeshInstance3D" parent="Пол"]
+mesh = 1
+size = Vector3(60, 1, 60)
+albedo_color = Color(0.42, 0.5, 0.4, 1.0)
+roughness = 0.95
+
+[node name="Форма" type="CollisionShape3D" parent="Пол"]
+size = Vector3(60, 1, 60)
+
+[node name="Барьер" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.2, -3.5)
+
+[node name="Сетка" type="MeshInstance3D" parent="Барьер"]
+mesh = 1
+size = Vector3(7, 0.4, 0.35)
+albedo_color = Color(0.82, 0.38, 0.22, 1.0)
+roughness = 0.95
+
+[node name="Форма" type="CollisionShape3D" parent="Барьер"]
+size = Vector3(7, 0.4, 0.35)
+
+[node name="Стена" type="StaticBody3D" parent="."]
+position = Vector3(6.5, 0.9, -1)
+
+[node name="Сетка" type="MeshInstance3D" parent="Стена"]
+mesh = 1
+size = Vector3(0.5, 1.8, 5)
+albedo_color = Color(0.55, 0.57, 0.62, 1.0)
+roughness = 0.95
+
+[node name="Форма" type="CollisionShape3D" parent="Стена"]
+size = Vector3(0.5, 1.8, 5)
+
+[node name="Ящик1" type="StaticBody3D" parent="."]
+position = Vector3(-5, 0.5, -1.5)
+
+[node name="Сетка" type="MeshInstance3D" parent="Ящик1"]
+mesh = 1
+size = Vector3(1, 1, 1)
+albedo_color = Color(0.68, 0.5, 0.3, 1.0)
+roughness = 0.95
+
+[node name="Форма" type="CollisionShape3D" parent="Ящик1"]
+size = Vector3(1, 1, 1)
+
+[node name="Ящик2" type="StaticBody3D" parent="."]
+position = Vector3(-2.5, 0.25, -7)
+
+[node name="Сетка" type="MeshInstance3D" parent="Ящик2"]
+mesh = 1
+size = Vector3(1.6, 0.5, 1.6)
+albedo_color = Color(0.68, 0.5, 0.3, 1.0)
+roughness = 0.95
+
+[node name="Форма" type="CollisionShape3D" parent="Ящик2"]
+size = Vector3(1.6, 0.5, 1.6)
+
+[node name="Игрок" type="CharacterBody3D" parent="."]
+position = Vector3(0, 0.9, 1.5)
+groups = ["игрок"]
+
+[node name="Форма" type="CollisionShape3D" parent="Игрок"]
+shape = 2
+radius = 0.3
+height = 1.8
+
+[node name="Тело" type="AutoCharacter3D" parent="Игрок"]
+position = Vector3(0, -0.9, 0)
+control = 3
+
+[node name="Друг" type="CharacterBody3D" parent="."]
+position = Vector3(-3, 0.9, 3)
+
+[node name="Форма" type="CollisionShape3D" parent="Друг"]
+shape = 2
+radius = 0.3
+height = 1.8
+
+[node name="Тело" type="AutoCharacter3D" parent="Друг"]
+position = Vector3(0, -0.9, 0)
+model_file = "res://hero/explorer.png"
+control = 1
+target = "../../Игрок"
+stop_distance = 2.0
+
+[node name="Лиса" type="AutoCharacter3D" parent="."]
+position = Vector3(3.5, 0, -6)
+model_file = "res://hero/fox.png"
+control = 2
+radius = 5.0
+height = 0.9
+
+[node name="Слизень" type="AutoCharacter3D" parent="."]
+position = Vector3(-7, 0, -6)
+model_file = "res://hero/slime.png"
+control = 2
+radius = 3.0
+height = 0.8
+walk_speed = 1.0
+
+[node name="Паук" type="AutoCharacter3D" parent="."]
+position = Vector3(7, 0, -7)
+model_file = "res://hero/spider.png"
+control = 2
+radius = 3.5
+height = 0.8
+walk_speed = 1.2
+
+[node name="Робот" type="AutoCharacter3D" parent="."]
+position = Vector3(3.2, 0, -0.5)
+rotation = Vector3(0, 3.14159, 0)
+model_file = "res://hero/robot.glb"
+height = 1.8
+action = "танцует"
+
+[node name="Камера" type="Camera3D" parent="."]
+current = true
+position = Vector3(0, 4.2, 8.5)
+rotation = Vector3(-0.4, 0, 0)
+
+[node name="Следить" type="Follow3D" parent="Камера"]
+target = "../../Игрок"
+mode = 0
+offset = Vector3(0, 3.6, 7)
+smoothing = 4.0
+look_at_target = false
+
+[node name="Интерфейс" type="CanvasLayer" parent="."]
+
+[node name="Подсказка" type="Label" parent="Интерфейс"]
+position = Vector2(16, 12)
+font_size = 20
+text = "WASD — идти, Shift — бежать, пробел — прыжок, 1 — помаши, 2 — потанцуй, 3 — перепрыгни. Щёлкните по полю внизу и напишите команду, Enter"
+
+[node name="Мысли" type="Label" parent="Интерфейс"]
+position = Vector2(16, 44)
+font_size = 18
+text = " "
+
+[node name="Команда" type="LineEdit" parent="Интерфейс"]
+position = Vector2(16, 596)
+size = Vector2(620, 36)
+font_size = 18
+placeholder_text = "перепрыгни · запрыгни на ящик2 · подбеги к другу и поклонись · лиса, танцуй"
