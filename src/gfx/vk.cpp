@@ -166,13 +166,30 @@ static void reapDead(bool all) {
 
 // ---------- bindless ----------
 static VkDescriptorSet s_set0[FRAMES][UBO_SLOTS]; static uint32_t s_nTex = 1; static Buffer s_ubo[FRAMES]; static std::vector<uint32_t> s_freeTex; static VkImageView s_whiteView = VK_NULL_HANDLE;
+static bool s_hasAniso = false;
+static VkSampler makeSampler(VkFilter f, VkSamplerAddressMode a, bool mip, bool cmp, float aniso) {
+  VkSamplerCreateInfo s{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO}; s.magFilter = s.minFilter = f; s.mipmapMode = f == VK_FILTER_LINEAR ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
+  s.addressModeU = s.addressModeV = s.addressModeW = a; s.maxLod = mip ? VK_LOD_CLAMP_NONE : 0.f;
+  if (aniso > 1 && s_hasAniso) { s.anisotropyEnable = VK_TRUE; s.maxAnisotropy = std::min(aniso, props.limits.maxSamplerAnisotropy); }
+  if (cmp) { s.compareEnable = VK_TRUE; s.compareOp = VK_COMPARE_OP_LESS_OR_EQUAL; s.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE; }
+  VkSampler r; vkCreateSampler(dev, &s, nullptr, &r); return r;
+}
+static std::vector<std::pair<VkImageView, Samp>> s_texAt;   // что стоит на каждом номере: при смене фильтрации записывается заново
 void setTex(uint32_t idx, VkImageView view, Samp s) {
+  if (s_texAt.size() <= idx) s_texAt.resize(idx + 1, {VK_NULL_HANDLE, S_LINEAR_REPEAT}); s_texAt[idx] = {view, s};
   VkDescriptorImageInfo ii{samplers[s], view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
   for (int f = 0; f < FRAMES * UBO_SLOTS; f++) { VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}; w.dstSet = s_set0[f / UBO_SLOTS][f % UBO_SLOTS]; w.dstBinding = 1; w.dstArrayElement = idx; w.descriptorCount = 1; w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; w.pImageInfo = &ii; vkUpdateDescriptorSets(dev, 1, &w, 0, nullptr); }
 }
 uint32_t addTex(VkImageView view, Samp s) {
   if (!s_freeTex.empty()) { uint32_t i = s_freeTex.back(); s_freeTex.pop_back(); setTex(i, view, s); return i; }
   if (s_nTex >= MAXTEX) { loge("Vulkan: bindless переполнен"); return 0; } uint32_t i = s_nTex++; setTex(i, view, s); return i; }
+static int s_aniso = 16;
+void setAnisotropy(int n) {
+  n = std::min(std::max(n, 1), 16); if (n == s_aniso) return; s_aniso = n; if (!dev) return;
+  waitIdle(); vkDestroySampler(dev, samplers[S_LINEAR_REPEAT], nullptr); samplers[S_LINEAR_REPEAT] = makeSampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_REPEAT, true, false, (float)n);
+  const auto at = s_texAt; for (uint32_t i = 0; i < MAXTEX; i++) { VkImageView w = i < at.size() && at[i].first ? at[i].first : s_whiteView; Samp q = i < at.size() ? at[i].second : S_LINEAR_REPEAT; if (q == S_LINEAR_REPEAT) setTex(i, w, q); }
+}
+uint32_t addTexRun(const std::vector<VkImageView>& views, Samp s) { const uint32_t n = (uint32_t)views.size(), a = s_nTex; if (a + n > MAXTEX) return 0; s_nTex += n; for (uint32_t i = 0; i < n; i++) setTex(a + i, views[i], s); return a; }
 void freeTex(uint32_t idx) { if (idx == 0 || idx >= s_nTex) return; setTex(idx, s_whiteView, S_LINEAR_REPEAT); s_freeTex.push_back(idx); }
 
 // ---------- кадр ----------
@@ -564,17 +581,12 @@ static bool initImpl() {
   vkGetDeviceQueue(dev, qfam, 0, &queue);
   logf("Vulkan %u.%u: %s, трассировка лучей: %s", VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion), props.deviceName, rtSupported ? "есть" : "нет");
   // сэмплеры
-  auto mkS = [&](VkFilter f, VkSamplerAddressMode a, bool mip, bool cmp, float aniso) {
-    VkSamplerCreateInfo s{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO}; s.magFilter = s.minFilter = f; s.mipmapMode = f == VK_FILTER_LINEAR ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
-    s.addressModeU = s.addressModeV = s.addressModeW = a; s.maxLod = mip ? VK_LOD_CLAMP_NONE : 0.f;
-    if (aniso > 1 && e2.features.samplerAnisotropy) { s.anisotropyEnable = VK_TRUE; s.maxAnisotropy = std::min(aniso, props.limits.maxSamplerAnisotropy); }
-    if (cmp) { s.compareEnable = VK_TRUE; s.compareOp = VK_COMPARE_OP_LESS_OR_EQUAL; s.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE; }
-    VkSampler r; vkCreateSampler(dev, &s, nullptr, &r); return r; };
-  samplers[S_LINEAR_REPEAT] = mkS(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_REPEAT, true, false, 16);
-  samplers[S_LINEAR_CLAMP] = mkS(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, true, false, 1);
-  samplers[S_NEAREST_CLAMP] = mkS(VK_FILTER_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, true, false, 1);
-  samplers[S_SHADOW] = mkS(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, false, true, 1);
-  samplers[S_LINEAR_REPEAT_NOMIP] = mkS(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_REPEAT, false, false, 1);
+  s_hasAniso = e2.features.samplerAnisotropy;
+  samplers[S_LINEAR_REPEAT] = makeSampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_REPEAT, true, false, (float)s_aniso);
+  samplers[S_LINEAR_CLAMP] = makeSampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, true, false, 1);
+  samplers[S_NEAREST_CLAMP] = makeSampler(VK_FILTER_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, true, false, 1);
+  samplers[S_SHADOW] = makeSampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, false, true, 1);
+  samplers[S_LINEAR_REPEAT_NOMIP] = makeSampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_REPEAT, false, false, 1);
   // наборы дескрипторов
   VkShaderStageFlags all = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT;
   {

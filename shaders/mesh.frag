@@ -114,7 +114,7 @@ void main() {
     lit += shade(N, V, uSunDir.xyz, diffC, vec3(0), aa, rough, uSunCol.rgb) * sh; spec += shade(N, V, uSunDir.xyz, vec3(0), f0, aa, rough, uSunCol.rgb) * sh;
   }
   int tX = int(uCluster.x), tY = int(uCluster.y);
-  int cx = min(int(px.x) / 32, tX - 1), cy = min(int(px.y) / 32, tY - 1), cs = clamp(int(log2(max(vd, 1e-4)) * uCluster.z + uCluster.w), 0, 15);
+  int cx = min(int(px.x) / int(uQ2.w), tX - 1), cy = min(int(px.y) / int(uQ2.w), tY - 1), cs = clamp(int(log2(max(vd, 1e-4)) * uCluster.z + uCluster.w), 0, 15);
   uint hd = clu[(cs * tY + cy) * tX + cx]; uint off = hd >> 8u, cnt = hd & 255u;
   for (uint k = 0u; k < cnt; k++) {
     Light Lt = lights[clu[off + k]]; vec3 dl = Lt.posRange.xyz - P; float d2 = dot(dl, dl); float r = Lt.posRange.w; if (d2 > r * r) continue;

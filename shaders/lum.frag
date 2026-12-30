@@ -1,6 +1,6 @@
 // автоэкспозиция: LOG — логарифм яркости в 128×128 (с весом к центру), ADAPT — плавное привыкание глаза
 #include "common.glsl"
-layout(push_constant) uniform PC { float uDt; int uReset; float uMip; } pc;
+layout(push_constant) uniform PC { float uDt; int uReset; float uMip; float uUp, uDown, uLo, uHi; } pc;
 #define uDt pc.uDt
 #define uReset pc.uReset
 #define uMip pc.uMip
@@ -15,8 +15,8 @@ void main() {
 void main() {
   vec2 s = textureLod(tSrc, vec2(0.5), uMip).rg; float avg = s.x / max(s.y, 1e-4);
   float prev = texture(tPrev, vec2(0.5)).r;
-  float tgt = clamp(avg, -6.0, 9.0);
-  float k = uReset == 1 ? 1.0 : 1.0 - exp(-uDt * (tgt > prev ? 1.6 : 0.9));
+  float tgt = clamp(avg, pc.uLo, pc.uHi);
+  float k = uReset == 1 ? 1.0 : 1.0 - exp(-uDt * (tgt > prev ? pc.uUp : pc.uDown));
   oCol = vec4(mix(prev, tgt, k), 0, 0, 1);
 }
 #endif

@@ -482,281 +482,6 @@ void historyDock() {
 }
 
 // ---------------- окна: настройки проекта, экспорт, о программе ----------------
-static int s_capture = -1;   // индекс действия, для которого ждём клавишу
-static std::string s_wantTab;   // вкладка, которую выбрать при следующем показе окна
-void openSettings(const std::string& tab) { S.winSettings = true; s_wantTab = tab; }
-static ImGuiTabItemFlags tabSel(const char* id) { if (s_wantTab != id) return 0; s_wantTab.clear(); return ImGuiTabItemFlags_SetSelected; }
-static void settingsWindow() {
-  if (!S.winSettings) return;
-  ImGui::SetNextWindowSize({760 * ui::scale(), 520 * ui::scale()}, ImGuiCond_FirstUseEver);
-  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, {.5f, .5f});
-  if (!ImGui::Begin("Настройки проекта###projset", &S.winSettings, ImGuiWindowFlags_NoDocking)) { ImGui::End(); return; }
-  bool ch = false; auto& c = S.cfg;
-  if (ImGui::BeginTabBar("ps")) {
-    if (ImGui::BeginTabItem("Общие", nullptr, tabSel("general"))) {
-      if (ImGui::BeginTable("g", 2, ImGuiTableFlags_SizingStretchProp)) {
-        ImGui::TableSetupColumn("k", ImGuiTableColumnFlags_WidthFixed, 220 * ui::scale()); ImGui::TableSetupColumn("v");
-        auto row = [](const char* k) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("%s", k); ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1); };
-        row("Название"); ch |= ImGui::InputText("##n", &c.name);
-        row("Описание"); ch |= ImGui::InputText("##d", &c.description);
-        row("Главная сцена"); ImGui::SetNextItemWidth(-34 * ui::scale()); ch |= ImGui::InputText("##ms", &c.mainScene); ImGui::SameLine();
-        if (toolButton("pickms", "Load", "Выбрать сцену")) ImGui::OpenPopup("pick_ms"); { std::string o; if (quickPick("pick_ms", ".tscn", o)) { c.mainScene = o; ch = true; } }
-        row("Ширина окна"); ch |= ImGui::InputInt("##w", &c.width, 16); row("Высота окна"); ch |= ImGui::InputInt("##h", &c.height, 16);
-        row("Полный экран"); ch |= ImGui::Checkbox("##fs", &c.fullscreen);
-        row("Частота кадров"); { const int fv[] = {0, -1, -2, 30, 60, 120, 144, 240}; const int nf = 8;
-          const char* fn[] = {"Без ограничения", "Вертикальная синхронизация", "G-Sync/FreeSync: на 3 ниже частоты монитора", "Не больше 30", "Не больше 60", "Не больше 120", "Не больше 144", "Не больше 240", "Своё значение"};
-          int cur = nf; for (int i = 0; i < nf; i++) if (c.frameLimit == fv[i]) cur = i;
-          if (ImGui::Combo("##fl", &cur, fn, nf + 1)) { c.frameLimit = cur < nf ? fv[cur] : 58; ch = true; }
-          if (cur == nf) { row("Не больше, кадров/с"); int v = std::max(c.frameLimit, 1); if (ImGui::InputInt("##flv", &v, 1, 10)) { c.frameLimit = std::min(std::max(v, 20), 1000); ch = true; } } }
-        ui::tooltip("Без ограничения — столько кадров, сколько тянут видеокарта и процессор (без разрывов картинки, если видеокарта умеет показ MAILBOX).\n"
-                    "Вертикальная синхронизация — ровно с частотой монитора, без разрывов; лучший выбор для обычного монитора.\n"
-                    "G-Sync/FreeSync — синхронизация и точный ограничитель на 3 кадра ниже частоты монитора (на 60 Гц — 57, на 144 Гц — 141): как связка RTSS + G-Sync,\n"
-                    "кадр ровный и без задержки синхронизации. Только для мониторов с переменной частотой — на обычном раз в треть секунды повторится кадр.\n"
-                    "«Не больше N» и «Своё значение» — точный ограничитель (сон + ожидание на ядре, точность ~0,02 мс): ровное время кадра, тише вентиляторы");
-        row("Ровный шаг времени"); ch |= ImGui::Checkbox("##fp", &c.framePacing);
-        ui::tooltip("При ограничении кадров (синхронизация, G-Sync/FreeSync, «Не больше N») время кадра для анимации, скриптов и физики — ровно период,\n"
-                    "а не замер часов: дрожание часов и ожиданий на десятые доли миллисекунды не превращается в дрожание движения. Разница с настоящим временем возвращается понемногу");
-        row("Статистика кадра в игре"); ch |= ImGui::Checkbox("##fst", &c.frameStats);
-        ui::tooltip("Поверх игры: частота кадров, 1% и 0,1% low (средняя частота самых медленных кадров — то, что видно как рывки), худший кадр и график времени кадра");
-        row("Счётчик полигонов в игре"); ch |= ImGui::Checkbox("##pc", &c.polyCounter);
-        ui::tooltip("В правом нижнем углу запущенной игры (отдельное окно и экспорт): полигонов нарисовано в кадре и всего в сцене.\nДля выпуска игры — выключите. Во вкладке «Игра» редактора счётчик включается в «Вид → Счётчик полигонов»");
-        row("Качество графики"); { const char* qn[] = {"Низкое", "Среднее", "Высокое", "Ультра", "Ультра (RT)", "Кино"}; if (ImGui::Combo("##gq", &c.quality, qn, 6)) ch = true;
-          ui::tooltip("Ультра (RT) — всё лучами (тени, отражения, непрямой свет и AO): на видеокартах с RT-ядрами (GeForce RTX, Radeon RX 6000 и новее) — аппаратными,\nна остальных — программными (медленнее, та же картинка; выбор — во вкладке «Основы»).\n"
-                      "Кино — «Ультра (RT)», и AO, непрямой свет и отражения считаются в полном разрешении (вчетверо больше лучей), геометрия детальнее: для мощных видеокарт и роликов"); }
-        ui::tooltip("Высокое и ультра — с виртуальными тенями солнца и объёмным непрямым светом (если включены в сцене); среднее и низкое — быстрее, для слабых видеокарт.\nКластерная геометрия (скалы, крупные модели): ошибка упрощения на экране — до 1 пикселя на высоком и ультра, 2 на среднем, 3 на низком");
-        row("Масштаб рендера 3D"); { int pct = (int)std::lround(c.renderScale * 100); if (ImGui::SliderInt("##rs", &pct, 50, 200, "%d%%")) { c.renderScale = pct / 100.f; ch = true; } }
-        ui::tooltip("Меньше 100% — игра считает 3D в меньшем разрешении, а временной апскейл (TAAU) собирает полное из нескольких кадров:\n"
-                    "67% — режим «Качество» (как у DLSS/FSR): почти без потери чёткости и примерно вдвое меньше пикселей; 58% — «Баланс»; 50% — «Производительность».\n"
-                    "Больше 100% — суперсэмплинг: картинка считается крупнее и уменьшается до экрана — чище тонкие детали и края, видеокарта загружена сильнее.\n"
-                    "Внутреннее разрешение — не больше 3840×2160 (если экран меньше 4K)");
-        row("Динамическое разрешение"); ch |= ImGui::Checkbox("##dr", &c.dynamicRes);
-        ui::tooltip("Игра держит целевую частоту кадров: когда видеокарта не успевает, масштаб рендера снижается (шагами по 5%), а запас — тратится на чёткость,\nвплоть до «Масштаба рендера 3D» (в том числе выше 100% — суперсэмплинг). Сглаживание (TAA) сохраняет историю, поэтому смена масштаба не мерцает");
-        if (c.dynamicRes) {
-          row("Целевая частота кадров"); { const int fv[] = {30, 60, 90, 120, 144}; const char* fn[] = {"30", "60", "90", "120", "144"}; int cur = 1; for (int i = 0; i < 5; i++) if (c.targetFps == fv[i]) cur = i;
-            if (ImGui::Combo("##tf", &cur, fn, 5)) { c.targetFps = fv[cur]; ch = true; } }
-          row("Наименьший масштаб"); { int pct = (int)std::lround(c.minScale * 100); if (ImGui::SliderInt("##mins", &pct, 25, 100, "%d%%")) { c.minScale = pct / 100.f; ch = true; } }
-          ui::tooltip("Ниже этого масштаба динамическое разрешение не опускается. Наибольший — «Масштаб рендера 3D» выше");
-        }
-        row("Цвет фона (без WorldEnvironment)"); ch |= ImGui::ColorEdit4("##cc", &c.clearColor.x, ImGuiColorEditFlags_NoAlpha);
-        ImGui::EndTable();
-      }
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem("Основы", nullptr, tabSel("fundamentals"))) {
-      const ImGuiSliderFlags P = ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp; auto& u = c.tune;
-      ImGui::TextDisabled("Точные значения: Ctrl+клик или двойной клик по полю — ввести число с клавиатуры. 0 у настроек рендера — как в пресете качества");
-      if (ImGui::BeginTable("fu", 2, ImGuiTableFlags_SizingStretchProp)) {
-        ImGui::TableSetupColumn("k", ImGuiTableColumnFlags_WidthFixed, 280 * ui::scale()); ImGui::TableSetupColumn("v");
-        auto row = [](const char* k) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("%s", k); ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1); };
-        auto sec = [](const char* t) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::Spacing(); ImGui::TextUnformatted(t); ImGui::TableNextColumn(); };
-        sec("Время");
-        row("Скорость времени"); ch |= ImGui::DragFloat("##ts", &c.timeScale, .001f, .0001f, 100, "%.4f×", P | ImGuiSliderFlags_Logarithmic);
-        ui::tooltip("Во сколько раз игровое время быстрее настоящего при запуске: 1 — обычно, 0,25 — замедление вчетверо, 2 — вдвое быстрее.\nДвижение, анимации, таймеры и физика идут с этой скоростью. Из Lua — Engine.time_scale");
-        row("Наибольший шаг кадра, с"); ch |= ImGui::DragFloat("##md", &c.maxFrameDelta, .0005f, .001f, 1, "%.4f", P);
-        ui::tooltip("Если кадр шёл дольше (загрузка, перетаскивание окна), игра продвигается только на это время: 0,1 с — обычно.\nМеньше — после рывка игра не перескакивает вперёд; физика всё равно считает ровными шагами");
-        { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::TableNextColumn(); const float sv[] = {.25f, .5f, 1, 2};
-          for (float x : sv) { char b[16]; snprintf(b, sizeof b, "%g×", x); if (ImGui::SmallButton(b)) { c.timeScale = x; ch = true; } ImGui::SameLine(); } ImGui::NewLine(); }
-        sec("Тени солнца");
-        row("Разрешение карты теней"); { const int rv[] = {0, 1024, 2048, 4096, 8192, 16384}; const char* rn[] = {"По качеству", "1024", "2048", "4096", "8192", "16384", "Своё значение"};
-          int cur = 6; for (int i = 0; i < 6; i++) if (u.shadowRes == rv[i]) cur = i;
-          if (ImGui::Combo("##shr", &cur, rn, 7)) { u.shadowRes = cur < 6 ? rv[cur] : 3072; ch = true; }
-          if (cur == 6) { row("Разрешение, пикселей"); if (ImGui::InputInt("##shv", &u.shadowRes, 64, 512)) { u.shadowRes = std::min(std::max(u.shadowRes, 512), 16384); ch = true; } } }
-        ui::tooltip("Каскадная карта теней солнца (а виртуальные тени уточняют её вблизи). По качеству — 2048, на ультра — 4096.\n8192 и 16384 — резче дальние тени, но много видеопамяти (16384 — 1 ГБ)");
-        row("Дальность теней, ×"); ch |= ImGui::DragFloat("##shd", &u.shadowDistScale, .005f, .05f, 20, "%.3f", P);
-        ui::tooltip("Множитель дальности теней у всех солнц: меньше — резче тени вблизи, больше — тени дальше от камеры");
-        row("Границы каскадов, доли дальности"); { float cs[3] = {u.cascadeSplit[0], u.cascadeSplit[1], u.cascadeSplit[2]};
-          if (ImGui::DragFloat3("##csp", cs, .0005f, .005f, .99f, "%.4f", P)) { cs[1] = std::max(cs[1], cs[0] + .005f); cs[2] = std::max(cs[2], cs[1] + .005f); for (int i = 0; i < 3; i++) u.cascadeSplit[i] = std::min(cs[i], .99f); ch = true; } }
-        ui::tooltip("Где кончается каждый из 4 каскадов карты теней — доля дальности теней (по умолчанию 0,1 / 0,2 / 0,5).\nПример: дальность 100 м и 0,05 — первый, самый резкий каскад покрывает 5 м от камеры.\nМеньше первое число — резче тени вблизи; больше последнее — дальние тени точнее");
-        row("Смещение теней, ×"); ch |= ImGui::DragFloat("##sbs", &u.shadowBiasScale, .001f, 0, 10, "%.3f", P);
-        ui::tooltip("Множитель смещения (bias) у всех солнц: меньше — тень прилегает к предмету плотнее (предметы не парят над полом),\nно на наклонных поверхностях могут появиться полосы (shadow acne). Больше — наоборот. 1 — как задано у солнца");
-        row("Выборок сглаживания тени"); ch |= ImGui::SliderInt("##stp", &u.shadowTaps, 1, 16, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Сколько раз за пиксель читается карта теней (PCF): 1 — жёсткий пиксельный край, 16 — мягкий и ровный (по умолчанию).\nДальние каскады берут вдвое меньше — TAA добирает остальное");
-        row("Шагов контактных теней"); ch |= ImGui::SliderInt("##cst", &u.contactSteps, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Контактные тени — короткий луч к солнцу по глубине экрана: тени в щелях, под мелкими предметами, у травы.\nБольше шагов — точнее мелкие детали (по умолчанию 10). Включаются в WorldEnvironment → Контактные тени");
-        row("Длина контактных теней, ×"); ch |= ImGui::DragFloat("##csl", &u.contactLenScale, .005f, .05f, 20, "%.3f", P);
-        ui::tooltip("Обычно длина луча — 5% расстояния до камеры (от 8 см до 1,2 м). Больше — длиннее тени от мелких деталей, но больше ложных теней");
-        sec("Геометрия");
-        row("Ошибка кластерной геометрии, пикс"); ch |= ImGui::DragFloat("##ge", &u.geomErrorPx, .01f, 0, 16, u.geomErrorPx > 0 ? "%.3f" : "по качеству", P);
-        ui::tooltip("На сколько пикселей экрана упрощённая сетка (скалы, крупные модели) может отличаться от полной.\nПо качеству: 1 на высоком и ультра, 0,5 в режиме Кино, 2 на среднем, 3 на низком. 0,25 — почти без упрощения, дороже");
-        sec("Уровни детализации (LOD)");
-        row("Как выбирать уровень"); { const char* mn[] = {"По размеру на экране (пиксели)", "По расстоянию (метры)", "Всегда один уровень"}; ch |= ImGui::Combo("##lm", &u.lodMode, mn, 3); }
-        ui::tooltip("Для моделей с уровнями детализации (LOD0 — полная сетка, LOD1 — проще, LOD2 — ещё проще).\nПо размеру на экране — как в UE5: крупный далёкий объект остаётся детальным, мелкий упрощается раньше; не зависит от разрешения и угла обзора.\nПо расстоянию — как в Godot и Unity: граница в метрах от камеры до центра объекта, одинаковая для всех.\nВсегда один уровень — для проверки, как выглядит каждый LOD");
-        if (u.lodMode == 0) {
-          row("LOD1, когда объект меньше, пикс"); ch |= ImGui::DragFloat("##l1p", &u.lod1Px, .1f, .5f, 10000, "%.2f", P | ImGuiSliderFlags_Logarithmic);
-          ui::tooltip("Радиус описанной сферы объекта на экране (в пикселях высоты кадра 1080p). Меньше этого — LOD1. По умолчанию 90");
-          row("LOD2, когда объект меньше, пикс"); ch |= ImGui::DragFloat("##l2p", &u.lod2Px, .1f, .25f, 10000, "%.2f", P | ImGuiSliderFlags_Logarithmic);
-          ui::tooltip("Меньше этого — LOD2. По умолчанию 28. Должно быть меньше порога LOD1");
-          if (u.lod2Px > u.lod1Px) u.lod2Px = u.lod1Px;
-        } else if (u.lodMode == 1) {
-          row("LOD1 дальше, м"); ch |= ImGui::DragFloat("##l1d", &u.lod1Dist, .05f, .01f, 1e6f, "%.3f", P | ImGuiSliderFlags_Logarithmic);
-          ui::tooltip("Расстояние от камеры до центра объекта, после которого рисуется LOD1. По умолчанию 30 м");
-          row("LOD2 дальше, м"); ch |= ImGui::DragFloat("##l2d", &u.lod2Dist, .05f, .01f, 1e6f, "%.3f", P | ImGuiSliderFlags_Logarithmic);
-          ui::tooltip("После этого расстояния — LOD2. По умолчанию 80 м. Должно быть больше границы LOD1");
-          if (u.lod2Dist < u.lod1Dist) u.lod2Dist = u.lod1Dist;
-        } else { row("Уровень"); ch |= ImGui::SliderInt("##lf", &u.lodFixed, 0, 2, "LOD%d", ImGuiSliderFlags_AlwaysClamp); }
-        row("Дальность уровней LOD, ×"); ch |= ImGui::DragFloat("##ld", &u.lodDistScale, .005f, .05f, 20, "%.3f", P);
-        ui::tooltip("Растягивает все границы сразу: больше — полная сетка держится дальше от камеры, меньше — быстрее");
-        row("Сдвиг уровня"); ch |= ImGui::SliderInt("##lb", &u.lodBias, -2, 2, "%+d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("+1 — везде на уровень проще (слабые устройства), −1 — на уровень детальнее");
-        row("Прореживание травы, дальность ×"); ch |= ImGui::DragFloat("##thn", &u.thinDistScale, .005f, 0, 20, u.thinDistScale > 0 ? "%.3f" : "не прореживать", P);
-        ui::tooltip("Трава и рассыпанные объекты (MultiMesh) редеют вдали. Больше — густо дальше от камеры; 0 — не прореживать совсем (дорого)");
-        sec("Свет и отражения");
-        row("Поправка экспозиции, EV"); ch |= ImGui::DragFloat("##ev", &u.exposureEV, .01f, -10, 10, "%+.3f", P);
-        ui::tooltip("Ко всем сценам: +1 — вдвое ярче, −1 — вдвое темнее. Экспозицию отдельной сцены задаёт WorldEnvironment → Тонмаппинг");
-        row("Шагов отражений (SSR)"); { int v = u.ssrSteps; if (ImGui::DragInt("##ssr", &v, 1, 0, 1024, v > 0 ? "%d" : "по качеству", ImGuiSliderFlags_AlwaysClamp)) { u.ssrSteps = v; ch = true; } }
-        ui::tooltip("Сколько шагов луч отражения делает по экрану: больше — точнее отражения тонких предметов, дороже. По качеству: как в сцене, на ультра — вдвое больше");
-        row("Трассировка лучей"); { const char* rn[] = {"Авто", "Всегда программная", "Только аппаратная"};
-          if (ImGui::Combo("##rts", &u.rtSoftware, rn, 3)) ch = true; }
-        ui::tooltip("Лучи (качество «Ультра (RT)» и WorldEnvironment → Лучи) работают на любой видеокарте с Vulkan 1.3.\nАвто — аппаратные на видеокартах с RT-ядрами (RTX, RX 6000+, Arc), иначе программные: BVH в шейдерах, медленнее, но та же картинка.\nВсегда программная — для проверки, как игра выглядит без RT-ядер. Только аппаратная — без RT-ядер лучи выключаются.\nПрограммные лучи пока не видят скелетные модели (персонажей с костями)");
-        sec("Лучи (RT): точность");
-        row("Лучи в кадре"); { const char* mn[] = {"По пресету и сцене", "Выключены", "Только тени", "Всё лучами"}; int m = u.rtMode + 1;
-          if (ImGui::Combo("##rtm", &m, mn, 4)) { u.rtMode = m - 1; ch = true; } }
-        ui::tooltip("По пресету и сцене — «Ультра (RT)» и «Кино» включают всё, иначе как в WorldEnvironment → Лучи.\nТолько тени — тени солнца и ламп лучами (точные, без карт теней), остальное экранное.\nВсё лучами — тени, AO, непрямой свет и отражения — на любом пресете качества");
-        row("Лучей непрямого света на пиксель"); ch |= ImGui::SliderInt("##rgr", &u.rtGiRays, 1, 16, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Сколько лучей непрямого света и AO пускается из каждого пикселя за кадр. 1 — по умолчанию (как Lumen: шум убирает накопление по кадрам).\n4–8 — заметно меньше шума и мерцания в движении; стоимость растёт почти линейно");
-        row("Лучей отражений на пиксель"); ch |= ImGui::SliderInt("##rrr", &u.rtReflRays, 1, 16, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Для шероховатых отражений: больше лучей — ровнее размытое отражение. Зеркалам всегда хватает одного");
-        row("Лучей тени на пиксель"); ch |= ImGui::SliderInt("##rsr", &u.rtShadowRays, 1, 16, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("К солнцу и к каждой лампе. Мягкая полутень (размер солнца, радиус лампы) с 1 лучом копится по кадрам;\n4–8 — чистая полутень сразу, без шума в движении");
-        row("Накопление, кадров"); ch |= ImGui::DragFloat("##rth", &u.rtHistory, .05f, 0, 128, u.rtHistory > 0 ? "%.1f" : "по умолчанию", P);
-        ui::tooltip("Сколько кадров усредняется (непрямой свет, AO, отражения). По умолчанию: непрямой свет — 10, отражения — от 1,7 (гладкие) до 8 (шероховатые).\nБольше — меньше шума, но свет дольше догоняет изменения (шлейф). 1 — без накопления: честный шум текущего кадра");
-        row("Шагов луча по экрану"); ch |= ImGui::SliderInt("##rss", &u.rtScreenSteps, 0, 64, u.rtScreenSteps ? "%d" : "сразу по сцене", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Перед лучом по сцене непрямой свет проверяет щели по буферу глубины (видно траву и частицы, которых нет в сцене лучей). 8 — по умолчанию");
-        row("Дальность непрямого света, м"); ch |= ImGui::DragFloat("##rgd", &u.rtGiDist, .1f, 0, 2000, u.rtGiDist > 0 ? "%.2f" : "из сцены", P | ImGuiSliderFlags_Logarithmic);
-        ui::tooltip("Как далеко ищет свет луч непрямого освещения. Дальше — правильнее большие помещения и долины, но дороже. 0 — как в WorldEnvironment (10–500 м)");
-        row("Дальность отражений, м"); ch |= ImGui::DragFloat("##rrd", &u.rtReflDist, 1, 1, 20000, "%.1f", P | ImGuiSliderFlags_Logarithmic);
-        ui::tooltip("Дальше этого отражается небо (кубкарта). По умолчанию 1000 м");
-        row("Отражения лучами до шероховатости"); ch |= ImGui::SliderFloat("##rrm", &u.rtReflRoughMax, 0, 1, "%.3f", P);
-        ui::tooltip("Поверхности шероховатее берут отражение из кубкарты (дешевле). 0,75 — по умолчанию, 1 — лучами всё");
-        row("Разрешение эффектов"); { const char* rn[] = {"По пресету", "Половинное", "Полное"}; ch |= ImGui::Combo("##fxr", &u.fxRes, rn, 3); }
-        ui::tooltip("AO, непрямой свет и отражения: в половинном разрешении в 4 раза дешевле, в полном — резче мелкие детали. По пресету — полное только в «Кино»");
-        { float px = 1920.f * 1080.f, fx = u.fxRes == 2 ? px : px / 4; int m = u.rtMode;
-          double rays = (m != 0 ? px * u.rtShadowRays : 0) + (m == 2 || m < 0 ? fx * (u.rtGiRays + u.rtReflRays) : 0);
-          ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::TableNextColumn();
-          ImGui::TextDisabled(i18n::tr("При 1080p: ~%.1f млн лучей за кадр (тени солнца; каждая лампа добавляет столько же)").c_str(), rays / 1e6);
-          ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::TableNextColumn();
-          struct Pr { const char* n; int g, r, sh; float h; } pr[] = {{"Быстро", 1, 1, 1, 0}, {"Баланс", 2, 2, 2, 0}, {"Качество", 4, 4, 4, 8}, {"Эталон", 16, 8, 16, 64}};
-          for (auto& x : pr) { if (ImGui::SmallButton(x.n)) { u.rtGiRays = x.g; u.rtReflRays = x.r; u.rtShadowRays = x.sh; u.rtHistory = x.h; ch = true; } ImGui::SameLine(); } ImGui::NewLine(); }
-        sec("AO и экранный непрямой свет");
-        row("Выборок AO"); ch |= ImGui::SliderInt("##aos", &u.ssaoSamples, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Экранное затенение (SSAO, без лучей): точек на пиксель. 16 — по умолчанию, 32–64 — ровнее в углах");
-        row("Выборок непрямого света (SSGI)"); ch |= ImGui::SliderInt("##gis", &u.ssgiSamples, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Экранный непрямой свет (WorldEnvironment → Непрямой свет: экранный): направлений на пиксель. 12 — по умолчанию");
-        ImGui::EndTable();
-      }
-      ImGui::Spacing();
-      if (ImGui::Button("Сбросить основы")) { c.timeScale = 1; c.maxFrameDelta = .1f; u = rnd::Tuning(); ch = true; }
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem("Физика", nullptr, tabSel("physics"))) {
-      const ImGuiSliderFlags P = ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp; auto& q = c.phys;
-      if (ImGui::BeginTable("ph", 2, ImGuiTableFlags_SizingStretchProp)) {
-        ImGui::TableSetupColumn("k", ImGuiTableColumnFlags_WidthFixed, 260 * ui::scale()); ImGui::TableSetupColumn("v");
-        auto row = [](const char* k) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("%s", k); ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1); };
-        auto sec = [](const char* t) { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::Spacing(); ImGui::TextUnformatted(t); ImGui::TableNextColumn(); };
-        sec("Мир");
-        row("Гравитация, м/с²"); ch |= ImGui::DragFloat("##gr", &c.gravity, .01f, 0, 1000, "%.4f", P);
-        ui::tooltip("Земля — 9,80665; Луна — 1,62; Марс — 3,71; Юпитер — 24,79");
-        row("Направление гравитации"); { vec3 d = c.gravityDir; if (ImGui::DragFloat3("##gd", &d.x, .01f, -1, 1, "%.4f", P)) { c.gravityDir = d; ch = true; } }
-        ui::tooltip("Вектор (нормализуется при запуске): (0, −1, 0) — вниз. Можно наклонить мир или сделать тяжесть «вбок»");
-        { ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::TableNextColumn(); const struct { const char* n; float g; } pl[] = {{"Земля", 9.80665f}, {"Луна", 1.62f}, {"Марс", 3.721f}, {"Юпитер", 24.79f}, {"Невесомость", 0}};
-          for (auto& x : pl) { if (ImGui::SmallButton(x.n)) { c.gravity = x.g; ch = true; } ImGui::SameLine(); } ImGui::NewLine(); }
-        sec("Время");
-        row("Шагов физики в секунду"); ch |= ImGui::SliderInt("##tps", &c.physicsTps, 10, 1000, "%d Гц", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Чаще — точнее (быстрые тела, высокие стопки, мелкие детали), но дороже для процессора. 60 — обычно, 120–240 — для точных симуляций");
-        row("Наибольшее число шагов за кадр"); ch |= ImGui::SliderInt("##mps", &c.maxPhysicsSteps, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Если кадр долгий, физика догоняет время несколькими шагами. Больше этого числа — физика замедляется, а не «взрывается»");
-        row("Сглаживание физики"); ch |= ImGui::Checkbox("##pi", &c.physInterp);
-        ui::tooltip("Когда кадров больше (или меньше), чем шагов физики, положения тел, персонажей и камеры\nмежду шагами интерполируются — движение плавное при любой частоте кадров. Телепорт (скачок больше 5 м) не сглаживается;\nиз Lua — node:reset_physics_interpolation()");
-        sec("Решатель");
-        row("Подшагов на шаг"); ch |= ImGui::SliderInt("##sub", &q.substeps, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Главная настройка точности: больше подшагов — жёстче контакты, устойчивее стопки и цепи, меньше проникновение. 4 — обычно, 8–16 — точно");
-        row("Итераций решателя"); ch |= ImGui::SliderInt("##it", &q.iterations, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
-        row("Итераций расслабления"); ch |= ImGui::SliderInt("##rl", &q.relaxIterations, 0, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ui::tooltip("Проходы без выталкивания: убирают лишнюю скорость, которую дало исправление проникновения (тела не подпрыгивают)");
-        row("Жёсткость контактов, Гц"); ch |= ImGui::DragFloat("##hz", &q.contactHz, .1f, .1f, 1000, "%.3f", P);
-        ui::tooltip("Частота «пружины» контакта между подвижными телами (с неподвижными — вдвое выше). Выше — твёрже, но нужно больше подшагов");
-        row("Затухание контактов"); ch |= ImGui::DragFloat("##dmp", &q.contactDamping, .05f, 0, 100, "%.3f", P);
-        ui::tooltip("1 — критическое затухание; больше — контакт мягко гасит колебания");
-        row("Скорость выталкивания, м/с"); ch |= ImGui::DragFloat("##mp", &q.maxPush, .01f, 0, 1000, "%.3f", P);
-        ui::tooltip("Наибольшая скорость, с которой тела расталкиваются из проникновения");
-        row("Порог упругости, м/с"); ch |= ImGui::DragFloat("##rt", &q.restitutionThreshold, .01f, 0, 100, "%.3f", P);
-        ui::tooltip("Отскок («Упругость») действует только при ударе быстрее этой скорости — медленные касания не дрожат");
-        row("Запас поиска контактов, м"); ch |= ImGui::DragFloat("##sm", &q.speculativeMargin, .0005f, 0, 10, "%.4f", P);
-        ui::tooltip("Контакты ищутся заранее на этом расстоянии — быстрые тела не проходят сквозь тонкие стены");
-        row("Предел скорости тел, м/с"); ch |= ImGui::DragFloat("##mlv", &q.maxLinearVelocity, 1, 1, 1e5f, "%.0f", P);
-        ui::tooltip("Ни одно тело не разгонится быстрее: защищает от «улёта» при ошибках в сцене");
-        sec("Суставы");
-        row("Жёсткость суставов, Гц"); ch |= ImGui::DragFloat("##jhz", &q.jointHz, .1f, .1f, 1000, "%.3f", P);
-        ui::tooltip("Как сильно суставы (петли, цепи, оси колёс) держат форму. Выше — твёрже, нужно больше подшагов. У каждого сустава можно задать своё");
-        row("Затухание суставов"); ch |= ImGui::DragFloat("##jdm", &q.jointDamping, .05f, 0, 100, "%.3f", P);
-        ui::tooltip("Гасит дрожание цепей и рэгдоллов; 1 — критическое затухание");
-        row("Тёплый старт суставов"); ch |= ImGui::Checkbox("##jws", &q.jointWarmStart);
-        ui::tooltip("Суставы начинают с прошлых усилий — длинные цепи и мосты не провисают. Выключите, если цепь «звенит»");
-        sec("Засыпание");
-        row("Засыпание тел"); ch |= ImGui::Checkbox("##sl", &q.sleeping);
-        ui::tooltip("Покоящиеся тела не считаются, пока их не толкнут. Выключите для точных долгих опытов");
-        if (q.sleeping) {
-          row("Время до сна, с"); ch |= ImGui::DragFloat("##st", &q.sleepTime, .01f, 0, 60, "%.3f", P);
-          row("Порог скорости, м/с"); ch |= ImGui::DragFloat("##sv", &q.sleepLinear, .001f, 0, 100, "%.4f", P);
-          row("Порог вращения, рад/с"); ch |= ImGui::DragFloat("##sw", &q.sleepAngular, .001f, 0, 100, "%.4f", P);
-        }
-        ImGui::EndTable();
-      }
-      ImGui::Spacing();
-      if (ImGui::Button("Обычно")) { c.physicsTps = 60; q = phys::Config(); ch = true; } ImGui::SameLine();
-      if (ImGui::Button("Точно")) { c.physicsTps = 120; q = phys::Config(); q.substeps = 8; q.iterations = 2; q.relaxIterations = 2; q.contactHz = 60; q.jointHz = 120; ch = true; } ImGui::SameLine();
-      if (ImGui::Button("Очень точно")) { c.physicsTps = 240; q = phys::Config(); q.substeps = 16; q.iterations = 4; q.relaxIterations = 2; q.contactHz = 120; q.jointHz = 240; q.speculativeMargin = .01f; ch = true; }
-      ui::tooltip("Для симуляций: в 8 раз больше вычислений, чем «Обычно»");
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem("Карта ввода", nullptr, tabSel("input"))) {
-      static std::string newAct;
-      ImGui::SetNextItemWidth(260 * ui::scale()); ImGui::InputTextWithHint("##na", "Новое действие", &newAct); ImGui::SameLine();
-      if (ImGui::Button("Добавить") && !newAct.empty()) { c.actions.push_back({newAct, {}}); newAct.clear(); ch = true; }
-      ImGui::SameLine(); if (ImGui::Button("Сбросить по умолчанию")) { game::defaultActions(c); ch = true; }
-      ImGui::TextDisabled("В скриптах: Input.is_action_pressed(\"jump\"), Input.get_vector(\"move_left\", \"move_right\", \"move_forward\", \"move_back\")");
-      ImGui::BeginChild("acts", {0, 0}, ImGuiChildFlags_Borders);
-      for (size_t i = 0; i < c.actions.size(); i++) {
-        auto& a = c.actions[i]; ImGui::PushID((int)i);
-        ImGui::AlignTextToFramePadding(); ui::image("Key"); ImGui::SameLine(); ImGui::PushFont(ui::fontBold); ImGui::TextUnformatted(a.first.c_str()); ImGui::PopFont();
-        ImGui::SameLine(240 * ui::scale());
-        for (size_t k = 0; k < a.second.size(); k++) { ImGui::PushID((int)k); std::string lbl = a.second[k] + "  ×";
-          if (ImGui::SmallButton(lbl.c_str())) { a.second.erase(a.second.begin() + k); ch = true; ImGui::PopID(); break; } ui::tooltip("Убрать"); ImGui::SameLine(); ImGui::PopID(); }
-        if (ImGui::SmallButton("+ клавиша")) { s_capture = (int)i; ImGui::OpenPopup("cap"); }
-        ImGui::SameLine(); if (toolButton("del", "Remove", "Удалить действие")) { c.actions.erase(c.actions.begin() + i); ch = true; ImGui::PopID(); break; }
-        if (ImGui::BeginPopup("cap")) {
-          ImGui::TextUnformatted("Нажмите клавишу, кнопку мыши или геймпада…"); ImGui::Separator();
-          std::string got;
-          for (int k = 32; k < 349; k++) if (app::in.pressed(k)) got = game::keyName(k);
-          for (int b = 0; b < 5; b++) if (app::in.mpressed(b) && !ImGui::IsAnyItemHovered() && ImGui::IsWindowHovered()) got = game::keyName(600 + b);
-          for (int b = 0; b < 15; b++) if (app::in.ppressed(b)) got = game::keyName(700 + b);
-          ImGui::TextDisabled("или выберите:"); ImGui::SetNextItemWidth(200 * ui::scale());
-          static int pick = 0; auto names = game::allKeyNames();
-          if (ImGui::BeginCombo("##pick", names[pick % names.size()].c_str())) { for (size_t q = 0; q < names.size(); q++) if (ImGui::Selectable(names[q].c_str(), (int)q == pick)) pick = (int)q; ImGui::EndCombo(); }
-          ImGui::SameLine(); if (ImGui::Button("Добавить##k")) got = names[pick % names.size()];
-          if (!got.empty() && s_capture >= 0 && s_capture < (int)c.actions.size()) { auto& v = c.actions[s_capture].second; if (std::find(v.begin(), v.end(), got) == v.end()) v.push_back(got); ch = true; ImGui::CloseCurrentPopup(); }
-          ImGui::EndPopup();
-        }
-        ImGui::Separator(); ImGui::PopID();
-      }
-      ImGui::EndChild(); ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem("Автозагрузка", nullptr, tabSel("autoload"))) {
-      ImGui::TextWrapped("Скрипты-синглтоны: создаются при запуске игры, живут между сценами и доступны в любом скрипте по имени (например, Game.score).");
-      static std::string an, ap;
-      ImGui::SetNextItemWidth(160 * ui::scale()); ImGui::InputTextWithHint("##an", "Имя", &an); ImGui::SameLine(); ImGui::SetNextItemWidth(260 * ui::scale()); ImGui::InputTextWithHint("##ap", "res://скрипт.lua", &ap);
-      ImGui::SameLine(); if (toolButton("pa", "Load", "Выбрать")) ImGui::OpenPopup("pick_al"); quickPick("pick_al", ".lua", ap);
-      ImGui::SameLine(); if (ImGui::Button("Добавить##al") && !an.empty() && !ap.empty()) { c.autoload.push_back({an, ap}); an.clear(); ap.clear(); ch = true; }
-      for (size_t i = 0; i < c.autoload.size(); i++) { ImGui::PushID((int)i); ImGui::BulletText("%s  →  %s", c.autoload[i].first.c_str(), c.autoload[i].second.c_str()); ImGui::SameLine();
-        if (ImGui::SmallButton("Удалить")) { c.autoload.erase(c.autoload.begin() + i); ch = true; ImGui::PopID(); break; } ImGui::PopID(); }
-      ImGui::EndTabItem();
-    }
-    ImGui::EndTabBar();
-  }
-  if (ch) game::saveSettings(S.projDir, c);
-  ImGui::End();
-}
 static std::string s_exportPath; static bool s_embed = true; static std::string s_exportMsg;
 // ---- Android (APK) ----
 struct AndroidExport {
@@ -1143,7 +868,7 @@ static void saveEditorPrefs() {
                   "\nview_quality = " + std::to_string(S.viewQuality) + "\nview_scale = " + Var::Float(S.viewScale).text() + "\nview_scale_v = 2" + "\nfly_speed = " + Var::Float(S.flySpeed).text() +
                   "\npoly_counter = " + (S.showPolys ? "true" : "false") +
                   "\nnum_decimals = " + std::to_string(S.numDecimals) + "\nangle_decimals = " + std::to_string(S.angDecimals) + "\ndrag_speed = " + Var::Float(S.dragSpeed).text() +
-                  "\nall_props = " + (S.allProps ? "true" : "false") + "\nnudge_step = " + Var::Float(S.nudgeT).text() +
+                  "\nall_props = " + (S.allProps ? "true" : "false") + "\ncode = " + std::to_string(S.codeAuto | S.codePairs << 1 | S.codeEnds << 2 | S.codeWarn << 3 | S.codeTips << 4) + "\ncode_zoom = " + Var::Float(S.codeZoom).text() + "\nnudge_step = " + Var::Float(S.nudgeT).text() +
                   "\nsnap_move = " + Var::Float(S.snapT).text() + "\nsnap_rotate = " + Var::Float(S.snapR).text() + "\nsnap_scale = " + Var::Float(S.snapS).text() + "\n";
   fs::mkdirs(fs::configDir()); fs::writeText(fs::join(fs::configDir(), "editor_settings.cfg"), o);
   s_prefQ = S.viewQuality; s_prefScale = S.viewScale; s_prefFly = S.flySpeed; s_prefPolys = S.showPolys;
@@ -1168,6 +893,8 @@ static void loadEditorPrefs() {
   if (kv.count("angle_decimals")) S.angDecimals = clampi((int)num("angle_decimals", 2), 0, 7);
   if (kv.count("drag_speed")) S.dragSpeed = clampf(num("drag_speed", 1), .01f, 10);
   if (kv.count("all_props")) S.allProps = kv["all_props"] == "true";
+  if (kv.count("code")) { int c = (int)num("code", 31); S.codeAuto = c & 1; S.codePairs = c & 2; S.codeEnds = c & 4; S.codeWarn = c & 8; S.codeTips = c & 16; }
+  S.codeZoom = clampf(num("code_zoom", 1), .7f, 2.5f);
   if (kv.count("nudge_step")) S.nudgeT = clampf(num("nudge_step", .1f), .0001f, 100);
   if (kv.count("snap_move")) S.snapT = clampf(num("snap_move", 1), .0001f, 1000);
   if (kv.count("snap_rotate")) S.snapR = clampf(num("snap_rotate", 15), .01f, 180);
@@ -1202,6 +929,13 @@ static void editorSettings() {
       ImGui::SetNextItemWidth(w); ch |= ImGui::DragFloat("Шаг стрелок без привязки, м", &S.nudgeT, .001f, .0001f, 100, "%.4f", ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_AlwaysClamp);
       ui::tooltip("Стрелки и PageUp/PageDown во вьюпорте сдвигают выделенное на этот шаг (Shift — ×10, Alt — ×0,1)");
       if (ch && !ImGui::IsMouseDown(0)) saveEditorPrefs(); if (ImGui::IsItemDeactivatedAfterEdit()) saveEditorPrefs(); }
+    ImGui::SeparatorText("Код");
+    { bool ch = ImGui::Checkbox("Подсказки при наборе", &S.codeAuto); ui::tooltip("Список открывается сам, пока вы печатаете. Выключено — только по Ctrl+Space");
+      ch |= ImGui::Checkbox("Парные скобки и кавычки", &S.codePairs); ui::tooltip("Закрывающая скобка ставится сама; выделенное берётся в скобки целиком");
+      ch |= ImGui::Checkbox("Ставить end после Enter", &S.codeEnds); ui::tooltip("После function, then, do и repeat сами появляются отступ и закрывающее слово");
+      ch |= ImGui::Checkbox("Замечания в коде", &S.codeWarn); ui::tooltip("Подчёркивать опечатки в именах, несуществующие объекты, действия, файлы и сигналы");
+      ch |= ImGui::Checkbox("Описание под мышью", &S.codeTips); ui::tooltip("Задержите мышь на слове: тип, подпись и описание. Ctrl+щелчок — перейти к объявлению");
+      ImGui::SetNextItemWidth(200 * ui::scale()); ImGui::SliderFloat("Размер букв в коде", &S.codeZoom, .7f, 2.5f, "×%.2f"); ch |= ImGui::IsItemDeactivatedAfterEdit(); if (ch) saveEditorPrefs(); }
     ImGui::SeparatorText("Производительность");
     if (ImGui::Checkbox("Вертикальная синхронизация", &S.vsync)) { gpu::setVsync(S.vsync); saveEditorPrefs(); }
     ui::tooltip("Выключено (по умолчанию) — редактор рисует столько кадров, сколько тянет видеокарта, без разрывов картинки (показ MAILBOX).\nВключено — не чаще частоты монитора: меньше нагрузка и нагрев");

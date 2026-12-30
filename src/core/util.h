@@ -49,5 +49,6 @@ uint64_t embeddedPackOffset(const std::string& exe);     // 0 — нет вст�
 }
 
 double nowSec();
+std::string lowerU8(const std::string& s);   // в нижний регистр: латиница и кириллица, ё → е (для поиска)
 float frand();
 inline float frand(float a, float b) { return a + (b - a) * frand(); }

@@ -46,147 +46,6 @@ int keyCode(const std::string& n) {
 }
 std::vector<std::string> allKeyNames() { std::vector<std::string> r; for (auto& k : keyTable()) r.push_back(k.second); return r; }
 
-// ---------------- настройки проекта ----------------
-void defaultActions(Settings& s) {
-  s.actions = {{"ui_accept", {"Enter", "KpEnter", "Space", "Pad A"}}, {"ui_cancel", {"Escape", "Pad B"}},
-    {"ui_left", {"Left", "Pad Left", "Pad LX-"}}, {"ui_right", {"Right", "Pad Right", "Pad LX+"}}, {"ui_up", {"Up", "Pad Up", "Pad LY-"}}, {"ui_down", {"Down", "Pad Down", "Pad LY+"}},
-    {"move_left", {"A", "Left", "Pad LX-"}}, {"move_right", {"D", "Right", "Pad LX+"}}, {"move_forward", {"W", "Up", "Pad LY-"}}, {"move_back", {"S", "Down", "Pad LY+"}},
-    {"jump", {"Space", "Pad A"}}, {"sprint", {"Shift", "Pad LB"}}, {"interact", {"E", "Pad X"}}, {"fire", {"Mouse Left", "Pad RT"}}};
-}
-static std::vector<std::string> strList(const std::string& v) { std::vector<std::string> r; size_t i = 0; while ((i = v.find('"', i)) != std::string::npos) { size_t e = v.find('"', i + 1); if (e == std::string::npos) break; r.push_back(v.substr(i + 1, e - i - 1)); i = e + 1; } return r; }
-bool loadSettings(const std::string& dir, Settings& s) {
-  s = Settings(); defaultActions(s);
-  std::string t; if (!fs::readText(fs::join(dir, "project.quanta"), t)) return false;
-  std::stringstream ss(t); std::string line, sec; bool inputSeen = false;
-  while (std::getline(ss, line)) {
-    if (!line.empty() && line.back() == '\r') line.pop_back(); if (line.empty() || line[0] == ';') continue;
-    if (line[0] == '[') { sec = line.substr(1, line.find(']') - 1); if (sec == "input" && !inputSeen) { inputSeen = true; s.actions.clear(); } continue; }
-    size_t eq = line.find('='); if (eq == std::string::npos) continue;
-    std::string k = line.substr(0, eq), v = line.substr(eq + 1); while (!k.empty() && k.back() == ' ') k.pop_back(); while (!v.empty() && v[0] == ' ') v.erase(0, 1);
-    Var x = Var::parse(v);
-    if (sec == "application") { if (k == "config/name") s.name = x.s; else if (k == "run/main_scene") s.mainScene = x.s; else if (k == "config/description") s.description = x.s; }
-    else if (sec == "display") { if (k == "window/width") s.width = (int)x.num(); else if (k == "window/height") s.height = (int)x.num(); else if (k == "window/fullscreen") s.fullscreen = x.truthy();
-      // window/vsync (0.7) не читается: 0.7 записывал true во все проекты, а теперь по умолчанию кадры без ограничения
-      else if (k == "window/frame_limit") s.frameLimit = std::min(std::max((int)x.num(), -2), 1000);
-      else if (k == "window/frame_pacing") s.framePacing = x.truthy(); else if (k == "debug/frame_stats") s.frameStats = x.truthy();
-      else if (k == "debug/poly_counter") s.polyCounter = x.truthy(); }
-    else if (sec == "physics") { phys::Config& P = s.phys; auto f = [&](float lo, float hi) { return std::min(std::max((float)x.num(), lo), hi); };
-      if (k == "gravity") s.gravity = (float)x.num(); else if (k == "interpolation") s.physInterp = x.truthy();
-      else if (k == "gravity_direction" && x.t == Var::VEC3) s.gravityDir = x.v3();
-      else if (k == "ticks_per_second") s.physicsTps = (int)f(10, 1000); else if (k == "max_steps_per_frame") s.maxPhysicsSteps = (int)f(1, 64);
-      else if (k == "solver/substeps") P.substeps = (int)f(1, 64); else if (k == "solver/iterations") P.iterations = (int)f(1, 64); else if (k == "solver/relax_iterations") P.relaxIterations = (int)f(0, 64);
-      else if (k == "solver/contact_hz") P.contactHz = f(.1f, 1000); else if (k == "solver/contact_damping") P.contactDamping = f(0, 100);
-      else if (k == "solver/max_push_velocity") P.maxPush = f(0, 1000); else if (k == "solver/restitution_threshold") P.restitutionThreshold = f(0, 100);
-      else if (k == "solver/speculative_margin") P.speculativeMargin = f(0, 10);
-      else if (k == "solver/joint_hz") P.jointHz = f(.1f, 1000); else if (k == "solver/joint_damping") P.jointDamping = f(0, 100);
-      else if (k == "solver/joint_warm_start") P.jointWarmStart = x.truthy(); else if (k == "solver/max_linear_velocity") P.maxLinearVelocity = f(1, 1e5f);
-      else if (k == "sleep/enabled") P.sleeping = x.truthy(); else if (k == "sleep/time") P.sleepTime = f(0, 60);
-      else if (k == "sleep/linear_threshold") P.sleepLinear = f(0, 100); else if (k == "sleep/angular_threshold") P.sleepAngular = f(0, 100); }
-    else if (sec == "rendering") { if (k == "clear_color") s.clearColor = x.v; else if (k == "render_scale") s.renderScale = std::min(std::max((float)x.num(), .25f), 2.f); else if (k == "quality") s.quality = std::min(std::max((int)x.num(), 0), 5);
-      else if (k == "shadows/sun_resolution") s.tune.shadowRes = std::min(std::max((int)x.num(), 0), 16384);
-      else if (k == "shadows/distance_scale") s.tune.shadowDistScale = std::min(std::max((float)x.num(), .05f), 20.f);
-      else if (k == "geometry/max_error_px") s.tune.geomErrorPx = std::min(std::max((float)x.num(), 0.f), 16.f);
-      else if (k == "geometry/lod_distance_scale") s.tune.lodDistScale = std::min(std::max((float)x.num(), .05f), 20.f);
-      else if (k == "exposure/bias_ev") s.tune.exposureEV = std::min(std::max((float)x.num(), -10.f), 10.f);
-      else if (k == "reflections/ssr_steps") s.tune.ssrSteps = std::min(std::max((int)x.num(), 0), 1024);
-      else if (k == "raytracing/software") s.tune.rtSoftware = std::min(std::max((int)x.num(), 0), 2);
-      else if (k == "raytracing/mode") s.tune.rtMode = std::min(std::max((int)x.num(), -1), 2);
-      else if (k == "raytracing/gi_rays_per_pixel") s.tune.rtGiRays = std::min(std::max((int)x.num(), 1), 16);
-      else if (k == "raytracing/reflection_rays_per_pixel") s.tune.rtReflRays = std::min(std::max((int)x.num(), 1), 16);
-      else if (k == "raytracing/shadow_rays_per_pixel") s.tune.rtShadowRays = std::min(std::max((int)x.num(), 1), 16);
-      else if (k == "raytracing/history_frames") s.tune.rtHistory = std::min(std::max((float)x.num(), 0.0f), 128.0f);
-      else if (k == "raytracing/reference") s.tune.rtReference = x.truthy(); else if (k == "raytracing/light_cache") s.tune.rcOn = x.truthy();
-      else if (k == "raytracing/light_cache_cell") s.tune.rcCell = (float)x.num(); else if (k == "raytracing/light_cache_history") s.tune.rcHistory = (int)x.num();
-      else if (k == "raytracing/denoise_passes") s.tune.denoisePasses = (int)x.num(); else if (k == "raytracing/denoise_sharpness") s.tune.denoiseSharp = (float)x.num();
-      else if (k == "raytracing/screen_steps") s.tune.rtScreenSteps = std::min(std::max((int)x.num(), 0), 64);
-      else if (k == "raytracing/gi_distance") s.tune.rtGiDist = std::min(std::max((float)x.num(), 0.0f), 2000.0f);
-      else if (k == "raytracing/reflection_distance") s.tune.rtReflDist = std::min(std::max((float)x.num(), 1.0f), 20000.0f);
-      else if (k == "raytracing/reflection_max_roughness") s.tune.rtReflRoughMax = std::min(std::max((float)x.num(), 0.0f), 1.0f);
-      else if (k == "raytracing/effects_resolution") s.tune.fxRes = std::min(std::max((int)x.num(), 0), 2);
-      else if (k == "lod/mode") s.tune.lodMode = std::min(std::max((int)x.num(), 0), 2);
-      else if (k == "lod/lod1_pixels") s.tune.lod1Px = std::min(std::max((float)x.num(), 0.5f), 10000.0f);
-      else if (k == "lod/lod2_pixels") s.tune.lod2Px = std::min(std::max((float)x.num(), 0.25f), 10000.0f);
-      else if (k == "lod/lod1_distance") s.tune.lod1Dist = std::min(std::max((float)x.num(), 0.01f), 1000000.0f);
-      else if (k == "lod/lod2_distance") s.tune.lod2Dist = std::min(std::max((float)x.num(), 0.01f), 1000000.0f);
-      else if (k == "lod/fixed_level") s.tune.lodFixed = std::min(std::max((int)x.num(), 0), 2);
-      else if (k == "lod/bias") s.tune.lodBias = std::min(std::max((int)x.num(), -2), 2);
-      else if (k == "lod/thinning_distance_scale") s.tune.thinDistScale = std::min(std::max((float)x.num(), 0.0f), 20.0f);
-      else if (k == "shadows/cascade_split_1") s.tune.cascadeSplit[0] = std::min(std::max((float)x.num(), 0.005f), 0.99f);
-      else if (k == "shadows/cascade_split_2") s.tune.cascadeSplit[1] = std::min(std::max((float)x.num(), 0.005f), 0.99f);
-      else if (k == "shadows/cascade_split_3") s.tune.cascadeSplit[2] = std::min(std::max((float)x.num(), 0.005f), 0.99f);
-      else if (k == "shadows/bias_scale") s.tune.shadowBiasScale = std::min(std::max((float)x.num(), 0.0f), 10.0f);
-      else if (k == "shadows/filter_samples") s.tune.shadowTaps = std::min(std::max((int)x.num(), 1), 16);
-      else if (k == "shadows/contact_steps") s.tune.contactSteps = std::min(std::max((int)x.num(), 1), 64);
-      else if (k == "shadows/contact_length_scale") s.tune.contactLenScale = std::min(std::max((float)x.num(), 0.05f), 20.0f);
-      else if (k == "ambient_occlusion/samples") s.tune.ssaoSamples = std::min(std::max((int)x.num(), 1), 64);
-      else if (k == "indirect/screen_samples") s.tune.ssgiSamples = std::min(std::max((int)x.num(), 1), 64);
-      else if (k == "dynamic_resolution") s.dynamicRes = x.truthy(); else if (k == "target_fps") s.targetFps = std::min(std::max((int)x.num(), 20), 360); else if (k == "min_render_scale") s.minScale = std::min(std::max((float)x.num(), .25f), 1.f); }
-    else if (sec == "time") { if (k == "time_scale") s.timeScale = std::min(std::max((float)x.num(), 1e-4f), 100.f); else if (k == "max_frame_delta") s.maxFrameDelta = std::min(std::max((float)x.num(), .001f), 1.f); }
-    else if (sec == "input") s.actions.push_back({k, strList(v)});
-    else if (sec == "autoload") s.autoload.push_back({k, x.s});
-  }
-  if (s.width < 64) s.width = 1152; if (s.height < 64) s.height = 648;
-  return true;
-}
-bool saveSettings(const std::string& dir, const Settings& s) {
-  std::string o = "; Проект Quanta Engine\n\n[application]\nconfig/name = " + Var::Str(s.name).text() + "\n";
-  if (!s.description.empty()) o += "config/description = " + Var::Str(s.description).text() + "\n";
-  o += "run/main_scene = " + Var::Str(s.mainScene).text() + "\n\n[display]\nwindow/width = " + std::to_string(s.width) + "\nwindow/height = " + std::to_string(s.height) +
-       "\nwindow/fullscreen = " + (s.fullscreen ? "true" : "false") +
-       "\n; частота кадров: 0 — без ограничения, -1 — вертикальная синхронизация, -2 — синхронизация и на 3 ниже частоты монитора (G-Sync/FreeSync), N — не больше N кадров в секунду\nwindow/frame_limit = " + std::to_string(s.frameLimit) +
-       (s.framePacing ? std::string() : "\nwindow/frame_pacing = false") + (s.frameStats ? "\ndebug/frame_stats = true" : std::string()) + "\ndebug/poly_counter = " + (s.polyCounter ? "true" : "false") +
-       "\n\n[time]\ntime_scale = " + Var::Float(s.timeScale).text() + "\nmax_frame_delta = " + Var::Float(s.maxFrameDelta).text() +
-       "\n\n[physics]\ngravity = " + Var::Float(s.gravity).text() + "\ngravity_direction = " + Var::Vec3(s.gravityDir).text() + "\ninterpolation = " + (s.physInterp ? "true" : "false") +
-       "\nticks_per_second = " + std::to_string(s.physicsTps) + "\nmax_steps_per_frame = " + std::to_string(s.maxPhysicsSteps) +
-       "\nsolver/substeps = " + std::to_string(s.phys.substeps) + "\nsolver/iterations = " + std::to_string(s.phys.iterations) + "\nsolver/relax_iterations = " + std::to_string(s.phys.relaxIterations) +
-       "\nsolver/contact_hz = " + Var::Float(s.phys.contactHz).text() + "\nsolver/contact_damping = " + Var::Float(s.phys.contactDamping).text() +
-       "\nsolver/max_push_velocity = " + Var::Float(s.phys.maxPush).text() + "\nsolver/restitution_threshold = " + Var::Float(s.phys.restitutionThreshold).text() +
-       "\nsolver/speculative_margin = " + Var::Float(s.phys.speculativeMargin).text() +
-       "\nsolver/joint_hz = " + Var::Float(s.phys.jointHz).text() + "\nsolver/joint_damping = " + Var::Float(s.phys.jointDamping).text() +
-       "\nsolver/joint_warm_start = " + (s.phys.jointWarmStart ? "true" : "false") + "\nsolver/max_linear_velocity = " + Var::Float(s.phys.maxLinearVelocity).text() +
-       "\nsleep/enabled = " + (s.phys.sleeping ? "true" : "false") + "\nsleep/time = " + Var::Float(s.phys.sleepTime).text() +
-       "\nsleep/linear_threshold = " + Var::Float(s.phys.sleepLinear).text() + "\nsleep/angular_threshold = " + Var::Float(s.phys.sleepAngular).text() +
-       "\n\n[rendering]\nclear_color = " + Var::Color(s.clearColor).text() + "\nrender_scale = " + Var::Float(s.renderScale).text() + "\nquality = " + std::to_string(s.quality) +
-       (s.tune.shadowRes ? "\nshadows/sun_resolution = " + std::to_string(s.tune.shadowRes) : std::string()) +
-       (s.tune.shadowDistScale != 1 ? "\nshadows/distance_scale = " + Var::Float(s.tune.shadowDistScale).text() : std::string()) +
-       (s.tune.geomErrorPx > 0 ? "\ngeometry/max_error_px = " + Var::Float(s.tune.geomErrorPx).text() : std::string()) +
-       (s.tune.lodDistScale != 1 ? "\ngeometry/lod_distance_scale = " + Var::Float(s.tune.lodDistScale).text() : std::string()) +
-       (s.tune.exposureEV != 0 ? "\nexposure/bias_ev = " + Var::Float(s.tune.exposureEV).text() : std::string()) +
-       (s.tune.ssrSteps ? "\nreflections/ssr_steps = " + std::to_string(s.tune.ssrSteps) : std::string()) +
-       (s.tune.rtSoftware ? "\nraytracing/software = " + std::to_string(s.tune.rtSoftware) : std::string()) +
-       (s.tune.rtMode != -1 ? "\nraytracing/mode = " + std::to_string(s.tune.rtMode) : std::string()) +
-       (s.tune.rtGiRays != 1 ? "\nraytracing/gi_rays_per_pixel = " + std::to_string(s.tune.rtGiRays) : std::string()) +
-       (s.tune.rtReflRays != 1 ? "\nraytracing/reflection_rays_per_pixel = " + std::to_string(s.tune.rtReflRays) : std::string()) +
-       (s.tune.rtShadowRays != 1 ? "\nraytracing/shadow_rays_per_pixel = " + std::to_string(s.tune.rtShadowRays) : std::string()) +
-       (s.tune.rtHistory != 0.0f ? "\nraytracing/history_frames = " + Var::Float(s.tune.rtHistory).text() : std::string()) +
-       (s.tune.rtScreenSteps != 8 ? "\nraytracing/screen_steps = " + std::to_string(s.tune.rtScreenSteps) : std::string()) +
-       (s.tune.rtGiDist != 0.0f ? "\nraytracing/gi_distance = " + Var::Float(s.tune.rtGiDist).text() : std::string()) +
-       (s.tune.rtReflDist != 1000.0f ? "\nraytracing/reflection_distance = " + Var::Float(s.tune.rtReflDist).text() : std::string()) +
-       (s.tune.rtReflRoughMax != 0.75f ? "\nraytracing/reflection_max_roughness = " + Var::Float(s.tune.rtReflRoughMax).text() : std::string()) +
-       (s.tune.fxRes != 0 ? "\nraytracing/effects_resolution = " + std::to_string(s.tune.fxRes) : std::string()) +
-       (s.tune.lodMode != 0 ? "\nlod/mode = " + std::to_string(s.tune.lodMode) : std::string()) +
-       (s.tune.lod1Px != 90.0f ? "\nlod/lod1_pixels = " + Var::Float(s.tune.lod1Px).text() : std::string()) +
-       (s.tune.lod2Px != 28.0f ? "\nlod/lod2_pixels = " + Var::Float(s.tune.lod2Px).text() : std::string()) +
-       (s.tune.lod1Dist != 30.0f ? "\nlod/lod1_distance = " + Var::Float(s.tune.lod1Dist).text() : std::string()) +
-       (s.tune.lod2Dist != 80.0f ? "\nlod/lod2_distance = " + Var::Float(s.tune.lod2Dist).text() : std::string()) +
-       (s.tune.lodFixed != 0 ? "\nlod/fixed_level = " + std::to_string(s.tune.lodFixed) : std::string()) +
-       (s.tune.lodBias != 0 ? "\nlod/bias = " + std::to_string(s.tune.lodBias) : std::string()) +
-       (s.tune.thinDistScale != 1.0f ? "\nlod/thinning_distance_scale = " + Var::Float(s.tune.thinDistScale).text() : std::string()) +
-       (s.tune.cascadeSplit[0] != 0.1f ? "\nshadows/cascade_split_1 = " + Var::Float(s.tune.cascadeSplit[0]).text() : std::string()) +
-       (s.tune.cascadeSplit[1] != 0.2f ? "\nshadows/cascade_split_2 = " + Var::Float(s.tune.cascadeSplit[1]).text() : std::string()) +
-       (s.tune.cascadeSplit[2] != 0.5f ? "\nshadows/cascade_split_3 = " + Var::Float(s.tune.cascadeSplit[2]).text() : std::string()) +
-       (s.tune.shadowBiasScale != 1.0f ? "\nshadows/bias_scale = " + Var::Float(s.tune.shadowBiasScale).text() : std::string()) +
-       (s.tune.shadowTaps != 16 ? "\nshadows/filter_samples = " + std::to_string(s.tune.shadowTaps) : std::string()) +
-       (s.tune.contactSteps != 10 ? "\nshadows/contact_steps = " + std::to_string(s.tune.contactSteps) : std::string()) +
-       (s.tune.contactLenScale != 1.0f ? "\nshadows/contact_length_scale = " + Var::Float(s.tune.contactLenScale).text() : std::string()) +
-       (s.tune.ssaoSamples != 16 ? "\nambient_occlusion/samples = " + std::to_string(s.tune.ssaoSamples) : std::string()) +
-       (s.tune.ssgiSamples != 12 ? "\nindirect/screen_samples = " + std::to_string(s.tune.ssgiSamples) : std::string()) +
-       (s.dynamicRes ? "\ndynamic_resolution = true\ntarget_fps = " + std::to_string(s.targetFps) + "\nmin_render_scale = " + Var::Float(s.minScale).text() : std::string()) + "\n\n[input]\n";
-  for (auto& a : s.actions) { o += a.first + " = ["; for (size_t i = 0; i < a.second.size(); i++) o += (i ? ", " : "") + Var::Str(a.second[i]).text(); o += "]\n"; }
-  if (!s.autoload.empty()) { o += "\n[autoload]\n"; for (auto& a : s.autoload) o += a.first + " = " + Var::Str(a.second).text() + "\n"; }
-  return fs::writeText(fs::join(dir, "project.quanta"), o);
-}
-
 // ---------------- интерфейс поверх игры ----------------
 namespace hud {
 ImFont* font = nullptr;
@@ -449,7 +308,7 @@ void Runtime::error(const std::string& full) {
       size_t m = first.find(": ", c + 1); if (m != std::string::npos) e.msg = first.substr(m + 2); } }
   errorsTotal++;
   for (auto& x : errors) if (x.file == e.file && x.line == e.line && x.msg == e.msg) { x.count++; x.time = time; return; }
-  errors.push_back(e); if (errors.size() > 200) errors.erase(errors.begin());
+  errors.push_back(e); if ((int)errors.size() > cfg.maxErrors) errors.erase(errors.begin());
   logMsg(LogLevel::Error, full);
 }
 bool Runtime::keyDown(int c) const { return c >= 0 && c < 1024 && key[c]; }
@@ -541,9 +400,10 @@ std::string Runtime::expand(const std::string& text) const {
   return o;
 }
 
+void Runtime::applyWorld() { vec3 gd = cfg.gravityDir; float gl = length(gd); world.gravity = (gl > 1e-6f ? gd / gl : vec3(0, -1, 0)) * cfg.gravity; world.cfg = cfg.phys; }
 bool Runtime::start(std::unique_ptr<Node> root, const std::string& path) {
   loadTranslations();
-  world.clear(); beh.clear(); scene = std::move(root); scenePath = path; { vec3 gd = cfg.gravityDir; float gl = length(gd); world.gravity = (gl > 1e-6f ? gd / gl : vec3(0, -1, 0)) * cfg.gravity; } world.cfg = cfg.phys;
+  world.clear(); beh.clear(); scene = std::move(root); scenePath = path; applyWorld();
   if (!scene) return false;
   if (autoloads.empty()) for (auto& a : cfg.autoload) {
     auto n = makeNode("Node", a.first); n->script = a.second; Node* raw = n.get(); autoloads.push_back(std::move(n)); registerNode(raw); raw->inTree = true;
@@ -551,6 +411,7 @@ bool Runtime::start(std::unique_ptr<Node> root, const std::string& path) {
   registerNode(scene.get());
   for (auto& a : autoloads) if (!a->ready) { a->ready = true; lapi::call(this, a.get(), "_ready"); }
   enterTree(scene.get());
+  if (!started) mouseMode = cfg.cursorMode;
   if (!started) timeScale = std::min(std::max(cfg.timeScale, 1e-4f), 100.f);   // скорость времени из настроек проекта — при первом запуске (дальше её меняют скрипты)
   started = true; return true;
 }
@@ -572,11 +433,13 @@ void Runtime::update(const FrameIn& f) {
   for (int b = 0; b < 8; b++) key[600 + b] = act && (app::in.mb[b] || app::in.mhit[b]) && (f.hovered || weLocked);
   for (int b = 0; b < 15; b++) key[700 + b] = act && app::in.pad && app::in.pb[b];
   float ax[6] = {app::in.lx, app::in.ly, app::in.rx, app::in.ry, app::in.lt, app::in.rt};
+  app::padDeadzone = cfg.padDeadzone;
   for (int i = 0; i < 6; i++) axis[i] = act && app::in.pad ? ax[i] : 0;
-  for (int i = 0; i < 4; i++) { key[800 + i * 2] = axis[i] < -.5f; key[800 + i * 2 + 1] = axis[i] > .5f; }
-  key[808] = axis[4] > .5f; key[810] = axis[5] > .5f;
+  if (cfg.padCurve != 1 || cfg.padSens != 1 || cfg.padInvertY) for (int i = 0; i < 4; i++) axis[i] = (axis[i] < 0 ? -1.f : 1.f) * std::pow(std::fabs(axis[i]), cfg.padCurve) * cfg.padSens * (i == 3 && cfg.padInvertY ? -1.f : 1.f);
+  for (int i = 0; i < 4; i++) { key[800 + i * 2] = axis[i] < -cfg.stickThreshold; key[800 + i * 2 + 1] = axis[i] > cfg.stickThreshold; }
+  key[808] = axis[4] > cfg.triggerThreshold; key[810] = axis[5] > cfg.triggerThreshold;
   vec2 m{(float)app::in.mx - vpPos.x, (float)app::in.my - vpPos.y};
-  motion = act ? vec2{(float)app::in.dx, (float)app::in.dy} : vec2{0, 0}; mouse = m; wheel = act && f.hovered ? (float)app::in.wheel : 0;
+  motion = act ? vec2{(float)app::in.dx * cfg.mouseSens, (float)app::in.dy * cfg.mouseSens} : vec2{0, 0}; mouse = m; wheel = act && f.hovered ? (float)app::in.wheel : 0;
   // захват мыши
   bool wantLock = act && mouseMode == 2 && !app::hidden;
   if (escReleased && act && f.hovered && app::in.mpressed(0)) escReleased = false;
@@ -588,7 +451,8 @@ void Runtime::update(const FrameIn& f) {
   if (motion.x != 0 || motion.y != 0) { InputEvent e; e.type = 2; e.pos = mouse; e.rel = motion; events.push_back(e); }
   if (wheel != 0) { InputEvent e; e.type = 3; e.code = wheel > 0 ? 1 : -1; e.pressed = true; e.pos = mouse; events.push_back(e); }
 
-  if (scene && !paused) {
+  const bool away = !focused && !embedded && !app::hidden, hold = paused || (cfg.pauseUnfocused && away);
+  if (scene && !hold) {
     auto snapshot = [&]() { std::vector<uint64_t> ids; for (auto& a : autoloads) ids.push_back(a->id); scene->walk([&](Node* q) { if (!q->freed && q->luaEnv >= 0) ids.push_back(q->id); }); return ids; };
     auto each = [&](const std::vector<uint64_t>& ids, const std::function<void(Node*)>& fn) { for (uint64_t id : ids) { auto it = nodes.find(id); if (it != nodes.end() && !it->second->freed && it->second->inTree) fn(it->second); } };
     if (!events.empty()) { auto ids = snapshot(); std::reverse(ids.begin(), ids.end());
@@ -630,10 +494,10 @@ void Runtime::update(const FrameIn& f) {
         emitSignal(n, "timeout"); } }
     beh::process(*this, dt);
     time += dt; lapi::tick(this);
-    particles::step(scene.get(), dt);
+    particles::amountScale = cfg.particleScale; particles::step(scene.get(), dt);
   }
-  if (paused != wasPaused) { audio::setPaused(this, paused); wasPaused = paused; }
-  audio::update(this, inverse(cam.view));
+  if (hold != wasPaused) { audio::setPaused(this, hold); wasPaused = hold; }
+  audio::update(this, inverse(cam.view), cfg.muteUnfocused && away);
   frames++; if (frameDt > 0) fps = fps <= 0 ? 1 / frameDt : fps * .95f + (1 / frameDt) * .05f;
   // скорость физики относительно настоящего времени за последнюю секунду (меньше 1 — процессор не успевает за физикой)
   speedReal += dt; if (speedReal >= 1) { physSpeed = clampf(1 - physLost / (float)speedReal, 0, 1); physLost = 0; speedReal = 0; }

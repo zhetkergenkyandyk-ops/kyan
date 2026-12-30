@@ -1,0 +1,432 @@
+// Настройки проекта: одна таблица на всё — чтение и запись project.quanta, окно настроек с поиском, ключ --set и ProjectSettings в скриптах.
+// Новая настройка — одна строка здесь и поле в Settings (runtime.h).
+#include "runtime.h"
+#include "../core/util.h"
+#include <algorithm>
+#include <cstring>
+#include <sstream>
+
+namespace game {
+static const Settings D;   // значения по умолчанию
+#define AT(f) (size_t)((const char*)&D.f - (const char*)&D)
+const std::vector<Setting>& settingsTable() {
+  static const std::vector<Setting> t = {
+    {Setting::Int, AT(width), 64, 16384, nullptr, nullptr, {}, false, "display", "window/width", "Окно", "Размер", "Ширина окна",
+     "Ширина окна игры при запуске и кадра в предпросмотре камеры, пикселей"},
+    {Setting::Int, AT(height), 64, 16384, nullptr, nullptr, {}, false, "display", "window/height", "Окно", "Размер", "Высота окна",
+     "Высота окна игры при запуске, пикселей"},
+    {Setting::Int, AT(minWidth), 0, 16384, nullptr, "без предела", {}, false, "display", "window/min_width", "Окно", "Размер", "Наименьшая ширина",
+     "Уже этого окно не сжать"},
+    {Setting::Int, AT(minHeight), 0, 16384, nullptr, "без предела", {}, false, "display", "window/min_height", "Окно", "Размер", "Наименьшая высота",
+     "Ниже этого окно не сжать"},
+    {Setting::Bool, AT(fullscreen), 0, 0, nullptr, nullptr, {}, false, "display", "window/fullscreen", "Окно", "Вид окна", "Полный экран",
+     "Игра запускается на весь экран (F11 в игре — переключить)"},
+    {Setting::Bool, AT(maximized), 0, 0, nullptr, nullptr, {}, false, "display", "window/maximized", "Окно", "Вид окна", "Развернуть при запуске",
+     "Окно сразу на весь рабочий стол, но с рамкой", [](const Settings& s) { return !s.fullscreen; }},
+    {Setting::Bool, AT(resizable), 0, 0, nullptr, nullptr, {}, false, "display", "window/resizable", "Окно", "Вид окна", "Можно менять размер",
+     "Выключите, если интерфейс игры рассчитан на один размер"},
+    {Setting::Bool, AT(borderless), 0, 0, nullptr, nullptr, {}, false, "display", "window/borderless", "Окно", "Вид окна", "Без рамки",
+     "Окно без заголовка и границ — для заставок и своих рамок"},
+    {Setting::Bool, AT(alwaysOnTop), 0, 0, nullptr, nullptr, {}, false, "display", "window/always_on_top", "Окно", "Вид окна", "Поверх других окон",
+     "Окно игры не закрывают другие программы"},
+    {Setting::Float, AT(windowOpacity), 0.1, 1, "%.2f", nullptr, {}, false, "display", "window/opacity", "Окно", "Вид окна", "Непрозрачность окна",
+     "1 — обычное окно, меньше — сквозь него видно рабочий стол (если умеет система)"},
+    {Setting::Enum, AT(frameLimit), -2, 1000, nullptr, nullptr, {{0, "Без ограничения"}, {-1, "Вертикальная синхронизация"}, {-2, "G-Sync/FreeSync: на 3 ниже частоты монитора"}, {30, "Не больше 30"}, {60, "Не больше 60"}, {120, "Не больше 120"}, {144, "Не больше 144"}, {240, "Не больше 240"}}, false, "display", "window/frame_limit", "Окно", "Кадры", "Частота кадров",
+     "Без ограничения — столько кадров, сколько тянут видеокарта и процессор (без разрывов картинки, если видеокарта умеет показ MAILBOX).\nВертикальная синхронизация — ровно с частотой монитора, без разрывов; лучший выбор для обычного монитора.\nG-Sync/FreeSync — синхронизация и точный ограничитель на 3 кадра ниже частоты монитора (на 60 Гц — 57, на 144 Гц — 141): как связка RTSS + G-Sync,\nкадр ровный и без задержки синхронизации. Только для мониторов с переменной частотой — на обычном раз в треть секунды повторится кадр.\n«Не больше N» и «Своё значение» — точный ограничитель (сон + ожидание на ядре, точность ~0,02 мс): ровное время кадра, тише вентиляторы"},
+    {Setting::Bool, AT(framePacing), 0, 0, nullptr, nullptr, {}, false, "display", "window/frame_pacing", "Окно", "Кадры", "Ровный шаг времени",
+     "При ограничении кадров (синхронизация, G-Sync/FreeSync, «Не больше N») время кадра для анимации, скриптов и физики — ровно период,\nа не замер часов: дрожание часов и ожиданий на десятые доли миллисекунды не превращается в дрожание движения. Разница с настоящим временем возвращается понемногу"},
+    {Setting::Bool, AT(dynamicRes), 0, 0, nullptr, nullptr, {}, false, "rendering", "dynamic_resolution", "Окно", "Кадры", "Динамическое разрешение",
+     "Игра держит целевую частоту кадров: когда видеокарта не успевает, масштаб рендера снижается (шагами по 5%), а запас — тратится на чёткость,\nвплоть до «Масштаба рендера 3D» (в том числе выше 100% — суперсэмплинг). Сглаживание (TAA) сохраняет историю, поэтому смена масштаба не мерцает"},
+    {Setting::Int, AT(targetFps), 20, 360, nullptr, nullptr, {}, false, "rendering", "target_fps", "Окно", "Кадры", "Целевая частота кадров",
+     "К какой частоте кадров подстраивается масштаб рендера", [](const Settings& s) { return s.dynamicRes; }},
+    {Setting::Float, AT(minScale), 0.25, 1, "%.2f", nullptr, {}, false, "rendering", "min_render_scale", "Окно", "Кадры", "Наименьший масштаб",
+     "Ниже этого масштаба динамическое разрешение не опускается. Наибольший — «Масштаб рендера 3D» выше", [](const Settings& s) { return s.dynamicRes; }},
+    {Setting::Bool, AT(pauseUnfocused), 0, 0, nullptr, nullptr, {}, false, "display", "window/pause_unfocused", "Окно", "Когда окно не в фокусе", "Пауза",
+     "Игра останавливается, пока открыто другое окно"},
+    {Setting::Bool, AT(muteUnfocused), 0, 0, nullptr, nullptr, {}, false, "display", "window/mute_unfocused", "Окно", "Когда окно не в фокусе", "Выключить звук",
+     "Тишина, пока открыто другое окно"},
+    {Setting::Int, AT(unfocusedFps), 0, 240, nullptr, "как обычно", {}, false, "display", "window/unfocused_fps", "Окно", "Когда окно не в фокусе", "Не больше кадров/с",
+     "Экономит энергию, пока игра в фоне"},
+    {Setting::Bool, AT(frameStats), 0, 0, nullptr, nullptr, {}, false, "display", "debug/frame_stats", "Окно", "Поверх игры", "Статистика кадра в игре",
+     "Поверх игры: частота кадров, 1% и 0,1% low (средняя частота самых медленных кадров — то, что видно как рывки), худший кадр и график времени кадра"},
+    {Setting::Bool, AT(polyCounter), 0, 0, nullptr, nullptr, {}, false, "display", "debug/poly_counter", "Окно", "Поверх игры", "Счётчик полигонов в игре",
+     "В правом нижнем углу запущенной игры (отдельное окно и экспорт): полигонов нарисовано в кадре и всего в сцене.\nДля выпуска игры — выключите. Во вкладке «Игра» редактора счётчик включается в «Вид → Счётчик полигонов»"},
+    {Setting::Float, AT(timeScale), 0.0001, 100, "%.4f×", nullptr, {}, true, "time", "time_scale", "Время", "Время игры", "Скорость времени",
+     "Во сколько раз игровое время быстрее настоящего при запуске: 1 — обычно, 0,25 — замедление вчетверо, 2 — вдвое быстрее.\nДвижение, анимации, таймеры и физика идут с этой скоростью. Из Lua — Engine.time_scale"},
+    {Setting::Float, AT(maxFrameDelta), 0.001, 1, "%.4f", nullptr, {}, false, "time", "max_frame_delta", "Время", "Время игры", "Наибольший шаг кадра, с",
+     "Если кадр шёл дольше (загрузка, перетаскивание окна), игра продвигается только на это время: 0,1 с — обычно.\nМеньше — после рывка игра не перескакивает вперёд; физика всё равно считает ровными шагами"},
+    {Setting::Int, AT(physicsTps), 10, 1000, "%d Гц", nullptr, {}, true, "physics", "ticks_per_second", "Время", "Шаги физики", "Шагов физики в секунду",
+     "Чаще — точнее (быстрые тела, высокие стопки, мелкие детали), но дороже для процессора. 60 — обычно, 120–240 — для точных симуляций"},
+    {Setting::Int, AT(maxPhysicsSteps), 1, 64, nullptr, nullptr, {}, false, "physics", "max_steps_per_frame", "Время", "Шаги физики", "Наибольшее число шагов за кадр",
+     "Если кадр долгий, физика догоняет время несколькими шагами. Больше этого числа — физика замедляется, а не «взрывается»"},
+    {Setting::Bool, AT(physInterp), 0, 0, nullptr, nullptr, {}, false, "physics", "interpolation", "Время", "Шаги физики", "Сглаживание физики",
+     "Когда кадров больше (или меньше), чем шагов физики, положения тел, персонажей и камеры\nмежду шагами интерполируются — движение плавное при любой частоте кадров. Телепорт (скачок больше 5 м) не сглаживается;\nиз Lua — node:reset_physics_interpolation()"},
+    {Setting::Enum, AT(quality), 0, 5, nullptr, nullptr, {{0, "Низкое"}, {1, "Среднее"}, {2, "Высокое"}, {3, "Ультра"}, {4, "Ультра (RT)"}, {5, "Кино"}}, false, "rendering", "quality", "Рендер", "Картинка", "Качество графики",
+     "Ультра (RT) — всё лучами (тени, отражения, непрямой свет и AO): на видеокартах с RT-ядрами (GeForce RTX, Radeon RX 6000 и новее) — аппаратными,\nна остальных — программными (медленнее, та же картинка; выбор — во вкладке «Основы»).\nКино — «Ультра (RT)», и AO, непрямой свет и отражения считаются в полном разрешении (вчетверо больше лучей), геометрия детальнее: для мощных видеокарт и роликов"},
+    {Setting::Float, AT(renderScale), 0.25, 2, "%.2f×", nullptr, {}, false, "rendering", "render_scale", "Рендер", "Картинка", "Масштаб рендера 3D",
+     "Меньше 100% — игра считает 3D в меньшем разрешении, а временной апскейл (TAAU) собирает полное из нескольких кадров:\n67% — режим «Качество» (как у DLSS/FSR): почти без потери чёткости и примерно вдвое меньше пикселей; 58% — «Баланс»; 50% — «Производительность».\nБольше 100% — суперсэмплинг: картинка считается крупнее и уменьшается до экрана — чище тонкие детали и края, видеокарта загружена сильнее.\nВнутреннее разрешение — не больше 3840×2160 (если экран меньше 4K)"},
+    {Setting::Color, AT(clearColor), 0, 0, nullptr, nullptr, {}, false, "rendering", "clear_color", "Рендер", "Картинка", "Цвет фона (без WorldEnvironment)",
+     "Каким цветом заливается кадр, если в сцене нет WorldEnvironment"},
+    {Setting::Float, AT(tune.exposureEV), -10, 10, "%+.3f", nullptr, {}, false, "rendering", "exposure/bias_ev", "Рендер", "Картинка", "Поправка экспозиции, EV",
+     "Ко всем сценам: +1 — вдвое ярче, −1 — вдвое темнее. Экспозицию отдельной сцены задаёт WorldEnvironment → Тонмаппинг"},
+    {Setting::Bool, AT(tune.taaOn), 0, 0, nullptr, nullptr, {}, false, "rendering", "antialiasing/temporal", "Рендер", "Сглаживание", "Временное сглаживание (TAA)",
+     "Собирает кадр из нескольких прошлых: ровные края и тонкие детали. Без него картинка мельче дрожит, но нет шлейфов"},
+    {Setting::Float, AT(tune.taaHistory), 0, 0.98, "%.3f", nullptr, {}, false, "rendering", "antialiasing/history", "Рендер", "Сглаживание", "Доля прошлых кадров",
+     "0,9 — обычно. Больше — чище и спокойнее, меньше — резче отклик на движение", [](const Settings& s) { return s.tune.taaOn; }},
+    {Setting::Float, AT(tune.taaClamp), 0.25, 4, "%.2f", nullptr, {}, false, "rendering", "antialiasing/clamp", "Рендер", "Сглаживание", "Терпимость к старому, ×",
+     "Насколько прошлый кадр может отличаться от нового. Меньше — короче шлейфы, больше — меньше мерцания", [](const Settings& s) { return s.tune.taaOn; }},
+    {Setting::Float, AT(tune.sharpenAdd), -1, 1, "%+.2f", nullptr, {}, false, "rendering", "post/sharpen", "Рендер", "Чёткость", "Добавка резкости",
+     "Прибавляется к резкости WorldEnvironment во всех сценах"},
+    {Setting::Float, AT(tune.mipBias), -3, 3, "%+.2f", nullptr, {}, false, "rendering", "textures/mip_bias", "Рендер", "Чёткость", "Сдвиг мипов текстур",
+     "−1 — текстуры вдвое резче вдали (возможна рябь), +1 — вдвое мягче и быстрее"},
+    {Setting::Int, AT(tune.anisotropy), 1, 16, nullptr, nullptr, {}, false, "rendering", "textures/anisotropy", "Рендер", "Чёткость", "Анизотропная фильтрация, ×",
+     "Чёткость текстур под острым углом (пол, дорога). 16 — лучше всего и почти бесплатно; 1 — выключена"},
+    {Setting::Bool, AT(tune.occlusion), 0, 0, nullptr, nullptr, {}, false, "rendering", "culling/occlusion", "Рендер", "Отсечение", "Не рисовать закрытое",
+     "Предметы за стенами не рисуются (проверка по глубине прошлых кадров)"},
+    {Setting::Float, AT(tune.cullPx), 0, 64, "%.1f", "рисовать всё", {}, false, "rendering", "culling/min_pixels", "Рендер", "Отсечение", "Не рисовать мельче, пикс",
+     "Предметы, которые на экране меньше стольких пикселей, пропускаются. 1–3 незаметно, а в больших сценах заметно быстрее"},
+    {Setting::Float, AT(tune.maxDrawDist), 0, 1e+06, "%.0f", "без предела", {}, true, "rendering", "culling/max_distance", "Рендер", "Отсечение", "Не рисовать дальше, м",
+     "Общий предел дальности для всех предметов"},
+    {Setting::Int, AT(tune.lightTile), 16, 128, nullptr, nullptr, {}, false, "rendering", "lights/cluster_pixels", "Рендер", "Отсечение", "Плитка списка ламп, пикс",
+     "Экран делится на плитки, у каждой — свой список ламп. Мельче — меньше лишних ламп на пиксель, крупнее — меньше работы процессору"},
+    {Setting::Float, AT(particleScale), 0, 10, "%.2f", nullptr, {}, false, "rendering", "particles/amount_scale", "Рендер", "Отсечение", "Количество частиц, ×",
+     "Множитель у всех испускателей: 0,5 — вдвое меньше частиц на слабых устройствах"},
+    {Setting::Float, AT(tune.gamma), 0.3, 3, "%.2f", nullptr, {}, false, "rendering", "color/gamma", "Рендер", "Цвет", "Гамма",
+     "Яркость средних тонов на экране игрока: больше 1 — светлее тени"},
+    {Setting::Float, AT(tune.brightness), 0, 4, "%.2f", nullptr, {}, false, "rendering", "color/brightness", "Рендер", "Цвет", "Яркость, ×",
+     "Поверх коррекции сцены"},
+    {Setting::Float, AT(tune.contrast), 0, 4, "%.2f", nullptr, {}, false, "rendering", "color/contrast", "Рендер", "Цвет", "Контраст, ×",
+     "Поверх коррекции сцены"},
+    {Setting::Float, AT(tune.saturation), 0, 4, "%.2f", nullptr, {}, false, "rendering", "color/saturation", "Рендер", "Цвет", "Насыщенность, ×",
+     "0 — чёрно-белая картинка"},
+    {Setting::Enum, AT(tune.colorBlind), 0, 3, nullptr, nullptr, {{0, "Выключена"}, {1, "Протанопия (красный)"}, {2, "Дейтеранопия (зелёный)"}, {3, "Тританопия (синий)"}}, false, "rendering", "color/color_blind", "Рендер", "Цвет", "Помощь при дальтонизме",
+     "Различия, которых глаз не видит, переносятся в другие цвета"},
+    {Setting::Float, AT(tune.colorBlindK), 0, 1, "%.2f", nullptr, {}, false, "rendering", "color/color_blind_strength", "Рендер", "Цвет", "Сила помощи",
+     "1 — полная коррекция", [](const Settings& s) { return s.tune.colorBlind != 0; }},
+    {Setting::Bool, AT(tune.dither), 0, 0, nullptr, nullptr, {}, false, "rendering", "post/dither", "Рендер", "Цвет", "Без полос на градиентах",
+     "Незаметный шум в последнем знаке убирает ступеньки на небе и в тумане"},
+    {Setting::Float, AT(tune.bloomScale), 0, 10, "%.2f", nullptr, {}, false, "rendering", "effects/glow_scale", "Эффекты", "Сила во всех сценах", "Свечение, ×",
+     "Множитель свечения WorldEnvironment"},
+    {Setting::Int, AT(tune.bloomLevels), 1, 6, nullptr, nullptr, {}, false, "rendering", "effects/glow_levels", "Эффекты", "Сила во всех сценах", "Ширина свечения, уровней",
+     "Каждый уровень вдвое шире прошлого: 6 — ореол на пол-экрана, 2–3 — только у самой лампы"},
+    {Setting::Float, AT(tune.fogScale), 0, 10, "%.2f", nullptr, {}, false, "rendering", "effects/fog_scale", "Эффекты", "Сила во всех сценах", "Туман, ×",
+     "Множитель плотности обычного тумана"},
+    {Setting::Float, AT(tune.volFogScale), 0, 10, "%.2f", nullptr, {}, false, "rendering", "effects/volumetric_fog_scale", "Эффекты", "Сила во всех сценах", "Объёмный туман, ×",
+     "Множитель плотности объёмного тумана (лучи света)"},
+    {Setting::Float, AT(tune.dofScale), 0, 4, "%.2f", nullptr, {}, false, "rendering", "effects/dof_scale", "Эффекты", "Сила во всех сценах", "Глубина резкости, ×",
+     "0 — без размытия дали во всех сценах"},
+    {Setting::Float, AT(tune.vignetteScale), 0, 4, "%.2f", nullptr, {}, false, "rendering", "effects/vignette_scale", "Эффекты", "Сила во всех сценах", "Виньетка, ×",
+     "Затемнение углов кадра"},
+    {Setting::Float, AT(tune.grainScale), 0, 4, "%.2f", nullptr, {}, false, "rendering", "effects/grain_scale", "Эффекты", "Сила во всех сценах", "Зерно плёнки, ×",
+     "0 — без зерна"},
+    {Setting::Float, AT(tune.chromaticScale), 0, 4, "%.2f", nullptr, {}, false, "rendering", "effects/chromatic_scale", "Эффекты", "Сила во всех сценах", "Цветная кайма, ×",
+     "Хроматическая аберрация у краёв кадра"},
+    {Setting::Float, AT(tune.windScale), 0, 10, "%.2f", nullptr, {}, false, "rendering", "effects/wind_scale", "Эффекты", "Сила во всех сценах", "Ветер, ×",
+     "Качание травы и деревьев"},
+    {Setting::Float, AT(tune.motionBlurScale), 0, 2, "%.2f", nullptr, {}, false, "rendering", "motion_blur/scale", "Эффекты", "Размытие движения", "Сила, ×",
+     "0 — выключить во всех сценах"},
+    {Setting::Int, AT(tune.motionBlurSamples), 2, 64, nullptr, nullptr, {}, false, "rendering", "motion_blur/samples", "Эффекты", "Размытие движения", "Выборок",
+     "Больше — ровнее длинное размытие"},
+    {Setting::Float, AT(tune.motionBlurMax), 2, 512, "%.0f", nullptr, {}, false, "rendering", "motion_blur/max_pixels", "Эффекты", "Размытие движения", "Наибольшая длина, пикс",
+     "Длиннее размытие не бывает — быстрый поворот не превращает кадр в кашу"},
+    {Setting::Float, AT(tune.aeSpeedUp), 0.01, 60, "%.2f", nullptr, {}, true, "rendering", "auto_exposure/speed_up", "Эффекты", "Автоэкспозиция", "Привыкание к свету",
+     "Как быстро глаз привыкает к яркому, 1/с"},
+    {Setting::Float, AT(tune.aeSpeedDown), 0.01, 60, "%.2f", nullptr, {}, true, "rendering", "auto_exposure/speed_down", "Эффекты", "Автоэкспозиция", "Привыкание к темноте",
+     "Как быстро глаз привыкает к тёмному, 1/с"},
+    {Setting::Float, AT(tune.aeMin), -14, 14, "%.1f", nullptr, {}, false, "rendering", "auto_exposure/min_ev", "Эффекты", "Автоэкспозиция", "Самое тёмное, EV",
+     "Темнее этого глаз не подстраивается: ночь остаётся ночью"},
+    {Setting::Float, AT(tune.aeMax), -14, 14, "%.1f", nullptr, {}, false, "rendering", "auto_exposure/max_ev", "Эффекты", "Автоэкспозиция", "Самое яркое, EV",
+     "Ярче этого глаз не подстраивается"},
+    {Setting::Float, AT(tune.aeGrey), 0.02, 1, "%.3f", nullptr, {}, false, "rendering", "auto_exposure/middle_grey", "Эффекты", "Автоэкспозиция", "Средний серый",
+     "К какой яркости приводится средняя яркость кадра: 0,18 — обычно"},
+    {Setting::Int, AT(tune.volSlices), 16, 128, nullptr, nullptr, {}, false, "rendering", "volumetric_fog/slices", "Эффекты", "Объёмный туман", "Срезов глубины",
+     "Больше — точнее лучи света вдали, дороже"},
+    {Setting::Int, AT(tune.volTile), 8, 32, nullptr, nullptr, {}, false, "rendering", "volumetric_fog/tile_pixels", "Эффекты", "Объёмный туман", "Плитка, пикс",
+     "Мельче — чётче края лучей света, дороже (8 — вчетверо больше работы, чем 16)"},
+    {Setting::Int, AT(tune.ssaoSamples), 1, 64, nullptr, nullptr, {}, false, "rendering", "ambient_occlusion/samples", "Эффекты", "Затенение углов (AO)", "Выборок AO",
+     "Экранное затенение (SSAO, без лучей): точек на пиксель. 16 — по умолчанию, 32–64 — ровнее в углах"},
+    {Setting::Float, AT(tune.ssaoRadiusScale), 0.05, 10, "%.2f", nullptr, {}, false, "rendering", "ambient_occlusion/radius_scale", "Эффекты", "Затенение углов (AO)", "Радиус, ×",
+     "Множитель радиуса AO всех сцен"},
+    {Setting::Float, AT(tune.ssaoPowerScale), 0, 10, "%.2f", nullptr, {}, false, "rendering", "ambient_occlusion/intensity_scale", "Эффекты", "Затенение углов (AO)", "Сила, ×",
+     "Множитель силы AO всех сцен"},
+    {Setting::Int, AT(tune.ssgiSamples), 1, 64, nullptr, nullptr, {}, false, "rendering", "indirect/screen_samples", "Эффекты", "Непрямой свет без лучей", "Выборок непрямого света (SSGI)",
+     "Экранный непрямой свет (WorldEnvironment → Непрямой свет: экранный): направлений на пиксель. 12 — по умолчанию"},
+    {Setting::Enum, AT(tune.vxRes), 32, 128, nullptr, nullptr, {{32, "32 — быстро"}, {64, "64 — обычно"}, {128, "128 — подробно"}}, false, "rendering", "indirect/voxel_resolution", "Эффекты", "Непрямой свет без лучей", "Вокселей по стороне",
+     "Объёмный непрямой свет: чем больше вокселей, тем точнее свет из окон и щелей. 128 — в 8 раз больше видеопамяти"},
+    {Setting::Int, AT(tune.ssrSteps), 0, 1024, nullptr, "по качеству", {}, false, "rendering", "reflections/ssr_steps", "Эффекты", "Отражения без лучей", "Шагов отражений (SSR)",
+     "Сколько шагов луч отражения делает по экрану: больше — точнее отражения тонких предметов, дороже. По качеству: как в сцене, на ультра — вдвое больше"},
+    {Setting::Float, AT(tune.ssrThickScale), 0.05, 20, "%.2f", nullptr, {}, false, "rendering", "reflections/ssr_thickness_scale", "Эффекты", "Отражения без лучей", "Толщина предметов, ×",
+     "Меньше — без ложных отражений за тонкими предметами, больше — меньше дыр в отражениях"},
+    {Setting::Enum, AT(tune.shadowRes), 0, 16384, nullptr, nullptr, {{0, "По качеству"}, {1024, "1024"}, {2048, "2048"}, {4096, "4096"}, {8192, "8192"}, {16384, "16384"}}, false, "rendering", "shadows/sun_resolution", "Тени", "Солнце: карта теней", "Разрешение карты теней",
+     "Каскадная карта теней солнца (а виртуальные тени уточняют её вблизи). По качеству — 2048, на ультра — 4096.\n8192 и 16384 — резче дальние тени, но много видеопамяти (16384 — 1 ГБ)"},
+    {Setting::Float, AT(tune.shadowDistScale), 0.05, 20, "%.3f", nullptr, {}, false, "rendering", "shadows/distance_scale", "Тени", "Солнце: карта теней", "Дальность теней, ×",
+     "Множитель дальности теней у всех солнц: меньше — резче тени вблизи, больше — тени дальше от камеры"},
+    {Setting::Float, AT(tune.cascadeSplit[0]), 0.005, 0.99, "%.4f", nullptr, {}, false, "rendering", "shadows/cascade_split_1", "Тени", "Солнце: карта теней", "Граница каскада 1",
+     "Где кончается каждый из 4 каскадов — доля дальности теней (обычно 0,1 / 0,2 / 0,5). Меньше — резче тени вблизи"},
+    {Setting::Float, AT(tune.cascadeSplit[1]), 0.005, 0.99, "%.4f", nullptr, {}, false, "rendering", "shadows/cascade_split_2", "Тени", "Солнце: карта теней", "Граница каскада 2",
+     "Где кончается каждый из 4 каскадов — доля дальности теней (обычно 0,1 / 0,2 / 0,5). Меньше — резче тени вблизи"},
+    {Setting::Float, AT(tune.cascadeSplit[2]), 0.005, 0.99, "%.4f", nullptr, {}, false, "rendering", "shadows/cascade_split_3", "Тени", "Солнце: карта теней", "Граница каскада 3",
+     "Где кончается каждый из 4 каскадов — доля дальности теней (обычно 0,1 / 0,2 / 0,5). Меньше — резче тени вблизи"},
+    {Setting::Float, AT(tune.shadowBiasScale), 0, 10, "%.3f", nullptr, {}, false, "rendering", "shadows/bias_scale", "Тени", "Солнце: карта теней", "Смещение теней, ×",
+     "Множитель смещения (bias) у всех солнц: меньше — тень прилегает к предмету плотнее (предметы не парят над полом),\nно на наклонных поверхностях могут появиться полосы (shadow acne). Больше — наоборот. 1 — как задано у солнца"},
+    {Setting::Int, AT(tune.shadowTaps), 1, 16, nullptr, nullptr, {}, false, "rendering", "shadows/filter_samples", "Тени", "Солнце: карта теней", "Выборок сглаживания тени",
+     "Сколько раз за пиксель читается карта теней (PCF): 1 — жёсткий пиксельный край, 16 — мягкий и ровный (по умолчанию).\nДальние каскады берут вдвое меньше — TAA добирает остальное"},
+    {Setting::Float, AT(tune.shadowCullPx), 0, 64, "%.1f", "тени у всех", {}, false, "rendering", "shadows/min_texels", "Тени", "Солнце: карта теней", "Без тени мельче, текселей",
+     "Предметы мельче стольких точек карты теней тень не отбрасывают: вдали незаметно, а кадр легче"},
+    {Setting::Bool, AT(tune.vsmOn), 0, 0, nullptr, nullptr, {}, false, "rendering", "shadows/virtual", "Тени", "Солнце: виртуальные тени", "Виртуальные тени",
+     "Очень чёткие тени вблизи: карта теней 16K×16K по страницам, рисуются только видимые (как Virtual Shadow Maps в UE5)"},
+    {Setting::Float, AT(tune.vsmBias), -2, 3, "%+.2f", nullptr, {}, false, "rendering", "shadows/virtual_detail", "Тени", "Солнце: виртуальные тени", "Чёткость, ступеней",
+     "−1 — вдвое резче и дороже, +1 — вдвое мягче и дешевле", [](const Settings& s) { return s.tune.vsmOn; }},
+    {Setting::Int, AT(tune.vsmPages), 4, 64, nullptr, nullptr, {}, false, "rendering", "shadows/virtual_pages_per_frame", "Тени", "Солнце: виртуальные тени", "Страниц за кадр",
+     "Меньше — ровнее время кадра при быстром движении, но тени уточняются дольше", [](const Settings& s) { return s.tune.vsmOn; }},
+    {Setting::Float, AT(tune.vsmDynDist), 0, 500, "%.0f", nullptr, {}, false, "rendering", "shadows/virtual_dynamic_distance", "Тени", "Солнце: виртуальные тени", "Подвижные предметы, до м",
+     "До этого расстояния тени движущихся предметов рисуются отдельной картой каждый кадр", [](const Settings& s) { return s.tune.vsmOn; }},
+    {Setting::Int, AT(tune.contactSteps), 1, 64, nullptr, nullptr, {}, false, "rendering", "shadows/contact_steps", "Тени", "Контактные тени", "Шагов контактных теней",
+     "Контактные тени — короткий луч к солнцу по глубине экрана: тени в щелях, под мелкими предметами, у травы.\nБольше шагов — точнее мелкие детали (по умолчанию 10). Включаются в WorldEnvironment → Контактные тени"},
+    {Setting::Float, AT(tune.contactLenScale), 0.05, 20, "%.3f", nullptr, {}, false, "rendering", "shadows/contact_length_scale", "Тени", "Контактные тени", "Длина контактных теней, ×",
+     "Обычно длина луча — 5% расстояния до камеры (от 8 см до 1,2 м). Больше — длиннее тени от мелких деталей, но больше ложных теней"},
+    {Setting::Int, AT(tune.lampShadows), 0, 64, nullptr, nullptr, {}, false, "rendering", "shadows/lamp_count", "Тени", "Лампы", "Ламп с тенями",
+     "Сколько ближайших ламп отбрасывают тени картами. Неподвижные лампы и предметы не перерисовываются, поэтому 16–32 обычно хватает без потери скорости. С лучами тени — у всех ламп"},
+    {Setting::Enum, AT(tune.lampShadowRes), 128, 2048, nullptr, nullptr, {{128, "128"}, {256, "256"}, {512, "512 — обычно"}, {1024, "1024"}, {2048, "2048"}}, false, "rendering", "shadows/lamp_resolution", "Тени", "Лампы", "Разрешение тени лампы",
+     "На одну из 6 сторон лампы. 1024 — вчетверо больше видеопамяти, чем 512"},
+    {Setting::Enum, AT(tune.rtMode), -1, 2, nullptr, nullptr, {{-1, "По пресету и сцене"}, {0, "Выключены"}, {1, "Только тени"}, {2, "Всё лучами"}}, false, "rendering", "raytracing/mode", "Лучи", "Лучи", "Лучи в кадре",
+     "По пресету и сцене — «Ультра (RT)» и «Кино» включают всё, иначе как в WorldEnvironment → Лучи.\nТолько тени — тени солнца и ламп лучами (точные, без карт теней), остальное экранное.\nВсё лучами — тени, AO, непрямой свет и отражения — на любом пресете качества"},
+    {Setting::Enum, AT(tune.rtSoftware), 0, 2, nullptr, nullptr, {{0, "Авто"}, {1, "Всегда программная"}, {2, "Только аппаратная"}}, false, "rendering", "raytracing/software", "Лучи", "Лучи", "Трассировка лучей",
+     "Лучи (качество «Ультра (RT)» и WorldEnvironment → Лучи) работают на любой видеокарте с Vulkan 1.3.\nАвто — аппаратные на видеокартах с RT-ядрами (RTX, RX 6000+, Arc), иначе программные: BVH в шейдерах, медленнее, но та же картинка.\nВсегда программная — для проверки, как игра выглядит без RT-ядер. Только аппаратная — без RT-ядер лучи выключаются.\nПрограммные лучи пока не видят скелетные модели (персонажей с костями)"},
+    {Setting::Int, AT(tune.rtGiRays), 1, 16, nullptr, nullptr, {}, false, "rendering", "raytracing/gi_rays_per_pixel", "Лучи", "Лучи", "Лучей непрямого света на пиксель",
+     "Сколько лучей непрямого света и AO пускается из каждого пикселя за кадр. 1 — по умолчанию (как Lumen: шум убирает накопление по кадрам).\n4–8 — заметно меньше шума и мерцания в движении; стоимость растёт почти линейно"},
+    {Setting::Int, AT(tune.rtReflRays), 1, 16, nullptr, nullptr, {}, false, "rendering", "raytracing/reflection_rays_per_pixel", "Лучи", "Лучи", "Лучей отражений на пиксель",
+     "Для шероховатых отражений: больше лучей — ровнее размытое отражение. Зеркалам всегда хватает одного"},
+    {Setting::Int, AT(tune.rtShadowRays), 1, 16, nullptr, nullptr, {}, false, "rendering", "raytracing/shadow_rays_per_pixel", "Лучи", "Лучи", "Лучей тени на пиксель",
+     "К солнцу и к каждой лампе. Мягкая полутень (размер солнца, радиус лампы) с 1 лучом копится по кадрам;\n4–8 — чистая полутень сразу, без шума в движении"},
+    {Setting::Float, AT(tune.rtHistory), 0, 128, "%.1f", "по умолчанию", {}, false, "rendering", "raytracing/history_frames", "Лучи", "Лучи", "Накопление, кадров",
+     "Сколько кадров усредняется. У каждого пикселя свой счёт: новое место набирает точность быстро, старое держит её.\nПо умолчанию: непрямой свет — 32, отражения — от 2 (гладкие) до 16 (шероховатые). Больше — чище, меньше — быстрее отклик на перемену света"},
+    {Setting::Int, AT(tune.rtScreenSteps), 0, 64, nullptr, "сразу по сцене", {}, false, "rendering", "raytracing/screen_steps", "Лучи", "Лучи", "Шагов луча по экрану",
+     "Перед лучом по сцене непрямой свет проверяет щели по буферу глубины (видно траву и частицы, которых нет в сцене лучей). 8 — по умолчанию"},
+    {Setting::Float, AT(tune.rtGiDist), 0, 2000, "%.1f", "из сцены", {}, true, "rendering", "raytracing/gi_distance", "Лучи", "Лучи", "Дальность непрямого света, м",
+     "Как далеко ищет свет луч непрямого освещения. Дальше — правильнее большие помещения и долины, но дороже. 0 — как в WorldEnvironment (10–500 м)"},
+    {Setting::Float, AT(tune.rtReflDist), 1, 20000, "%.0f", nullptr, {}, true, "rendering", "raytracing/reflection_distance", "Лучи", "Лучи", "Дальность отражений, м",
+     "Дальше этого отражается небо (кубкарта). По умолчанию 1000 м"},
+    {Setting::Float, AT(tune.rtReflRoughMax), 0, 1, "%.3f", nullptr, {}, false, "rendering", "raytracing/reflection_max_roughness", "Лучи", "Лучи", "Отражения лучами до шероховатости",
+     "Поверхности шероховатее берут отражение из кубкарты (дешевле). 0,75 — по умолчанию, 1 — лучами всё"},
+    {Setting::Enum, AT(tune.fxRes), 0, 2, nullptr, nullptr, {{0, "По пресету"}, {1, "Половинное"}, {2, "Полное"}}, false, "rendering", "raytracing/effects_resolution", "Лучи", "Лучи", "Разрешение эффектов",
+     "AO, непрямой свет и отражения: в половинном разрешении в 4 раза дешевле, в полном — резче мелкие детали. По пресету — полное только в «Кино»"},
+    {Setting::Int, AT(tune.denoisePasses), 0, 5, nullptr, "без размытия", {}, false, "rendering", "raytracing/denoise_passes", "Лучи", "Шумоподавление", "Проходов",
+     "Каждый следующий размывает вдвое шире, не заходя за края предметов и туда, где шума нет. 4 — обычно, 0 — без размытия"},
+    {Setting::Float, AT(tune.denoiseSharp), 0.1, 10, "%.2f", nullptr, {}, true, "rendering", "raytracing/denoise_sharpness", "Лучи", "Шумоподавление", "Чёткость",
+     "Больше — сохраняет мелкие перепады света, но оставляет больше шума"},
+    {Setting::Bool, AT(tune.rcOn), 0, 0, nullptr, nullptr, {}, false, "rendering", "raytracing/light_cache", "Лучи", "Кэш света", "Кэш света",
+     "Свет поверхностей хранится в ячейках вокруг камеры, в том числе за кадром: отскоков бесконечно много, все лампы — с тенями, меньше шума (как Radiance Cache в Lumen)"},
+    {Setting::Float, AT(tune.rcCell), 0.02, 4, "%.2f", nullptr, {}, true, "rendering", "raytracing/light_cache_cell", "Лучи", "Кэш света", "Ячейка у камеры, м",
+     "Дальше ячейки растут вместе с расстоянием. Мельче — точнее свет у стен, крупнее — быстрее набирается", [](const Settings& s) { return s.tune.rcOn; }},
+    {Setting::Int, AT(tune.rcHistory), 4, 250, nullptr, nullptr, {}, false, "rendering", "raytracing/light_cache_history", "Лучи", "Кэш света", "Накопление в ячейке, кадров",
+     "Больше — ровнее свет, меньше — быстрее отклик на выключенную лампу", [](const Settings& s) { return s.tune.rcOn; }},
+    {Setting::Float, AT(tune.rcBudget), 0.005, 4, "%.3f", nullptr, {}, true, "rendering", "raytracing/light_cache_budget", "Лучи", "Кэш света", "Ячеек за кадр, доля",
+     "Сколько ячеек обновлять за кадр — доля от числа пикселей непрямого света. 0,06 — обычно; больше — быстрее набирается, дороже", [](const Settings& s) { return s.tune.rcOn; }},
+    {Setting::Enum, AT(tune.rcCells), 32768, 1.04858e+06, nullptr, nullptr, {{32768, "32 тысячи (1,5 МБ)"}, {131072, "131 тысяча (6 МБ)"}, {524288, "524 тысячи (25 МБ)"}, {1048576, "1 миллион (50 МБ)"}}, false, "rendering", "raytracing/light_cache_size", "Лучи", "Кэш света", "Размер кэша",
+     "Сколько ячеек помещается. Больше — для огромных открытых сцен", [](const Settings& s) { return s.tune.rcOn; }},
+    {Setting::Bool, AT(tune.rtReference), 0, 0, nullptr, nullptr, {}, false, "rendering", "raytracing/reference", "Лучи", "Для сравнения", "Эталон (очень медленно)",
+     "Непрямой свет и отражения считаются полными путями без кэша и шумоподавления. Нужен, чтобы сравнить картинку с правильной, а не для игры"},
+    {Setting::Float, AT(tune.geomErrorPx), 0, 16, "%.3f", "по качеству", {}, false, "rendering", "geometry/max_error_px", "Детализация", "Кластерная геометрия", "Ошибка кластерной геометрии, пикс",
+     "На сколько пикселей экрана упрощённая сетка (скалы, крупные модели) может отличаться от полной.\nПо качеству: 1 на высоком и ультра, 0,5 в режиме Кино, 2 на среднем, 3 на низком. 0,25 — почти без упрощения, дороже"},
+    {Setting::Enum, AT(tune.lodMode), 0, 2, nullptr, nullptr, {{0, "По размеру на экране (пиксели)"}, {1, "По расстоянию (метры)"}, {2, "Всегда один уровень"}}, false, "rendering", "lod/mode", "Детализация", "Уровни (LOD)", "Как выбирать уровень",
+     "Для моделей с уровнями детализации (LOD0 — полная сетка, LOD1 — проще, LOD2 — ещё проще).\nПо размеру на экране — как в UE5: крупный далёкий объект остаётся детальным, мелкий упрощается раньше; не зависит от разрешения и угла обзора.\nПо расстоянию — как в Godot и Unity: граница в метрах от камеры до центра объекта, одинаковая для всех.\nВсегда один уровень — для проверки, как выглядит каждый LOD"},
+    {Setting::Float, AT(tune.lod1Px), 0.5, 10000, "%.2f", nullptr, {}, true, "rendering", "lod/lod1_pixels", "Детализация", "Уровни (LOD)", "LOD1, когда объект меньше, пикс",
+     "Радиус описанной сферы объекта на экране (в пикселях высоты кадра 1080p). Меньше этого — LOD1. По умолчанию 90", [](const Settings& s) { return s.tune.lodMode == 0; }},
+    {Setting::Float, AT(tune.lod2Px), 0.25, 10000, "%.2f", nullptr, {}, true, "rendering", "lod/lod2_pixels", "Детализация", "Уровни (LOD)", "LOD2, когда объект меньше, пикс",
+     "Меньше этого — LOD2. По умолчанию 28. Должно быть меньше порога LOD1", [](const Settings& s) { return s.tune.lodMode == 0; }},
+    {Setting::Float, AT(tune.lod1Dist), 0.01, 1e+06, "%.3f", nullptr, {}, true, "rendering", "lod/lod1_distance", "Детализация", "Уровни (LOD)", "LOD1 дальше, м",
+     "Расстояние от камеры до центра объекта, после которого рисуется LOD1. По умолчанию 30 м", [](const Settings& s) { return s.tune.lodMode == 1; }},
+    {Setting::Float, AT(tune.lod2Dist), 0.01, 1e+06, "%.3f", nullptr, {}, true, "rendering", "lod/lod2_distance", "Детализация", "Уровни (LOD)", "LOD2 дальше, м",
+     "После этого расстояния — LOD2. По умолчанию 80 м. Должно быть больше границы LOD1", [](const Settings& s) { return s.tune.lodMode == 1; }},
+    {Setting::Int, AT(tune.lodFixed), 0, 2, nullptr, nullptr, {}, false, "rendering", "lod/fixed_level", "Детализация", "Уровни (LOD)", "Уровень",
+     "0 — полная сетка", [](const Settings& s) { return s.tune.lodMode == 2; }},
+    {Setting::Float, AT(tune.lodDistScale), 0.05, 20, "%.3f", nullptr, {}, false, "rendering", "geometry/lod_distance_scale", "Детализация", "Уровни (LOD)", "Дальность уровней LOD, ×",
+     "Растягивает все границы сразу: больше — полная сетка держится дальше от камеры, меньше — быстрее"},
+    {Setting::Int, AT(tune.lodBias), -2, 2, "%+d", nullptr, {}, false, "rendering", "lod/bias", "Детализация", "Уровни (LOD)", "Сдвиг уровня",
+     "+1 — везде на уровень проще (слабые устройства), −1 — на уровень детальнее"},
+    {Setting::Float, AT(tune.thinDistScale), 0, 20, "%.3f", "не прореживать", {}, false, "rendering", "lod/thinning_distance_scale", "Детализация", "Трава", "Прореживание травы, дальность ×",
+     "Трава и рассыпанные объекты (MultiMesh) редеют вдали. Больше — густо дальше от камеры; 0 — не прореживать совсем (дорого)"},
+    {Setting::Float, AT(gravity), 0, 1000, "%.4f", nullptr, {}, false, "physics", "gravity", "Физика", "Мир", "Гравитация, м/с²",
+     "Земля — 9,80665; Луна — 1,62; Марс — 3,71; Юпитер — 24,79"},
+    {Setting::Vec3, AT(gravityDir), -1, 1, "%.4f", nullptr, {}, false, "physics", "gravity_direction", "Физика", "Мир", "Направление гравитации",
+     "Вектор (нормализуется при запуске): (0, −1, 0) — вниз. Можно наклонить мир или сделать тяжесть «вбок»"},
+    {Setting::Float, AT(phys.massScale), 0.001, 1000, "%.3f", nullptr, {}, true, "physics", "world/mass_scale", "Физика", "Мир", "Масса всех тел, ×",
+     "Не меняет падение, но меняет силы моторов, пружин и толчков"},
+    {Setting::Float, AT(phys.frictionScale), 0, 10, "%.3f", nullptr, {}, false, "physics", "world/friction_scale", "Физика", "Мир", "Трение, ×",
+     "Множитель трения всех поверхностей: 0 — лёд"},
+    {Setting::Float, AT(phys.bounceScale), 0, 10, "%.3f", nullptr, {}, false, "physics", "world/bounce_scale", "Физика", "Мир", "Упругость, ×",
+     "Множитель упругости всех поверхностей"},
+    {Setting::Float, AT(phys.linearDamp), 0, 100, "%.3f", nullptr, {}, false, "physics", "world/linear_damp", "Физика", "Мир", "Сопротивление движению",
+     "Добавляется к затуханию каждого тела: воздух, вода"},
+    {Setting::Float, AT(phys.angularDamp), 0, 100, "%.3f", nullptr, {}, false, "physics", "world/angular_damp", "Физика", "Мир", "Сопротивление вращению",
+     "Добавляется к затуханию вращения каждого тела"},
+    {Setting::Int, AT(phys.substeps), 1, 64, nullptr, nullptr, {}, false, "physics", "solver/substeps", "Физика", "Решатель", "Подшагов на шаг",
+     "Главная настройка точности: больше подшагов — жёстче контакты, устойчивее стопки и цепи, меньше проникновение. 4 — обычно, 8–16 — точно"},
+    {Setting::Int, AT(phys.iterations), 1, 64, nullptr, nullptr, {}, false, "physics", "solver/iterations", "Физика", "Решатель", "Итераций решателя",
+     "Проходов по контактам за подшаг. Обычно выгоднее добавить подшаги"},
+    {Setting::Int, AT(phys.relaxIterations), 0, 64, nullptr, nullptr, {}, false, "physics", "solver/relax_iterations", "Физика", "Решатель", "Итераций расслабления",
+     "Проходы без выталкивания: убирают лишнюю скорость, которую дало исправление проникновения (тела не подпрыгивают)"},
+    {Setting::Float, AT(phys.contactHz), 0.1, 1000, "%.3f", nullptr, {}, false, "physics", "solver/contact_hz", "Физика", "Решатель", "Жёсткость контактов, Гц",
+     "Частота «пружины» контакта между подвижными телами (с неподвижными — вдвое выше). Выше — твёрже, но нужно больше подшагов"},
+    {Setting::Float, AT(phys.contactDamping), 0, 100, "%.3f", nullptr, {}, false, "physics", "solver/contact_damping", "Физика", "Решатель", "Затухание контактов",
+     "1 — критическое затухание; больше — контакт мягко гасит колебания"},
+    {Setting::Float, AT(phys.maxPush), 0, 1000, "%.3f", nullptr, {}, false, "physics", "solver/max_push_velocity", "Физика", "Решатель", "Скорость выталкивания, м/с",
+     "Наибольшая скорость, с которой тела расталкиваются из проникновения"},
+    {Setting::Float, AT(phys.restitutionThreshold), 0, 100, "%.3f", nullptr, {}, false, "physics", "solver/restitution_threshold", "Физика", "Решатель", "Порог упругости, м/с",
+     "Отскок («Упругость») действует только при ударе быстрее этой скорости — медленные касания не дрожат"},
+    {Setting::Float, AT(phys.speculativeMargin), 0, 10, "%.4f", nullptr, {}, false, "physics", "solver/speculative_margin", "Физика", "Решатель", "Запас поиска контактов, м",
+     "Контакты ищутся заранее на этом расстоянии — быстрые тела не проходят сквозь тонкие стены"},
+    {Setting::Bool, AT(phys.contactWarmStart), 0, 0, nullptr, nullptr, {}, false, "physics", "solver/contact_warm_start", "Физика", "Решатель", "Тёплый старт контактов",
+     "Контакты начинают с прошлых усилий — высокие стопки стоят. Выключение нужно только для опытов"},
+    {Setting::Bool, AT(phys.continuous), 0, 0, nullptr, nullptr, {}, false, "physics", "solver/continuous", "Физика", "Решатель", "Быстрые тела не пролетают сквозь стены",
+     "Непрерывная проверка пути для тел, которые за шаг проходят больше своего размера"},
+    {Setting::Bool, AT(phys.gyroscopic), 0, 0, nullptr, nullptr, {}, false, "physics", "solver/gyroscopic", "Физика", "Решатель", "Гироскопический момент",
+     "Волчки и длинные предметы вращаются как настоящие (эффект Джанибекова)"},
+    {Setting::Float, AT(phys.maxLinearVelocity), 1, 100000, "%.0f", nullptr, {}, false, "physics", "solver/max_linear_velocity", "Физика", "Решатель", "Предел скорости тел, м/с",
+     "Ни одно тело не разгонится быстрее: защищает от «улёта» при ошибках в сцене"},
+    {Setting::Float, AT(phys.maxAngularVelocity), 1, 100000, "%.0f", nullptr, {}, false, "physics", "solver/max_angular_velocity", "Физика", "Решатель", "Предел вращения, рад/с",
+     "Быстрее тела не вращаются"},
+    {Setting::Bool, AT(phys.threads), 0, 0, nullptr, nullptr, {}, false, "physics", "solver/multithreaded", "Физика", "Решатель", "На всех ядрах",
+     "Результат один и тот же с одним ядром и со всеми"},
+    {Setting::Float, AT(phys.jointHz), 0.1, 1000, "%.3f", nullptr, {}, false, "physics", "solver/joint_hz", "Физика", "Суставы", "Жёсткость суставов, Гц",
+     "Как сильно суставы (петли, цепи, оси колёс) держат форму. Выше — твёрже, нужно больше подшагов. У каждого сустава можно задать своё"},
+    {Setting::Float, AT(phys.jointDamping), 0, 100, "%.3f", nullptr, {}, false, "physics", "solver/joint_damping", "Физика", "Суставы", "Затухание суставов",
+     "Гасит дрожание цепей и рэгдоллов; 1 — критическое затухание"},
+    {Setting::Bool, AT(phys.jointWarmStart), 0, 0, nullptr, nullptr, {}, false, "physics", "solver/joint_warm_start", "Физика", "Суставы", "Тёплый старт суставов",
+     "Суставы начинают с прошлых усилий — длинные цепи и мосты не провисают. Выключите, если цепь «звенит»"},
+    {Setting::Float, AT(phys.characterPush), 0, 100, "%.2f", nullptr, {}, false, "physics", "character/push_scale", "Физика", "Персонажи", "Сила толчков, ×",
+     "Как сильно персонажи толкают предметы на пути"},
+    {Setting::Float, AT(phys.characterSkin), 0, 0.1, "%.4f", nullptr, {}, false, "physics", "character/skin", "Физика", "Персонажи", "Зазор до стен, м",
+     "Персонаж останавливается чуть раньше стены, чтобы не цепляться за неё"},
+    {Setting::Bool, AT(phys.sleeping), 0, 0, nullptr, nullptr, {}, false, "physics", "sleep/enabled", "Физика", "Засыпание", "Засыпание тел",
+     "Покоящиеся тела не считаются, пока их не толкнут. Выключите для точных долгих опытов"},
+    {Setting::Float, AT(phys.sleepTime), 0, 60, "%.3f", nullptr, {}, false, "physics", "sleep/time", "Физика", "Засыпание", "Время до сна, с",
+     "Сколько тело должно лежать спокойно, чтобы уснуть", [](const Settings& s) { return s.phys.sleeping; }},
+    {Setting::Float, AT(phys.sleepLinear), 0, 100, "%.4f", nullptr, {}, false, "physics", "sleep/linear_threshold", "Физика", "Засыпание", "Порог скорости, м/с",
+     "Медленнее этого — тело считается спокойным", [](const Settings& s) { return s.phys.sleeping; }},
+    {Setting::Float, AT(phys.sleepAngular), 0, 100, "%.4f", nullptr, {}, false, "physics", "sleep/angular_threshold", "Физика", "Засыпание", "Порог вращения, рад/с",
+     "Медленнее этого — тело считается спокойным", [](const Settings& s) { return s.phys.sleeping; }},
+    {Setting::Bool, AT(audioOn), 0, 0, nullptr, nullptr, {}, false, "audio", "enabled", "Звук", "Звук", "Звук включён",
+     "Выключите для игр и серверов без звука"},
+    {Setting::Float, AT(masterDb), -80, 24, "%+.1f", nullptr, {}, false, "audio", "master_volume_db", "Звук", "Звук", "Общая громкость, дБ",
+     "0 — как записано, −6 — вдвое тише, −80 — тишина"},
+    {Setting::Float, AT(pitchScale), 0.1, 4, "%.2f", nullptr, {}, false, "audio", "pitch_scale", "Звук", "Звук", "Высота всех звуков, ×",
+     "Меньше 1 — ниже и медленнее (для замедления времени)"},
+    {Setting::Float, AT(doppler), 0, 10, "%.2f", "выключен", {}, false, "audio", "doppler_factor", "Звук", "Звук в пространстве", "Эффект Доплера, ×",
+     "Звук машины меняется, когда она проезжает мимо. 1 — как в жизни"},
+    {Setting::Float, AT(soundDistScale), 0.01, 100, "%.2f", nullptr, {}, true, "audio", "distance_scale", "Звук", "Звук в пространстве", "Слышно дальше, ×",
+     "Множитель размера источника и дальности у всех AudioStreamPlayer3D"},
+    {Setting::Enum, AT(cursorMode), 0, 2, nullptr, nullptr, {{0, "Видна"}, {1, "Скрыта"}, {2, "Захвачена"}}, false, "input_devices", "mouse/start_mode", "Ввод", "Мышь", "Мышь при запуске",
+     "Захвачена — курсор спрятан и не уходит из окна (вид от первого лица)"},
+    {Setting::Float, AT(mouseSens), 0.01, 20, "%.2f", nullptr, {}, true, "input_devices", "mouse/sensitivity", "Ввод", "Мышь", "Чувствительность, ×",
+     "Множитель движения мыши в игре (поверх настроек персонажа)"},
+    {Setting::Float, AT(padDeadzone), 0, 0.9, "%.2f", nullptr, {}, false, "input_devices", "gamepad/deadzone", "Ввод", "Геймпад", "Мёртвая зона стиков",
+     "Отклонение меньше этого не считается: стик не «плывёт»"},
+    {Setting::Float, AT(padCurve), 0.2, 5, "%.2f", nullptr, {}, false, "input_devices", "gamepad/curve", "Ввод", "Геймпад", "Плавность стиков",
+     "1 — прямая, 2 — точнее у центра, быстрее у края"},
+    {Setting::Float, AT(padSens), 0.05, 10, "%.2f", nullptr, {}, false, "input_devices", "gamepad/sensitivity", "Ввод", "Геймпад", "Чувствительность, ×",
+     "Множитель отклонения стиков"},
+    {Setting::Bool, AT(padInvertY), 0, 0, nullptr, nullptr, {}, false, "input_devices", "gamepad/invert_look_y", "Ввод", "Геймпад", "Перевернуть взгляд",
+     "Правый стик вверх — взгляд вниз (как в авиасимуляторах)"},
+    {Setting::Float, AT(stickThreshold), 0.05, 1, "%.2f", nullptr, {}, false, "input_devices", "gamepad/stick_threshold", "Ввод", "Геймпад", "Стик как кнопка, порог",
+     "С какого отклонения стик считается нажатой клавишей действия"},
+    {Setting::Float, AT(triggerThreshold), 0.05, 1, "%.2f", nullptr, {}, false, "input_devices", "gamepad/trigger_threshold", "Ввод", "Геймпад", "Курок как кнопка, порог",
+     "С какого нажатия курок считается нажатым"},
+    {Setting::Float, AT(scriptHang), 0, 600, "%.1f", "не следить", {}, false, "scripts", "hang_seconds", "Скрипты", "Надёжность", "Зависший скрипт, с",
+     "Если функция скрипта работает дольше, она останавливается с ошибкой, а игра продолжается"},
+    {Setting::Int, AT(maxErrors), 10, 100000, nullptr, nullptr, {}, false, "scripts", "max_errors", "Скрипты", "Надёжность", "Хранить ошибок",
+     "Сколько разных ошибок скриптов показывает отладчик"},
+    {Setting::Bool, AT(gcGenerational), 0, 0, nullptr, nullptr, {}, false, "scripts", "gc_generational", "Скрипты", "Память", "Сборка мусора по поколениям",
+     "Быстрее для игр с множеством временных объектов. Выключите, если память растёт рывками"},
+    {Setting::Int, AT(gcPause), 100, 1000, nullptr, nullptr, {}, false, "scripts", "gc_pause", "Скрипты", "Память", "Пауза сборки мусора, %",
+     "Во сколько раз вырастет память до новой сборки: 200 — вдвое", [](const Settings& s) { return !s.gcGenerational; }},
+    {Setting::Int, AT(gcStep), 50, 1000, nullptr, nullptr, {}, false, "scripts", "gc_step", "Скрипты", "Память", "Скорость сборки мусора, %",
+     "Больше — сборка быстрее, но рывками", [](const Settings& s) { return !s.gcGenerational; }},
+  };
+  return t;
+}
+const std::vector<SettingPreset>& settingPresets() {
+  static const std::vector<SettingPreset> t = {
+    {"Время", "Время игры", "0.25×", "", [](Settings& s) { s.timeScale = .25f; }}, {"Время", "Время игры", "0.5×", "", [](Settings& s) { s.timeScale = .5f; }},
+    {"Время", "Время игры", "1×", "", [](Settings& s) { s.timeScale = 1; }}, {"Время", "Время игры", "2×", "", [](Settings& s) { s.timeScale = 2; }},
+    {"Рендер", "Картинка", "Слабая видеокарта", "Среднее качество, 3D в 67% разрешения, мелочь не рисуется", [](Settings& s) { s.quality = 1; s.renderScale = .67f; s.tune.cullPx = 2; s.tune.shadowCullPx = 3; s.tune.lampShadows = 4; }},
+    {"Рендер", "Картинка", "Баланс", "Высокое качество, родное разрешение", [](Settings& s) { s.quality = 2; s.renderScale = 1; s.tune.cullPx = 1; s.tune.shadowCullPx = 1; s.tune.lampShadows = 16; }},
+    {"Рендер", "Картинка", "Лучшая картинка", "Кино: всё лучами в полном разрешении", [](Settings& s) { s.quality = 5; s.renderScale = 1; s.tune.cullPx = 0; s.tune.shadowCullPx = 0; s.tune.lampShadows = 32; }},
+    {"Лучи", "Лучи", "Быстро", "", [](Settings& s) { auto& u = s.tune; u.rtGiRays = u.rtReflRays = u.rtShadowRays = 1; u.rtHistory = 0; }},
+    {"Лучи", "Лучи", "Баланс", "", [](Settings& s) { auto& u = s.tune; u.rtGiRays = u.rtReflRays = u.rtShadowRays = 2; u.rtHistory = 0; }},
+    {"Лучи", "Лучи", "Качество", "", [](Settings& s) { auto& u = s.tune; u.rtGiRays = u.rtReflRays = u.rtShadowRays = 4; u.rtHistory = 48; }},
+    {"Физика", "Мир", "Земля", "", [](Settings& s) { s.gravity = 9.80665f; }}, {"Физика", "Мир", "Луна", "", [](Settings& s) { s.gravity = 1.62f; }}, {"Физика", "Мир", "Марс", "", [](Settings& s) { s.gravity = 3.721f; }},
+    {"Физика", "Мир", "Юпитер", "", [](Settings& s) { s.gravity = 24.79f; }}, {"Физика", "Мир", "Невесомость", "", [](Settings& s) { s.gravity = 0; }},
+    {"Физика", "Решатель", "Обычно", "", [](Settings& s) { s.physicsTps = 60; s.phys = phys::Config(); }},
+    {"Физика", "Решатель", "Точно", "", [](Settings& s) { s.physicsTps = 120; auto& q = s.phys = phys::Config(); q.substeps = 8; q.iterations = 2; q.relaxIterations = 2; q.contactHz = 60; q.jointHz = 120; }},
+    {"Физика", "Решатель", "Очень точно", "Для симуляций: в 8 раз больше вычислений, чем «Обычно»", [](Settings& s) { s.physicsTps = 240; auto& q = s.phys = phys::Config(); q.substeps = 16; q.iterations = 4; q.relaxIterations = 2; q.contactHz = 120; q.jointHz = 240; q.speculativeMargin = .01f; }}};
+  return t;
+}
+const Setting* findSetting(const std::string& path) {
+  const Setting* found = nullptr; int n = 0;
+  for (auto& d : settingsTable()) { if (d.path() == path) return &d; if (path == d.key) { found = &d; n++; } }
+  return n == 1 ? found : nullptr;
+}
+Var settingValue(const Settings& s, const Setting& d) {
+  const void* p = d.ptr(s);
+  switch (d.kind) {
+    case Setting::Bool: return Var::Bool(*(const bool*)p); case Setting::Int: case Setting::Enum: return Var::Int(*(const int*)p); case Setting::Float: return Var::Float(*(const float*)p);
+    case Setting::Color: return Var::Color(*(const vec4*)p); case Setting::Vec3: return Var::Vec3(*(const vec3*)p); default: return Var::Str(*(const std::string*)p);
+  }
+}
+bool setSettingValue(Settings& s, const Setting& d, const Var& v) {
+  void* p = d.ptr(s); const bool num = v.t == Var::INT || v.t == Var::FLOAT || v.t == Var::BOOL; const double x = std::min(std::max(v.num(), d.lo), d.hi);
+  switch (d.kind) {
+    case Setting::Bool: if (!num) return false; *(bool*)p = v.truthy(); return true;
+    case Setting::Int: case Setting::Enum: if (!num) return false; *(int*)p = (int)x; return true;
+    case Setting::Float: if (!num || v.num() != v.num()) return false; *(float*)p = (float)x; return true;
+    case Setting::Color: if (v.t != Var::COLOR) return false; *(vec4*)p = v.v; return true;
+    case Setting::Vec3: if (v.t != Var::VEC3) return false; *(vec3*)p = v.v3(); return true;
+    default: if (v.t != Var::STRING) return false; *(std::string*)p = v.s; return true;
+  }
+}
+bool settingChanged(const Settings& s, const Setting& d) { return settingValue(s, d) != settingValue(D, d); }
+void resetSetting(Settings& s, const Setting& d) { setSettingValue(s, d, settingValue(D, d)); }
+
+void defaultActions(Settings& s) {
+  s.actions = {{"ui_accept", {"Enter", "KpEnter", "Space", "Pad A"}}, {"ui_cancel", {"Escape", "Pad B"}},
+    {"ui_left", {"Left", "Pad Left", "Pad LX-"}}, {"ui_right", {"Right", "Pad Right", "Pad LX+"}}, {"ui_up", {"Up", "Pad Up", "Pad LY-"}}, {"ui_down", {"Down", "Pad Down", "Pad LY+"}},
+    {"move_left", {"A", "Left", "Pad LX-"}}, {"move_right", {"D", "Right", "Pad LX+"}}, {"move_forward", {"W", "Up", "Pad LY-"}}, {"move_back", {"S", "Down", "Pad LY+"}},
+    {"jump", {"Space", "Pad A"}}, {"sprint", {"Shift", "Pad LB"}}, {"interact", {"E", "Pad X"}}, {"fire", {"Mouse Left", "Pad RT"}}};
+}
+static std::vector<std::string> strList(const std::string& v) { std::vector<std::string> r; size_t i = 0; while ((i = v.find('"', i)) != std::string::npos) { size_t e = v.find('"', i + 1); if (e == std::string::npos) break; r.push_back(v.substr(i + 1, e - i - 1)); i = e + 1; } return r; }
+std::vector<std::pair<std::string, std::string>> settingOverrides;
+static void overrides(Settings& s) {
+  for (auto& o : settingOverrides) { const Setting* d = findSetting(o.first); if (!d || !setSettingValue(s, *d, Var::parse(o.second))) logf("--set %s=%s: %s", o.first.c_str(), o.second.c_str(), d ? "неподходящее значение" : "нет такой настройки"); }
+}
+// текст раздела и ключа → строка таблицы (быстро: таблица большая, а строк в файле мало)
+bool loadSettings(const std::string& dir, Settings& s) {
+  s = Settings(); defaultActions(s); std::string t; if (!fs::readText(fs::join(dir, "project.quanta"), t)) { overrides(s); return false; }
+  std::stringstream ss(t); std::string line, sec; bool inputSeen = false;
+  while (std::getline(ss, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back(); if (line.empty() || line[0] == ';') continue;
+    if (line[0] == '[') { sec = line.substr(1, line.find(']') - 1); if (sec == "input" && !inputSeen) { inputSeen = true; s.actions.clear(); } continue; }
+    size_t eq = line.find('='); if (eq == std::string::npos) continue;
+    std::string k = line.substr(0, eq), v = line.substr(eq + 1); while (!k.empty() && k.back() == ' ') k.pop_back(); while (!v.empty() && v[0] == ' ') v.erase(0, 1);
+    if (sec == "input") { s.actions.push_back({k, strList(v)}); continue; }
+    Var x = Var::parse(v);
+    if (sec == "autoload") s.autoload.push_back({k, x.s});
+    else if (sec == "application") { if (k == "config/name") s.name = x.s; else if (k == "run/main_scene") s.mainScene = x.s; else if (k == "config/description") s.description = x.s; }
+    else for (auto& d : settingsTable()) if (k == d.key && sec == d.sec) { setSettingValue(s, d, x); break; }
+  }
+  overrides(s); return true;
+}
+// в файл попадает только изменённое: остальное — по умолчанию (и меняется вместе с движком)
+bool saveSettings(const std::string& dir, const Settings& s) {
+  std::string o = "; Проект Quanta Engine: здесь только то, что отличается от обычного\n\n[application]\nconfig/name = " + Var::Str(s.name).text() + "\n";
+  if (!s.description.empty()) o += "config/description = " + Var::Str(s.description).text() + "\n"; o += "run/main_scene = " + Var::Str(s.mainScene).text() + "\n";
+  std::vector<std::string> secs; for (auto& d : settingsTable()) if (std::find(secs.begin(), secs.end(), d.sec) == secs.end()) secs.push_back(d.sec);
+  for (auto& sec : secs) { std::string b;
+    for (auto& d : settingsTable()) if (sec == d.sec && (settingChanged(s, d) || !std::strcmp(d.key, "window/width") || !std::strcmp(d.key, "window/height") || !std::strcmp(d.key, "quality"))) b += std::string(d.key) + " = " + settingValue(s, d).text() + "\n";
+    if (!b.empty()) o += "\n[" + sec + "]\n" + b; }
+  o += "\n[input]\n"; for (auto& a : s.actions) { o += a.first + " = ["; for (size_t i = 0; i < a.second.size(); i++) o += (i ? ", " : "") + Var::Str(a.second[i]).text(); o += "]\n"; }
+  if (!s.autoload.empty()) { o += "\n[autoload]\n"; for (auto& a : s.autoload) o += a.first + " = " + Var::Str(a.second).text() + "\n"; }
+  return fs::writeText(fs::join(dir, "project.quanta"), o);
+}
+}

@@ -23,7 +23,9 @@ extern Input in;
 extern GLFWwindow* win;
 extern int width, height;      // размер буфера кадра
 extern bool hidden;            // тест без окна
-bool create(int w, int h, bool fullscreen, bool hiddenWindow, const char* title);
+struct WinOpts { bool resizable = true, borderless = false, topmost = false, maximized = false; int minW = 0, minH = 0; float opacity = 1; };
+bool create(int w, int h, bool fullscreen, bool hiddenWindow, const char* title, const WinOpts& o = WinOpts());
+extern float padDeadzone;      // стик ближе к центру — ноль
 void poll(double wait = 0);   // wait > 0 — ждать ввода до wait секунд (редактор без изменений не рисует лишних кадров)
 bool shouldClose();
 bool minimized();          // окно свёрнуто — не рисуем

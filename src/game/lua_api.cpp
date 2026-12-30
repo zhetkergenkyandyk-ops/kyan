@@ -12,6 +12,10 @@
 #include <algorithm>
 #include <unordered_map>
 #include <chrono>
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 extern "C" {
 #include <lua.h>
 #include <lauxlib.h>
@@ -145,15 +149,42 @@ static int cm_lightened(lua_State* L) { LVec* a = toVec(L, 1); float k = (float)
 static int cm_inverted(lua_State* L) { LVec* a = toVec(L, 1); pushVec(L, 4, {1 - a->v[0], 1 - a->v[1], 1 - a->v[2], a->v[3]}); return 1; }
 static int cm_to_html(lua_State* L) { LVec* a = toVec(L, 1); char b[16]; auto c = [](float x) { return (int)std::lround(clampf(x, 0, 1) * 255); };
   snprintf(b, sizeof b, "%02x%02x%02x%02x", c(a->v[0]), c(a->v[1]), c(a->v[2]), c(a->v[3])); lua_pushstring(L, b); return 1; }
-struct VM { const char* name; lua_CFunction f; int kinds; };   // kinds: бит 2 — Vector2, 3 — Vector3, 4 — Color
-static const VM s_vm[] = {
-  {"length", vm_length, 12}, {"length_squared", vm_length_squared, 12}, {"normalized", vm_normalized, 12}, {"dot", vm_dot, 12}, {"cross", vm_cross, 12},
-  {"distance_to", vm_distance_to, 12}, {"distance_squared_to", vm_distance_squared_to, 12}, {"direction_to", vm_direction_to, 12}, {"lerp", vm_lerp, 28},
-  {"move_toward", vm_move_toward, 12}, {"abs", vm_abs, 12}, {"floor", vm_floor, 12}, {"ceil", vm_ceil, 12}, {"round", vm_round, 12}, {"sign", vm_sign, 12},
-  {"limit_length", vm_limit_length, 12}, {"rotated", vm_rotated, 12}, {"angle_to", vm_angle_to, 12}, {"angle", vm_angle, 4}, {"slide", vm_slide, 8}, {"bounce", vm_bounce, 8},
-  {"reflect", vm_reflect, 8}, {"project", vm_project, 8}, {"is_zero_approx", vm_is_zero_approx, 12}, {"is_equal_approx", vm_is_equal_approx, 28}, {"copy", vm_copy, 28},
-  {"duplicate", vm_copy, 28}, {"unpack", vm_unpack, 28}, {"orthogonal", vm_orthogonal, 4}, {"clamp", vm_clamp, 12},
-  {"darkened", cm_darkened, 16}, {"lightened", cm_lightened, 16}, {"inverted", cm_inverted, 16}, {"to_html", cm_to_html, 16},
+struct VM { const char* name; lua_CFunction f; int kinds; const char *sig, *desc; };   // kinds: бит 2 — Vector2, 3 — Vector3, 4 — Color
+static const VM s_vm[] = {   // имя, функция, у кого есть (бит 2 — Vector2, 3 — Vector3, 4 — Color), подпись и описание для подсказок
+  {"length", vm_length, 12, "length()", "Длина вектора."},
+  {"length_squared", vm_length_squared, 12, "length_squared()", "Длина в квадрате: быстрее, если нужно только сравнить."},
+  {"normalized", vm_normalized, 12, "normalized()", "То же направление с длиной 1."},
+  {"dot", vm_dot, 12, "dot(вектор)", "Скалярное произведение: 1 — в одну сторону, 0 — под прямым углом, −1 — навстречу (для длины 1)."},
+  {"cross", vm_cross, 12, "cross(вектор)", "Вектор, перпендикулярный обоим."},
+  {"distance_to", vm_distance_to, 12, "distance_to(точка)", "Расстояние до точки."},
+  {"distance_squared_to", vm_distance_squared_to, 12, "distance_squared_to(точка)", "Расстояние в квадрате: быстрее, если нужно только сравнить."},
+  {"direction_to", vm_direction_to, 12, "direction_to(точка)", "Направление на точку, длина 1."},
+  {"lerp", vm_lerp, 28, "lerp(к, доля)", "Плавный переход: доля 0 — сам вектор, 1 — «к»."},
+  {"move_toward", vm_move_toward, 12, "move_toward(к, шаг)", "Приблизиться к точке не больше чем на шаг."},
+  {"abs", vm_abs, 12, "abs()", "Каждое число без знака."},
+  {"floor", vm_floor, 12, "floor()", "Округлить каждое число вниз."},
+  {"ceil", vm_ceil, 12, "ceil()", "Округлить каждое число вверх."},
+  {"round", vm_round, 12, "round()", "Округлить каждое число."},
+  {"sign", vm_sign, 12, "sign()", "Знак каждого числа: −1, 0 или 1."},
+  {"limit_length", vm_limit_length, 12, "limit_length(длина = 1)", "Укоротить, если длиннее."},
+  {"rotated", vm_rotated, 12, "rotated(ось, угол)", "Повернуть вокруг оси, угол в радианах (у Vector2 — только угол)."},
+  {"angle_to", vm_angle_to, 12, "angle_to(вектор)", "Угол между векторами, рад."},
+  {"angle", vm_angle, 4, "angle()", "Угол вектора к оси X, рад."},
+  {"slide", vm_slide, 8, "slide(нормаль)", "Скольжение вдоль поверхности."},
+  {"bounce", vm_bounce, 8, "bounce(нормаль)", "Отскок от поверхности."},
+  {"reflect", vm_reflect, 8, "reflect(нормаль)", "Отражение от плоскости."},
+  {"project", vm_project, 8, "project(вектор)", "Проекция на другой вектор."},
+  {"is_zero_approx", vm_is_zero_approx, 12, "is_zero_approx()", "Почти ноль?"},
+  {"is_equal_approx", vm_is_equal_approx, 28, "is_equal_approx(другой)", "Почти равны?"},
+  {"copy", vm_copy, 28, "copy()", "Независимая копия."},
+  {"duplicate", vm_copy, 28, "duplicate()", "То же, что copy()."},
+  {"unpack", vm_unpack, 28, "unpack()", "Числа по отдельности: local x, y, z = v:unpack()."},
+  {"orthogonal", vm_orthogonal, 4, "orthogonal()", "Перпендикуляр."},
+  {"clamp", vm_clamp, 12, "clamp(мин, макс)", "Ограничить каждое число."},
+  {"darkened", cm_darkened, 16, "darkened(доля)", "Темнее: 0 — без изменений, 1 — чёрный."},
+  {"lightened", cm_lightened, 16, "lightened(доля)", "Светлее: 0 — без изменений, 1 — белый."},
+  {"inverted", cm_inverted, 16, "inverted()", "Обратный цвет."},
+  {"to_html", cm_to_html, 16, "to_html(с_прозрачностью = true)", "Строка вида ff8800ff."},
 };
 static int vecMethod(lua_State* L, const char* name) {
   LVec* p = toVec(L, 1);
@@ -323,12 +354,37 @@ static int env_newindex(lua_State* L) {
   lua_rawset(L, 1); return 0;
 }
 
+// ---------------- сторож зависших скриптов ----------------
+// Бесконечный цикл в скрипте вешал игру вместе с редактором. Сторож — отдельный поток: он только смотрит, не стоит ли игра в одном и том же
+// вызове дольше предела, и тогда ставит в скрипт проверку (lua_sethook). Пока всё в порядке, она не стоит ничего: постоянный счётчик команд замедлял бы все скрипты
+static std::atomic<lua_State*> w_L{nullptr}; static std::atomic<uint32_t> w_beat{0}; static std::atomic<bool> w_armed{false}; static std::atomic<float> w_limit{0};
+static std::mutex w_m; static std::thread w_th; static std::condition_variable w_cv; static bool w_quit = false; static int w_users = 0; static double w_first = 0;
+static void hangHook(lua_State* L, lua_Debug*) {   // долгая загрузка уровня из скрипта — не зависание: считается только время, когда выполняются команды самого скрипта
+  const double t = nowSec(); if (w_first == 0) { w_first = t; return; } if (t - w_first < .5) return;
+  w_first = 0; lua_sethook(L, nullptr, 0, 0); luaL_error(L, "функция работает без остановки дольше %d с — похоже на бесконечный цикл (предел: настройки проекта, «Зависший скрипт»)", (int)std::ceil(w_limit.load()));
+}
+struct Busy {   // на время вызова функции скрипта
+  lua_State *L, *prev; Busy(lua_State* l) : L(l), prev(w_L.load(std::memory_order_relaxed)) { w_beat.fetch_add(1, std::memory_order_relaxed); w_L.store(L); }
+  ~Busy() { w_L.store(prev); w_beat.fetch_add(1, std::memory_order_relaxed); if (w_armed.load()) { std::lock_guard<std::mutex> g(w_m); lua_sethook(L, nullptr, 0, 0); w_armed = false; w_first = 0; } }
+};
+static void watchStart(float limit) {
+  w_limit = limit; std::lock_guard<std::mutex> g(w_m); if (w_users++ || limit <= 0) return; w_quit = false;
+  w_th = std::thread([] { uint32_t beat = 0; double since = nowSec(); std::unique_lock<std::mutex> g(w_m);
+    while (!w_cv.wait_for(g, std::chrono::milliseconds(100), [] { return w_quit; })) {
+      lua_State* L = w_L.load(); const uint32_t b = w_beat.load(); const double t = nowSec();
+      if (!L || b != beat) { beat = b; since = t; continue; }
+      if (t - since < w_limit.load() || w_armed.load()) continue;
+      w_armed = true; if (w_L.load() == L && w_beat.load() == b) lua_sethook(L, hangHook, LUA_MASKCOUNT, 100000); else w_armed = false;   // сначала флаг, потом проверка: ~Busy увидит флаг и подождёт замок
+      since = t; } });
+}
+static void watchStop() { std::thread th; { std::lock_guard<std::mutex> g(w_m); if (--w_users) return; w_quit = true; th.swap(w_th); } w_cv.notify_all(); if (th.joinable()) th.join(); }
+
 // ---------------- запуск функций в сопрограммах (для wait) ----------------
 static void report(Runtime* R, lua_State* co, lua_State* L) {
   const char* msg = lua_tostring(co, -1); luaL_traceback(L, co, msg ? msg : "ошибка", 0); std::string full = lua_tostring(L, -1); lua_pop(L, 1); R->error(full);
 }
 static void resumeThread(Runtime* R, lua_State* L, lua_State* co, int ref, int nargs, uint64_t node) {
-  int nres = 0; int st = lua_resume(co, L, nargs, &nres);
+  int nres = 0, st; { Busy busy(co); st = lua_resume(co, L, nargs, &nres); }
   if (st == LUA_OK) { lua_settop(co, 0); R->threadPool.push_back(ref); return; }
   if (st == LUA_YIELD) {
     LNode* u = nres >= 1 ? (LNode*)luaL_testudata(co, -nres, NODE_MT) : nullptr;
@@ -841,6 +897,18 @@ static int en_frames(lua_State* L) { lua_pushinteger(L, (lua_Integer)needRT(L)->
 static int en_pframes(lua_State* L) { lua_pushinteger(L, (lua_Integer)needRT(L)->physFrames); return 1; }
 static int en_index(lua_State* L) { const char* k = luaL_checkstring(L, 2); if (!strcmp(k, "time_scale")) { Runtime* R = RT(L); lua_pushnumber(L, R ? R->timeScale : 1); return 1; } lua_pushnil(L); return 1; }
 static int en_newindex(lua_State* L) { const char* k = luaL_checkstring(L, 2); if (!strcmp(k, "time_scale")) { needRT(L)->timeScale = (float)luaL_checknumber(L, 3); return 0; } lua_rawset(L, 1); return 0; }
+// ProjectSettings: любая настройка проекта из скрипта — меню графики в игре, режим «слабый компьютер», замедление мира
+static const game::Setting* psFind(lua_State* L) { const char* k = luaL_checkstring(L, 1); const game::Setting* d = game::findSetting(k); if (!d) luaL_error(L, "нет настройки «%s» (имя — правой кнопкой по строке в окне «Настройки проекта»)", k); return d; }
+static int ps_get(lua_State* L) {
+  const game::Setting* d = psFind(L); Var v = game::settingValue(needRT(L)->cfg, *d); pushVar(L, v);
+  if (lua_type(L, -1) == LUA_TNUMBER && !lua_isinteger(L, -1)) { char b[32]; snprintf(b, sizeof b, "%.7g", lua_tonumber(L, -1)); lua_pushnumber(L, atof(b)); }   // 9.8, а не 9.8000001907349
+  return 1; }
+static int ps_set(lua_State* L) {
+  const game::Setting* d = psFind(L); Runtime* R = needRT(L); if (!game::setSettingValue(R->cfg, *d, toVar(L, 2))) return luaL_error(L, "настройка «%s»: неподходящее значение", lua_tostring(L, 1));
+  if (!strcmp(d->key, "time_scale")) R->timeScale = R->cfg.timeScale; if (!strcmp(d->sec, "physics")) R->applyWorld(); return 0;
+}
+static int ps_reset(lua_State* L) { const game::Setting* d = psFind(L); Runtime* R = needRT(L); game::resetSetting(R->cfg, *d); if (!strcmp(d->sec, "physics")) R->applyWorld(); return 0; }
+static int ps_list(lua_State* L) { lua_newtable(L); int i = 0; for (auto& d : game::settingsTable()) { lua_pushstring(L, d.path().c_str()); lua_rawseti(L, -2, ++i); } return 1; }
 static double s_t0 = nowSec();
 static int tm_msec(lua_State* L) { lua_pushinteger(L, (lua_Integer)((nowSec() - s_t0) * 1000)); return 1; }
 static int tm_usec(lua_State* L) { lua_pushinteger(L, (lua_Integer)((nowSec() - s_t0) * 1e6)); return 1; }
@@ -1047,6 +1115,7 @@ static void buildAPI(lua_State* L) {
   lua_newtable(L); reg(L, "get_ticks_msec", tm_msec); reg(L, "get_ticks_usec", tm_usec); reg(L, "get_unix_time_from_system", tm_unix); lua_setfield(L, api, "Time");
   lua_newtable(L); reg(L, "raycast", ph_raycast); reg(L, "explode", ph_explode); reg(L, "overlap_sphere", ph_overlap_sphere); reg(L, "overlap_box", ph_overlap_box); reg(L, "sphere_cast", ph_sphere_cast); lua_newtable(L); reg(L, "__index", ph_index); reg(L, "__newindex", ph_newindex); lua_setmetatable(L, -2); lua_setfield(L, api, "Physics");
   lua_pushvalue(L, api); lua_rawsetp(L, LUA_REGISTRYINDEX, &K_API);
+  lua_newtable(L); reg(L, "get_setting", ps_get); reg(L, "set_setting", ps_set); reg(L, "reset_setting", ps_reset); reg(L, "get_setting_list", ps_list); lua_setfield(L, api, "ProjectSettings");
   // Tween: create_tween() и шаг анимаций
   if (luaL_loadbuffer(L, kTweenLua, strlen(kTweenLua), "=tween") == LUA_OK) { lua_pushvalue(L, api); if (lua_pcall(L, 1, 1, 0) == LUA_OK) lua_rawsetp(L, LUA_REGISTRYINDEX, &K_TWSTEP); else { loge("tween: %s", lua_tostring(L, -1)); lua_pop(L, 1); } }
   else { loge("tween: %s", lua_tostring(L, -1)); lua_pop(L, 1); }
@@ -1059,11 +1128,12 @@ void open(Runtime* R) {
   lua_State* L = luaL_newstate(); R->L = L;
   // сборщик мусора — поколенческий (Lua 5.4): короткоживущие таблицы и строки скриптов собираются мелкими быстрыми проходами,
   // без длинных пауз полного обхода — меньше редких «игл» во времени кадра
-  lua_gc(L, LUA_GCGEN, 0, 0);
+  if (R->cfg.gcGenerational) lua_gc(L, LUA_GCGEN, 0, 0); else lua_gc(L, LUA_GCINC, R->cfg.gcPause, R->cfg.gcStep, 0);
+  watchStart(R->cfg.scriptHang);
   lua_pushlightuserdata(L, R); lua_rawsetp(L, LUA_REGISTRYINDEX, &K_R);
   buildAPI(L);
 }
-void close(Runtime* R) { if (R->L) lua_close(R->L); R->L = nullptr; autochar::forgetDefinitions(); }
+void close(Runtime* R) { if (R->L) { watchStop(); lua_close(R->L); } R->L = nullptr; autochar::forgetDefinitions(); }
 void setGlobal(Runtime* R, const std::string& name, Node* n) { lua_State* L = R->L; lua_rawgetp(L, LUA_REGISTRYINDEX, &K_API); pushNode(L, n); lua_setfield(L, -2, name.c_str()); lua_pop(L, 1); }
 size_t memoryKB(Runtime* R) { return R->L ? (size_t)lua_gc(R->L, LUA_GCCOUNT, 0) : 0; }
 
@@ -1089,7 +1159,8 @@ bool attach(Runtime* R, Node* n) {
   lua_setupvalue(L, -2, 1);
   lua_pushnil(L); lua_rawsetp(L, LUA_REGISTRYINDEX, &K_EXPORT);
   lua_pushcfunction(L, [](lua_State* L) -> int { luaL_traceback(L, L, lua_tostring(L, 1), 1); return 1; }); lua_insert(L, -2);
-  if (lua_pcall(L, 0, 0, -2) != LUA_OK) { R->error(lua_tostring(L, -1)); lua_pop(L, 2); return false; }
+  int st; { Busy busy(L); st = lua_pcall(L, 0, 0, -2); }
+  if (st != LUA_OK) { R->error(lua_tostring(L, -1)); lua_pop(L, 2); return false; }
   lua_pop(L, 1);
   // экспортированные переменные: значения из сцены поверх значений по умолчанию
   pushEnv(L, n); int env = lua_gettop(L);
@@ -1122,7 +1193,8 @@ void callDt(Runtime* R, Node* n, const char* fn, double dt) {
   if (!pushFn(R, n, fn)) return; lua_State* L = R->L;
   // _process вызывается напрямую (без сопрограммы) — быстрее; wait() внутри — через go()
   lua_pushnumber(L, dt); lua_pushcfunction(L, [](lua_State* L) -> int { luaL_traceback(L, L, lua_tostring(L, 1), 1); return 1; }); lua_insert(L, -3);
-  if (lua_pcall(L, 1, 0, -3) != LUA_OK) { R->error(lua_tostring(L, -1)); lua_pop(L, 1); }
+  int st; { Busy busy(L); st = lua_pcall(L, 1, 0, -3); }
+  if (st != LUA_OK) { R->error(lua_tostring(L, -1)); lua_pop(L, 1); }
   lua_pop(L, 1);
 }
 void callInput(Runtime* R, Node* n, const game::InputEvent& e) {
@@ -1235,10 +1307,10 @@ const std::vector<DocClass>& docs() {
     for (auto& s : c->signals) dc.methods.push_back({s, "сигнал", "Сигнал: connect(\"" + s.substr(0, s.find('(')) + "\", функция)."});
     d.push_back(dc); }
   DocClass v3{"Vector3", "Вектор: Vector3(x, y, z). Операции + − * /, поля x y z. Константы: Vector3.ZERO, ONE, UP, DOWN, LEFT, RIGHT, FORWARD (0,0,−1), BACK.", {}};
-  for (auto& m : s_vm) if (m.kinds & 8) v3.methods.push_back({m.name, std::string("v:") + m.name + "(…)", ""});
-  d.push_back(v3);
-  d.push_back({"Vector2", "Вектор 2D: Vector2(x, y). Методы как у Vector3 (+ angle(), orthogonal()).", {}});
-  d.push_back({"Color", "Цвет: Color(r, g, b, a), Color(\"#ff8800\"), Color.from_hsv(h, s, v). Поля r g b a. Методы: lerp, darkened, lightened, inverted, to_html. Константы: Color.WHITE, RED…", {}});
+  auto vec = [&](DocClass c, int kind) { for (auto& m : s_vm) if (m.kinds & (1 << kind)) c.methods.push_back({m.name, std::string("v:") + m.sig, m.desc}); d.push_back(c); };
+  vec(v3, 3);
+  vec({"Vector2", "Вектор 2D: Vector2(x, y). Методы как у Vector3 (+ angle(), orthogonal()).", {}}, 2);
+  vec({"Color", "Цвет: Color(r, g, b, a), Color(\"#ff8800\"), Color.from_hsv(h, s, v). Поля r g b a. Методы: lerp, darkened, lightened, inverted, to_html. Константы: Color.WHITE, RED…", {}}, 4);
   DocClass in{"Input", "Ввод. Действия настраиваются в «Проект → Настройки проекта → Карта ввода».", {}};
   in.methods = {{"is_action_pressed", "Input.is_action_pressed(\"jump\")", "Нажато ли действие."}, {"is_action_just_pressed", "Input.is_action_just_pressed(\"jump\")", "Нажато в этом кадре."},
     {"is_action_just_released", "Input.is_action_just_released(\"jump\")", "Отпущено в этом кадре."}, {"get_axis", "Input.get_axis(\"move_left\", \"move_right\")", "Ось −1…1."},

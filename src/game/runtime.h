@@ -34,12 +34,41 @@ struct Settings {
   float maxFrameDelta = .1f; // наибольший шаг времени кадра, с (0,001…1): после долгого кадра игра не «прыгает» дальше этого
   rnd::Tuning tune;          // точные настройки рендера поверх пресета качества
   bool dynamicRes = false; int targetFps = 60; float minScale = .5f;   // динамическое разрешение: масштаб снижается до minScale, пока видеокарта не успевает к целевому FPS, а с запасом растёт до renderScale
+  // окно
+  bool resizable = true, borderless = false, alwaysOnTop = false, maximized = false; int minWidth = 0, minHeight = 0; float windowOpacity = 1;
+  int cursorMode = 0;      // мышь при запуске: 0 видна, 1 скрыта, 2 захвачена
+  bool pauseUnfocused = false, muteUnfocused = false; int unfocusedFps = 0;   // окно не в фокусе: пауза, тишина, предел кадров (0 — как обычно)
+  // звук
+  float masterDb = 0, doppler = 0, soundDistScale = 1, pitchScale = 1; bool audioOn = true;
+  // ввод
+  float padDeadzone = .15f, padCurve = 1, padSens = 1, stickThreshold = .5f, triggerThreshold = .5f, mouseSens = 1; bool padInvertY = false;
+  // скрипты
+  float scriptHang = 5;    // скрипт висит дольше стольких секунд — ошибка вместо зависшей игры (0 — не следить)
+  bool gcGenerational = true; int gcPause = 200, gcStep = 100; int maxErrors = 200;
+  float particleScale = 1; // множитель числа частиц у всех испускателей
   std::vector<std::pair<std::string, std::vector<std::string>>> actions;   // действие → клавиши («W», «Space», «Mouse Left», «Pad A», «Pad LX-»)
   std::vector<std::pair<std::string, std::string>> autoload;              // имя → res://скрипт.lua (глобальные синглтоны)
 };
 void defaultActions(Settings& s);
 bool loadSettings(const std::string& projectDir, Settings& s);
 bool saveSettings(const std::string& projectDir, const Settings& s);
+// ---------------- реестр настроек ----------------
+// Каждая настройка описана один раз (settings.cpp): по таблице работают загрузка, сохранение, окно настроек с поиском, ключ --set и ProjectSettings в Lua
+struct Setting {
+  enum Kind { Bool, Int, Float, Enum, Color, Vec3, Text } kind; size_t at;          // at — смещение поля в Settings
+  double lo = 0, hi = 0; const char* fmt = nullptr; const char* zero = nullptr;     // пределы; вид числа; подпись нуля («по качеству»)
+  std::vector<std::pair<int, const char*>> opts; bool log = false;                  // варианты списка; ползунок в логарифмической шкале
+  const char *sec = "", *key = "", *tab = "", *group = "", *label = "", *tip = "";
+  bool (*show)(const Settings&) = nullptr;                                          // когда показывать (nullptr — всегда)
+  void* ptr(Settings& s) const { return (char*)&s + at; } const void* ptr(const Settings& s) const { return (const char*)&s + at; }
+  std::string path() const { return std::string(sec) + "/" + key; }
+};
+struct SettingPreset { const char *tab, *group, *label, *tip; void (*apply)(Settings&); };
+const std::vector<Setting>& settingsTable(); const std::vector<SettingPreset>& settingPresets();
+const Setting* findSetting(const std::string& path);   // «rendering/shadows/bias_scale»; раздел можно не писать, если ключ один такой
+Var settingValue(const Settings& s, const Setting& d); bool setSettingValue(Settings& s, const Setting& d, const Var& v);   // с проверкой пределов
+bool settingChanged(const Settings& s, const Setting& d); void resetSetting(Settings& s, const Setting& d);
+extern std::vector<std::pair<std::string, std::string>> settingOverrides;   // из командной строки: --set ключ=значение
 std::string keyName(int code);
 // камера из объекта Camera3D: G — его мировое преобразование (как нарисовано), aspect — ширина/высота кадра.
 // Учитывает режим поля зрения (по вертикали/горизонтали/фокусное расстояние), сдвиги h_offset/v_offset
@@ -142,6 +171,7 @@ struct Runtime {
   void forget(Node* n);
   void emitSignal(Node* n, const std::string& sig, Node* arg = nullptr);
   void emitSignalVar(Node* n, const std::string& sig, const Var& v);   // сигнал с одним значением: toggled(вкл), value_changed(значение)…
+  void applyWorld();   // тяготение и решатель физики — из настроек
   void error(const std::string& msg);
   bool actionPressed(const std::string& a, float* strength = nullptr) const;
   bool actionJust(const std::string& a, bool pressed) const;

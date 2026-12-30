@@ -99,7 +99,7 @@ vec3 rcDirect(vec3 P, vec3 N, float xi) {
     Light Lt = lights[k]; vec3 dl = Lt.posRange.xyz - P; float d2 = dot(dl, dl), r = Lt.posRange.w; if (d2 > r * r) continue;
     vec3 l = dl / max(sqrt(d2), 1e-4); float nl = dot(N, l); if (nl <= 0.0) continue;
     vec3 v = Lt.color.rgb * (lampAttSimple(Lt, l, d2) * nl / PI); float w = luma(v); if (w <= 0.0) continue;
-    sum += w; xi = fract(xi + 0.61803399); if (xi * sum < w) { pick = k; pw = w; pc = v; }
+    sum += w; float p = w / sum; if (xi < p) { pick = k; pw = w; pc = v; xi /= p; } else xi = (xi - p) / (1.0 - p); xi = min(xi, 0.99999994);   // одно случайное число на все лампы
   }
   if (pick >= 0) { Light Lt = lights[pick]; vec3 dl = Lt.posRange.xyz - o; float d = length(dl); float vis = Lt.params.w > -0.75 ? rtVis(o, dl / max(d, 1e-4), max(d - max(Lt.axX.w, 0.03), 0.01), RT_SHADOW) : 1.0; c += pc * (vis * sum / max(pw, 1e-6)); }
   return c;

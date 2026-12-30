@@ -4,7 +4,7 @@
 layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
 layout(set = 1, binding = 0) uniform sampler2D tCol; layout(set = 1, binding = 1) uniform sampler2D tBloom; layout(set = 1, binding = 2) uniform sampler2D tExp;
 layout(set = 1, binding = 3) uniform sampler2D gVel; layout(set = 1, binding = 7) uniform sampler2D gDepth; layout(set = 1, binding = 4) uniform sampler2D tDof;
-layout(push_constant) uniform PC { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen; float vignette; vec2 texel; float chromatic, grain, motionBlur, dof, bloomMix, bloomNorm; } pc;
+layout(push_constant) uniform PC { float bloomK, exposure, white; int tonemap; float bright, contrast, satur; int autoExp; float sharpen; float vignette; vec2 texel; float chromatic, grain, motionBlur, dof, bloomMix, bloomNorm, mbN, mbMax, dither, gamma, cbK; int cb; } pc;
 // картинка после TAA (+ размытая глубиной резкости там, где она не в фокусе)
 vec3 src(vec2 uv) { vec3 c = texture(tCol, uv).rgb; if (pc.dof > 0.5) { vec4 d = texture(tDof, uv); c = mix(c, d.rgb, d.a); } return c; }
 // размытие движения: 8 выборок вдоль скорости пикселя (у неба — скорость от поворота камеры); blurred — пиксель смазан
@@ -14,9 +14,9 @@ vec3 motionBlur(vec3 c) {
   if (d <= 0.0) { vec3 rd = viewRay(vUV); vec4 p = uPrevViewProj * vec4(uCamPos.xyz + rd * 1e5, 1.0); v = vUV - (p.xy / p.w * 0.5 + 0.5); }
   else v = texture(gVel, vUV).xy;
   v *= pc.motionBlur; float L = length(v / pc.texel); if (L < 0.75) return c;
-  v *= min(1.0, 48.0 / L);   // не длиннее 48 пикселей
+  v *= min(1.0, pc.mbMax / L);   // не длиннее заданного
   blurred = true; float j = ign(gl_FragCoord.xy + fract(uCamPos.w * 13.1) * 97.0) - 0.5; vec3 acc = c; float w = 1.0;
-  for (int i = 0; i < 8; i++) { float t = (float(i) + j) / 7.0 - 0.5; acc += src(vUV + v * t); w += 1.0; }
+  int n = int(pc.mbN + 0.5); for (int i = 0; i < n; i++) { float t = (float(i) + j) / float(max(n - 1, 1)) - 0.5; acc += src(vUV + v * t); w += 1.0; }
   return acc / w;
 }
 vec3 agxContrast(vec3 x) { vec3 x2 = x * x, x4 = x2 * x2; return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; }
@@ -94,7 +94,12 @@ void main() {
     float n = hash12(gl_FragCoord.xy * 0.73 + fract(uCamPos.w * 7.31) * 517.0) + hash12(gl_FragCoord.yx * 1.31 + fract(uCamPos.w * 3.17) * 211.0) - 1.0;
     float l = luma(c); c += c * n * pc.grain * 0.35 * (1.0 - smoothstep(0.6, 1.0, l)) + n * pc.grain * 0.015;
   }
-  c = toSRGB(max(c, 0.0));
-  c += (hash12(gl_FragCoord.xy + fract(uCamPos.w) * 731.0) - 0.5) / 255.0;   // против полос
+  if (pc.cb > 0) {   // помощь при дальтонизме: то, что глаз не различит, переносится в каналы, которые он видит (матрицы Machado 2009)
+    const mat3 P = mat3(0.152286, 0.114503, -0.003882, 1.052583, 0.786281, -0.048116, -0.204868, 0.099216, 1.051998), D = mat3(0.367322, 0.280085, -0.011820, 0.860646, 0.672501, 0.042940, -0.227968, 0.047413, 0.968881),
+               T = mat3(1.255528, -0.078411, 0.004733, -0.076749, 0.930809, 0.691367, -0.178779, 0.147602, 0.303900);
+    c = saturate(c); vec3 e = c - (pc.cb == 1 ? P : pc.cb == 2 ? D : T) * c; c += (pc.cb == 3 ? vec3(e.b * 0.7 + e.r, e.b * 0.7 + e.g, 0.0) : vec3(0.0, e.r * 0.7 + e.g, e.r * 0.7 + e.b)) * pc.cbK;
+  }
+  c = toSRGB(max(c, 0.0)); if (pc.gamma != 1.0) c = pow(c, vec3(pc.gamma));
+  c += pc.dither * (hash12(gl_FragCoord.xy + fract(uCamPos.w) * 731.0) - 0.5) / 255.0;   // против полос
   oCol = vec4(c, 1.0);
 }

@@ -76,6 +76,8 @@ Image image(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags usage, uint3
 void destroy(Image& im);
 Image image3D(uint32_t w, uint32_t h, uint32_t d, VkFormat fmt, VkImageUsageFlags usage, uint32_t mips = 1);   // объёмная текстура; мипы > 1 — виды каждого мипа в layerViews
 uint32_t addTex(VkImageView view, Samp s);          // зарегистрировать в bindless, вернуть индекс
+void setAnisotropy(int n);   // анизотропная фильтрация текстур материалов (1…16)
+uint32_t addTexRun(const std::vector<VkImageView>& views, Samp s);   // подряд идущие номера (0 — нет места)
 void setTex(uint32_t idx, VkImageView view, Samp s);
 void freeTex(uint32_t idx);                         // вернуть индекс (станет белой)
 // загрузка данных (во время кадра — через командный буфер кадра, иначе — сразу)

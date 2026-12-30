@@ -23,7 +23,7 @@ namespace app {
 Input in;
 GLFWwindow* win = nullptr;
 int width = 1280, height = 720;
-bool hidden = false;
+bool hidden = false; float padDeadzone = .15f;
 bool vsync = true;
 static android_app* s_app = nullptr;
 static bool s_resumed = true, s_focused = true, s_close = false, s_locked = false, s_gpuReady = false;
@@ -254,7 +254,7 @@ static void pump(int timeoutMs) {
     if (s_app->destroyRequested) { s_close = true; break; }
   }
 }
-bool create(int, int, bool, bool hiddenWindow, const char*) {
+bool create(int, int, bool, bool hiddenWindow, const char*, const WinOpts&) {
   hidden = hiddenWindow;
   while (!s_app->window && !s_close) pump(100);   // ждать окно
   updateSize(); layout();
@@ -273,7 +273,7 @@ void poll(double wait) {
   in.dx = T.dx; in.dy = T.dy; T.dx = T.dy = 0;
   if (T.clickPending) { T.clickPending = false; in.mx = T.clickX; in.my = T.clickY; setKey(-1, true); clickHeld = true; }
   // геймпад: настоящий — как есть; иначе экранный джойстик как левый стик
-  auto dz = [](float v) { return std::fabs(v) < .15f ? 0.f : v; };
+  auto dz = [](float v) { return std::fabs(v) < padDeadzone ? 0.f : v; };
   if (s_padSeen) { in.pad = true; in.lx = dz(s_pad[0]); in.ly = dz(s_pad[1]); in.rx = dz(s_pad[2]); in.ry = dz(s_pad[3]); in.lt = s_pad[4]; in.rt = s_pad[5]; for (int b = 0; b < 15; b++) in.pb[b] = s_padBtn[b]; }
   else { in.pad = T.joyPtr >= 0; in.lx = T.jx; in.ly = T.jy; in.rx = in.ry = in.lt = in.rt = 0; for (bool& b : in.pb) b = false; }
 }

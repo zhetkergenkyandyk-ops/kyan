@@ -30,7 +30,7 @@ namespace app {
 Input in;
 GLFWwindow* win = nullptr;
 int width = 1280, height = 720;
-bool hidden = false;
+bool hidden = false; float padDeadzone = .15f;
 static bool s_locked = false, s_fs = false; static double s_lastInput = 0;   // время последнего ввода (экономия кадров в редакторе)
 static int s_wx = 100, s_wy = 100, s_ww = 1280, s_wh = 720;
 
@@ -45,14 +45,17 @@ static void onCursor(GLFWwindow*, double, double) { touch(); }
 static void onRefresh(GLFWwindow*) { touch(); }   // окно открылось из-под другого — перерисовать
 
 
-bool create(int w, int h, bool fullscreen, bool hiddenWindow, const char* title) {
+bool create(int w, int h, bool fullscreen, bool hiddenWindow, const char* title, const WinOpts& o) {
   if (!glfwInit()) { logf("GLFW: не инициализирован"); return false; }
   glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);   // Vulkan: без контекста OpenGL
   hidden = hiddenWindow; if (hidden) glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+  glfwWindowHint(GLFW_RESIZABLE, o.resizable); glfwWindowHint(GLFW_DECORATED, !o.borderless); glfwWindowHint(GLFW_FLOATING, o.topmost); glfwWindowHint(GLFW_MAXIMIZED, o.maximized && !fullscreen);
   GLFWmonitor* mon = fullscreen ? glfwGetPrimaryMonitor() : nullptr;
   if (mon) { const GLFWvidmode* vm = glfwGetVideoMode(mon); w = vm->width; h = vm->height; glfwWindowHint(GLFW_REFRESH_RATE, vm->refreshRate); }
   win = glfwCreateWindow(w, h, title, mon, nullptr);
   if (!win) { logf("GLFW: окно не создано"); return false; }
+  if (o.minW > 0 || o.minH > 0) glfwSetWindowSizeLimits(win, o.minW > 0 ? o.minW : GLFW_DONT_CARE, o.minH > 0 ? o.minH : GLFW_DONT_CARE, GLFW_DONT_CARE, GLFW_DONT_CARE);
+  if (o.opacity < 1) glfwSetWindowOpacity(win, std::max(o.opacity, .1f));
   s_fs = mon != nullptr; s_ww = w; s_wh = h;
   glfwGetFramebufferSize(win, &width, &height);
   glfwSetKeyCallback(win, onKey); glfwSetMouseButtonCallback(win, onMb); glfwSetScrollCallback(win, onScroll); glfwSetCharCallback(win, onChar);
@@ -73,7 +76,7 @@ void poll(double wait) {
   for (int j = GLFW_JOYSTICK_1; j <= GLFW_JOYSTICK_4; j++) {
     GLFWgamepadstate st;
     if (glfwJoystickIsGamepad(j) && glfwGetGamepadState(j, &st)) {
-      auto dz = [](float v) { return std::fabs(v) < .15f ? 0.f : v; };
+      auto dz = [](float v) { return std::fabs(v) < padDeadzone ? 0.f : v; };
       in.pad = true; in.lx = dz(st.axes[0]); in.ly = dz(st.axes[1]); in.rx = dz(st.axes[2]); in.ry = dz(st.axes[3]);
       in.lt = (st.axes[4] + 1) * .5f; in.rt = (st.axes[5] + 1) * .5f;
       for (int b = 0; b < 15; b++) in.pb[b] = st.buttons[b] == GLFW_PRESS;

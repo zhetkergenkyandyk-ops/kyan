@@ -1351,40 +1351,7 @@ void TextEditor::Render(bool aParentIsFocused)
 			++lineNo;
 		}
 
-		// Draw a tooltip on known identifiers/preprocessor symbols
-		if (ImGui::IsMousePosValid() && ImGui::IsWindowHovered() && mLanguageDefinition != nullptr)
-		{
-			auto mpos = ImGui::GetMousePos();
-			ImVec2 origin = ImGui::GetCursorScreenPos();
-			ImVec2 local(mpos.x - origin.x, mpos.y - origin.y);
-			//printf("Mouse: pos(%g, %g), origin(%g, %g), local(%g, %g)\n", mpos.x, mpos.y, origin.x, origin.y, local.x, local.y);
-			if (local.x >= mTextStart)
-			{
-				auto pos = ScreenPosToCoordinates(mpos);
-				//printf("Coord(%d, %d)\n", pos.mLine, pos.mColumn);
-				auto id = GetWordAt(pos);
-				if (!id.empty())
-				{
-					auto it = mLanguageDefinition->mIdentifiers.find(id);
-					if (it != mLanguageDefinition->mIdentifiers.end())
-					{
-						ImGui::BeginTooltip();
-						ImGui::TextUnformatted(it->second.mDeclaration.c_str());
-						ImGui::EndTooltip();
-					}
-					else
-					{
-						auto pi = mLanguageDefinition->mPreprocIdentifiers.find(id);
-						if (pi != mLanguageDefinition->mPreprocIdentifiers.end())
-						{
-							ImGui::BeginTooltip();
-							ImGui::TextUnformatted(pi->second.mDeclaration.c_str());
-							ImGui::EndTooltip();
-						}
-					}
-				}
-			}
-		}
+		// Quanta: описания слов показывает редактор движка (script_editor.cpp)
 	}
 
 	ImGui::SetCursorPos(ImVec2(0, 0));
@@ -1913,6 +1880,30 @@ void TextEditor::InsertText(const char* aValue, int aCursor)
 	SetSelection(pos, pos, SelectionMode::Normal, aCursor);
 	SetCursorPosition(pos, aCursor);
 	Colorize(start.mLine - 1, totalLines + 2);
+}
+
+// Quanta: замена участка одной записью отмены (InsertText в историю не пишет)
+void TextEditor::Replace(const Coordinates& aFrom, const Coordinates& aTo, const std::string& aText)
+{
+	ClearExtraCursors();
+	UndoRecord u;
+	u.mBefore = mState;
+	SetCursorPosition(aTo);
+	SetSelection(aFrom, aTo);
+	if (HasSelection())
+	{
+		u.mOperations.push_back({ GetSelectedText(0), mState.mCursors[0].mSelectionStart, mState.mCursors[0].mSelectionEnd, UndoOperationType::Delete });
+		DeleteSelection(0);
+	}
+	Coordinates start = GetActualCursorCoordinates(0);
+	if (!aText.empty())
+	{
+		InsertText(aText, 0);
+		u.mOperations.push_back({ aText, start, GetActualCursorCoordinates(0), UndoOperationType::Add });
+	}
+	u.mAfter = mState;
+	AddUndo(u);
+	Colorize(start.mLine - 1, (int)std::count(aText.begin(), aText.end(), '\n') + 3);
 }
 
 void TextEditor::DeleteSelection(int aCursor)

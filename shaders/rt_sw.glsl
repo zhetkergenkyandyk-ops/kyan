@@ -22,29 +22,27 @@ bool swTri(vec3 o, vec3 d, vec3 a, vec3 b, vec3 c, float tmax, out float t, out 
   t = dot(e2, q) * id; bc = vec2(u, v); return t > 0.0 && t < tmax;
 }
 struct SwHit { float t; int ci; int prim; vec2 bc; uint inst; };
+// Циклы обхода — без continue: программный Vulkan (llvmpipe) собирает такие с ошибкой, и счётчик перестаёт расти — кадр зависал навсегда
 // сетка: луч уже в её пространстве (d не единичный — t в единицах мира)
 bool swBottom(uint root, vec3 o, vec3 d, int ci, bool alpha, bool any, inout SwHit h) {
   vec3 inv = swInv(d); bool hit = false;
   uint st[32]; int sp = 0; st[sp++] = root; int guard = 0;
   while (sp > 0 && guard++ < 4096) {
     uint ni = st[--sp]; vec4 A = swB[ni], B = swB[ni + 1u];
-    if (swBox(o, inv, A.xyz, B.xyz, h.t) < 0.0) continue;
     uint a = floatBitsToUint(A.w), b = floatBitsToUint(B.w);
-    if ((b & SW_LEAF) != 0u) {
-      uint n = b & 0x7fffffffu;
-      for (uint k = 0u; k < n; k++) { uint ti = a + k * 3u; vec4 v0 = swB[ti];
-        float t; vec2 bc;
-        if (!swTri(o, d, v0.xyz, swB[ti + 1u].xyz, swB[ti + 2u].xyz, h.t, t, bc)) continue;
-        int prim = int(floatBitsToUint(v0.w));
-        if (alpha && !rtAlphaOK(ci, prim, bc)) continue;
-        h.t = t; h.ci = ci; h.prim = prim; h.bc = bc; hit = true; if (any) return true;
+    if (swBox(o, inv, A.xyz, B.xyz, h.t) >= 0.0) {
+      if ((b & SW_LEAF) != 0u) {
+        uint n = b & 0x7fffffffu;
+        for (uint k = 0u; k < n; k++) { uint ti = a + k * 3u; vec4 v0 = swB[ti]; float t; vec2 bc; int prim = int(floatBitsToUint(v0.w));
+          if (swTri(o, d, v0.xyz, swB[ti + 1u].xyz, swB[ti + 2u].xyz, h.t, t, bc) && (!alpha || rtAlphaOK(ci, prim, bc))) { h.t = t; h.ci = ci; h.prim = prim; h.bc = bc; hit = true; if (any) return true; }
+        }
+      } else {   // ближний ребёнок — последним в стек (его обходим первым)
+        vec4 LA = swB[a], LB = swB[a + 1u], RA = swB[b], RB = swB[b + 1u];
+        float tl = swBox(o, inv, LA.xyz, LB.xyz, h.t), tr = swBox(o, inv, RA.xyz, RB.xyz, h.t);
+        if (tl >= 0.0 && tr >= 0.0) { if (sp < 30) { if (tl <= tr) { st[sp++] = b; st[sp++] = a; } else { st[sp++] = a; st[sp++] = b; } } }
+        else if (tl >= 0.0) { if (sp < 31) st[sp++] = a; }
+        else if (tr >= 0.0) { if (sp < 31) st[sp++] = b; }
       }
-    } else {   // ближний ребёнок — последним в стек (его обходим первым)
-      vec4 LA = swB[a], LB = swB[a + 1u], RA = swB[b], RB = swB[b + 1u];
-      float tl = swBox(o, inv, LA.xyz, LB.xyz, h.t), tr = swBox(o, inv, RA.xyz, RB.xyz, h.t);
-      if (tl >= 0.0 && tr >= 0.0) { if (sp < 30) { if (tl <= tr) { st[sp++] = b; st[sp++] = a; } else { st[sp++] = a; st[sp++] = b; } } }
-      else if (tl >= 0.0) { if (sp < 31) st[sp++] = a; }
-      else if (tr >= 0.0) { if (sp < 31) st[sp++] = b; }
     }
   }
   return hit;
@@ -56,17 +54,17 @@ bool swCast(vec3 o, vec3 d, float tmax, uint mask, bool any, out SwHit h) {
   uint st[24]; int sp = 0; st[sp++] = 0u; int guard = 0;
   while (sp > 0 && guard++ < 2048) {
     uint ni = st[--sp]; vec4 A = swT[ni], B = swT[ni + 1u];
-    if (swBox(o, inv, A.xyz, B.xyz, h.t) < 0.0) continue;
     uint a = floatBitsToUint(A.w), b = floatBitsToUint(B.w);
-    if ((b & SW_LEAF) != 0u) {
-      uint n = b & 0x7fffffffu;
-      for (uint k = 0u; k < n; k++) { uint ip = a + k * 7u; vec4 meta = swT[ip + 6u];
-        if ((floatBitsToUint(meta.z) & mask) == 0u) continue;
-        vec4 r0 = swT[ip], r1 = swT[ip + 1u], r2 = swT[ip + 2u];
-        vec3 oo = vec3(dot(r0.xyz, o) + r0.w, dot(r1.xyz, o) + r1.w, dot(r2.xyz, o) + r2.w), dd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
-        if (swBottom(floatBitsToUint(meta.x), oo, dd, int(floatBitsToUint(meta.y)), floatBitsToUint(meta.w) != 0u, any, h)) { hit = true; h.inst = ip; if (any) return true; }
-      }
-    } else { if (sp < 22) { st[sp++] = b; st[sp++] = a; } }
+    if (swBox(o, inv, A.xyz, B.xyz, h.t) >= 0.0) {
+      if ((b & SW_LEAF) != 0u) {
+        uint n = b & 0x7fffffffu;
+        for (uint k = 0u; k < n; k++) { uint ip = a + k * 7u; vec4 meta = swT[ip + 6u];
+          if ((floatBitsToUint(meta.z) & mask) != 0u) {
+            vec4 r0 = swT[ip], r1 = swT[ip + 1u], r2 = swT[ip + 2u];
+            vec3 oo = vec3(dot(r0.xyz, o) + r0.w, dot(r1.xyz, o) + r1.w, dot(r2.xyz, o) + r2.w), dd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
+            if (swBottom(floatBitsToUint(meta.x), oo, dd, int(floatBitsToUint(meta.y)), floatBitsToUint(meta.w) != 0u, any, h)) { hit = true; h.inst = ip; if (any) return true; } } }
+      } else if (sp < 22) { st[sp++] = b; st[sp++] = a; }
+    }
   }
   return hit;
 }

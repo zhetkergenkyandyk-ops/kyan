@@ -3,6 +3,7 @@
 #include "world.h"
 
 namespace particles {
+extern float amountScale;                             // множитель числа частиц (настройка проекта)
 void step(Node* root, float dt);                       // все CPUParticles3D в дереве (и часы GPUParticles3D)
 void draws(Node* n, const mat4& G, world::Frame& F);   // добавить отрисовку частиц узла
 void restart(Node* n);

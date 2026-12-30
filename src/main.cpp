@@ -31,6 +31,7 @@
 #include <stb_image_write.h>
 #include <cstring>
 #include <chrono>
+#include "editor/sense.h"
 #include "editor/gen_logo.inc"
 const unsigned char* quantaAppIcon(size_t* n) { *n = sizeof kAppIcon256; return kAppIcon256; }   // значок для APK
 
@@ -97,7 +98,7 @@ static double pacedDt(double raw, double per) {
 static int s_quitAfter = 0;   // --quit-after N: выйти после N кадров и напечатать ровность кадра (проверка ограничителя в обычном окне)
 static int runGame(const std::string& dir, const std::string& shot, int frames, bool hidden) {
   project::dir = dir; game::Settings cfg; game::loadSettings(dir, cfg);
-  if (!app::create(cfg.width, cfg.height, cfg.fullscreen && shot.empty(), hidden, cfg.name.c_str())) return 1;
+  if (!app::create(cfg.width, cfg.height, cfg.fullscreen && shot.empty(), hidden, cfg.name.c_str(), {cfg.resizable, cfg.borderless, cfg.alwaysOnTop, cfg.maximized, cfg.minWidth, cfg.minHeight, cfg.windowOpacity})) return 1;
   setWindowIcon();
   if (!gpu::init(app::win, cfg.frameLimit == -1 || cfg.frameLimit == -2)) return 2;   // -2: синхронизация + ограничение чуть ниже частоты монитора (G-Sync/FreeSync)
   if (!hidden) { app::tuneForGames(true); bool slow = false; std::string pp = app::powerPlan(&slow);
@@ -118,7 +119,9 @@ static int runGame(const std::string& dir, const std::string& shot, int frames, 
     double now = app::time(), raw = std::min(now - last, .1); last = now;
     if (now - refreshAt > 2) { refresh = app::refreshRate(); refreshAt = now; }   // окно могли перенести на другой монитор
     // ограничение: N кадров, или на 3 ниже частоты монитора (с G-Sync/FreeSync так нет ни задержки синхронизации, ни разрывов)
-    double cap = cfg.frameLimit > 0 ? cfg.frameLimit : cfg.frameLimit == -2 ? std::max(refresh - 3, 24.0) : 0;
+    const game::Settings& cfg = R->cfg;   // скрипт мог поменять настройки
+    const bool away = !hidden && cfg.unfocusedFps > 0 && !app::focused();
+    double cap = away ? cfg.unfocusedFps : cfg.frameLimit > 0 ? cfg.frameLimit : cfg.frameLimit == -2 ? std::max(refresh - 3, 24.0) : 0;
     double per = cap > 0 ? 1 / cap : cfg.frameLimit == -1 ? 1 / refresh : 0;
     // запись кадров (ролики для сайта): QUANTA_RECORD=папка, QUANTA_RECORD_FPS=30, QUANTA_RECORD_SKIP=прогрев без записи
     static const char* recDir = getenv("QUANTA_RECORD"); static const int recFps = getenv("QUANTA_RECORD_FPS") ? std::max(1, atoi(getenv("QUANTA_RECORD_FPS"))) : 30;
@@ -222,6 +225,8 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
   rnd::init(); classdb::init();
   std::unique_ptr<Node> sc = benchScene(n, k, lampShadows, night, fx);
   rnd::View* view = rnd::newView(); rnd::setScale(view, rscale); rnd::setQuality(view, s_benchQ); rnd::resize(view, w, h);
+  { game::Settings cs; game::loadSettings("", cs); rnd::setTuning(cs.tune); }   // замер с любыми настройками: --set rendering/…=…
+  if (getenv("QUANTA_REFERENCE")) { rnd::Tuning t; t.rtReference = true; t.rtGiRays = t.rtReflRays = 4; rnd::setTuning(t); }   // QUANTA_REFERENCE=1: эталон полными путями
   world::Frame fr; int warm = 20; double sCollect = 0, sRender = 0, sFrame = 0, sGpu = 0; int cnt = 0;
   std::vector<std::pair<std::string, double>> passes; rnd::Stats st;
   for (int f = 0; f < warm + frames; f++) {
@@ -540,6 +545,7 @@ int main(int argc, char** argv) {
     if (a == "--shot") shot = next(); else if (a == "--frames") frames = atoi(next().c_str()); else if (a == "--path" || a == "-e") path = next();
     else if (a == "--run") run = next(); else if (a == "--demo") demo = next(); else if (a == "--ws") ws = atoi(next().c_str()); else if (a == "--play") play = true;
     else if (a == "--select") select = next(); else if (a == "--open") openSc = next(); else if (a == "--settings") settingsTab = next(); else if (a == "--script") script = next(); else if (a == "--manager") pmOnly = true; else if (a == "--focus") focus = next(); else if (a == "--console") cmd = next(); else if (a == "--cmds") cmdList = next(); else if (a == "--type") typeText = next(); else if (a == "--scale") scale = (float)atof(next().c_str());
+    else if (a == "--set") { std::string v = next(); size_t e = v.find('='); if (e != std::string::npos) game::settingOverrides.push_back({v.substr(0, e), v.substr(e + 1)}); }   // любая настройка проекта на один запуск: --set quality=5
     else if (a == "--quit-after") s_quitAfter = atoi(next().c_str());
     else if (a == "--bench") bench = atoi(next().c_str()); else if (a == "--bench-objects") benchN = atoi(next().c_str()); else if (a == "--bench-lights") benchK = atoi(next().c_str());
     else if (a == "--starter") starter = atoi(next().c_str()); else if (a == "--bench-static") benchStatic = true; else if (a == "--bench-lamp-shadows") benchLampSh = true; else if (a == "--bench-night") benchNight = true;
@@ -553,6 +559,7 @@ int main(int argc, char** argv) {
   }
   for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--phys-preset") s_physPreset = std::min(std::max(atoi(argv[i + 1]), 0), 2);
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--phys-test") return runPhysTest();
+  for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--sense-test") return classdb::init(), sense::test(std::vector<std::string>(argv + i + 1, argv + argc));
   if (benchPhys > 0) return runPhysBench(benchPhys, std::max(benchSteps, 1));
   if (bench > 0) return runBench(bench, benchN, benchK, benchW, benchH, shot, benchStatic, benchLampSh, benchNight, benchScale, benchFx);
   bool hidden = !shot.empty();
@@ -615,14 +622,15 @@ int main(int argc, char** argv) {
         else if (ed::openProject(dir)) manager = false;
       }
     } else {
-      // проверка без окна: «напечатать» текст в редактор кода по символу в кадр (~ — Enter, ` — вниз, ^ — Ctrl+Space)
+      // проверка без окна: «напечатать» текст в редактор кода по символу в кадр (~ — Enter, ` — вниз, < — Backspace, ^ — Ctrl+Space)
       if (!manager && !typeText.empty() && !script.empty() && f == 28) { size_t at = script.rfind('@'); ed::openScript(at != std::string::npos ? script.substr(0, at) : script, at != std::string::npos ? atoi(script.c_str() + at + 1) : 0); }
-      if (!manager && !typeText.empty() && f >= 30) { ImGuiIO& io = ImGui::GetIO(); unsigned char c0 = (unsigned char)typeText[0]; size_t n = c0 < 0x80 ? 1 : c0 < 0xE0 ? 2 : c0 < 0xF0 ? 3 : 4;
+      static ImGuiKey held = ImGuiKey_None; static bool ctrl = false;
+      if (!manager && held != ImGuiKey_None) { ImGui::GetIO().AddKeyEvent(held, false); if (ctrl) ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, false); held = ImGuiKey_None; ctrl = false; }
+      else if (!manager && !typeText.empty() && f >= 30) { ImGuiIO& io = ImGui::GetIO(); unsigned char c0 = (unsigned char)typeText[0]; size_t n = c0 < 0x80 ? 1 : c0 < 0xE0 ? 2 : c0 < 0xF0 ? 3 : 4;
         std::string ch = typeText.substr(0, n); typeText.erase(0, n);
-        static ImGuiKey held = ImGuiKey_None; static bool ctrl = false;
-        if (held != ImGuiKey_None) { io.AddKeyEvent(held, false); if (ctrl) io.AddKeyEvent(ImGuiMod_Ctrl, false); held = ImGuiKey_None; ctrl = false; typeText.insert(0, ch); }
-        else if (ch == "^") { io.AddKeyEvent(ImGuiMod_Ctrl, true); io.AddKeyEvent(ImGuiKey_Space, true); held = ImGuiKey_Space; ctrl = true; }
+        if (ch == "^") { io.AddKeyEvent(ImGuiMod_Ctrl, true); io.AddKeyEvent(ImGuiKey_Space, true); held = ImGuiKey_Space; ctrl = true; }
         else if (ch == "~") { io.AddKeyEvent(ImGuiKey_Enter, true); held = ImGuiKey_Enter; }
+        else if (ch == "<") { io.AddKeyEvent(ImGuiKey_Backspace, true); held = ImGuiKey_Backspace; }
         else if (ch == "`") { io.AddKeyEvent(ImGuiKey_DownArrow, true); held = ImGuiKey_DownArrow; }
         else io.AddInputCharactersUTF8(ch.c_str()); }
       if (!manager && !cmdList.empty() && f >= 20 && f % 4 == 0) {   // по одной команде каждые 4 кадра

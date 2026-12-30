@@ -5,6 +5,7 @@
 #include <cmath>
 
 namespace particles {
+float amountScale = 1;
 struct P { vec3 pos, vel; float age = 0, life = 1; };
 struct Em { std::vector<P> ps; float acc = 0, time = 0, lastDt = 0; uint32_t seed = 12345; bool done = false; int emitted = 0; };   // lastDt — шаг последнего кадра (векторы движения)
 static std::unordered_map<uint64_t, Em> s_em;
@@ -29,7 +30,7 @@ static void spawn(Node* n, Em& e, const mat4& G) {
 }
 static void stepOne(Node* n, float dt) {
   Em& e = s_em[n->id]; if (e.seed == 12345) e.seed = (uint32_t)(n->id * 2654435761u) | 1;
-  mat4 G = n->global(); int amount = std::max(1, n->i("amount")); float life = std::max(.01f, n->f("lifetime"));
+  mat4 G = n->global(); int amount = std::max(1, (int)std::lround(n->i("amount") * amountScale)); float life = std::max(.01f, n->f("lifetime"));
   bool emitting = n->b("emitting") && !e.done;
   if (emitting) {
     float expl = n->f("explosiveness");
@@ -75,7 +76,7 @@ int alive(Node* n) {
 void emitter(Node* n, const mat4& G, world::Frame& F) {
   auto lin = [](float x) { return std::pow(std::max(x, 0.f), 2.2f); };
   auto it = s_gc.find(n->serial); GClock* k = it == s_gc.end() ? nullptr : &it->second;
-  rnd::Emitter e; e.key = n->serial; e.amount = (uint32_t)std::max(n->i("amount"), 1);
+  rnd::Emitter e; e.key = n->serial; e.amount = (uint32_t)std::max((int)std::lround(n->i("amount") * amountScale), 1);
   e.lifetime = std::max(n->f("lifetime"), .01f);
   // часы: номер цикла начала шага и время от его начала (так float хватает надолго)
   double t1 = k ? k->t : -1e-3, t0 = k ? t1 - (n->b("emitting") ? (double)k->dt : 0.0) : t1;

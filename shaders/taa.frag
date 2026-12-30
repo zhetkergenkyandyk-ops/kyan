@@ -5,7 +5,7 @@
 // Если в большем (масштаб > 100%, суперсэмплинг), пиксели входа под пикселем выхода сводятся фильтром (до 5×5),
 // рамка истории считается по тем же выборкам, накопление — как у обычного TAA.
 #include "common.glsl"
-layout(push_constant) uniform PC { int uReset; float pad; vec2 uOut; } pc;   // uOut — размер выхода (пиксели)
+layout(push_constant) uniform PC { int uReset; float uHist; vec2 uOut; float uClamp; } pc;   // uOut — размер выхода (пиксели)
 layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oCol;
 layout(set = 1, binding = 0) uniform sampler2D tCur; layout(set = 1, binding = 1) uniform sampler2D tHist; layout(set = 1, binding = 2) uniform sampler2D gVel; layout(set = 1, binding = 7) uniform sampler2D gDepth;
 vec3 toY(vec3 c) { return vec3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b, -0.25 * c.r + 0.5 * c.g - 0.25 * c.b); }
@@ -53,8 +53,8 @@ void main() {
     if (pc.uReset == 1) { oCol = vec4(itm(fromY(cur)), 1); return; }
     float best; vec2 bv = closestVel((vec2(ip) + 0.5) * ts, ts, best); vec2 prevUV = reproject(uv, bv, best);
     vec3 sd = sqrt(max(m2 - m1 * m1, 0.0));
-    vec3 h = clipBox(toY(tm(histCR(prevUV).rgb)), m1, sd, 1.25);
-    float wgt = 0.9;
+    vec3 h = clipBox(toY(tm(histCR(prevUV).rgb)), m1, sd, 1.25 * pc.uClamp);
+    float wgt = pc.uHist;
     if (any(lessThan(prevUV, vec2(0))) || any(greaterThan(prevUV, vec2(1)))) wgt = 0.0;
     float speed = length(bv * pc.uOut); wgt *= mix(1.0, 0.8, saturate(speed / 30.0));
     oCol = vec4(itm(fromY(mix(cur, h, wgt))), 1);
@@ -67,8 +67,8 @@ void main() {
     vec3 m1 = vec3(0), m2 = vec3(0);
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c = toY(tm(max(texture(tCur, vUV + vec2(x, y) * ts).rgb, 0.0))); m1 += c; m2 += c * c; }
     m1 /= 9.0; m2 /= 9.0; vec3 sd = sqrt(max(m2 - m1 * m1, 0.0));
-    vec3 h = clipBox(toY(tm(histCR(prevUV).rgb)), m1, sd, 1.1);
-    float wgt = 0.9;
+    vec3 h = clipBox(toY(tm(histCR(prevUV).rgb)), m1, sd, 1.1 * pc.uClamp);
+    float wgt = pc.uHist;
     if (any(lessThan(prevUV, vec2(0))) || any(greaterThan(prevUV, vec2(1)))) wgt = 0.0;
     float speed = length(bv * uRes.xy); wgt *= mix(1.0, 0.8, saturate(speed / 30.0));
     oCol = vec4(itm(fromY(mix(toY(cur), h, wgt))), 1);
@@ -92,9 +92,9 @@ void main() {
   float best; vec2 bv = closestVel(iuv, ts, best); vec2 prevUV = reproject(uv, bv, best);
   m1 /= msum; m2 /= msum; vec3 sd = sqrt(max(m2 - m1 * m1, 0.0));
   vec4 H = histCR(prevUV); float hw = clamp(H.a, 0.0, 16.0);
-  vec3 h = clipBox(toY(tm(H.rgb)), m1, sd, 1.0);
+  vec3 h = clipBox(toY(tm(H.rgb)), m1, sd, pc.uClamp);
   if (any(lessThan(prevUV, vec2(0))) || any(greaterThan(prevUV, vec2(1)))) hw = 0.0;
-  float speed = length(bv * pc.uOut); float cap = mix(10.0, 2.5, saturate(speed / 16.0));
+  float speed = length(bv * pc.uOut); float cap = mix(1.0 / max(1.0 - pc.uHist, 0.01), 2.5, saturate(speed / 16.0));
   float wc = clamp(wsum, 0.02, 1.0); hw = min(hw, cap);   // доверие текущему кадру — сколько его выборок рядом с пикселем выхода
   vec3 res = (h * hw + toY(cur) * wc) / (hw + wc);
   oCol = vec4(itm(fromY(res)), min(hw + wc, cap));

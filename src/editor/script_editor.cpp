@@ -1,6 +1,7 @@
-// Редактор скриптов Lua: вкладки, подсветка (своя палитра), автодополнение по API, проверка синтаксиса, поиск,
+// Редактор скриптов Lua: вкладки, подсветка (своя палитра), подсказки при наборе (sense.cpp), проверка синтаксиса, поиск,
 // список функций, прикрепление скрипта к объекту (шаблоны), справка по API
 #include "ed.h"
+#include "i18n.h"
 #include <TextEditor.h>
 #include <imgui_internal.h>
 #include <algorithm>
@@ -41,22 +42,21 @@ std::string scriptTemplate(const std::string& type, bool empty) {
   return h;
 }
 
+static std::string s_docSearch;   // поиск в справке
 static bool s_focusCode = false;   // перевести фокус в код (после открытия скрипта или вставки кирпичика)
 // ---------------- язык и палитра ----------------
 static TextEditor::LanguageDefinition s_lua; static bool s_luaInit = false;
-static std::vector<std::pair<std::string, std::string>> s_api;   // имя → описание (для автодополнения)
 static const TextEditor::LanguageDefinition& luaDef() {
   if (s_luaInit) return s_lua; s_luaInit = true;
-  s_lua = TextEditor::LanguageDefinition::Lua(); s_lua.mName = "Lua (Quanta)";
+  s_lua = TextEditor::LanguageDefinition::Lua(); s_lua.mName = "Lua (Quanta)"; s_lua.mAutoIndentation = true;
   std::set<std::string> seen;
-  auto add = [&](const std::string& n, const std::string& d) { if (n.empty() || seen.count(n)) return; seen.insert(n); TextEditor::Identifier id; id.mDeclaration = d; s_lua.mIdentifiers[n] = id; s_api.push_back({n, d}); };
+  auto add = [&](const std::string& n, const std::string& d) { if (n.empty() || seen.count(n)) return; seen.insert(n); TextEditor::Identifier id; id.mDeclaration = d; s_lua.mIdentifiers[n] = id; };
   for (auto& c : lapi::docs()) {
     add(c.name, c.desc);
     for (auto& m : c.methods) { std::string n = m.name; size_t p = n.find_last_of(".:"); if (p != std::string::npos) n = n.substr(p + 1); add(n, m.sig + "\n" + m.desc); }
   }
   for (const ClassDef* c : classdb::all()) { add(c->name, c->desc); for (auto& p : c->props) add(p.name, c->name + "." + p.name + " — " + p.label); for (auto& sg : c->signals) add(sg.substr(0, sg.find('(')), "сигнал " + c->name + "." + sg); }
   for (const char* cb : {"_ready", "_process", "_physics_process", "_input", "_exit_tree", "self"}) add(cb, "функция обратного вызова движка");
-  for (const char* kw : {"local", "function", "end", "if", "then", "else", "elseif", "for", "while", "do", "return", "and", "or", "not", "nil", "true", "false", "repeat", "until", "break", "in"}) s_api.push_back({kw, "ключевое слово"});
   return s_lua;
 }
 static const TextEditor::Palette& palette() {
@@ -154,6 +154,7 @@ static bool s_find = false, s_findFocus = false, s_goto = false; static std::str
 static int charIndex(const std::string& line, int column, int tab) { int col = 0; for (int i = 0; i < (int)line.size();) { if (col >= column) return i; unsigned char c = line[i]; if (c == '\t') col = (col / tab + 1) * tab; else col++;
     int len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4; i += len; } return (int)line.size(); }
 static int columnOf(const std::string& line, int idx, int tab) { int col = 0; for (int i = 0; i < idx && i < (int)line.size();) { unsigned char c = line[i]; if (c == '\t') col = (col / tab + 1) * tab; else col++; int len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4; i += len; } return col; }
+static void edited(ScriptTab* t) { t->isDirty = t->te->GetText() != t->saved; t->editT = S.time; }
 static bool findNext(ScriptTab* t, bool back) {
   if (s_findText.empty()) return false;
   auto lines = t->te->GetTextLines(); auto cur = t->te->GetCursorPosition(); int n = (int)lines.size();
@@ -173,7 +174,7 @@ static bool findNext(ScriptTab* t, bool back) {
 static int replaceAll(ScriptTab* t) {
   if (s_findText.empty()) return 0; std::string text = t->te->GetText(); int n = 0; size_t p = 0;
   while ((p = text.find(s_findText, p)) != std::string::npos) { text.replace(p, s_findText.size(), s_replText); p += s_replText.size(); n++; }
-  if (n) { t->te->SelectAll(); t->te->InsertText(text); t->isDirty = text != t->saved; t->editT = S.time; }
+  if (n) { t->te->Replace({0, 0}, {t->te->GetTotalLines(), 0}, text); edited(t); }
   return n;
 }
 static void toggleComment(ScriptTab* t) {
@@ -184,238 +185,81 @@ static void toggleComment(ScriptTab* t) {
   for (int i = l0; i <= l1; i++) { std::string& s = lines[i]; size_t f = s.find_first_not_of(" \t"); if (f == std::string::npos) continue;
     if (all) { s.erase(f, 2); if (f < s.size() && s[f] == ' ') s.erase(f, 1); } else s.insert(f, "-- "); }
   std::string out; for (size_t i = 0; i < lines.size(); i++) { if (i) out += "\n"; out += lines[i]; }
-  t->te->SelectAll(); t->te->InsertText(out); t->te->SetCursorPosition(cur); t->isDirty = out != t->saved; t->editT = S.time;
+  t->te->Replace({0, 0}, {t->te->GetTotalLines(), 0}, out); t->te->SetCursorPosition(cur); edited(t);
 }
 
-static bool wordCharAc(unsigned char c) { return isalnum(c) || c == '_' || c >= 0x80; }
-// ---------------- подсказки в коде (как в Godot) ----------------
-// Список открывается сам после первой буквы, сразу после «.» и «:», и по Ctrl+Space. Члены подбираются по
-// тому, что стоит перед точкой: self — тип объекта со скриптом, Input/Physics/get_tree() — их функции, позиции — вектор.
-// При вводе «(» сверху видна подпись функции с выделенным текущим параметром.
-enum AcKind { AK_METHOD, AK_PROP, AK_SIGNAL, AK_CLASS, AK_KEYWORD, AK_WORD, AK_SNIPPET, AK_FUNC };
-struct AcItem { std::string name, sig, desc; int kind = AK_WORD; int score = 0; const char* snip = nullptr; };
-struct Snip { const char* group; const char* name; const char* trig; const char* code; const char* desc; };
-// заготовки: «$» — куда встанет курсор; отступ — два пробела
-static const std::vector<Snip>& snippets() {
-  static const std::vector<Snip> v = {
-    {"Функции движка", "_ready — при появлении", "_ready", "function _ready()\n  $\nend", "Вызывается один раз, когда объект и его дети появились в сцене."},
-    {"Функции движка", "_process — каждый кадр", "_process", "function _process(dt)\n  $\nend", "Каждый кадр; dt — время кадра в секундах."},
-    {"Функции движка", "_physics_process — шаг физики", "_physics_process", "function _physics_process(dt)\n  $\nend", "60 раз в секунду: движение тел, move_and_slide()."},
-    {"Функции движка", "_input — нажатия", "_input", "function _input(event)\n  if event:is_action_pressed(\"jump\") then\n    $\n  end\nend", "События клавиатуры, мыши и геймпада."},
-    {"Функции движка", "Переменные в инспекторе", "export", "export {\n  speed = 5.0,$\n}", "Эти значения видны и меняются в «Свойствах» объекта."},
-    {"Lua", "if … then", "if", "if $ then\nend", "Условие."},
-    {"Lua", "if … else", "ifelse", "if $ then\nelse\nend", "Условие с иначе."},
-    {"Lua", "for i = 1, 10", "for", "for i = 1, 10 do\n  $\nend", "Цикл со счётчиком."},
-    {"Lua", "for _, x in ipairs(список)", "forin", "for _, item in ipairs($) do\nend", "Перебрать список (например, get_children())."},
-    {"Lua", "while", "while", "while $ do\nend", "Цикл с условием."},
-    {"Lua", "Своя функция", "function", "function name($)\nend", "Новая функция скрипта."},
-    {"Lua", "local переменная", "local", "local $ = ", "Переменная внутри функции."},
-    {"Движение", "Ходьба по WASD", "walk", "local input = Input.get_vector(\"move_left\", \"move_right\", \"move_forward\", \"move_back\")\nvelocity.x = input.x * speed\nvelocity.z = input.y * speed\nmove_and_slide()$", "Для CharacterBody3D внутри _physics_process. Нужна переменная speed (export)."},
-    {"Движение", "Прыжок", "jump", "if Input.is_action_just_pressed(\"jump\") and is_on_floor() then\n  velocity.y = 4.5$\nend", "Для CharacterBody3D внутри _physics_process."},
-    {"Движение", "Гравитация", "gravity", "if not is_on_floor() then\n  velocity = velocity + Physics.gravity * dt\nend$", "Падение персонажа; внутри _physics_process."},
-    {"Движение", "Вращать объект", "spin", "rotate_y(1.5 * dt)$", "Поворот вокруг вертикальной оси; внутри _process."},
-    {"Движение", "Плавно к цели", "follow", "position = position:lerp(target, 5 * dt)$", "Плавное движение к точке target."},
-    {"Движение", "Смотреть на точку", "lookat", "look_at($)", "Повернуть объект к точке (Vector3)."},
-    {"Физика", "Толкнуть тело", "impulse", "apply_impulse(Vector3(0, 5, 0))$", "Для RigidBody3D: мгновенный толчок."},
-    {"Физика", "Луч вниз", "ray", "local hit = Physics.raycast(global_position, global_position + Vector3(0, -2, 0))\nif hit then\n  $\nend", "Что под объектом: hit.position, hit.normal, hit.collider."},
-    {"Сигналы", "Подключить сигнал", "connect", "connect(\"body_entered\", function(body)\n  $\nend)", "Вызвать функцию, когда что-то вошло в зону (Area3D)."},
-    {"Сигналы", "Нажатие кнопки", "pressed", "get_node(\"Кнопка\"):connect(\"pressed\", function()\n  $\nend)", "Реакция на нажатие кнопки интерфейса."},
-    {"Сигналы", "Свой сигнал", "emit", "emit_signal(\"$\")", "Послать сигнал от этого объекта."},
-    {"Время", "Подождать", "wait", "wait(1.0)$", "Пауза внутри _ready, сигнала или go()."},
-    {"Время", "Сделать через время", "timer", "get_tree():create_timer(1.5, function()\n  $\nend)", "Вызвать функцию через 1.5 секунды."},
-    {"Время", "Таймер-узел", "timeout", "get_node(\"Таймер\"):connect(\"timeout\", function()\n  $\nend)", "Реакция на сигнал Timer.timeout."},
-    {"Анимация", "Проиграть анимацию", "anim", "get_node(\"AnimationPlayer\"):play(\"$\")", "Запустить анимацию узла AnimationPlayer."},
-    {"Анимация", "Когда анимация кончилась", "animdone", "get_node(\"AnimationPlayer\"):connect(\"animation_finished\", function(name)\n  $\nend)", "Сигнал AnimationPlayer.animation_finished."},
-    {"Анимация", "Плавно изменить свойство", "tween", "tween(self, \"position\", position + Vector3(0, 2, 0), 0.5)$", "Анимация свойства за 0.5 с (как Tween в Godot)."},
-    {"Сцены", "Создать из сцены", "spawn", "local obj = load(\"res://$.tscn\"):instantiate()\nadd_child(obj)", "Сделать копию сцены и добавить в дерево."},
-    {"Сцены", "Удалить объект", "free", "queue_free()$", "Удалить этот объект в конце кадра."},
-    {"Сцены", "Сменить сцену", "scene", "get_tree():change_scene_to_file(\"res://$.tscn\")", "Перейти на другой уровень."},
-    {"Сцены", "Все объекты группы", "group", "for _, n in ipairs(get_tree():get_nodes_in_group(\"$\")) do\nend", "Перебрать объекты группы."},
-    {"Звук и вывод", "Проиграть звук", "sound", "get_node(\"$\"):play()", "Для AudioStreamPlayer или AudioStreamPlayer3D."},
-    {"Звук и вывод", "Написать в журнал", "print", "print($)", "Вывести значения в панель «Журнал»."},
-  };
-  return v;
-}
-struct ApiIdx { std::map<std::string, std::vector<AcItem>> cls; std::vector<AcItem> globals; };
-static ApiIdx& api() {
-  static ApiIdx a; static bool init = false; if (init) return a; init = true;
-  auto it = [](const std::string& n, const std::string& sig, const std::string& d, int k) { AcItem i; i.name = n; i.sig = sig; i.desc = d; i.kind = k; return i; };
-  for (auto& c : lapi::docs()) {
-    if (c.name == "Глобальные функции") {
-      for (auto& m : c.methods) { if (m.name.find(".new") != std::string::npos) continue; std::stringstream ss(m.name); std::string w;
-        while (std::getline(ss, w, '/')) { while (!w.empty() && w.front() == ' ') w.erase(0, 1); while (!w.empty() && w.back() == ' ') w.pop_back();
-          if (!w.empty()) a.globals.push_back(it(w, w == m.name ? m.sig : (m.sig.rfind(w + "(", 0) == 0 ? m.sig : w + "(…)"), m.desc, AK_FUNC)); } }
-      continue;
-    }
-    if (c.name == "Функции скрипта" || c.name == "Physics" || c.name == "Engine / Time" || c.name == "Vector2" || c.name == "Color") continue;
-    auto& v = a.cls[c.name];
-    for (auto& m : c.methods) {
-      int k = m.sig == "свойство" ? AK_PROP : m.sig == "сигнал" ? AK_SIGNAL : AK_METHOD;
-      std::string n = m.name; if (k == AK_SIGNAL) n = n.substr(0, n.find('('));
-      std::string sig = k == AK_SIGNAL ? "сигнал " + m.name : k == AK_PROP ? "свойство" : m.sig;
-      size_t dot = sig.find_first_of(".:"); if (k == AK_METHOD && dot != std::string::npos && dot < sig.find('(')) sig = sig.substr(dot + 1);
-      if (n == "paused" || n == "mouse_mode") k = AK_PROP;
-      v.push_back(it(n, sig, m.desc, k));
-    }
-  }
-  for (const ClassDef* c : classdb::all()) a.globals.push_back(it(c->name, c->name + ".new()", c->desc, AK_CLASS));
-  for (const char* g : {"Input", "Physics", "Engine", "Time", "Vector3", "Vector2", "Color"}) a.globals.push_back(it(g, "", "Встроенный модуль: поставьте точку, чтобы увидеть его функции.", AK_CLASS));
-  auto& v3 = a.cls["Vector3"];
-  for (const char* f : {"x", "y", "z"}) v3.push_back(it(f, "число", "Компонента вектора.", AK_PROP));
-  for (const char* f : {"ZERO", "ONE", "UP", "DOWN", "LEFT", "RIGHT", "FORWARD", "BACK"}) v3.push_back(it(f, "Vector3." + std::string(f), "Константа (пишется через Vector3.).", AK_PROP));
-  auto& col = a.cls["Color"];
-  for (const char* f : {"r", "g", "b", "a"}) col.push_back(it(f, "число 0…1", "Канал цвета.", AK_PROP));
-  col.push_back(it("from_hsv", "Color.from_hsv(оттенок, насыщенность, яркость)", "Цвет из HSV (всё 0…1).", AK_METHOD));
-  for (const char* f : {"lerp", "darkened", "lightened", "inverted", "to_html"}) col.push_back(it(f, std::string(f) + "(…)", "Метод цвета.", AK_METHOD));
-  for (const char* f : {"WHITE", "BLACK", "RED", "GREEN", "BLUE", "YELLOW"}) col.push_back(it(f, "Color." + std::string(f), "Константа цвета.", AK_PROP));
-  auto& ph = a.cls["Physics"];
-  ph.push_back(it("raycast", "raycast(от, до, исключить=nil)", "Луч: {position, normal, collider, distance} или nil.", AK_METHOD));
-  ph.push_back(it("sphere_cast", "sphere_cast(от, до, радиус)", "Толстый луч-шар.", AK_METHOD));
-  ph.push_back(it("overlap_sphere", "overlap_sphere(центр, радиус)", "Тела внутри шара.", AK_METHOD));
-  ph.push_back(it("overlap_box", "overlap_box(центр, полуразмер)", "Тела внутри коробки.", AK_METHOD));
-  ph.push_back(it("explode", "explode(центр, радиус, сила)", "Взрыв: толкает тела вокруг.", AK_METHOD));
-  ph.push_back(it("gravity", "Vector3", "Вектор силы тяжести.", AK_PROP));
-  auto& en = a.cls["Engine"];
-  en.push_back(it("get_frames_per_second", "get_frames_per_second()", "Кадров в секунду.", AK_METHOD));
-  en.push_back(it("get_process_frames", "get_process_frames()", "Номер кадра.", AK_METHOD));
-  en.push_back(it("get_physics_frames", "get_physics_frames()", "Номер шага физики.", AK_METHOD));
-  en.push_back(it("time_scale", "число", "Скорость времени: 1 — обычно, 0.5 — замедление.", AK_PROP));
-  auto& tm = a.cls["Time"];
-  tm.push_back(it("get_ticks_msec", "get_ticks_msec()", "Миллисекунды с запуска.", AK_METHOD));
-  tm.push_back(it("get_ticks_usec", "get_ticks_usec()", "Микросекунды с запуска.", AK_METHOD));
-  tm.push_back(it("get_unix_time_from_system", "get_unix_time_from_system()", "Время Unix в секундах.", AK_METHOD));
-  auto& ev = a.cls["InputEvent"];
-  ev.push_back(it("is_action_pressed", "is_action_pressed(\"действие\")", "Это нажатие действия.", AK_METHOD));
-  ev.push_back(it("is_action_released", "is_action_released(\"действие\")", "Это отпускание действия.", AK_METHOD));
-  ev.push_back(it("is_action", "is_action(\"действие\")", "Событие относится к действию.", AK_METHOD));
-  ev.push_back(it("is_pressed", "is_pressed()", "Клавиша или кнопка нажата.", AK_METHOD));
-  for (const char* f : {"type", "keycode", "pressed", "position", "relative", "button_index"}) ev.push_back(it(f, "поле события", "type: \"key\", \"mouse_button\", \"mouse_motion\", \"mouse_wheel\".", AK_PROP));
-  for (const char* kw : {"local", "function", "end", "if", "then", "else", "elseif", "for", "while", "do", "return", "and", "or", "not", "nil", "true", "false", "repeat", "until", "break", "in", "self"})
-    a.globals.push_back(it(kw, "", "ключевое слово Lua", AK_KEYWORD));
-  return a;
-}
-// тип объекта, к которому прикреплён скрипт (по открытым сценам), иначе ""
-static std::string scriptNodeType(const std::string& path) {
-  std::string r; for (auto& tb : S.tabs) if (tb->root) tb->root->walk([&](Node* q) { if (r.empty() && q->script == path) r = q->type; });
-  return r;
-}
-// члены объекта типа type (все предки); type == "" — всех классов узлов
-static void nodeMembers(const std::string& type, std::vector<AcItem>& out, std::set<std::string>& seen) {
-  auto& A = api();
-  for (const ClassDef* c : classdb::all()) { if (!type.empty() && !classdb::isA(type, c->name)) continue;
-    auto f = A.cls.find(c->name); if (f == A.cls.end()) continue;
-    for (auto& i : f->second) if (seen.insert(i.name).second) out.push_back(i); }
-}
-// выражение перед «.»/«:» на позиции st (начало слова): «self», «Input», «get_tree()», «body»…
-static std::string objBefore(const std::string& line, int st, char* sep) {
-  *sep = 0; if (st < 1 || (line[st - 1] != '.' && line[st - 1] != ':')) return ""; *sep = line[st - 1];
-  int i = st - 2; std::string suffix;
-  if (i >= 0 && line[i] == ')') { int d = 0; for (; i >= 0; i--) { if (line[i] == ')') d++; else if (line[i] == '(' && --d == 0) break; } i--; suffix = "()"; }
-  int e = i; while (i >= 0 && (wordCharAc((unsigned char)line[i]))) i--;
-  return e > i ? line.substr(i + 1, e - i) + suffix : "";
-}
-static void acCollect(ScriptTab* t, const std::string& obj, char sep, std::vector<AcItem>& items) {
-  auto& A = api(); std::set<std::string> seen; std::string type = scriptNodeType(t->path);
-  auto addCls = [&](const std::string& c) { auto f = A.cls.find(c); if (f != A.cls.end()) for (auto& i : f->second) if (seen.insert(i.name).second) items.push_back(i); };
-  if (sep == 0) {   // просто слово: глобальное, свойства и методы своего объекта, заготовки, слова файла
-    for (auto& s : snippets()) { AcItem i; i.name = s.trig; i.sig = s.name; i.desc = s.desc; i.kind = AK_SNIPPET; i.snip = s.code; items.push_back(i); }
-    for (auto& g : A.globals) if (seen.insert(g.name).second) items.push_back(g);
-    nodeMembers(type, items, seen);
-    std::string text = t->te->GetText();
-    for (size_t i = 0; i < text.size();) { if (!wordCharAc((unsigned char)text[i]) || isdigit((unsigned char)text[i])) { i++; continue; } size_t j = i; while (j < text.size() && wordCharAc((unsigned char)text[j])) j++;
-      std::string w = text.substr(i, j - i); if (w.size() > 2 && seen.insert(w).second) { AcItem it; it.name = w; it.desc = "слово из этого файла"; it.kind = AK_WORD; items.push_back(it); } i = j; }
-    return;
-  }
-  static const std::set<std::string> vecNames = {"position", "global_position", "velocity", "rotation", "scale", "direction", "dir", "pos", "input", "offset", "normal", "target", "linear_velocity", "angular_velocity", "size", "gravity"};
-  if (obj == "self") nodeMembers(type, items, seen);
-  else if (obj == "get_tree()") addCls("SceneTree");
-  else if (obj == "event") addCls("InputEvent");
-  else if (obj == "Vector3" || obj == "Vector2" || vecNames.count(obj) || obj.rfind("Vector3", 0) == 0) addCls("Vector3");
-  else if (A.cls.count(obj) && !classdb::get(obj)) addCls(obj);           // Input, Physics, Engine, Time, Color
-  else if (classdb::get(obj) && sep == '.') { AcItem i; i.name = "new"; i.sig = obj + ".new()"; i.desc = "Создать объект " + obj + " из кода (затем add_child)."; i.kind = AK_METHOD; items.push_back(i); }
-  else { nodeMembers("", items, seen); addCls("Vector3"); }                 // неизвестная переменная: любой узел или вектор
-}
-static bool s_acOpen = false, s_acScrollTo = false, s_hintOn = false, s_codeFocused = false; static int s_acSel = 0; static std::vector<AcItem> s_acItems; static std::string s_acPrefix; static TextEditor::Coordinates s_acAt;
-static bool wordChar(unsigned char c) { return wordCharAc(c); }
-static bool inStringOrComment(const std::string& line, int upto) {
-  bool inStr = false; char q = 0;
-  for (int i = 0; i < upto && i < (int)line.size(); i++) { char c = line[i];
-    if (!inStr && c == '-' && i + 1 < (int)line.size() && line[i + 1] == '-') return true;
-    if (!inStr && (c == '"' || c == '\'')) { inStr = true; q = c; } else if (inStr && c == q && (i == 0 || line[i - 1] != '\\')) inStr = false; }
-  return inStr;
-}
-static void acUpdate(ScriptTab* t, bool force) {
-  s_acItems.clear(); auto cur = t->te->GetCursorPosition(); std::string line = t->te->GetCurrentLineText(); int idx = charIndex(line, cur.mColumn, 2);
-  int st = idx; while (st > 0 && wordChar((unsigned char)line[st - 1])) st--;
-  s_acPrefix = line.substr(st, idx - st);
-  if (inStringOrComment(line, st)) return;
-  char sep = 0; std::string obj = objBefore(line, st, &sep);
-  if (sep == 0 && s_acPrefix.empty() && !force) return;
-  if (!s_acPrefix.empty() && isdigit((unsigned char)s_acPrefix[0])) return;
-  std::vector<AcItem> all; acCollect(t, obj, sep, all);
-  auto low = [](std::string x) { for (auto& c : x) c = (char)tolower((unsigned char)c); return x; };
-  std::string lp = low(s_acPrefix);
-  for (auto& a : all) {
-    if (a.kind == AK_SNIPPET && s_acPrefix.empty()) continue;
-    std::string ln = low(a.name); int sc;
-    if (s_acPrefix.empty()) sc = 0;
-    else if (a.name == s_acPrefix) { if (a.kind != AK_SNIPPET && a.kind != AK_FUNC && a.kind != AK_METHOD) continue; sc = 0; }
-    else if (a.name.rfind(s_acPrefix, 0) == 0) sc = 1; else if (ln.rfind(lp, 0) == 0) sc = 2;
-    else if (lp.size() >= 2 && ln.find(lp) != std::string::npos) sc = 3; else continue;
-    if (a.kind == AK_WORD) sc += 2; if (a.kind == AK_KEYWORD && lp.size() < 2) sc += 1;
-    if (sep == ':' && a.kind != AK_METHOD) sc += 4;   // после «:» нужен метод
-    a.score = sc; s_acItems.push_back(a);
-  }
-  std::stable_sort(s_acItems.begin(), s_acItems.end(), [](const AcItem& a, const AcItem& b) {
-    if (a.score != b.score) return a.score < b.score;
-    bool ua = !a.name.empty() && a.name[0] == '_', ub = !b.name.empty() && b.name[0] == '_'; if (ua != ub) return ub;
-    return a.name < b.name; });
-  if (s_acItems.size() > 80) s_acItems.resize(80);
-  s_acAt = TextEditor::Coordinates(cur.mLine, columnOf(line, st, 2));
-}
-// вставить заготовку с отступом текущей строки; «$» — курсор
-static void insertSnippet(ScriptTab* t, const std::string& code) {
-  std::string line = t->te->GetCurrentLineText(); std::string ind; for (char c : line) { if (c == ' ' || c == '\t') ind += c; else break; }
-  std::string body; for (char c : code) { body += c; if (c == '\n') body += ind; }
-  size_t p = body.find('$'); std::string a = body.substr(0, p), b = p == std::string::npos ? "" : body.substr(p + 1);
-  t->te->InsertText(a); auto at = t->te->GetCursorPosition(); if (!b.empty()) { t->te->InsertText(b); t->te->SetCursorPosition(at); }
-  t->isDirty = true; t->editT = S.time;
-}
+// ---------------- подсказки в коде (как в Godot; сами правила — sense.cpp) ----------------
+// Список открывается сам после первой буквы, после «.», «:» и кавычки, а также по Ctrl+Space. Типы берутся из кода и открытой сцены.
+using Coord = TextEditor::Coordinates;
+static int posOf(const std::string& text, Coord c) { size_t p = 0; for (int l = 0; l < c.mLine; l++) { size_t e = text.find('\n', p); if (e == std::string::npos) return (int)text.size(); p = e + 1; } return (int)p + charIndex(text.substr(p, text.find('\n', p) - p), c.mColumn, 2); }
+static Coord coordOf(const std::string& text, int pos) { int l = 0; size_t p = 0, e; while ((e = text.find('\n', p)) != std::string::npos && (int)e < pos) { p = e + 1; l++; } return {l, columnOf(text.substr(p, e == std::string::npos ? e : e - p), pos - (int)p, 2)}; }
+// сцены проекта читаются с диска один раз, пока файл не изменился
+struct SceneFile { int64_t mt = -1; std::string text; std::unique_ptr<Node> root; };
+static std::map<std::string, SceneFile> s_scenes;
+static SceneFile& sceneFile(const std::string& res) { SceneFile& f = s_scenes[res]; int64_t mt = fs::mtime(project::abs(res)); if (mt != f.mt) { f.mt = mt; f.root.reset(); f.text.clear(); fs::readText(project::abs(res), f.text); } return f; }
+static const Node* sceneRoot(const std::string& res) { for (auto& t : S.tabs) if (t->path == res) return t->root.get(); if (fs::ext(res) != ".tscn") return nullptr; SceneFile& f = sceneFile(res); if (!f.root && !f.text.empty()) f.root = loadSceneText(f.text); return f.root.get(); }
+static const Node* nodeOf(const std::string& script) {   // объект с этим скриптом: в открытых сценах (сначала в текущей), затем в сценах проекта
+  auto in = [&](const Node* r) { const Node* f = nullptr; if (r) const_cast<Node*>(r)->walk([&](Node* q) { if (!f && q->script == script) f = q; }); return f; };
+  if (S.cur >= 0 && S.cur < (int)S.tabs.size()) if (const Node* n = in(S.tabs[S.cur]->root.get())) return n; for (auto& t : S.tabs) if (const Node* n = in(t->root.get())) return n;
+  static std::string who, where; static double at = -10; if (who != script || S.time - at > 3) { who = script; at = S.time; where.clear(); for (auto& f : projectFiles(".tscn")) if (sceneFile(f).text.find(script) != std::string::npos) { where = f; break; } }
+  return where.empty() ? nullptr : in(sceneRoot(where)); }
+static sense::World world(const ScriptTab* t) {
+  sense::World w; w.path = t->path; w.self = nodeOf(t->path); for (auto& a : S.cfg.actions) w.actions.push_back(a.first); w.files = projectFiles(); w.autoload = S.cfg.autoload; w.scene = sceneRoot;
+  w.read = [](const std::string& p) { for (auto& x : S.scripts) if (x->path == p) return x->te->GetText(); static std::map<std::string, std::pair<int64_t, std::string>> c; auto& f = c[p]; int64_t mt = fs::mtime(project::abs(p)); if (mt != f.first) { f.first = mt; f.second.clear(); fs::readText(project::abs(p), f.second); } return f.second; };
+  return w; }
+
+static sense::Completion s_ac; static bool s_acOpen = false, s_acScroll = false, s_hintOn = false, s_codeFocused = false; static int s_acSel = 0;
+static void acUpdate(ScriptTab* t, bool force) { std::string text = t->te->GetText(); s_ac = sense::complete(text, posOf(text, t->te->GetCursorPosition()), world(t), force); s_acOpen = !s_ac.items.empty(); s_acSel = 0; s_acScroll = true; }
+// заменить байты [a, b) текста; «$» — место курсора; новые строки получают отступ текущей
+static void put(ScriptTab* t, const std::string& text, int a, int b, const std::string& code) {
+  size_t ls = text.rfind('\n', a > 0 ? a - 1 : 0); ls = a == 0 || ls == std::string::npos ? 0 : ls + 1; std::string ind; for (size_t i = ls; i < text.size() && (int)i < a && (text[i] == ' ' || text[i] == '\t'); i++) ind += text[i];
+  std::string body; int cur = -1; for (char c : code) { if (c == '$' && cur < 0) { cur = (int)body.size(); continue; } body += c; if (c == '\n') body += ind; }
+  t->te->Replace(coordOf(text, a), coordOf(text, b), body); std::string now = text.substr(0, a) + body + text.substr(b); t->te->SetCursorPosition(coordOf(now, a + (cur < 0 ? (int)body.size() : cur))); edited(t); }
+static void insertSnippet(ScriptTab* t, const std::string& code) { std::string text = t->te->GetText(); int p = posOf(text, t->te->GetCursorPosition()); put(t, text, p, p, code); }
+static char closerOf(ImWchar c) { return c == '(' ? ')' : c == '[' ? ']' : c == '{' ? '}' : c == '"' || c == '\'' ? (char)c : 0; }
 static void acAccept(ScriptTab* t) {
-  if (s_acSel < 0 || s_acSel >= (int)s_acItems.size()) return; auto cur = t->te->GetCursorPosition(); const AcItem it = s_acItems[s_acSel];
-  if (s_acAt.mLine == cur.mLine && s_acAt.mColumn < cur.mColumn) { t->te->SetSelection(s_acAt, cur); t->te->Delete(); }
-  if (it.kind == AK_SNIPPET && it.snip) insertSnippet(t, it.snip);
-  else if ((it.kind == AK_METHOD || it.kind == AK_FUNC) && it.sig.find('(') != std::string::npos) {
-    std::string line = t->te->GetCurrentLineText(); int idx = charIndex(line, t->te->GetCursorPosition().mColumn, 2);
-    if (idx < (int)line.size() && line[idx] == '(') t->te->InsertText(it.name);                       // скобка уже есть
-    else { bool noArgs = it.sig.find("()") != std::string::npos; t->te->InsertText(it.name + "()");
-      if (!noArgs) { auto c = t->te->GetCursorPosition(); t->te->SetCursorPosition(TextEditor::Coordinates(c.mLine, std::max(0, c.mColumn - 1))); } }
-  } else t->te->InsertText(it.name);
-  s_acOpen = false; s_acItems.clear(); t->isDirty = true; t->editT = S.time;
-}
-// подпись вызываемой функции: имя перед незакрытой «(» и номер параметра
-static bool callHint(ScriptTab* t, std::string& sig, std::string& desc, int& arg) {
-  auto cur = t->te->GetCursorPosition(); std::string line = t->te->GetCurrentLineText(); int idx = charIndex(line, cur.mColumn, 2);
-  std::vector<std::pair<int, int>> st; bool inStr = false; char q = 0;   // (позиция «(», запятых)
-  for (int i = 0; i < idx && i < (int)line.size(); i++) { char c = line[i];
-    if (!inStr && c == '-' && i + 1 < (int)line.size() && line[i + 1] == '-') return false;
-    if (inStr) { if (c == q && line[i - 1] != '\\') inStr = false; continue; }
-    if (c == '"' || c == '\'') { inStr = true; q = c; } else if (c == '(') st.push_back({i, 0}); else if (c == ')') { if (!st.empty()) st.pop_back(); }
-    else if (c == ',' && !st.empty()) st.back().second++; }
-  if (st.empty()) return false;
-  int p = st.back().first; arg = st.back().second; int e = p - 1; while (e >= 0 && line[e] == ' ') e--; int b = e; while (b >= 0 && wordChar((unsigned char)line[b])) b--;
-  if (e <= b) return false; std::string name = line.substr(b + 1, e - b); if (name == "function" || name == "if" || name == "while") return false;
-  char sep = 0; std::string obj = objBefore(line, b + 1, &sep);
-  std::vector<AcItem> pool; acCollect(t, obj, sep, pool);
-  if (sep) for (auto& g : api().globals) pool.push_back(g); else { std::set<std::string> seen; nodeMembers("", pool, seen); }
-  for (auto& i : pool) if (i.name == name && i.sig.find('(') != std::string::npos && (i.kind == AK_METHOD || i.kind == AK_FUNC || i.kind == AK_CLASS)) { sig = i.sig; desc = i.desc; return true; }
-  return false;
-}
-static const char* kindIcon(const AcItem& i) {
-  switch (i.kind) { case AK_METHOD: case AK_FUNC: return "MemberMethod"; case AK_PROP: return "MemberProperty"; case AK_SIGNAL: return "MemberSignal";
-    case AK_CLASS: return classdb::get(i.name) ? classIcon(i.name) : "Script"; case AK_SNIPPET: return "Key"; case AK_KEYWORD: return "Script"; default: return "File"; }
-}
-static const char* kindName(int k) { static const char* n[] = {"метод", "свойство", "сигнал", "класс", "слово Lua", "из файла", "заготовка", "функция"}; return n[k]; }
+  if (s_acSel < 0 || s_acSel >= (int)s_ac.items.size()) return; const sense::Item it = s_ac.items[s_acSel]; const std::string text = t->te->GetText(); int a = std::min(s_ac.from, (int)text.size()), b = std::min(s_ac.to, (int)text.size());
+  const bool str = s_ac.str, fn = !str && (it.kind == sense::METHOD || it.kind == sense::FUNC) && it.sig.find('(') != std::string::npos; const char next = b < (int)text.size() ? text[b] : 0; std::string ins = it.name; bool more = false; s_acOpen = false; s_ac.items.clear();
+  if (it.snip) ins = it.snip;
+  else if (fn && a >= 9 && text.compare(a - 9, 9, "function ") == 0) { if (next != '(') ins = it.sig + "\n  $\nend"; }                                  // «function _pro…» — сразу вся функция
+  else if (fn && !s_ac.noCall && next != '(') { if (it.sig.find("()") == std::string::npos) { std::string probe = text.substr(0, a) + it.name + "(\"\")"; int at = (int)probe.size() - 2; probe += text.substr(b); more = it.sig.find("(\"") != std::string::npos || !sense::complete(probe, at, world(t), true).items.empty(); } ins += it.sig.find("()") != std::string::npos ? "()" : more ? "(\"$\")" : "($)"; }   // первый аргумент — строка: сразу кавычки и список, что в них
+  if (it.colon && a > 0 && text[a - 1] == '.') a--, ins = ":" + ins;   // метод объекта: «.» → «:»
+  if (str && a > 0 && closerOf((unsigned char)text[a - 1])) { if (next == text[a - 1]) b++; ins += text[a - 1]; }   // и закрывающая кавычка
+  put(t, text, a, b, ins); s_hintOn = fn; if (more) acUpdate(t, true); }
+
+// ---------------- набор: парные скобки, отступы, end ----------------
+static std::string trimmed(const std::string& s) { size_t a = s.find_first_not_of(" \t"), b = s.find_last_not_of(" \t\r"); return a == std::string::npos ? "" : s.substr(a, b - a + 1); }
+static bool wordCh(unsigned char c) { return isalnum(c) || c == '_' || c >= 0x80; }
+// до того как символ попадёт в текст: закрывающая скобка уже стоит — шагнуть через неё; выделение — взять в скобки; Backspace между пустой парой — убрать обе
+static bool typeBefore(ScriptTab* t, ImWchar c, bool backspace) {
+  if (!S.codePairs || t->te->GetCursorCount() > 1 || (!backspace && c != ')' && c != ']' && c != '}' && !closerOf(c))) return false;
+  const std::string text = t->te->GetText(); Coord cur = t->te->GetCursorPosition(); const int p = posOf(text, cur); const char prev = p > 0 ? text[p - 1] : 0, next = p < (int)text.size() ? text[p] : 0;
+  if (t->te->HasSelection()) { if (backspace || !closerOf(c)) return false; Coord a = t->te->GetSelectionStart(), b = t->te->GetSelectionEnd(); std::string sel = t->te->GetSelectedText(); t->te->Replace(a, b, std::string(1, (char)c) + sel + closerOf(c)); const int s0 = posOf(text, a) + 1; const std::string now = t->te->GetText(); t->te->SetCursorPosition(coordOf(now, s0 + (int)sel.size())); t->te->SetSelection(coordOf(now, s0), coordOf(now, s0 + (int)sel.size())); edited(t); return true; }
+  if (backspace) { if (!prev || closerOf((unsigned char)prev) != next || !next) return false; put(t, text, p - 1, p + 1, ""); return true; }
+  if (next != (char)c || c == '(' || c == '[' || c == '{') return false; if ((c == '"' || c == '\'') && sense::zone(text, p) != 1) return false;
+  t->te->SetCursorPosition(coordOf(text, p + 1)); s_acOpen = false; return true; }
+// после: поставить пару, отступ и end, вернуть «else»/«end» на уровень своего блока
+static void typeAfter(ScriptTab* t, ImWchar c, bool enter) {
+  if (t->te->GetCursorCount() > 1) return; const std::string text = t->te->GetText(); const Coord cur = t->te->GetCursorPosition(); const int p = posOf(text, cur); const char next = p < (int)text.size() ? text[p] : 0;
+  auto lines = t->te->GetTextLines(); const std::string line = lines[cur.mLine];
+  if (enter && S.codeEnds && cur.mLine > 0) {
+    const std::string prev = trimmed(lines[cur.mLine - 1]), rest = trimmed(line); size_t ls = text.rfind('\n', p - 1) + 1; if (prev.empty() || sense::zone(text, (int)ls - 1)) return; const int d = sense::missingEnds(prev); const char last = prev.back();
+    const bool pair = (last == '{' || last == '(' || last == '[') && !rest.empty() && rest[0] == closerOf((unsigned char)last), mid = d == 0 && (prev == "else" || (prev.rfind("elseif", 0) == 0 && prev.size() > 4 && prev.compare(prev.size() - 4, 4, "then") == 0));
+    if (pair) put(t, text, p, p, "  $\n"); else if (d > 0 && sense::missingEnds(text) > 0 && (rest.empty() || rest[0] == ')' || rest[0] == ',')) put(t, text, p, p, prev.rfind("repeat", 0) == 0 ? "  $\nuntil " : "  $\nend"); else if (d > 0 || mid || last == '{' || last == '(') put(t, text, p, p, "  "); return; }
+  if (S.codePairs && closerOf(c) && p > 0 && text[p - 1] == (char)c && sense::zone(text, p - 1) == 0) {
+    const bool quote = c == '"' || c == '\''; const bool free = !next || isspace((unsigned char)next) || strchr(")]},;", next); const char before = p > 1 ? text[p - 2] : 0;
+    if (free && (!quote || !(wordCh((unsigned char)before) || before == (char)c))) put(t, text, p, p, std::string("$") + closerOf(c)); return; }
+  if (S.codeEnds && c < 128 && isalpha(c)) { const std::string w = trimmed(line); if (w != "end" && w != "else" && w != "elseif" && w != "until") return; int depth = 1; for (int l = cur.mLine - 1; l >= 0; l--) { depth -= sense::missingEnds(lines[l]); if (depth > 0) continue; const size_t want = lines[l].find_first_not_of(" \t"), have = line.find_first_not_of(" \t"); const int ls = p - (int)(have + w.size()); if (want < have) { t->te->Replace(coordOf(text, ls), coordOf(text, p), lines[l].substr(0, want) + w); edited(t); } return; } } }
+
+// ---------------- описание под мышью и переход к объявлению ----------------
+static void goTo(ScriptTab* t, int pos) {
+  sense::Info i; if (!sense::about(t->te->GetText(), pos, world(t), i)) return; const std::string e = fs::ext(i.file); if (e == ".lua") openScript(i.file, i.line >= 0 ? i.line + 1 : 0); else if (e == ".tscn") openScene(i.file); else if (!i.file.empty()) { S.fsSel = i.file; S.fsDir = i.file.substr(0, i.file.rfind('/') + 1); }
+  else if (i.line >= 0) { t->te->SetCursorPosition(i.line, 0); s_focusCode = true; } else { S.winDocs = true; s_docSearch = i.title.substr(0, i.title.find_first_of("(:")); } }
+static const char* kindIcon(const sense::Item& i) {
+  if (!i.icon.empty()) return classdb::get(i.icon) ? classIcon(i.icon) : i.icon.c_str(); if (i.kind == sense::FILE_) return fileIcon(i.name);
+  switch (i.kind) { case sense::METHOD: case sense::FUNC: return "MemberMethod"; case sense::PROP: case sense::LOCAL: case sense::VAR: return "MemberProperty"; case sense::SIGNAL: return "MemberSignal"; case sense::CLASS: return classdb::get(i.name) ? classIcon(i.name) : "Script"; case sense::SNIPPET: return "Key"; default: return "File"; } }
+static ImU32 kindColor(sense::Kind k) { switch (k) { case sense::METHOD: case sense::FUNC: return IM_COL32(120, 200, 255, 255); case sense::SIGNAL: return IM_COL32(255, 190, 100, 255); case sense::CLASS: case sense::NODE: return IM_COL32(130, 230, 180, 255); case sense::KEYWORD: return IM_COL32(255, 130, 150, 255); case sense::SNIPPET: return IM_COL32(230, 210, 130, 255); default: return IM_COL32(215, 222, 235, 255); } }
+static const char* kindName(const sense::Item& i) { static const char* n[] = {"функция", "свойство", "сигнал", "класс", "слово Lua", "", "функция", "", "", "", "", ""}; return n[i.kind]; }
 
 // ---------------- рабочая область ----------------
 struct Func { std::string name; int line; };
@@ -449,7 +293,7 @@ static void scriptMenus(ScriptTab* t) {
     ImGui::EndPopup(); }
   if (ImGui::BeginPopup("m_find")) { if (ImGui::MenuItem("Найти…", "Ctrl+F")) { s_find = true; s_findFocus = true; } if (ImGui::MenuItem("Найти далее", "F3", false, t != nullptr)) findNext(t, false);
     if (ImGui::MenuItem("Найти предыдущее", "Shift+F3", false, t != nullptr)) findNext(t, true); ImGui::EndPopup(); }
-  if (ImGui::BeginPopup("m_go")) { if (ImGui::MenuItem("К строке…", "Ctrl+L")) { s_goto = true; } ImGui::EndPopup(); }
+  if (ImGui::BeginPopup("m_go")) { if (ImGui::MenuItem("К строке…", "Ctrl+L")) { s_goto = true; } if (ImGui::MenuItem("К объявлению", "F12", false, t != nullptr)) goTo(t, posOf(t->te->GetText(), t->te->GetCursorPosition())); ImGui::EndPopup(); }
   // справа
   float bw = 170 * s; ImGui::SetCursorPos({ImGui::GetWindowWidth() - bw - 8 * s, 4 * s});
   if (ImGui::Button("Справка по API (F1)", {bw, 0})) S.winDocs = true;
@@ -483,7 +327,7 @@ void scriptWorkspace() {
   sectionHeader("Кирпичики кода", "Key");
   ImGui::BeginChild("snips", {0, 0}, ImGuiChildFlags_Borders);
   { const char* grp = ""; bool open = false;
-    for (size_t i = 0; i < snippets().size(); i++) { const Snip& sn = snippets()[i];
+    for (size_t i = 0; i < sense::snippets().size(); i++) { const sense::Snip& sn = sense::snippets()[i];
       if (strcmp(grp, sn.group)) { if (open) ImGui::TreePop(); grp = sn.group; open = ImGui::TreeNodeEx(sn.group, ImGuiTreeNodeFlags_SpanAvailWidth | (i < 5 ? ImGuiTreeNodeFlags_DefaultOpen : 0)); }
       if (!open) continue;
       ImGui::PushID((int)i);
@@ -534,24 +378,23 @@ void scriptWorkspace() {
   }
   // редактор
   float statusH = ImGui::GetFrameHeightWithSpacing();
-  // автодополнение: перехват клавиш до того, как их увидит редактор
-  bool acKeys = s_acOpen && !s_acItems.empty() && (ImGui::IsKeyPressed(ImGuiKey_UpArrow) || ImGui::IsKeyPressed(ImGuiKey_DownArrow) || ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_Tab) || ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
+  // подсказки: перехват клавиш до того, как их увидит редактор
+  bool acKeys = s_acOpen && !s_ac.items.empty() && (ImGui::IsKeyPressed(ImGuiKey_UpArrow) || ImGui::IsKeyPressed(ImGuiKey_DownArrow) || ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_Tab) || ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
   if (acKeys) {
-    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) { s_acSel = (s_acSel + (int)s_acItems.size() - 1) % (int)s_acItems.size(); s_acScrollTo = true; }
-    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) { s_acSel = (s_acSel + 1) % (int)s_acItems.size(); s_acScrollTo = true; }
+    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) { s_acSel = (s_acSel + (int)s_ac.items.size() - 1) % (int)s_ac.items.size(); s_acScroll = true; }
+    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) { s_acSel = (s_acSel + 1) % (int)s_ac.items.size(); s_acScroll = true; }
     if (ImGui::IsKeyPressed(ImGuiKey_Escape)) { s_acOpen = false; }
   }
-  t->te->SetHandleKeyboardInputs(!acKeys);
   // что напечатано в этом кадре — запоминаем до Render: редактор сам забирает символы из очереди ввода
-  bool typedWord = false, typedParen = false, forceAc = false;
-  for (int i = 0; i < io.InputQueueCharacters.Size; i++) { ImWchar c = io.InputQueueCharacters[i];
-    if (c == '.' || c == ':' || c == '_' || (c < 128 && isalnum(c)) || c >= 0x80) typedWord = true; if (c == '(' || c == ',') typedParen = true; }
-  if (s_codeFocused && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Space)) forceAc = true;
+  const bool lua = fs::ext(t->path) == ".lua", plain = !io.KeyCtrl && !io.KeySuper; ImWchar typed = 0; bool swallowed = false; const bool enter = s_codeFocused && plain && !acKeys && (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
+  if (lua && s_codeFocused && plain && !acKeys) { if (io.InputQueueCharacters.Size == 1) typed = io.InputQueueCharacters[0]; const bool bs = ImGui::IsKeyPressed(ImGuiKey_Backspace); if ((typed || bs) && typeBefore(t, typed, bs)) { swallowed = true; if (typed) s_hintOn = true; typed = 0; io.InputQueueCharacters.resize(0); } }
+  const bool jump = lua && s_codeFocused && io.KeyCtrl && ImGui::IsMouseClicked(0), forceAc = s_codeFocused && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Space);
+  t->te->SetHandleKeyboardInputs(!acKeys && !swallowed); t->te->SetHandleMouseInputs(!jump);
   ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::ColorConvertU32ToFloat4(IM_COL32(0x12, 0x1a, 0x27, 255)));
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, 0});
   ImGui::PushFont(ui::fontMono);
   ImGui::BeginChild("code", {0, -statusH}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNavInputs);
-  ImVec2 origin = ImGui::GetCursorScreenPos();
+  ImGui::SetWindowFontScale(S.codeZoom); ImVec2 origin = ImGui::GetCursorScreenPos();   // начало текста; прокрутка уже учтена
   int totalLines = t->te->GetTotalLines();
   bool codeFocused = ImGui::IsWindowFocused(); s_codeFocused = codeFocused;
   if (s_focusCode) { ImGui::SetWindowFocus(); s_focusCode = false; }
@@ -560,78 +403,67 @@ void scriptWorkspace() {
   float charW = ImGui::CalcTextSize("#").x;
   if (acKeys && (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_Tab) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter))) acAccept(t);
   if (t->te->IsTextChanged()) {
-    t->editT = S.time; t->isDirty = t->te->GetText() != t->saved;
-    // открыть подсказки после ввода буквы, «.» или «:»
-    if (typedWord) { acUpdate(t, false); s_acOpen = !s_acItems.empty(); s_acSel = 0; } else s_acOpen = false;
-    if (typedParen) s_hintOn = true;
-  } else if (forceAc) { acUpdate(t, true); s_acOpen = !s_acItems.empty(); s_acSel = 0; s_hintOn = true;
-  } else if (s_acOpen && !acKeys && (ImGui::IsMouseClicked(0) || ImGui::IsKeyPressed(ImGuiKey_LeftArrow) || ImGui::IsKeyPressed(ImGuiKey_RightArrow) || ImGui::IsKeyPressed(ImGuiKey_Home) || ImGui::IsKeyPressed(ImGuiKey_End))) s_acOpen = false;
+    edited(t); if (lua && (typed || enter)) typeAfter(t, typed, enter);
+    const bool opens = typed && (typed >= 0x80 || isalnum(typed) || strchr("._:\"'/", (int)typed)); if (lua && opens && S.codeAuto) acUpdate(t, false); else s_acOpen = false;
+    if (typed == '(' || typed == ',') s_hintOn = true;
+  } else if (lua && forceAc) { acUpdate(t, true); s_hintOn = true; }
+  else if (s_acOpen && !acKeys && (ImGui::IsMouseClicked(0) || ImGui::IsKeyPressed(ImGuiKey_LeftArrow) || ImGui::IsKeyPressed(ImGuiKey_RightArrow) || ImGui::IsKeyPressed(ImGuiKey_Home) || ImGui::IsKeyPressed(ImGuiKey_End))) s_acOpen = false;
   if (!codeFocused) s_acOpen = false;
-  auto cur = t->te->GetCursorPosition();
-  float scrollY = ImGui::GetScrollY(), scrollX = ImGui::GetScrollX();
-  ImVec2 caret{origin.x + textStart + cur.mColumn * charW - scrollX, origin.y + cur.mLine * lineH - scrollY};
-  // подпись функции над строкой: show_text(«текст», цвет) — текущий параметр выделен
-  { std::string sig, desc; int arg = 0;
-    if (codeFocused && s_hintOn && callHint(t, sig, desc, arg)) {
-      size_t a = sig.find('('), b = sig.rfind(')');
-      ImGui::SetNextWindowPos({caret.x - 8 * s, caret.y - 4 * s}, ImGuiCond_Always, {0, 1});
-      ImGui::Begin("##callhint", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_NoInputs);
-      GImGuiTextHookOff++;
-      if (a != std::string::npos && b != std::string::npos && b > a) {
-        ImGui::TextUnformatted(sig.substr(0, a + 1).c_str()); std::string params = sig.substr(a + 1, b - a - 1); int k = 0; size_t s0 = 0;
-        while (true) { size_t e = params.find(',', s0); std::string piece = params.substr(s0, e == std::string::npos ? std::string::npos : e - s0 + 1);
-          ImGui::SameLine(0, 0); if (k == arg) ImGui::TextColored({.45f, .85f, 1, 1}, "%s", piece.c_str()); else ImGui::TextDisabled("%s", piece.c_str());
-          if (e == std::string::npos) break; s0 = e + 1; k++; }
-        ImGui::SameLine(0, 0); ImGui::TextUnformatted(sig.substr(b).c_str());
-      } else ImGui::TextUnformatted(sig.c_str());
-      GImGuiTextHookOff--;
-      if (!desc.empty()) { ImGui::PushFont(ui::fontMain); ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 460 * s); ImGui::TextDisabled("%s", desc.c_str()); ImGui::PopTextWrapPos(); ImGui::PopFont(); }
-      ImGui::End();
-    } else s_hintOn = false; }
-  if (s_acOpen && !s_acItems.empty()) {
-    ImVec2 p{origin.x + textStart + s_acAt.mColumn * charW - scrollX, caret.y + lineH + 2};
-    ImGui::SetNextWindowPos(p); ImGui::SetNextWindowSizeConstraints({340 * s, 0}, {620 * s, 380 * s});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {4 * s, 4 * s});
-    ImGui::Begin("##autocomplete", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_Tooltip);
-    ImGui::BeginChild("acl", {std::max(340 * s, 0.f), std::min((float)s_acItems.size(), 9.f) * ImGui::GetTextLineHeightWithSpacing() + 4 * s}, ImGuiChildFlags_None);
-    for (int i = 0; i < (int)s_acItems.size(); i++) { ImGui::PushID(i); bool on = i == s_acSel; const AcItem& it = s_acItems[i];
-      ImVec2 rp = ImGui::GetCursorScreenPos();
-      GImGuiTextHookOff++; bool click = ImGui::Selectable(("##" + it.name).c_str(), on); GImGuiTextHookOff--;
-      ImDrawList* dl = ImGui::GetWindowDrawList(); float is = 14 * s, rh = ImGui::GetTextLineHeight();
-      { ui::Icon ic = ui::icon(kindIcon(it)); if (ic.ok) dl->AddImage(ic.tex, {rp.x + 2 * s, rp.y + (rh - is) * .5f}, {rp.x + 2 * s + is, rp.y + (rh + is) * .5f}, ic.uv0, ic.uv1); }
-      // совпадающая часть имени ярче
-      ImU32 cMain = on ? IM_COL32(255, 255, 255, 255) : IM_COL32(215, 222, 235, 255);
-      GImGuiTextHookOff++; dl->AddText({rp.x + is + 8 * s, rp.y}, cMain, it.name.c_str()); GImGuiTextHookOff--;
-      if (it.kind == AK_SNIPPET || !it.sig.empty()) { std::string r = it.kind == AK_SNIPPET ? it.sig : it.kind == AK_PROP || it.kind == AK_SIGNAL ? kindName(it.kind) : "";
-        if (!r.empty()) {
-          float w = ImGui::CalcTextSize(r.c_str()).x; float x2 = rp.x + ImGui::GetContentRegionAvail().x - w - 4 * s;
-          if (x2 > rp.x + is + 16 * s + ImGui::CalcTextSize(it.name.c_str()).x) dl->AddText({x2, rp.y}, IM_COL32(120, 132, 150, 255), r.c_str()); } }
-      if (click) { s_acSel = i; acAccept(t); ImGui::PopID(); break; }
-      if (on && s_acScrollTo) { ImGui::SetScrollHereY(); s_acScrollTo = false; } ImGui::PopID(); }
+  const auto cur = t->te->GetCursorPosition(); const ImVec2 caret{origin.x + textStart + cur.mColumn * charW, origin.y + cur.mLine * lineH};
+  const std::string text = t->te->GetText(); const ImGuiWindowFlags tipFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_Tooltip;
+  // замечания: волнистая линия под словом
+  if (S.codeWarn && t->checked == text) for (auto& w : t->warns) { const float y = origin.y + (w.line + 1) * lineH - 2; if (y < ImGui::GetWindowPos().y || y > ImGui::GetWindowPos().y + ImGui::GetWindowHeight()) continue; size_t p = posOf(text, {w.line, 0}); const std::string ln = text.substr(p, text.find('\n', p) - p);
+    const float x0 = origin.x + textStart + columnOf(ln, w.from, 2) * charW, x1 = origin.x + textStart + columnOf(ln, w.to, 2) * charW; for (float x = x0; x < x1; x += 4 * s) ImGui::GetWindowDrawList()->AddLine({x, y}, {std::min(x + 2 * s, x1), y - 2 * s}, IM_COL32(255, 200, 90, 255), 1.2f * s), ImGui::GetWindowDrawList()->AddLine({std::min(x + 2 * s, x1), y - 2 * s}, {std::min(x + 4 * s, x1), y}, IM_COL32(255, 200, 90, 255), 1.2f * s); }
+  // мышь над словом: описание; Ctrl+щелчок или F12 — к объявлению
+  if (lua) { const ImVec2 m = io.MousePos; int over = -1; const int ml = (int)floorf((m.y - origin.y) / lineH), mc = (int)floorf((m.x - origin.x - textStart) / charW);
+    if (ImGui::IsWindowHovered() && ml >= 0 && ml < totalLines && mc >= 0) { over = posOf(text, {ml, mc}); if (coordOf(text, over).mColumn < mc || over >= (int)text.size() || text[over] == '\n') over = -1; }
+    if (jump && over >= 0) { goTo(t, over); ImGui::EndChild(); ImGui::PopFont(); ImGui::PopStyleVar(); ImGui::PopStyleColor(); ImGui::EndGroup(); attachDialog(); return; }
+    if (codeFocused && ImGui::IsKeyPressed(ImGuiKey_F12)) goTo(t, posOf(text, cur));
+    static int was = -1; static double since = 0; static sense::Info info; static bool have = false; static std::string why;
+    if (over < 0 || io.MouseDelta.x != 0 || io.MouseDelta.y != 0 || io.MouseDown[0]) { if (over < 0 || !have || over < info.from || over >= info.to) was = -1, have = false, since = S.time; }
+    if (over >= 0 && was < 0 && S.time - since > .35 && !s_acOpen) { was = over; info = {}; have = S.codeTips && sense::about(text, over, world(t), info); info.node = nullptr; why.clear(); if (t->checked == text) for (auto& w : t->warns) { int p = posOf(text, {w.line, 0}); if (over >= p + w.from && over < p + w.to) why = w.msg, info.from = p + w.from, info.to = p + w.to; } if (t->errLine == ml + 1) why = t->errMsg, info.from = over, info.to = over + 1; have |= !why.empty(); }
+    if (over >= 0 && was >= 0 && have) { ImGui::PushFont(ui::fontMain); ImGui::BeginTooltip(); ImGui::PushTextWrapPos(520 * s); if (!why.empty()) ImGui::TextColored({1, .78f, .35f, 1}, "%s", why.c_str());
+      if (!info.title.empty()) { GImGuiTextHookOff++; ImGui::TextColored({.45f, .85f, 1, 1}, "%s", info.title.c_str()); GImGuiTextHookOff--; } if (!info.desc.empty()) ImGui::TextUnformatted(info.desc.c_str()); if (info.line >= 0 || !info.file.empty()) ImGui::TextDisabled("Ctrl+щелчок — к объявлению"); ImGui::PopTextWrapPos(); ImGui::EndTooltip(); ImGui::PopFont(); } }
+  // подпись функции над строкой: текущий параметр выделен
+  { static std::string ht; static int hp = -1; static bool ok = false; static sense::Hint h; const int p = posOf(text, cur); if (s_hintOn && (ht != text || hp != p)) { ht = text; hp = p; ok = sense::callHint(text, p, world(t), h); } if (hp != p || ht != text || !ok) s_hintOn = false;
+    if (codeFocused && s_hintOn) { ImGui::SetNextWindowPos({caret.x - 8 * s, caret.y - 4 * s}, ImGuiCond_Always, {0, 1}); ImGui::Begin("##callhint", nullptr, tipFlags | ImGuiWindowFlags_NoInputs); GImGuiTextHookOff++;
+      const size_t a = h.sig.find('('), b = h.sig.rfind(')'); ImGui::TextUnformatted(h.sig.substr(0, a + 1).c_str()); int k = 0, d = 0; std::string piece;
+      for (size_t i = a + 1; i <= b; i++) { const char c = h.sig[i]; if (i < b) piece += c; if (c == '(') d++; if (c == ')') d--; if (i == b || (c == ',' && d == 0)) { ImGui::SameLine(0, 0); if (k == h.arg) ImGui::TextColored({.45f, .85f, 1, 1}, "%s", piece.c_str()); else ImGui::TextDisabled("%s", piece.c_str()); piece.clear(); k++; } }
+      ImGui::SameLine(0, 0); ImGui::TextUnformatted(h.sig.substr(b).c_str()); GImGuiTextHookOff--;
+      if (!h.desc.empty()) { ImGui::PushFont(ui::fontMain); ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 460 * s); ImGui::TextDisabled("%s", h.desc.c_str()); ImGui::PopTextWrapPos(); ImGui::PopFont(); }
+      ImGui::End(); } }
+  if (s_acOpen && !s_ac.items.empty()) {
+    const Coord at = coordOf(text, s_ac.from); const float rh = ImGui::GetTextLineHeightWithSpacing(), h = std::min((float)s_ac.items.size(), 10.f) * rh + 4 * s, w = 480 * s; const ImVec2 vp = ImGui::GetMainViewport()->Size; const bool up = caret.y + lineH + h + 130 * s > vp.y && caret.y > h;   // не помещается снизу — сверху
+    ImGui::SetNextWindowPos({std::max(4.f, std::min(origin.x + textStart + at.mColumn * charW, vp.x - w - 12 * s)), up ? caret.y - 2 : caret.y + lineH + 2}, ImGuiCond_Always, {0, up ? 1.f : 0.f});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {4 * s, 4 * s}); ImGui::Begin("##autocomplete", nullptr, tipFlags); ImGui::BeginChild("acl", {w, h}, ImGuiChildFlags_None);
+    for (int i = 0; i < (int)s_ac.items.size(); i++) { ImGui::PushID(i); const bool on = i == s_acSel; const sense::Item& it = s_ac.items[i]; const ImVec2 rp = ImGui::GetCursorScreenPos();
+      GImGuiTextHookOff++; const bool click = ImGui::Selectable("##it", on); ImDrawList* dl = ImGui::GetWindowDrawList(); const float is = 14 * s, th = ImGui::GetTextLineHeight(); float x = rp.x + is + 8 * s;
+      { ui::Icon ic = ui::icon(kindIcon(it)); if (ic.ok) dl->AddImage(ic.tex, {rp.x + 2 * s, rp.y + (th - is) * .5f}, {rp.x + 2 * s + is, rp.y + (th + is) * .5f}, ic.uv0, ic.uv1); }
+      size_t hi = 0; for (size_t c = 0; c < it.name.size();) { const bool hit = hi < it.hit.size() && it.hit[hi] == (int)c; size_t e = c + 1; if (hit) hi++; while (e < it.name.size() && ((it.name[e] & 0xC0) == 0x80 || (hi < it.hit.size() && it.hit[hi] == (int)e) == hit)) { if (hi < it.hit.size() && it.hit[hi] == (int)e) hi++; e++; }   // совпавшие буквы — белые
+        dl->AddText({x, rp.y}, hit ? IM_COL32(255, 255, 255, 255) : (kindColor(it.kind) & 0x00FFFFFF) | 0xCC000000, it.name.c_str() + c, it.name.c_str() + e); if (hit) dl->AddText({x + .6f, rp.y}, IM_COL32(255, 255, 255, 255), it.name.c_str() + c, it.name.c_str() + e); x += ImGui::CalcTextSize(it.name.c_str() + c, it.name.c_str() + e).x; c = e; }
+      GImGuiTextHookOff--; const std::string side = it.kind == sense::METHOD || it.kind == sense::FUNC ? (it.sig.find('(') != std::string::npos ? it.sig.substr(it.sig.find('(')) : "") : it.sig.empty() || it.sig == "свойство" ? i18n::tr(kindName(it)) : i18n::tr(it.sig.c_str());
+      if (!side.empty()) { const float sw = ImGui::CalcTextSize(side.c_str()).x, room = rp.x + w - 16 * s - x - 14 * s; if (room > 30 * s) { dl->PushClipRect({x, rp.y}, {rp.x + w - 14 * s, rp.y + th + 2}, true); GImGuiTextHookOff++; dl->AddText({sw < room ? rp.x + w - 16 * s - sw : x + 14 * s, rp.y}, IM_COL32(120, 132, 150, 255), side.c_str()); GImGuiTextHookOff--; dl->PopClipRect(); } }
+      if (click) { s_acSel = i; acAccept(t); s_focusCode = true; ImGui::PopID(); break; } if (on && s_acScroll) { ImGui::SetScrollHereY(); s_acScroll = false; } ImGui::PopID(); }
     ImGui::EndChild();
-    if (s_acSel < (int)s_acItems.size()) { const AcItem& it = s_acItems[s_acSel]; ImGui::Separator();
-      if (!it.sig.empty() && it.kind != AK_PROP && it.kind != AK_SIGNAL && it.kind != AK_SNIPPET) { GImGuiTextHookOff++; ImGui::TextColored({.45f, .85f, 1, 1}, "%s", it.sig.c_str()); GImGuiTextHookOff--; }
-      else if (it.kind == AK_SIGNAL) { GImGuiTextHookOff++; ImGui::TextColored({.95f, .75f, .4f, 1}, "%s", it.sig.c_str()); GImGuiTextHookOff--; }
-      ImGui::PushFont(ui::fontMain); ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 560 * s);
-      if (it.kind == AK_SNIPPET && it.snip) { ImGui::TextDisabled("%s", it.desc.c_str()); ImGui::PushFont(ui::fontMono); GImGuiTextHookOff++; std::string c = it.snip; c.erase(std::remove(c.begin(), c.end(), '$'), c.end()); ImGui::TextColored({.75f, .8f, .9f, 1}, "%s", c.c_str()); GImGuiTextHookOff--; ImGui::PopFont(); }
-      else if (!it.desc.empty()) ImGui::TextDisabled("%s", it.desc.c_str());
-      ImGui::TextDisabled("Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — открыть снова");
-      ImGui::PopTextWrapPos(); ImGui::PopFont(); }
-    ImGui::End(); ImGui::PopStyleVar();
-  }
+    if (s_acSel < (int)s_ac.items.size()) { const sense::Item& it = s_ac.items[s_acSel]; ImGui::Separator(); ImGui::PushFont(ui::fontMain); ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + w);
+      if (it.sig.find('(') != std::string::npos) { GImGuiTextHookOff++; ImGui::TextColored({.45f, .85f, 1, 1}, "%s", it.sig.c_str()); GImGuiTextHookOff--; } if (!it.desc.empty()) ImGui::TextUnformatted(it.desc.c_str());
+      if (it.snip) { ImGui::PushFont(ui::fontMono); GImGuiTextHookOff++; std::string c = it.snip; c.erase(std::remove(c.begin(), c.end(), '$'), c.end()); ImGui::TextColored({.75f, .8f, .9f, 1}, "%s", c.c_str()); GImGuiTextHookOff--; ImGui::PopFont(); }
+      ImGui::TextDisabled("Enter или Tab — вставить, Esc — закрыть, Ctrl+Space — открыть снова"); ImGui::PopTextWrapPos(); ImGui::PopFont(); }
+    ImGui::End(); ImGui::PopStyleVar(); }
   ImGui::EndChild();
   ImGui::PopFont(); ImGui::PopStyleVar(); ImGui::PopStyleColor();
-  // проверка синтаксиса через 0.4 с после правки
-  if (fs::ext(t->path) == ".lua" && S.time - t->editT > .4) {
-    std::string text = t->te->GetText();
-    if (text != t->checked) { t->checked = text; int line = 0; std::string msg;
-      if (!lapi::checkSyntax(text, t->path, &line, &msg)) { t->errLine = std::max(line, 1); t->errMsg = msg; TextEditor::ErrorMarkers m; m[t->errLine] = msg; t->te->SetErrorMarkers(m); }
-      else { t->errLine = 0; t->errMsg.clear(); t->te->SetErrorMarkers({}); } }
-  }
+  // проверка через 0.4 с после правки: сначала синтаксис, затем опечатки в именах, путях, действиях
+  if (lua && S.time - t->editT > .4) { std::string now = t->te->GetText();
+    if (now != t->checked) { t->checked = now; int line = 0; std::string msg; TextEditor::ErrorMarkers m; t->errLine = 0; t->errMsg.clear(); t->warns.clear();
+      if (!lapi::checkSyntax(now, t->path, &line, &msg)) { t->errLine = clampi(line, 1, t->te->GetTotalLines()); auto lines = t->te->GetTextLines(); t->errMsg = sense::friendlier(lines[t->errLine - 1], msg); m[t->errLine] = t->errMsg; }
+      else if (S.codeWarn) t->warns = sense::check(now, world(t));
+      t->te->SetErrorMarkers(m); } }
   // строка состояния
   ImGui::Separator();
   ImGui::AlignTextToFramePadding();
   if (t->errLine > 0) { ui::image("StatusError"); ImGui::SameLine(); ImGui::TextColored({1, .45f, .45f, 1}, "Строка %d: %s", t->errLine, t->errMsg.c_str()); if (ImGui::IsItemClicked()) t->te->SetCursorPosition(t->errLine - 1, 0); ui::tooltip("Щелчок — перейти к строке"); }
+  else if (!t->warns.empty() && S.codeWarn) { size_t k = 0; while (k + 1 < t->warns.size() && t->warns[k].line < cur.mLine) k++; const sense::Warn& w = t->warns[k]; ui::image("StatusWarning"); ImGui::SameLine(); ImGui::TextColored({1, .8f, .4f, 1}, "Строка %d: %s", w.line + 1, w.msg.c_str());
+    if (ImGui::IsItemClicked()) { size_t n = t->warns[k].line == cur.mLine && t->warns.size() > 1 ? (k + 1) % t->warns.size() : k; t->te->SetCursorPosition(t->warns[n].line, 0); s_focusCode = true; } ui::tooltip("Щелчок — перейти к строке, ещё раз — к следующему замечанию"); if (t->warns.size() > 1) { ImGui::SameLine(); ImGui::TextDisabled("(всего замечаний: %d)", (int)t->warns.size()); } }
   else { ui::image("StatusSuccess"); ImGui::SameLine(); ImGui::TextDisabled("Ошибок нет"); }
   char st[96]; snprintf(st, sizeof st, "%s   Строка %d, столбец %d   Lua 5.4", t->dirty() ? "изменён" : "", cur.mLine + 1, cur.mColumn + 1);
   ImGui::SameLine(std::max(ImGui::GetCursorPosX() + 20 * s, ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(st).x - 8 * s)); ImGui::TextDisabled("%s", st);
@@ -646,7 +478,7 @@ void scriptWorkspace() {
 void scriptDialogs() { if (S.ws != 2) attachDialog(); }
 
 // ---------------- справка ----------------
-static std::string s_docSearch; static std::string s_docSel = "Первые шаги";
+static std::string s_docSel = "Первые шаги";
 static void firstSteps() {
   auto H = [](const char* t) { ImGui::Spacing(); ImGui::PushFont(ui::fontBold); ImGui::TextUnformatted(t); ImGui::PopFont(); };
   auto P = [](const char* t) { ImGui::TextWrapped("%s", t); };

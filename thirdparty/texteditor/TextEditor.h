@@ -298,6 +298,8 @@ public:
 
 	void InsertText(const std::string& aValue, int aCursor = -1);
 	void InsertText(const char* aValue, int aCursor = -1);
+	void Replace(const Coordinates& aFrom, const Coordinates& aTo, const std::string& aText);	// Quanta
+	int GetCursorCount() const { return mState.mCurrentCursor + 1; }	// Quanta
 
 	void MoveUp(int aAmount = 1, bool aSelect = false);
 	void MoveDown(int aAmount = 1, bool aSelect = false);

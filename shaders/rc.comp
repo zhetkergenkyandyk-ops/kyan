@@ -5,19 +5,21 @@ vec3 rtSky(vec3 d);
 #include "rt.glsl"
 #include "rc.glsl"
 layout(local_size_x = 64) in;
-layout(push_constant) uniform PC { float fast; float maxDist; float pad0, pad1; } pc;   // fast — свет меняется: копить меньше кадров
+layout(push_constant) uniform PC { float cap; float maxDist; float share; float pad1; } pc;   // cap — свет или сцена изменились: старое весит не больше стольких кадров; share — какую долю просящих обновить
 layout(set = 1, binding = 10) uniform samplerCube tEnv;
 vec3 skyL(vec3 d, float lod) { int m = int(uAmb.w + 0.5); return (m == 1 ? uAmb.rgb : m == 2 ? vec3(0) : textureLod(tEnv, d, lod).rgb) * uMisc.x; }
 vec3 rtSky(vec3 d) { return skyL(d, 0.0); }
 void main() {
-  uint i = gl_GlobalInvocationID.x; if (i >= uint(rc.length()) || rc[i].key == 0u) return;
-  uint fr = uint(uJitter.z), age = fr - rc[i].seen, nc = rc[i].nc, cnt = nc & 255u;
+  uint i = gl_GlobalInvocationID.x; if (i == 0u || i >= uint(rc.length()) || rc[i].key == 0u) return;
+  uint fr = uint(uJitter.z), age = fr - rc[i].seen, nc = rc[i].nc, cnt = min(nc & 255u, uint(pc.cap));
   if (age > 600u) { rc[i].key = 0u; rc[i].nc = 0u; return; }                      // давно не нужна — место свободно
-  if (age > 4u || (cnt >= 8u && ((i * 7u + fr) & 3u) != 0u)) return;            // устоявшиеся — раз в 4 кадра
+  if (cnt != (nc & 255u)) rc[i].nc = (nc & ~255u) | cnt;
+  if (age > (cnt < 8u ? 1u : 4u) || (cnt >= 8u && ((i * 7u + fr) & 3u) != 0u)) return;   // устоявшиеся — раз в 4 кадра
+  atomicAdd(rc[0].seen, 1u); if (cnt > 2u && hash12(vec2(float(i & 2047u) + 0.5, float((i >> 11u) + fr * 13u % 8191u) + 0.5)) > pc.share) return;   // не хватает бюджета — в другой раз; новые — всегда
   vec3 P = rc[i].P, N = rcN(nc), O = P + N * 0.02; vec2 id = vec2(float(i & 1023u), float(i >> 10u));
   vec3 dir = rcDirect(P, N, rtRand(id, 5.0).x), d = rtCosine(N, rtRand(id, 9.0)), L; RtHit h = rtTrace(O, d, pc.maxDist);
   if (!h.hit) L = skyL(d, uAtmo.w * 0.5);
   else { int j = rcTouch(h.P, h.N, rtRand(id, 21.0)); L = h.em + h.alb * (rcReady(j) ? rc[j].dir + rc[j].ind : rcDirect(h.P, h.N, rtRand(id, 33.0).x)); }
-  L = min(L, vec3(32.0)); cnt = min(cnt + 1u, uint(pc.fast > 0.5 ? min(6.0, uTune.w) : uTune.w)); float k = 1.0 / float(cnt);
+  L = min(L, vec3(32.0)); cnt = min(cnt + 1u, uint(uTune.w)); float k = 1.0 / float(cnt);
   rc[i].dir = mix(rc[i].dir, dir, k); rc[i].ind = mix(rc[i].ind, L, k); rc[i].nc = (rc[i].nc & ~255u) | cnt;
 }

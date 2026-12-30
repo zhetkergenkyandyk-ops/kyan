@@ -1,5 +1,6 @@
 // Внутреннее состояние редактора (общее для панелей)
 #pragma once
+#include "sense.h"
 #include "editor.h"
 #include "ui.h"
 #include "../core/util.h"
@@ -33,7 +34,7 @@ struct SceneTab {
 };
 struct ScriptTab {
   std::string path; std::unique_ptr<TextEditor> te; std::string saved; int64_t mtime = 0;
-  int errLine = 0; std::string errMsg; std::string checked; double editT = 0; bool isDirty = false, conflict = false;
+  int errLine = 0; std::string errMsg; std::string checked; std::vector<sense::Warn> warns; double editT = 0; bool isDirty = false, conflict = false;
   bool dirty() const { return isDirty; }
 };
 struct ScriptInfo { int64_t mt = -1; std::vector<lapi::Export> ex; std::string err; };
@@ -70,6 +71,8 @@ struct State {
   float dragSpeed = 1;                     // множитель скорости перетаскивания чисел (Shift — ×10, Alt — ×0,1)
   bool allProps = true;                    // показывать все свойства сразу (без «Ещё N свойств»)
   float nudgeT = .1f;                      // шаг стрелок/PgUp/PgDn при выключенной привязке, м
+  // редактор кода (Настройки редактора → Код)
+  bool codeAuto = true, codePairs = true, codeEnds = true, codeWarn = true, codeTips = true; float codeZoom = 1;   // подсказки при наборе, парные скобки, сам end, замечания, описание под мышью, размер букв
   // оболочка: панели и инструменты
   // по умолчанию открыто только нужное каждый день; остальное — «Вид → Панели» или кнопка «Панели» слева
   bool pAssets = false, pProfiler = false, pConsole = false, pRender = false, pSearch = false, pTodo = false, pStats = false, pCheck = false, pParts = true, pAnim = false;
@@ -104,6 +107,7 @@ void markAllDirty();
 // файлы сцен
 void newScene();
 bool openScene(const std::string& res);
+void settingsWindow();
 void openSettings(const std::string& tab);   // окно «Настройки проекта» на вкладке: general, fundamentals, physics, input, autoload
 bool saveTab(SceneTab* t, bool as);
 void saveAll();

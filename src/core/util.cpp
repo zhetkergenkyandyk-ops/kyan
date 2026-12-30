@@ -41,6 +41,12 @@ void logf(const char* fmt, ...) { LOGV(LogLevel::Info) }
 void logw(const char* fmt, ...) { LOGV(LogLevel::Warning) }
 void loge(const char* fmt, ...) { LOGV(LogLevel::Error) }
 
+std::string lowerU8(const std::string& s) {
+  std::string r = s; for (size_t i = 0; i < r.size(); i++) { unsigned char c = r[i], d = i + 1 < r.size() ? r[i + 1] : 0;
+    if (c == 0xD0 && d >= 0x90 && d <= 0x9F) r[++i] = (char)(d + 0x20); else if (c == 0xD0 && d >= 0xA0 && d <= 0xAF) { r[i] = (char)0xD1; r[++i] = (char)(d - 0x20); }
+    else if ((c == 0xD0 && d == 0x81) || (c == 0xD1 && d == 0x91)) { r[i] = (char)0xD0; r[++i] = (char)0xB5; } else if (c < 0x80) r[i] = (char)tolower(c); }
+  return r;   // длина та же: место буквы не сдвигается
+}
 double nowSec() { using namespace std::chrono; return duration<double>(steady_clock::now().time_since_epoch()).count(); }
 static std::atomic<uint32_t> g_rs{0x9E3779B9u};
 float frand() { uint32_t x = g_rs.load(); x ^= x << 13; x ^= x >> 17; x ^= x << 5; g_rs.store(x); return (x >> 8) * (1.f / 16777216.f); }
