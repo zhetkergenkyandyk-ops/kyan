@@ -401,8 +401,8 @@ void scriptWorkspace() {
   t->te->Render(t->path.c_str(), codeFocused);
   float lineH = ImGui::GetTextLineHeightWithSpacing(); char nb[16]; snprintf(nb, 16, " %d ", totalLines); float textStart = ImGui::CalcTextSize(nb).x + 10;
   float charW = ImGui::CalcTextSize("#").x;
-  if (acKeys && (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_Tab) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter))) acAccept(t);
-  if (t->te->IsTextChanged()) {
+  if (acKeys && (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_Tab) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter))) acAccept(t);   // может сразу открыть следующий список: пути внутри get_node("")
+  else if (t->te->IsTextChanged()) {
     edited(t); if (lua && (typed || enter)) typeAfter(t, typed, enter);
     const bool opens = typed && (typed >= 0x80 || isalnum(typed) || strchr("._:\"'/", (int)typed)); if (lua && opens && S.codeAuto) acUpdate(t, false); else s_acOpen = false;
     if (typed == '(' || typed == ',') s_hintOn = true;

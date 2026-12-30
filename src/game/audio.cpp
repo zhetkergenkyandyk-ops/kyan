@@ -2,6 +2,9 @@
 #define MA_NO_GENERATION
 #define MINIAUDIO_IMPLEMENTATION
 #include <miniaudio.h>
+#undef near   // windows.h занимает эти слова макросами
+#undef far
+#undef small
 #include "audio.h"
 #include "runtime.h"
 #include "../core/util.h"
