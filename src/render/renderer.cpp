@@ -50,6 +50,7 @@ struct View {
   bool fullFx = false;   // «кино»: AO, непрямой свет и отражения — в полном внутреннем разрешении, а не в половинном
   gpu::Image alb, nrm, vel, em, depth, hdr, ao[2], gi[2], ssr, taa[2], dofOut, fwdCopy, out, lumLog, lum[2], bloom[6]; int nBloom = 0;
   gpu::Image vol[2], volInt; int volCur = 0; bool volValid = false;   // объёмный туман: фроксели (2 кадра — для репроекции) и интеграл
+  gpu::Image cloud; uint32_t cloudN = 0; vec3 cloudAt[64], cloudSun; vec4 cloud0;   // панорама облаков: сколько кадров копится, где был взгляд относительно облаков
   int cur = 0; bool reset = true; mat4 prevVP; bool hasPrev = false; uint32_t frame = 0;
   // отсечение невидимых: иерархическая глубина кадра → буфер процессора (читается через FRAMES кадров, когда GPU уже закончил)
   gpu::Image hiz[2]; int hizCur = 0; bool hizPrevOK = false; int hizPW = 0, hizPH = 0; mat4 hizPrevVP; gpu::Buffer hizBuf[gpu::FRAMES];   // hiz: этот кадр и прошлый (проверка кластеров)
@@ -83,7 +84,7 @@ static VkPipeline pLightSW = VK_NULL_HANDLE, pRtGISW = VK_NULL_HANDLE, pRtReflSW
 static VkPipeline pRC = VK_NULL_HANDLE, pRCSW = VK_NULL_HANDLE, pAtrous = VK_NULL_HANDLE, pAtrousRefl = VK_NULL_HANDLE;   // мировой кэш света; шумоподавление
 static VkPipeline cLightRT = VK_NULL_HANDLE, cRtGI = VK_NULL_HANDLE, cRtRefl = VK_NULL_HANDLE;       // выбранные на этот кадр
 static VkPipeline pMeshPick = VK_NULL_HANDLE, pMeshDSPick = VK_NULL_HANDLE, pFwdPick = VK_NULL_HANDLE, pFwdDSPick = VK_NULL_HANDLE, pOutline = VK_NULL_HANDLE, pSelMask = VK_NULL_HANDLE; static bool s_pickPipes = false;   // только для вьюпорта редактора (создаются при первом выборе)
-static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano, vsmDummy;
+static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, vsmDummy;
 static gpu::Image ltcTex[2]; static uint32_t s_ltc[2] = {0, 0}, s_psRaw = 0; static bool s_psRawOK = false;   // площадной свет (LTC); слои атласа ламп в bindless (PCSS)
 static int PSRES = 512, PSLOTS = 0;   // атлас теней ламп: мест по 6 граней — растёт, когда ламп с тенями больше (lampSlots)
 // место атласа → лампа и подписи граней
@@ -143,8 +144,8 @@ void init() {
   { gpu::PipeDesc f; f.vs = "mesh.vert"; f.fs = "mesh_fwd.frag"; f.colors = {F_HDR}; f.depth = F_D; f.depthTest = true; f.depthWrite = false; f.cmp = VK_COMPARE_OP_GREATER;
     f.cull = VK_CULL_MODE_BACK_BIT; f.front = VK_FRONT_FACE_COUNTER_CLOCKWISE; f.vl = gpu::VL_MODEL; f.blend = gpu::B_PREMUL; pFwd = gpu::graphics(f); f.cull = VK_CULL_MODE_NONE; pFwdDS = gpu::graphics(f); }
   pCopyD = fsPipe("copy_depth.frag", F_HDR); pHiZ = fsPipe("hiz.frag", VK_FORMAT_R32_SFLOAT);
-  pClouds = fsPipe("clouds.frag", F_HDR); pBlurGI = fsPipe("blur_gi.frag", F_HDR); pDOF = fsPipe("dof.frag", F_HDR);
-  { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "ssgi.frag"; g.colors = {F_AO, F_HDR}; pSSGI = gpu::graphics(g); } cloudPano = gpu::image(512, 128, F_HDR, U_RT);
+  pClouds = gpu::compute("clouds.comp"); pBlurGI = fsPipe("blur_gi.frag", F_HDR); pDOF = fsPipe("dof.frag", F_HDR);
+  { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "ssgi.frag"; g.colors = {F_AO, F_HDR}; pSSGI = gpu::graphics(g); }
   // объёмный GI: вокселизация — без целей рендера, запись из фрагментного шейдера (если устройство умеет)
   if (gpu::fragStores) { gpu::PipeDesc x; x.vs = "mesh_vx.vert"; x.fs = "mesh_vx.frag"; x.vl = gpu::VL_MODEL; x.cull = VK_CULL_MODE_NONE; pVoxel = gpu::graphics(x); }
   pVxClear = gpu::compute("vx_clear.comp"); pVxInject = gpu::compute("vx_inject.comp"); pVxMip = gpu::compute("vx_mip.comp"); pVxGI = fsPipe("vxgi.frag", F_HDR);
@@ -266,6 +267,7 @@ void freeView(View* v) {
   for (gpu::Image* im : {&v->alb, &v->nrm, &v->vel, &v->em, &v->depth, &v->hdr, &v->ao[0], &v->ao[1], &v->gi[0], &v->gi[1], &v->ssr, &v->taa[0], &v->taa[1], &v->dofOut, &v->fwdCopy, &v->out, &v->lumLog, &v->lum[0], &v->lum[1]}) gpu::destroy(*im);
   for (auto& b : v->bloom) gpu::destroy(b);
   for (gpu::Image* im : {&v->vol[0], &v->vol[1], &v->volInt, &v->hiz[0], &v->hiz[1]}) gpu::destroy(*im);
+  gpu::destroy(v->cloud);
   for (auto& b : v->hizBuf) gpu::destroy(b);
   for (auto& b : v->cluCmd) gpu::destroy(b); for (auto& b : v->cluStat) gpu::destroy(b);
   for (gpu::Image* im : {&v->vxAlb, &v->vxNrm, &v->vxEm, &v->vxRad, &v->vxSh, &v->vsmAtlas, &v->vsmStage, &v->vsmDyn}) gpu::destroy(*im);
@@ -282,7 +284,7 @@ uint32_t viewTex(View* v) { return v ? v->outTex : 0; }
 gpu::Image* viewImage(View* v) { return v ? &v->out : nullptr; }
 void viewSize(View* v, int& w, int& h) { w = v ? v->w : 0; h = v ? v->h : 0; }
 void resetHistory(View* v) { if (v) v->reset = true; }
-void rewind(View* v) { if (!v) return; v->reset = true; v->frame = 0; v->hasPrev = v->hizPrevOK = v->rtValid = v->volValid = v->vxValid = false; v->rtSeen = v->vxSeen = 0; }
+void rewind(View* v) { if (!v) return; v->reset = true; v->frame = 0; v->hasPrev = v->hizPrevOK = v->rtValid = v->volValid = v->vxValid = false; v->rtSeen = v->vxSeen = v->cloudN = 0; }
 void setScale(View* v, float s) {
   if (!v) return; s = clampf(s, .25f, 2.f); if (std::fabs(s - v->scale) < 1e-3f) return;
   float was = std::min(v->scale, maxScale(v)); v->scale = s;
@@ -834,7 +836,26 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       s_lutHash = lh; s_skyHash = 0;
     }
     // облака: панорама верхней полусферы (каждый кадр — ветер); свет неба — из той же модели неба
-    if (cloudsOn) fsPass(c, cloudPano, pClouds, {T(17, cloudNoise, gpu::S_LINEAR_REPEAT), T(13, lutS, gpu::S_LINEAR_REPEAT), T(14, lutT)});
+    if (cloudsOn) {
+      const int cw = s_tune.cloudRes > 0 ? s_tune.cloudRes : q >= 4 ? 2048 : 1024, ch = cw / 4;
+      if (!v->cloud.img || (int)v->cloud.w != cw) { gpu::destroy(v->cloud); v->cloud = gpu::image(cw, ch, F_HDR, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT); v->cloudN = 0; }
+      const vec3 at{cam.pos.x + F.cloud1.x, cam.pos.y, cam.pos.z + F.cloud1.y}; const vec3 was = v->cloudAt[(v->cloudN + 63) & 63]; const float mv = length(at - was), sd = length(sun.dir - v->cloudSun);
+      auto jump = [&](float a, float b) { return std::fabs(a - b) > .03f * std::max(std::fabs(a), std::fabs(b)); };
+      // облака поменялись рывком (новая сцена, ползунок в редакторе, прыжок камеры) — вся панорама сразу; иначе по частям: чем быстрее движение, тем крупнее части
+      if (mv > 300 || sd > .035f || jump(F.cloud0.x, v->cloud0.x) || jump(F.cloud0.y, v->cloud0.y) || jump(F.cloud0.z, v->cloud0.z) || jump(F.cloud0.w, v->cloud0.w)) v->cloudN = 0;
+      int K = 1; float w = 1, lap = 0; const uint32_t n = v->cloudN;
+      if (n) {
+        const float texels = mv / std::max(F.cloud0.z - std::max(cam.pos.y, 0.f), 200.f) * (float)cw / 6.2832f; int most = s_tune.cloudParts > 0 ? s_tune.cloudParts : q >= 4 ? 32 : 16; if (n <= 16) most = std::min(most, 4);
+        for (K = most; K > (texels > 10 ? 1 : 4) && (texels * K > 4 || sd * K > .026f);) K /= 2;
+        lap = n <= 16 ? 1 + (float)((n - 1) / 4) : 5 + (float)((n - 17) / K); w = std::max(1.f / (lap + 1), .3f);
+      }
+      const vec3 mo = n ? at - v->cloudAt[(n - std::min<uint32_t>(n, K)) & 63] : vec3(0, 0, 0);
+      struct { int g[4]; vec4 m, k; } pc{{cw, ch, K, n ? (int)((n - 1) % K) : 0}, {mo.x, mo.y, mo.z, w}, {lap, (float)s_tune.cloudSteps, 0, 0}};
+      gpu::Desc o; o.binding = 20; o.im = &v->cloud; gpu::transition(c, v->cloud, VK_IMAGE_LAYOUT_GENERAL); gpu::bindPipe(c, pClouds, true);
+      { gpu::Desc ds[] = {o, T(17, cloudNoise, gpu::S_LINEAR_REPEAT), T(13, lutS, gpu::S_LINEAR_REPEAT), T(14, lutT)}; gpu::bind(c, ds, 4, true); }
+      gpu::push(c, &pc, sizeof(pc)); vkCmdDispatch(c, cw / 8 * (ch / 8) / K, 1, 1); gpu::memoryBarrier(c);
+      v->cloudAt[n & 63] = at; v->cloudSun = sun.dir; v->cloud0 = F.cloud0; v->cloudN = n + 1 > 1u << 30 ? 64 : n + 1;
+    }
     struct { vec4 a[8]; float e; int bg; vec3 sc; } sk{{F.skyTop, F.skyHor, F.groundBot, F.groundHor, F.sunDir, F.sunCol, F.clear, F.atmo}, env.skyEnergy, env.bg, sunC};
     sk.a[6].w = 0;
     uint64_t sh = hashBytes(&sk, sizeof(sk)) ^ s_lutHash;
@@ -844,10 +865,10 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     }
     if (sh != s_skyHash) {
       gpu::transition(c, lutS, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL); gpu::transition(c, lutT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-      gpu::transition(c, cloudsOn ? cloudPano : lutM, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      gpu::transition(c, cloudsOn ? v->cloud : lutM, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
       for (int f = 0; f < 6; f++) {
         gpu::Att a{&skyCube, f, false}; gpu::beginPass(c, {a}, nullptr, CUBE, CUBE);
-        gpu::bindPipe(c, pSkyCube); gpu::Desc sv = T(13, lutS, gpu::S_LINEAR_REPEAT), tt = T(14, lutT), cp = T(18, cloudsOn ? cloudPano : lutM, gpu::S_LINEAR_REPEAT); gpu::bind(c, {sv, tt, cp}); int face = f; gpu::push(c, &face, 4); gpu::fullscreen(c);
+        gpu::bindPipe(c, pSkyCube); gpu::Desc sv = T(13, lutS, gpu::S_LINEAR_REPEAT), tt = T(14, lutT), cp = T(18, cloudsOn ? v->cloud : lutM, gpu::S_LINEAR_REPEAT); gpu::bind(c, {sv, tt, cp}); int face = f; gpu::push(c, &face, 4); gpu::fullscreen(c);
         gpu::endPass(c);
       }
       gpu::genMips(c, skyCube); skyCube.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -1603,13 +1624,15 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       gpu::push(c, &vpc, sizeof(vpc)); vkCmdDispatch(c, (gx + 7) / 8, (gy + 7) / 8, 1);
       v->volCur ^= 1; v->volValid = true; volImg = &v->volInt;
     } else v->volValid = false;
+    if (volOn) gpu::gpuMark(c, "объёмный туман");
     std::vector<gpu::Desc> ds{T(4, v->alb, gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP), T(6, v->em, gpu::S_NEAREST_CLAMP), T(7, v->depth, gpu::S_NEAREST_CLAMP),
       T(8, shadowMap, gpu::S_SHADOW), T(9, shadowMap, gpu::S_NEAREST_CLAMP), T(10, envCube), T(11, v->ao[0]), T(12, reflImg), T(13, lutS, gpu::S_LINEAR_REPEAT), T(14, lutT),
-      T(15, pointShadow, gpu::S_SHADOW), T(16, *volImg), T(17, cloudsOn ? cloudNoise : volDummy, gpu::S_LINEAR_REPEAT), T(18, cloudsOn ? cloudPano : lutM, gpu::S_LINEAR_REPEAT), T(19, giOn || vxOn || rtFx ? v->gi[0] : v->ssr), ld, cd, md,
+      T(15, pointShadow, gpu::S_SHADOW), T(16, *volImg), T(17, cloudsOn ? cloudNoise : volDummy, gpu::S_LINEAR_REPEAT), T(18, cloudsOn ? v->cloud : lutM, gpu::S_LINEAR_REPEAT), T(19, giOn || vxOn || rtFx ? v->gi[0] : v->ssr), ld, cd, md,
       T(2, vsmOn ? v->vsmAtlas : vsmDummy, gpu::S_NEAREST_CLAMP), T(3, vsmOn ? v->vsmAtlas : vsmDummy, gpu::S_SHADOW), vsmT,
       T(0, F.vsmD.w > .5f ? v->vsmDyn : vsmDummy, gpu::S_SHADOW), T(1, F.vsmD.w > .5f ? v->vsmDyn : vsmDummy, gpu::S_NEAREST_CLAMP)};
     if (rtSh) { ds.push_back(rtAS); ds.push_back(rtTab); ds.push_back(rtBot); }   // тени (и всё остальное) лучами — вариант освещения с TLAS
     fsPassV(c, v->hdr, rtSh ? cLightRT : pLight, ds);
+    gpu::gpuMark(c, "свет");
     // ---- прозрачные: от дальних к ближним, поверх освещённой картинки; фон для преломления — копия HDR с глубиной ----
     if (!fwd.empty()) {
       if (!v->fwdCopy.img || (int)v->fwdCopy.w != W || (int)v->fwdCopy.h != H) { gpu::destroy(v->fwdCopy); v->fwdCopy = gpu::image(W, H, F_HDR, U_RT); }

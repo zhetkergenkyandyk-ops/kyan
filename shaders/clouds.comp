@@ -1,0 +1,57 @@
+// Панорама облаков: марш луча через слой облаков для каждого направления верхней полусферы.
+// rgb — свет облаков (солнце с самозатенением по Беру + многократное рассеяние, небо), a — пропускание.
+// За кадр считается только часть панорамы (блоки 8×8 вразброс), остальное ждёт своей очереди: облака почти стоят.
+// Новое смешивается с прежним по репроекции (ветер и движение камеры, расстояние — у каждой точки своё), и шум марша исчезает.
+#include "common.glsl"
+#include "atmosphere.glsl"
+#include "sky.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 1, binding = 17) uniform sampler3D tNoise;
+#include "clouds.glsl"
+layout(set = 1, binding = 20, rgba16f) uniform image2D ioPano;
+layout(push_constant) uniform PC { ivec4 g; vec4 m; vec4 k; } pc;   // g: ширина, высота, частей (степень двойки), какая часть; m: сдвиг взгляда относительно облаков с прошлого раза (м), доля нового; k: номер круга, шагов
+float hgC(float mu, float g) { return (1.0 - g * g) / (4.0 * PI * pow(max(1.0 + g * g - 2.0 * g * mu, 1e-4), 1.5)); }
+vec4 texel(ivec2 p) { return imageLoad(ioPano, ivec2((p.x + pc.g.x) % pc.g.x, clamp(p.y, 0, pc.g.y - 1))); }
+vec4 history(vec2 uv) {
+  vec2 st = uv * vec2(pc.g.xy) - 0.5, f = fract(st); ivec2 b = ivec2(floor(st));
+  return mix(mix(texel(b), texel(b + ivec2(1, 0)), f.x), mix(texel(b + ivec2(0, 1)), texel(b + ivec2(1, 1)), f.x), f.y);
+}
+void main() {
+  // какой блок достался этой группе: в каждой пачке из K блоков — свой, за K кадров обходятся все
+  int gx = pc.g.x / 8, K = pc.g.z; uint wg = gl_WorkGroupID.x; uint h = wg * 2654435761u; h ^= h >> 15;
+  int i = int(wg) * K + int((uint(pc.g.w) * 5u + h) & uint(K - 1));
+  ivec2 px = ivec2(i % gx, i / gx) * 8 + ivec2(gl_LocalInvocationID.xy);
+  vec3 rd = cloudDir((vec2(px) + 0.5) / vec2(pc.g.xy));
+  float camH = clamp(uCamPos.y, 0.0, uCloud0.z - 1.0);
+  float t0 = cloudShell(camH, rd.y, uCloud0.z), t1 = cloudShell(camH, rd.y, uCloud0.z + uCloud0.w);
+  float fade = exp(-t0 / 45000.0) * smoothstep(0.0, 0.06, rd.y);   // дымка у горизонта
+  if (fade < 0.004) { imageStore(ioPano, px, vec4(0, 0, 0, 1)); return; }
+  t1 = min(t1, t0 + 60000.0);
+  vec3 ro = vec3(uCamPos.x, camH, uCamPos.z);
+  int N = int(mix(pc.k.y, pc.k.y * 0.6, smoothstep(0.1, 0.6, rd.y))); float dt = (t1 - t0) / float(N);   // над головой путь через слой короче
+  float j = fract(ign(vec2(px)) + pc.k.x * 0.618034);
+  float mu = dot(rd, uSunDir.xyz);
+  float phase = mix(hgC(mu, 0.75), hgC(mu, -0.2), 0.3) * 4.0 * PI;   // вперёд — яркая кайма, назад — мягкий свет
+  vec3 sun = uSunCol.w > 0.5 ? uSunCol.rgb : vec3(0);
+  vec3 skyA = skyColor(vec3(0, 1, 0), false), skyG = skyColor(normalize(vec3(rd.x, 0.08, rd.z)), false) * 0.6;   // сверху — зенит, снизу — горизонт
+  vec3 S = vec3(0); float T = 1.0, tw = 0.0, ws = 0.0;
+  for (int i = 0; i < N && T >= 0.01; i++) {
+    float t = t0 + (float(i) + j) * dt; vec3 p = ro + rd * t; float h = cloudH(p);
+    float d = cloudDens(p, h, true);
+    if (d > 0.0) {
+      // самозатенение: 5 шагов к солнцу
+      float od = 0.0, ls = 90.0; vec3 lp = p;
+      for (int k = 0; k < 5; k++) { lp += uSunDir.xyz * ls; od += cloudDens(lp, cloudH(lp), false) * ls; ls *= 1.7; }
+      float light = max(exp(-od), exp(-od * 0.25) * 0.35) * (1.0 - exp(-d * 400.0) * 0.5);   // + многократное рассеяние, «пудра» по краям
+      vec3 lum = sun * phase * light * 0.25 + mix(skyG, skyA, h) * (0.35 + 0.65 * h);
+      float tr = exp(-d * dt), w = T * (1.0 - tr);
+      S += w * lum; tw += w * t; ws += w; T *= tr;
+    }
+  }
+  vec4 c = vec4(S * fade, mix(1.0, T, fade));
+  if (pc.m.w < 1.0) {
+    float t = ws > 0.01 ? tw / ws : t0 + 0.3 * (t1 - t0);
+    c = mix(history(cloudUV(normalize(rd * t + pc.m.xyz))), c, pc.m.w);
+  }
+  imageStore(ioPano, px, c);
+}

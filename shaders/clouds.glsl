@@ -11,7 +11,10 @@ float cloudDens(vec3 p, float h, bool detail) {
   float grad = saturate(h / 0.1) * saturate((1.0 - h) / 0.55);                   // плоское дно, круглые шапки
   float base = texture(tNoise, q * vec3(7e-5, 1.1e-4, 7e-5)).r * grad;
   float d = saturate((base - (1.0 - cov)) / max(cov, 0.05));
-  if (detail && d > 0.0) { vec3 dn = texture(tNoise, q * 3.6e-4).gba; float e = dot(dn, vec3(0.625, 0.25, 0.125)); d = saturate(d - (1.0 - e) * 0.45 * (1.0 - d)); }
+  if (detail && d > 0.0) {   // края размываются клубами: крупные и мелкие (мелкие слабее вверху — там клочья крупнее)
+    const vec3 W = vec3(0.625, 0.25, 0.125); float e = dot(texture(tNoise, q * 3.6e-4).gba, W), f = dot(texture(tNoise, q.zyx * 1.7e-3 + 0.31).gba, W);
+    d = saturate(d - (1.0 - mix(e, f, 0.38)) * 0.5 * (1.0 - d));
+  }
   return d * uCloud0.y * 0.012;   // коэффициент ослабления, 1/м
 }
 // расстояние до выхода из сферы радиуса R + hl изнутри (устойчиво при больших R)

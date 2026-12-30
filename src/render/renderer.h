@@ -193,6 +193,7 @@ struct Tuning {
   float motionBlurScale = 1; int motionBlurSamples = 8; float motionBlurMax = 48;   // размытие движения: сила, выборок, наибольшая длина в пикселях
   float dofScale = 1, grainScale = 1, chromaticScale = 1, vignetteScale = 1, fogScale = 1, volFogScale = 1, windScale = 1;   // множители эффектов всех сцен
   bool dither = true;            // дрожание в последнем знаке — без полос на небе
+  int cloudRes = 0, cloudParts = 0; float cloudSteps = 36;   // облака: ширина панорамы (0 — по качеству: 1024, на ультра 2048); на сколько кадров растянут пересчёт (0 — по качеству); шагов луча
   int volSlices = 64, volTile = 16;                // объёмный туман: срезов глубины (16…128) и размер плитки, пикселей (8…32)
   int vxRes = 64;                // объёмный непрямой свет: вокселей по стороне уровня (32, 64, 96, 128)
   // ---- цвет (доступность) ----
