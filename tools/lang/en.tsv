@@ -4177,3 +4177,785 @@ LOD{0} дальше	LOD{0} beyond
 Список своих анимаций.	List of your own animations.
 Ещё выполняет команду или анимацию. По окончании команд — сигнал command_finished.	Still performing a command or animation. When commands finish — the command_finished signal.
 Словами: «{q}», «{q}», «{q}», «{q}», «{q}», «{q}»…	In words: «{q}», «{q}», «{q}», «{q}», «{q}», «{q}»…
+Ночной оптимизатор	Night optimizer
+Точек осмотра	Viewpoints
+Порог заметности	Visibility threshold
+Играть до осмотра, с	Play before viewing, s
+Повторов замера	Measurement repeats
+Больше — точнее миллисекунды	More means more precise milliseconds
+Лампы	Lamps
+Ленивый мир	Lazy world
+Окно	Window
+Ширина окна игры при запуске и кадра в предпросмотре камеры, пикселей	Width of the game window at launch and of the camera preview, pixels
+Высота окна игры при запуске, пикселей	Height of the game window at launch, pixels
+без предела	no limit
+Наименьшая ширина	Minimum width
+Уже этого окно не сжать	The window can't be made narrower than this
+Наименьшая высота	Minimum height
+Ниже этого окно не сжать	The window can't be made shorter than this
+Вид окна	Window style
+Игра запускается на весь экран (F{0} в игре — переключить)	The game starts in full screen (F{0} toggles it in the game)
+Развернуть при запуске	Maximize at launch
+Окно сразу на весь рабочий стол, но с рамкой	The window fills the desktop but keeps its frame
+Можно менять размер	Resizable
+Выключите, если интерфейс игры рассчитан на один размер	Turn off if the game interface is designed for one size
+Без рамки	Borderless
+Окно без заголовка и границ — для заставок и своих рамок	A window without a title bar and borders, for splash screens and custom frames
+Поверх других окон	Always on top
+Окно игры не закрывают другие программы	Other programs don't cover the game window
+Непрозрачность окна	Window opacity
+{0} — обычное окно, меньше — сквозь него видно рабочий стол (если умеет система)	{0} is a normal window; less lets the desktop show through (if the system can do it)
+Кадры	Frames
+К какой частоте кадров подстраивается масштаб рендера	The frame rate the render scale adjusts to
+Когда окно не в фокусе	When the window is not focused
+Игра останавливается, пока открыто другое окно	The game stops while another window is open
+Выключить звук	Mute sound
+Тишина, пока открыто другое окно	Silence while another window is open
+как обычно	as usual
+Не больше кадров/с	Frame rate limit, fps
+Экономит энергию, пока игра в фоне	Saves energy while the game is in the background
+Поверх игры	Over the game
+Время игры	Game time
+Шаги физики	Physics steps
+Каким цветом заливается кадр, если в сцене нет WorldEnvironment	The color that fills the frame if the scene has no WorldEnvironment
+Сглаживание	Anti-aliasing
+Временное сглаживание (TAA)	Temporal anti-aliasing (TAA)
+Собирает кадр из нескольких прошлых: ровные края и тонкие детали. Без него картинка мельче дрожит, но нет шлейфов	Builds the frame from several past ones: smooth edges and fine details. Without it the picture shimmers a little but has no trails
+Доля прошлых кадров	Share of past frames
+{0} — обычно. Больше — чище и спокойнее, меньше — резче отклик на движение	{0} is the default. More is cleaner and calmer, less reacts to motion faster
+Терпимость к старому, ×	Tolerance to old data, ×
+Насколько прошлый кадр может отличаться от нового. Меньше — короче шлейфы, больше — меньше мерцания	How much the past frame may differ from the new one. Less means shorter trails, more means less flicker
+Чёткость	Sharpness
+Добавка резкости	Extra sharpening
+Прибавляется к резкости WorldEnvironment во всех сценах	Added to the WorldEnvironment sharpening in all scenes
+Сдвиг мипов текстур	Texture mip bias
+−{0} — текстуры вдвое резче вдали (возможна рябь), {1} — вдвое мягче и быстрее	−{0} makes distant textures twice as sharp (may shimmer), {1} twice as soft and faster
+Анизотропная фильтрация, ×	Anisotropic filtering, ×
+Чёткость текстур под острым углом (пол, дорога). {0} — лучше всего и почти бесплатно; {1} — выключена	Texture sharpness at grazing angles (floor, road). {0} is the best and almost free; {1} is off
+Не рисовать закрытое	Skip hidden objects
+Предметы за стенами не рисуются (проверка по глубине прошлых кадров)	Objects behind walls are not drawn (checked against the depth of past frames)
+рисовать всё	draw everything
+Не рисовать мельче, пикс	Skip smaller than, px
+Предметы, которые на экране меньше стольких пикселей, пропускаются. {0}–{1} незаметно, а в больших сценах заметно быстрее	Objects smaller than this many pixels on screen are skipped. {0}–{1} is unnoticeable and clearly faster in large scenes
+Не рисовать дальше, м	Draw distance, m
+Общий предел дальности для всех предметов	A common distance limit for all objects
+Плитка списка ламп, пикс	Lamp list tile, px
+Экран делится на плитки, у каждой — свой список ламп. Мельче — меньше лишних ламп на пиксель, крупнее — меньше работы процессору	The screen is split into tiles, each with its own lamp list. Smaller means fewer extra lamps per pixel, larger means less CPU work
+Количество частиц, ×	Particle amount, ×
+Множитель у всех испускателей: {0} — вдвое меньше частиц на слабых устройствах	A multiplier for all emitters: {0} gives half the particles on weak devices
+Гамма	Gamma
+Яркость средних тонов на экране игрока: больше {0} — светлее тени	Brightness of midtones on the player's screen: above {0} makes shadows lighter
+Яркость, ×	Brightness, ×
+Поверх коррекции сцены	On top of the scene's color correction
+Контраст, ×	Contrast, ×
+Насыщенность, ×	Saturation, ×
+{0} — чёрно-белая картинка	{0} is a black-and-white picture
+Протанопия (красный)	Protanopia (red)
+Дейтеранопия (зелёный)	Deuteranopia (green)
+Тританопия (синий)	Tritanopia (blue)
+Помощь при дальтонизме	Color blindness aid
+Различия, которых глаз не видит, переносятся в другие цвета	Differences the eye can't see are moved into other colors
+Сила помощи	Aid strength
+{0} — полная коррекция	{0} is full correction
+Без полос на градиентах	No banding on gradients
+Незаметный шум в последнем знаке убирает ступеньки на небе и в тумане	Invisible noise in the last bit removes steps in the sky and fog
+Сила во всех сценах	Strength in all scenes
+Свечение, ×	Glow, ×
+Множитель свечения WorldEnvironment	Multiplier of the WorldEnvironment glow
+Ширина свечения, уровней	Glow width, levels
+Каждый уровень вдвое шире прошлого: {0} — ореол на пол-экрана, {1}–{2} — только у самой лампы	Each level is twice as wide as the previous one: {0} is a halo across half the screen, {1}–{2} only near the lamp
+Туман, ×	Fog, ×
+Множитель плотности обычного тумана	Multiplier of regular fog density
+Объёмный туман, ×	Volumetric fog, ×
+Множитель плотности объёмного тумана (лучи света)	Multiplier of volumetric fog density (light shafts)
+Глубина резкости, ×	Depth of field, ×
+{0} — без размытия дали во всех сценах	{0} means no background blur in any scene
+Виньетка, ×	Vignette, ×
+Затемнение углов кадра	Darkens the corners of the frame
+Зерно плёнки, ×	Film grain, ×
+{0} — без зерна	{0} means no grain
+Цветная кайма, ×	Color fringing, ×
+Хроматическая аберрация у краёв кадра	Chromatic aberration at the edges of the frame
+Ветер, ×	Wind, ×
+Качание травы и деревьев	Swaying of grass and trees
+Сила, ×	Strength, ×
+{0} — выключить во всех сценах	{0} turns it off in all scenes
+Выборок	Samples
+Больше — ровнее длинное размытие	More makes long blur smoother
+Наибольшая длина, пикс	Maximum length, px
+Длиннее размытие не бывает — быстрый поворот не превращает кадр в кашу	Blur never gets longer than this, so a fast turn doesn't smear the frame
+Привыкание к свету	Adaptation to light
+Как быстро глаз привыкает к яркому, {0}/с	How fast the eye adapts to bright light, {0}/s
+Привыкание к темноте	Adaptation to dark
+Как быстро глаз привыкает к тёмному, {0}/с	How fast the eye adapts to darkness, {0}/s
+Самое тёмное, EV	Darkest, EV
+Темнее этого глаз не подстраивается: ночь остаётся ночью	The eye doesn't adapt to anything darker, so night stays night
+Самое яркое, EV	Brightest, EV
+Ярче этого глаз не подстраивается	The eye doesn't adapt to anything brighter
+Средний серый	Middle grey
+К какой яркости приводится средняя яркость кадра: {0} — обычно	The brightness the average frame is brought to: {0} is the default
+Сколько точек по кругу в панораме облаков. По качеству: {0}, на ультра — {1}	How many points around the cloud panorama. By quality: {0}, on ultra {1}
+Все каждый кадр	Everything every frame
+За {0} кадра	Over {0} frames
+За {0} кадров	Over {0} frames
+Пересчитывать	Recompute
+Облака почти стоят, поэтому за кадр пересчитывается только их часть. При быстром полёте части сами становятся крупнее	Clouds barely move, so only a part of them is recomputed each frame. In fast flight the parts grow by themselves
+Шагов луча	Ray steps
+Больше — точнее толщина и тени внутри облаков	More means more precise thickness and shadows inside clouds
+Объёмный туман	Volumetric fog
+Срезов глубины	Depth slices
+Больше — точнее лучи света вдали, дороже	More means more precise light shafts far away, but costs more
+Плитка, пикс	Tile, px
+Мельче — чётче края лучей света, дороже ({0} — вчетверо больше работы, чем {1})	Smaller means sharper edges of light shafts, but costs more ({0} is four times the work of {1})
+Затенение углов (AO)	Ambient occlusion (AO)
+Радиус, ×	Radius, ×
+Множитель радиуса AO всех сцен	Multiplier of the AO radius in all scenes
+Множитель силы AO всех сцен	Multiplier of the AO strength in all scenes
+Непрямой свет без лучей	Indirect light without rays
+{0} — быстро	{0} is fast
+{0} — подробно	{0} is detailed
+Вокселей по стороне	Voxels per side
+Объёмный непрямой свет: чем больше вокселей, тем точнее свет из окон и щелей. {0} — в {1} раз больше видеопамяти	Volumetric indirect light: the more voxels, the more precise the light from windows and gaps. {0} takes {1} times more video memory
+Отражения без лучей	Reflections without rays
+Толщина предметов, ×	Object thickness, ×
+Меньше — без ложных отражений за тонкими предметами, больше — меньше дыр в отражениях	Less avoids false reflections behind thin objects, more leaves fewer holes in reflections
+Солнце: карта теней	Sun: shadow map
+Граница каскада {0}	Cascade edge {0}
+Где кончается каждый из {0} каскадов — доля дальности теней (обычно {1} / {2} / {3}). Меньше — резче тени вблизи	Where each of the {0} cascades ends, as a share of the shadow distance (usually {1} / {2} / {3}). Less means sharper shadows nearby
+тени у всех	everything casts shadows
+Без тени мельче, текселей	No shadow if smaller than, texels
+Предметы мельче стольких точек карты теней тень не отбрасывают: вдали незаметно, а кадр легче	Objects smaller than this many shadow map texels cast no shadow: unnoticeable far away, and the frame gets lighter
+Солнце: виртуальные тени	Sun: virtual shadows
+Очень чёткие тени вблизи: карта теней {0}K×{1}K по страницам, рисуются только видимые (как Virtual Shadow Maps в UE{2})	Very sharp shadows nearby: a {0}K×{1}K shadow map in pages, only the visible ones are drawn (like Virtual Shadow Maps in UE{2})
+Чёткость, ступеней	Sharpness, stops
+−{0} — вдвое резче и дороже, {1} — вдвое мягче и дешевле	−{0} is twice as sharp and more expensive, {1} twice as soft and cheaper
+Страниц за кадр	Pages per frame
+Меньше — ровнее время кадра при быстром движении, но тени уточняются дольше	Less means steadier frame time in fast motion, but shadows take longer to refine
+Подвижные предметы, до м	Moving objects up to, m
+До этого расстояния тени движущихся предметов рисуются отдельной картой каждый кадр	Up to this distance the shadows of moving objects are drawn into a separate map every frame
+Сколько ближайших ламп отбрасывают тени картами. Неподвижные лампы и предметы не перерисовываются, поэтому {0}–{1} обычно хватает без потери скорости. С лучами тени — у всех ламп	How many of the nearest lamps cast shadow-mapped shadows. Static lamps and objects are not redrawn, so {0}–{1} is usually enough at no cost. With ray-traced shadows all lamps cast them
+Разрешение тени лампы	Lamp shadow resolution
+На одну из {0} сторон лампы. {1} — вчетверо больше видеопамяти, чем {2}	For each of the lamp's {0} sides. {1} takes four times more video memory than {2}
+Лучи	Rays
+Сколько кадров усредняется. У каждого пикселя свой счёт: новое место набирает точность быстро, старое держит её.	How many frames are averaged. Every pixel counts on its own: a new spot gains precision quickly, an old one keeps it.
+По умолчанию: непрямой свет — {0}, отражения — от {1} (гладкие) до {2} (шероховатые). Больше — чище, меньше — быстрее отклик на перемену света	By default: indirect light {0}, reflections from {1} (smooth) to {2} (rough). More is cleaner, less reacts to light changes faster
+без размытия	no blur
+Шумоподавление	Denoising
+Проходов	Passes
+Каждый следующий размывает вдвое шире, не заходя за края предметов и туда, где шума нет. {0} — обычно, {1} — без размытия	Each pass blurs twice as wide as the previous one without crossing object edges or touching noise-free areas. {0} is the default, {1} means no blur
+Больше — сохраняет мелкие перепады света, но оставляет больше шума	More keeps small light variations but leaves more noise
+Кэш света	Light cache
+Свет поверхностей хранится в ячейках вокруг камеры, в том числе за кадром: отскоков бесконечно много, все лампы — с тенями, меньше шума (как Radiance Cache в Lumen)	Light on surfaces is stored in cells around the camera, including off screen: infinite bounces, all lamps with shadows, less noise (like Radiance Cache in Lumen)
+Ячейка у камеры, м	Cell size at the camera, m
+Дальше ячейки растут вместе с расстоянием. Мельче — точнее свет у стен, крупнее — быстрее набирается	Farther away cells grow with distance. Smaller means more precise light near walls, larger fills in faster
+Накопление в ячейке, кадров	Accumulation per cell, frames
+Больше — ровнее свет, меньше — быстрее отклик на выключенную лампу	More means smoother light, less reacts to a switched-off lamp faster
+Ячеек за кадр, доля	Cells per frame, share
+Сколько ячеек обновлять за кадр — доля от числа пикселей непрямого света. {0} — обычно; больше — быстрее набирается, дороже	How many cells to update each frame, as a share of indirect light pixels. {0} is the default; more fills in faster but costs more
+{0} тысячи ({1} МБ)	{0} thousand ({1} MB)
+{0} тысяча ({1} МБ)	{0} thousand ({1} MB)
+{0} миллион ({1} МБ)	{0} million ({1} MB)
+Размер кэша	Cache size
+Сколько ячеек помещается. Больше — для огромных открытых сцен	How many cells fit. More is for huge open scenes
+Для сравнения	For comparison
+Эталон (очень медленно)	Reference (very slow)
+Непрямой свет и отражения считаются полными путями без кэша и шумоподавления. Нужен, чтобы сравнить картинку с правильной, а не для игры	Indirect light and reflections use full paths without the cache and denoising. It's for comparing the picture with the correct one, not for the game
+Уровни (LOD)	Levels (LOD)
+{0} — полная сетка	{0} is the full mesh
+Масса всех тел, ×	Mass of all bodies, ×
+Не меняет падение, но меняет силы моторов, пружин и толчков	Doesn't change falling but changes the force of motors, springs and pushes
+Трение, ×	Friction, ×
+Множитель трения всех поверхностей: {0} — лёд	Friction multiplier for all surfaces: {0} is ice
+Упругость, ×	Bounciness, ×
+Множитель упругости всех поверхностей	Bounciness multiplier for all surfaces
+Сопротивление движению	Linear damping
+Добавляется к затуханию каждого тела: воздух, вода	Added to the damping of every body: air, water
+Сопротивление вращению	Angular damping
+Добавляется к затуханию вращения каждого тела	Added to the rotation damping of every body
+Проходов по контактам за подшаг. Обычно выгоднее добавить подшаги	Contact passes per substep. Adding substeps is usually better
+Тёплый старт контактов	Warm-start contacts
+Контакты начинают с прошлых усилий — высокие стопки стоят. Выключение нужно только для опытов	Contacts start from the previous forces, so tall stacks stand. Turn off only for experiments
+Быстрые тела не пролетают сквозь стены	Fast bodies don't pass through walls
+Непрерывная проверка пути для тел, которые за шаг проходят больше своего размера	Continuous path check for bodies that move farther than their own size in one step
+Гироскопический момент	Gyroscopic torque
+Волчки и длинные предметы вращаются как настоящие (эффект Джанибекова)	Tops and long objects rotate like real ones (Dzhanibekov effect)
+Предел вращения, рад/с	Rotation limit, rad/s
+Быстрее тела не вращаются	Bodies don't rotate faster than this
+На всех ядрах	Use all cores
+Результат один и тот же с одним ядром и со всеми	The result is the same with one core and with all of them
+Общий мозг толпы	Shared crowd brain
+Думать сообща	Think together
+Персонажи, идущие к одной цели, смотрят в общее поле путей, а не ищут дорогу каждый сам: на тысячу хватает нескольких расчётов.	Characters going to the same target look into a shared path field instead of each searching for a way: a few computations are enough for a thousand.
+Включает также brain(), way_to() и карту проходимости	Also enables brain(), way_to() and the walkability map
+Толпа — от скольких	Crowd starts at
+Общее поле путей строится, когда к цели идут хотя бы столько персонажей. Меньше — дорогу ищут лучами перед собой	The shared path field is built when at least this many characters go to a target. Below that they look for the way with rays ahead
+Клетка карты, м	Map cell, m
+Меньше — точнее проходы в узких местах, но больше работы	Smaller means more precise passages in tight places but more work
+Радиус поля, м	Field radius, m
+Дальше от цели идут напрямую	Farther from the target they go straight
+Обновлять поле, с	Update the field, s
+Не чаще: когда цель движется, поле пересчитывается раз в столько секунд	Not more often: when the target moves, the field is recomputed once in this many seconds
+Память о препятствиях, с	Obstacle memory, s
+Через столько секунд клетка проверяется заново: дверь могли закрыть, ящик — передвинуть	After this many seconds a cell is checked again: a door may have been closed, a crate moved
+Решать раз в, с	Decide every, s
+Как часто один персонаж уточняет направление. Между решениями идёт прежним курсом	How often one character refines its direction. Between decisions it keeps its course
+Задержка реакции, с	Reaction delay, s
+Средняя. У каждого своя, поэтому толпа не срывается с места разом	The average. Everyone has their own, so the crowd doesn't start all at once
+Разница характеров	Variety of character
+{0} — все одинаковы; {1} — темп ±{2} %, свой шаг в сторону, своя задержка	{0}: everyone is the same; {1}: pace ±{2} %, own sidestep, own delay
+Расступаться	Make way
+Персонажи не проходят друг сквозь друга и встают вокруг цели кольцами	Characters don't walk through each other and stand in rings around the target
+Личное пространство, м	Personal space, m
+Ближе этого друг к другу не подходят	They don't come closer to each other than this
+Проверок карты за шаг	Map checks per step
+Больше — быстрее узнаёт новое место, меньше — ровнее кадр	More learns a new place faster, less keeps frames steadier
+Клеток поля за шаг	Field cells per step
+На сколько частей разбивается расчёт поля путей	How many parts the path field computation is split into
+не делить	don't split
+Общие позы: мельче, точек	Shared poses: smaller than, px
+Персонажи мельче этого на экране (по высоте) делят между собой готовые позы шага и бега. {0} — каждый считает скелет сам	Characters smaller than this on screen (in height) share ready walk and run poses. {0}: everyone computes their own skeleton
+Общие позы: фаз шага	Shared poses: step phases
+На сколько вариантов «{q}» делится толпа	How many variants of «{q}» the crowd is split into
+Не обновлять невидимое	Don't update what's not visible
+Чего не видит камера, то хранится как формула от времени и вычисляется сразу, когда снова понадобится:	What the camera doesn't see is kept as a formula of time and computed at once when needed again:
+дерево выросло, костёр догорел, торговец дошёл до города. Физические тела и звук живут как обычно	the tree has grown, the campfire has burned out, the merchant has reached the town. Physics bodies and sound live as usual
+Всегда обновлять ближе, м	Always update closer than, m
+Рядом с камерой всё обновляется, даже за спиной: отражения, тени от ламп, случайный взгляд назад	Everything near the camera is updated even behind your back: reflections, lamp shadows, an accidental look back
+Не видно дольше, с	Not visible longer than, s
+Сколько объект должен быть вне кадра, чтобы уснуть	How long an object must stay out of frame to fall asleep
+Запас вокруг кадра, м	Margin around the frame, m
+Просыпается чуть раньше, чем край объекта войдёт в кадр	Wakes up slightly before the edge of the object enters the frame
+Длина теней, м	Shadow length, m
+Объект за кадром не спит, если его тень от солнца такой длины может попасть в кадр	An off-screen object doesn't sleep if its sun shadow of this length can reach the frame
+Прогноз пути, с	Path forecast, s
+Идущие персонажи и дальние поездки пересчитываются раз в столько секунд. Меньше — точнее, больше — быстрее	Walking characters and distant trips are recomputed once in this many seconds. Less is more precise, more is faster
+не замедлять	don't slow down
+Крошечное на экране, точек	Tiny on screen, px
+Объекты, которые вместе со всем своим движением меньше стольких точек экрана, обновляются реже — глаз этого не различит	Objects that take up fewer pixels than this, together with all their motion, are updated less often; the eye can't tell
+Крошечное: раз в секунду	Tiny: times per second
+Сколько раз в секунду обновлять такие объекты	How many times per second to update such objects
+Проверок сна за кадр	Sleep checks per frame
+Сколько объектов за кадр можно проверить и усыпить	How many objects can be checked and put to sleep per frame
+Невидимые частицы (на процессоре) не считаются	Invisible particles (on the CPU) are not computed
+Персонажи	Characters
+Гуляющие и идущие к цели «{q}» вне кадра идут по формуле, без лучей каждый шаг	Off screen, «{q}» that wander or go to a target move by a formula, without rays at every step
+Мерцание ламп	Lamp flicker
+Невидимые мерцающие лампы и костры не считаются	Invisible flickering lamps and campfires are not computed
+Анимации по ключам (AnimationPlayer) вне кадра не проигрываются, а продолжаются с нужного места	Keyframe animations (AnimationPlayer) don't play off screen but continue from the right place
+Скрипты с _wake	Scripts with _wake
+Скрипт, в котором есть функция _wake(секунд), вне кадра не вызывается; при возвращении получит, сколько прошло времени	A script that has a _wake(seconds) function isn't called off screen; on return it receives how much time has passed
+Сила толчков, ×	Push force, ×
+Как сильно персонажи толкают предметы на пути	How hard characters push objects in their way
+Зазор до стен, м	Wall gap, m
+Персонаж останавливается чуть раньше стены, чтобы не цепляться за неё	The character stops slightly before the wall so as not to snag on it
+Сколько тело должно лежать спокойно, чтобы уснуть	How long a body must rest to fall asleep
+Медленнее этого — тело считается спокойным	Slower than this, a body counts as resting
+Звук включён	Sound on
+Выключите для игр и серверов без звука	Turn off for games and servers without sound
+Общая громкость, дБ	Master volume, dB
+{0} — как записано, −{1} — вдвое тише, −{2} — тишина	{0} as recorded, −{1} half as loud, −{2} silence
+Высота всех звуков, ×	Pitch of all sounds, ×
+Меньше {0} — ниже и медленнее (для замедления времени)	Below {0} is lower and slower (for slow motion)
+выключен	off
+Звук в пространстве	Sound in space
+Эффект Доплера, ×	Doppler effect, ×
+Звук машины меняется, когда она проезжает мимо. {0} — как в жизни	The sound of a car changes as it passes by. {0} is like in real life
+Слышно дальше, ×	Hearing distance, ×
+Множитель размера источника и дальности у всех AudioStreamPlayer{0}D	Multiplier of source size and range for all AudioStreamPlayer{0}D
+Видна	Visible
+Скрыта	Hidden
+Захвачена	Captured
+Ввод	Input
+Мышь	Mouse
+Мышь при запуске	Mouse at launch
+Захвачена — курсор спрятан и не уходит из окна (вид от первого лица)	Captured: the cursor is hidden and doesn't leave the window (first-person view)
+Чувствительность, ×	Sensitivity, ×
+Множитель движения мыши в игре (поверх настроек персонажа)	Multiplier of mouse motion in the game (on top of character settings)
+Геймпад	Gamepad
+Мёртвая зона стиков	Stick dead zone
+Отклонение меньше этого не считается: стик не «{q}»	Anything below this is ignored, so the stick doesn't «{q}»
+Плавность стиков	Stick curve
+{0} — прямая, {1} — точнее у центра, быстрее у края	{0} is linear, {1} is more precise near the center and faster at the edge
+Множитель отклонения стиков	Multiplier of stick deflection
+Перевернуть взгляд	Invert look
+Правый стик вверх — взгляд вниз (как в авиасимуляторах)	Right stick up looks down (as in flight simulators)
+Стик как кнопка, порог	Stick as a button, threshold
+С какого отклонения стик считается нажатой клавишей действия	From what deflection the stick counts as a pressed action key
+Курок как кнопка, порог	Trigger as a button, threshold
+С какого нажатия курок считается нажатым	From what depth the trigger counts as pressed
+не следить	don't watch
+Надёжность	Reliability
+Зависший скрипт, с	Hung script, s
+Если функция скрипта работает дольше, она останавливается с ошибкой, а игра продолжается	If a script function runs longer, it stops with an error and the game goes on
+Хранить ошибок	Keep errors
+Сколько разных ошибок скриптов показывает отладчик	How many different script errors the debugger shows
+Память	Memory
+Сборка мусора по поколениям	Generational garbage collection
+Быстрее для игр с множеством временных объектов. Выключите, если память растёт рывками	Faster for games with many temporary objects. Turn off if memory grows in jumps
+Пауза сборки мусора, %	Garbage collection pause, %
+Во сколько раз вырастет память до новой сборки: {0} — вдвое	How much memory grows before a new collection: {0} means twice
+Скорость сборки мусора, %	Garbage collection speed, %
+Больше — сборка быстрее, но рывками	More collects faster but in jerks
+Целиком (поместится всё)	Fit (everything is visible)
+Заполнить (может обрезаться)	Fill (may be cropped)
+По высоте	By height
+По ширине	By width
+Не растягивать	Don't stretch
+Растягивать	Stretch
+Как интерфейс игры подстраивается под размер окна. За единицу взят размер окна из настроек проекта	How the game interface adapts to the window size. The window size from the project settings is taken as one
+Размер интерфейса, ×	Interface size, ×
+Дополнительный множитель: удобно дать игроку в настройках игры	An extra multiplier: handy to give to the player in the game options
+Не мельче, ×	Not smaller than, ×
+Нижняя граница масштаба	Lower limit of the scale
+Не крупнее, ×	Not larger than, ×
+Верхняя граница масштаба	Upper limit of the scale
+Только целый масштаб	Integer scale only
+×{0}, ×{1}, ×{2}… — пиксельная графика остаётся ровной	×{0}, ×{1}, ×{2}… keeps pixel art even
+Показывать	Show
+Выключите, чтобы снять ролик или картинку без интерфейса	Turn off to record a video or a picture without the interface
+Непрозрачность	Opacity
+Всего интерфейса сразу	The whole interface at once
+Безопасные поля	Safe margins
+Доля меньшей стороны экрана: на телевизорах и телефонах с вырезом край может быть не виден	A share of the shorter screen side: on TVs and phones with a notch the edge may be hidden
+Надписи в мире, ×	Labels in the world, ×
+Размер всех Label{0}D	Size of all Label{0}D
+Свет во всех сценах	Light in all scenes
+Солнце, ×	Sun, ×
+Множитель яркости направленного света	Brightness multiplier of directional light
+Лампы, ×	Lamps, ×
+Множитель яркости точечных, прожекторов и панелей	Brightness multiplier of point, spot and area lights
+Дальность ламп, ×	Lamp range, ×
+Меньше — быстрее: лампа освещает меньше точек	Less is faster: the lamp lights fewer pixels
+Ламп в кадре, не больше	Lamps in the frame, at most
+Остаются самые заметные из точки взгляда	The most noticeable ones from the viewpoint are kept
+Окружающий свет, ×	Ambient light, ×
+Свет неба и фона	Light of the sky and background
+Отражённый свет, ×	Bounced light, ×
+Сила непрямого света (отскоков)	Strength of indirect light (bounces)
+Отражения неба, ×	Sky reflections, ×
+Сила отражений окружения	Strength of environment reflections
+Яркость неба, ×	Sky brightness, ×
+Само небо на экране	The sky itself on screen
+Поле зрения, прибавка °	Field of view, extra °
+Прибавляется ко всем камерам: широкий обзор помогает от укачивания	Added to all cameras: a wide view helps against motion sickness
+Тряска камеры, ×	Camera shake, ×
+{0} — без тряски: важно для тех, кого укачивает	{0} means no shake: important for people with motion sickness
+Чёткие пиксели текстур	Crisp texture pixels
+Без сглаживания: для пиксельной графики	No smoothing: for pixel art
+Текстуры не крупнее, точек	Textures not larger than, px
+Более крупные уменьшаются при загрузке: меньше видеопамяти. Действует при запуске игры	Larger ones are reduced on loading: less video memory. Takes effect at game launch
+Железо	Hardware
+Кадров в очереди	Frames in the queue
+{0} — самый быстрый отклик на мышь, {1} — самый ровный кадр. Действует при запуске игры	{0} gives the fastest mouse response, {1} the steadiest frame. Takes effect at game launch
+Номер видеокарты	Graphics card number
+−{0} — выбрать лучшую. Номера печатаются в журнале при запуске	−{0} picks the best one. The numbers are printed in the log at launch
+Встроенная видеокарта	Integrated graphics card
+Для нетребовательных игр: ноутбук греется меньше и дольше живёт от батареи	For undemanding games: the laptop stays cooler and lasts longer on battery
+все ядра	all cores
+Потоков процессора	CPU threads
+Сколько ядер занимать. Действует при запуске игры	How many cores to use. Takes effect at game launch
+Версия игры	Game version
+Видна в журнале и из Lua: ProjectSettings.get_setting("application/config/version")	Shown in the log and available from Lua: ProjectSettings.get_setting("application/config/version")
+Автор	Author
+Кто сделал игру	Who made the game
+Esc закрывает игру	Esc closes the game
+Удобно для прототипов без меню. Когда мышь захвачена, Esc сначала отпускает её	Handy for prototypes without a menu. When the mouse is captured, Esc releases it first
+Журнал в файл	Log to a file
+Папка настроек Quanta → logs: пригодится, если у игрока что-то не работает	The Quanta settings folder → logs: useful when something doesn't work for a player
+каждый раз новое	new every time
+Одинаковое число — одинаковые случайности при каждом запуске: легче ловить ошибки	The same number gives the same random values at every launch: easier to catch bugs
+по часам	by the clock
+Кадр ровно {0}/N с	Frame of exactly {0}/N s
+Для записи роликов: время идёт по кадрам, а не по часам, и видео получается ровным на любом компьютере	For recording videos: time goes by frames, not by the clock, so the video is smooth on any computer
+Предел памяти, МБ	Memory limit, MB
+Когда скрипты заняли больше, память чистится сразу, а в журнал пишется предупреждение	When scripts take more, memory is cleaned at once and a warning goes to the log
+Звуков одновременно	Simultaneous sounds
+Больше предела — замолкает самый далёкий	Above the limit the farthest one goes silent
+сразу	at once
+Плавное начало, мс	Fade-in, ms
+Убирает щелчок в начале звука	Removes the click at the start of a sound
+как у устройства	same as the device
+Частота, Гц	Sample rate, Hz
+Действует при запуске игры	Takes effect at game launch
+Задержка, мс	Latency, ms
+Меньше — звук быстрее следует за событием, но возможен треск. Действует при запуске игры	Less makes sound follow events faster but may crackle. Takes effect at game launch
+Быстрота затухания, ×	Falloff speed, ×
+Больше — звук тише вдали	More makes distant sound quieter
+Перевернуть по вертикали	Invert vertically
+Мышь вверх — взгляд вниз	Mouse up looks down
+Плавнее, но с небольшой задержкой	Smoother, but with a slight delay
+Колесо, ×	Wheel, ×
+Отрицательное — в другую сторону	Negative scrolls the other way
+Выключите, если игра только для мыши и клавиатуры	Turn off if the game is only for mouse and keyboard
+Поменять стики местами	Swap sticks
+Для левшей	For left-handers
+Инструменты	Tools
+Сколько работать, мин	Working time, min
+Когда время выйдет, бот запишет, что успел	When the time is up, the bot saves what it has done
+Из скольких мест сравнивать картинку. Больше — меньше шанс пропустить разницу	From how many places to compare the picture. More means less chance of missing a difference
+На сколько уровней яркости из {0} может отличаться картинка, чтобы считать, что разницы не видно	How many brightness levels out of {0} the picture may differ by and still count as unchanged
+Столько секунд игры проходит до первого снимка: события успевают начаться	This many seconds of the game pass before the first shot, so events have time to start
+Кадров на снимок	Frames per shot
+Столько кадров картинка успокаивается перед сравнением	The picture settles for this many frames before the comparison
+Ширина картинки	Picture width
+Меряйте в том размере, в каком играют	Measure at the size people play at
+Высота картинки	Picture height
+Пробовать тени	Try shadows
+Тени ламп и солнца	Shadows of lamps and the sun
+Пробовать лампы	Try lamps
+Выключить или уменьшить дальность	Turn off or reduce the range
+Пробовать объекты	Try objects
+Тени, подробность сетки, невидимое	Shadows, mesh detail, invisible ones
+Пробовать материалы	Try materials
+Карты нормалей, прозрачность, преломление	Normal maps, transparency, refraction
+Пробовать эффекты	Try effects
+Из «{q}» каждой сцены	From the «{q}» of each scene
+Пробовать настройки проекта	Try project settings
+Раздел «{q}»	The «{q}» section
+Слабая видеокарта	Weak graphics card
+Среднее качество, {0}D в {1}% разрешения, мелочь не рисуется	Medium quality, {0}D at {1}% resolution, tiny things are not drawn
+Высокое качество, родное разрешение	High quality, native resolution
+Лучшая картинка	Best picture
+Кино: всё лучами в полном разрешении	Cinematic: everything ray-traced at full resolution
+неподходящее значение	wrong value
+нет такой настройки	no such setting
+; Проект Quanta Engine: здесь только то, что отличается от обычного	; Quanta Engine project: only what differs from the defaults
+Ночной оптимизатор запущен: до {0} мин	The night optimizer is running: up to {0} min
+Ночной оптимизатор: не удалось запустить {0}	Night optimizer: could not start {0}
+Применено изменений:	Changes applied:
+Пропущено (уже изменено вручную):	Skipped (already changed by hand):
+Проверьте игру. Ctrl+Z отменяет правку сцены; сцены не сохранены — сохраните их сами.	Check the game. Ctrl+Z undoes the scene edits; the scenes are not saved, save them yourself.
+Запускаю бота…	Starting the bot…
+Закончить	Finish
+Бот пройдёт уровни, по очереди упростит лампы, объекты, материалы, эффекты и настройки и для каждого измерит, сколько это экономит и видна ли разница. В проекте он ничего не меняет.	The bot will walk through the levels, simplify lamps, objects, materials, effects and settings one by one, and measure how much each saves and whether the difference is visible. It changes nothing in the project.
+Сколько работать, ч	Working time, h
+На сколько уровней яркости (из {0}) может отличаться картинка, чтобы считать, что разницы не видно	How many brightness levels (out of {0}) the picture may differ by and still count as unchanged
+Размер картинки	Picture size
+Объекты	Objects
+Материалы	Materials
+Только открытая сцена	Only the open scene
+Запустить сейчас	Start now
+Запустить в	Start at
+Ночной оптимизатор начнёт в {0}:{1} — не закрывайте редактор	The night optimizer will start at {0}:{1}; don't close the editor
+редактор должен быть открыт	the editor must stay open
+Первые находки появятся через несколько минут.	The first findings will appear in a few minutes.
+В прошлый раз бот не нашёл, что упростить.	Last time the bot found nothing to simplify.
+Отчёта пока нет.	No report yet.
+кадр	frame
+мс	ms
+Что	What
+Видно	Visible
+Видеокарта: {0} мс (± {1})	Graphics card: {0} ms (± {1})
+Процессор: {0} мс	CPU: {0} ms
+Выигрыш меньше погрешности замера.	The gain is below the measurement error.
+До	Before
+После	After
+Что изменится	What will change
+Отметить незаметное	Select the unnoticeable
+Всё, где разницы не видно и нет предупреждений	Everything with no visible difference and no warnings
+Применить отмеченное	Apply selected
+Открыть папку отчёта	Open the report folder
+Убрать тень у ламп	Remove shadows from lamps
+Проверьте места, где тень подсказывает игроку, что за углом кто-то есть	Check the places where a shadow tells the player that someone is around the corner
+Не рисовать тень от объектов	Don't draw shadows of objects
+Если объект потом сдвинется к свету, тени от него не будет	If the object moves into the light later, it will cast no shadow
+Выключить лампы, которые ничего не освещают	Turn off lamps that light nothing
+Лампу мог включать скрипт или событие, до которого бот не дошёл	A script or an event the bot didn't reach may turn the lamp on
+Уменьшить дальность света ламп на треть	Reduce the lamp light range by a third
+Проверьте, что в тёмных углах всё ещё видно нужное	Check that everything needed is still visible in dark corners
+Скрыть объекты, которых не видно	Hide objects that can't be seen
+Бот видел уровень не отовсюду: объект может быть подсказкой, наградой или частью сюжета	The bot didn't see the level from everywhere: the object may be a hint, a reward or part of the story
+Упростить сетку	Simplify the mesh
+Вблизи грани могут стать заметны	Up close the facets may become noticeable
+Убрать карту нормалей	Remove the normal map
+Рельеф может быть заметен при другом освещении	The relief may be noticeable under different lighting
+Прозрачность с вырезом вместо смешивания	Cut-out transparency instead of blending
+Полупрозрачные места станут сплошными или пропадут	Semi-transparent areas will become solid or disappear
+Убрать преломление	Remove refraction
+Стекло и вода станут проще	Glass and water will look simpler
+Рисовать ближе	Draw closer
+Вдали трава и растения пропадут раньше	Distant grass and plants will disappear earlier
+Вдвое ближе убирать тени солнца	Cut the sun shadow distance in half
+Дальние тени пропадут	Distant shadows will disappear
+Простые края теней солнца	Simple edges of sun shadows
+Края теней станут чётче	Shadow edges will become harder
+Выключить эффект	Turn off the effect
+Настроение сцены мог задавать именно этот эффект	This very effect may set the mood of the scene
+Настройка проекта	Project setting
+Действует на весь проект, а не только на этот уровень	Applies to the whole project, not just this level
+Всё незаметное вместе	Everything unnoticeable together
+Проверка суммы: упрощения по одному могли складываться	Check of the sum: single simplifications could add up
+, проверок	, tests
+, точек осмотра	, viewpoints
+. Ничего не изменено: решать вам.</p>	. Nothing has been changed: it's up to you.</p>
+разницы не видно	no visible difference
+меняется {0} %% картинки	{0} %% of the picture changes
+, процессор	, CPU
+<details><summary>Что изменить</summary>	<details><summary>What to change</summary>
+готово	done
+(ещё	(more
+Ночной оптимизатор: {0} — {1}	Night optimizer: {0} — {1}
+проход уровня	walking through the level
+Ночной оптимизатор: уровень {0} сменился сам — осматриваю то, что было до этого, нельзя	Night optimizer: level {0} changed by itself, so the part before that can't be examined
+» управляется скриптом	» is controlled by a script
+» в группе «	» in the group «
+» упоминается в	» is mentioned in
+выкл.	off
+вкл.	on
+снимаю исходную картинку:	taking the original picture:
+Ночной оптимизатор: {0} — точек осмотра %zu, что попробовать: %zu, кадр {1} мс	Night optimizer: {0} — viewpoints %zu, things to try: %zu, frame {1} ms
+проверяю всё незаметное вместе:	checking everything unnoticeable together:
+меряю по одному:	measuring one by one:
+Ночной оптимизатор: уровней %zu, проверок {0}, предложений %zu, {1} мин	Night optimizer: levels %zu, tests {0}, suggestions %zu, {1} min
+{0} {1} мс (± {2}), процессор {3}, {4}	{0} {1} ms (± {2}), CPU {3}, {4}
+меняется {0} %%, до {1}	{0} %% changes, up to {1}
+[ НЕТ ]	[ NO ]
+одинаковые картинки	identical pictures
+редкий шум в одну точку не виден	sparse one-pixel noise is not visible
+сдвиг яркости на {0} из {1} не виден	a brightness shift of {0} out of {1} is not visible
+пропавшая тень видна	a missing shadow is visible
+сегодня	today
+отчёт читается обратно	the report can be read back
+Ночной оптимизатор: проверок {0}, ошибок {1}	Night optimizer: tests {0}, errors {1}
+Меняется со временем	Changes over time
+Высота ступеньки	Step height
+На ступеньки и бордюры не выше этого персонаж поднимается сам, без прыжка. {0} — не подниматься.	The character climbs steps and curbs up to this height by itself, without a jump. {0} means don't climb.
+Коробка=BoxShape{0}D,Сфера=SphereShape{1}D,Капсула=CapsuleShape{2}D,Цилиндр=CylinderShape{3}D,По сетке модели=ConcavePolygonShape{4}D,Выпуклая оболочка=ConvexPolygonShape{5}D	Box=BoxShape{0}D,Sphere=SphereShape{1}D,Capsule=CapsuleShape{2}D,Cylinder=CylinderShape{3}D,From the model mesh=ConcavePolygonShape{4}D,Convex hull=ConvexPolygonShape{5}D
+«{q}» берёт треугольники из MeshInstance{0}D (родителя тела или соседей формы) — для неподвижных тел. «{q}» обтягивает ту же модель — для падающих и движущихся.	«{q}» takes triangles from MeshInstance{0}D (the body's parent or siblings of the shape), for static bodies. «{q}» wraps the same model, for falling and moving ones.
+Меняется со временем: родитель растёт, опускается, гаснет — дерево вырастает за час, костёр догорает за десять минут, снег копится всю ночь.	Changes over time: the parent grows, sinks, fades: a tree grows in an hour, a campfire burns out in ten minutes, snow piles up all night.
+Пока не видно камере, ничего не считается: вернулись — и всё уже такое, каким должно стать.	While the camera doesn't see it, nothing is computed: you come back and everything is already as it should be.
+Что меняется	What changes
+Размер,Сдвиг,Поворот,Яркость (свет или свечение),Любое число	Size,Offset,Rotation,Brightness (light or emission),Any number
+Свойство	Property
+Имя свойства родителя, например omni_range или transparency	Name of a property of the parent, for example omni_range or transparency
+Сначала	At first
+Размер и яркость — во сколько раз от исходных ({0} — как есть)	Size and brightness: how many times the original ({0} is as is)
+На сколько	By how much
+Метры для сдвига, градусы для поворота	Meters for offset, degrees for rotation
+За сколько	Over how long
+Уже прошло	Already passed
+Начать не сначала: полувыросшее дерево	Start not from the beginning: a half-grown tree
+Ровно,Плавно,Быстро вначале,Быстро в конце	Linear,Smooth,Fast at first,Fast at the end
+Один раз,Туда-обратно,По кругу	Once,There and back,In a loop
+Ничего,Скрыть родителя,Удалить родителя	Nothing,Hide the parent,Delete the parent
+Путь считается один раз на всех, кто преследует эту цель (общий мозг толпы)	The path is computed once for everyone chasing this target (shared crowd brain)
+Когда не видно	When not visible
+Решит движок,Обновлять всегда,Считать и с физическим телом	The engine decides,Always update,Compute even with a physics body
+Что не видит камера, то не обновляется каждый кадр: состояние вычисляется сразу, когда объект снова попадает в кадр.	What the camera doesn't see isn't updated every frame: the state is computed at once when the object comes back into the frame.
+«{q}» — если на него незаметно для движка полагаются другие объекты.	«{q}»: if other objects rely on it in ways the engine can't see.
+«{q}» — разрешить это и объектам с телом: пока их не видно, они ни с чем не сталкиваются	«{q}»: allow this for objects with a body too: while they are not visible, they collide with nothing
+Ночной оптимизатор…	Night optimizer…
+Подсказки при наборе	Suggestions while typing
+Список открывается сам, пока вы печатаете. Выключено — только по Ctrl+Space	The list opens by itself as you type. When off, only by Ctrl+Space
+Парные скобки и кавычки	Paired brackets and quotes
+Закрывающая скобка ставится сама; выделенное берётся в скобки целиком	The closing bracket is added by itself; the selection is wrapped in brackets
+Ставить end после Enter	Add end after Enter
+После function, then, do и repeat сами появляются отступ и закрывающее слово	After function, then, do and repeat the indent and the closing word appear by themselves
+Замечания в коде	Notes in the code
+Подчёркивать опечатки в именах, несуществующие объекты, действия, файлы и сигналы	Underline typos in names and missing objects, actions, files and signals
+Описание под мышью	Description under the mouse
+Задержите мышь на слове: тип, подпись и описание. Ctrl+щелчок — перейти к объявлению	Hold the mouse over a word: type, signature and description. Ctrl+click goes to the declaration
+Размер букв в коде	Code font size
+Скопировать имя для скрипта	Copy the name for a script
+Скопировать имя	Copy the name
+Как было	Reset
+Все настройки — как в новом проекте	All settings as in a new project
+Найти настройку: тени, гравитация, glow…	Find a setting: shadows, gravity, glow…
+Только изменённые	Only changed
+К объявлению	To the declaration
+Ctrl+щелчок — к объявлению	Ctrl+click goes to the declaration
+Щелчок — перейти к строке, ещё раз — к следующему замечанию	Click goes to the line, click again for the next note
+(всего замечаний: {0})	(notes in total: {0})
+Выделенный объект растёт, опускается или гаснет за заданное время: дерево вырастает, костёр догорает. Вне кадра не тратит ничего.	The selected object grows, sinks or fades over the given time: a tree grows, a campfire burns out. Off screen it costs nothing.
+рост растёт вырастает дерево догорает костёр гаснет время постепенно over time grow	grow tree burn out campfire fade time gradually over time
+; толпа {0} — {1} расчётов/с	; crowd {0} — {1} computations/s
+; вне кадра спят {0} из {1}	; off screen asleep {0} of {1}
+Кадр {0} мс: скрипты {1}, физика {2} ({3} из {4} шаг. по {5} мс{6}), рендер {7}, GPU {8} — упор: {9}{10}{11}{12}	Frame {0} ms: scripts {1}, physics {2} ({3} of {4} steps, {5} ms{6}), render {7}, GPU {8} — limit: {9}{10}{11}{12}
+лучи: кэш света	rays: light cache
+объёмный туман	volumetric fog
+свет	light
+Длина вектора.	Vector length.
+Длина в квадрате: быстрее, если нужно только сравнить.	Squared length: faster when you only need to compare.
+То же направление с длиной {0}.	The same direction with length {0}.
+dot(вектор)	dot(vector)
+Скалярное произведение: {0} — в одну сторону, {1} — под прямым углом, −{2} — навстречу (для длины {3}).	Dot product: {0} same way, {1} right angle, −{2} opposite (for length {3}).
+cross(вектор)	cross(vector)
+Вектор, перпендикулярный обоим.	A vector perpendicular to both.
+distance_to(точка)	distance_to(point)
+Расстояние до точки.	Distance to the point.
+distance_squared_to(точка)	distance_squared_to(point)
+Расстояние в квадрате: быстрее, если нужно только сравнить.	Squared distance: faster when you only need to compare.
+direction_to(точка)	direction_to(point)
+Направление на точку, длина {0}.	Direction to the point, length {0}.
+lerp(к, доля)	lerp(to, share)
+Плавный переход: доля {0} — сам вектор, {1} — «{q}».	Smooth transition: share {0} is the vector itself, {1} is «{q}».
+move_toward(к, шаг)	move_toward(to, step)
+Приблизиться к точке не больше чем на шаг.	Move closer to the point by no more than the step.
+Каждое число без знака.	Every number without its sign.
+Округлить каждое число вниз.	Round every number down.
+Округлить каждое число вверх.	Round every number up.
+Округлить каждое число.	Round every number.
+Знак каждого числа: −{0}, {1} или {2}.	Sign of every number: −{0}, {1} or {2}.
+limit_length(длина = {0})	limit_length(length = {0})
+Укоротить, если длиннее.	Shorten if longer.
+rotated(ось, угол)	rotated(axis, angle)
+Повернуть вокруг оси, угол в радианах (у Vector{0} — только угол).	Rotate around an axis, angle in radians (Vector{0} takes only the angle).
+angle_to(вектор)	angle_to(vector)
+Угол между векторами, рад.	Angle between the vectors, rad.
+Угол вектора к оси X, рад.	Angle of the vector to the X axis, rad.
+slide(нормаль)	slide(normal)
+Скольжение вдоль поверхности.	Slide along the surface.
+bounce(нормаль)	bounce(normal)
+Отскок от поверхности.	Bounce off the surface.
+reflect(нормаль)	reflect(normal)
+Отражение от плоскости.	Reflect from a plane.
+project(вектор)	project(vector)
+Проекция на другой вектор.	Projection onto another vector.
+Почти ноль?	Almost zero?
+is_equal_approx(другой)	is_equal_approx(other)
+Почти равны?	Almost equal?
+Независимая копия.	An independent copy.
+То же, что copy().	Same as copy().
+Числа по отдельности: local x, y, z = v:unpack().	The numbers one by one: local x, y, z = v:unpack().
+Перпендикуляр.	Perpendicular.
+clamp(мин, макс)	clamp(min, max)
+Ограничить каждое число.	Limit every number.
+darkened(доля)	darkened(share)
+Темнее: {0} — без изменений, {1} — чёрный.	Darker: {0} is unchanged, {1} is black.
+lightened(доля)	lightened(share)
+Светлее: {0} — без изменений, {1} — белый.	Lighter: {0} is unchanged, {1} is white.
+Обратный цвет.	The inverse color.
+to_html(с_прозрачностью = true)	to_html(with_alpha = true)
+Строка вида ff{0}ff.	A string like ff{0}ff.
+функция работает без остановки дольше {0} с — похоже на бесконечный цикл (предел: настройки проекта, «{q}»)	the function has been running for more than {0} s without stopping; it looks like an endless loop (limit: project settings, «{q}»)
+объект или Vector{0}	object or Vector{0}
+brain(имя, ситуация, функция, раз_в={0})	brain(name, situation, function, every={0})
+Общее решение толпы: функция(объект) вызывается одна на всех, у кого совпали имя и ситуация, остальные получают её ответ. Например: brain("страж", {ворота, вижу}, function(я) return "атака" end).	A shared crowd decision: function(object) is called once for everyone with the same name and situation, the others get its answer. For example: brain("guard", {gate, seen}, function(me) return "attack" end).
+Характер — свои постоянные числа у каждого объекта: delay (задержка реакции, с), pace (темп), side (−{0}…{1}), phase, nerve ({2}…{3}). Чтобы толпа не двигалась одинаково.	Character: constant numbers of each object: delay (reaction delay, s), pace, side (−{0}…{1}), phase, nerve ({2}…{3}). So the crowd doesn't move in sync.
+way_to(цель, прыжок={0})	way_to(target, jump={0})
+Направление, куда шагнуть, чтобы дойти до объекта или точки в обход стен. Считается один раз на всех, кто идёт к той же цели. Второе значение — пора прыгать.	The direction to step to reach an object or a point around walls. Computed once for everyone going to the same target. The second value: time to jump.
+Начать (после конца — заново).	Start (after the end, from the beginning).
+Остановить на месте.	Stop in place.
+Идёт ли сейчас.	Is it running now.
+нет настройки «{q}» (имя — правой кнопкой по строке в окне «{q}»)	no setting «{q}» (get the name by right-clicking the row in the «{q}» window)
+настройка «{q}»: неподходящее значение	setting «{q}»: wrong value
+Скрипты заняли {0} МБ памяти — больше предела {1} МБ (Настройки → Скрипты → Память). Проверьте таблицы, которые только растут	Scripts took {0} MB of memory, above the limit of {1} MB (Settings → Scripts → Memory). Check the tables that only grow
+Ленивый мир: объект снова нужен, прошло seconds секунд. С этой функцией скрипт не вызывается, пока объект вне кадра.	Lazy world: the object is needed again, seconds seconds have passed. With this function the script isn't called while the object is off screen.
+Ленивый мир: вернуть, через сколько секунд разбудить, даже если объект не увидели.	Lazy world: return how many seconds later to wake up even if the object hasn't been seen.
+список	list
+да/нет	yes/no
+таблица	table
+Имя объекта в сцене.	Name of the object in the scene.
+Положение в мире (а не относительно родителя).	Position in the world (not relative to the parent).
+Поворот: в мире, рад; относительно родителя, градусы.	Rotation: in the world, rad; relative to the parent, degrees.
+константа	constant
+Пишется через Vector{0}.	Written with Vector{0}.
+Пишется через Color.	Written with Color.
+from_hsv(оттенок, насыщенность, яркость)	from_hsv(hue, saturation, value)
+Точка попадания / нормаль поверхности.	Hit point / surface normal.
+Во что попал луч.	What the ray hit.
+Расстояние до попадания, м.	Distance to the hit, m.
+Код клавиши / номер кнопки мыши.	Key code / mouse button number.
+Нажато или отпущено.	Pressed or released.
+Место курсора / сдвиг мыши.	Cursor position / mouse motion.
+Режим мыши / кнопка.	Mouse mode / button.
+get_action_strength("действие")	get_action_strength("action")
+Сила нажатия {0}…{1} (стик, курок).	Press strength {0}…{1} (stick, trigger).
+Колесо за кадр.	Wheel per frame.
+set_mouse_mode(режим)	set_mouse_mode(mode)
+Показать, скрыть или захватить мышь.	Show, hide or capture the mouse.
+Создать копию сцены; затем add_child().	Create a copy of the scene; then add_child().
+get_setting("раздел/настройка")	get_setting("section/setting")
+Прочитать любую настройку проекта.	Read any project setting.
+set_setting("раздел/настройка", значение)	set_setting("section/setting", value)
+Изменить настройку на ходу: меню графики, режим для слабых компьютеров.	Change a setting on the fly: a graphics menu, a mode for weak computers.
+reset_setting("раздел/настройка")	reset_setting("section/setting")
+Вернуть обычное значение.	Restore the default value.
+Имена всех настроек.	Names of all settings.
+tween_property(объект, "свойство", к, секунды)	tween_property(object, "property", to, seconds)
+Плавно изменить свойство.	Change a property smoothly.
+tween_interval(секунды)	tween_interval(seconds)
+Пауза в цепочке.	A pause in the chain.
+tween_callback(функция)	tween_callback(function)
+Вызвать функцию в этом месте цепочки.	Call a function at this point of the chain.
+tween_method(функция, от, до, секунды)	tween_method(function, from, to, seconds)
+Каждый кадр вызывать функцию с промежуточным значением.	Call a function every frame with the intermediate value.
+Плавность: in, out, in_out, sine, back, elastic, bounce.	Easing: in, out, in_out, sine, back, elastic, bounce.
+set_loops(раз = {0})	set_loops(times = {0})
+Повторить ({0} — без конца).	Repeat ({0} means forever).
+set_parallel(вкл = true)	set_parallel(on = true)
+Шаги идут одновременно.	Steps run at the same time.
+Следующий шаг — одновременно с этим.	The next step runs together with this one.
+from(значение)	from(value)
+Начальное значение.	The starting value.
+Изменить НА столько, а не ДО.	Change BY this much, not TO.
+on_finished(функция)	on_finished(function)
+Когда цепочка закончилась.	When the chain has finished.
+Остановить навсегда.	Stop forever.
+Пауза.	Pause.
+Продолжить.	Resume.
+Математика Lua.	Lua math.
+Константа.	A constant.
+Работа со строками Lua.	Lua string functions.
+Работа со списками Lua.	Lua list functions.
+Время.	Time.
+Строки UTF{0}.	UTF{0} strings.
+Сопрограммы Lua.	Lua coroutines.
+Модуль: поставьте точку, чтобы увидеть его функции.	Module: type a dot to see its functions.
+Цвет: числа {0}…{1} или "#ff{2}".	Color: numbers {0}…{1} or "#ff{2}".
+Вектор. Операции + − * /, методы length(), normalized(), dot()…	Vector. Operations + − * /, methods length(), normalized(), dot()…
+из кода; затем add_child().	from code; then add_child().
+» нигде не задано	» is not defined anywhere
+— может быть, «	— maybe «
+У «	«
+У	Object
+нет «	no «
+Функция объекта вызывается через «{q}», а не через «{q}» —	An object function is called with «{q}», not with «{q}» —
+В сцене нет объекта «	There is no object in the scene «
+» (путь — от «	» (path from «
+Нет действия «	There is no action «
+» — добавьте его в «{q}»	» — add it in «{q}»
+) нет сигнала «	) has no signal «
+В проекте нет файла	There is no file in the project
+Видна в «{q}» объекта.	Shown in the object's «{q}».
+_wake — вернулся в кадр	_wake — back in the frame
+Ленивый мир: с этой функцией скрипт не вызывается, пока объект не видно. seconds — сколько прошло: домотайте состояние на это время.	Lazy world: with this function the script isn't called while the object is not visible. seconds is how much time has passed: fast-forward the state by it.
+_sleep — на сколько уснуть	_sleep — how long to sleep
+Ленивый мир: разбудить не позже чем через столько секунд, даже если объект так и не увидели. Работает вместе с _wake.	Lazy world: wake up no later than after this many seconds even if the object hasn't been seen. Works together with _wake.
+brain — одно решение на группу	brain — one decision per group
+Общий мозг толпы: функция вызывается одна на всех, у кого та же ситуация; остальные получают её ответ.	Shared crowd brain: the function is called once for everyone in the same situation; the others get its answer.
+, скрипт	, script
+действие	action
+Действие из «{q}».	An action from «{q}».
+клавиша	key
+группа	group
+Из скрипта	From script
+, доступен везде.	, available everywhere.
+В Lua «{q}» пишется ~=	In Lua «{q}» is written ~=
+В Lua нет	Lua has no
+— пишите x = x	— write x = x
+В Lua вместо && — and	In Lua use and instead of &&
+В Lua вместо || — or	In Lua use or instead of ||
+В Lua вместо ! — not	In Lua use not instead of !
+В Lua пишется слитно: elseif	In Lua it is one word: elseif
+В Lua переменная объявляется словом local	In Lua a variable is declared with the word local
+В Lua функция объявляется словом function	In Lua a function is declared with the word function
+В Lua пустое значение — nil	In Lua the empty value is nil
+В Lua true и false — с маленькой буквы	In Lua true and false are lowercase
+Для сравнения нужно == (одно = — это присвоить)	Use == to compare (a single = assigns)
+После условия нужно do	The condition must be followed by do
+После условия нужно then	The condition must be followed by then
+Не хватает end: блок начат в строке	Missing end: the block starts on line
+Не хватает end — закройте функцию, if или цикл	Missing end: close the function, if or loop
+Лишний end	Extra end
+Строка не закрыта кавычкой	The string has no closing quote
+Не хватает закрывающей скобки )	Missing closing bracket )
+Не хватает } или запятой между полями	Missing } or a comma between fields
+перед концом файла	before the end of the file
+перед «	before «
+Здесь нужно имя	A name is needed here
+Непонятное место	Unclear place
+: не хватает значения или лишний знак	: a value is missing or there is an extra sign
+Непонятная строка	Unclear line
+: нужен вызов функции или присваивание	: a function call or an assignment is needed
+Не хватает	Missing
