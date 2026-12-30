@@ -13,7 +13,9 @@ layout(set = 1, binding = 17) uniform sampler3D tNoise; layout(set = 1, binding 
 #include "lighting.glsl"
 #include "vsm.glsl"
 #ifdef RT
+vec3 rtSky(vec3 d);
 #include "rt.glsl"
+vec3 rtSky(vec3 d) { return vec3(0); }
 // тень солнца лучом: направление — случайная точка диска солнца (угловой размер), один луч на пиксель — полутень копит TAA
 float rtSunShadow(vec3 P, vec3 Nb, float vd, vec2 px) {
   vec3 L = uSunDir.xyz; int n = max(int(uQ0.z + 0.5), 1); float vis = 0.0;   // лучей тени на пиксель — из точных настроек

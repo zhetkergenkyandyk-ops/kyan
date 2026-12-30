@@ -100,7 +100,7 @@ void Layer::restore() {
   for (size_t j = saved.size(); j-- > 0;) {
     Saved& sv = saved[j];
     for (int i = 0; i < 3; i++) { if (sv.had[i]) sv.node->p[key[i]] = sv.val[i]; else { auto it = sv.node->p.find(key[i]); if (it != sv.node->p.end()) sv.node->p.erase(it); } }
-    sv.node->tver++;
+    sv.node->tver++; sv.node->mark();
   }
   saved.clear();
 }

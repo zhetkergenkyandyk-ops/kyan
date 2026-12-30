@@ -1,13 +1,15 @@
 // Непрямой свет и AO лучами (половинное разрешение), как Lumen в UE5: косинусные лучи, по умолчанию один на пиксель за кадр (Настройки проекта → Основы).
-// Попадание — свет поверхности: свечение, солнце с лучом тени, лампы и рассеянный свет в этой точке. Если точка была на экране
-// в прошлом кадре, её рассеянный свет берётся из истории непрямого света (так копятся многократные отскоки), иначе — небо вполсилы.
-// Промах — небо. AO — по длине луча до попадания. Накопление по кадрам: репроекция по скорости, проверка по глубине (своя — в AO.g).
 // Сначала короткий луч по экрану (буфер глубины): так видно то, чего нет в TLAS (трава, частицы) и мелкие щели; свет в его попадании —
-// прошлый кадр. Не попал — аппаратный луч по сцене.
-// Выходы: 0 — AO (r) и глубина (g), 1 — непрямой свет (rgb, уже с энергией окружения) и доля видимого неба (a).
+// прошлый кадр. Не попал — луч по сцене: попадание — свет поверхности из мирового кэша (rc.glsl), а где кэша ещё нет — солнце с лучом тени,
+// лампы и рассеянный свет в этой точке. Промах — небо. AO — по длине луча до попадания.
+// Накопление по кадрам: 4 соседа прошлого кадра с проверкой глубины; у каждого пикселя — свой счёт накопленных кадров (новое место быстро
+// набирает точность, старое держит её) и разброс яркости — по ним размывает следующий проход (atrous.frag).
+// Выходы: 0 — AO, глубина, накоплено кадров, разброс; 1 — непрямой свет (rgb, уже с энергией окружения) и доля видимого неба (a).
 #include "common.glsl"
 #include "lighting.glsl"
+vec3 rtSky(vec3 d);
 #include "rt.glsl"
+#include "rc.glsl"
 layout(push_constant) uniform PC { int reset; float maxDist; float aoR; float pad; } pc;
 layout(location = 0) in vec2 vUV; layout(location = 0) out vec4 oAO; layout(location = 1) out vec4 oGI;
 layout(set = 1, binding = 0) uniform sampler2D tPrevAO; layout(set = 1, binding = 1) uniform sampler2D tPrevGI;
@@ -16,6 +18,7 @@ layout(set = 1, binding = 10) uniform samplerCube tEnv; layout(set = 1, binding 
 bool onScreen(vec2 uv) { return all(greaterThanEqual(uv, vec2(0))) && all(lessThanEqual(uv, vec2(1))); }
 // рассеянный свет окружения по направлению: небо (кубкарта), цвет или ничего — как в освещении
 vec3 skyL(vec3 d, float lod) { int m = int(uAmb.w + 0.5); return (m == 1 ? uAmb.rgb : m == 2 ? vec3(0) : textureLod(tEnv, d, lod).rgb) * uMisc.x; }
+vec3 rtSky(vec3 d) { return skyL(d, 0.0); }
 // луч по экрану: шаги гуще у начала; попадание — луч ушёл за поверхность в буфере глубины, но не глубже «толщины»
 bool screenTrace(vec3 o, vec3 d, float maxT, float vd, float salt, out float tHit, out vec2 uvHit) {
   int S = int(uQ1.x + 0.5); float j = fract(ign(gl_FragCoord.xy + float(int(uJitter.z) % 8) * 7.31) + salt * 0.61803399); bool ortho = uJitter.w > 0.5;
@@ -45,26 +48,38 @@ void main() {
       aoi = pow(saturate(tS / max(pc.aoR, 0.05)), 0.6);
     } else if (!h.hit) { Li = skyL(d, mips * 0.6); sky += 1.0; }
     else {
-      vec3 amb = skyL(h.N, mips); float ambK = 0.5;
-      if (pc.reset == 0) {   // точка попадания в прошлом кадре на экране — её непрямой свет (многократные отскоки)
-        vec4 hc = uPrevViewProj * vec4(h.P, 1.0);
-        if (hc.w > 0.0) { vec2 huv = hc.xy / hc.w * 0.5 + 0.5; float hd = uJitter.w > 0.5 ? viewDepth(h.P) : hc.w;
-          if (onScreen(huv) && abs(textureLod(tPrevAO, huv, 0.0).g - hd) < 0.04 * hd + 0.1) { amb = textureLod(tPrevGI, huv, 0.0).rgb; ambK = 1.0; } }
-      }
-      Li = rtShadeHit(h, amb, ambK);
+      if (uTune.y < 0.0) Li = rtPath(h, pc.maxDist, float(i) * 170.0, gl_FragCoord.xy); else {
+      int ci = rcOn() ? rcTouch(h.P, h.N, rtRand(gl_FragCoord.xy, 41.0 + float(i))) : -1; bool ready = rcReady(ci);
+      if (ready && h.t > rcSize(h.P)) Li = h.em + h.alb * (rc[ci].dir + rc[ci].ind);   // вплотную к поверхности ячейка слишком крупная — там свет считается точно
+      else {
+        vec3 amb = skyL(h.N, mips); float ambK = 0.5;
+        if (ready) { amb = rc[ci].ind; ambK = 1.0; }
+        else if (pc.reset == 0) {   // точка попадания в прошлом кадре на экране — её непрямой свет (многократные отскоки)
+          vec4 hc = uPrevViewProj * vec4(h.P, 1.0);
+          if (hc.w > 0.0) { vec2 huv = hc.xy / hc.w * 0.5 + 0.5; float hd = uJitter.w > 0.5 ? viewDepth(h.P) : hc.w;
+            if (onScreen(huv) && abs(textureLod(tPrevAO, huv, 0.0).g - hd) < 0.04 * hd + 0.1) { amb = textureLod(tPrevGI, huv, 0.0).rgb; ambK = 1.0; } }
+        }
+        Li = rtShadeHit(h, amb, ambK);
+      } }
       aoi = pow(saturate(h.t / max(pc.aoR, 0.05)), 0.6);
     }
     L += min(Li, vec3(32.0)); ao += aoi;
   }
   L /= float(n); sky /= float(n); ao /= float(n);
   L = min(L, vec3(32.0));   // редкие очень яркие попадания не растекаются пятнами по истории
+  float hist = 0.0, var = 0.0, l = luma(L);
   if (pc.reset == 0) {
-    vec2 puv = vUV - texture(gVel, vUV).xy;
+    vec2 puv = vUV - texture(gVel, vUV).xy, sz = vec2(textureSize(tPrevAO, 0));
     if (onScreen(puv)) {
-      vec4 pa = textureLod(tPrevAO, puv, 0.0), pg = textureLod(tPrevGI, puv, 0.0);
-      vec4 pcp = uPrevViewProj * vec4(P, 1.0); float pvd = uJitter.w > 0.5 ? vd : pcp.w;
-      if (abs(pa.g - pvd) < 0.05 * pvd + 0.05) { float k = uQ0.w > 0.0 ? uQ0.w : 0.1; L = mix(pg.rgb, L, k); sky = mix(pg.a, sky, k); ao = mix(pa.r, ao, k); }
+      vec2 st = puv * sz - 0.5, f = fract(st); ivec2 b = ivec2(floor(st)), mx = ivec2(sz) - 1; vec4 pcp = uPrevViewProj * vec4(P, 1.0); float pvd = uJitter.w > 0.5 ? vd : pcp.w, sw = 0.0;
+      float tol = (0.02 + 0.04 / max(dot(N, uJitter.w > 0.5 ? -viewRay(vUV) : normalize(uCamPos.xyz - P)), 0.15)) * pvd + 0.02; vec4 ha = vec4(0), hg = vec4(0);
+      for (int i = 0; i < 4; i++) {
+        ivec2 q = clamp(b + ivec2(i & 1, i >> 1), ivec2(0), mx); vec4 a = texelFetch(tPrevAO, q, 0); if (abs(a.g - pvd) > tol) continue;
+        float w = ((i & 1) == 1 ? f.x : 1.0 - f.x) * ((i >> 1) == 1 ? f.y : 1.0 - f.y) + 1e-3; ha += a * w; hg += texelFetch(tPrevGI, q, 0) * w; sw += w;
+      }
+      if (sw > 0.01) { ha /= sw; hg /= sw; hist = min(ha.b, uTune.z); float k = 1.0 / (hist + 1.0), dl = l - luma(hg.rgb);
+        L = mix(hg.rgb, L, k); sky = mix(hg.a, sky, k); ao = mix(ha.r, ao, k); var = (1.0 - k) * (ha.a + k * dl * dl); }
     }
   }
-  oAO = vec4(ao, vd, 0, 0); oGI = vec4(L, sky);
+  oAO = vec4(ao, vd, hist + 1.0, var); oGI = vec4(L, sky);
 }

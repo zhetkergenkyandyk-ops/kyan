@@ -89,7 +89,10 @@ struct Node {
   uint32_t ver = 1, tver = 1;
   mutable std::shared_ptr<void> rcache;        // кэш рендера (заполняет world)
   std::shared_ptr<void> actor;                 // состояние «Авто-персонажа» (не копируется и не сохраняется)
-  void touch() { ver++; tver++; }              // после прямой правки p или type
+  // «в этой ветке что-то менялось»: отметка счётчиком кадров идёт вверх до первого уже отмеченного предка; рендер пропускает ветки без свежих отметок
+  uint64_t below = 0; static uint64_t tick;
+  void mark() { const uint64_t t = __atomic_load_n(&tick, __ATOMIC_RELAXED); for (Node* p = this; p && __atomic_load_n(&p->below, __ATOMIC_RELAXED) != t; p = p->parent) __atomic_store_n(&p->below, t, __ATOMIC_RELAXED); }
+  void touch() { ver++; tver++; mark(); }              // после прямой правки p или type
   // кэш матриц: local — по tver, global — по подписи цепочки предков (их serial и tver; serial не повторяется даже у узла,
   // созданного на месте удалённого). Раньше каждый вызов global() заново считал синусы и косинусы всех предков.
   const uint64_t serial = nextSerial();

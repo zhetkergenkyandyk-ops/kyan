@@ -142,12 +142,19 @@ struct Tuning {
   int rtGiRays = 1;              // лучей непрямого света и AO на пиксель за кадр (1…16)
   int rtReflRays = 1;            // лучей отражений на пиксель за кадр (1…16)
   int rtShadowRays = 1;          // лучей тени на пиксель за кадр — к солнцу и к каждой лампе (1…16): больше — чище полутень
-  float rtHistory = 0;           // накопление по кадрам: сколько кадров усредняется (0 — по умолчанию: GI — 10, отражения — по шероховатости; 1…128)
+  float rtHistory = 0;           // накопление по кадрам: сколько кадров усредняется (0 — по умолчанию: GI — 32, отражения — по шероховатости; 1…128)
   int rtScreenSteps = 8;         // шагов короткого луча по экрану перед лучом по сцене (0…64; 0 — сразу по сцене)
   float rtGiDist = 0;            // дальность лучей непрямого света, м (0 — из сцены; 1…2000)
   float rtReflDist = 1000;       // дальность лучей отражений, м (1…20000)
   float rtReflRoughMax = .75f;   // отражения лучами — до этой шероховатости, шероховатее — кубкарта (0…1)
   int fxRes = 0;                 // AO, непрямой свет и отражения: 0 — по пресету (полное в «кино»), 1 — половинное разрешение, 2 — полное
+  bool rtReference = false;      // эталон: непрямой свет и отражения — полными путями без кэша и шумоподавления (очень медленно; камера должна стоять)
+  bool rcOn = true;              // мировой кэш света: лучи берут готовый свет из ячеек, отскоков бесконечно много, все лампы — с тенями
+  float rcCell = .25f;           // ячейка кэша у камеры, м (0,05…4): мельче — точнее, крупнее — быстрее и ровнее
+  int rcHistory = 32;            // сколько кадров копится свет в ячейке (4…250): больше — ровнее, меньше — быстрее отклик на перемены света
+  int rcCells = 131072;          // ячеек в таблице (16384…1048576; по 48 байт)
+  int denoisePasses = 4;         // проходов шумоподавления непрямого света (0…5), каждый следующий вдвое шире
+  float denoiseSharp = 1;        // чёткость шумоподавления (0,1…10): больше — меньше размывает, но больше шума
   // ---- LOD ----
   int lodMode = 0;               // 0 — по размеру на экране (пиксели), 1 — по расстоянию до камеры (м), 2 — всегда один уровень
   float lod1Px = 90, lod2Px = 28;     // режим 0: ниже стольких пикселей (радиус объекта на экране) — LOD1, ниже — LOD2
@@ -173,7 +180,7 @@ void rtForget(VkBuffer b);              // буфер сетки удаляет�
 int viewQuality(View* v);
 // рисует вид в его итоговую картинку; slot — номер блока кадра (каждому виду в кадре — свой)
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
-            const Sun& sun, const Env& env, float time, float dt, const Overlay& ov, const std::vector<Emitter>* emitters = nullptr);
+            const Sun& sun, const Env& env, float time, float dt, const Overlay& ov, const std::vector<Emitter>* emitters = nullptr, const std::vector<uint64_t>* ids = nullptr);   // ids[i] — номер содержимого draws[i] (0 или нет — неизвестно): тот же номер — тот же рисунок, видеокарта берёт его из прошлого кадра
 mat4 projection(const Camera& cam, float aspect);   // без дрожания, Y перевёрнут (Vulkan)
 struct Stats { int draws = 0, tris = 0, shadowDraws = 0, objects = 0, shadowObjects = 0, cascadesDrawn = 0, lightShadows = 0, lightShadowsDrawn = 0, transparent = 0, occluded = 0, giVoxelized = 0, giInjected = 0, vsmPages = 0, vsmDrawn = 0, vsmReq = 0, vsmDynObjs = 0;
   int cluObjects = 0, cluCand = 0, cluCandTris = 0, cluDrawn = 0, cluTris = 0; bool cluGPU = false;   // кластерная геометрия: объектов, кластеров после выбора уровня, видимых после проверки глубины (с задержкой в 2 кадра)

@@ -18,7 +18,7 @@ V = [  # (имя, файл, определения)
   ('lum_log.frag', 'lum.frag', ['LOG']), ('lum_ad.frag', 'lum.frag', []), ('bloom_down.frag', 'bloom.frag', ['DOWN']), ('bloom_up.frag', 'bloom.frag', []),
   ('post.frag', 'post.frag', []), ('dof.frag', 'dof.frag', []), ('clouds.frag', 'clouds.frag', []), ('vol_inject.comp', 'vol.comp', ['INJECT']), ('vol_int.comp', 'vol.comp', []), ('grid.frag', 'grid.frag', []),
   ('mesh_vx.vert', 'mesh.vert', ['VOXEL']), ('mesh_vx.frag', 'mesh.frag', ['VOXEL']), ('vx_clear.comp', 'vx.comp', ['CLEAR']), ('vx_inject.comp', 'vx.comp', []), ('vx_mip.comp', 'vx.comp', ['MIP']), ('vxgi.frag', 'vxgi.frag', []),
-  ('vsm_mark.comp', 'vsm_mark.comp', []),
+  ('vsm_mark.comp', 'vsm_mark.comp', []), ('rc.comp', 'rc.comp', []), ('rc_sw.comp', 'rc.comp', ['SWRT']), ('atrous.frag', 'atrous.frag', []), ('atrous_refl.frag', 'atrous.frag', ['REFL']),
   ('clu_cull.comp', 'clu_cull.comp', []),
   ('gpart.comp', 'gpart.comp', []), ('gpart_bb.vert', 'gpart_bb.vert', []), ('gpart_bb.frag', 'gpart_bb.frag', []), ('gpart_mesh.vert', 'gpart_mesh.vert', []),
   ('imgui.vert', 'imgui.vert', []), ('imgui.frag', 'imgui.frag', []),

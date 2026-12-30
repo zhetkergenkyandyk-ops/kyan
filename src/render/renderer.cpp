@@ -41,6 +41,10 @@ static const int VSM_P = 128, VSM_W = 32, VSM_NL = 10, VSM_AP = 32, VSM_NP = VSM
 static const float VSM_T0 = 1.f / 1024.f;   // тексель уровня 0 (м): уровень 0 — 4 м вокруг камеры, уровень 9 — 2 км
 struct VsmPage { int l = -1, ix = 0, iy = 0; uint64_t sig = 0; uint32_t used = 0; bool ok = false; };   // место в атласе: чья страница, подпись объектов, когда просили
 struct VsmMeta { int win[VSM_NL][2]; uint64_t lsig = 0; bool valid = false; };                        // окна, с которыми пиксели просили страницы
+// то, что нужно для отсечения: 32 байта на объект вместо чтения всего рисунка (меняется вместе с ним)
+struct Lite { AABB box; uint32_t bits = 0, pad = 0; };
+enum { L_CASTS = 1, L_BOX = 2, L_MOVED = 4, L_BONES = 8, L_THIN = 16, L_FWD = 32, L_LOD = 64 };
+struct LB { float x0, y0, s0, x1, y1, s1; uint32_t i; int maxL; };   // коробка объекта в пространстве света: xy — место, s — глубина вдоль луча
 struct View {
   int w = 0, h = 0, rw = 0, rh = 0; float scale = 1; uint32_t outTex = 0; int quality = 2;   // w×h — выход, rw×rh — внутреннее разрешение (масштаб рендера)
   bool fullFx = false;   // «кино»: AO, непрямой свет и отражения — в полном внутреннем разрешении, а не в половинном
@@ -62,7 +66,9 @@ struct View {
   bool pick = false; gpu::Image pickImg; gpu::Buffer pickBuf[gpu::FRAMES]; PickResult pickRes;
   gpu::Image selMask, selDepth;   // обводка: маска выделенных/наведённых и её глубина (рисуются без остальных объектов)
   // аппаратные лучи: TLAS вида (каждый кадр), истории половинного разрешения (AO с глубиной, непрямой свет, отражения)
-  gpu::AS tlas; uint32_t tlasCap = 0; gpu::Image rtAO[2], rtGI[2], rtRefl[2]; int rtCur = 0; uint32_t rtSeen = 0; bool rtValid = false;
+  gpu::AS tlas; uint32_t tlasCap = 0; gpu::Image rtAO[2], rtGI[2], rtRefl[2], rtAux[2], reflTmp[2]; int rtCur = 0; uint32_t rtSeen = 0; bool rtValid = false;
+  gpu::Buffer instBuf; std::vector<uint64_t> instId, dHash; std::vector<Lite> lite; std::vector<uint32_t> cnt; std::vector<LB> lbAll; mat4 lbView;   // экземпляры объектов на видеокарте, номера их содержимого и подписи для кэша теней
+  gpu::Buffer rcBuf; bool rcFresh = false; uint64_t rcSig = 0; int rcFast = 0;   // мировой кэш света; подпись огней и сколько кадров после их перемены копить быстрее
   struct PickMeta { int x = 0, y = 0, w = 0, h = 0, rw = 0, rh = 0; mat4 invVP; uint32_t tag = 0; bool valid = false; } pickMeta[gpu::FRAMES];
   bool pickWant = false; float pu0 = 0, pv0 = 0, pu1 = 0, pv1 = 0; uint32_t pickTag = 0;
   Stats stats;   // статистика последнего кадра этого вида (счётчик полигонов)
@@ -72,6 +78,7 @@ static VkPipeline pMesh, pMeshDS, pShadow, pShadowDS, pShadowA, pLight, pLutT, p
 static VkPipeline pPartSim = VK_NULL_HANDLE, pPartBB = VK_NULL_HANDLE, pPartMesh = VK_NULL_HANDLE, pPartMeshPick = VK_NULL_HANDLE;   // частицы на видеокарте
 static VkPipeline pLightRT = VK_NULL_HANDLE, pRtGI = VK_NULL_HANDLE, pRtRefl = VK_NULL_HANDLE, pRtSkin = VK_NULL_HANDLE;   // аппаратные лучи (если устройство умеет)
 static VkPipeline pLightSW = VK_NULL_HANDLE, pRtGISW = VK_NULL_HANDLE, pRtReflSW = VK_NULL_HANDLE;   // программные лучи (BVH в шейдерах)
+static VkPipeline pRC = VK_NULL_HANDLE, pRCSW = VK_NULL_HANDLE, pAtrous = VK_NULL_HANDLE, pAtrousRefl = VK_NULL_HANDLE;   // мировой кэш света; шумоподавление
 static VkPipeline cLightRT = VK_NULL_HANDLE, cRtGI = VK_NULL_HANDLE, cRtRefl = VK_NULL_HANDLE;       // выбранные на этот кадр
 static VkPipeline pMeshPick = VK_NULL_HANDLE, pMeshDSPick = VK_NULL_HANDLE, pFwdPick = VK_NULL_HANDLE, pFwdDSPick = VK_NULL_HANDLE, pOutline = VK_NULL_HANDLE, pSelMask = VK_NULL_HANDLE; static bool s_pickPipes = false;   // только для вьюпорта редактора (создаются при первом выборе)
 static gpu::Image lutT, lutM, lutS, skyCube, envCube, shadowMap, pointShadow, volDummy, cloudNoise, cloudPano, vsmDummy;
@@ -139,10 +146,11 @@ void init() {
   { gpu::PipeDesc b; b.vs = "gpart_bb.vert"; b.fs = "gpart_bb.frag"; b.colors = {F_HDR}; b.blend = gpu::B_PREMUL; pPartBB = gpu::graphics(b); }
   { gpu::PipeDesc m; m.vs = "gpart_mesh.vert"; m.fs = "mesh.frag"; m.colors = gb; m.depth = F_D; m.depthTest = m.depthWrite = true; m.cmp = VK_COMPARE_OP_GREATER;
     m.cull = VK_CULL_MODE_BACK_BIT; m.front = VK_FRONT_FACE_COUNTER_CLOCKWISE; m.vl = gpu::VL_MODEL; pPartMesh = gpu::graphics(m); }
+  { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "atrous.frag"; g.colors = {F_AO, F_HDR}; pAtrous = gpu::graphics(g); } pAtrousRefl = fsPipe("atrous_refl.frag", F_HDR);
   // аппаратные лучи: освещение с тенями лучами, непрямой свет с AO (две цели), отражения, скелетные сетки для BLAS
   if (gpu::rtSupported) {
-    pLightRT = fsPipe("light_rt.frag", F_HDR); pRtRefl = fsPipe("rt_refl.frag", F_HDR); pRtSkin = gpu::compute("rt_skin.comp");
-    { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_gi.frag"; g.colors = {F_AO, F_HDR}; pRtGI = gpu::graphics(g); }
+    pLightRT = fsPipe("light_rt.frag", F_HDR); { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_refl.frag"; g.colors = {F_HDR, F_HDR}; pRtRefl = gpu::graphics(g); } pRtSkin = gpu::compute("rt_skin.comp");
+    { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_gi.frag"; g.colors = {F_HDR, F_HDR}; pRtGI = gpu::graphics(g); } pRC = gpu::compute("rc.comp");
     if (!pLightRT || !pRtGI || !pRtRefl) { pLightRT = pRtGI = pRtRefl = VK_NULL_HANDLE; logf("Лучи: конвейеры не созданы — освещение без лучей"); }
   }
   s_inited = true;
@@ -151,8 +159,8 @@ static Tuning s_tune = [] { Tuning t; if (getenv("QUANTA_SWRT")) t.rtSoftware = 
 static bool hwRT() { return gpu::rtSupported && pLightRT && s_tune.rtSoftware != 1; }
 static bool swPipes() {   // программные — по первому требованию (на видеокартах с лучами обычно не нужны)
   static bool tried = false; if (tried) return pLightSW != VK_NULL_HANDLE; tried = true;
-  pLightSW = fsPipe("light_swrt.frag", F_HDR); pRtReflSW = fsPipe("rt_refl_sw.frag", F_HDR);
-  { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_gi_sw.frag"; g.colors = {F_AO, F_HDR}; pRtGISW = gpu::graphics(g); }
+  pLightSW = fsPipe("light_swrt.frag", F_HDR); { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_refl_sw.frag"; g.colors = {F_HDR, F_HDR}; pRtReflSW = gpu::graphics(g); }
+  { gpu::PipeDesc g; g.vs = "fs.vert"; g.fs = "rt_gi_sw.frag"; g.colors = {F_HDR, F_HDR}; pRtGISW = gpu::graphics(g); } pRCSW = gpu::compute("rc_sw.comp");
   if (!pLightSW || !pRtGISW || !pRtReflSW) { pLightSW = pRtGISW = pRtReflSW = VK_NULL_HANDLE; logf("Программные лучи: конвейеры не созданы"); return false; }
   logf("Программные лучи: включены (BVH в шейдерах)"); return true;
 }
@@ -217,7 +225,7 @@ static void allocInternal(View* v) {
   v->rw = std::max(8, (int)std::lround(v->w * s)); v->rh = std::max(8, (int)std::lround(v->h * s));
   int w = v->rw, h = v->rh;
   for (gpu::Image* im : {&v->alb, &v->nrm, &v->vel, &v->em, &v->depth, &v->hdr, &v->ao[0], &v->ao[1], &v->gi[0], &v->gi[1], &v->ssr}) gpu::destroy(*im);
-  for (int i = 0; i < 2; i++) { gpu::destroy(v->rtAO[i]); gpu::destroy(v->rtGI[i]); gpu::destroy(v->rtRefl[i]); } v->rtValid = false;   // истории лучей — заново по размеру
+  for (int i = 0; i < 2; i++) { gpu::destroy(v->rtAO[i]); gpu::destroy(v->rtGI[i]); gpu::destroy(v->rtRefl[i]); gpu::destroy(v->rtAux[i]); gpu::destroy(v->reflTmp[i]); } v->rtValid = false;   // истории лучей — заново по размеру
   v->volValid = false; v->hizPrevOK = false; for (auto& m : v->hizMeta) m.valid = false; v->hizUse.valid = false;
   v->alb = gpu::image(w, h, F_ALB, U_RT); v->nrm = gpu::image(w, h, F_NRM, U_RT); v->vel = gpu::image(w, h, F_VEL, U_RT); v->em = gpu::image(w, h, F_EM, U_RT);
   v->depth = gpu::image(w, h, F_D, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
@@ -253,7 +261,7 @@ void freeView(View* v) {
   for (gpu::Image* im : {&v->vxAlb, &v->vxNrm, &v->vxEm, &v->vxRad, &v->vxSh, &v->vsmAtlas, &v->vsmStage, &v->vsmDyn}) gpu::destroy(*im);
   gpu::destroy(v->vsmReq); for (auto& b : v->vsmHost) gpu::destroy(b);
   gpu::destroy(v->pickImg); gpu::destroy(v->selMask); gpu::destroy(v->selDepth); for (auto& b : v->pickBuf) gpu::destroy(b);
-  for (int i = 0; i < 2; i++) { gpu::destroy(v->rtAO[i]); gpu::destroy(v->rtGI[i]); gpu::destroy(v->rtRefl[i]); } gpu::destroy(v->tlas);
+  for (int i = 0; i < 2; i++) { gpu::destroy(v->rtAO[i]); gpu::destroy(v->rtGI[i]); gpu::destroy(v->rtRefl[i]); gpu::destroy(v->rtAux[i]); gpu::destroy(v->reflTmp[i]); } gpu::destroy(v->tlas); gpu::destroy(v->rcBuf); gpu::destroy(v->instBuf);
   if (v->outTex) gpu::freeTex(v->outTex); delete v;
 }
 void resize(View* v, int w, int h) {
@@ -419,7 +427,7 @@ float lightReach(const Light& L) { return L.type == 2 ? L.range + .5f * std::sqr
 static mat4 perspZO(float fovy, float n, float f) {   // обычный Z (0 — ближняя), для теней ламп
   float t = 1.f / std::tan(fovy * .5f); mat4 r = mat4::zero(); r.m[0] = t; r.m[5] = t; r.m[10] = f / (n - f); r.m[11] = -1; r.m[14] = n * f / (n - f); return r;
 }
-static std::vector<uint32_t> s_cnt;   // число индексов каждого объекта после прореживания (трава вдали)
+static uint32_t* s_cnt = nullptr;   // число индексов каждого объекта после прореживания (трава вдали)
 static const MeshRef& meshAt(size_t i, const Draw& d, int l, MeshRef& tmp) { if (l <= 0 || l > d.nLod) { tmp = {d.buf, d.vOff, d.iOff, s_cnt[i]}; return tmp; } return d.lod[l - 1]; }
 // кластерная сетка: самый грубый срез, ошибка которого в мире не больше tol (тени, воксели — по размеру их текселя)
 static int lodTol(const Draw& d, float tol) { return d.clu ? std::min(clu::cutFor(*d.clu, clu::maxScale(d.M), tol), d.nLod) : 0; }
@@ -673,11 +681,10 @@ static bool rtBuildSW(VkCommandBuffer c, const std::vector<Draw>& draws, gpu::De
 }
 
 void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::vector<Draw>& draws, const std::vector<Light>& lights,
-            const Sun& sunIn, const Env& envIn, float time, float dt, const Overlay& ov, const std::vector<Emitter>* emitters) {
+            const Sun& sunIn, const Env& envIn, float time, float dt, const Overlay& ov, const std::vector<Emitter>* emitters, const std::vector<uint64_t>* ids) {
   if (!v || v->w <= 0) return;
   init();
   s_stats = Stats();
-  for (const Draw& d : draws) s_stats.sceneTris += d.count / 3;   // полигонов в сцене: каждый объект целиком (у кластерных — исходная сетка)
   // ---- пресет качества: отключает дорогие эффекты сцены (низкое, среднее) или поднимает точность (ультра) ----
   Env env = envIn; Sun sunQ = sunIn; int q = v->quality; s_renderCalls++;
   // аппаратные лучи: «ультра (RT)» — всё лучами, иначе — как задано в окружении; на низком и среднем — без лучей
@@ -796,7 +803,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     F.q1 = {(float)u.rtScreenSteps, u.rtReflRoughMax, (float)u.contactSteps, u.contactLenScale};
     F.q2 = {(float)u.ssaoSamples, (float)u.ssgiSamples, (float)u.shadowTaps, 0}; }
   F.ltc = {(float)s_ltc[0], (float)s_ltc[1], (float)s_psRaw, s_psRawOK && q >= 2 ? 1.f : 0.f};   // мягкие тени ламп по размеру — с «Высокого»
-  F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, 0, 0, 0};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
+  F.tune = {W < v->w ? std::max(std::log2((float)W / v->w), -1.5f) : 0.f, 0, s_tune.rtHistory > 0 ? s_tune.rtHistory - 1 : 31.f, 0};   // апскейл: мипы на log2(вход/выход) резче (как у DLSS) — TAA соберёт детали
   float vxVs0 = 2.f * clampf(env.giDistance, 8.f, 400.f) / (float)(VXR << (VXNL - 1));
   vec3 vxWant[VXNL];
   if (vxOn) {
@@ -858,17 +865,22 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   // ---- экземпляры: все объекты один раз; LOD по размеру на экране ----
   Frustum fr; fr.fromVP(vpNJ);
   size_t nd = draws.size();
-  gpu::Slice inst = gpu::scratch(std::max<size_t>(nd, 1) * sizeof(Inst), 256);
-  static std::vector<int> lodOf; static std::vector<uint64_t> dHash; lodOf.assign(nd, 0); dHash.assign(nd, 0); s_cnt.resize(nd);
+  // экземпляры живут в памяти видеокарты; каждый кадр переписываются только изменившиеся
+  if (v->instBuf.size < nd * sizeof(Inst) || !v->instBuf.buf) { if (v->instBuf.buf) { gpu::waitIdle(); gpu::destroy(v->instBuf); } v->instBuf = gpu::buffer(std::max<size_t>(nd + nd / 2, 256) * sizeof(Inst), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false); v->instId.clear(); }
+  static std::vector<uint32_t> dirty, dirtyAt; dirty.clear(); dirtyAt.assign(nd, ~0u); v->instId.resize(nd, 0); v->dHash.resize(nd, 0); v->lite.resize(nd); const std::vector<Lite>& lite = v->lite;
+  for (size_t i = 0; i < nd; i++) { const uint64_t id = ids && i < ids->size() ? (*ids)[i] : 0; if (id && v->instId[i] == id) continue; v->instId[i] = id; dirtyAt[i] = (uint32_t)dirty.size(); dirty.push_back((uint32_t)i); }
+  gpu::Slice inst = gpu::scratch(std::max<size_t>(dirty.size(), 1) * sizeof(Inst), 256);
+  static std::vector<int> lodOf; std::vector<uint64_t>& dHash = v->dHash; lodOf.assign(nd, 0); if (v->cnt.size() != nd) v->cnt.resize(nd, 0); s_cnt = v->cnt.data();
   float pxScale = cam.ortho ? H / std::max(cam.size, 1e-3f) : H * .5f / std::tan(cam.fov * PI / 360.f);
   const float cluTau = s_tune.geomErrorPx > 0 ? s_tune.geomErrorPx : cine ? .5f : q >= 2 ? 1.f : q == 1 ? 2.f : 3.f;   // кластерная геометрия: допустимая ошибка на экране (пикселей)
   // по всем ядрам: каждый рисунок пишет только своё (экземпляр, LOD, число, подпись)
   jobs::each(nd, 256, [&](size_t i) {
-    const Draw& d = draws[i]; const Material& m = d.mat;
-    Inst I; I.M = d.M; I.P = d.prevM; I.tint = d.tint; I.tex[0] = m.tAlb; I.tex[1] = m.tNrm; I.tex[2] = m.tORM; I.tex[3] = m.tEm;
+    const Draw& d = draws[i]; const Material& m = d.mat; const bool fresh = dirtyAt[i] != ~0u;
+    if (fresh) { Lite q; q.box = d.box; q.pad = d.count / 3; q.bits = (d.castShadow && d.count && !(m.flags & (2 | 16)) ? L_CASTS : 0) | (d.box.valid() ? L_BOX : 0) | (std::memcmp(&d.M, &d.prevM, sizeof(mat4)) ? L_MOVED : 0) | (d.bones ? L_BONES : 0) | (d.thinUnit ? L_THIN : 0) | (m.flags & 16 ? L_FWD : 0) | (d.nLod || d.clu ? L_LOD : 0); v->lite[i] = q; s_cnt[i] = d.count; Inst I; I.M = d.M; I.P = d.prevM; I.tint = d.tint; I.tex[0] = m.tAlb; I.tex[1] = m.tNrm; I.tex[2] = m.tORM; I.tex[3] = m.tEm;
     I.albedo = m.albedo; I.emission = vec4(m.emission, (m.tNrm || m.kind == 2) ? m.normalScale : 0.f); I.rmac = {m.rough, m.metal, m.alphaCut, m.aoK}; I.uv = m.uv; I.flags[0] = m.flags | (m.doubleSided ? 128 : 0); I.flags[1] = (m.flags & 32) ? (int)(clampf(m.wind, 0.f, 100.f) * 1000.f) : (int)(clampf(m.refract, 0.f, 1.f) * 1000.f); I.flags[2] = m.kind; I.flags[3] = 0;
     if (d.bones && d.nBones > 0) I.flags[3] = (int)((boneOff.find(d.bones)->second.first + 1u) | ((uint32_t)d.nBones << 20));   // find, не []: из потоков только чтение
-    std::memcpy(inst.ptr + i * sizeof(Inst), &I, sizeof(Inst));
+    std::memcpy(inst.ptr + (size_t)dirtyAt[i] * sizeof(Inst), &I, sizeof(Inst)); }
+    if (!fresh && !(lite[i].bits & (L_LOD | L_THIN))) return;
     s_cnt[i] = d.count;
     if (d.thinFar > 0 && d.thinUnit > 0 && d.box.valid() && s_tune.thinDistScale > 0) {   // прореживание: дальше — реже (8 ступеней — меньше разных длин, лучше инстансинг)
       float tf = d.thinFar * s_tune.thinDistScale, f = 1 - sstep(tf * .25f, tf, boxDist(d.box, cam.pos));
@@ -887,12 +899,18 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
       }
       lodOf[i] = std::min(std::min(std::max(lv + u.lodBias, 0), 2), d.nLod);
     }
+    if (!fresh) return;
     // подпись объекта для кэша теней: матрица, сетка, альфа
     uint64_t h = hashWords(&d.M, sizeof(mat4), 0x51ed27u); h = mix64(h, (uint64_t)(uintptr_t)d.buf ^ (d.iOff << 1) ^ ((uint64_t)d.count << 40));
     h = mix64(h, (uint64_t)m.flags | ((uint64_t)m.tAlb << 8)); if (d.bones) h = hashWords(d.bones, (size_t)d.nBones * sizeof(mat4), h);   // анимация меняет тень
     float ac[2] = {m.alphaCut, m.albedo.w * d.tint.w}; uint64_t acw; std::memcpy(&acw, ac, 8); dHash[i] = mix64(h, acw);
   });
-  gpu::Desc instD; instD.binding = 24; instD.buf = inst.buf; instD.off = inst.off; instD.range = std::max<size_t>(nd, 1) * sizeof(Inst);
+  for (const Lite& q : lite) s_stats.sceneTris += q.pad;   // полигонов в сцене: каждый объект целиком (у кластерных — исходная сетка)
+  if (!dirty.empty()) {   // подряд идущие — одним куском
+    static std::vector<VkBufferCopy> cp; cp.clear();
+    for (size_t k = 0; k < dirty.size(); k++) { if (k && dirty[k] == dirty[k - 1] + 1) cp.back().size += sizeof(Inst); else cp.push_back({inst.off + k * sizeof(Inst), v->instBuf.off + (VkDeviceSize)dirty[k] * sizeof(Inst), sizeof(Inst)}); }
+    gpu::memoryBarrier(c); vkCmdCopyBuffer(c, inst.buf, v->instBuf.buf, (uint32_t)cp.size(), cp.data()); gpu::memoryBarrier(c); }
+  gpu::Desc instD; instD.binding = 24; instD.buf = v->instBuf.buf; instD.off = v->instBuf.off; instD.range = std::max<size_t>(nd, 1) * sizeof(Inst);
   // ---- частицы на видеокарте: шаг (вычислительный шейдер) и что из них видно этому виду ----
   static std::vector<EmDraw> emList; emList.clear();
   if (emitters && !emitters->empty()) {
@@ -912,11 +930,11 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   // виртуальные тени: подвижные объекты у камеры (скелеты и сдвинутые в этом кадре) рисуются в свою карту каждый кадр —
   // ни в страницы, ни в каскады (иначе кэш перерисовывался бы каждый кадр)
   bool vsmOn = sunShadows && sun.vsm && q >= 2 && pVsmMark && !rtSh; float vsmDynR = std::min(sun.maxDist, 40.f);
-  auto vsmDynamic = [&](const Draw& d) { return vsmOn && d.box.valid() && (d.bones || std::memcmp(&d.M, &d.prevM, sizeof(mat4)) != 0) && boxDist(d.box, cam.pos) < vsmDynR; };
+  auto vsmDynamic = [&](size_t i) { const Lite& q = lite[i]; return vsmOn && (q.bits & L_BOX) && (q.bits & (L_BONES | L_MOVED)) && boxDist(q.box, cam.pos) < vsmDynR; };
   // ---- тени солнца (каскады, с кэшем) ----
   // с тенями лучами освещение каскады не читает — они нужны только туману, прозрачным и частицам
   bool casNeeded = !rtSh || volOn || (emitters && !emitters->empty());
-  for (size_t i = 0; i < nd && !casNeeded; i++) if (draws[i].mat.flags & 16) casNeeded = true;
+  for (size_t i = 0; i < nd && !casNeeded; i++) if (lite[i].bits & L_FWD) casNeeded = true;
   if (sunShadows && !casNeeded) for (auto& sg : s_casSig) sg = 0;   // понадобятся снова — нарисуются заново
   if (sunShadows && casNeeded) {
     Frustum cf[4]; for (int k = 0; k < 4; k++) cf[k].fromVP(shVP[k]);
@@ -925,8 +943,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     jobs::each(4, 1, [&](size_t k) {
       std::vector<Item>& it = casItems[k]; it.clear(); MeshRef tk; uint64_t sig = hashWords(&shVP[k], sizeof(mat4), 0x9a11u + (uint32_t)k);
       int lb = k >= 2 ? 1 : 0;
-      for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (!casts(d) || !s_cnt[i] || vsmDynamic(d)) continue;
-        if (d.box.valid() && !boxInFrustum(cf[k], d.box, 4)) continue;
+      for (size_t i = 0; i < nd; i++) { const Lite& q = lite[i]; if (!(q.bits & L_CASTS) || !s_cnt[i] || ((q.bits & L_BOX) && !boxInFrustum(cf[k], q.box, 4)) || vsmDynamic(i)) continue; const Draw& d = draws[i];
         const MeshRef& mr = meshAt(i, d, std::min(lodOf[i] + lb, d.nLod), tk);
         float dk = d.box.valid() ? -dot((d.box.lo + d.box.hi) * .5f, sun.dir) : 0.f;
         it.push_back({shadowPipe(d), mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, dk}); sig = mix64(sig, dHash[i] ^ ((uint64_t)mr.count << 20)); }
@@ -971,14 +988,14 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     vsmLSig = hashWords(&lv, sizeof(mat4), 0x75a1u);
     // отбрасывающие тень в пространстве света: xy — место, s — глубина вдоль луча; трава — только на мелких уровнях
     // подвижные у камеры (скелеты и сдвинутые в этом кадре) — не в страницы (они перерисовывались бы каждый кадр), а в свою карту кадра
-    struct LB { float x0, y0, s0, x1, y1, s1; uint32_t i; int maxL; }; static std::vector<LB> lb, dyn; lb.clear(); dyn.clear();
+    static std::vector<LB> lb, dyn; lb.clear(); dyn.clear();
     float zmin = 1e30f, zmax = -1e30f;
-    static std::vector<LB> lbAll; static std::vector<uint8_t> lbKind; lbAll.resize(nd); lbKind.assign(nd, 0);
-    jobs::each(nd, 256, [&](size_t i) { const Draw& d = draws[i]; if (!casts(d) || !d.box.valid()) return;   // коробки в пространстве света — по всем ядрам
+    std::vector<LB>& lbAll = v->lbAll; static std::vector<uint8_t> lbKind; lbAll.resize(nd); lbKind.assign(nd, 0); const bool lbSame = !std::memcmp(&v->lbView, &lv, sizeof lv); v->lbView = lv;
+    jobs::each(nd, 512, [&](size_t i) { if ((lite[i].bits & (L_CASTS | L_BOX)) != (L_CASTS | L_BOX)) return; if (lbSame && dirtyAt[i] == ~0u) { lbKind[i] = vsmDynamic(i) ? 2 : 1; return; } const Draw& d = draws[i];   // коробки в пространстве света — по всем ядрам
       LB b{1e30f, 1e30f, 1e30f, -1e30f, -1e30f, -1e30f, (uint32_t)i, d.thinUnit ? 4 : VSM_NL - 1};
       for (int k = 0; k < 8; k++) { vec3 p = xformPoint(lv, {k & 1 ? d.box.hi.x : d.box.lo.x, k & 2 ? d.box.hi.y : d.box.lo.y, k & 4 ? d.box.hi.z : d.box.lo.z}); float sd = -p.z;
         b.x0 = std::min(b.x0, p.x); b.x1 = std::max(b.x1, p.x); b.y0 = std::min(b.y0, p.y); b.y1 = std::max(b.y1, p.y); b.s0 = std::min(b.s0, sd); b.s1 = std::max(b.s1, sd); }
-      lbAll[i] = b; lbKind[i] = vsmDynamic(d) ? 2 : 1; });
+      lbAll[i] = b; lbKind[i] = vsmDynamic(i) ? 2 : 1; });
     for (size_t i = 0; i < nd; i++) if (lbKind[i]) { const LB& b = lbAll[i]; zmin = std::min(zmin, b.s0); zmax = std::max(zmax, b.s1);
       if (lbKind[i] == 2) dyn.push_back(b); else lb.push_back(b); }
     if (zmin > zmax) { zmin = 0; zmax = 1; }
@@ -1197,9 +1214,9 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     items.clear(); fwd.clear();
     // видимость (пирамида и глубина прошлых кадров) — по всем ядрам; списки — по порядку
     static std::vector<uint8_t> vis; vis.assign(nd, 0); const bool hizOn = v->hizUse.valid;
-    jobs::each(nd, 256, [&](size_t i) { const Draw& d = draws[i]; if (!s_cnt[i] || (d.box.valid() && !boxInFrustum(fr, d.box, cam.ortho ? 4 : 5))) return;
+    jobs::each(nd, 512, [&](size_t i) { const Lite& d = lite[i]; if (!s_cnt[i] || ((d.bits & L_BOX) && !boxInFrustum(fr, d.box, cam.ortho ? 4 : 5))) return;
       vis[i] = hizOn && boxDist(d.box, cam.pos) > 1.5f && hizOccluded(v, d.box) ? 1 : 2; });
-    for (size_t i = 0; i < nd; i++) { const Draw& d = draws[i]; if (vis[i] != 2) { if (vis[i] == 1) s_stats.occluded++; continue; }
+    for (size_t i = 0; i < nd; i++) { if (vis[i] != 2) { if (vis[i] == 1) s_stats.occluded++; continue; } const Draw& d = draws[i];
       if (d.mat.flags & 16) { fwd.push_back({(uint32_t)i, d.box.valid() ? length((d.box.lo + d.box.hi) * .5f - cam.pos) : 0.f}); continue; }   // прозрачные — после освещения
       if (d.clu && !d.bones && !(d.mat.flags & 32) && !d.thinUnit) { cluIds.push_back((uint32_t)i); continue; }   // кластерные — ниже
       const MeshRef& mr = meshAt(i, d, lodOf[i], tmp); items.push_back({d.mat.doubleSided ? 1 : 0, mr.buf, mr.vOff, mr.iOff, mr.count, (uint32_t)i, boxDist(d.box, cam.pos)}); s_stats.tris += mr.count / 3; }
@@ -1330,24 +1347,37 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   //      затем двустороннее размытие по глубине: AO → ao[0] (g — глубина), свет → gi[0] (a — доля видимого неба) ----
   const bool rtReset = v->reset || !v->rtValid || v->frame > v->rtSeen + 1;   // лучи были выключены — история устарела
   const int rtC = v->rtCur, rtP = v->rtCur ^ 1;
+  gpu::Desc rcD; rcD.binding = 30;
   if (rtFx) {
     int hw = (int)v->ao[0].w, hh = (int)v->ao[0].h;
     for (int i = 0; i < 2; i++) if (!v->rtAO[i].img) {
-      v->rtAO[i] = gpu::image(hw, hh, F_AO, U_RT); v->rtGI[i] = gpu::image(hw, hh, F_HDR, U_RT); v->rtRefl[i] = gpu::image(hw, hh, F_HDR, U_RT); }
+      v->rtAO[i] = gpu::image(hw, hh, F_HDR, U_RT); v->rtGI[i] = gpu::image(hw, hh, F_HDR, U_RT); v->rtRefl[i] = gpu::image(hw, hh, F_HDR, U_RT); v->rtAux[i] = gpu::image(hw, hh, F_HDR, U_RT); v->reflTmp[i] = gpu::image(hw, hh, F_HDR, U_RT); }
+    // мировой кэш света: обновить ячейки, которые читали последние кадры
+    VkPipeline prc = swMode ? pRCSW : pRC; const bool rcOn = s_tune.rcOn && !s_tune.rtReference && prc && gpu::fragStores; uint32_t cells = 1; while (cells < (uint32_t)std::max(s_tune.rcCells, 1024)) cells <<= 1; if (!rcOn) cells = 1;
+    if (!v->rcBuf.buf || v->rcBuf.size != (VkDeviceSize)cells * 48) { if (v->rcBuf.buf) { gpu::waitIdle(); gpu::destroy(v->rcBuf); } v->rcBuf = gpu::buffer((VkDeviceSize)cells * 48, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false); v->rcFresh = true; }
+    if (v->rcFresh || v->reset) { vkCmdFillBuffer(c, v->rcBuf.buf, v->rcBuf.off, (VkDeviceSize)cells * 48, 0); gpu::memoryBarrier(c); v->rcFresh = false; }
+    rcD.buf = v->rcBuf.buf; rcD.off = v->rcBuf.off; rcD.range = (VkDeviceSize)cells * 48;
+    if (rcOn) {
+      uint64_t sig = hashWords(ls.ptr, std::max<size_t>(nl, 1) * sizeof(GLight), 0x51u); sig = hashWords(&F.sunDir, 32, sig); if (sig != v->rcSig) { v->rcSig = sig; v->rcFast = 12; } else if (v->rcFast) v->rcFast--;
+      F.tune.y = std::max(s_tune.rcCell, .02f); F.tune.w = (float)std::min(std::max(s_tune.rcHistory, 1), 250);
+      struct { float fast, maxDist, p0, p1; } rcp{v->rcFast ? 1.f : 0.f, F.rt.w, 0, 0}; gpu::transition(c, envCube, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      gpu::bindPipe(c, prc, true); gpu::bind(c, {T(10, envCube), ld, rtAS, rtTab, rtBot, rcD}, true); gpu::push(c, &rcp, sizeof rcp); vkCmdDispatch(c, cells / 64, 1, 1); gpu::memoryBarrier(c); gpu::gpuMark(c, "лучи: кэш света");
+    }
+    if (s_tune.rtReference) { F.tune.y = -1; F.tune.z = 4000; F.q1.x = 0; }
     struct { int reset; float maxDist, aoR, pad; } gpc{rtReset ? 1 : 0, F.rt.w, std::max(env.ssaoRadius * 1.5f, .5f), 0};
     gpu::Desc gds[] = {T(0, v->rtAO[rtP], gpu::S_NEAREST_CLAMP), T(1, v->rtGI[rtP]), T(2, v->vel, gpu::S_NEAREST_CLAMP), T(3, prevTAA), T(5, v->nrm, gpu::S_NEAREST_CLAMP),
-                       T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab, rtBot};
+                       T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab, rtBot, rcD};
     for (auto& d : gds) if (d.binding < 20 && d.im) gpu::transition(c, *d.im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     gpu::Att a0{&v->rtAO[rtC], -1, false}, a1{&v->rtGI[rtC], -1, false}; gpu::beginPass(c, {a0, a1}, nullptr, hw, hh);
     gpu::bindPipe(c, cRtGI); gpu::bind(c, gds, sizeof(gds) / sizeof(gds[0])); gpu::push(c, &gpc, sizeof(gpc)); gpu::fullscreen(c); gpu::endPass(c);
     gpu::gpuMark(c, "лучи: GI");
-    vec2 d1{1.f / hw, 0}, d2{0, 1.f / hh}, e1{2.5f / hw, 0}, e2{0, 2.5f / hh};
-    fsPass(c, v->ao[1], pBlur, {T(0, v->rtAO[rtC], gpu::S_NEAREST_CLAMP)}, &d1, 8);
-    fsPass(c, v->ao[0], pBlur, {T(0, v->ao[1], gpu::S_NEAREST_CLAMP)}, &d2, 8);
-    fsPass(c, v->gi[1], pBlurGI, {T(0, v->rtGI[rtC]), T(1, v->rtAO[rtC], gpu::S_NEAREST_CLAMP)}, &d1, 8);   // свет: два прохода à-trous (шаг 1 и 2.5 текселя)
-    fsPass(c, v->gi[0], pBlurGI, {T(0, v->gi[1]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &d2, 8);
-    fsPass(c, v->gi[1], pBlurGI, {T(0, v->gi[0]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &e1, 8);
-    fsPass(c, v->gi[0], pBlurGI, {T(0, v->gi[1]), T(1, v->ao[0], gpu::S_NEAREST_CLAMP)}, &e2, 8);
+    // шумоподавление: проходы à-trous (шаг 1, 2, 4, 8…); итог — в ao[0], gi[0]
+    const int np = s_tune.rtReference ? 0 : std::max(std::min(s_tune.denoisePasses, 5), 0), tot = std::max(np, 1);
+    for (int i = 0; i < tot; i++) { const int d = (tot - 1 - i) & 1; gpu::Image &sg = i ? v->gi[d ^ 1] : v->rtGI[rtC], &sa = i ? v->ao[d ^ 1] : v->rtAO[rtC];
+      struct { float step, ao, sharp, last; } pc4{(float)(np ? 1 << i : 0), i < 2 && np ? 1.f : 0.f, std::max(s_tune.denoiseSharp, .05f), 0};
+      gpu::Desc ds[] = {T(0, sg, gpu::S_NEAREST_CLAMP), T(1, sa, gpu::S_NEAREST_CLAMP), T(2, v->rtAO[rtC], gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP)};
+      for (auto& q : ds) gpu::transition(c, *q.im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      gpu::beginPass(c, {gpu::Att{&v->ao[d], -1, false}, gpu::Att{&v->gi[d], -1, false}}, nullptr, hw, hh); gpu::bindPipe(c, pAtrous); gpu::bind(c, ds, 4); gpu::push(c, &pc4, sizeof pc4); gpu::fullscreen(c); gpu::endPass(c); }
   } else
   // ---- SSAO (половинное разрешение) ----
   if (giOn) {   // AO и непрямой свет — один проход (две цели), потом размытие обоих по глубине
@@ -1369,10 +1399,17 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
   else gpu::clearColor(c, v->ao[0], {1, 1, 1, 1});
   gpu::gpuMark(c, rtFx ? "лучи: размытие" : "ssao");
   // ---- отражения: лучами (половинное разрешение, накопление по кадрам; свет в точке попадания — и непрямой этого кадра) или SSR ----
+  gpu::Image* reflP = &v->ssr;
   if (rtFx) {
     struct { int reset; float maxDist, p0, p1; } rpc{rtReset ? 1 : 0, s_tune.rtReflDist, 0, 0};
-    fsPass(c, v->rtRefl[rtC], cRtRefl, {T(0, v->rtRefl[rtP]), T(1, v->gi[0]), T(3, v->ao[0], gpu::S_NEAREST_CLAMP), T(2, v->vel, gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP),
-                                         T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab, rtBot}, &rpc, sizeof(rpc));
+    gpu::Desc rds[] = {T(0, v->rtRefl[rtP], gpu::S_NEAREST_CLAMP), T(1, v->gi[0]), T(2, v->vel, gpu::S_NEAREST_CLAMP), T(3, v->ao[0], gpu::S_NEAREST_CLAMP), T(4, v->rtAux[rtP], gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP),
+                       T(7, v->depth, gpu::S_NEAREST_CLAMP), T(10, envCube), ld, rtAS, rtTab, rtBot, rcD};
+    for (auto& d : rds) if (d.binding < 20 && d.im) gpu::transition(c, *d.im, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    gpu::beginPass(c, {gpu::Att{&v->rtRefl[rtC], -1, false}, gpu::Att{&v->rtAux[rtC], -1, false}}, nullptr, v->rtRefl[rtC].w, v->rtRefl[rtC].h);
+    gpu::bindPipe(c, cRtRefl); gpu::bind(c, rds, sizeof(rds) / sizeof(rds[0])); gpu::push(c, &rpc, sizeof(rpc)); gpu::fullscreen(c); gpu::endPass(c);
+    const int np = s_tune.rtReference ? 0 : std::min(std::max(s_tune.denoisePasses, 0), 4); reflP = &v->rtRefl[rtC];
+    for (int i = 0; i < np; i++) { struct { float step, ao, sharp, last; } pc4{(float)(1 << i), 0, std::max(s_tune.denoiseSharp, .05f), 0}; gpu::Image& dst = v->reflTmp[i & 1];
+      fsPass(c, dst, pAtrousRefl, {T(0, *reflP, gpu::S_NEAREST_CLAMP), T(2, v->rtAux[rtC], gpu::S_NEAREST_CLAMP), T(5, v->nrm, gpu::S_NEAREST_CLAMP)}, &pc4, sizeof pc4); reflP = &dst; }
     gpu::gpuMark(c, "лучи: отражения");
     v->rtSeen = v->frame; v->rtValid = true; v->rtCur ^= 1;   // эта пара — история следующего кадра
   } else {
@@ -1380,7 +1417,7 @@ void render(VkCommandBuffer c, View* v, int slot, const Camera& cam, const std::
     else gpu::clearColor(c, v->ssr, {0, 0, 0, 0});
     gpu::gpuMark(c, "ssr");
   }
-  gpu::Image& reflImg = rtFx ? v->rtRefl[rtC] : v->ssr;
+  gpu::Image& reflImg = *reflP;
   // ---- освещение: кластеры огней (плитки 32×32 пикселя × 16 срезов глубины) ----
   {
     // кластеры

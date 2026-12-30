@@ -90,13 +90,36 @@ vec3 rtShadeHit(RtHit h, vec3 sky, float amb) {
   c += h.alb * sky * amb;
   return c;
 }
-// случайные числа: два независимых на пиксель и кадр
+// прямой свет в точке (в единицах «свет / π», без цвета поверхности): солнце и одна лампа, выбранная по вкладу, — обе с лучом тени
+vec3 rcDirect(vec3 P, vec3 N, float xi) {
+  vec3 c = vec3(0), o = P + N * 0.02;
+  if (uSunCol.w > 0.5) { float nl = dot(N, uSunDir.xyz); if (nl > 0.0) c += uSunCol.rgb * (nl / PI) * (uSunDir.w > 0.5 ? rtVis(o, uSunDir.xyz, 1e4, RT_SHADOW) : 1.0); }
+  int nL = min(int(uMisc.z + 0.5), 256), pick = -1; float sum = 0.0, pw = 0.0; vec3 pc = vec3(0);
+  for (int k = 0; k < nL; k++) {
+    Light Lt = lights[k]; vec3 dl = Lt.posRange.xyz - P; float d2 = dot(dl, dl), r = Lt.posRange.w; if (d2 > r * r) continue;
+    vec3 l = dl / max(sqrt(d2), 1e-4); float nl = dot(N, l); if (nl <= 0.0) continue;
+    vec3 v = Lt.color.rgb * (lampAttSimple(Lt, l, d2) * nl / PI); float w = luma(v); if (w <= 0.0) continue;
+    sum += w; xi = fract(xi + 0.61803399); if (xi * sum < w) { pick = k; pw = w; pc = v; }
+  }
+  if (pick >= 0) { Light Lt = lights[pick]; vec3 dl = Lt.posRange.xyz - o; float d = length(dl); float vis = Lt.params.w > -0.75 ? rtVis(o, dl / max(d, 1e-4), max(d - max(Lt.axX.w, 0.03), 0.01), RT_SHADOW) : 1.0; c += pc * (vis * sum / max(pw, 1e-6)); }
+  return c;
+}
+// случайные числа: у каждого пикселя свой сдвиг, а по кадрам — последовательность R2: за N кадров направления ложатся ровной сеткой, а не как попало
 vec2 rtRand(vec2 px, float salt) {
-  float f = uJitter.z + salt;
-  return vec2(fract(ign(px + vec2(f * 5.588, f * 1.37)) + f * 0.61803399), hash12(px * 1.7 + vec2(f * 13.1, salt * 3.7)));
+  vec2 o = vec2(hash12(px + salt * 17.13), hash12(px * 1.37 + salt * 5.71 + 91.7));
+  return fract(o + mod(uJitter.z, 4096.0) * vec2(0.754877666, 0.569840291));
 }
 vec3 rtCosine(vec3 N, vec2 xi) {
   vec3 T = normalize(abs(N.y) < 0.99 ? cross(N, vec3(0, 1, 0)) : cross(N, vec3(1, 0, 0))), B = cross(N, T);
   float r = sqrt(xi.x), a = xi.y * 6.2831853;
   return normalize(T * (r * cos(a)) + B * (r * sin(a)) + N * sqrt(max(0.0, 1.0 - xi.x)));
+}
+// эталон: полный путь до 8 отскоков без кэша и приближений (медленно; для сравнения картинок)
+vec3 rtPath(RtHit h, float maxD, float salt, vec2 px) {
+  vec3 L = vec3(0), t = vec3(1);
+  for (int b = 0; b < 8; b++) {
+    L += t * h.em; t *= h.alb; L += t * rcDirect(h.P, h.N, rtRand(px, salt + 50.0 + float(b) * 7.0).x);
+    vec3 d = rtCosine(h.N, rtRand(px, salt + 90.0 + float(b) * 7.0)); vec3 o = h.P + h.N * 0.02; h = rtTrace(o, d, maxD); if (!h.hit) { L += t * rtSky(d); break; }
+  }
+  return L;
 }

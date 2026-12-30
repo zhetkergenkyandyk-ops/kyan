@@ -778,7 +778,7 @@ void viewport3d(VkCommandBuffer c) {
     } else if (inVp && !prevCam && !s_flying) rnd::pickRequest(S.view3d, (mp.x - R - s_pos.x) / av.x, (mp.y - R - s_pos.y) / av.y, (mp.x + R - s_pos.x) / av.x, (mp.y + R - s_pos.y) / av.y, s_pickTag);
   }
   rnd::Overlay ov; ov.grid = S.showGrid && !prevCam; ov.debug = S.debugMode;
-  rnd::render(c, S.view3d, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, (float)S.time, S.dt, ov, &fr.emitters);
+  rnd::render(c, S.view3d, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, (float)S.time, S.dt, ov, &fr.emitters, &fr.slotId);
   s_dl->AddImage(ui::tex(rnd::viewTex(S.view3d)), s_pos, {s_pos.x + av.x, s_pos.y + av.y});
   s_dl->PushClipRect(s_pos, {s_pos.x + av.x, s_pos.y + av.y}, true);
   if (r && !prevCam) drawGizmos(r); else s_icons.clear();

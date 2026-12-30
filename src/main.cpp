@@ -225,7 +225,7 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
   world::Frame fr; int warm = 20; double sCollect = 0, sRender = 0, sFrame = 0, sGpu = 0; int cnt = 0;
   std::vector<std::pair<std::string, double>> passes; rnd::Stats st;
   for (int f = 0; f < warm + frames; f++) {
-    app::poll();
+    app::poll(); static const bool apart = getenv("QUANTA_BENCH_SYNC") != nullptr; if (apart) gpu::waitIdle();   // QUANTA_BENCH_SYNC=1: процессор и видеокарта — по очереди (для замера, когда видеокарту изображает процессор)
     auto t0 = std::chrono::steady_clock::now();
     VkCommandBuffer c = gpu::beginFrame();
     if (s_benchParts > 0) particles::step(sc.get(), 1 / 60.f);
@@ -233,7 +233,7 @@ static int runBench(int frames, int n, int k, int w, int h, const std::string& s
     auto t1 = std::chrono::steady_clock::now();
     float t = still ? 0.f : f / 60.f; rnd::Camera cam; cam.pos = {std::cos(t * .3f) * 30, 14, std::sin(t * .3f) * 30}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0});
     if (s_benchCity) { cam.pos = {6.5f, 1.8f, 40.f - t * 6.f}; cam.view = lookAt(cam.pos, cam.pos + vec3(.25f, -.04f, -1), {0, 1, 0}); }
-    rnd::render(c, view, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, t, 1 / 60.f, rnd::Overlay(), &fr.emitters);
+    rnd::render(c, view, 0, cam, fr.draws, fr.lights, fr.sun, fr.env, t, 1 / 60.f, rnd::Overlay(), &fr.emitters, &fr.slotId);
     auto t2 = std::chrono::steady_clock::now();
     gpu::endFrame(*rnd::viewImage(view)); meshes::nextFrame(); world::tick();
     auto t3 = std::chrono::steady_clock::now();

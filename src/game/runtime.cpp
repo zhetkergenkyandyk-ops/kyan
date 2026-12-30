@@ -95,6 +95,9 @@ bool loadSettings(const std::string& dir, Settings& s) {
       else if (k == "raytracing/reflection_rays_per_pixel") s.tune.rtReflRays = std::min(std::max((int)x.num(), 1), 16);
       else if (k == "raytracing/shadow_rays_per_pixel") s.tune.rtShadowRays = std::min(std::max((int)x.num(), 1), 16);
       else if (k == "raytracing/history_frames") s.tune.rtHistory = std::min(std::max((float)x.num(), 0.0f), 128.0f);
+      else if (k == "raytracing/reference") s.tune.rtReference = x.truthy(); else if (k == "raytracing/light_cache") s.tune.rcOn = x.truthy();
+      else if (k == "raytracing/light_cache_cell") s.tune.rcCell = (float)x.num(); else if (k == "raytracing/light_cache_history") s.tune.rcHistory = (int)x.num();
+      else if (k == "raytracing/denoise_passes") s.tune.denoisePasses = (int)x.num(); else if (k == "raytracing/denoise_sharpness") s.tune.denoiseSharp = (float)x.num();
       else if (k == "raytracing/screen_steps") s.tune.rtScreenSteps = std::min(std::max((int)x.num(), 0), 64);
       else if (k == "raytracing/gi_distance") s.tune.rtGiDist = std::min(std::max((float)x.num(), 0.0f), 2000.0f);
       else if (k == "raytracing/reflection_distance") s.tune.rtReflDist = std::min(std::max((float)x.num(), 1.0f), 20000.0f);
@@ -744,7 +747,7 @@ void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
     cameraFromNode(cn, G, (float)w / std::max(h, 1), cam);
   } else { cam.pos = {0, 2, 6}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0}); }
   view = cam.view; proj = rnd::projection(cam, (float)w / std::max(h, 1));
-  rnd::Overlay ov; rnd::render(c, v, slot, cam, frame.draws, frame.lights, frame.sun, frame.env, (float)time, dt, ov, &frame.emitters);
+  rnd::Overlay ov; rnd::render(c, v, slot, cam, frame.draws, frame.lights, frame.sun, frame.env, (float)time, dt, ov, &frame.emitters, &frame.slotId);
   msRender = msRender * .9f + (float)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - r0).count() * .1f;
 }
 void Runtime::drawHud(ImDrawList* dl, ImVec2 o, ImVec2 sz) {

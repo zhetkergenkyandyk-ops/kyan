@@ -263,7 +263,9 @@ static rnd::Material matOf(const Node* n);
 // кэш рендера объекта: материал, сетка (с упрощёнными вариантами), параметры света и окружения, локальная матрица.
 // Пересобирается, только когда меняются свойства (Node::ver) или матрица (Node::tver) — раньше всё читалось заново каждый кадр.
 struct RC {
-  uint32_t ver = 0, tver = 0; uint64_t gen = 0;
+  uint32_t ver = 0, tver = 0; uint64_t gen = 0, drawId = 0; bool still = false;
+  struct { const void* f = nullptr; uint64_t tick = 0, gen = 0; size_t slot = 0, count = 0; mat4 G; } skip;   // ветка целиком стояла в прошлом кадре: её рисунки — с места slot, count штук
+  // drawId — номер рисунка сетки: новый, когда узел сдвинулся или изменился
   enum Kind { OTHER, MESH, MODEL, PARTICLES, GPARTICLES, FLUID, SUN, LAMP, ENV, CAMERA, HUMANOID, GRASS, TREE, TERRAIN, SPRITE, COPIES, AUTOCHAR } kind = OTHER;
   int billboard = 0; bool expanded = false;
   // растительность: сетки (трава — 4 варианта плитки; деревья — вариант × уровень × [древесина, листва]) и места экземпляров в координатах узла
@@ -438,6 +440,7 @@ static void groundFollow(const Node* n, RC& rc, const mat4& G, bool grass) {
   if (sig) snapToGround(n, rc, G, grass); else { rc.vInst = rc.vBase; rc.vVar = rc.vVarBase; rc.snapBox = AABB(); }
 }
 struct TerrainDraw { Node* n; mat4 G, prev; RC* rc; };
+static uint64_t s_drawId = 0;
 static int s_repl = 0;   // > 0 — рисуются копии повтора/разброса: у копий нет своего прошлого положения (векторы движения — нулевые)
 struct SpriteDraw { Node* n; mat4 G; RC* rc; };
 static std::vector<SpriteDraw> s_sprites;   // картинки, повёрнутые к камере: рисуются после обхода, когда известна камера
@@ -446,6 +449,10 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
   if (n->freed) return;
   RC& rc = rcOf(n);
   bool sp = rc.spatial; if (!rc.visible) return;
+  const bool group = !n->children.empty() && !s_repl;
+  if (group && rc.skip.f == &F && rc.skip.tick == F.prevTick && n->below < F.prevTick && rc.skip.gen == s_gen && rc.skip.slot == F.meshCur && rc.skip.slot + rc.skip.count <= F.meshN && !std::memcmp(rc.skip.G.m, parentG.m, sizeof parentG.m)) {
+    rc.skip.tick = F.tick; F.meshCur += rc.skip.count; return; }   // в ветке ничего не менялось — её рисунки уже на местах
+  const size_t busy0 = F.busy, cur0 = F.meshCur; if (rc.kind != RC::MESH && rc.kind != RC::OTHER) F.busy++;
   const mat4* L = &rc.local;   // сглаживание физики: между шагами физики узел рисуется в промежуточном положении (дети — вместе с ним)
   if (F.interp && sp) { auto it = F.interp->find(n); if (it != F.interp->end()) L = &it->second; }
   mat4 G = sp ? (parentSpatial ? parentG * *L : *L) : parentG;
@@ -509,11 +516,15 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
           }
         }
       } else if (GpuMesh* g = rc.mesh) {
-        rnd::Draw d; d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G; d.prevM = prev; d.mat = rc.mat;
+        const bool still = !std::memcmp(prev.m, G.m, sizeof G.m); if (!still || !rc.still || !rc.drawId) rc.drawId = ++s_drawId; rc.still = still; if (!still) F.busy++;
+        const size_t k = s_repl ? F.meshN : F.meshCur++; const bool slot = k < F.meshN;
+        if (slot && F.slotId[k] == rc.drawId) { F.draws[k].outline = 0; break; }   // стоит на месте — рисунок с прошлого кадра
+        if (!slot) { F.busy++; F.draws.emplace_back(); F.drawNodes.push_back(n); }
+        rnd::Draw& d = slot ? F.draws[k] : F.draws.back(); if (slot) { d = rnd::Draw(); F.drawNodes[k] = n; F.slotId[k] = rc.drawId; }
+        d.buf = g->buf.buf; d.vOff = 0; d.iOff = g->iOff; d.count = g->count; d.M = G; d.prevM = prev; d.mat = rc.mat;
         d.castShadow = rc.castShadow; d.closed = rc.closed; d.box = xformBox(g->box, G);
         for (int l = 0; l < rc.nLod; l++) { d.lod[l] = {rc.lods[l]->buf.buf, 0, rc.lods[l]->iOff, rc.lods[l]->count}; } d.nLod = rc.nLod;
         cluDraw(d, g->clu.get());
-        F.draws.push_back(d); F.drawNodes.push_back(n);
       }
       if (!s_repl) { n->prevGlobal = G; n->hasPrev = true; } break; }
     case RC::SPRITE: if (rc.mesh) {
@@ -589,16 +600,21 @@ static void walk(Node* n, const mat4& parentG, bool parentSpatial, Frame& F) {
     default: break;
   }
   for (size_t i = 0; i < n->children.size(); i++) walk(n->children[i].get(), G, sp || parentSpatial, F);
+  if (group) { if (F.busy == busy0) { rc.skip.f = &F; rc.skip.tick = F.tick; rc.skip.gen = s_gen; rc.skip.slot = cur0; rc.skip.count = F.meshCur - cur0; rc.skip.G = parentG; } else rc.skip.f = nullptr; }
 }
 void collect(Node* root, Frame& F, const Preview* pv) {
   // память векторов сохраняется между кадрами
   s_now = nowSec();
-  F.draws.clear(); F.drawNodes.clear(); F.lights.clear(); F.emitters.clear(); F.bones.clear(); F.boneFix.clear(); F.sun = rnd::Sun(); F.env = rnd::Env(); F.hasSun = F.hasEnv = false; F.camera = F.firstCamera = nullptr;
+  F.draws.resize(F.meshN); F.drawNodes.resize(F.meshN, nullptr); F.slotId.resize(F.meshN, 0); F.meshCur = 0; F.busy = 0; F.prevTick = F.tick; F.tick = __atomic_add_fetch(&Node::tick, 1, __ATOMIC_RELAXED); F.lights.clear(); F.emitters.clear(); F.bones.clear(); F.boneFix.clear(); F.sun = rnd::Sun(); F.env = rnd::Env(); F.hasSun = F.hasEnv = false; F.camera = F.firstCamera = nullptr;
   bool viewKnown = F.viewKnown; F.viewKnown = false;
-  if (!root) return;
+  if (!root) { F.draws.clear(); F.drawNodes.clear(); F.slotId.clear(); F.meshN = 0; return; }
   s_root = root; s_terr.clear(); terrain::beginScene(root);
   s_sprites.clear(); s_repl = 0;
   walk(root, mat4(), false, F);
+  if (F.meshCur < F.meshN) {   // сеток стало меньше — лишние места убрать
+    const size_t cut = F.meshN - F.meshCur; F.draws.erase(F.draws.begin() + F.meshCur, F.draws.begin() + F.meshN); F.drawNodes.erase(F.drawNodes.begin() + F.meshCur, F.drawNodes.begin() + F.meshN); F.slotId.resize(F.meshCur);
+    for (auto& bf : F.boneFix) bf.first -= (uint32_t)cut; }
+  F.meshN = F.meshCur;   // прибавилось — новые лягут на свои места со следующего кадра
   if (!s_sprites.empty()) {   // картинки к камере: смотрят на того, кто смотрит (вьюпорт редактора или камера сцены)
     vec3 view = viewKnown ? F.viewPos : F.camera ? F.cameraG.pos() : F.firstCamera ? s_firstCamG.pos() : vec3(0, 2, 6);
     for (auto& sd : s_sprites) { GpuMesh* g = sd.rc->mesh; vec3 p = sd.G.pos(); vec3 sc{length(sd.G.col(0)), length(sd.G.col(1)), length(sd.G.col(2))};

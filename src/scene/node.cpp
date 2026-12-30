@@ -967,7 +967,7 @@ const Var& Node::get(std::string_view k) const {
   return s_nil;
 }
 void Node::set(const std::string& k, const Var& v) {
-  if (k == "position" || k == "rotation" || k == "scale") tver++; else ver++;
+  mark(); if (k == "position" || k == "rotation" || k == "scale") tver++; else ver++;
   const ClassDef* cd = cls(); const PropDef* d = cd ? cd->findProp(k) : nullptr;
   if (!d) { p[k] = v; return; }
   Var x = v;   // приведение к типу свойства
@@ -984,14 +984,14 @@ void Node::set(const std::string& k, const Var& v) {
 }
 void Node::put(std::string_view k, vec3 v) {
   auto it = p.find(k); if (it == p.end() || it->second.t != Var::VEC3) { set(std::string(k), Var::Vec3(v)); return; }
-  it->second.v = vec4(v, 0); if (k == "position" || k == "rotation" || k == "scale") tver++; else ver++;
+  it->second.v = vec4(v, 0); mark(); if (k == "position" || k == "rotation" || k == "scale") tver++; else ver++;
 }
 void Node::putPose(const mat4& L) {
   vec3 r; float m = L(1, 2); if (std::fabs(m) < .99999f) r = {std::asin(-m), std::atan2(L(0, 2), L(2, 2)), std::atan2(L(1, 0), L(1, 1))}; else r = {m < 0 ? PI * .5f : -PI * .5f, std::atan2(-L(2, 0), L(0, 0)), 0};
   put("position", L.pos()); put("rotation", r); const vec3 s = v3("scale"); lcM = L; for (int c = 0; c < 3; c++) for (int k = 0; k < 3; k++) lcM.m[c * 4 + k] *= s[c];   // матрица — сразу, точнее и без синусов
   lcR = r; lcS = s; lcRS = lcSp = true; lcT = tver;
 }
-std::atomic<uint64_t> Node::sver{1};
+std::atomic<uint64_t> Node::sver{1}; uint64_t Node::tick = 1;
 mat4 eulerTRS(vec3 pos, vec3 r, vec3 s) { return translate(pos) * rotY(r.y) * rotX(r.x) * rotZ(r.z) * scale(s); }
 void decompose(const mat4& m, vec3& pos, vec3& rot, vec3& scl) {
   pos = m.pos(); vec3 c0 = m.col(0), c1 = m.col(1), c2 = m.col(2);
@@ -1047,12 +1047,12 @@ void Node::setGlobalPos(vec3 p) {
   set("position", Var::Vec3(lp));
 }
 Node* Node::add(std::unique_ptr<Node> n, int at) {
-  sver++; Node* r = n.get(); r->parent = this; std::string nm = r->name; uniqueName(nm); r->name = nm;
+  sver++; mark(); n->mark(); Node* r = n.get(); r->parent = this; std::string nm = r->name; uniqueName(nm); r->name = nm;
   if (at < 0 || at > (int)children.size()) children.push_back(std::move(n)); else children.insert(children.begin() + at, std::move(n));
   return r;
 }
 std::unique_ptr<Node> Node::detach() {
-  if (!parent) return nullptr; sver++;
+  if (!parent) return nullptr; sver++; parent->mark();
   auto& ch = parent->children; for (size_t i = 0; i < ch.size(); i++) if (ch[i].get() == this) { auto u = std::move(ch[i]); ch.erase(ch.begin() + i); u->parent = nullptr; return u; }
   return nullptr;
 }

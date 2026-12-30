@@ -1,6 +1,7 @@
 // Сцена → то, что рисует рендер: сетки, материалы, свет, окружение; текстуры и модели проекта; выбор лучом
 #pragma once
 #include <unordered_map>
+#include <cstring>
 #include "node.h"
 #include <functional>
 #include "../render/renderer.h"
@@ -8,6 +9,8 @@
 namespace world {
 struct Frame {
   std::vector<rnd::Draw> draws; std::vector<Node*> drawNodes;   // drawNodes[i] — узел draws[i]
+  // первые meshN рисунков — сетки сцены на постоянных местах: неподвижное не собирается заново. slotId — номер содержимого места: тот же номер — тот же рисунок
+  std::vector<uint64_t> slotId; size_t meshN = 0, meshCur = 0; uint64_t tick = 0, prevTick = 0; size_t busy = 0;   // busy — сколько встретилось такого, что надо обходить каждый кадр
   std::vector<mat4> bones; std::vector<std::pair<uint32_t, uint32_t>> boneFix;   // кости скелетов кадра; (рисунок → смещение) до привязки указателей
   std::vector<rnd::Light> lights; rnd::Sun sun; rnd::Env env;
   std::vector<rnd::Emitter> emitters;                    // частицы на видеокарте (GPUParticles3D)

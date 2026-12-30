@@ -623,14 +623,18 @@ static void groundList(Node* root, std::vector<GroundT>& L, uint64_t* sig) {
     h = fnv(g.G.m, sizeof g.G.m, h); h = fnv(&g.d->gver, 4, h); h = fnv(&g.d->size, 4, h); const void* dp = g.d.get(); h = fnv(&dp, sizeof dp, h); }
   if (sig) *sig = h;
 }
+// в сцене нет ландшафтов — узнаём один раз на состав дерева, а не обходом каждый кадр
+static bool noneIn(const Node* root) { static const Node* r = nullptr; static uint64_t v = 0; static bool none = false; const uint64_t s = Node::sver;
+  if (r != root || v != s) { std::vector<Node*> T; collectT(const_cast<Node*>(root), T, false); none = T.empty(); r = root; v = s; } return none; }
 void beginScene(Node* root) {
+  if (root && noneIn(root)) return;
   if (!root) return; SceneG& S = scenes()[root]; S.used = frameNo(); S.t.clear(); uint64_t sig = 0;
   groundList(root, S.t, &sig);
   if (sig != S.sig) { S.sig = sig; s_ground++; }
 }
 bool anyIn(const Node* root) {
   auto it = scenes().find(root); if (it != scenes().end() && it->second.used == frameNo()) return !it->second.t.empty();
-  std::vector<Node*> T; collectT(const_cast<Node*>(root), T, true); return !T.empty();
+  if (!root || noneIn(root)) return false; std::vector<Node*> T; collectT(const_cast<Node*>(root), T, true); return !T.empty();
 }
 uint32_t groundGen() { return s_ground; }
 bool groundAt(const Node* root, vec3 wp, float& h, vec3* nrm, float* grass) {
