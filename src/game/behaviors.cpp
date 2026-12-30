@@ -729,7 +729,7 @@ static float wobble(double t, float seed) { return (float)(std::sin(t * 1.0 + se
 mat4 cameraShake(Runtime& R, const Node* cam) {
   mat4 M; if (!cam) return M;
   for (auto& c : cam->children) { if (c->freed || c->type != "CameraShake") continue; auto it = R.beh.st.find(c->id); if (it == R.beh.st.end() || it->second.base <= 0) continue;
-    float k = it->second.base * it->second.base, a = c->f("strength") * k; double ph = it->second.phase * c->f("frequency");
+    float k = it->second.base * it->second.base, a = c->f("strength") * k * R.cfg.shakeScale; double ph = it->second.phase * c->f("frequency");
     M = M * translate(vec3{wobble(ph, 1.3f), wobble(ph, 4.1f), 0} * a) * rotZ(wobble(ph, 7.7f) * a * .12f) * rotX(wobble(ph, 2.9f) * a * .05f) * rotY(wobble(ph, 5.3f) * a * .05f); }
   return M;
 }

@@ -60,6 +60,8 @@ enum Samp { S_LINEAR_REPEAT = 0, S_LINEAR_CLAMP, S_NEAREST_CLAMP, S_SHADOW, S_LI
 extern VkSampler samplers[S_COUNT];
 extern VkPipelineLayout layout;    // общий для всех конвейеров
 
+extern int wantGpu; extern bool preferIntegrated;   // какую видеокарту взять (−1 — лучшую); встроенная — ради батареи
+extern int queueDepth;                              // кадров в очереди (1…3): меньше — быстрее отклик, больше — ровнее
 bool init(GLFWwindow* w, bool vsync);
 bool surfaceRecreate();
 // встроенный Vulkan (драйвер из APK / QUANTA_VKDRIVER): нет окна Vulkan — готовый кадр RGBA8 отдаётся функции вывода
@@ -76,7 +78,7 @@ Image image(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags usage, uint3
 void destroy(Image& im);
 Image image3D(uint32_t w, uint32_t h, uint32_t d, VkFormat fmt, VkImageUsageFlags usage, uint32_t mips = 1);   // объёмная текстура; мипы > 1 — виды каждого мипа в layerViews
 uint32_t addTex(VkImageView view, Samp s);          // зарегистрировать в bindless, вернуть индекс
-void setAnisotropy(int n);   // анизотропная фильтрация текстур материалов (1…16)
+void setAnisotropy(int n); void setNearest(bool on);   // setNearest — текстуры без сглаживания (пиксельная графика)   // анизотропная фильтрация текстур материалов (1…16)
 uint32_t addTexRun(const std::vector<VkImageView>& views, Samp s);   // подряд идущие номера (0 — нет места)
 void setTex(uint32_t idx, VkImageView view, Samp s);
 void freeTex(uint32_t idx);                         // вернуть индекс (станет белой)

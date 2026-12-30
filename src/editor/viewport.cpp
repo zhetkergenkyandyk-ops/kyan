@@ -751,6 +751,7 @@ void viewport3d(VkCommandBuffer c) {
   { live::Layer layer;   // живая анимация видна прямо во вьюпорте; сцена не меняется
     if (!S.game) { live::previewStep(r, S.dt); live::previewApply(r, layer); }
     if (r) world::collect(r, fr, &pv); else world::collect(nullptr, fr, &pv); }
+  game::applyLight(S.cfg, fr, cam.pos);
   // масштаб: «Авто» (0) — не меньше 100%, а пока видеокарта успевает к 60 к/с, выше (суперсэмплинг) — до границы для этого размера вида (200% в 1080p)
   { static rnd::AutoScale as; if (S.viewScale > 0) as = rnd::AutoScale();
     rnd::setScale(S.view3d, S.viewScale > 0 ? S.viewScale : rnd::autoScale(as, 1.f, rnd::maxScale(S.view3d), std::max(60, (int)std::lround(app::refreshRate())))); }

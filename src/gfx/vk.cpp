@@ -38,6 +38,7 @@ static inline double msSince(Clk::time_point t) { return std::chrono::duration<d
 static VkSwapchainKHR s_sc = VK_NULL_HANDLE; static std::vector<VkImage> s_scImg; static VkFormat s_scFmt; static VkExtent2D s_scExt; static bool s_scDirty = false;
 // встроенный Vulkan (программный lavapipe внутри APK): драйвер напрямую, без загрузчика и без поверхности окна;
 // готовый кадр копируется в память и выводится процессором (на Android — в ANativeWindow)
+int wantGpu = -1, queueDepth = FRAMES; bool preferIntegrated = false;
 static bool s_cpu = false; static std::string s_driver; static Image s_cpuImg; static Buffer s_cpuBuf[FRAMES]; static uint32_t s_cpuW[FRAMES], s_cpuH[FRAMES]; static bool s_cpuPend[FRAMES];
 static CpuPresentFn s_cpuFn = nullptr;
 void setCpuPresent(CpuPresentFn fn) { s_cpuFn = fn; }
@@ -183,10 +184,11 @@ void setTex(uint32_t idx, VkImageView view, Samp s) {
 uint32_t addTex(VkImageView view, Samp s) {
   if (!s_freeTex.empty()) { uint32_t i = s_freeTex.back(); s_freeTex.pop_back(); setTex(i, view, s); return i; }
   if (s_nTex >= MAXTEX) { loge("Vulkan: bindless переполнен"); return 0; } uint32_t i = s_nTex++; setTex(i, view, s); return i; }
-static int s_aniso = 16;
-void setAnisotropy(int n) {
-  n = std::min(std::max(n, 1), 16); if (n == s_aniso) return; s_aniso = n; if (!dev) return;
-  waitIdle(); vkDestroySampler(dev, samplers[S_LINEAR_REPEAT], nullptr); samplers[S_LINEAR_REPEAT] = makeSampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_REPEAT, true, false, (float)n);
+static int s_aniso = 16; static bool s_near = false; static void refilter(int n);
+void setNearest(bool on) { if (on != s_near) { s_near = on; if (dev) refilter(s_aniso); } }
+void setAnisotropy(int n) { n = std::min(std::max(n, 1), 16); if (n == s_aniso) return; s_aniso = n; if (dev) refilter(n); }
+static void refilter(int n) {
+  waitIdle(); vkDestroySampler(dev, samplers[S_LINEAR_REPEAT], nullptr); samplers[S_LINEAR_REPEAT] = makeSampler(s_near ? VK_FILTER_NEAREST : VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_REPEAT, true, false, s_near ? 1.f : (float)n);
   const auto at = s_texAt; for (uint32_t i = 0; i < MAXTEX; i++) { VkImageView w = i < at.size() && at[i].first ? at[i].first : s_whiteView; Samp q = i < at.size() ? at[i].second : S_LINEAR_REPEAT; if (q == S_LINEAR_REPEAT) setTex(i, w, q); }
 }
 uint32_t addTexRun(const std::vector<VkImageView>& views, Samp s) { const uint32_t n = (uint32_t)views.size(), a = s_nTex; if (a + n > MAXTEX) return 0; s_nTex += n; for (uint32_t i = 0; i < n; i++) setTex(a + i, views[i], s); return a; }
@@ -530,6 +532,7 @@ static bool initImpl() {
     int sc = p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 3 : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 2 : 1;
     if (hasExt(e, VK_KHR_RAY_QUERY_EXTENSION_NAME)) sc += 1;
     logf("Vulkan: видеокарта %u — %s%s", i, p.deviceName, p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? " (дискретная)" : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? " (встроенная)" : "");
+    if (preferIntegrated && p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) sc += 10; if (wantGpu == (int)i) sc += 50;
     if (const char* g = getenv("QUANTA_GPU")) if (atoi(g) == (int)i) sc += 100;   // QUANTA_GPU=<номер> — выбрать видеокарту вручную
     if (sc > bestScore) { bestScore = sc; best = (int)i; }
   }
@@ -582,7 +585,7 @@ static bool initImpl() {
   logf("Vulkan %u.%u: %s, трассировка лучей: %s", VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion), props.deviceName, rtSupported ? "есть" : "нет");
   // сэмплеры
   s_hasAniso = e2.features.samplerAnisotropy;
-  samplers[S_LINEAR_REPEAT] = makeSampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_REPEAT, true, false, (float)s_aniso);
+  samplers[S_LINEAR_REPEAT] = makeSampler(s_near ? VK_FILTER_NEAREST : VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_REPEAT, true, false, s_near ? 1.f : (float)s_aniso);
   samplers[S_LINEAR_CLAMP] = makeSampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, true, false, 1);
   samplers[S_NEAREST_CLAMP] = makeSampler(VK_FILTER_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, true, false, 1);
   samplers[S_SHADOW] = makeSampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, false, true, 1);
@@ -679,6 +682,7 @@ static void prepareSlot() {
   Frame& F = s_f[s_cur];
   Clk::time_point tw = Clk::now();
   vkWaitForFences(dev, 1, &F.fence, VK_TRUE, UINT64_MAX);
+  if (queueDepth < FRAMES) vkWaitForFences(dev, 1, &s_f[(s_cur + FRAMES - std::max(queueDepth, 1)) % FRAMES].fence, VK_TRUE, UINT64_MAX);   // короче очередь — свежее ввод: ждём до опроса мыши
   s_waitAcc += msSince(tw);
   // встроенный Vulkan: кадр этого слота готов — вывести его (на кадр позже: процессор готовит следующий, пока потоки драйвера рисуют)
   if (s_cpu && s_cpuPend[s_cur]) { s_cpuPend[s_cur] = false; if (s_cpuFn && s_cpuBuf[s_cur].map) s_cpuFn(s_cpuBuf[s_cur].map, (int)s_cpuW[s_cur], (int)s_cpuH[s_cur]);

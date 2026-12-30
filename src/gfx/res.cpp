@@ -7,8 +7,10 @@
 
 static std::map<GLuint, std::unique_ptr<gpu::Image>> s_tex;
 
+int texMaxSize = 0;
 GLuint texFromRGBA(const uint8_t* rgba, int w, int h, bool srgb, bool mips, GLenum wrap) {
   if (!gpu::dev || w <= 0 || h <= 0) return 0;
+  std::vector<uint8_t> small; while (mips && texMaxSize > 0 && std::max(w, h) > texMaxSize && w > 1 && h > 1) { const int W = w / 2, H = h / 2; std::vector<uint8_t> o((size_t)W * H * 4); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) for (int c = 0; c < 4; c++) { const uint8_t* q = rgba + ((size_t)(y * 2) * w + x * 2) * 4 + c; o[((size_t)y * W + x) * 4 + c] = (uint8_t)((q[0] + q[4] + q[(size_t)w * 4] + q[(size_t)w * 4 + 4] + 2) / 4); } small.swap(o); rgba = small.data(); w = W; h = H; }
   uint32_t ml = mips ? 1 + (uint32_t)std::floor(std::log2((float)std::max(w, h))) : 1;
   auto im = std::make_unique<gpu::Image>(gpu::image((uint32_t)w, (uint32_t)h, srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM,
                                                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, ml));
@@ -19,6 +21,7 @@ GLuint texFromRGBA(const uint8_t* rgba, int w, int h, bool srgb, bool mips, GLen
 }
 GLuint texFromMips(const std::vector<std::vector<uint8_t>>& levels, int w, int h, bool srgb, GLenum wrap) {
   if (!gpu::dev || w <= 0 || h <= 0 || levels.empty()) return 0;
+  if (texMaxSize > 0 && levels.size() > 1 && std::max(w, h) > texMaxSize) return texFromMips({levels.begin() + 1, levels.end()}, std::max(w / 2, 1), std::max(h / 2, 1), srgb, wrap);
   auto im = std::make_unique<gpu::Image>(gpu::image((uint32_t)w, (uint32_t)h, srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM,
                                                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, (uint32_t)levels.size()));
   if (!im->img) return 0;

@@ -401,6 +401,118 @@ const std::vector<Setting>& settingsTable() {
      "Во сколько раз вырастет память до новой сборки: 200 — вдвое", [](const Settings& s) { return !s.gcGenerational; }},
     {Setting::Int, AT(gcStep), 50, 1000, nullptr, nullptr, {}, false, "scripts", "gc_step", "Скрипты", "Память", "Скорость сборки мусора, %",
      "Больше — сборка быстрее, но рывками", [](const Settings& s) { return !s.gcGenerational; }},
+    {Setting::Enum, AT(uiStretch), 0, 4, nullptr, nullptr, {{0, "Целиком (поместится всё)"}, {1, "Заполнить (может обрезаться)"}, {2, "По высоте"}, {3, "По ширине"}, {4, "Не растягивать"}}, false, "display", "ui/stretch", "Интерфейс", "Масштаб", "Растягивать",
+     "Как интерфейс игры подстраивается под размер окна. За единицу взят размер окна из настроек проекта"},
+    {Setting::Float, AT(uiScale), 0.1, 10, "%.2f", nullptr, {}, false, "display", "ui/scale", "Интерфейс", "Масштаб", "Размер интерфейса, ×",
+     "Дополнительный множитель: удобно дать игроку в настройках игры"},
+    {Setting::Float, AT(uiMin), 0, 20, "%.2f", "без предела", {}, false, "display", "ui/min_scale", "Интерфейс", "Масштаб", "Не мельче, ×",
+     "Нижняя граница масштаба"},
+    {Setting::Float, AT(uiMax), 0, 20, "%.2f", "без предела", {}, false, "display", "ui/max_scale", "Интерфейс", "Масштаб", "Не крупнее, ×",
+     "Верхняя граница масштаба"},
+    {Setting::Bool, AT(uiInteger), 0, 0, nullptr, nullptr, {}, false, "display", "ui/integer_scale", "Интерфейс", "Масштаб", "Только целый масштаб",
+     "×1, ×2, ×3… — пиксельная графика остаётся ровной"},
+    {Setting::Bool, AT(uiVisible), 0, 0, nullptr, nullptr, {}, false, "display", "ui/visible", "Интерфейс", "Вид", "Показывать",
+     "Выключите, чтобы снять ролик или картинку без интерфейса"},
+    {Setting::Float, AT(uiOpacity), 0, 1, "%.2f", nullptr, {}, false, "display", "ui/opacity", "Интерфейс", "Вид", "Непрозрачность",
+     "Всего интерфейса сразу"},
+    {Setting::Float, AT(uiMargin), 0, 0.4, "%.2f", "нет", {}, false, "display", "ui/safe_margin", "Интерфейс", "Вид", "Безопасные поля",
+     "Доля меньшей стороны экрана: на телевизорах и телефонах с вырезом край может быть не виден"},
+    {Setting::Float, AT(label3dScale), 0.05, 20, "%.2f", nullptr, {}, false, "display", "ui/label3d_scale", "Интерфейс", "Вид", "Надписи в мире, ×",
+     "Размер всех Label3D"},
+    {Setting::Float, AT(sunScale), 0, 20, "%.2f", nullptr, {}, false, "rendering", "light/sun_scale", "Эффекты", "Свет во всех сценах", "Солнце, ×",
+     "Множитель яркости направленного света"},
+    {Setting::Float, AT(lampScale), 0, 20, "%.2f", nullptr, {}, false, "rendering", "light/lamp_scale", "Эффекты", "Свет во всех сценах", "Лампы, ×",
+     "Множитель яркости точечных, прожекторов и панелей"},
+    {Setting::Float, AT(lampRange), 0.05, 10, "%.2f", nullptr, {}, false, "rendering", "light/lamp_range_scale", "Эффекты", "Свет во всех сценах", "Дальность ламп, ×",
+     "Меньше — быстрее: лампа освещает меньше точек"},
+    {Setting::Int, AT(maxLights), 0, 100000, nullptr, "без предела", {}, false, "rendering", "light/max_lights", "Эффекты", "Свет во всех сценах", "Ламп в кадре, не больше",
+     "Остаются самые заметные из точки взгляда"},
+    {Setting::Float, AT(ambientScale), 0, 20, "%.2f", nullptr, {}, false, "rendering", "light/ambient_scale", "Эффекты", "Свет во всех сценах", "Окружающий свет, ×",
+     "Свет неба и фона"},
+    {Setting::Float, AT(bounceScale), 0, 20, "%.2f", nullptr, {}, false, "rendering", "light/bounce_scale", "Эффекты", "Свет во всех сценах", "Отражённый свет, ×",
+     "Сила непрямого света (отскоков)"},
+    {Setting::Float, AT(reflectScale), 0, 20, "%.2f", nullptr, {}, false, "rendering", "light/reflection_scale", "Эффекты", "Свет во всех сценах", "Отражения неба, ×",
+     "Сила отражений окружения"},
+    {Setting::Float, AT(skyScale), 0, 20, "%.2f", nullptr, {}, false, "rendering", "light/sky_scale", "Эффекты", "Свет во всех сценах", "Яркость неба, ×",
+     "Само небо на экране"},
+    {Setting::Float, AT(fovAdd), -60, 60, "%.1f", nullptr, {}, false, "rendering", "camera/fov_offset", "Рендер", "Камера", "Поле зрения, прибавка °",
+     "Прибавляется ко всем камерам: широкий обзор помогает от укачивания"},
+    {Setting::Float, AT(shakeScale), 0, 10, "%.2f", nullptr, {}, false, "rendering", "camera/shake_scale", "Рендер", "Камера", "Тряска камеры, ×",
+     "0 — без тряски: важно для тех, кого укачивает"},
+    {Setting::Bool, AT(tune.texNearest), 0, 0, nullptr, nullptr, {}, false, "rendering", "textures/nearest", "Рендер", "Чёткость", "Чёткие пиксели текстур",
+     "Без сглаживания: для пиксельной графики"},
+    {Setting::Int, AT(texMax), 0, 16384, nullptr, "как есть", {}, false, "rendering", "textures/max_size", "Рендер", "Чёткость", "Текстуры не крупнее, точек",
+     "Более крупные уменьшаются при загрузке: меньше видеопамяти. Действует при запуске игры"},
+    {Setting::Int, AT(gpuQueue), 1, 3, nullptr, nullptr, {}, false, "performance", "gpu/queue_frames", "Окно", "Железо", "Кадров в очереди",
+     "1 — самый быстрый отклик на мышь, 3 — самый ровный кадр. Действует при запуске игры"},
+    {Setting::Int, AT(gpuIndex), -1, 16, nullptr, nullptr, {}, false, "performance", "gpu/device", "Окно", "Железо", "Номер видеокарты",
+     "−1 — выбрать лучшую. Номера печатаются в журнале при запуске"},
+    {Setting::Bool, AT(gpuSaver), 0, 0, nullptr, nullptr, {}, false, "performance", "gpu/prefer_integrated", "Окно", "Железо", "Встроенная видеокарта",
+     "Для нетребовательных игр: ноутбук греется меньше и дольше живёт от батареи"},
+    {Setting::Int, AT(workers), 0, 256, nullptr, "все ядра", {}, false, "performance", "cpu/threads", "Окно", "Железо", "Потоков процессора",
+     "Сколько ядер занимать. Действует при запуске игры"},
+    {Setting::Text, AT(version), 0, 0, nullptr, nullptr, {}, false, "application", "config/version", "Игра", "Сведения", "Версия игры",
+     "Видна в журнале и из Lua: ProjectSettings.get_setting(\"application/config/version\")"},
+    {Setting::Text, AT(author), 0, 0, nullptr, nullptr, {}, false, "application", "config/author", "Игра", "Сведения", "Автор",
+     "Кто сделал игру"},
+    {Setting::Bool, AT(escQuits), 0, 0, nullptr, nullptr, {}, false, "application", "run/quit_on_escape", "Игра", "Запуск", "Esc закрывает игру",
+     "Удобно для прототипов без меню. Когда мышь захвачена, Esc сначала отпускает её"},
+    {Setting::Bool, AT(logFile), 0, 0, nullptr, nullptr, {}, false, "application", "run/log_to_file", "Игра", "Запуск", "Журнал в файл",
+     "Папка настроек Quanta → logs: пригодится, если у игрока что-то не работает"},
+    {Setting::Int, AT(seed), 0, 2147483647, nullptr, "каждый раз новое", {}, false, "application", "run/random_seed", "Игра", "Запуск", "Зерно случайности",
+     "Одинаковое число — одинаковые случайности при каждом запуске: легче ловить ошибки"},
+    {Setting::Int, AT(fixedFps), 0, 1000, nullptr, "по часам", {}, false, "time", "fixed_fps", "Время", "Время игры", "Кадр ровно 1/N с",
+     "Для записи роликов: время идёт по кадрам, а не по часам, и видео получается ровным на любом компьютере"},
+    {Setting::Int, AT(luaMemory), 0, 65536, nullptr, "без предела", {}, false, "scripts", "memory_limit_mb", "Скрипты", "Память", "Предел памяти, МБ",
+     "Когда скрипты заняли больше, память чистится сразу, а в журнал пишется предупреждение"},
+    {Setting::Int, AT(maxVoices), 0, 4096, nullptr, "без предела", {}, false, "audio", "max_voices", "Звук", "Звук", "Звуков одновременно",
+     "Больше предела — замолкает самый далёкий"},
+    {Setting::Float, AT(soundFade), 0, 5000, "%.0f", "сразу", {}, false, "audio", "fade_in_ms", "Звук", "Звук", "Плавное начало, мс",
+     "Убирает щелчок в начале звука"},
+    {Setting::Int, AT(sampleRate), 0, 192000, nullptr, "как у устройства", {}, false, "audio", "sample_rate", "Звук", "Звук", "Частота, Гц",
+     "Действует при запуске игры"},
+    {Setting::Int, AT(audioLatency), 0, 500, nullptr, "по умолчанию", {}, false, "audio", "latency_ms", "Звук", "Звук", "Задержка, мс",
+     "Меньше — звук быстрее следует за событием, но возможен треск. Действует при запуске игры"},
+    {Setting::Float, AT(rolloff), 0, 20, "%.2f", nullptr, {}, false, "audio", "rolloff", "Звук", "Звук в пространстве", "Быстрота затухания, ×",
+     "Больше — звук тише вдали"},
+    {Setting::Bool, AT(mouseInvertY), 0, 0, nullptr, nullptr, {}, false, "input_devices", "mouse/invert_y", "Ввод", "Мышь", "Перевернуть по вертикали",
+     "Мышь вверх — взгляд вниз"},
+    {Setting::Float, AT(mouseSmooth), 0, 0.98, "%.2f", "нет", {}, false, "input_devices", "mouse/smoothing", "Ввод", "Мышь", "Сглаживание",
+     "Плавнее, но с небольшой задержкой"},
+    {Setting::Float, AT(wheelScale), -20, 20, "%.2f", nullptr, {}, false, "input_devices", "mouse/wheel_scale", "Ввод", "Мышь", "Колесо, ×",
+     "Отрицательное — в другую сторону"},
+    {Setting::Bool, AT(padOn), 0, 0, nullptr, nullptr, {}, false, "input_devices", "gamepad/enabled", "Ввод", "Геймпад", "Включён",
+     "Выключите, если игра только для мыши и клавиатуры"},
+    {Setting::Bool, AT(padSwap), 0, 0, nullptr, nullptr, {}, false, "input_devices", "gamepad/swap_sticks", "Ввод", "Геймпад", "Поменять стики местами",
+     "Для левшей"},
+    {Setting::Float, AT(night.minutes), 1, 6000, "%.0f", nullptr, {}, false, "night", "minutes", "Инструменты", "Ночной оптимизатор", "Сколько работать, мин",
+     "Когда время выйдет, бот запишет, что успел"},
+    {Setting::Int, AT(night.views), 1, 64, nullptr, nullptr, {}, false, "night", "views", "Инструменты", "Ночной оптимизатор", "Точек осмотра",
+     "Из скольких мест сравнивать картинку. Больше — меньше шанс пропустить разницу"},
+    {Setting::Float, AT(night.tol), 0.5, 50, "%.1f", nullptr, {}, false, "night", "tolerance", "Инструменты", "Ночной оптимизатор", "Порог заметности",
+     "На сколько уровней яркости из 255 может отличаться картинка, чтобы считать, что разницы не видно"},
+    {Setting::Float, AT(night.play), 1, 3600, "%.0f", nullptr, {}, false, "night", "play_seconds", "Инструменты", "Ночной оптимизатор", "Играть до осмотра, с",
+     "Столько секунд игры проходит до первого снимка: события успевают начаться"},
+    {Setting::Int, AT(night.frames), 4, 256, nullptr, nullptr, {}, false, "night", "frames", "Инструменты", "Ночной оптимизатор", "Кадров на снимок",
+     "Столько кадров картинка успокаивается перед сравнением"},
+    {Setting::Int, AT(night.repeats), 1, 64, nullptr, nullptr, {}, false, "night", "repeats", "Инструменты", "Ночной оптимизатор", "Повторов замера",
+     "Больше — точнее миллисекунды"},
+    {Setting::Int, AT(night.width), 160, 7680, nullptr, nullptr, {}, false, "night", "width", "Инструменты", "Ночной оптимизатор", "Ширина картинки",
+     "Меряйте в том размере, в каком играют"},
+    {Setting::Int, AT(night.height), 90, 4320, nullptr, nullptr, {}, false, "night", "height", "Инструменты", "Ночной оптимизатор", "Высота картинки",
+     "Меряйте в том размере, в каком играют"},
+    {Setting::Bool, AT(night.shadows), 0, 0, nullptr, nullptr, {}, false, "night", "try_shadows", "Инструменты", "Ночной оптимизатор", "Пробовать тени",
+     "Тени ламп и солнца"},
+    {Setting::Bool, AT(night.lights), 0, 0, nullptr, nullptr, {}, false, "night", "try_lights", "Инструменты", "Ночной оптимизатор", "Пробовать лампы",
+     "Выключить или уменьшить дальность"},
+    {Setting::Bool, AT(night.objects), 0, 0, nullptr, nullptr, {}, false, "night", "try_objects", "Инструменты", "Ночной оптимизатор", "Пробовать объекты",
+     "Тени, подробность сетки, невидимое"},
+    {Setting::Bool, AT(night.materials), 0, 0, nullptr, nullptr, {}, false, "night", "try_materials", "Инструменты", "Ночной оптимизатор", "Пробовать материалы",
+     "Карты нормалей, прозрачность, преломление"},
+    {Setting::Bool, AT(night.effects), 0, 0, nullptr, nullptr, {}, false, "night", "try_effects", "Инструменты", "Ночной оптимизатор", "Пробовать эффекты",
+     "Из «Окружения» каждой сцены"},
+    {Setting::Bool, AT(night.settings), 0, 0, nullptr, nullptr, {}, false, "night", "try_settings", "Инструменты", "Ночной оптимизатор", "Пробовать настройки проекта",
+     "Раздел «Рендер»"},
   };
   return t;
 }
@@ -441,7 +553,7 @@ bool setSettingValue(Settings& s, const Setting& d, const Var& v) {
     case Setting::Float: if (!num || v.num() != v.num()) return false; *(float*)p = (float)x; return true;
     case Setting::Color: if (v.t != Var::COLOR) return false; *(vec4*)p = v.v; return true;
     case Setting::Vec3: if (v.t != Var::VEC3) return false; *(vec3*)p = v.v3(); return true;
-    default: if (v.t != Var::STRING) return false; *(std::string*)p = v.s; return true;
+    default: *(std::string*)p = v.t == Var::STRING ? v.s : v.text(); return true;
   }
 }
 bool settingChanged(const Settings& s, const Setting& d) { return settingValue(s, d) != settingValue(D, d); }
@@ -470,7 +582,7 @@ bool loadSettings(const std::string& dir, Settings& s) {
     if (sec == "input") { s.actions.push_back({k, strList(v)}); continue; }
     Var x = Var::parse(v);
     if (sec == "autoload") s.autoload.push_back({k, x.s});
-    else if (sec == "application") { if (k == "config/name") s.name = x.s; else if (k == "run/main_scene") s.mainScene = x.s; else if (k == "config/description") s.description = x.s; }
+    else if (sec == "application" && k == "config/name") s.name = x.s; else if (sec == "application" && k == "run/main_scene") s.mainScene = x.s; else if (sec == "application" && k == "config/description") s.description = x.s;
     else for (auto& d : settingsTable()) if (k == d.key && sec == d.sec) { setSettingValue(s, d, x); break; }
   }
   overrides(s); return true;
@@ -479,10 +591,12 @@ bool loadSettings(const std::string& dir, Settings& s) {
 bool saveSettings(const std::string& dir, const Settings& s) {
   std::string o = "; Проект Quanta Engine: здесь только то, что отличается от обычного\n\n[application]\nconfig/name = " + Var::Str(s.name).text() + "\n";
   if (!s.description.empty()) o += "config/description = " + Var::Str(s.description).text() + "\n"; o += "run/main_scene = " + Var::Str(s.mainScene).text() + "\n";
-  std::vector<std::string> secs; for (auto& d : settingsTable()) if (std::find(secs.begin(), secs.end(), d.sec) == secs.end()) secs.push_back(d.sec);
-  for (auto& sec : secs) { std::string b;
+  auto rows = [&](const std::string& sec) { std::string b;
     for (auto& d : settingsTable()) if (sec == d.sec && (settingChanged(s, d) || !std::strcmp(d.key, "window/width") || !std::strcmp(d.key, "window/height") || !std::strcmp(d.key, "quality"))) b += std::string(d.key) + " = " + settingValue(s, d).text() + "\n";
-    if (!b.empty()) o += "\n[" + sec + "]\n" + b; }
+    return b; };
+  o += rows("application");
+  std::vector<std::string> secs; for (auto& d : settingsTable()) if (std::find(secs.begin(), secs.end(), d.sec) == secs.end()) secs.push_back(d.sec);
+  for (auto& sec : secs) if (sec != "application") { const std::string b = rows(sec); if (!b.empty()) o += "\n[" + sec + "]\n" + b; }
   o += "\n[input]\n"; for (auto& a : s.actions) { o += a.first + " = ["; for (size_t i = 0; i < a.second.size(); i++) o += (i ? ", " : "") + Var::Str(a.second[i]).text(); o += "]\n"; }
   if (!s.autoload.empty()) { o += "\n[autoload]\n"; for (auto& a : s.autoload) o += a.first + " = " + Var::Str(a.second).text() + "\n"; }
   return fs::writeText(fs::join(dir, "project.quanta"), o);

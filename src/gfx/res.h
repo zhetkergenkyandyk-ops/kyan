@@ -11,6 +11,7 @@ typedef uint32_t GLuint; typedef unsigned GLenum;
 #define GL_CLAMP_TO_EDGE 0x812F
 
 GLuint texFromRGBA(const uint8_t* rgba, int w, int h, bool srgb, bool mips = true, GLenum wrap = GL_REPEAT);
+extern int texMaxSize;   // крупнее этого текстуры с мип-уровнями уменьшаются при загрузке (0 — как есть)
 GLuint texFromFile(const std::string& path, bool srgb, int* ow = nullptr, int* oh = nullptr);
 GLuint texFromMips(const std::vector<std::vector<uint8_t>>& levels, int w, int h, bool srgb, GLenum wrap = GL_REPEAT);   // мипы готовы заранее (RGBA8, от большего к меньшему)
 gpu::Image* texImage(GLuint id);

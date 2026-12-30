@@ -13,7 +13,8 @@
 #endif
 
 namespace ed {
-static night::Report s_rep; static std::vector<bool> s_on; static int64_t s_repAt = -1; static int s_cur = 0; static std::string s_dir; static night::Options s_opt; static night::Progress s_prog;
+static night::Report s_rep; static std::vector<bool> s_on; static int64_t s_repAt = -1; static int s_cur = 0; static std::string s_dir; static night::Progress s_prog;
+#define s_opt S.cfg.night   // хранится в настройках проекта
 static double s_pollAt = -10, s_startAt = 0; static int s_hour = 2, s_min = 0; static bool s_wait = false, s_thisScene = false; static float s_split = .5f;
 static struct Pic { std::string file; uint32_t tex = 0; int w = 1, h = 1; } s_pic[2];
 
@@ -26,7 +27,7 @@ static bool launch(const std::vector<std::string>& args) {
 #endif
 }
 static void startBot() {
-  saveAll(); auto num = [](double v) { char b[32]; snprintf(b, sizeof b, "%g", v); return std::string(b); }; std::string only; const std::pair<bool, const char*> K[] = {{s_opt.shadows, "shadows"}, {s_opt.lights, "lights"}, {s_opt.objects, "objects"}, {s_opt.materials, "materials"}, {s_opt.effects, "effects"}, {s_opt.settings, "settings"}}; for (auto& k : K) if (k.first) only += std::string(k.second) + ",";
+  saveAll(); game::saveSettings(S.projDir, S.cfg); auto num = [](double v) { char b[32]; snprintf(b, sizeof b, "%g", v); return std::string(b); }; std::string only; const std::pair<bool, const char*> K[] = {{s_opt.shadows, "shadows"}, {s_opt.lights, "lights"}, {s_opt.objects, "objects"}, {s_opt.materials, "materials"}, {s_opt.effects, "effects"}, {s_opt.settings, "settings"}}; for (auto& k : K) if (k.first) only += std::string(k.second) + ",";
   std::vector<std::string> a = {"--optimize", S.projDir, "--minutes", num(s_opt.minutes), "--views", num(s_opt.views), "--tolerance", num(s_opt.tol), "--walk", num(s_opt.play), "--repeats", num(s_opt.repeats), "--size", num(s_opt.width) + "x" + num(s_opt.height), "--only", only.empty() ? "none" : only};
   if (s_thisScene && tab() && !tab()->path.empty()) { a.push_back("--scene"); a.push_back(tab()->path); } fs::mkdirs(night::folder(S.projDir)); fs::remove(fs::join(night::folder(S.projDir), "stop"));
   if (launch(a)) { logf("Ночной оптимизатор запущен: до %.0f мин", s_opt.minutes); s_startAt = S.time; s_wait = false; } else loge("Ночной оптимизатор: не удалось запустить %s", fs::exePath().c_str());

@@ -12,8 +12,9 @@
 
 namespace audio {
 static ma_engine s_eng; static int s_state = 0;   // 0 не начато, 1 работает, -1 нет устройства
+static int s_rate = 0, s_lat = 0; void configure(int rate, int ms) { if (s_state == 0) s_rate = rate, s_lat = ms; }
 static bool eng() {
-  if (s_state == 0) { s_state = ma_engine_init(nullptr, &s_eng) == MA_SUCCESS ? 1 : -1; if (s_state < 0) logw("Звук недоступен: не найдено устройство вывода"); }
+  if (s_state == 0) { ma_engine_config ec = ma_engine_config_init(); if (s_rate > 0) ec.sampleRate = (ma_uint32)s_rate; if (s_lat > 0) ec.periodSizeInMilliseconds = (ma_uint32)s_lat; s_state = ma_engine_init(&ec, &s_eng) == MA_SUCCESS ? 1 : -1; if (s_state < 0) logw("Звук недоступен: не найдено устройство вывода"); }
   return s_state > 0;
 }
 bool available() { return eng(); }
@@ -39,12 +40,15 @@ void play(game::Runtime* R, Node* n, float from) {
   stop(n);
   const auto& c = R->cfg; if (!c.audioOn) return;
   bool sp = n->type == "AudioStreamPlayer3D";
+  if (c.maxVoices > 0 && (int)s_snd.size() >= c.maxVoices) {   // голосов больше предела: замолкает самый далёкий, а если дальше всех новый — он и не звучит
+    auto dist = [&](Node* q) { return q && q->type == "AudioStreamPlayer3D" ? length(q->global().pos() - s_ear) : 0.f; }; uint64_t worst = 0; float d = dist(n); for (auto& kv : s_snd) { auto it = R->nodes.find(kv.first); const float e = it == R->nodes.end() ? 1e9f : dist(it->second); if (e > d) d = e, worst = kv.first; } if (!worst) return; s_snd.erase(worst); }
   auto s = load(n->s("stream"), sp); if (!s) return;
   s->R = R; s->node = n->id;
   ma_sound_set_volume(&s->snd, ma_volume_db_to_linear(n->f("volume_db"))); ma_sound_set_pitch(&s->snd, std::max(.01f, n->f("pitch_scale") * c.pitchScale));
   ma_sound_set_looping(&s->snd, n->b("loop"));
   if (sp) { vec3 p = n->global().pos(); ma_sound_set_position(&s->snd, p.x, p.y, p.z); ma_sound_set_min_distance(&s->snd, std::max(.01f, n->f("unit_size") * c.soundDistScale));
-    ma_sound_set_max_distance(&s->snd, std::max(.1f, n->f("max_distance") * c.soundDistScale)); ma_sound_set_doppler_factor(&s->snd, c.doppler); ma_sound_set_attenuation_model(&s->snd, ma_attenuation_model_inverse); }
+    ma_sound_set_max_distance(&s->snd, std::max(.1f, n->f("max_distance") * c.soundDistScale)); ma_sound_set_doppler_factor(&s->snd, c.doppler); ma_sound_set_attenuation_model(&s->snd, ma_attenuation_model_inverse); ma_sound_set_rolloff(&s->snd, c.rolloff); }
+  if (c.soundFade > 0) ma_sound_set_fade_in_milliseconds(&s->snd, 0, 1, (ma_uint64)c.soundFade);
   if (from > 0) ma_sound_seek_to_pcm_frame(&s->snd, (ma_uint64)(from * ma_engine_get_sample_rate(&s_eng)));
   ma_sound_start(&s->snd);
   s_snd[n->id] = std::move(s);

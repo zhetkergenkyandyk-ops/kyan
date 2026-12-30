@@ -313,7 +313,7 @@ void setTuning(const Tuning& t) {   // пределы отдельных чис�
   if (u.shadowRes > 0) u.shadowRes = std::min(std::max(u.shadowRes, 512), 16384); if (u.geomErrorPx > 0) u.geomErrorPx = std::max(u.geomErrorPx, .1f); if (u.rtHistory > 0) u.rtHistory = std::max(u.rtHistory, 1.f);
   u.lod2Px = std::min(u.lod2Px, u.lod1Px); u.lod2Dist = std::max(u.lod2Dist, u.lod1Dist);
   u.cascadeSplit[0] = clampT(u.cascadeSplit[0], .005f, .97f); u.cascadeSplit[1] = clampT(u.cascadeSplit[1], u.cascadeSplit[0] + .005f, .98f); u.cascadeSplit[2] = clampT(u.cascadeSplit[2], u.cascadeSplit[1] + .005f, .99f);
-  int vr = 32; while (vr < u.vxRes && vr < 128) vr *= 2; u.vxRes = vr; gpu::setAnisotropy(u.anisotropy);
+  int vr = 32; while (vr < u.vxRes && vr < 128) vr *= 2; u.vxRes = vr; gpu::setAnisotropy(u.anisotropy); gpu::setNearest(u.texNearest);
 }
 const Tuning& tuning() { return s_tune; }
 void setQuality(View* v, int q) { if (v) v->quality = std::min(std::max(q, 0), 5); }   // 4 — ультра с лучами (без лучей — как ультра), 5 — «кино»

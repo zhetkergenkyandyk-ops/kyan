@@ -62,6 +62,7 @@ void start() {   // под замком m
 struct Stopper { ~Stopper() { shutdown(); } } s_stopper;   // после main: рабочие останавливаются до разрушения замков (они объявлены раньше)
 }   // namespace
 
+void setThreads(int n) { const int was = total(); s_total.store(0); const int all = total(), want = n > 0 ? std::min(n, all) : all; if (want != was) shutdown(); s_total.store(want); }
 int threads() { return total(); }
 
 void parallelFor(size_t n, size_t grain, const std::function<void(size_t, size_t)>& fn) {

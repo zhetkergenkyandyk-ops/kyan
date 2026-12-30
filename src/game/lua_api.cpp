@@ -1149,14 +1149,25 @@ static void buildAPI(lua_State* L) {
 // ---------------- жизненный цикл ----------------
 void open(Runtime* R) {
   lua_State* L = luaL_newstate(); R->L = L;
-  // сборщик мусора — поколенческий (Lua 5.4): короткоживущие таблицы и строки скриптов собираются мелкими быстрыми проходами,
-  // без длинных пауз полного обхода — меньше редких «игл» во времени кадра
-  if (R->cfg.gcGenerational) lua_gc(L, LUA_GCGEN, 0, 0); else lua_gc(L, LUA_GCINC, R->cfg.gcPause, R->cfg.gcStep, 0);
-  watchStart(R->cfg.scriptHang);
   lua_pushlightuserdata(L, R); lua_rawsetp(L, LUA_REGISTRYINDEX, &K_R);
   buildAPI(L);
 }
-void close(Runtime* R) { if (R->L) { watchStop(); lua_close(R->L); } R->L = nullptr; autochar::forgetDefinitions(); }
+void configure(Runtime* R) {
+  lua_State* L = R->L; if (!L) return;
+  // сборщик мусора — поколенческий (Lua 5.4): короткоживущие таблицы и строки скриптов собираются мелкими быстрыми проходами,
+  // без длинных пауз полного обхода — меньше редких «игл» во времени кадра
+  if (R->cfg.gcGenerational) lua_gc(L, LUA_GCGEN, 0, 0); else lua_gc(L, LUA_GCINC, R->cfg.gcPause, R->cfg.gcStep, 0);
+  if (!R->watched) { R->watched = true; watchStart(R->cfg.scriptHang); }
+  // случайные числа: своё зерно — всегда одни и те же, иначе каждый запуск новые (скрытые запуски для проверок повторяемы)
+  if (const int z = R->cfg.seed) { frandSeed((uint32_t)z); lua_getglobal(L, "math"); lua_getfield(L, -1, "randomseed"); lua_pushinteger(L, z); lua_pcall(L, 1, 0, 0); lua_pop(L, 1); }
+  else if (!app::hidden) frandSeed((uint32_t)std::chrono::steady_clock::now().time_since_epoch().count());
+}
+void watchMemory(Runtime* R) {
+  const int lim = R->cfg.luaMemory; if (lim <= 0 || !R->L || lua_gc(R->L, LUA_GCCOUNT, 0) <= lim * 1024) return;
+  lua_gc(R->L, LUA_GCCOLLECT, 0); const int now = lua_gc(R->L, LUA_GCCOUNT, 0) / 1024;
+  if (now >= lim && !R->memoryWarned) { R->memoryWarned = true; logw("Скрипты заняли %d МБ памяти — больше предела %d МБ (Настройки → Скрипты → Память). Проверьте таблицы, которые только растут", now, lim); }
+}
+void close(Runtime* R) { if (R->L) { if (R->watched) { R->watched = false; watchStop(); } lua_close(R->L); } R->L = nullptr; autochar::forgetDefinitions(); }
 void setGlobal(Runtime* R, const std::string& name, Node* n) { lua_State* L = R->L; lua_rawgetp(L, LUA_REGISTRYINDEX, &K_API); pushNode(L, n); lua_setfield(L, -2, name.c_str()); lua_pop(L, 1); }
 size_t memoryKB(Runtime* R) { return R->L ? (size_t)lua_gc(R->L, LUA_GCCOUNT, 0) : 0; }
 

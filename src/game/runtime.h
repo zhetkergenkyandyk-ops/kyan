@@ -4,6 +4,7 @@
 #include "../scene/node.h"
 #include "behaviors.h"
 #include "crowd.h"
+#include "night.h"
 #include "../scene/world.h"
 #include "physics.h"
 #include <imgui.h>
@@ -49,6 +50,17 @@ struct Settings {
   float scriptHang = 5;    // скрипт висит дольше стольких секунд — ошибка вместо зависшей игры (0 — не следить)
   bool gcGenerational = true; int gcPause = 200, gcStep = 100; int maxErrors = 200;
   float particleScale = 1; // множитель числа частиц у всех испускателей
+  // интерфейс игры (Control)
+  int uiStretch = 0; float uiScale = 1, uiMin = 0, uiMax = 0, uiOpacity = 1, uiMargin = 0, label3dScale = 1; bool uiInteger = false, uiVisible = true;   // uiStretch: 0 целиком, 1 заполнить, 2 по высоте, 3 по ширине, 4 без масштаба
+  // свет и камера во всех сценах
+  float sunScale = 1, lampScale = 1, lampRange = 1, ambientScale = 1, reflectScale = 1, bounceScale = 1, skyScale = 1, fovAdd = 0, shakeScale = 1; int maxLights = 0;
+  // железо
+  int workers = 0, gpuIndex = -1, gpuQueue = 3, texMax = 0; bool gpuSaver = false;
+  // игра целиком
+  std::string version = "1.0", author; bool escQuits = false, logFile = false; int seed = 0, fixedFps = 0, luaMemory = 0;
+  // звук и ввод: дополнительно
+  int maxVoices = 0, sampleRate = 0, audioLatency = 0; float rolloff = 1, soundFade = 0, mouseSmooth = 0, wheelScale = 1; bool mouseInvertY = false, padOn = true, padSwap = false;
+  night::Options night;    // «ночной оптимизатор»: с чем запускать бота
   std::vector<std::pair<std::string, std::vector<std::string>>> actions;   // действие → клавиши («W», «Space», «Mouse Left», «Pad A», «Pad LX-»)
   std::vector<std::pair<std::string, std::string>> autoload;              // имя → res://скрипт.lua (глобальные синглтоны)
 };
@@ -76,6 +88,7 @@ std::string keyName(int code);
 // камера из объекта Camera3D: G — его мировое преобразование (как нарисовано), aspect — ширина/высота кадра.
 // Учитывает режим поля зрения (по вертикали/горизонтали/фокусное расстояние), сдвиги h_offset/v_offset
 void cameraFromNode(const Node* cn, mat4 G, float aspect, rnd::Camera& cam);
+void applyLight(const Settings& s, world::Frame& f, vec3 eye);   // множители света из настроек проекта
 int keyCode(const std::string& name);       // -1 — неизвестно
 std::vector<std::string> allKeyNames();
 
@@ -102,13 +115,13 @@ struct Runtime {
   std::vector<std::unique_ptr<Node>> orphans;                    // созданы скриптом, ещё не в дереве
   std::vector<std::unique_ptr<Node>> autoloads;                  // синглтоны
   std::unordered_map<uint64_t, Node*> nodes;                     // все живые узлы
-  lua_State* L = nullptr;
+  lua_State* L = nullptr; bool memoryWarned = false, watched = false;
   phys::World world;
   // ввод (состояние для игры)
   bool key[1024] = {}, prevKey[1024] = {};
   // «только что нажато/отпущено» для _physics_process: копится между шагами физики, чтобы нажатие
   // не срабатывало по нескольку раз за кадр (несколько шагов) и не терялось (кадр без шага физики)
-  bool physJustP[1024] = {}, physJustR[1024] = {}; vec2 mouse, motion; float wheel = 0; int mouseMode = 0;   // 0 видимый, 1 скрытый, 2 захвачен
+  bool physJustP[1024] = {}, physJustR[1024] = {}; vec2 mouse, motion, motionWas; float wheel = 0; int mouseMode = 0;   // 0 видимый, 1 скрытый, 2 захвачен
   float axis[8] = {}; std::vector<InputEvent> events;
   bool focused = false;
   // время

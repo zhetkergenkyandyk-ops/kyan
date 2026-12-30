@@ -405,6 +405,7 @@ bool Runtime::start(std::unique_ptr<Node> root, const std::string& path) {
   loadTranslations();
   world.clear(); beh.clear(); crowd = crowd::State(); thoughts.clear(); scene = std::move(root); scenePath = path; applyWorld();
   if (!scene) return false;
+  if (!started) lapi::configure(this);
   if (autoloads.empty()) for (auto& a : cfg.autoload) {
     auto n = makeNode("Node", a.first); n->script = a.second; Node* raw = n.get(); autoloads.push_back(std::move(n)); registerNode(raw); raw->inTree = true;
     lapi::attach(this, raw); lapi::setGlobal(this, a.first, raw); }
@@ -421,6 +422,7 @@ void Runtime::update(const FrameIn& f) {
   auto updStart = std::chrono::steady_clock::now();
   double clockNow = app::time();
   float frameDt = f.dt >= 0 ? f.dt : clockPrev < 0 ? 0.f : (float)(clockNow - clockPrev); clockPrev = clockNow;
+  if (cfg.fixedFps > 0) frameDt = 1.f / cfg.fixedFps;   // запись роликов: каждый кадр — ровно 1/N с
   float dt = std::min(frameDt, std::min(std::max(cfg.maxFrameDelta, .001f), 1.f)) * timeScale;
   vpPos = f.pos; vpSize = f.size; focused = f.focused;
   memcpy(prevKey, key, sizeof key); events.clear();
@@ -431,15 +433,18 @@ void Runtime::update(const FrameIn& f) {
   bool typing = hud::typing();   // в поле ввода печатают — клавиши не уходят в игру
   for (int k = 0; k < 512; k++) key[k] = act && !typing && (app::in.key[k] || app::in.hit[k]);
   for (int b = 0; b < 8; b++) key[600 + b] = act && (app::in.mb[b] || app::in.mhit[b]) && (f.hovered || weLocked);
-  for (int b = 0; b < 15; b++) key[700 + b] = act && app::in.pad && app::in.pb[b];
+  for (int b = 0; b < 15; b++) key[700 + b] = act && cfg.padOn && app::in.pad && app::in.pb[b];
   float ax[6] = {app::in.lx, app::in.ly, app::in.rx, app::in.ry, app::in.lt, app::in.rt};
+  if (cfg.padSwap) std::swap(ax[0], ax[2]), std::swap(ax[1], ax[3]);
   app::padDeadzone = cfg.padDeadzone;
-  for (int i = 0; i < 6; i++) axis[i] = act && app::in.pad ? ax[i] : 0;
+  for (int i = 0; i < 6; i++) axis[i] = act && cfg.padOn && app::in.pad ? ax[i] : 0;
   if (cfg.padCurve != 1 || cfg.padSens != 1 || cfg.padInvertY) for (int i = 0; i < 4; i++) axis[i] = (axis[i] < 0 ? -1.f : 1.f) * std::pow(std::fabs(axis[i]), cfg.padCurve) * cfg.padSens * (i == 3 && cfg.padInvertY ? -1.f : 1.f);
   for (int i = 0; i < 4; i++) { key[800 + i * 2] = axis[i] < -cfg.stickThreshold; key[800 + i * 2 + 1] = axis[i] > cfg.stickThreshold; }
   key[808] = axis[4] > cfg.triggerThreshold; key[810] = axis[5] > cfg.triggerThreshold;
   vec2 m{(float)app::in.mx - vpPos.x, (float)app::in.my - vpPos.y};
-  motion = act ? vec2{(float)app::in.dx * cfg.mouseSens, (float)app::in.dy * cfg.mouseSens} : vec2{0, 0}; mouse = m; wheel = act && f.hovered ? (float)app::in.wheel : 0;
+  motion = act ? vec2{(float)app::in.dx * cfg.mouseSens, (float)app::in.dy * cfg.mouseSens * (cfg.mouseInvertY ? -1.f : 1.f)} : vec2{0, 0}; mouse = m; wheel = act && f.hovered ? (float)app::in.wheel * cfg.wheelScale : 0;
+  if (cfg.mouseSmooth > 0) { const float k = std::exp(-frameDt * 60 * (1 - std::min(cfg.mouseSmooth, .98f))); motion = {motionWas.x * k + motion.x * (1 - k), motionWas.y * k + motion.y * (1 - k)}; if (std::fabs(motion.x) + std::fabs(motion.y) < .01f) motion = {0, 0}; } motionWas = motion;
+  if (cfg.escQuits && !embedded && act && mouseMode != 2 && app::in.pressed(GLFW_KEY_ESCAPE)) quit = true;
   // захват мыши
   bool wantLock = act && mouseMode == 2 && !app::hidden;
   if (escReleased && act && f.hovered && app::in.mpressed(0)) escReleased = false;
@@ -494,7 +499,7 @@ void Runtime::update(const FrameIn& f) {
       t.second.left -= dt; if (t.second.left <= 0) { if (n->b("one_shot")) t.second.running = false; else { t.second.left += n->f("wait_time"); if (t.second.left <= 0) t.second.left = n->f("wait_time"); }
         emitSignal(n, "timeout"); } }
     particles::amountScale = cfg.particleScale; beh::process(*this, dt);
-    time += dt; lapi::tick(this);
+    time += dt; lapi::tick(this); lapi::watchMemory(this);
     lazy::frame(*this);   // последним: камера уже там, где её нарисуют
   }
   if (hold != wasPaused) { audio::setPaused(this, hold); wasPaused = hold; }
@@ -596,6 +601,12 @@ void cameraFromNode(const Node* cn, mat4 G, float aspect, rnd::Camera& cam) {
   cam.fov = clampf(fov, .01f, 179.9f);
   float sz = cn->f("size"); cam.size = km == 1 ? sz / aspect : sz;   // ортогональная: размер по высоте или ширине
 }
+// свет во всех сценах: множители и предел числа ламп (остаются самые заметные отсюда); так же видно и в редакторе
+void applyLight(const Settings& s, world::Frame& F, vec3 eye) {
+  F.sun.energy *= s.sunScale; F.env.ambEnergy *= s.ambientScale; F.env.reflEnergy *= s.reflectScale; F.env.ssilIntensity *= s.bounceScale; F.env.skyEnergy *= s.skyScale;
+  if (s.lampScale != 1 || s.lampRange != 1) for (auto& l : F.lights) l.energy *= s.lampScale, l.range *= s.lampRange;
+  if (s.maxLights > 0 && (int)F.lights.size() > s.maxLights) { auto key = [&](const rnd::Light& l) { const float d = std::max(length(l.pos - eye) - l.range, 0.f); return l.energy * l.range / (1 + d * d); }; std::nth_element(F.lights.begin(), F.lights.begin() + s.maxLights, F.lights.end(), [&](const rnd::Light& a, const rnd::Light& b) { return key(a) > key(b); }); F.lights.resize(s.maxLights); }
+}
 void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
   rnd::setScale(v, dynamicScale(*this, v)); rnd::setQuality(v, cfg.quality); rnd::setTuning(cfg.tune);
   auto r0 = std::chrono::steady_clock::now();
@@ -612,21 +623,27 @@ void Runtime::render(VkCommandBuffer c, rnd::View* v, int slot, float dt) {
     G = G * beh::cameraShake(*this, cn);   // тряска камеры (CameraShake внутри неё)
     cameraFromNode(cn, G, (float)w / std::max(h, 1), cam);
   } else { cam.pos = {0, 2, 6}; cam.view = lookAt(cam.pos, {0, 0, 0}, {0, 1, 0}); }
+  if (!cam.ortho) cam.fov = clampf(cam.fov + cfg.fovAdd, 1.f, 179.f);
+  applyLight(cfg, frame, cam.pos);
   view = cam.view; proj = rnd::projection(cam, (float)w / std::max(h, 1));
   rnd::Overlay ov; rnd::render(c, v, slot, cam, frame.draws, frame.lights, frame.sun, frame.env, (float)time, dt, ov, &frame.emitters, &frame.slotId);
   msRender = msRender * .9f + (float)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - r0).count() * .1f;
 }
 void Runtime::drawHud(ImDrawList* dl, ImVec2 o, ImVec2 sz) {
-  float s = std::min(sz.x / std::max(cfg.width, 1), sz.y / std::max(cfg.height, 1));
+  const float kx = sz.x / std::max(cfg.width, 1), ky = sz.y / std::max(cfg.height, 1); float s = cfg.uiStretch == 1 ? std::max(kx, ky) : cfg.uiStretch == 2 ? ky : cfg.uiStretch == 3 ? kx : cfg.uiStretch == 4 ? 1.f : std::min(kx, ky);
+  s *= cfg.uiScale; if (cfg.uiInteger) s = std::max(1.f, std::floor(s)); if (cfg.uiMin > 0) s = std::max(s, cfg.uiMin); if (cfg.uiMax > 0) s = std::min(s, cfg.uiMax);
   bool down = key[600], pressed = key[600] && !mouseDownPrev, released = !key[600] && mouseDownPrev; mouseDownPrev = key[600];
   ImVec2 m{o.x + mouse.x, o.y + mouse.y};
   // надписи в 3D (Label3D): под интерфейсом
   { mat4 VP = proj * view; vec3 eye = cam.pos;
-    beh::drawLabels3D(dl, scene.get(), s, [&](vec3 p, ImVec2& out, float& ppm, float& dist) {
+    beh::drawLabels3D(dl, scene.get(), s * cfg.label3dScale, [&](vec3 p, ImVec2& out, float& ppm, float& dist) {
         vec4 c = VP * vec4(p, 1); if (c.w <= 1e-4f) return false; out = {o.x + (c.x / c.w * .5f + .5f) * sz.x, o.y + (c.y / c.w * .5f + .5f) * sz.y};
-        dist = length(p - eye); ppm = cam.ortho ? sz.y * .5f * std::fabs(proj.m[5]) : sz.y * .5f * std::fabs(proj.m[5]) / std::max(c.w, 1e-4f); return true; },
+        dist = length(p - eye); ppm = (cam.ortho ? sz.y * .5f * std::fabs(proj.m[5]) : sz.y * .5f * std::fabs(proj.m[5]) / std::max(c.w, 1e-4f)) * cfg.label3dScale; return true; },
       [&](vec3 p) { vec3 d = p - eye; float L = length(d); if (L < .3f) return false; phys::Hit h; return world.raycast(eye, eye + d * ((L - .25f) / L), h); }); }
+  if (!cfg.uiVisible) return; if (cfg.uiMargin > 0) { const float g = std::min(sz.x, sz.y) * std::min(cfg.uiMargin, .4f); o = {o.x + g, o.y + g}; sz = {sz.x - 2 * g, sz.y - 2 * g}; }   // безопасные поля (телевизор, вырез экрана)
+  const int v0 = dl->VtxBuffer.Size;
   hud::draw(dl, scene.get(), o, sz, s, focused && mouseMode != 2, [this](Node* n, const char* sg, const Var* v) { if (v) emitSignalVar(n, sg, *v); else emitSignal(n, sg); }, m, pressed, released);
+  if (cfg.uiOpacity < 1) for (int i = v0; i < dl->VtxBuffer.Size; i++) { ImU32& c = dl->VtxBuffer[i].col; c = (c & ~IM_COL32_A_MASK) | ((ImU32)(((c >> IM_COL32_A_SHIFT) & 255) * std::max(cfg.uiOpacity, 0.f)) << IM_COL32_A_SHIFT); }
   (void)down;
 }
 }

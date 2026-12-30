@@ -4,6 +4,7 @@
 
 namespace lapi {
 void open(game::Runtime* R);                   // создать lua_State и зарегистрировать API
+void configure(game::Runtime* R);              // сборщик мусора, сторож зависаний, зерно случайности — из настроек проекта, до первого скрипта
 void close(game::Runtime* R);
 bool attach(game::Runtime* R, Node* n);        // загрузить скрипт узла (окружение, export, self)
 void connectScene(game::Runtime* R, Node* n);  // подключения сигналов из сцены
@@ -14,6 +15,7 @@ void callInput(game::Runtime* R, Node* n, const game::InputEvent& e);
 void emit(game::Runtime* R, Node* n, const std::string& sig, Node* arg);
 void emitVar(game::Runtime* R, Node* n, const std::string& sig, const Var& v);
 void forget(game::Runtime* R, Node* n);         // узел удалён: освободить окружение и сигналы
+void watchMemory(game::Runtime* R);             // предел памяти скриптов из настроек
 void tick(game::Runtime* R);                    // сопрограммы и отложенные вызовы
 size_t memoryKB(game::Runtime* R);
 void setGlobal(game::Runtime* R, const std::string& name, Node* n);   // автозагрузка: глобальное имя узла

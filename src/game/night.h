@@ -9,7 +9,7 @@
 
 namespace night {
 struct Options {
-  double minutes = 480; int views = 8, frames = 16, repeats = 4, width = 1280, height = 720; float tol = 3, play = 12;   // tol — порог заметности (уровней яркости из 255); play — сколько секунд игры пройти до осмотра
+  float minutes = 480; int views = 8, frames = 16, repeats = 4, width = 1280, height = 720; float tol = 3, play = 12;   // tol — порог заметности (уровней яркости из 255); play — сколько секунд игры пройти до осмотра
   bool shadows = true, lights = true, objects = true, materials = true, effects = true, settings = true; std::string scene;   // scene пуста — все уровни проекта
 };
 struct Change { std::string file, node, prop; Var from, to; };                    // file пуст — настройка проекта (prop — «раздел/ключ»)

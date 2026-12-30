@@ -16,4 +16,5 @@ void setPaused(game::Runtime* R, bool paused);
 bool preview(const std::string& res);                 // редактор: прослушать файл
 void stopPreview();
 bool previewing();
+void configure(int sampleRate, int latencyMs);   // до первого звука
 }

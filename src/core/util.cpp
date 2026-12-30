@@ -22,7 +22,7 @@ namespace sfs = std::filesystem;
 // ---------------- журнал ----------------
 static std::mutex g_logMx;
 static std::vector<std::function<void(LogLevel, const std::string&)>> g_sinks;
-static FILE* g_logFile = nullptr;
+static FILE* g_logFile = nullptr; static bool g_logTried = false;
 
 void logSink(std::function<void(LogLevel, const std::string&)> f) { std::lock_guard<std::mutex> lk(g_logMx); g_sinks.push_back(std::move(f)); }
 void logMsg(LogLevel lv, const std::string& s) {
@@ -32,7 +32,13 @@ void logMsg(LogLevel lv, const std::string& s) {
 #ifdef __ANDROID__
   __android_log_print(lv == LogLevel::Error ? ANDROID_LOG_ERROR : lv == LogLevel::Warning ? ANDROID_LOG_WARN : ANDROID_LOG_INFO, "Quanta", "%s", s.c_str());
 #endif
-  if (!g_logFile) { std::string p = fs::join(fs::configDir(), "quanta_log.txt"); fs::mkdirs(fs::configDir()); g_logFile = fopen(p.c_str(), "w"); }
+  if (!g_logFile && !g_logTried) { std::string p = fs::join(fs::configDir(), "quanta_log.txt"); fs::mkdirs(fs::configDir()); g_logTried = true;
+#ifdef _WIN32
+    g_logFile = _wfopen(std::filesystem::u8path(p).wstring().c_str(), L"w");   // имя пользователя кириллицей
+#else
+    g_logFile = fopen(p.c_str(), "w");
+#endif
+  }
   if (g_logFile) { fprintf(g_logFile, "%s%s\n", pre, s.c_str()); fflush(g_logFile); }
   for (auto& f : g_sinks) f(lv, s);
 }
@@ -49,6 +55,7 @@ std::string lowerU8(const std::string& s) {
 }
 double nowSec() { using namespace std::chrono; return duration<double>(steady_clock::now().time_since_epoch()).count(); }
 static std::atomic<uint32_t> g_rs{0x9E3779B9u};
+void frandSeed(uint32_t s) { g_rs.store(s * 2654435761u | 1u); }
 float frand() { uint32_t x = g_rs.load(); x ^= x << 13; x ^= x >> 17; x ^= x << 5; g_rs.store(x); return (x >> 8) * (1.f / 16777216.f); }
 
 // ---------------- файлы ----------------
