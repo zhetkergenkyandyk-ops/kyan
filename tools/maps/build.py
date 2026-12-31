@@ -12,6 +12,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from field import CELL, N, SIZE, erode, fbm, grid, noise, normal_y, ridged, st, write_terrain  # noqa: E402
+from shells import prune  # noqa: E402
 
 X, Z = grid()
 A = np.array
@@ -441,7 +442,7 @@ def build(a):
          "obs={" + ",".join("{%.1f,%.1f,%.2f,%.1f,%.1f}" % o for o in obs) + "},", f"h=[=====[{enc}]=====]}}"]
     assert "]=====]" not in enc
     open(os.path.join(d, mid + "_data.lua"), "w").write("\n".join(D))
-    minimap(m, mid, h, W, trees, out)
+    minimap(m, mid, h, W, trees, out); prune(out, mid)
     return f"{mid:8s} высоты {h.min():.0f}…{h.max():.0f} м, рощ {len(placed)} ({ntree} деревьев), моделей {nn}, преград {len(obs)}, {time.time() - t0:.0f} с"
 
 

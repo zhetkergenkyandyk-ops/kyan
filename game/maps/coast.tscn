@@ -540,34 +540,6 @@ position = Vector3(411.051, 80.751, 20.609)
 
 [node name="Природа" type="Node3D" parent="."]
 
-[node name="coastal_cliff_01_1" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/coastal_cliff_01.glb"
-position = Vector3(46.372, 28.862, -262.536)
-rotation = Vector3(0, 1.274, 0)
-scale = Vector3(0.4535, 0.4535, 0.4535)
-
-[node name="coastal_cliff_01_2" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/coastal_cliff_01.glb"
-position = Vector3(57.746, 25.503, 261.586)
-rotation = Vector3(0, -0.2245, 0)
-scale = Vector3(0.4752, 0.4752, 0.4752)
-
-[node name="coastal_cliff_01_3" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/coastal_cliff_01.glb"
-position = Vector3(164.706, 31.471, -60.043)
-rotation = Vector3(0, 2.378, 0)
-scale = Vector3(0.5894, 0.5894, 0.5894)
-
-[node name="coastal_cliff_01_4" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/coastal_cliff_01.glb"
-position = Vector3(13.863, 30.196, -183.539)
-rotation = Vector3(0, -0.07105, 0)
-scale = Vector3(0.664, 0.664, 0.664)
-
 [node name="coastal_cliff_01_5" type="MeshInstance3D" parent="Природа"]
 mesh = 9
 mesh_file = "res://assets/nature/coastal_cliff_01.glb"
@@ -602,13 +574,6 @@ mesh_file = "res://assets/nature/coastal_cliff_02.glb"
 position = Vector3(287.895, 45.595, -104.678)
 rotation = Vector3(0, -1.863, 0)
 scale = Vector3(0.605, 0.605, 0.605)
-
-[node name="coastal_cliff_02_10" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/coastal_cliff_02.glb"
-position = Vector3(-185.656, 2.170, 236.890)
-rotation = Vector3(0, 2.311, 0)
-scale = Vector3(0.9598, 0.9598, 0.9598)
 
 [node name="coastal_cliff_02_11" type="MeshInstance3D" parent="Природа"]
 mesh = 9
@@ -651,20 +616,6 @@ mesh_file = "res://assets/nature/coastal_cliff_04.glb"
 position = Vector3(75.841, -3.787, 223.227)
 rotation = Vector3(0, 1.817, 0)
 scale = Vector3(0.5341, 0.5341, 0.5341)
-
-[node name="coastal_cliff_04_17" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/coastal_cliff_04.glb"
-position = Vector3(-18.313, 23.053, -159.777)
-rotation = Vector3(0, -2.693, 0)
-scale = Vector3(0.5598, 0.5598, 0.5598)
-
-[node name="coastal_cliff_04_18" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/coastal_cliff_04.glb"
-position = Vector3(95.494, 5.835, -218.528)
-rotation = Vector3(0, -2.693, 0)
-scale = Vector3(0.557, 0.557, 0.557)
 
 [node name="coast_rocks_01_19" type="MeshInstance3D" parent="Природа"]
 mesh = 9

@@ -49,8 +49,8 @@ function F.init(r, camera)
   end
   for i = 1, 26 do sounds[i] = mk("AudioStreamPlayer3D", root, {unit_size = 13, max_distance = 190}) end
   sounds.i = 0
-  for i = 1, 14 do                                                                -- расходящиеся волны и купола
-    waves[i] = mk("MeshInstance3D", root, {mesh = 2, visible = false, shading_mode = 0, transparency = 2, cull_mode = 2, cast_shadow = false, emission_energy = 1.5})
+  for i = 1, 14 do                                                                -- расходящиеся кольца
+    waves[i] = mk("MeshInstance3D", root, {mesh = 7, inner_radius = .478, outer_radius = .5, visible = false, shading_mode = 0, transparency = 2, cull_mode = 2, cast_shadow = false, emission_energy = 1.5})
   end
   waves.i = 0
   F.live = {}
@@ -95,11 +95,16 @@ function F.burst(kind, x, y, z, col, scale, dir)
   n:restart(); n.emitting = true
 end
 
--- расходящаяся полупрозрачная волна (купол) до радиуса r; flat — плоская, по земле
+-- расходящееся кольцо до радиуса r, лицом к камере; flat — лежит вдоль земли
 function F.wave(x, y, z, r, col, sec, flat)
   if #waves == 0 or far(x, y, z) then return end
   waves.i = waves.i % #waves + 1; local n = waves[waves.i]
   F.live[n] = {t = 0, d = sec or .5, r = r, c = col or C(1, .9, .6), flat = flat}
+  if flat then n.rotation = V(0, 0, 0)
+  else
+    local dx, dy, dz = cam.position.x - x, cam.position.y - y, cam.position.z - z; local l = math.sqrt(dx * dx + dy * dy + dz * dz) + .001
+    n.rotation = V(math.acos(dy / l), math.atan(dx, dz), 0)
+  end
   n.position = V(x, y, z); n.scale = V(.1, .1, .1); n.visible = true
 end
 
@@ -108,8 +113,8 @@ function F.update(dt)
     w.t = w.t + dt; local k = w.t / w.d
     if k >= 1 then n.visible = false; F.live[n] = nil
     else
-      local e = 1 - (1 - k) ^ 3; local s = w.r * 2 * e; n.scale = V(s, w.flat and s * .12 or s, s)
-      n.albedo_color = C(w.c.r, w.c.g, w.c.b, .34 * (1 - k) ^ 1.5); n.emission = C(w.c.r, w.c.g, w.c.b)
+      local e = 1 - (1 - k) ^ 3; local s = w.r * 2 * e; n.scale = V(s, s, s)
+      n.albedo_color = C(w.c.r, w.c.g, w.c.b, (w.r > 9 and .45 or .75) * (1 - k) ^ 1.3); n.emission = C(w.c.r, w.c.g, w.c.b)
     end
   end
 end

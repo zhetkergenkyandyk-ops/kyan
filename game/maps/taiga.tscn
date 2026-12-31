@@ -4252,13 +4252,6 @@ position = Vector3(-57.477, -0.05195, -83.543)
 rotation = Vector3(0, 2.861, 0)
 scale = Vector3(1.929, 1.929, 1.929)
 
-[node name="rock_face_01_167" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/rock_face_01.glb"
-position = Vector3(-227.672, -0.02148, -125.686)
-rotation = Vector3(0, 2.019, 0)
-scale = Vector3(2.848, 2.848, 2.848)
-
 [node name="rock_face_01_168" type="MeshInstance3D" parent="Природа"]
 mesh = 9
 mesh_file = "res://assets/nature/rock_face_01.glb"

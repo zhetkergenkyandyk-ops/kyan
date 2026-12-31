@@ -18,6 +18,7 @@ function P.shake(v) P.trauma = min(1, P.trauma + v) end
 
 -- ui_open: мышь занята окном
 function P.control(u, dt, ui_open)
+  if ui_open ~= "menu" then for i, s in ipairs({"q", "e"}) do if Input.is_action_just_pressed("learn" .. i) then if S.learn(u, s) then F.ui("buy", .5) elseif u.points > 0 then S.ev("deny", "Этот уровень пока закрыт") end end end end
   if u.dead then return end
   if not ui_open then
     local m = Input.get_mouse_motion(); local k = .0021 * P.sens * (P.fov / 74)
@@ -41,8 +42,6 @@ function P.control(u, dt, ui_open)
   if Input.is_action_pressed("attack") then S.attack(u, e) end
   for s, act in pairs({q = "ab1", e = "ab2"}) do if Input.is_action_just_pressed(act) then local ok, why = A.cast(u, s); if not ok and why then S.ev("deny", why, s) end end end
   if Input.is_action_just_pressed("seeds") then if not S.seeds(u) then S.ev("deny", u.seeds <= 0 and "Семян нет — купите в гнезде" or "Ещё действуют") end end
-  if Input.is_action_just_pressed("learn1") then S.learn(u, "q") end
-  if Input.is_action_just_pressed("learn2") then S.learn(u, "e") end
 end
 
 function P.camera(u, dt)

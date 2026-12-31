@@ -2055,13 +2055,6 @@ position = Vector3(317.444, 78.367, -118.899)
 rotation = Vector3(0, -1.295, 0)
 scale = Vector3(1.953, 1.953, 1.953)
 
-[node name="rock_face_01_2" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/rock_face_01.glb"
-position = Vector3(-82.898, 6.715, -24.119)
-rotation = Vector3(0, 2.967, 0)
-scale = Vector3(3.966, 3.966, 3.966)
-
 [node name="rock_face_01_3" type="MeshInstance3D" parent="Природа"]
 mesh = 9
 mesh_file = "res://assets/nature/rock_face_01.glb"
@@ -2083,13 +2076,6 @@ position = Vector3(-53.080, 0.3688, -42.693)
 rotation = Vector3(0, 1.075, 0)
 scale = Vector3(3.167, 3.167, 3.167)
 
-[node name="rock_face_01_6" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/rock_face_01.glb"
-position = Vector3(-202.748, 14.539, -12.822)
-rotation = Vector3(0, 0.8422, 0)
-scale = Vector3(2.838, 2.838, 2.838)
-
 [node name="rock_face_01_7" type="MeshInstance3D" parent="Природа"]
 mesh = 9
 mesh_file = "res://assets/nature/rock_face_01.glb"
@@ -2110,13 +2096,6 @@ mesh_file = "res://assets/nature/rock_face_01.glb"
 position = Vector3(-104.828, 6.685, -292.177)
 rotation = Vector3(0, 1.160, 0)
 scale = Vector3(2.775, 2.775, 2.775)
-
-[node name="rock_face_01_10" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/rock_face_01.glb"
-position = Vector3(123.651, 10.442, -221.277)
-rotation = Vector3(0, -0.6323, 0)
-scale = Vector3(3.388, 3.388, 3.388)
 
 [node name="rock_face_02_11" type="MeshInstance3D" parent="Природа"]
 mesh = 9
@@ -2202,61 +2181,12 @@ position = Vector3(-149.245, 56.241, -392.936)
 rotation = Vector3(0, -0.3855, 0)
 scale = Vector3(2.447, 2.447, 2.447)
 
-[node name="mountainside_23" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/mountainside.glb"
-position = Vector3(215.936, 9.339, -229.604)
-rotation = Vector3(0, -0.7183, 0)
-scale = Vector3(2.395, 2.395, 2.395)
-
-[node name="mountainside_24" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/mountainside.glb"
-position = Vector3(-182.312, 12.838, -9.794)
-rotation = Vector3(0, 1.154, 0)
-scale = Vector3(2.165, 2.165, 2.165)
-
-[node name="mountainside_25" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/mountainside.glb"
-position = Vector3(-246.089, 18.214, -239.071)
-rotation = Vector3(0, 1.500, 0)
-scale = Vector3(2.930, 2.930, 2.930)
-
 [node name="mountainside_26" type="MeshInstance3D" parent="Природа"]
 mesh = 9
 mesh_file = "res://assets/nature/mountainside.glb"
 position = Vector3(-270.718, 31.724, -335.501)
 rotation = Vector3(0, 1.880, 0)
 scale = Vector3(2.468, 2.468, 2.468)
-
-[node name="mountainside_27" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/mountainside.glb"
-position = Vector3(-139.850, 15.309, 252.310)
-rotation = Vector3(0, 1.011, 0)
-scale = Vector3(1.898, 1.898, 1.898)
-
-[node name="mountainside_28" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/mountainside.glb"
-position = Vector3(-109.667, 11.703, -33.370)
-rotation = Vector3(0, -2.610, 0)
-scale = Vector3(2.491, 2.491, 2.491)
-
-[node name="mountainside_29" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/mountainside.glb"
-position = Vector3(-306.516, 83.274, 6.101)
-rotation = Vector3(0, 1.464, 0)
-scale = Vector3(1.867, 1.867, 1.867)
-
-[node name="mountainside_30" type="MeshInstance3D" parent="Природа"]
-mesh = 9
-mesh_file = "res://assets/nature/mountainside.glb"
-position = Vector3(44.568, 6.859, 266.723)
-rotation = Vector3(0, 1.192, 0)
-scale = Vector3(2.142, 2.142, 2.142)
 
 [node name="boulder_01_31" type="MeshInstance3D" parent="Природа"]
 mesh = 9

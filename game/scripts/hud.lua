@@ -60,6 +60,7 @@ function H.build(parent, me)
   for i = 1, 6 do local c = U.box(H.feedbox, 0, (i - 1) * 52, 440, 48); c.visible = false; H.rows[i] = {c = c, bg = U.nine(c, "slot", 0, 0, 440, 48), p1 = U.img(c, "dot.png", 8, 4, 40, 40), n1 = U.label(c, "", 50, 8, 130, 32, 17), g = U.img(c, "glyph/claw.png", 204, 8, 32, 32, 0, K.text), n2 = U.label(c, "", 262, 8, 130, 32, 17, K.text, 2), p2 = U.img(c, "dot.png", 392, 4, 40, 40)}; H.rows[i].p2.flip_h = true end
   -- смерть
   H.dead = U.box(R, 0, 150, 620, 120, 4); H.dead.visible = false; U.nine(H.dead, "panel", 0, 0, 620, 120); H.dp = U.img(H.dead, "dot.png", 12, 10, 100, 100); H.dn = U.label(H.dead, "", 124, 14, 480, 34, 24, K.text); H.dt = U.label(H.dead, "", 124, 50, 480, 54, 32, K.gold)
+  H.help = U.box(R, 20, 396, 470, 440); U.nine(H.help, "panel", 0, 0, 470, 440); H.keylist(H.help, 24, 14)
   H.build_shop(R, me); H.build_board(R, me); H.build_menu(R)
   H.t = 0; H.wire(me)
 end
@@ -214,11 +215,12 @@ function H.update(dt)
   H.hurt_a = max(0, (H.hurt_a or 0) - dt * 1.1); H.hurt.modulate = C(.85, .05, .02, max(H.hurt_a * .8, (not me.dead and r < .3) and (.35 + .2 * sin(H.t * 6)) or 0))
   set(H.dead, "visible", me.dead and not S.over); if me.dead then set(H.dt, "text", "Возрождение через " .. max(1, math.ceil(me.respawn))) end
   set(H.hint, "text", H.open and "" or me.points > 0 and "Есть очко умения: 1 — «" .. me.def.q.name .. "», 2 — «" .. me.def.e.name .. "»" or H.can_shop() and (prep or me.gold > 450) and "B — снаряжение" or "")
+  set(H.help, "visible", prep and not H.open)
   -- окна
   if H.open == "shop" then H.st = (H.st or 0) - dt; if H.st <= 0 then H.st = .15; set(H.sg, "text", tostring(floor(me.gold))); local can = H.can_shop(); set(H.sw, "text", can and "Вы у гнезда — покупайте" or "Вернитесь к гнезду, чтобы покупать"); set(H.sw, "font_color", can and K.green or K.red, can)
     for _, q in ipairs(H.si) do local own = false; for _, id in ipairs(me.items) do if id == q.it.id then own = true end end; set(q.own, "visible", own); local ok = me.gold >= q.it.price and not own; set(q.pr, "font_color", ok and K.gold or own and K.green or K.red, ok and 1 or own and 2 or 3); set(q.b, "modulate", (ok and can or own) and C(1, 1, 1, 1) or C(.62, .62, .62, 1), ok and can or own) end
     for i = 1, 6 do local id = me.items[i]; set(H.own[i], "visible", id ~= nil); if id then set(H.own[i], "texture", "res://ui/icons/item_" .. id .. ".png") end end end end
-  local tab = Input.is_action_pressed("board") and not H.open or H.force_board; set(H.board, "visible", tab and true or false)
+  local tab = Input.is_action_pressed("board") and not H.open ; set(H.board, "visible", tab and true or false)
   if tab then set(H.bt, "text", S.score[1] .. " : " .. S.score[2] .. "     " .. U.time(st - M.PREP)); H.fill_board() end
 end
 function H.fill_board() for _, q in ipairs(H.br) do local h = q.h; set(q.lv, "text", tostring(h.lvl)); local v = {h.kills, h.deaths, h.assists, h.cs, floor(h.earned)}; for i = 1, 5 do set(q[i], "text", tostring(v[i])) end; for i = 1, 6 do local id = h.items[i]; set(q.it[i], "visible", id ~= nil); if id then set(q.it[i], "texture", "res://ui/icons/item_" .. id .. ".png") end end end end
@@ -226,13 +228,13 @@ function H.fill_board() for _, q in ipairs(H.br) do local h = q.h; set(q.lv, "te
 ---------------------------------------------------------------- итог боя
 function H.finish(win_team, done)
   local me = H.me; H.toggle(nil); Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE); H.open = "end"; local win = win_team == me.team; local col = win and K.gold or K.red
-  for _, n in ipairs({H.top, H.world, H.radar, H.cross, H.tg, H.dead, H.feedbox}) do if type(n) == "table" then else n.visible = false end end
+  for _, n in ipairs(H.root:get_children()) do n.visible = false end
   local best, bs; for _, h in ipairs(S.heroes) do local s = h.kills * 3 + h.assists * 1.2 - h.deaths * 1.4 + h.herodmg / 2500 + (h.team == win_team and 4 or 0); if not bs or s > bs then best, bs = h, s end end
   local E = U.full(H.root); U.mk("ColorRect", E, {anchor = 9, color = C(.01, .03, .02, .62)}); U.label(E, win and "ПОБЕДА" or "ПОРАЖЕНИЕ", 0, 34, 1200, 92, 84, col, 1, 1); U.label(E, W.map.name .. "  ·  " .. U.time(S.t - M.PREP) .. "  ·  " .. S.score[1] .. " : " .. S.score[2], 0, 124, 1200, 36, 24, K.text, 1, 1)
   local c = U.box(E, 60, 190, 410, 700); U.nine(c, "panel_light", 0, 0, 410, 700); U.label(c, "ЛУЧШАЯ ПТИЦА", 0, 18, 410, 40, 26, K.gold, 1); U.img(c, "glow.png", 10, 60, 390, 390, 0, a(best.def.color, .5)); U.img(c, "birds/" .. best.def.id .. ".png", 25, 76, 360, 360); U.label(c, best.name, 0, 440, 410, 46, 34, S.TEAM[best.team].col, 1); U.label(c, best.def.name, 0, 484, 410, 30, 21, K.dim, 1)
   U.label(c, best.kills .. " / " .. best.deaths .. " / " .. best.assists, 0, 530, 410, 54, 42, K.text, 1); U.label(c, "урон птицам " .. floor(best.herodmg), 0, 590, 410, 30, 20, K.dim, 1); U.label(c, "зёрен собрано " .. floor(best.earned), 0, 620, 410, 30, 20, K.dim, 1)
-  H.board:reparent(E); H.board.anchor = 0; H.board.position = V2(500, 170); H.force_board = true; H.fill_board()
+  H.board:reparent(E); H.board.anchor = 0; H.board.position = V2(500, 170); H.board.visible = true; H.fill_board()
   U.btn(E, "В ГЛАВНОЕ МЕНЮ", -60, -40, 380, 80, done, "leaf", 8, 28)
 end
-function H.free() if H.root and is_instance_valid(H.root) then H.root:queue_free() end; H.root = nil; H.open = nil; H.force_board = nil; H.acc = nil; H.gp = 0 end
+function H.free() if H.root and is_instance_valid(H.root) then H.root:queue_free() end; H.root = nil; H.open = nil; H.acc = nil; H.gp = 0 end
 return H

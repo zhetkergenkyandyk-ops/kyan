@@ -84,7 +84,7 @@ to_menu = function() if state == "load" then return end; state = "load"; go(func
 
 function _ready()
   math.randomseed(os and os.time and os.time() or 7); local s = load_data("bitva_stay", nil); if s and not T then for k, v in pairs(s) do cfg[k] = v end end; if T and T.cfg then for k, v in pairs(T.cfg) do cfg[k] = v end end
-  cam = F.mk("Camera3D", self, {current = true, fov = 60, near = .12, far = 5000}); ui = U.full(self); F.sound_init(self); loading(cfg.map, "Просыпается лес…"); state = "load"
+  cam = F.mk("Camera3D", self, {current = true, fov = 60, near = .12, far = 5000}); ui = U.full(self); if T and T.begin then T.begin(cam) end; F.sound_init(self); loading(cfg.map, "Просыпается лес…"); state = "load"
   go(function() wait(.12); if T and T.direct then state = "boot"; start_match(); return end; use_map(cfg.map); wait(.05); build_menu(); if load_ui then load_ui:queue_free(); load_ui = nil end; if T and T.menu then T.menu(self, N, start_match) end end)
 end
 
