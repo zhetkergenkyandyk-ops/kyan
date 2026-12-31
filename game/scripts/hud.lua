@@ -204,7 +204,7 @@ function H.update(dt)
   local ac = max(0, min(1, me.acd / max(me.atk, .01))); H.acd.size = V2(86, 86 * ac); H.acd.position = V2(6, 6 + 86 * (1 - ac))
   -- цель
   local e = P.focus; set(H.tg, "visible", e ~= nil); set(H.cross, "modulate", e and C(1, .45, .3, 1) or C(1, 1, .9, .85), e ~= nil); H.hitt = max(0, (H.hitt or 0) - dt * 5); H.hitm.modulate = C(1, .9, .6, H.hitt); H.hitm.size = V2(70 - H.hitt * 26, 70 - H.hitt * 26)
-  if e then set(H.tgn, "text", e.hero and (e.name .. " — " .. e.def.name .. ", " .. e.lvl .. " ур.") or e.name or ""); set(H.tgb, "value", floor(e.hp / e.maxhp * 200) / 2); set(H.tgh, "text", math.ceil(e.hp) .. " / " .. floor(e.maxhp)) end
+  if e then set(H.tgn, "text", e.hero and (e.name .. " — " .. e.def.name .. ", " .. e.lvl .. " ур.") or e.name or ""); set(H.tgb, "value", floor(e.hp / e.maxhp * 200) / 2); set(H.tgh, "text", min(math.ceil(e.hp), floor(e.maxhp)) .. " / " .. floor(e.maxhp)) end
   -- сообщения
   if H.msg_t then H.msg_t = H.msg_t - dt; H.msg.modulate = C(1, 1, 1, max(0, min(1, H.msg_t * 3))); if H.msg_t <= 0 then H.msg_t = nil end end
   if H.big_t and H.big_t > 0 then H.big_t = H.big_t - dt; local v = min(1, H.big_t * 2.5, (H.big_d - H.big_t) * 6); H.big.modulate = C(1, 1, 1, v); H.sub.modulate = C(1, 1, 1, v) elseif #H.banner_q > 0 then local b = table.remove(H.banner_q, 1); H.big.text, H.sub.text = b[1], b[2]; H.big.font_color = b[3]; H.big_d = #H.banner_q > 1 and 1.5 or 2.8; H.big_t = H.big_d; if b[4] then F.ui(b[4], .7) end end
