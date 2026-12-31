@@ -1,0 +1,4491 @@
+[quanta_scene format=1]
+
+[node name="Скалы Атлантики" type="Node3D"]
+
+[node name="Окружение" type="WorldEnvironment" parent="."]
+sky_type = 1
+tonemap_mode = 5
+ssao_enabled = true
+ssao_intensity = 1.6
+ssil_enabled = true
+gi_method = 1
+gi_distance = 90
+ssr_enabled = true
+glow_enabled = true
+glow_intensity = 0.5
+contact_shadows = true
+vignette = 0.16
+tonemap_exposure = 1.35
+ambient_light_energy = 1
+chromatic_aberration = 0
+motion_blur = 0.25
+wind_direction = 35
+wind_speed = 1.6
+turbidity = 2.2
+clouds_enabled = true
+clouds_coverage = 0.52
+fog_enabled = true
+fog_light_color = Color(0.700, 0.790, 0.860, 1.000)
+fog_density = 0.0005
+fog_sun_scatter = 0.3
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0008
+volumetric_fog_length = 200
+adjustment_enabled = true
+adjustment_saturation = 1
+adjustment_contrast = 1.12
+wind_strength = 1.8
+
+[node name="Солнце" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.5585, 1.082, 0)
+light_color = Color(1.000, 0.940, 0.840, 1.000)
+light_energy = 3.2
+directional_shadow_max_distance = 320.0
+
+[node name="Земля" type="Terrain3D" parent="."]
+size = 1280.0
+resolution = 3
+data_file = "res://maps/coast.terrain"
+data_rev = 1
+data_id = "map_coast"
+slope_layer = 2
+slope_angle = 0.8500
+lod_distance = 150.0
+normal_strength = 1.15
+layer1_texture = "res://assets/ground/aerial_grass_rock.png"
+layer1_normal = "res://assets/ground/aerial_grass_rock_n.jpg"
+layer1_tile = 13
+layer1_tint = Color(0.740, 0.970, 0.580, 1.000)
+layer1_roughness = 0.9
+layer2_texture = "res://assets/ground/aerial_rocks_02.png"
+layer2_normal = "res://assets/ground/aerial_rocks_02_n.jpg"
+layer2_tile = 19
+layer2_tint = Color(0.800, 0.820, 0.840, 1.000)
+layer2_roughness = 0.9
+layer3_texture = "res://assets/ground/coast_sand_rocks_02.png"
+layer3_normal = "res://assets/ground/coast_sand_rocks_02_n.jpg"
+layer3_tile = 8
+layer3_tint = Color(0.900, 0.900, 0.900, 1.000)
+layer3_roughness = 0.9
+layer4_texture = "res://assets/ground/aerial_beach_01.png"
+layer4_normal = "res://assets/ground/aerial_beach_01_n.jpg"
+layer4_tile = 9
+layer4_tint = Color(1.000, 1.000, 1.000, 1.000)
+layer4_roughness = 0.9
+
+[node name="Вода" type="MeshInstance3D" parent="."]
+mesh = 5
+plane_size = Vector2(9000, 9000)
+albedo_color = Color(0.020, 0.150, 0.200, 0.900)
+roughness = 0.045
+transparency = 2
+water = true
+refraction = 0.5
+normal_scale = 1.0
+cast_shadow = false
+
+[node name="Трава" type="Grass3D" parent="."]
+size = Vector2(620, 700)
+lod_distance = 85.0
+seed = 7
+density = 52
+blade_height = 0.34
+color_base = Color(0.160, 0.270, 0.100, 1.000)
+color_tip = Color(0.550, 0.660, 0.300, 1.000)
+flowers = 0.05
+flower_color = Color(0.950, 0.620, 0.860, 1.000)
+dry_amount = 0.2
+
+[node name="Роща1" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 11
+height = 5.32
+trunk_radius = 0.112
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 3
+area_radius = 9.04
+size_random = 0.28
+position = Vector3(37.099, 34.820, -257.142)
+
+[node name="Роща2" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 12
+height = 5.07
+trunk_radius = 0.106
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 6
+area_radius = 12.73
+size_random = 0.28
+position = Vector3(-207.558, 36.888, 247.800)
+
+[node name="Роща3" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 13
+height = 4.19
+trunk_radius = 0.088
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 23
+area_radius = 32.01
+size_random = 0.28
+position = Vector3(353.335, 58.847, 397.300)
+
+[node name="Роща4" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 14
+height = 4.11
+trunk_radius = 0.086
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 53
+area_radius = 48.02
+size_random = 0.28
+position = Vector3(413.664, 78.735, -119.512)
+
+[node name="Роща5" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 15
+height = 5.20
+trunk_radius = 0.109
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 25
+area_radius = 33.26
+size_random = 0.28
+position = Vector3(508.134, 93.601, 308.069)
+
+[node name="Роща6" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 16
+height = 5.73
+trunk_radius = 0.120
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 55
+area_radius = 48.85
+size_random = 0.28
+position = Vector3(521.481, 78.719, 160.114)
+
+[node name="Роща7" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 17
+height = 5.97
+trunk_radius = 0.125
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 24
+area_radius = 32.36
+size_random = 0.28
+position = Vector3(482.763, 83.824, 59.578)
+
+[node name="Роща8" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 18
+height = 5.38
+trunk_radius = 0.113
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 23
+area_radius = 31.89
+size_random = 0.28
+position = Vector3(392.330, 79.367, -210.837)
+
+[node name="Роща9" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 19
+height = 5.01
+trunk_radius = 0.105
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 4
+area_radius = 10.93
+size_random = 0.28
+position = Vector3(56.061, 35.513, 125.078)
+
+[node name="Роща10" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 20
+height = 5.26
+trunk_radius = 0.111
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 51
+area_radius = 46.97
+size_random = 0.28
+position = Vector3(516.159, 87.183, -231.954)
+
+[node name="Роща11" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 21
+height = 5.94
+trunk_radius = 0.125
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 4
+area_radius = 11.12
+size_random = 0.28
+position = Vector3(28.418, 32.249, 80.418)
+
+[node name="Роща12" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 22
+height = 5.59
+trunk_radius = 0.117
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 37
+area_radius = 40.03
+size_random = 0.28
+position = Vector3(-138.509, 38.434, 374.189)
+
+[node name="Роща13" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 23
+height = 4.56
+trunk_radius = 0.096
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 19
+area_radius = 28.88
+size_random = 0.28
+position = Vector3(551.834, 96.002, 518.874)
+
+[node name="Роща14" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 24
+height = 4.20
+trunk_radius = 0.088
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 10
+area_radius = 16.94
+size_random = 0.28
+position = Vector3(-100.137, 60.283, -297.103)
+
+[node name="Роща15" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 25
+height = 5.28
+trunk_radius = 0.111
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 75
+area_radius = 44.69
+size_random = 0.28
+position = Vector3(229.412, 42.750, -197.839)
+
+[node name="Роща16" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 26
+height = 4.06
+trunk_radius = 0.085
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 40
+area_radius = 41.78
+size_random = 0.28
+position = Vector3(412.406, 77.683, -494.183)
+
+[node name="Роща17" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 27
+height = 4.09
+trunk_radius = 0.086
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 58
+area_radius = 39.26
+size_random = 0.28
+position = Vector3(-269.953, 62.956, 351.306)
+
+[node name="Роща18" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 28
+height = 5.97
+trunk_radius = 0.125
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 8
+area_radius = 14.83
+size_random = 0.28
+position = Vector3(84.336, 29.096, -134.093)
+
+[node name="Роща19" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 29
+height = 4.78
+trunk_radius = 0.100
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 44
+area_radius = 43.41
+size_random = 0.28
+position = Vector3(456.455, 85.610, -552.638)
+
+[node name="Роща20" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 30
+height = 4.39
+trunk_radius = 0.092
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 60
+area_radius = 50.90
+size_random = 0.28
+position = Vector3(331.187, 62.531, -505.693)
+
+[node name="Роща21" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 31
+height = 5.68
+trunk_radius = 0.119
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 56
+area_radius = 49.33
+size_random = 0.28
+position = Vector3(520.145, 78.408, -525.263)
+
+[node name="Роща22" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 32
+height = 5.23
+trunk_radius = 0.110
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 23
+area_radius = 31.85
+size_random = 0.28
+position = Vector3(544.067, 103.583, -348.488)
+
+[node name="Роща23" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 33
+height = 5.39
+trunk_radius = 0.113
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 20
+area_radius = 29.85
+size_random = 0.28
+position = Vector3(549.266, 96.806, 377.194)
+
+[node name="Роща24" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 34
+height = 5.62
+trunk_radius = 0.118
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 18
+area_radius = 27.92
+size_random = 0.28
+position = Vector3(455.517, 74.632, 133.859)
+
+[node name="Роща25" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 35
+height = 5.33
+trunk_radius = 0.112
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 8
+area_radius = 14.92
+size_random = 0.28
+position = Vector3(-9.532, 35.221, 272.013)
+
+[node name="Роща26" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 36
+height = 5.10
+trunk_radius = 0.107
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 44
+area_radius = 43.67
+size_random = 0.28
+position = Vector3(265.189, 22.800, 475.020)
+
+[node name="Роща27" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 37
+height = 4.18
+trunk_radius = 0.088
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 3
+area_radius = 9.22
+size_random = 0.28
+position = Vector3(-219.763, 40.586, 266.638)
+
+[node name="Роща28" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 38
+height = 4.67
+trunk_radius = 0.098
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 3
+area_radius = 9.02
+size_random = 0.28
+position = Vector3(86.434, 31.985, 11.475)
+
+[node name="Роща29" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 39
+height = 4.16
+trunk_radius = 0.087
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 26
+area_radius = 33.46
+size_random = 0.28
+position = Vector3(367.066, 58.484, 57.513)
+
+[node name="Роща30" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 40
+height = 4.16
+trunk_radius = 0.087
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 19
+area_radius = 28.84
+size_random = 0.28
+position = Vector3(292.634, 56.805, 77.959)
+
+[node name="Роща31" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 41
+height = 5.64
+trunk_radius = 0.118
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 19
+area_radius = 28.64
+size_random = 0.28
+position = Vector3(393.981, 67.953, -389.597)
+
+[node name="Роща32" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 42
+height = 4.49
+trunk_radius = 0.094
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 42
+area_radius = 42.39
+size_random = 0.28
+position = Vector3(524.668, 90.547, -9.574)
+
+[node name="Роща33" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 43
+height = 4.82
+trunk_radius = 0.101
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 17
+area_radius = 27.64
+size_random = 0.28
+position = Vector3(326.382, 52.996, -421.626)
+
+[node name="Роща34" type="Tree3D" parent="."]
+tree_type = 0
+season = 0
+seed = 44
+height = 5.80
+trunk_radius = 0.122
+crown_size = 1.00
+leaf_tint = Color(0.950, 1.000, 0.800, 1.000)
+count = 20
+area_radius = 29.40
+size_random = 0.28
+position = Vector3(411.051, 80.751, 20.609)
+
+[node name="Природа" type="Node3D" parent="."]
+
+[node name="coastal_cliff_01_1" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_01.glb"
+position = Vector3(46.372, 28.862, -262.536)
+rotation = Vector3(0, 1.274, 0)
+scale = Vector3(0.4535, 0.4535, 0.4535)
+
+[node name="coastal_cliff_01_2" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_01.glb"
+position = Vector3(57.746, 25.503, 261.586)
+rotation = Vector3(0, -0.2245, 0)
+scale = Vector3(0.4752, 0.4752, 0.4752)
+
+[node name="coastal_cliff_01_3" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_01.glb"
+position = Vector3(164.706, 31.471, -60.043)
+rotation = Vector3(0, 2.378, 0)
+scale = Vector3(0.5894, 0.5894, 0.5894)
+
+[node name="coastal_cliff_01_4" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_01.glb"
+position = Vector3(13.863, 30.196, -183.539)
+rotation = Vector3(0, -0.07105, 0)
+scale = Vector3(0.664, 0.664, 0.664)
+
+[node name="coastal_cliff_01_5" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_01.glb"
+position = Vector3(35.227, 27.931, 183.911)
+rotation = Vector3(0, 2.564, 0)
+scale = Vector3(0.4737, 0.4737, 0.4737)
+
+[node name="coastal_cliff_02_6" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_02.glb"
+position = Vector3(243.653, -3.873, 142.320)
+rotation = Vector3(0, 2.665, 0)
+scale = Vector3(0.6116, 0.6116, 0.6116)
+
+[node name="coastal_cliff_02_7" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_02.glb"
+position = Vector3(-72.715, -3.890, 239.132)
+rotation = Vector3(0, -1.850, 0)
+scale = Vector3(0.6273, 0.6273, 0.6273)
+
+[node name="coastal_cliff_02_8" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_02.glb"
+position = Vector3(158.110, -4.281, 101.564)
+rotation = Vector3(0, 0.2417, 0)
+scale = Vector3(0.9826, 0.9826, 0.9826)
+
+[node name="coastal_cliff_02_9" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_02.glb"
+position = Vector3(287.895, 45.595, -104.678)
+rotation = Vector3(0, -1.863, 0)
+scale = Vector3(0.605, 0.605, 0.605)
+
+[node name="coastal_cliff_02_10" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_02.glb"
+position = Vector3(-185.656, 2.170, 236.890)
+rotation = Vector3(0, 2.311, 0)
+scale = Vector3(0.9598, 0.9598, 0.9598)
+
+[node name="coastal_cliff_02_11" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_02.glb"
+position = Vector3(-18.776, -3.861, 17.638)
+rotation = Vector3(0, -1.006, 0)
+scale = Vector3(0.6009, 0.6009, 0.6009)
+
+[node name="coastal_cliff_02_12" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_02.glb"
+position = Vector3(291.322, 20.360, -32.638)
+rotation = Vector3(0, -1.262, 0)
+scale = Vector3(0.6275, 0.6275, 0.6275)
+
+[node name="coastal_cliff_02_13" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_02.glb"
+position = Vector3(57.825, -3.958, -95.610)
+rotation = Vector3(0, -0.6296, 0)
+scale = Vector3(0.6888, 0.6888, 0.6888)
+
+[node name="coastal_cliff_02_14" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_02.glb"
+position = Vector3(-54.149, -3.972, 77.257)
+rotation = Vector3(0, -1.036, 0)
+scale = Vector3(0.7015, 0.7015, 0.7015)
+
+[node name="coastal_cliff_04_15" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_04.glb"
+position = Vector3(-54.020, 11.585, -203.355)
+rotation = Vector3(0, -1.592, 0)
+scale = Vector3(0.4512, 0.4512, 0.4512)
+
+[node name="coastal_cliff_04_16" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_04.glb"
+position = Vector3(75.841, -3.787, 223.227)
+rotation = Vector3(0, 1.817, 0)
+scale = Vector3(0.5341, 0.5341, 0.5341)
+
+[node name="coastal_cliff_04_17" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_04.glb"
+position = Vector3(-18.313, 23.053, -159.777)
+rotation = Vector3(0, -2.693, 0)
+scale = Vector3(0.5598, 0.5598, 0.5598)
+
+[node name="coastal_cliff_04_18" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coastal_cliff_04.glb"
+position = Vector3(95.494, 5.835, -218.528)
+rotation = Vector3(0, -2.693, 0)
+scale = Vector3(0.557, 0.557, 0.557)
+
+[node name="coast_rocks_01_19" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_01.glb"
+position = Vector3(35.090, -0.4907, 88.696)
+rotation = Vector3(0.07897, 1.332, 0.03519)
+scale = Vector3(0.7562, 0.7562, 0.7562)
+
+[node name="coast_rocks_01_20" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_01.glb"
+position = Vector3(-28.241, -0.4637, 87.853)
+rotation = Vector3(0.05373, 1.883, 0.08461)
+scale = Vector3(0.5308, 0.5308, 0.5308)
+
+[node name="coast_rocks_01_21" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_01.glb"
+position = Vector3(11.801, -0.4549, 46.418)
+rotation = Vector3(0.03762, 3.794, -0.08576)
+scale = Vector3(0.4571, 0.4571, 0.4571)
+
+[node name="coast_rocks_01_22" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_01.glb"
+position = Vector3(-94.790, -0.4813, 159.903)
+rotation = Vector3(-0.01681, 0.9203, -0.1114)
+scale = Vector3(0.6774, 0.6774, 0.6774)
+
+[node name="coast_rocks_01_23" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_01.glb"
+position = Vector3(-44.018, -0.4742, 171.393)
+rotation = Vector3(-0.04941, 3.610, 0.02904)
+scale = Vector3(0.6185, 0.6185, 0.6185)
+
+[node name="coast_rocks_01_24" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_01.glb"
+position = Vector3(74.763, -0.4549, 246.621)
+rotation = Vector3(0.1167, 4.285, 0.001248)
+scale = Vector3(0.4574, 0.4574, 0.4574)
+
+[node name="coast_rocks_01_25" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_01.glb"
+position = Vector3(-282.710, -0.4665, 92.001)
+rotation = Vector3(0.01632, 4.229, 0.04753)
+scale = Vector3(0.5541, 0.5541, 0.5541)
+
+[node name="coast_rocks_01_26" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_01.glb"
+position = Vector3(103.123, -0.4626, -217.482)
+rotation = Vector3(0.03336, 3.498, -0.02494)
+scale = Vector3(0.5215, 0.5215, 0.5215)
+
+[node name="coast_rocks_01_27" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_01.glb"
+position = Vector3(88.321, -0.4556, -209.632)
+rotation = Vector3(-0.04359, 0.3675, 0.007951)
+scale = Vector3(0.4631, 0.4631, 0.4631)
+
+[node name="coast_rocks_02_28" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_02.glb"
+position = Vector3(-72.698, -0.4768, -162.554)
+rotation = Vector3(0.05116, 5.455, -0.04048)
+scale = Vector3(0.6403, 0.6403, 0.6403)
+
+[node name="coast_rocks_02_29" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_02.glb"
+position = Vector3(39.204, -0.4677, 171.058)
+rotation = Vector3(0.09409, 2.004, 0.06891)
+scale = Vector3(0.5641, 0.5641, 0.5641)
+
+[node name="coast_rocks_02_30" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_02.glb"
+position = Vector3(-91.415, -0.4639, -148.238)
+rotation = Vector3(-0.08, 5.241, -0.06584)
+scale = Vector3(0.5328, 0.5328, 0.5328)
+
+[node name="coast_rocks_02_31" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_02.glb"
+position = Vector3(-67.669, -0.454, -170.833)
+rotation = Vector3(0.09543, 2.715, 0.1105)
+scale = Vector3(0.4501, 0.4501, 0.4501)
+
+[node name="coast_rocks_02_32" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_02.glb"
+position = Vector3(-166.061, -0.4741, 47.545)
+rotation = Vector3(0.03474, 4.845, 0.058)
+scale = Vector3(0.6177, 0.6177, 0.6177)
+
+[node name="coast_rocks_02_33" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_02.glb"
+position = Vector3(177.588, -0.463, 68.839)
+rotation = Vector3(0.01283, 0.4895, 0.1139)
+scale = Vector3(0.5248, 0.5248, 0.5248)
+
+[node name="coast_rocks_02_34" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_02.glb"
+position = Vector3(-14.780, -0.4541, -13.455)
+rotation = Vector3(-0.1029, 5.313, -0.03882)
+scale = Vector3(0.4511, 0.4511, 0.4511)
+
+[node name="coast_rocks_02_35" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_02.glb"
+position = Vector3(81.744, -0.4593, -223.911)
+rotation = Vector3(0.07697, 5.967, -0.04236)
+scale = Vector3(0.4942, 0.4942, 0.4942)
+
+[node name="coast_rocks_02_36" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_02.glb"
+position = Vector3(-171.122, -0.4804, 274.554)
+rotation = Vector3(-0.1126, 3.667, -0.002294)
+scale = Vector3(0.6704, 0.6704, 0.6704)
+
+[node name="coast_rocks_03_37" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(16.509, -0.5115, -2.626)
+rotation = Vector3(0.005771, 0.3572, 0.05264)
+scale = Vector3(0.9294, 0.9294, 0.9294)
+
+[node name="coast_rocks_03_38" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(-183.505, -0.4869, 35.677)
+rotation = Vector3(-0.04775, 3.893, 0.04973)
+scale = Vector3(0.7238, 0.7238, 0.7238)
+
+[node name="coast_rocks_03_39" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(-34.448, -0.5277, 148.468)
+rotation = Vector3(0.03216, 5.258, -0.01359)
+scale = Vector3(1.064, 1.064, 1.064)
+
+[node name="coast_rocks_03_40" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(-155.163, -0.4737, 282.804)
+rotation = Vector3(0.03639, 4.140, 0.006274)
+scale = Vector3(0.6139, 0.6139, 0.6139)
+
+[node name="coast_rocks_03_41" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(-303.989, -0.5189, 372.638)
+rotation = Vector3(-0.1006, 1.097, -0.01695)
+scale = Vector3(0.9905, 0.9905, 0.9905)
+
+[node name="coast_rocks_03_42" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(-174.793, -0.5185, 53.289)
+rotation = Vector3(-0.1162, 2.558, -0.05658)
+scale = Vector3(0.9877, 0.9877, 0.9877)
+
+[node name="coast_rocks_03_43" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(47.045, -0.4755, 2.872)
+rotation = Vector3(-0.09955, 2.547, 0.1181)
+scale = Vector3(0.6291, 0.6291, 0.6291)
+
+[node name="coast_rocks_03_44" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(26.481, -0.49, 126.727)
+rotation = Vector3(0.09508, 1.750, 0.03896)
+scale = Vector3(0.7501, 0.7501, 0.7501)
+
+[node name="coast_rocks_03_45" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(-44.776, -0.491, 69.232)
+rotation = Vector3(-0.09449, 5.489, 0.0296)
+scale = Vector3(0.7582, 0.7582, 0.7582)
+
+[node name="coast_rocks_03_46" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(-97.869, -0.4775, -110.393)
+rotation = Vector3(0.08324, 3.983, 0.07859)
+scale = Vector3(0.6459, 0.6459, 0.6459)
+
+[node name="coast_rocks_03_47" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(-187.813, -0.523, 31.022)
+rotation = Vector3(-7.545e-05, 0.04416, -0.06893)
+scale = Vector3(1.025, 1.025, 1.025)
+
+[node name="coast_rocks_03_48" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(-33.153, -0.4833, -149.564)
+rotation = Vector3(-0.01936, 2.946, -0.06616)
+scale = Vector3(0.694, 0.694, 0.694)
+
+[node name="coast_rocks_03_49" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(94.794, -0.4731, -138.835)
+rotation = Vector3(0.008552, 0.3165, -0.05158)
+scale = Vector3(0.6096, 0.6096, 0.6096)
+
+[node name="coast_rocks_03_50" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_03.glb"
+position = Vector3(-26.719, -0.5206, 29.623)
+rotation = Vector3(0.04467, 5.897, 0.08048)
+scale = Vector3(1.005, 1.005, 1.005)
+
+[node name="coast_rocks_05_51" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-123.796, -0.5613, 95.393)
+rotation = Vector3(0.09125, 5.738, 0.07189)
+scale = Vector3(1.345, 1.345, 1.345)
+
+[node name="coast_rocks_05_52" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(103.378, -0.6003, 211.481)
+rotation = Vector3(-0.09717, 6.221, -0.03076)
+scale = Vector3(1.669, 1.669, 1.669)
+
+[node name="coast_rocks_05_53" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-201.561, -0.5795, 240.193)
+rotation = Vector3(-0.01833, 5.394, 0.0355)
+scale = Vector3(1.496, 1.496, 1.496)
+
+[node name="coast_rocks_05_54" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(80.724, -0.5985, -155.619)
+rotation = Vector3(-0.05083, 4.422, -0.03807)
+scale = Vector3(1.654, 1.654, 1.654)
+
+[node name="coast_rocks_05_55" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(87.780, -0.7005, -81.280)
+rotation = Vector3(0.03391, 2.023, 0.01767)
+scale = Vector3(2.504, 2.504, 2.504)
+
+[node name="coast_rocks_05_56" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-140.848, -0.6414, -168.720)
+rotation = Vector3(-0.08629, 6.154, 0.03592)
+scale = Vector3(2.011, 2.011, 2.011)
+
+[node name="coast_rocks_05_57" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-58.173, -0.6431, 268.904)
+rotation = Vector3(-0.04716, 0.5747, 0.09544)
+scale = Vector3(2.026, 2.026, 2.026)
+
+[node name="coast_rocks_05_58" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-52.973, -0.5509, 183.264)
+rotation = Vector3(0.06651, 0.5073, 0.0596)
+scale = Vector3(1.257, 1.257, 1.257)
+
+[node name="coast_rocks_05_59" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(86.554, -0.5549, 23.518)
+rotation = Vector3(0.04608, 4.639, -0.0421)
+scale = Vector3(1.291, 1.291, 1.291)
+
+[node name="coast_rocks_05_60" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-69.412, -0.606, 248.885)
+rotation = Vector3(-0.06999, 4.249, -0.1009)
+scale = Vector3(1.717, 1.717, 1.717)
+
+[node name="coast_rocks_05_61" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-133.227, -0.5764, -39.553)
+rotation = Vector3(0.09786, 5.648, -0.003089)
+scale = Vector3(1.470, 1.470, 1.470)
+
+[node name="coast_rocks_05_62" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-11.794, -0.5582, -37.482)
+rotation = Vector3(0.0186, 5.981, -0.0824)
+scale = Vector3(1.319, 1.319, 1.319)
+
+[node name="coast_rocks_05_63" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(19.589, -0.5775, 74.169)
+rotation = Vector3(0.0535, 5.701, 0.03741)
+scale = Vector3(1.479, 1.479, 1.479)
+
+[node name="coast_rocks_05_64" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-67.251, -0.6104, -344.245)
+rotation = Vector3(-0.07885, 2.190, 0.115)
+scale = Vector3(1.754, 1.754, 1.754)
+
+[node name="coast_rocks_05_65" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(195.708, -0.6557, -33.957)
+rotation = Vector3(0.1026, 0.07407, 0.0513)
+scale = Vector3(2.131, 2.131, 2.131)
+
+[node name="coast_rocks_05_66" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-39.064, -0.6928, 288.560)
+rotation = Vector3(0.05225, 1.281, -0.0514)
+scale = Vector3(2.440, 2.440, 2.440)
+
+[node name="coast_rocks_05_67" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(251.008, -0.544, 22.786)
+rotation = Vector3(-0.06829, 4.629, 0.06291)
+scale = Vector3(1.200, 1.200, 1.200)
+
+[node name="coast_rocks_05_68" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-116.417, -0.567, -60.920)
+rotation = Vector3(0.006059, 3.838, 0.1186)
+scale = Vector3(1.392, 1.392, 1.392)
+
+[node name="coast_rocks_05_69" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(121.631, -0.6994, 213.955)
+rotation = Vector3(0.02621, 5.784, -0.08047)
+scale = Vector3(2.495, 2.495, 2.495)
+
+[node name="coast_rocks_05_70" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(104.377, -0.6839, 124.293)
+rotation = Vector3(0.0518, 6.182, -0.0995)
+scale = Vector3(2.366, 2.366, 2.366)
+
+[node name="coast_rocks_05_71" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-308.526, -0.6385, 308.731)
+rotation = Vector3(0.1172, 0.2314, -0.08572)
+scale = Vector3(1.988, 1.988, 1.988)
+
+[node name="coast_rocks_05_72" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-32.702, -0.6044, -155.881)
+rotation = Vector3(-0.07443, 2.209, -0.03371)
+scale = Vector3(1.703, 1.703, 1.703)
+
+[node name="coast_rocks_05_73" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-121.073, -0.6445, -57.598)
+rotation = Vector3(-0.06964, 5.810, -0.03261)
+scale = Vector3(2.038, 2.038, 2.038)
+
+[node name="coast_rocks_05_74" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(50.181, -0.6352, -7.674)
+rotation = Vector3(-0.1055, 0.8676, 0.0496)
+scale = Vector3(1.960, 1.960, 1.960)
+
+[node name="coast_rocks_05_75" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(136.256, -0.6191, 36.350)
+rotation = Vector3(0.005127, 0.7188, -0.1055)
+scale = Vector3(1.825, 1.825, 1.825)
+
+[node name="coast_rocks_05_76" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_rocks_05.glb"
+position = Vector3(-50.890, -0.5462, 142.268)
+rotation = Vector3(-0.1014, 4.449, -0.01628)
+scale = Vector3(1.218, 1.218, 1.218)
+
+[node name="coast_land_rocks_02_77" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(55.502, 30.991, -232.326)
+rotation = Vector3(-0.0991, 5.092, -0.06698)
+scale = Vector3(1.425, 1.425, 1.425)
+
+[node name="coast_land_rocks_02_78" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(34.684, 30.528, 206.823)
+rotation = Vector3(0.03143, 6.257, 0.09021)
+scale = Vector3(1.352, 1.352, 1.352)
+
+[node name="coast_land_rocks_02_79" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(-122.461, 29.528, -183.236)
+rotation = Vector3(0.01586, 0.9464, -0.05528)
+scale = Vector3(1.121, 1.121, 1.121)
+
+[node name="coast_land_rocks_02_80" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(32.303, 31.395, -278.271)
+rotation = Vector3(0.0335, 2.166, 0.01089)
+scale = Vector3(0.8243, 0.8243, 0.8243)
+
+[node name="coast_land_rocks_02_81" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(316.732, 57.719, -54.456)
+rotation = Vector3(0.09171, 5.949, -0.09997)
+scale = Vector3(1.072, 1.072, 1.072)
+
+[node name="coast_land_rocks_02_82" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(3.602, 29.483, -263.242)
+rotation = Vector3(0.1026, 0.1656, -0.0206)
+scale = Vector3(1.097, 1.097, 1.097)
+
+[node name="coast_land_rocks_02_83" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(-43.973, 34.257, 248.286)
+rotation = Vector3(-0.03628, 0.459, 0.01043)
+scale = Vector3(1.495, 1.495, 1.495)
+
+[node name="coast_land_rocks_02_84" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(-28.315, 27.992, 204.925)
+rotation = Vector3(0.06718, 2.004, -0.04606)
+scale = Vector3(1.319, 1.319, 1.319)
+
+[node name="coast_land_rocks_02_85" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(43.580, 32.925, -245.907)
+rotation = Vector3(0.01468, 1.867, -0.06647)
+scale = Vector3(1.131, 1.131, 1.131)
+
+[node name="coast_land_rocks_02_86" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(307.722, 63.141, -122.221)
+rotation = Vector3(-0.0003939, 1.852, 0.07236)
+scale = Vector3(1.038, 1.038, 1.038)
+
+[node name="coast_land_rocks_02_87" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(-16.678, 34.050, 160.128)
+rotation = Vector3(-0.07781, 4.885, 0.1044)
+scale = Vector3(0.8936, 0.8936, 0.8936)
+
+[node name="coast_land_rocks_02_88" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_02.glb"
+position = Vector3(293.071, 53.558, -173.434)
+rotation = Vector3(-0.1188, 4.364, 0.03619)
+scale = Vector3(1.109, 1.109, 1.109)
+
+[node name="coast_land_rocks_03_89" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(-159.582, 36.519, 67.649)
+rotation = Vector3(0.1081, 5.543, 0.02376)
+scale = Vector3(0.9023, 0.9023, 0.9023)
+
+[node name="coast_land_rocks_03_90" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(-227.760, 37.569, 252.852)
+rotation = Vector3(0.001807, 3.460, -0.1113)
+scale = Vector3(1.092, 1.092, 1.092)
+
+[node name="coast_land_rocks_03_91" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(66.860, 31.576, 247.052)
+rotation = Vector3(-0.05379, 2.866, 0.05694)
+scale = Vector3(1.474, 1.474, 1.474)
+
+[node name="coast_land_rocks_03_92" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(0.3946, 32.294, 265.766)
+rotation = Vector3(-0.07113, 4.550, 0.08917)
+scale = Vector3(0.9038, 0.9038, 0.9038)
+
+[node name="coast_land_rocks_03_93" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(132.795, 33.968, -67.722)
+rotation = Vector3(-0.06044, 6.144, -0.06008)
+scale = Vector3(0.8732, 0.8732, 0.8732)
+
+[node name="coast_land_rocks_03_94" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(-38.714, 32.944, 193.887)
+rotation = Vector3(0.05066, 4.420, -0.1124)
+scale = Vector3(0.8007, 0.8007, 0.8007)
+
+[node name="coast_land_rocks_03_95" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(322.127, 54.015, 100.847)
+rotation = Vector3(0.07749, 5.157, -0.0372)
+scale = Vector3(1.106, 1.106, 1.106)
+
+[node name="coast_land_rocks_03_96" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(160.310, 33.300, 54.239)
+rotation = Vector3(0.0553, 0.6676, -0.01458)
+scale = Vector3(1.327, 1.327, 1.327)
+
+[node name="coast_land_rocks_03_97" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(17.592, 28.259, 144.548)
+rotation = Vector3(0.07077, 5.418, -0.07391)
+scale = Vector3(1.213, 1.213, 1.213)
+
+[node name="coast_land_rocks_03_98" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(-208.366, 32.832, -253.577)
+rotation = Vector3(-0.1189, 4.147, -0.05342)
+scale = Vector3(1.418, 1.418, 1.418)
+
+[node name="coast_land_rocks_03_99" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(-329.486, 38.963, 78.270)
+rotation = Vector3(0.06843, 5.350, -0.07955)
+scale = Vector3(1.065, 1.065, 1.065)
+
+[node name="coast_land_rocks_03_100" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_03.glb"
+position = Vector3(-195.294, 47.935, 274.282)
+rotation = Vector3(-0.04825, 5.193, 0.008173)
+scale = Vector3(0.842, 0.842, 0.842)
+
+[node name="coast_land_rocks_04_101" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(182.559, 33.256, -51.930)
+rotation = Vector3(-0.07729, 3.681, 0.01318)
+scale = Vector3(0.837, 0.837, 0.837)
+
+[node name="coast_land_rocks_04_102" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(-34.659, 35.613, 57.529)
+rotation = Vector3(0.09295, 4.102, -0.09035)
+scale = Vector3(0.8801, 0.8801, 0.8801)
+
+[node name="coast_land_rocks_04_103" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(-18.816, 31.302, 260.966)
+rotation = Vector3(-0.1141, 0.4398, 0.001504)
+scale = Vector3(0.854, 0.854, 0.854)
+
+[node name="coast_land_rocks_04_104" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(-65.409, 39.093, 17.775)
+rotation = Vector3(-0.1007, 1.039, -0.0293)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[node name="coast_land_rocks_04_105" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(274.425, 24.400, 34.339)
+rotation = Vector3(-0.05374, 4.345, 0.03981)
+scale = Vector3(0.9635, 0.9635, 0.9635)
+
+[node name="coast_land_rocks_04_106" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(124.292, 33.005, 71.395)
+rotation = Vector3(0.05204, 3.803, 0.106)
+scale = Vector3(0.8728, 0.8728, 0.8728)
+
+[node name="coast_land_rocks_04_107" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(47.224, 34.837, -193.874)
+rotation = Vector3(-0.08366, 5.829, -0.06906)
+scale = Vector3(1.195, 1.195, 1.195)
+
+[node name="coast_land_rocks_04_108" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(50.422, 31.596, 185.595)
+rotation = Vector3(-0.009006, 1.150, 0.05519)
+scale = Vector3(1.095, 1.095, 1.095)
+
+[node name="coast_land_rocks_04_109" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(26.977, 34.097, 184.473)
+rotation = Vector3(0.05657, 0.3011, -0.08526)
+scale = Vector3(0.8543, 0.8543, 0.8543)
+
+[node name="coast_land_rocks_04_110" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(3.061, 31.261, -284.998)
+rotation = Vector3(0.08019, 2.616, 0.08897)
+scale = Vector3(1.069, 1.069, 1.069)
+
+[node name="coast_land_rocks_04_111" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(-258.409, 6.184, 278.533)
+rotation = Vector3(0.03972, 1.357, 0.02223)
+scale = Vector3(0.8167, 0.8167, 0.8167)
+
+[node name="coast_land_rocks_04_112" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/coast_land_rocks_04.glb"
+position = Vector3(297.298, 51.322, -412.226)
+rotation = Vector3(0.01542, 6.256, -0.1072)
+scale = Vector3(1.212, 1.212, 1.212)
+
+[node name="boulder_01_113" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(224.051, 40.802, -186.489)
+rotation = Vector3(-0.005469, 1.505, -0.03524)
+scale = Vector3(2.869, 2.869, 2.869)
+
+[node name="boulder_01_114" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(-44.446, 34.886, -235.519)
+rotation = Vector3(-0.02699, 1.913, 0.003784)
+scale = Vector3(1.942, 1.942, 1.942)
+
+[node name="boulder_01_115" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(-304.733, 39.043, 75.137)
+rotation = Vector3(-0.07994, 2.777, 0.09433)
+scale = Vector3(3.309, 3.309, 3.309)
+
+[node name="boulder_01_116" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(316.211, 65.724, 383.460)
+rotation = Vector3(0.009085, 0.5952, 0.03187)
+scale = Vector3(2.553, 2.553, 2.553)
+
+[node name="boulder_01_117" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(-216.611, 31.678, -276.944)
+rotation = Vector3(0.03575, 5.113, 0.03255)
+scale = Vector3(1.702, 1.702, 1.702)
+
+[node name="boulder_01_118" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(-27.746, 33.722, -265.113)
+rotation = Vector3(0.03618, 2.822, 0.07463)
+scale = Vector3(2.461, 2.461, 2.461)
+
+[node name="boulder_01_119" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(-19.405, 32.641, 286.384)
+rotation = Vector3(0.06102, 0.4031, -0.1154)
+scale = Vector3(3.238, 3.238, 3.238)
+
+[node name="boulder_01_120" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(207.419, 38.870, -195.984)
+rotation = Vector3(0.08033, 3.836, 0.105)
+scale = Vector3(2.359, 2.359, 2.359)
+
+[node name="boulder_01_121" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(116.253, 36.315, 196.478)
+rotation = Vector3(-0.07645, 3.982, 0.02737)
+scale = Vector3(2.716, 2.716, 2.716)
+
+[node name="boulder_01_122" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(-222.486, 53.589, 401.152)
+rotation = Vector3(0.004257, 2.441, -0.04125)
+scale = Vector3(1.737, 1.737, 1.737)
+
+[node name="boulder_01_123" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(35.710, 31.757, 242.450)
+rotation = Vector3(0.02054, 5.146, -0.001151)
+scale = Vector3(1.642, 1.642, 1.642)
+
+[node name="boulder_01_124" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(52.678, 26.215, 259.295)
+rotation = Vector3(0.09841, 5.793, 0.116)
+scale = Vector3(1.569, 1.569, 1.569)
+
+[node name="boulder_01_125" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(-108.136, 29.067, -196.109)
+rotation = Vector3(-0.02075, 1.138, 0.03562)
+scale = Vector3(2.801, 2.801, 2.801)
+
+[node name="boulder_01_126" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(-28.732, 34.651, -276.550)
+rotation = Vector3(-0.01512, 1.554, 0.1144)
+scale = Vector3(3.895, 3.895, 3.895)
+
+[node name="boulder_01_127" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(-106.815, 61.399, -306.255)
+rotation = Vector3(-0.02183, 3.634, 0.06957)
+scale = Vector3(1.646, 1.646, 1.646)
+
+[node name="boulder_01_128" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(313.754, 56.854, -60.502)
+rotation = Vector3(-0.068, 3.796, -0.03369)
+scale = Vector3(2.392, 2.392, 2.392)
+
+[node name="boulder_01_129" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(-23.848, 32.297, -259.495)
+rotation = Vector3(0.09872, 4.466, 0.02579)
+scale = Vector3(2.085, 2.085, 2.085)
+
+[node name="boulder_01_130" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/boulder_01.glb"
+position = Vector3(276.352, 7.207, 133.874)
+rotation = Vector3(-0.03709, 0.08083, 0.03031)
+scale = Vector3(1.927, 1.927, 1.927)
+
+[node name="crystalline_iceplant_131" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(67.645, 35.766, -216.858)
+rotation = Vector3(0, 3.085, 0)
+scale = Vector3(3.997, 3.997, 3.997)
+cast_shadow = false
+
+[node name="crystalline_iceplant_132" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(63.691, 36.304, -214.456)
+rotation = Vector3(0, 0.897, 0)
+scale = Vector3(5.618, 5.618, 5.618)
+cast_shadow = false
+
+[node name="crystalline_iceplant_133" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(137.477, 33.909, 73.945)
+rotation = Vector3(0, 1.608, 0)
+scale = Vector3(4.636, 4.636, 4.636)
+cast_shadow = false
+
+[node name="crystalline_iceplant_134" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(132.148, 32.791, 76.534)
+rotation = Vector3(0, 5.669, 0)
+scale = Vector3(3.105, 3.105, 3.105)
+cast_shadow = false
+
+[node name="crystalline_iceplant_135" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(137.013, 33.324, 76.846)
+rotation = Vector3(0, 3.630, 0)
+scale = Vector3(5.995, 5.995, 5.995)
+cast_shadow = false
+
+[node name="crystalline_iceplant_136" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(137.682, 33.937, 72.200)
+rotation = Vector3(0, 2.070, 0)
+scale = Vector3(4.937, 4.937, 4.937)
+cast_shadow = false
+
+[node name="crystalline_iceplant_137" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-62.867, 39.013, 17.380)
+rotation = Vector3(0, 2.149, 0)
+scale = Vector3(4.396, 4.396, 4.396)
+cast_shadow = false
+
+[node name="crystalline_iceplant_138" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-59.809, 39.053, 9.732)
+rotation = Vector3(0, 6.123, 0)
+scale = Vector3(3.377, 3.377, 3.377)
+cast_shadow = false
+
+[node name="crystalline_iceplant_139" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-57.771, 38.710, 13.956)
+rotation = Vector3(0, 3.821, 0)
+scale = Vector3(3.679, 3.679, 3.679)
+cast_shadow = false
+
+[node name="crystalline_iceplant_140" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-53.769, 37.830, 8.321)
+rotation = Vector3(0, 5.433, 0)
+scale = Vector3(5.856, 5.856, 5.856)
+cast_shadow = false
+
+[node name="crystalline_iceplant_141" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-132.024, 37.860, 81.402)
+rotation = Vector3(0, 5.534, 0)
+scale = Vector3(4.309, 4.309, 4.309)
+cast_shadow = false
+
+[node name="crystalline_iceplant_142" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-7.466, 26.739, 84.078)
+rotation = Vector3(0, 5.832, 0)
+scale = Vector3(4.834, 4.834, 4.834)
+cast_shadow = false
+
+[node name="crystalline_iceplant_143" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-6.399, 26.496, 82.113)
+rotation = Vector3(0, 5.315, 0)
+scale = Vector3(5.675, 5.675, 5.675)
+cast_shadow = false
+
+[node name="crystalline_iceplant_144" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-4.292, 27.939, 84.861)
+rotation = Vector3(0, 5.957, 0)
+scale = Vector3(4.117, 4.117, 4.117)
+cast_shadow = false
+
+[node name="crystalline_iceplant_145" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(43.152, 32.006, 268.046)
+rotation = Vector3(0, 4.227, 0)
+scale = Vector3(3.405, 3.405, 3.405)
+cast_shadow = false
+
+[node name="crystalline_iceplant_146" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(42.599, 31.949, 268.344)
+rotation = Vector3(0, 3.091, 0)
+scale = Vector3(5.996, 5.996, 5.996)
+cast_shadow = false
+
+[node name="crystalline_iceplant_147" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(43.771, 31.886, 267.718)
+rotation = Vector3(0, 2.304, 0)
+scale = Vector3(4.234, 4.234, 4.234)
+cast_shadow = false
+
+[node name="crystalline_iceplant_148" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(162.887, 33.646, -60.589)
+rotation = Vector3(0, 1.739, 0)
+scale = Vector3(5.431, 5.431, 5.431)
+cast_shadow = false
+
+[node name="crystalline_iceplant_149" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(153.366, 33.729, -62.903)
+rotation = Vector3(0, 4.200, 0)
+scale = Vector3(5.694, 5.694, 5.694)
+cast_shadow = false
+
+[node name="crystalline_iceplant_150" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(152.354, 33.812, -61.979)
+rotation = Vector3(0, 1.218, 0)
+scale = Vector3(4.551, 4.551, 4.551)
+cast_shadow = false
+
+[node name="crystalline_iceplant_151" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-6.479, 24.574, 8.746)
+rotation = Vector3(0, 5.095, 0)
+scale = Vector3(4.305, 4.305, 4.305)
+cast_shadow = false
+
+[node name="crystalline_iceplant_152" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-131.926, 37.828, 58.363)
+rotation = Vector3(0, 6.197, 0)
+scale = Vector3(5.981, 5.981, 5.981)
+cast_shadow = false
+
+[node name="crystalline_iceplant_153" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-137.157, 37.405, 54.424)
+rotation = Vector3(0, 4.386, 0)
+scale = Vector3(3.808, 3.808, 3.808)
+cast_shadow = false
+
+[node name="crystalline_iceplant_154" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(53.843, 34.799, -203.586)
+rotation = Vector3(0, 5.788, 0)
+scale = Vector3(5.652, 5.652, 5.652)
+cast_shadow = false
+
+[node name="crystalline_iceplant_155" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(54.052, 34.813, -204.730)
+rotation = Vector3(0, 5.652, 0)
+scale = Vector3(4.024, 4.024, 4.024)
+cast_shadow = false
+
+[node name="crystalline_iceplant_156" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(53.605, 34.557, -209.444)
+rotation = Vector3(0, 4.757, 0)
+scale = Vector3(5.279, 5.279, 5.279)
+cast_shadow = false
+
+[node name="crystalline_iceplant_157" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-12.957, 32.994, -141.616)
+rotation = Vector3(0, 4.998, 0)
+scale = Vector3(3.095, 3.095, 3.095)
+cast_shadow = false
+
+[node name="crystalline_iceplant_158" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-6.024, 33.012, -147.521)
+rotation = Vector3(0, 0.8412, 0)
+scale = Vector3(5.606, 5.606, 5.606)
+cast_shadow = false
+
+[node name="crystalline_iceplant_159" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-8.225, 33.754, -153.367)
+rotation = Vector3(0, 1.417, 0)
+scale = Vector3(4.465, 4.465, 4.465)
+cast_shadow = false
+
+[node name="crystalline_iceplant_160" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-16.308, 33.126, -145.966)
+rotation = Vector3(0, 2.979, 0)
+scale = Vector3(5.599, 5.599, 5.599)
+cast_shadow = false
+
+[node name="crystalline_iceplant_161" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-4.157, 33.084, -147.643)
+rotation = Vector3(0, 6.231, 0)
+scale = Vector3(3.638, 3.638, 3.638)
+cast_shadow = false
+
+[node name="crystalline_iceplant_162" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-24.333, 26.834, 227.543)
+rotation = Vector3(0, 4.944, 0)
+scale = Vector3(4.157, 4.157, 4.157)
+cast_shadow = false
+
+[node name="crystalline_iceplant_163" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-26.615, 26.768, 226.396)
+rotation = Vector3(0, 5.279, 0)
+scale = Vector3(5.797, 5.797, 5.797)
+cast_shadow = false
+
+[node name="crystalline_iceplant_164" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(62.343, 35.166, 139.416)
+rotation = Vector3(0, 4.080, 0)
+scale = Vector3(3.574, 3.574, 3.574)
+cast_shadow = false
+
+[node name="crystalline_iceplant_165" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-208.956, 36.374, 61.126)
+rotation = Vector3(0, 1.132, 0)
+scale = Vector3(3.655, 3.655, 3.655)
+cast_shadow = false
+
+[node name="crystalline_iceplant_166" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-204.127, 38.186, 59.233)
+rotation = Vector3(0, 0.6261, 0)
+scale = Vector3(5.822, 5.822, 5.822)
+cast_shadow = false
+
+[node name="crystalline_iceplant_167" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-211.237, 35.194, 66.873)
+rotation = Vector3(0, 2.951, 0)
+scale = Vector3(3.654, 3.654, 3.654)
+cast_shadow = false
+
+[node name="crystalline_iceplant_168" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-206.719, 37.310, 62.011)
+rotation = Vector3(0, 0.9074, 0)
+scale = Vector3(3.230, 3.230, 3.230)
+cast_shadow = false
+
+[node name="crystalline_iceplant_169" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-45.825, 36.104, -224.415)
+rotation = Vector3(0, 5.402, 0)
+scale = Vector3(3.737, 3.737, 3.737)
+cast_shadow = false
+
+[node name="crystalline_iceplant_170" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-42.979, 35.989, -212.585)
+rotation = Vector3(0, 3.803, 0)
+scale = Vector3(3.756, 3.756, 3.756)
+cast_shadow = false
+
+[node name="crystalline_iceplant_171" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-135.456, 36.896, 72.065)
+rotation = Vector3(0, 0.8387, 0)
+scale = Vector3(5.732, 5.732, 5.732)
+cast_shadow = false
+
+[node name="crystalline_iceplant_172" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-137.622, 34.872, 68.723)
+rotation = Vector3(0, 5.504, 0)
+scale = Vector3(4.970, 4.970, 4.970)
+cast_shadow = false
+
+[node name="crystalline_iceplant_173" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(194.672, 32.980, -77.764)
+rotation = Vector3(0, 2.282, 0)
+scale = Vector3(3.721, 3.721, 3.721)
+cast_shadow = false
+
+[node name="crystalline_iceplant_174" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(194.324, 33.516, -75.525)
+rotation = Vector3(0, 4.010, 0)
+scale = Vector3(5.385, 5.385, 5.385)
+cast_shadow = false
+
+[node name="crystalline_iceplant_175" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(200.024, 33.309, -76.815)
+rotation = Vector3(0, 3.798, 0)
+scale = Vector3(3.816, 3.816, 3.816)
+cast_shadow = false
+
+[node name="crystalline_iceplant_176" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(199.502, 33.610, -71.736)
+rotation = Vector3(0, 3.913, 0)
+scale = Vector3(4.037, 4.037, 4.037)
+cast_shadow = false
+
+[node name="crystalline_iceplant_177" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(191.555, 34.385, -70.715)
+rotation = Vector3(0, 0.3882, 0)
+scale = Vector3(5.717, 5.717, 5.717)
+cast_shadow = false
+
+[node name="crystalline_iceplant_178" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(67.995, 31.745, -110.371)
+rotation = Vector3(0, 0.7833, 0)
+scale = Vector3(4.986, 4.986, 4.986)
+cast_shadow = false
+
+[node name="crystalline_iceplant_179" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(64.190, 32.139, -114.351)
+rotation = Vector3(0, 5.489, 0)
+scale = Vector3(4.437, 4.437, 4.437)
+cast_shadow = false
+
+[node name="crystalline_iceplant_180" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(62.865, 31.931, -121.752)
+rotation = Vector3(0, 5.778, 0)
+scale = Vector3(3.755, 3.755, 3.755)
+cast_shadow = false
+
+[node name="crystalline_iceplant_181" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(67.599, 32.230, -118.478)
+rotation = Vector3(0, 2.998, 0)
+scale = Vector3(5.824, 5.824, 5.824)
+cast_shadow = false
+
+[node name="crystalline_iceplant_182" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(25.159, 33.804, 184.546)
+rotation = Vector3(0, 2.712, 0)
+scale = Vector3(3.241, 3.241, 3.241)
+cast_shadow = false
+
+[node name="crystalline_iceplant_183" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(27.970, 34.095, 186.940)
+rotation = Vector3(0, 2.497, 0)
+scale = Vector3(4.014, 4.014, 4.014)
+cast_shadow = false
+
+[node name="crystalline_iceplant_184" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-26.547, 29.944, -198.392)
+rotation = Vector3(0, 0.4885, 0)
+scale = Vector3(3.421, 3.421, 3.421)
+cast_shadow = false
+
+[node name="crystalline_iceplant_185" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-31.949, 32.292, -199.910)
+rotation = Vector3(0, 0.04057, 0)
+scale = Vector3(4.424, 4.424, 4.424)
+cast_shadow = false
+
+[node name="crystalline_iceplant_186" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-25.680, 29.271, -199.055)
+rotation = Vector3(0, 6.015, 0)
+scale = Vector3(3.938, 3.938, 3.938)
+cast_shadow = false
+
+[node name="crystalline_iceplant_187" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-34.019, 33.347, -194.098)
+rotation = Vector3(0, 3.913, 0)
+scale = Vector3(5.516, 5.516, 5.516)
+cast_shadow = false
+
+[node name="crystalline_iceplant_188" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-25.818, 28.841, -200.155)
+rotation = Vector3(0, 0.2946, 0)
+scale = Vector3(5.421, 5.421, 5.421)
+cast_shadow = false
+
+[node name="crystalline_iceplant_189" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-23.875, 27.442, -202.037)
+rotation = Vector3(0, 4.589, 0)
+scale = Vector3(5.847, 5.847, 5.847)
+cast_shadow = false
+
+[node name="crystalline_iceplant_190" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(13.996, 28.776, 143.581)
+rotation = Vector3(0, 1.678, 0)
+scale = Vector3(3.534, 3.534, 3.534)
+cast_shadow = false
+
+[node name="crystalline_iceplant_191" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(16.609, 28.734, 142.104)
+rotation = Vector3(0, 3.793, 0)
+scale = Vector3(3.520, 3.520, 3.520)
+cast_shadow = false
+
+[node name="crystalline_iceplant_192" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(15.678, 28.936, 146.231)
+rotation = Vector3(0, 4.328, 0)
+scale = Vector3(5.289, 5.289, 5.289)
+cast_shadow = false
+
+[node name="crystalline_iceplant_193" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(21.332, 26.817, 211.046)
+rotation = Vector3(0, 1.418, 0)
+scale = Vector3(4.565, 4.565, 4.565)
+cast_shadow = false
+
+[node name="crystalline_iceplant_194" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(24.638, 26.973, 205.094)
+rotation = Vector3(0, 2.236, 0)
+scale = Vector3(4.851, 4.851, 4.851)
+cast_shadow = false
+
+[node name="crystalline_iceplant_195" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(21.423, 26.785, 211.113)
+rotation = Vector3(0, 4.942, 0)
+scale = Vector3(5.371, 5.371, 5.371)
+cast_shadow = false
+
+[node name="crystalline_iceplant_196" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(24.898, 26.776, 207.750)
+rotation = Vector3(0, 4.824, 0)
+scale = Vector3(5.889, 5.889, 5.889)
+cast_shadow = false
+
+[node name="crystalline_iceplant_197" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(26.120, 26.951, 208.160)
+rotation = Vector3(0, 1.011, 0)
+scale = Vector3(3.204, 3.204, 3.204)
+cast_shadow = false
+
+[node name="crystalline_iceplant_198" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-5.304, 29.322, 50.291)
+rotation = Vector3(0, 3.113, 0)
+scale = Vector3(3.677, 3.677, 3.677)
+cast_shadow = false
+
+[node name="crystalline_iceplant_199" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-6.342, 29.504, 61.012)
+rotation = Vector3(0, 1.476, 0)
+scale = Vector3(5.152, 5.152, 5.152)
+cast_shadow = false
+
+[node name="crystalline_iceplant_200" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-6.218, 29.500, 62.382)
+rotation = Vector3(0, 4.834, 0)
+scale = Vector3(5.232, 5.232, 5.232)
+cast_shadow = false
+
+[node name="crystalline_iceplant_201" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(56.246, 33.421, 181.813)
+rotation = Vector3(0, 5.213, 0)
+scale = Vector3(5.329, 5.329, 5.329)
+cast_shadow = false
+
+[node name="crystalline_iceplant_202" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(59.149, 34.461, 190.789)
+rotation = Vector3(0, 2.545, 0)
+scale = Vector3(4.779, 4.779, 4.779)
+cast_shadow = false
+
+[node name="crystalline_iceplant_203" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(54.927, 34.261, 190.648)
+rotation = Vector3(0, 1.155, 0)
+scale = Vector3(5.624, 5.624, 5.624)
+cast_shadow = false
+
+[node name="crystalline_iceplant_204" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(54.724, 33.261, 182.841)
+rotation = Vector3(0, 2.343, 0)
+scale = Vector3(5.266, 5.266, 5.266)
+cast_shadow = false
+
+[node name="crystalline_iceplant_205" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(54.706, 32.786, 185.088)
+rotation = Vector3(0, 2.005, 0)
+scale = Vector3(5.772, 5.772, 5.772)
+cast_shadow = false
+
+[node name="crystalline_iceplant_206" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(44.650, 35.417, 201.539)
+rotation = Vector3(0, 2.820, 0)
+scale = Vector3(4.480, 4.480, 4.480)
+cast_shadow = false
+
+[node name="crystalline_iceplant_207" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(50.104, 35.873, 201.467)
+rotation = Vector3(0, 3.122, 0)
+scale = Vector3(3.783, 3.783, 3.783)
+cast_shadow = false
+
+[node name="crystalline_iceplant_208" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(51.984, 35.062, 209.843)
+rotation = Vector3(0, 3.838, 0)
+scale = Vector3(3.508, 3.508, 3.508)
+cast_shadow = false
+
+[node name="crystalline_iceplant_209" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(51.628, 36.347, 197.623)
+rotation = Vector3(0, 4.506, 0)
+scale = Vector3(3.644, 3.644, 3.644)
+cast_shadow = false
+
+[node name="crystalline_iceplant_210" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(195.795, 33.004, -77.939)
+rotation = Vector3(0, 2.726, 0)
+scale = Vector3(4.197, 4.197, 4.197)
+cast_shadow = false
+
+[node name="crystalline_iceplant_211" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(48.265, 34.898, 230.643)
+rotation = Vector3(0, 6.000, 0)
+scale = Vector3(4.060, 4.060, 4.060)
+cast_shadow = false
+
+[node name="crystalline_iceplant_212" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(49.210, 35.026, 228.865)
+rotation = Vector3(0, 0.01609, 0)
+scale = Vector3(4.039, 4.039, 4.039)
+cast_shadow = false
+
+[node name="crystalline_iceplant_213" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(47.105, 35.359, 220.369)
+rotation = Vector3(0, 3.513, 0)
+scale = Vector3(4.049, 4.049, 4.049)
+cast_shadow = false
+
+[node name="crystalline_iceplant_214" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(42.848, 33.531, 225.891)
+rotation = Vector3(0, 5.486, 0)
+scale = Vector3(3.407, 3.407, 3.407)
+cast_shadow = false
+
+[node name="crystalline_iceplant_215" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-57.153, 34.510, 246.320)
+rotation = Vector3(0, 3.395, 0)
+scale = Vector3(3.508, 3.508, 3.508)
+cast_shadow = false
+
+[node name="crystalline_iceplant_216" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-51.569, 34.099, 242.545)
+rotation = Vector3(0, 5.698, 0)
+scale = Vector3(3.530, 3.530, 3.530)
+cast_shadow = false
+
+[node name="crystalline_iceplant_217" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-51.655, 34.054, 242.963)
+rotation = Vector3(0, 4.908, 0)
+scale = Vector3(5.526, 5.526, 5.526)
+cast_shadow = false
+
+[node name="crystalline_iceplant_218" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-40.078, 33.161, 247.078)
+rotation = Vector3(0, 2.366, 0)
+scale = Vector3(4.516, 4.516, 4.516)
+cast_shadow = false
+
+[node name="crystalline_iceplant_219" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-49.191, 34.772, 248.826)
+rotation = Vector3(0, 4.833, 0)
+scale = Vector3(3.914, 3.914, 3.914)
+cast_shadow = false
+
+[node name="crystalline_iceplant_220" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/crystalline_iceplant.glb"
+position = Vector3(-77.535, 27.544, -182.422)
+rotation = Vector3(0, 1.187, 0)
+scale = Vector3(3.076, 3.076, 3.076)
+cast_shadow = false
+
+[node name="flower_ursinia_221" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(54.859, 32.399, -224.571)
+rotation = Vector3(0, 3.453, 0)
+scale = Vector3(2.354, 2.354, 2.354)
+cast_shadow = false
+
+[node name="flower_ursinia_222" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(57.562, 32.708, -223.805)
+rotation = Vector3(0, 0.8394, 0)
+scale = Vector3(2.070, 2.070, 2.070)
+cast_shadow = false
+
+[node name="flower_ursinia_223" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(58.850, 32.204, -226.278)
+rotation = Vector3(0, 3.313, 0)
+scale = Vector3(1.871, 1.871, 1.871)
+cast_shadow = false
+
+[node name="flower_ursinia_224" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(52.034, 32.294, -224.759)
+rotation = Vector3(0, 6.034, 0)
+scale = Vector3(2.449, 2.449, 2.449)
+cast_shadow = false
+
+[node name="flower_ursinia_225" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(54.445, 31.659, -227.512)
+rotation = Vector3(0, 3.271, 0)
+scale = Vector3(2.393, 2.393, 2.393)
+cast_shadow = false
+
+[node name="flower_ursinia_226" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-8.368, 28.438, 73.277)
+rotation = Vector3(0, 2.177, 0)
+scale = Vector3(2.177, 2.177, 2.177)
+cast_shadow = false
+
+[node name="flower_ursinia_227" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-4.613, 29.615, 65.613)
+rotation = Vector3(0, 0.9241, 0)
+scale = Vector3(1.648, 1.648, 1.648)
+cast_shadow = false
+
+[node name="flower_ursinia_228" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(9.319, 26.029, -71.340)
+rotation = Vector3(0, 0.6695, 0)
+scale = Vector3(2.001, 2.001, 2.001)
+cast_shadow = false
+
+[node name="flower_ursinia_229" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(6.426, 26.132, -72.842)
+rotation = Vector3(0, 2.278, 0)
+scale = Vector3(2.412, 2.412, 2.412)
+cast_shadow = false
+
+[node name="flower_ursinia_230" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-122.592, 29.428, -200.565)
+rotation = Vector3(0, 6.136, 0)
+scale = Vector3(1.753, 1.753, 1.753)
+cast_shadow = false
+
+[node name="flower_ursinia_231" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-125.215, 30.431, -195.168)
+rotation = Vector3(0, 5.241, 0)
+scale = Vector3(1.649, 1.649, 1.649)
+cast_shadow = false
+
+[node name="flower_ursinia_232" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-31.332, 32.463, 275.255)
+rotation = Vector3(0, 4.711, 0)
+scale = Vector3(1.877, 1.877, 1.877)
+cast_shadow = false
+
+[node name="flower_ursinia_233" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-32.967, 32.430, 276.633)
+rotation = Vector3(0, 6.029, 0)
+scale = Vector3(2.342, 2.342, 2.342)
+cast_shadow = false
+
+[node name="flower_ursinia_234" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-30.748, 32.388, 279.670)
+rotation = Vector3(0, 0.765, 0)
+scale = Vector3(2.166, 2.166, 2.166)
+cast_shadow = false
+
+[node name="flower_ursinia_235" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-17.605, 26.932, 242.174)
+rotation = Vector3(0, 5.548, 0)
+scale = Vector3(1.699, 1.699, 1.699)
+cast_shadow = false
+
+[node name="flower_ursinia_236" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-14.418, 26.935, 247.249)
+rotation = Vector3(0, 6.034, 0)
+scale = Vector3(1.635, 1.635, 1.635)
+cast_shadow = false
+
+[node name="flower_ursinia_237" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-12.875, 26.927, 246.462)
+rotation = Vector3(0, 0.1638, 0)
+scale = Vector3(1.836, 1.836, 1.836)
+cast_shadow = false
+
+[node name="flower_ursinia_238" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-0.1531, 28.979, 52.408)
+rotation = Vector3(0, 2.078, 0)
+scale = Vector3(2.401, 2.401, 2.401)
+cast_shadow = false
+
+[node name="flower_ursinia_239" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-81.243, 38.878, 28.795)
+rotation = Vector3(0, 4.123, 0)
+scale = Vector3(2.092, 2.092, 2.092)
+cast_shadow = false
+
+[node name="flower_ursinia_240" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(85.843, 32.955, -0.3227)
+rotation = Vector3(0, 5.072, 0)
+scale = Vector3(1.828, 1.828, 1.828)
+cast_shadow = false
+
+[node name="flower_ursinia_241" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(86.910, 31.955, 7.800)
+rotation = Vector3(0, 0.1842, 0)
+scale = Vector3(1.744, 1.744, 1.744)
+cast_shadow = false
+
+[node name="flower_ursinia_242" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(90.499, 31.828, 7.695)
+rotation = Vector3(0, 5.457, 0)
+scale = Vector3(1.955, 1.955, 1.955)
+cast_shadow = false
+
+[node name="flower_ursinia_243" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(81.010, 32.872, 4.832)
+rotation = Vector3(0, 3.829, 0)
+scale = Vector3(2.316, 2.316, 2.316)
+cast_shadow = false
+
+[node name="flower_ursinia_244" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-67.881, 28.231, 103.415)
+rotation = Vector3(0, 2.615, 0)
+scale = Vector3(2.321, 2.321, 2.321)
+cast_shadow = false
+
+[node name="flower_ursinia_245" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-70.697, 29.936, 108.832)
+rotation = Vector3(0, 5.241, 0)
+scale = Vector3(1.928, 1.928, 1.928)
+cast_shadow = false
+
+[node name="flower_ursinia_246" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(29.137, 27.155, -212.034)
+rotation = Vector3(0, 5.710, 0)
+scale = Vector3(1.671, 1.671, 1.671)
+cast_shadow = false
+
+[node name="flower_ursinia_247" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(22.924, 26.917, -210.289)
+rotation = Vector3(0, 5.272, 0)
+scale = Vector3(2.067, 2.067, 2.067)
+cast_shadow = false
+
+[node name="flower_ursinia_248" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(21.674, 26.913, -206.241)
+rotation = Vector3(0, 4.246, 0)
+scale = Vector3(2.179, 2.179, 2.179)
+cast_shadow = false
+
+[node name="flower_ursinia_249" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-23.219, 29.992, 193.817)
+rotation = Vector3(0, 4.401, 0)
+scale = Vector3(1.793, 1.793, 1.793)
+cast_shadow = false
+
+[node name="flower_ursinia_250" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-29.561, 30.556, 198.680)
+rotation = Vector3(0, 4.871, 0)
+scale = Vector3(2.385, 2.385, 2.385)
+cast_shadow = false
+
+[node name="flower_ursinia_251" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-8.728, 26.925, 197.307)
+rotation = Vector3(0, 3.300, 0)
+scale = Vector3(1.881, 1.881, 1.881)
+cast_shadow = false
+
+[node name="flower_ursinia_252" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-19.095, 26.934, 201.776)
+rotation = Vector3(0, 2.670, 0)
+scale = Vector3(2.027, 2.027, 2.027)
+cast_shadow = false
+
+[node name="flower_ursinia_253" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-24.774, 29.198, 197.351)
+rotation = Vector3(0, 3.848, 0)
+scale = Vector3(2.029, 2.029, 2.029)
+cast_shadow = false
+
+[node name="flower_ursinia_254" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-18.535, 27.574, 197.293)
+rotation = Vector3(0, 0.2743, 0)
+scale = Vector3(1.623, 1.623, 1.623)
+cast_shadow = false
+
+[node name="flower_ursinia_255" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-27.824, 32.509, 162.288)
+rotation = Vector3(0, 4.090, 0)
+scale = Vector3(1.841, 1.841, 1.841)
+cast_shadow = false
+
+[node name="flower_ursinia_256" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-26.243, 32.503, 164.442)
+rotation = Vector3(0, 3.835, 0)
+scale = Vector3(1.704, 1.704, 1.704)
+cast_shadow = false
+
+[node name="flower_ursinia_257" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-24.943, 34.479, 157.821)
+rotation = Vector3(0, 1.975, 0)
+scale = Vector3(2.030, 2.030, 2.030)
+cast_shadow = false
+
+[node name="flower_ursinia_258" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-138.839, 34.157, -71.490)
+rotation = Vector3(0, 5.839, 0)
+scale = Vector3(2.522, 2.522, 2.522)
+cast_shadow = false
+
+[node name="flower_ursinia_259" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-137.639, 34.492, -73.718)
+rotation = Vector3(0, 1.272, 0)
+scale = Vector3(2.298, 2.298, 2.298)
+cast_shadow = false
+
+[node name="flower_ursinia_260" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-139.111, 34.762, -75.044)
+rotation = Vector3(0, 2.975, 0)
+scale = Vector3(2.240, 2.240, 2.240)
+cast_shadow = false
+
+[node name="flower_ursinia_261" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-136.695, 33.995, -64.978)
+rotation = Vector3(0, 4.164, 0)
+scale = Vector3(2.378, 2.378, 2.378)
+cast_shadow = false
+
+[node name="flower_ursinia_262" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(63.504, 31.057, 259.999)
+rotation = Vector3(0, 1.304, 0)
+scale = Vector3(2.475, 2.475, 2.475)
+cast_shadow = false
+
+[node name="flower_ursinia_263" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-0.3211, 27.476, -56.218)
+rotation = Vector3(0, 4.508, 0)
+scale = Vector3(1.812, 1.812, 1.812)
+cast_shadow = false
+
+[node name="flower_ursinia_264" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-1.413, 27.719, -48.277)
+rotation = Vector3(0, 0.8929, 0)
+scale = Vector3(1.936, 1.936, 1.936)
+cast_shadow = false
+
+[node name="flower_ursinia_265" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-187.281, 48.212, 282.549)
+rotation = Vector3(0, 0.8294, 0)
+scale = Vector3(1.943, 1.943, 1.943)
+cast_shadow = false
+
+[node name="flower_ursinia_266" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-190.480, 47.527, 276.170)
+rotation = Vector3(0, 0.2612, 0)
+scale = Vector3(2.057, 2.057, 2.057)
+cast_shadow = false
+
+[node name="flower_ursinia_267" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-189.148, 48.204, 282.580)
+rotation = Vector3(0, 4.377, 0)
+scale = Vector3(2.007, 2.007, 2.007)
+cast_shadow = false
+
+[node name="flower_ursinia_268" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-187.442, 48.141, 284.256)
+rotation = Vector3(0, 1.689, 0)
+scale = Vector3(2.092, 2.092, 2.092)
+cast_shadow = false
+
+[node name="flower_ursinia_269" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(113.980, 34.104, -184.017)
+rotation = Vector3(0, 6.270, 0)
+scale = Vector3(1.847, 1.847, 1.847)
+cast_shadow = false
+
+[node name="flower_ursinia_270" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(113.350, 34.100, -180.669)
+rotation = Vector3(0, 3.150, 0)
+scale = Vector3(1.611, 1.611, 1.611)
+cast_shadow = false
+
+[node name="flower_ursinia_271" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(118.253, 36.569, -184.196)
+rotation = Vector3(0, 2.769, 0)
+scale = Vector3(2.594, 2.594, 2.594)
+cast_shadow = false
+
+[node name="flower_ursinia_272" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(84.850, 36.031, -190.328)
+rotation = Vector3(0, 3.770, 0)
+scale = Vector3(1.760, 1.760, 1.760)
+cast_shadow = false
+
+[node name="flower_ursinia_273" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(85.259, 36.013, -190.209)
+rotation = Vector3(0, 4.855, 0)
+scale = Vector3(2.349, 2.349, 2.349)
+cast_shadow = false
+
+[node name="flower_ursinia_274" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(88.300, 36.174, -184.930)
+rotation = Vector3(0, 0.635, 0)
+scale = Vector3(1.891, 1.891, 1.891)
+cast_shadow = false
+
+[node name="flower_ursinia_275" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(85.430, 35.768, -186.510)
+rotation = Vector3(0, 1.018, 0)
+scale = Vector3(2.202, 2.202, 2.202)
+cast_shadow = false
+
+[node name="flower_ursinia_276" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-1.542, 27.694, -49.567)
+rotation = Vector3(0, 2.152, 0)
+scale = Vector3(2.229, 2.229, 2.229)
+cast_shadow = false
+
+[node name="flower_ursinia_277" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(3.853, 27.209, -55.221)
+rotation = Vector3(0, 3.772, 0)
+scale = Vector3(2.551, 2.551, 2.551)
+cast_shadow = false
+
+[node name="flower_ursinia_278" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(2.599, 27.534, -55.008)
+rotation = Vector3(0, 5.595, 0)
+scale = Vector3(2.000, 2.000, 2.000)
+cast_shadow = false
+
+[node name="flower_ursinia_279" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(8.644, 25.970, -55.061)
+rotation = Vector3(0, 4.320, 0)
+scale = Vector3(1.728, 1.728, 1.728)
+cast_shadow = false
+
+[node name="flower_ursinia_280" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/flower_ursinia.glb"
+position = Vector3(-199.086, 48.473, 272.330)
+rotation = Vector3(0, 1.849, 0)
+scale = Vector3(2.534, 2.534, 2.534)
+cast_shadow = false
+
+[node name="grass_medium_01_281" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-87.737, 39.112, -0.837)
+rotation = Vector3(0, 0.3358, 0)
+scale = Vector3(1.927, 1.927, 1.927)
+cast_shadow = false
+
+[node name="grass_medium_01_282" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-86.298, 39.114, -5.408)
+rotation = Vector3(0, 3.426, 0)
+scale = Vector3(1.960, 1.960, 1.960)
+cast_shadow = false
+
+[node name="grass_medium_01_283" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-91.557, 39.156, -4.879)
+rotation = Vector3(0, 2.750, 0)
+scale = Vector3(2.525, 2.525, 2.525)
+cast_shadow = false
+
+[node name="grass_medium_01_284" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(123.749, 36.883, 174.935)
+rotation = Vector3(0, 4.441, 0)
+scale = Vector3(2.400, 2.400, 2.400)
+cast_shadow = false
+
+[node name="grass_medium_01_285" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-75.920, 39.834, -16.923)
+rotation = Vector3(0, 5.020, 0)
+scale = Vector3(2.580, 2.580, 2.580)
+cast_shadow = false
+
+[node name="grass_medium_01_286" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-72.478, 39.580, -13.791)
+rotation = Vector3(0, 3.021, 0)
+scale = Vector3(2.285, 2.285, 2.285)
+cast_shadow = false
+
+[node name="grass_medium_01_287" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-74.626, 38.938, -18.316)
+rotation = Vector3(0, 5.405, 0)
+scale = Vector3(2.228, 2.228, 2.228)
+cast_shadow = false
+
+[node name="grass_medium_01_288" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(104.502, 38.363, -169.745)
+rotation = Vector3(0, 3.455, 0)
+scale = Vector3(2.045, 2.045, 2.045)
+cast_shadow = false
+
+[node name="grass_medium_01_289" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(102.455, 34.392, -176.109)
+rotation = Vector3(0, 1.682, 0)
+scale = Vector3(2.269, 2.269, 2.269)
+cast_shadow = false
+
+[node name="grass_medium_01_290" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(114.696, 38.573, -170.832)
+rotation = Vector3(0, 2.122, 0)
+scale = Vector3(1.799, 1.799, 1.799)
+cast_shadow = false
+
+[node name="grass_medium_01_291" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-39.341, 34.428, -208.201)
+rotation = Vector3(0, 5.212, 0)
+scale = Vector3(1.717, 1.717, 1.717)
+cast_shadow = false
+
+[node name="grass_medium_01_292" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-90.609, 26.650, -199.169)
+rotation = Vector3(0, 2.661, 0)
+scale = Vector3(2.572, 2.572, 2.572)
+cast_shadow = false
+
+[node name="grass_medium_01_293" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-100.379, 27.438, -205.260)
+rotation = Vector3(0, 2.311, 0)
+scale = Vector3(2.431, 2.431, 2.431)
+cast_shadow = false
+
+[node name="grass_medium_01_294" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-97.275, 27.151, -204.007)
+rotation = Vector3(0, 5.491, 0)
+scale = Vector3(1.760, 1.760, 1.760)
+cast_shadow = false
+
+[node name="grass_medium_01_295" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-15.871, 27.573, 39.046)
+rotation = Vector3(0, 2.734, 0)
+scale = Vector3(2.118, 2.118, 2.118)
+cast_shadow = false
+
+[node name="grass_medium_01_296" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(29.480, 26.924, -230.302)
+rotation = Vector3(0, 2.695, 0)
+scale = Vector3(2.077, 2.077, 2.077)
+cast_shadow = false
+
+[node name="grass_medium_01_297" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(25.397, 26.914, -232.212)
+rotation = Vector3(0, 4.975, 0)
+scale = Vector3(2.145, 2.145, 2.145)
+cast_shadow = false
+
+[node name="grass_medium_01_298" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(24.710, 26.917, -229.110)
+rotation = Vector3(0, 5.935, 0)
+scale = Vector3(2.069, 2.069, 2.069)
+cast_shadow = false
+
+[node name="grass_medium_01_299" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-118.677, 30.533, -197.559)
+rotation = Vector3(0, 6.273, 0)
+scale = Vector3(2.311, 2.311, 2.311)
+cast_shadow = false
+
+[node name="grass_medium_01_300" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-125.958, 30.279, -188.502)
+rotation = Vector3(0, 5.736, 0)
+scale = Vector3(1.931, 1.931, 1.931)
+cast_shadow = false
+
+[node name="grass_medium_01_301" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-126.890, 30.218, -196.999)
+rotation = Vector3(0, 1.692, 0)
+scale = Vector3(2.253, 2.253, 2.253)
+cast_shadow = false
+
+[node name="grass_medium_01_302" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(21.348, 25.574, -55.151)
+rotation = Vector3(0, 1.644, 0)
+scale = Vector3(1.771, 1.771, 1.771)
+cast_shadow = false
+
+[node name="grass_medium_01_303" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(23.092, 25.782, -61.689)
+rotation = Vector3(0, 1.535, 0)
+scale = Vector3(2.060, 2.060, 2.060)
+cast_shadow = false
+
+[node name="grass_medium_01_304" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-34.521, 33.472, 178.990)
+rotation = Vector3(0, 0.2314, 0)
+scale = Vector3(2.454, 2.454, 2.454)
+cast_shadow = false
+
+[node name="grass_medium_01_305" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-28.375, 32.642, 181.529)
+rotation = Vector3(0, 5.070, 0)
+scale = Vector3(1.870, 1.870, 1.870)
+cast_shadow = false
+
+[node name="grass_medium_01_306" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-34.646, 33.417, 175.946)
+rotation = Vector3(0, 5.134, 0)
+scale = Vector3(2.501, 2.501, 2.501)
+cast_shadow = false
+
+[node name="grass_medium_01_307" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-31.032, 33.053, 182.357)
+rotation = Vector3(0, 1.112, 0)
+scale = Vector3(2.158, 2.158, 2.158)
+cast_shadow = false
+
+[node name="grass_medium_01_308" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(0.8266, 34.038, 162.147)
+rotation = Vector3(0, 4.863, 0)
+scale = Vector3(1.676, 1.676, 1.676)
+cast_shadow = false
+
+[node name="grass_medium_01_309" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-0.3072, 33.516, 160.498)
+rotation = Vector3(0, 4.250, 0)
+scale = Vector3(1.842, 1.842, 1.842)
+cast_shadow = false
+
+[node name="grass_medium_01_310" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-0.5947, 33.559, 164.612)
+rotation = Vector3(0, 3.793, 0)
+scale = Vector3(2.057, 2.057, 2.057)
+cast_shadow = false
+
+[node name="grass_medium_01_311" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-3.745, 33.274, 166.424)
+rotation = Vector3(0, 3.340, 0)
+scale = Vector3(2.566, 2.566, 2.566)
+cast_shadow = false
+
+[node name="grass_medium_01_312" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-3.249, 31.705, 158.317)
+rotation = Vector3(0, 2.118, 0)
+scale = Vector3(1.685, 1.685, 1.685)
+cast_shadow = false
+
+[node name="grass_medium_01_313" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(24.522, 26.497, -41.841)
+rotation = Vector3(0, 3.510, 0)
+scale = Vector3(1.690, 1.690, 1.690)
+cast_shadow = false
+
+[node name="grass_medium_01_314" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(20.100, 26.168, -41.001)
+rotation = Vector3(0, 5.662, 0)
+scale = Vector3(2.364, 2.364, 2.364)
+cast_shadow = false
+
+[node name="grass_medium_01_315" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-73.305, 39.078, 25.891)
+rotation = Vector3(0, 1.072, 0)
+scale = Vector3(2.388, 2.388, 2.388)
+cast_shadow = false
+
+[node name="grass_medium_01_316" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-68.591, 39.115, 22.853)
+rotation = Vector3(0, 4.607, 0)
+scale = Vector3(1.798, 1.798, 1.798)
+cast_shadow = false
+
+[node name="grass_medium_01_317" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(59.132, 36.032, -216.652)
+rotation = Vector3(0, 2.102, 0)
+scale = Vector3(2.133, 2.133, 2.133)
+cast_shadow = false
+
+[node name="grass_medium_01_318" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(60.546, 35.541, -207.948)
+rotation = Vector3(0, 4.887, 0)
+scale = Vector3(2.442, 2.442, 2.442)
+cast_shadow = false
+
+[node name="grass_medium_01_319" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(48.045, 34.411, -210.399)
+rotation = Vector3(0, 1.399, 0)
+scale = Vector3(1.923, 1.923, 1.923)
+cast_shadow = false
+
+[node name="grass_medium_01_320" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-154.346, 70.247, 265.545)
+rotation = Vector3(0, 1.582, 0)
+scale = Vector3(1.690, 1.690, 1.690)
+cast_shadow = false
+
+[node name="grass_medium_01_321" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-160.104, 38.515, -61.148)
+rotation = Vector3(0, 5.550, 0)
+scale = Vector3(1.833, 1.833, 1.833)
+cast_shadow = false
+
+[node name="grass_medium_01_322" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-153.982, 34.045, -65.887)
+rotation = Vector3(0, 4.988, 0)
+scale = Vector3(1.673, 1.673, 1.673)
+cast_shadow = false
+
+[node name="grass_medium_01_323" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-160.702, 39.073, -68.046)
+rotation = Vector3(0, 5.374, 0)
+scale = Vector3(2.023, 2.023, 2.023)
+cast_shadow = false
+
+[node name="grass_medium_01_324" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-59.859, 39.110, 12.150)
+rotation = Vector3(0, 3.533, 0)
+scale = Vector3(1.879, 1.879, 1.879)
+cast_shadow = false
+
+[node name="grass_medium_01_325" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-61.603, 39.109, 15.813)
+rotation = Vector3(0, 0.5146, 0)
+scale = Vector3(2.008, 2.008, 2.008)
+cast_shadow = false
+
+[node name="grass_medium_01_326" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-63.988, 39.119, 16.363)
+rotation = Vector3(0, 6.113, 0)
+scale = Vector3(1.744, 1.744, 1.744)
+cast_shadow = false
+
+[node name="grass_medium_01_327" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-60.308, 38.732, 19.327)
+rotation = Vector3(0, 2.457, 0)
+scale = Vector3(2.424, 2.424, 2.424)
+cast_shadow = false
+
+[node name="grass_medium_01_328" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-115.797, 30.304, -192.515)
+rotation = Vector3(0, 5.780, 0)
+scale = Vector3(2.195, 2.195, 2.195)
+cast_shadow = false
+
+[node name="grass_medium_01_329" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-122.279, 30.567, -189.059)
+rotation = Vector3(0, 2.682, 0)
+scale = Vector3(2.381, 2.381, 2.381)
+cast_shadow = false
+
+[node name="grass_medium_01_330" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-124.912, 30.443, -195.700)
+rotation = Vector3(0, 0.4326, 0)
+scale = Vector3(2.373, 2.373, 2.373)
+cast_shadow = false
+
+[node name="grass_medium_01_331" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-119.217, 30.756, -195.290)
+rotation = Vector3(0, 4.922, 0)
+scale = Vector3(2.147, 2.147, 2.147)
+cast_shadow = false
+
+[node name="grass_medium_01_332" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-124.998, 30.467, -193.466)
+rotation = Vector3(0, 2.388, 0)
+scale = Vector3(2.179, 2.179, 2.179)
+cast_shadow = false
+
+[node name="grass_medium_01_333" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-15.420, 33.380, -152.234)
+rotation = Vector3(0, 1.017, 0)
+scale = Vector3(2.130, 2.130, 2.130)
+cast_shadow = false
+
+[node name="grass_medium_01_334" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-18.914, 32.758, -149.518)
+rotation = Vector3(0, 1.585, 0)
+scale = Vector3(1.707, 1.707, 1.707)
+cast_shadow = false
+
+[node name="grass_medium_01_335" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-82.489, 27.467, -190.776)
+rotation = Vector3(0, 3.852, 0)
+scale = Vector3(1.826, 1.826, 1.826)
+cast_shadow = false
+
+[node name="grass_medium_01_336" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(60.525, 32.682, 240.704)
+rotation = Vector3(0, 3.634, 0)
+scale = Vector3(2.373, 2.373, 2.373)
+cast_shadow = false
+
+[node name="grass_medium_01_337" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(29.288, 30.912, -277.598)
+rotation = Vector3(0, 3.775, 0)
+scale = Vector3(1.789, 1.789, 1.789)
+cast_shadow = false
+
+[node name="grass_medium_01_338" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(32.470, 32.307, -273.703)
+rotation = Vector3(0, 4.728, 0)
+scale = Vector3(2.239, 2.239, 2.239)
+cast_shadow = false
+
+[node name="grass_medium_01_339" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(33.096, 33.817, -268.792)
+rotation = Vector3(0, 0.007346, 0)
+scale = Vector3(1.787, 1.787, 1.787)
+cast_shadow = false
+
+[node name="grass_medium_01_340" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(35.534, 32.421, -279.280)
+rotation = Vector3(0, 3.356, 0)
+scale = Vector3(1.924, 1.924, 1.924)
+cast_shadow = false
+
+[node name="grass_medium_01_341" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(35.705, 33.827, -270.956)
+rotation = Vector3(0, 4.111, 0)
+scale = Vector3(2.245, 2.245, 2.245)
+cast_shadow = false
+
+[node name="grass_medium_01_342" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-71.901, 36.256, -120.347)
+rotation = Vector3(0, 5.022, 0)
+scale = Vector3(1.957, 1.957, 1.957)
+cast_shadow = false
+
+[node name="grass_medium_01_343" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-74.360, 35.962, -116.082)
+rotation = Vector3(0, 3.114, 0)
+scale = Vector3(1.639, 1.639, 1.639)
+cast_shadow = false
+
+[node name="grass_medium_01_344" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-80.280, 35.638, -115.583)
+rotation = Vector3(0, 3.343, 0)
+scale = Vector3(2.048, 2.048, 2.048)
+cast_shadow = false
+
+[node name="grass_medium_01_345" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-14.938, 33.500, -152.333)
+rotation = Vector3(0, 2.828, 0)
+scale = Vector3(2.202, 2.202, 2.202)
+cast_shadow = false
+
+[node name="grass_medium_01_346" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-12.592, 33.951, -152.804)
+rotation = Vector3(0, 1.319, 0)
+scale = Vector3(2.315, 2.315, 2.315)
+cast_shadow = false
+
+[node name="grass_medium_01_347" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-14.926, 33.074, -147.604)
+rotation = Vector3(0, 1.502, 0)
+scale = Vector3(1.954, 1.954, 1.954)
+cast_shadow = false
+
+[node name="grass_medium_01_348" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(17.814, 26.897, -208.178)
+rotation = Vector3(0, 5.625, 0)
+scale = Vector3(2.583, 2.583, 2.583)
+cast_shadow = false
+
+[node name="grass_medium_01_349" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(22.722, 26.919, -214.473)
+rotation = Vector3(0, 3.997, 0)
+scale = Vector3(2.028, 2.028, 2.028)
+cast_shadow = false
+
+[node name="grass_medium_01_350" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(20.499, 26.900, -210.610)
+rotation = Vector3(0, 5.819, 0)
+scale = Vector3(2.496, 2.496, 2.496)
+cast_shadow = false
+
+[node name="grass_medium_01_351" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-22.648, 26.923, 212.103)
+rotation = Vector3(0, 0.3938, 0)
+scale = Vector3(1.917, 1.917, 1.917)
+cast_shadow = false
+
+[node name="grass_medium_01_352" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-21.216, 26.925, 213.001)
+rotation = Vector3(0, 4.992, 0)
+scale = Vector3(1.880, 1.880, 1.880)
+cast_shadow = false
+
+[node name="grass_medium_01_353" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-13.321, 32.617, -127.538)
+rotation = Vector3(0, 5.707, 0)
+scale = Vector3(2.185, 2.185, 2.185)
+cast_shadow = false
+
+[node name="grass_medium_01_354" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(183.310, 33.733, -53.342)
+rotation = Vector3(0, 6.161, 0)
+scale = Vector3(2.585, 2.585, 2.585)
+cast_shadow = false
+
+[node name="grass_medium_01_355" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(179.508, 34.200, -53.881)
+rotation = Vector3(0, 3.281, 0)
+scale = Vector3(2.486, 2.486, 2.486)
+cast_shadow = false
+
+[node name="grass_medium_01_356" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(187.072, 33.701, -53.571)
+rotation = Vector3(0, 4.073, 0)
+scale = Vector3(1.612, 1.612, 1.612)
+cast_shadow = false
+
+[node name="grass_medium_01_357" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-8.695, 27.777, 257.660)
+rotation = Vector3(0, 3.966, 0)
+scale = Vector3(2.432, 2.432, 2.432)
+cast_shadow = false
+
+[node name="grass_medium_01_358" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-13.019, 34.762, 269.180)
+rotation = Vector3(0, 3.892, 0)
+scale = Vector3(1.618, 1.618, 1.618)
+cast_shadow = false
+
+[node name="grass_medium_01_359" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-14.783, 29.818, 260.040)
+rotation = Vector3(0, 0.482, 0)
+scale = Vector3(2.372, 2.372, 2.372)
+cast_shadow = false
+
+[node name="grass_medium_01_360" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(25.645, 33.099, 272.317)
+rotation = Vector3(0, 0.5146, 0)
+scale = Vector3(2.014, 2.014, 2.014)
+cast_shadow = false
+
+[node name="grass_medium_01_361" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(25.635, 33.069, 271.553)
+rotation = Vector3(0, 3.632, 0)
+scale = Vector3(2.501, 2.501, 2.501)
+cast_shadow = false
+
+[node name="grass_medium_01_362" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-89.132, 26.779, 205.673)
+rotation = Vector3(0, 4.383, 0)
+scale = Vector3(1.604, 1.604, 1.604)
+cast_shadow = false
+
+[node name="grass_medium_01_363" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-93.331, 26.508, 207.643)
+rotation = Vector3(0, 2.307, 0)
+scale = Vector3(1.748, 1.748, 1.748)
+cast_shadow = false
+
+[node name="grass_medium_01_364" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-94.118, 26.519, 203.144)
+rotation = Vector3(0, 1.459, 0)
+scale = Vector3(1.947, 1.947, 1.947)
+cast_shadow = false
+
+[node name="grass_medium_01_365" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-96.716, 26.489, 200.908)
+rotation = Vector3(0, 6.158, 0)
+scale = Vector3(1.770, 1.770, 1.770)
+cast_shadow = false
+
+[node name="grass_medium_01_366" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(50.811, 31.746, -240.553)
+rotation = Vector3(0, 2.080, 0)
+scale = Vector3(2.408, 2.408, 2.408)
+cast_shadow = false
+
+[node name="grass_medium_01_367" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(50.394, 31.781, -240.871)
+rotation = Vector3(0, 0.7034, 0)
+scale = Vector3(2.391, 2.391, 2.391)
+cast_shadow = false
+
+[node name="grass_medium_01_368" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(151.963, 34.245, 48.665)
+rotation = Vector3(0, 2.492, 0)
+scale = Vector3(2.036, 2.036, 2.036)
+cast_shadow = false
+
+[node name="grass_medium_01_369" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(145.512, 33.882, 53.766)
+rotation = Vector3(0, 5.921, 0)
+scale = Vector3(1.923, 1.923, 1.923)
+cast_shadow = false
+
+[node name="grass_medium_01_370" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-79.865, 31.008, 108.330)
+rotation = Vector3(0, 2.584, 0)
+scale = Vector3(1.689, 1.689, 1.689)
+cast_shadow = false
+
+[node name="grass_medium_01_371" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-68.129, 28.402, 104.848)
+rotation = Vector3(0, 2.935, 0)
+scale = Vector3(2.385, 2.385, 2.385)
+cast_shadow = false
+
+[node name="grass_medium_01_372" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-76.330, 30.475, 111.084)
+rotation = Vector3(0, 3.557, 0)
+scale = Vector3(1.846, 1.846, 1.846)
+cast_shadow = false
+
+[node name="grass_medium_01_373" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-70.259, 31.158, 115.378)
+rotation = Vector3(0, 1.641, 0)
+scale = Vector3(2.453, 2.453, 2.453)
+cast_shadow = false
+
+[node name="grass_medium_01_374" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-75.339, 30.774, 112.201)
+rotation = Vector3(0, 2.475, 0)
+scale = Vector3(2.434, 2.434, 2.434)
+cast_shadow = false
+
+[node name="grass_medium_01_375" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-79.613, 31.215, 119.122)
+rotation = Vector3(0, 4.266, 0)
+scale = Vector3(2.088, 2.088, 2.088)
+cast_shadow = false
+
+[node name="grass_medium_01_376" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-12.404, 33.168, 178.463)
+rotation = Vector3(0, 4.305, 0)
+scale = Vector3(1.819, 1.819, 1.819)
+cast_shadow = false
+
+[node name="grass_medium_01_377" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-12.462, 33.633, 168.790)
+rotation = Vector3(0, 2.301, 0)
+scale = Vector3(2.331, 2.331, 2.331)
+cast_shadow = false
+
+[node name="grass_medium_01_378" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-9.761, 32.424, 180.202)
+rotation = Vector3(0, 0.8159, 0)
+scale = Vector3(1.876, 1.876, 1.876)
+cast_shadow = false
+
+[node name="grass_medium_01_379" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-6.240, 32.419, 177.341)
+rotation = Vector3(0, 3.949, 0)
+scale = Vector3(1.999, 1.999, 1.999)
+cast_shadow = false
+
+[node name="grass_medium_01_380" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-11.083, 32.878, 179.354)
+rotation = Vector3(0, 5.885, 0)
+scale = Vector3(2.025, 2.025, 2.025)
+cast_shadow = false
+
+[node name="grass_medium_01_381" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-5.073, 32.666, 171.719)
+rotation = Vector3(0, 4.194, 0)
+scale = Vector3(2.219, 2.219, 2.219)
+cast_shadow = false
+
+[node name="grass_medium_01_382" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-9.075, 32.489, 177.843)
+rotation = Vector3(0, 5.466, 0)
+scale = Vector3(2.110, 2.110, 2.110)
+cast_shadow = false
+
+[node name="grass_medium_01_383" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-26.082, 26.929, 216.727)
+rotation = Vector3(0, 6.083, 0)
+scale = Vector3(1.772, 1.772, 1.772)
+cast_shadow = false
+
+[node name="grass_medium_01_384" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-29.284, 26.904, 225.551)
+rotation = Vector3(0, 4.838, 0)
+scale = Vector3(2.412, 2.412, 2.412)
+cast_shadow = false
+
+[node name="grass_medium_01_385" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-28.824, 26.918, 227.875)
+rotation = Vector3(0, 1.428, 0)
+scale = Vector3(2.050, 2.050, 2.050)
+cast_shadow = false
+
+[node name="grass_medium_01_386" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-102.701, 27.450, 193.775)
+rotation = Vector3(0, 3.772, 0)
+scale = Vector3(2.120, 2.120, 2.120)
+cast_shadow = false
+
+[node name="grass_medium_01_387" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-107.203, 27.736, 193.631)
+rotation = Vector3(0, 1.683, 0)
+scale = Vector3(2.308, 2.308, 2.308)
+cast_shadow = false
+
+[node name="grass_medium_01_388" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-93.362, 26.335, 201.004)
+rotation = Vector3(0, 6.088, 0)
+scale = Vector3(2.350, 2.350, 2.350)
+cast_shadow = false
+
+[node name="grass_medium_01_389" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-8.262, 34.524, 276.764)
+rotation = Vector3(0, 4.242, 0)
+scale = Vector3(2.100, 2.100, 2.100)
+cast_shadow = false
+
+[node name="grass_medium_01_390" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-23.994, 32.859, 269.537)
+rotation = Vector3(0, 0.6763, 0)
+scale = Vector3(2.345, 2.345, 2.345)
+cast_shadow = false
+
+[node name="grass_medium_01_391" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-13.951, 34.862, 273.037)
+rotation = Vector3(0, 4.905, 0)
+scale = Vector3(2.060, 2.060, 2.060)
+cast_shadow = false
+
+[node name="grass_medium_01_392" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-14.469, 34.911, 270.231)
+rotation = Vector3(0, 3.775, 0)
+scale = Vector3(1.726, 1.726, 1.726)
+cast_shadow = false
+
+[node name="grass_medium_01_393" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-39.131, 33.681, 252.954)
+rotation = Vector3(0, 4.339, 0)
+scale = Vector3(2.006, 2.006, 2.006)
+cast_shadow = false
+
+[node name="grass_medium_01_394" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-39.622, 33.735, 253.400)
+rotation = Vector3(0, 3.397, 0)
+scale = Vector3(1.878, 1.878, 1.878)
+cast_shadow = false
+
+[node name="grass_medium_01_395" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-32.291, 31.620, 251.770)
+rotation = Vector3(0, 1.177, 0)
+scale = Vector3(2.039, 2.039, 2.039)
+cast_shadow = false
+
+[node name="grass_medium_01_396" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-36.083, 32.602, 249.930)
+rotation = Vector3(0, 0.1817, 0)
+scale = Vector3(2.266, 2.266, 2.266)
+cast_shadow = false
+
+[node name="grass_medium_01_397" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-37.474, 32.691, 248.425)
+rotation = Vector3(0, 5.557, 0)
+scale = Vector3(1.836, 1.836, 1.836)
+cast_shadow = false
+
+[node name="grass_medium_01_398" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-111.244, 29.440, -203.574)
+rotation = Vector3(0, 0.4444, 0)
+scale = Vector3(2.138, 2.138, 2.138)
+cast_shadow = false
+
+[node name="grass_medium_01_399" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-107.665, 29.097, -202.427)
+rotation = Vector3(0, 4.605, 0)
+scale = Vector3(2.117, 2.117, 2.117)
+cast_shadow = false
+
+[node name="grass_medium_01_400" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-5.750, 33.056, -137.088)
+rotation = Vector3(0, 1.990, 0)
+scale = Vector3(1.752, 1.752, 1.752)
+cast_shadow = false
+
+[node name="grass_medium_01_401" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-6.074, 33.242, -149.224)
+rotation = Vector3(0, 2.062, 0)
+scale = Vector3(1.981, 1.981, 1.981)
+cast_shadow = false
+
+[node name="grass_medium_01_402" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-13.130, 33.055, -142.584)
+rotation = Vector3(0, 5.842, 0)
+scale = Vector3(2.358, 2.358, 2.358)
+cast_shadow = false
+
+[node name="grass_medium_01_403" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-4.946, 33.111, -137.696)
+rotation = Vector3(0, 3.736, 0)
+scale = Vector3(1.692, 1.692, 1.692)
+cast_shadow = false
+
+[node name="grass_medium_01_404" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-7.544, 33.104, -142.264)
+rotation = Vector3(0, 3.112, 0)
+scale = Vector3(2.408, 2.408, 2.408)
+cast_shadow = false
+
+[node name="grass_medium_01_405" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(61.603, 36.489, -194.001)
+rotation = Vector3(0, 5.880, 0)
+scale = Vector3(1.898, 1.898, 1.898)
+cast_shadow = false
+
+[node name="grass_medium_01_406" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-2.806, 32.064, 151.521)
+rotation = Vector3(0, 2.471, 0)
+scale = Vector3(2.390, 2.390, 2.390)
+cast_shadow = false
+
+[node name="grass_medium_01_407" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(-0.6678, 31.858, 154.534)
+rotation = Vector3(0, 0.5526, 0)
+scale = Vector3(2.511, 2.511, 2.511)
+cast_shadow = false
+
+[node name="grass_medium_01_408" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(5.982, 31.776, 148.869)
+rotation = Vector3(0, 2.862, 0)
+scale = Vector3(2.300, 2.300, 2.300)
+cast_shadow = false
+
+[node name="grass_medium_01_409" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(86.474, 31.966, 8.788)
+rotation = Vector3(0, 2.920, 0)
+scale = Vector3(1.858, 1.858, 1.858)
+cast_shadow = false
+
+[node name="grass_medium_01_410" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/grass_medium_01.glb"
+position = Vector3(91.553, 31.483, 4.543)
+rotation = Vector3(0, 5.049, 0)
+scale = Vector3(1.664, 1.664, 1.664)
+cast_shadow = false
+
+[node name="dandelion_01_411" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-6.792, 27.399, 192.702)
+rotation = Vector3(0, 1.813, 0)
+scale = Vector3(2.230, 2.230, 2.230)
+cast_shadow = false
+
+[node name="dandelion_01_412" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-12.211, 26.921, 199.259)
+rotation = Vector3(0, 5.915, 0)
+scale = Vector3(1.971, 1.971, 1.971)
+cast_shadow = false
+
+[node name="dandelion_01_413" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-10.141, 27.823, 192.226)
+rotation = Vector3(0, 0.5235, 0)
+scale = Vector3(2.396, 2.396, 2.396)
+cast_shadow = false
+
+[node name="dandelion_01_414" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-19.957, 28.929, 194.009)
+rotation = Vector3(0, 0.8126, 0)
+scale = Vector3(2.004, 2.004, 2.004)
+cast_shadow = false
+
+[node name="dandelion_01_415" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-62.526, 30.869, 121.568)
+rotation = Vector3(0, 2.508, 0)
+scale = Vector3(1.782, 1.782, 1.782)
+cast_shadow = false
+
+[node name="dandelion_01_416" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-58.240, 29.550, 124.013)
+rotation = Vector3(0, 5.322, 0)
+scale = Vector3(2.266, 2.266, 2.266)
+cast_shadow = false
+
+[node name="dandelion_01_417" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-64.590, 30.395, 128.177)
+rotation = Vector3(0, 0.0478, 0)
+scale = Vector3(1.654, 1.654, 1.654)
+cast_shadow = false
+
+[node name="dandelion_01_418" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-56.380, 29.269, 126.335)
+rotation = Vector3(0, 4.648, 0)
+scale = Vector3(1.815, 1.815, 1.815)
+cast_shadow = false
+
+[node name="dandelion_01_419" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(14.762, 27.063, 197.243)
+rotation = Vector3(0, 3.395, 0)
+scale = Vector3(1.761, 1.761, 1.761)
+cast_shadow = false
+
+[node name="dandelion_01_420" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(12.704, 29.687, 189.425)
+rotation = Vector3(0, 0.4525, 0)
+scale = Vector3(1.624, 1.624, 1.624)
+cast_shadow = false
+
+[node name="dandelion_01_421" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(6.444, 28.021, 191.196)
+rotation = Vector3(0, 3.497, 0)
+scale = Vector3(1.660, 1.660, 1.660)
+cast_shadow = false
+
+[node name="dandelion_01_422" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(6.704, 28.332, 190.559)
+rotation = Vector3(0, 0.2484, 0)
+scale = Vector3(2.249, 2.249, 2.249)
+cast_shadow = false
+
+[node name="dandelion_01_423" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(13.270, 27.730, 193.834)
+rotation = Vector3(0, 4.396, 0)
+scale = Vector3(2.001, 2.001, 2.001)
+cast_shadow = false
+
+[node name="dandelion_01_424" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(151.082, 33.948, -73.611)
+rotation = Vector3(0, 2.651, 0)
+scale = Vector3(1.857, 1.857, 1.857)
+cast_shadow = false
+
+[node name="dandelion_01_425" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(149.898, 33.800, -77.972)
+rotation = Vector3(0, 1.382, 0)
+scale = Vector3(2.228, 2.228, 2.228)
+cast_shadow = false
+
+[node name="dandelion_01_426" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(57.587, 34.376, 190.336)
+rotation = Vector3(0, 3.666, 0)
+scale = Vector3(2.187, 2.187, 2.187)
+cast_shadow = false
+
+[node name="dandelion_01_427" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(48.107, 32.558, 188.057)
+rotation = Vector3(0, 3.877, 0)
+scale = Vector3(1.690, 1.690, 1.690)
+cast_shadow = false
+
+[node name="dandelion_01_428" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(59.800, 33.943, 186.390)
+rotation = Vector3(0, 5.350, 0)
+scale = Vector3(1.754, 1.754, 1.754)
+cast_shadow = false
+
+[node name="dandelion_01_429" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(55.779, 33.259, 186.245)
+rotation = Vector3(0, 5.638, 0)
+scale = Vector3(1.710, 1.710, 1.710)
+cast_shadow = false
+
+[node name="dandelion_01_430" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(59.032, 34.376, 189.061)
+rotation = Vector3(0, 1.742, 0)
+scale = Vector3(1.716, 1.716, 1.716)
+cast_shadow = false
+
+[node name="dandelion_01_431" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(56.662, 33.692, 188.090)
+rotation = Vector3(0, 3.391, 0)
+scale = Vector3(2.365, 2.365, 2.365)
+cast_shadow = false
+
+[node name="dandelion_01_432" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(28.288, 32.470, -258.133)
+rotation = Vector3(0, 5.589, 0)
+scale = Vector3(1.907, 1.907, 1.907)
+cast_shadow = false
+
+[node name="dandelion_01_433" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(25.520, 30.161, -253.656)
+rotation = Vector3(0, 1.967, 0)
+scale = Vector3(1.984, 1.984, 1.984)
+cast_shadow = false
+
+[node name="dandelion_01_434" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(15.909, 26.914, -249.370)
+rotation = Vector3(0, 2.309, 0)
+scale = Vector3(2.157, 2.157, 2.157)
+cast_shadow = false
+
+[node name="dandelion_01_435" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(13.874, 26.910, -250.470)
+rotation = Vector3(0, 2.849, 0)
+scale = Vector3(2.255, 2.255, 2.255)
+cast_shadow = false
+
+[node name="dandelion_01_436" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(15.714, 28.093, -255.857)
+rotation = Vector3(0, 1.627, 0)
+scale = Vector3(2.323, 2.323, 2.323)
+cast_shadow = false
+
+[node name="dandelion_01_437" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(19.477, 27.331, -251.027)
+rotation = Vector3(0, 2.649, 0)
+scale = Vector3(1.693, 1.693, 1.693)
+cast_shadow = false
+
+[node name="dandelion_01_438" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(18.659, 29.251, -257.208)
+rotation = Vector3(0, 1.007, 0)
+scale = Vector3(2.031, 2.031, 2.031)
+cast_shadow = false
+
+[node name="dandelion_01_439" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(4.878, 23.526, 11.664)
+rotation = Vector3(0, 0.3571, 0)
+scale = Vector3(1.607, 1.607, 1.607)
+cast_shadow = false
+
+[node name="dandelion_01_440" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(9.947, 24.354, 11.174)
+rotation = Vector3(0, 2.327, 0)
+scale = Vector3(1.781, 1.781, 1.781)
+cast_shadow = false
+
+[node name="dandelion_01_441" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-21.962, 34.767, 156.976)
+rotation = Vector3(0, 2.179, 0)
+scale = Vector3(2.080, 2.080, 2.080)
+cast_shadow = false
+
+[node name="dandelion_01_442" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-18.239, 33.836, 172.461)
+rotation = Vector3(0, 5.910, 0)
+scale = Vector3(1.806, 1.806, 1.806)
+cast_shadow = false
+
+[node name="dandelion_01_443" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-23.433, 32.613, 166.575)
+rotation = Vector3(0, 3.905, 0)
+scale = Vector3(2.261, 2.261, 2.261)
+cast_shadow = false
+
+[node name="dandelion_01_444" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-19.129, 33.857, 172.749)
+rotation = Vector3(0, 0.9272, 0)
+scale = Vector3(1.819, 1.819, 1.819)
+cast_shadow = false
+
+[node name="dandelion_01_445" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-14.268, 34.269, 166.371)
+rotation = Vector3(0, 5.477, 0)
+scale = Vector3(1.927, 1.927, 1.927)
+cast_shadow = false
+
+[node name="dandelion_01_446" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-19.599, 26.941, 247.824)
+rotation = Vector3(0, 3.083, 0)
+scale = Vector3(1.753, 1.753, 1.753)
+cast_shadow = false
+
+[node name="dandelion_01_447" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-19.236, 26.918, 245.421)
+rotation = Vector3(0, 6.061, 0)
+scale = Vector3(2.054, 2.054, 2.054)
+cast_shadow = false
+
+[node name="dandelion_01_448" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-18.168, 27.275, 252.189)
+rotation = Vector3(0, 2.045, 0)
+scale = Vector3(1.851, 1.851, 1.851)
+cast_shadow = false
+
+[node name="dandelion_01_449" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(-20.252, 28.294, 254.665)
+rotation = Vector3(0, 0.7779, 0)
+scale = Vector3(2.008, 2.008, 2.008)
+cast_shadow = false
+
+[node name="dandelion_01_450" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(13.444, 29.442, -259.656)
+rotation = Vector3(0, 0.7317, 0)
+scale = Vector3(1.879, 1.879, 1.879)
+cast_shadow = false
+
+[node name="dandelion_01_451" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(8.682, 27.423, -256.802)
+rotation = Vector3(0, 2.692, 0)
+scale = Vector3(1.783, 1.783, 1.783)
+cast_shadow = false
+
+[node name="dandelion_01_452" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(2.195, 27.181, -257.035)
+rotation = Vector3(0, 0.5075, 0)
+scale = Vector3(1.884, 1.884, 1.884)
+cast_shadow = false
+
+[node name="dandelion_01_453" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(10.407, 26.923, -248.905)
+rotation = Vector3(0, 0.4218, 0)
+scale = Vector3(1.915, 1.915, 1.915)
+cast_shadow = false
+
+[node name="dandelion_01_454" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(0.9463, 26.934, -253.599)
+rotation = Vector3(0, 1.611, 0)
+scale = Vector3(1.656, 1.656, 1.656)
+cast_shadow = false
+
+[node name="dandelion_01_455" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(10.020, 26.992, -254.253)
+rotation = Vector3(0, 1.306, 0)
+scale = Vector3(1.945, 1.945, 1.945)
+cast_shadow = false
+
+[node name="dandelion_01_456" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(11.270, 27.428, -255.929)
+rotation = Vector3(0, 2.680, 0)
+scale = Vector3(1.768, 1.768, 1.768)
+cast_shadow = false
+
+[node name="dandelion_01_457" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(14.499, 28.048, -193.997)
+rotation = Vector3(0, 4.107, 0)
+scale = Vector3(1.945, 1.945, 1.945)
+cast_shadow = false
+
+[node name="dandelion_01_458" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(14.282, 28.358, -193.226)
+rotation = Vector3(0, 1.775, 0)
+scale = Vector3(1.785, 1.785, 1.785)
+cast_shadow = false
+
+[node name="dandelion_01_459" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(19.139, 27.260, -199.226)
+rotation = Vector3(0, 3.053, 0)
+scale = Vector3(1.933, 1.933, 1.933)
+cast_shadow = false
+
+[node name="dandelion_01_460" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/dandelion_01.glb"
+position = Vector3(16.251, 26.919, -202.194)
+rotation = Vector3(0, 4.566, 0)
+scale = Vector3(2.016, 2.016, 2.016)
+cast_shadow = false
+
+[node name="weed_plant_02_461" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-41.273, 34.948, 280.648)
+rotation = Vector3(0, 4.048, 0)
+scale = Vector3(2.417, 2.417, 2.417)
+cast_shadow = false
+
+[node name="weed_plant_02_462" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-30.404, 32.731, 277.748)
+rotation = Vector3(0, 4.759, 0)
+scale = Vector3(2.031, 2.031, 2.031)
+cast_shadow = false
+
+[node name="weed_plant_02_463" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-32.876, 32.429, 278.432)
+rotation = Vector3(0, 0.08661, 0)
+scale = Vector3(2.198, 2.198, 2.198)
+cast_shadow = false
+
+[node name="weed_plant_02_464" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(17.225, 25.548, -71.954)
+rotation = Vector3(0, 2.559, 0)
+scale = Vector3(2.469, 2.469, 2.469)
+cast_shadow = false
+
+[node name="weed_plant_02_465" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(18.030, 25.264, -78.939)
+rotation = Vector3(0, 0.7266, 0)
+scale = Vector3(1.610, 1.610, 1.610)
+cast_shadow = false
+
+[node name="weed_plant_02_466" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(16.561, 25.288, -78.607)
+rotation = Vector3(0, 3.269, 0)
+scale = Vector3(1.988, 1.988, 1.988)
+cast_shadow = false
+
+[node name="weed_plant_02_467" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(106.895, 38.316, -199.681)
+rotation = Vector3(0, 1.023, 0)
+scale = Vector3(1.691, 1.691, 1.691)
+cast_shadow = false
+
+[node name="weed_plant_02_468" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(82.835, 32.453, 8.119)
+rotation = Vector3(0, 1.333, 0)
+scale = Vector3(2.128, 2.128, 2.128)
+cast_shadow = false
+
+[node name="weed_plant_02_469" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(76.509, 34.411, 2.213)
+rotation = Vector3(0, 4.493, 0)
+scale = Vector3(2.248, 2.248, 2.248)
+cast_shadow = false
+
+[node name="weed_plant_02_470" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(80.554, 32.763, 5.844)
+rotation = Vector3(0, 5.295, 0)
+scale = Vector3(2.030, 2.030, 2.030)
+cast_shadow = false
+
+[node name="weed_plant_02_471" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(79.591, 32.770, 6.957)
+rotation = Vector3(0, 0.41, 0)
+scale = Vector3(2.487, 2.487, 2.487)
+cast_shadow = false
+
+[node name="weed_plant_02_472" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(80.436, 32.570, 7.492)
+rotation = Vector3(0, 3.573, 0)
+scale = Vector3(2.510, 2.510, 2.510)
+cast_shadow = false
+
+[node name="weed_plant_02_473" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-155.549, 37.603, 79.730)
+rotation = Vector3(0, 2.501, 0)
+scale = Vector3(1.979, 1.979, 1.979)
+cast_shadow = false
+
+[node name="weed_plant_02_474" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-151.832, 34.556, 74.215)
+rotation = Vector3(0, 4.121, 0)
+scale = Vector3(1.842, 1.842, 1.842)
+cast_shadow = false
+
+[node name="weed_plant_02_475" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-44.102, 36.256, -211.804)
+rotation = Vector3(0, 5.328, 0)
+scale = Vector3(2.016, 2.016, 2.016)
+cast_shadow = false
+
+[node name="weed_plant_02_476" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-48.695, 35.787, -211.643)
+rotation = Vector3(0, 2.656, 0)
+scale = Vector3(2.295, 2.295, 2.295)
+cast_shadow = false
+
+[node name="weed_plant_02_477" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-216.487, 35.547, 47.345)
+rotation = Vector3(0, 1.327, 0)
+scale = Vector3(1.834, 1.834, 1.834)
+cast_shadow = false
+
+[node name="weed_plant_02_478" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-215.224, 35.798, 62.743)
+rotation = Vector3(0, 1.735, 0)
+scale = Vector3(2.224, 2.224, 2.224)
+cast_shadow = false
+
+[node name="weed_plant_02_479" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-214.304, 35.890, 58.824)
+rotation = Vector3(0, 4.586, 0)
+scale = Vector3(1.816, 1.816, 1.816)
+cast_shadow = false
+
+[node name="weed_plant_02_480" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-211.626, 36.224, 57.545)
+rotation = Vector3(0, 1.923, 0)
+scale = Vector3(2.527, 2.527, 2.527)
+cast_shadow = false
+
+[node name="weed_plant_02_481" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-213.333, 35.822, 56.720)
+rotation = Vector3(0, 3.328, 0)
+scale = Vector3(1.878, 1.878, 1.878)
+cast_shadow = false
+
+[node name="weed_plant_02_482" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-214.050, 34.779, 47.557)
+rotation = Vector3(0, 2.098, 0)
+scale = Vector3(1.690, 1.690, 1.690)
+cast_shadow = false
+
+[node name="weed_plant_02_483" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(48.407, 36.209, 196.907)
+rotation = Vector3(0, 4.528, 0)
+scale = Vector3(2.577, 2.577, 2.577)
+cast_shadow = false
+
+[node name="weed_plant_02_484" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(51.498, 36.371, 196.871)
+rotation = Vector3(0, 5.166, 0)
+scale = Vector3(2.386, 2.386, 2.386)
+cast_shadow = false
+
+[node name="weed_plant_02_485" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(46.240, 35.048, 206.137)
+rotation = Vector3(0, 4.575, 0)
+scale = Vector3(2.270, 2.270, 2.270)
+cast_shadow = false
+
+[node name="weed_plant_02_486" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(44.613, 36.106, 195.016)
+rotation = Vector3(0, 0.1304, 0)
+scale = Vector3(1.690, 1.690, 1.690)
+cast_shadow = false
+
+[node name="weed_plant_02_487" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(52.621, 36.425, 197.739)
+rotation = Vector3(0, 4.745, 0)
+scale = Vector3(2.284, 2.284, 2.284)
+cast_shadow = false
+
+[node name="weed_plant_02_488" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-22.374, 32.945, -180.567)
+rotation = Vector3(0, 5.128, 0)
+scale = Vector3(2.591, 2.591, 2.591)
+cast_shadow = false
+
+[node name="weed_plant_02_489" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-25.769, 32.436, -181.789)
+rotation = Vector3(0, 4.415, 0)
+scale = Vector3(2.550, 2.550, 2.550)
+cast_shadow = false
+
+[node name="weed_plant_02_490" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-31.972, 33.069, -188.010)
+rotation = Vector3(0, 3.733, 0)
+scale = Vector3(1.740, 1.740, 1.740)
+cast_shadow = false
+
+[node name="weed_plant_02_491" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-27.160, 31.635, -179.480)
+rotation = Vector3(0, 5.024, 0)
+scale = Vector3(1.814, 1.814, 1.814)
+cast_shadow = false
+
+[node name="weed_plant_02_492" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-31.921, 32.739, -179.486)
+rotation = Vector3(0, 3.181, 0)
+scale = Vector3(2.262, 2.262, 2.262)
+cast_shadow = false
+
+[node name="weed_plant_02_493" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(204.862, 33.994, -57.014)
+rotation = Vector3(0, 3.894, 0)
+scale = Vector3(1.700, 1.700, 1.700)
+cast_shadow = false
+
+[node name="weed_plant_02_494" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(202.611, 34.028, -53.886)
+rotation = Vector3(0, 5.130, 0)
+scale = Vector3(2.229, 2.229, 2.229)
+cast_shadow = false
+
+[node name="weed_plant_02_495" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(200.311, 34.212, -54.438)
+rotation = Vector3(0, 3.793, 0)
+scale = Vector3(2.502, 2.502, 2.502)
+cast_shadow = false
+
+[node name="weed_plant_02_496" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-99.959, 27.767, 181.340)
+rotation = Vector3(0, 6.026, 0)
+scale = Vector3(1.885, 1.885, 1.885)
+cast_shadow = false
+
+[node name="weed_plant_02_497" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-101.103, 27.724, 178.058)
+rotation = Vector3(0, 3.781, 0)
+scale = Vector3(2.338, 2.338, 2.338)
+cast_shadow = false
+
+[node name="weed_plant_02_498" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-93.558, 25.741, 184.956)
+rotation = Vector3(0, 1.224, 0)
+scale = Vector3(2.181, 2.181, 2.181)
+cast_shadow = false
+
+[node name="weed_plant_02_499" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(114.675, 34.403, -182.765)
+rotation = Vector3(0, 0.2702, 0)
+scale = Vector3(1.605, 1.605, 1.605)
+cast_shadow = false
+
+[node name="weed_plant_02_500" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(105.318, 38.749, -166.134)
+rotation = Vector3(0, 4.419, 0)
+scale = Vector3(1.674, 1.674, 1.674)
+cast_shadow = false
+
+[node name="weed_plant_02_501" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(99.503, 34.542, -178.109)
+rotation = Vector3(0, 0.8278, 0)
+scale = Vector3(1.966, 1.966, 1.966)
+cast_shadow = false
+
+[node name="weed_plant_02_502" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(129.443, 33.697, -71.490)
+rotation = Vector3(0, 5.397, 0)
+scale = Vector3(1.838, 1.838, 1.838)
+cast_shadow = false
+
+[node name="weed_plant_02_503" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-206.136, 31.210, -263.197)
+rotation = Vector3(0, 1.725, 0)
+scale = Vector3(2.258, 2.258, 2.258)
+cast_shadow = false
+
+[node name="weed_plant_02_504" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-205.440, 30.924, -265.983)
+rotation = Vector3(0, 5.144, 0)
+scale = Vector3(2.391, 2.391, 2.391)
+cast_shadow = false
+
+[node name="weed_plant_02_505" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-206.209, 30.874, -266.799)
+rotation = Vector3(0, 1.287, 0)
+scale = Vector3(1.783, 1.783, 1.783)
+cast_shadow = false
+
+[node name="weed_plant_02_506" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-211.082, 31.822, -264.635)
+rotation = Vector3(0, 0.5241, 0)
+scale = Vector3(2.140, 2.140, 2.140)
+cast_shadow = false
+
+[node name="weed_plant_02_507" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-214.134, 32.640, -264.268)
+rotation = Vector3(0, 5.211, 0)
+scale = Vector3(2.406, 2.406, 2.406)
+cast_shadow = false
+
+[node name="weed_plant_02_508" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(-213.022, 32.593, -262.494)
+rotation = Vector3(0, 2.881, 0)
+scale = Vector3(2.290, 2.290, 2.290)
+cast_shadow = false
+
+[node name="weed_plant_02_509" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(93.656, 37.830, 197.689)
+rotation = Vector3(0, 0.1303, 0)
+scale = Vector3(2.497, 2.497, 2.497)
+cast_shadow = false
+
+[node name="weed_plant_02_510" type="MeshInstance3D" parent="Природа"]
+mesh = 9
+mesh_file = "res://assets/nature/weed_plant_02.glb"
+position = Vector3(90.331, 37.451, 202.433)
+rotation = Vector3(0, 3.672, 0)
+scale = Vector3(1.627, 1.627, 1.627)
+cast_shadow = false

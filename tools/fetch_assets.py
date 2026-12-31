@@ -83,6 +83,11 @@ def main():
                 if ".." in rel.split("/") or rel.startswith("/"):
                     raise SystemExit("подозрительный путь: " + rel)
                 jobs.append((f["url"], os.path.join(base, rel)))
+            for key in d:                                  # прозрачность листьев лежит отдельной картой
+                if key.lower().endswith(("alpha", "opacity")):
+                    r = d[key].get("1k") or next(iter(d[key].values()))
+                    f = r.get("png") or r.get("jpg")
+                    jobs.append((f["url"], os.path.join(base, "alpha", key.lower() + os.path.splitext(f["url"])[1])))
         for name, d in zip(TEXTURES, ex.map(lambda n: info(n, a.cache), TEXTURES)):
             if not d:
                 print("нет текстуры", name)
