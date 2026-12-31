@@ -12,7 +12,7 @@ from PIL import Image
 from scipy.ndimage import label
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "birds"))
-from species import GAME_SPAN, HEROES, SPECIES  # noqa: E402
+from species import HEROES, SPECIES  # noqa: E402
 
 exe, game = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 ids = sys.argv[3:] or HEROES
@@ -27,8 +27,8 @@ def sheet(group, bg):
          '[node name="S" type="DirectionalLight3D" parent="."]\nlight_energy = 3.4\nlight_color = Color(1,0.93,0.82,1)\nrotation = Vector3(-0.72, 0.75, 0)\n',
          '[node name="F" type="DirectionalLight3D" parent="."]\nlight_energy = 1.6\nlight_color = Color(0.7,0.85,1,1)\nrotation = Vector3(0.35, -2.5, 0)\nshadow_enabled = false\n']
     for i, b in enumerate(group):
-        sp = SPECIES[b]; k = GAME_SPAN[b] / sp["span"]
-        body = (sp["body"][0] + sp["neck"][0] + sp["head"][0]) * k; big = max(body * .86, GAME_SPAN[b] * .36); s = .95 / big
+        sp = SPECIES[b]; k = 1 / sp["span"]
+        body = (sp["body"][0] + sp["neck"][0] + sp["head"][0]) * k; big = max(body * .86, .36); s = .95 / big
         t.append(f'[node name="B{i}" type="Node3D" parent="."]\nposition = Vector3({(i - (len(group) - 1) / 2) * 1.0:.3f}, -0.02, 0)\nrotation = Vector3(0.10, 2.42, 0.0)\nscale = Vector3({s},{s},{s})\n')
         z = (sp["neck"][0] + sp["head"][0]) * k * .62 + sp["body"][0] * k * .16
         y = -(sp["neck"][0] * sp.get("neck_rise", .1)) * k * .6

@@ -13,7 +13,7 @@ bird{id="peregrine", name="Сапсан", latin="Falco peregrinus", role="Охо
 
 bird{id="hummingbird", name="Колибри", latin="Archilochus colubris", role="Ассасин", hard=3, color=Color(.20,.85,.45),
   size=10, kg=0.0035, kmh=98, life=5, hp=440, armor=1, dmg=40, atk=.50, range=8, speed=23, turn=1.7, en=300, call="hummer",
-  fact="До 80 взмахов крыльев в секунду. Единственная птица, летающая задом наперёд.",
+  fact="До 80 взмахов крыльев в секунду. Единственная птица, умеющая летать назад.",
   q={name="Сверхскорость", icon="hummingbird", cd=12, cost=70, desc="4 секунды летит в 2,6 раза быстрее, не тратя сил, и бьёт чаще."},
   e={name="Неуловимость", icon="whirlpool-shuriken", cd=17, cost=80, desc="3 секунды уворачивается от всего: удары, снаряды, способности, скалы и деревья проходят мимо."}}
 

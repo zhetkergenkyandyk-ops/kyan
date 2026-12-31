@@ -12,7 +12,7 @@ import cairosvg
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-EXTRA = {"heart": "hearts", "shield": "bordered-shield", "speed": "feathered-wing", "sword": "bird-claw", "skull": "bone-knife", "seed": "plant-seed", "nest": "nest-eggs", "tower": "watchtower", "clock": "sands-of-time", "crown": "laurel-crown",
+EXTRA = {"heart": "hearts", "shield": "bordered-shield", "speed": "feathered-wing", "sword": "bird-claw", "skull": "vulture", "seed": "plant-seed", "nest": "nest-eggs", "tower": "crow-nest", "clock": "sands-of-time", "crown": "laurel-crown",
          "star": "star-swirl", "bolt": "lightning-tree", "eye": "all-seeing-eye", "gear": "cog", "map": "treasure-map", "bird": "hummingbird", "play": "feather", "ult": "sunrise", "stun": "knocked-out-stars", "silence": "silenced", "slow": "snowflake-1", "exit": "exit-door", "potion": "apple-seeds",
          "haste": "sprint", "double": "wolverine-claws", "regen": "healing", "lock": "padlock", "check": "check-mark", "egg": "big-egg", "claw": "claws", "mountain": "mountains", "leaf": "oak-leaf", "maple": "maple-leaf", "wave": "big-wave", "palm": "palm-tree", "cactus": "cactus", "pine": "pine-tree"}
 
@@ -92,6 +92,8 @@ def main():
         b.putalpha(rounded(N, N, r).point(lambda v: int(v * alpha))); b.save(os.path.join(u, name + ".png"), optimize=True)
     panel("panel", (14, 22, 16), (38, 50, 34), (122, 140, 82), .90)
     panel("panel_light", (30, 42, 28), (66, 82, 52), (190, 180, 110), .94)
+    panel("panel_green", (34, 62, 18), (104, 150, 44), (206, 232, 120), .98)
+    panel("panel_hot", (96, 34, 14), (168, 70, 30), (255, 190, 110), .95)
     panel("wood", (44, 30, 18), (110, 78, 46), (214, 176, 104), .97)
     panel("slot", (8, 13, 10), (24, 32, 23), (92, 106, 66), .88, 14, 96, False)
     # мягкие спрайты
@@ -103,7 +105,7 @@ def main():
     white(rad(128, lambda r: np.clip(1 - np.abs(r - .86) / .05, 0, 1)), "ring")
     white(rad(64, lambda r: np.clip((.94 - r) * 14, 0, 1)), "dot")
     y, x = np.mgrid[0:256, 0:512]; e = np.hypot((x - 255.5) / 256, (y - 127.5) / 128); white(st(e, .62, 1.18), "vignette")
-    white(np.tile(np.linspace(1, 0, 256)[None] ** 1.3, (16, 1)), "fade_r"); white(np.tile(np.linspace(1, 0, 256)[:, None] ** 1.3, (1, 16)), "fade_d")
+    f = np.linspace(1, 0, 256) ** 1.3; f[0] = 0; white(np.tile(f[:, None], (1, 16)), "fade_d")                    # первый ряд пустой: текстура повторяется по краю
     # перо-прицел: четыре тонких штриха и точка
     N = 96; im = Image.new("L", (N * 4, N * 4)); dr = ImageDraw.Draw(im); c = N * 2
     for k in range(4):

@@ -15,7 +15,7 @@ def one(a):
     t = time.time()
     b = Bird(SPECIES[k], lo=k in LOW)
     p = os.path.join(out, k + ".glb")
-    n = b.save(p, GAME_SPAN[k])
+    n = b.save(p, 1.0)
     return f"{k:14s} {n:6d} тр. {os.path.getsize(p) / 1e6:5.2f} МБ  размах {GAME_SPAN[k]:.2f} м  {time.time() - t:.1f} с"
 
 

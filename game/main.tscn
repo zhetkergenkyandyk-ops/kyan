@@ -1,0 +1,4 @@
+[quanta_scene format=1]
+
+[node name="Игра" type="Node3D"]
+script = "res://scripts/main.lua"

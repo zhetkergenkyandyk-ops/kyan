@@ -1,0 +1,42 @@
+; Битва стай — проект Quanta Engine 3.1
+
+[application]
+config/name = "Битва стай"
+run/main_scene = "res://main.tscn"
+
+[display]
+window/width = 1920
+window/height = 1080
+window/fullscreen = true
+window/frame_limit = -1
+debug/poly_counter = false
+
+[time]
+time_scale = 1.0
+max_frame_delta = 0.1
+
+[rendering]
+quality = 4
+render_scale = 1.0
+dynamic_resolution = true
+target_fps = 60
+min_render_scale = 0.55
+textures/anisotropy = 8
+
+[input]
+fwd = ["W", "Up"]
+back = ["S", "Down"]
+left = ["A", "Left"]
+right = ["D", "Right"]
+up = ["Space"]
+down = ["Ctrl", "C"]
+boost = ["Shift"]
+attack = ["Mouse Left"]
+ab1 = ["Q"]
+ab2 = ["E", "Mouse Right"]
+seeds = ["F"]
+learn1 = ["1"]
+learn2 = ["2"]
+shop = ["B"]
+board = ["Tab"]
+menu = ["Escape"]
