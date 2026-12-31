@@ -7,11 +7,11 @@ local V, C = Vector3, Color
 -- вид частиц: свойства GPUParticles3D
 local KIND = {
   feathers = {n = 10, amount = 26, lifetime = 1.6, explosiveness = 1, emission_shape = 1, emission_radius = .3, spread = 3.1, initial_velocity_min = 2, initial_velocity_max = 7, gravity = V(0, -3.2, 0), damping = 2.4,
-    turbulence = 2.5, draw_mode = 1, texture = "res://ui/p_feather.png", scale_start = .34, scale_end = .26, spin = 5, emission_energy = .6, lit = true},
+    turbulence = 2.5, draw_mode = 1, texture = "res://ui/p_feather.png", scale_start = .21, scale_end = .16, spin = 5, emission_energy = .25, lit = true},
   spark = {n = 14, amount = 34, lifetime = .5, explosiveness = 1, emission_shape = 1, emission_radius = .15, spread = 3.1, initial_velocity_min = 5, initial_velocity_max = 15, gravity = V(0, -5, 0), damping = 4,
-    draw_mode = 0, scale_start = .16, scale_end = .02, emission_energy = 5, stretch = .05},
+    draw_mode = 0, scale_start = .075, scale_end = .015, emission_energy = 5, stretch = .05},
   burst = {n = 10, amount = 120, lifetime = .9, explosiveness = 1, emission_shape = 1, emission_radius = .8, spread = 3.1, initial_velocity_min = 7, initial_velocity_max = 20, gravity = V(0, -2, 0), damping = 3.2,
-    turbulence = 2, draw_mode = 0, scale_start = .30, scale_end = .03, emission_energy = 4.5, stretch = .035},
+    turbulence = 2, draw_mode = 0, scale_start = .15, scale_end = .02, emission_energy = 4.5, stretch = .035},
   smoke = {n = 8, amount = 40, lifetime = 1.6, explosiveness = 1, emission_shape = 1, emission_radius = 1.4, spread = 3.1, initial_velocity_min = 1.5, initial_velocity_max = 5, gravity = V(0, .6, 0), damping = 2,
     turbulence = 1, draw_mode = 1, scale_start = 1.2, scale_end = 3.4, emission_energy = .5, lit = true},
   splash = {n = 6, amount = 160, lifetime = 1.2, explosiveness = .95, emission_shape = 1, emission_radius = 1.2, spread = .9, initial_velocity_min = 6, initial_velocity_max = 19, gravity = V(0, -17, 0), damping = .6,
@@ -36,7 +36,7 @@ end
 F.mk = mk
 
 function F.init(r, camera)
-  root, cam = mk("Node3D", r, {name = "Эффекты"}), camera
+  root, cam = mk("Node3D", r, {name = "Эффекты"}), camera; F.cam = camera
   pools, sounds, waves, trails, beams = {}, {}, {}, {}, {}
   for k, d in pairs(KIND) do
     local p = {i = 0}
@@ -88,6 +88,7 @@ end
 function F.burst(kind, x, y, z, col, scale, dir)
   local p = pools[kind]; if not p or far(x, y, z) then return end
   p.i = p.i % #p + 1; local n, d = p[p.i], KIND[kind]; scale = scale or 1; col = col or C(1, .85, .5)
+  if kind == "feathers" then local g = (col.r + col.g + col.b) / 3; col = C((col.r * .35 + g * .65) * .8, (col.g * .35 + g * .65) * .76, (col.b * .35 + g * .65) * .72) end   -- настоящий пух неяркий
   n.position = V(x, y, z); n.scale_start = d.scale_start * scale; n.scale_end = d.scale_end * scale
   n.initial_velocity_max = d.initial_velocity_max * (.5 + .5 * scale)
   n.color_start = C(col.r, col.g, col.b, .95); n.color_end = C(col.r * .8, col.g * .8, col.b * .8, 0)

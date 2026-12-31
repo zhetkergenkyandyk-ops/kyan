@@ -29,9 +29,9 @@ local function tower(root, t, id)
   for i = 0, 2 do local a = i * 2.1 + ph; mesh(n, N .. lk[1] .. ".glb", sin(a) * 2.1, -.5, cos(a) * 2.1, lk[2] * (1 - i * .16), a * 3) end
   -- ствол: сужающиеся колена коры
   for i = 0, 6 do local y = i * H / 7; local r = 1.02 - i * .075
-    F.mk("MeshInstance3D", n, {mesh = 4, position = V(sin(i * 1.3) * .12, y + H / 14, cos(i * 1.7) * .12), rotation = V(sin(i * 2.2) * .05, i * .8, cos(i * 1.9) * .05), scale = V(r * 2, H / 14 * 1.16, r * 2), albedo_texture = "res://assets/props/bark.jpg", normal_texture = "res://assets/props/bark_n.jpg", roughness = .95, uv1_scale = V(2, 1, 2)}) end
+    F.mk("MeshInstance3D", n, {mesh = 4, position = V(sin(i * 1.3) * .12, y + H / 14, cos(i * 1.7) * .12), rotation = V(sin(i * 2.2) * .05, i * .8, cos(i * 1.9) * .05), scale = V(r * 2, H / 7 * 1.12, r * 2), albedo_texture = "res://assets/props/bark.jpg", normal_texture = "res://assets/props/bark_n.jpg", roughness = .95, uv1_scale = V(2, 1, 2)}) end
   for i = 0, 4 do local a = i * 1.257 + .4                                               -- сучья держат гнездо
-    F.mk("MeshInstance3D", n, {mesh = 4, position = V(sin(a) * 1.05, H - .7, cos(a) * 1.05), rotation = V(cos(a) * .85, 0, -sin(a) * .85), scale = V(.42, 1.1, .42), albedo_texture = "res://assets/props/bark.jpg", normal_texture = "res://assets/props/bark_n.jpg", roughness = .95}) end
+    F.mk("MeshInstance3D", n, {mesh = 4, position = V(sin(a) * 1.05, H - .7, cos(a) * 1.05), rotation = V(cos(a) * .85, 0, -sin(a) * .85), scale = V(.42, 2.1, .42), albedo_texture = "res://assets/props/bark.jpg", normal_texture = "res://assets/props/bark_n.jpg", roughness = .95}) end
   local nest = mesh(n, "res://assets/props/nest_small.glb", 0, H - .1, 0, 1); local egg = mesh(n, "res://assets/props/egg_" .. (t.team == 1 and "dawn" or "dusk") .. ".glb", 0, H + .3, 0, 1)
   egg.emission = tm.col; egg.emission_energy = .25
   local banner = F.mk("Node3D", n, {position = V(0, H + .6, 0)}); crystal(banner, t.team, 1)

@@ -1,4 +1,5 @@
 -- Боевой экран: счёт сверху, радар слева, здоровье снизу слева, способности справа, лента побед — порядок как в CS2, фактура — кора и мох.
+local BLOOD = require("res://scripts/blood.lua")
 local U = require("res://scripts/ui.lua")
 local S = require("res://scripts/sim.lua")
 local W = require("res://scripts/world.lua")
@@ -19,6 +20,7 @@ local STNAME = {stun = "ОГЛУШЕНИЕ", root = "СКОВАНЫ", silence = 
 function H.build(parent, me)
   H.me = me; H.root = U.full(parent); local R = H.root; H.open, H.feed, H.nums, H.banner_q = nil, {}, {}, {}
   H.hurt = U.mk("TextureRect", R, {anchor = 9, texture = "res://ui/vignette.png", stretch_mode = 0, modulate = C(.9, .05, .02, 0)})
+  H.bscr = U.mk("TextureRect", R, {anchor = 9, texture = "res://ui/blood_screen.png", stretch_mode = 0, modulate = C(1, 1, 1, 0)})
   H.shade = U.mk("TextureRect", R, {anchor = 9, texture = "res://ui/vignette.png", stretch_mode = 0, modulate = C(0, .02, .01, .55)})
   -- таблички над птицами
   H.world = U.full(R); H.plates = {}
@@ -117,7 +119,7 @@ local function number(u, txt, col, size) local l = table.remove(H.numpool); if n
 function H.wire(me)
   local on = S.on; local et = 3 - me.team
   on.hit = function(u, src, d, o) local h = src and (src.owner or src); if h == me then H.acc = H.acc or {}; local q = H.acc[u]; if o.crit or o.big or not q then if q then number(u, tostring(floor(q[1] + .5)), K.text, 24) end; H.acc[u] = {d, .12, o.crit, o.big} else q[1] = q[1] + d end; H.hitt = 1; if not o.burn then F.ui("hover", .25, 1.6) end
-    elseif u == me and d > 1 then H.hurt_a = min(1, (H.hurt_a or 0) + d / me.maxhp * 2.6 + .08); if d > me.maxhp * .08 then P.shake(.35) end end end
+    elseif u == me and d > 1 then H.hurt_a = min(1, (H.hurt_a or 0) + d / me.maxhp * 2.6 + .08); H.bs = min(1, (H.bs or 0) + d / me.maxhp * 2.2); if d > me.maxhp * .08 then P.shake(.35) end end end
   on.heal = function(u, v) if u == me and v > 12 then number(u, "+" .. floor(v), K.green, 22) end end
   on.miss = function(u, src) if src == me or u == me then number(u, "мимо", K.dim, 20) end end
   on.gold = function(h, n) if h == me and n >= 5 then H.gp = (H.gp or 0) + n; H.gpt = 1.4 end end
@@ -212,7 +214,8 @@ function H.update(dt)
   for i = #H.feed, 1, -1 do H.feed[i].t = H.feed[i].t - dt; if H.feed[i].t <= 0 then table.remove(H.feed, i); H.fd = true end end
   if H.fd then H.fd = false; for i, r in ipairs(H.rows) do local q = H.feed[i]; r.c.visible = q ~= nil; if q then r.p1.texture = "res://ui/" .. pic(q.k); r.p2.texture = "res://ui/" .. pic(q.v); r.n1.text = name(q.k); r.n2.text = name(q.v); r.n1.font_color = q.c1; r.n2.font_color = q.c2; r.g.texture = "res://ui/glyph/" .. q.g .. ".png"; r.bg.texture = q.me and "res://ui/panel_hot.png" or "res://ui/slot.png" end end end
   -- раны
-  H.hurt_a = max(0, (H.hurt_a or 0) - dt * 1.1); H.hurt.modulate = C(.85, .05, .02, max(H.hurt_a * .8, (not me.dead and r < .3) and (.35 + .2 * sin(H.t * 6)) or 0))
+  H.bs = me.dead and 0 or max(r < .3 and .55 or r < .5 and .25 or 0, (H.bs or 0) - dt * .22); H.bscr.modulate = C(1, 1, 1, BLOOD.on and H.bs * .92 or 0)
+  H.hurt_a = max(0, (H.hurt_a or 0) - dt * 1.1); H.hurt.modulate = C(.85, .05, .02, (BLOOD.on and .45 or 1) * max(H.hurt_a * .8, (not me.dead and r < .3) and (.35 + .2 * sin(H.t * 6)) or 0))
   set(H.dead, "visible", me.dead and not S.over); if me.dead then set(H.dt, "text", "Возрождение через " .. max(1, math.ceil(me.respawn))) end
   set(H.hint, "text", H.open and "" or me.points > 0 and "Есть очко умения: 1 — «" .. me.def.q.name .. "», 2 — «" .. me.def.e.name .. "»" or H.can_shop() and (prep or me.gold > 450) and "B — снаряжение" or "")
   set(H.help, "visible", prep and not H.open)

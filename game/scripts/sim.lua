@@ -1,6 +1,7 @@
 -- Правила боя: птицы, стаи, вышки-гнёзда, урон, состояния, полёт. Ничего не знает об интерфейсе — только шлёт события в S.on.
 local W = require("res://scripts/world.lua")
 local F = require("res://scripts/fx.lua")
+local G = require("res://scripts/blood.lua")
 local BIRDS = require("res://scripts/birds.lua")
 local ITEMS = require("res://scripts/items.lua")
 local S = {}
@@ -135,6 +136,7 @@ function S.hit(src, u, dmg, o)
     if not u.hero then u.foe, u.foe_t = src, S.t end
   end
   if st.sleepy then st.stun = nil end
+  if not s and not S.fast then G.hit(u, src, taken, o) end
   ev("hit", u, src, taken, o)
   if u.hp <= 0 then S.kill(u, src) end
   return taken
@@ -155,7 +157,8 @@ end
 
 function S.kill(u, src)
   if u.dead then return end
-  u.dead, u.hp, u.died = true, 0, S.t
+  u.dead, u.hp, u.died = true, 0, S.t; u.landed = nil
+  if not struct(u) and not S.fast then G.kill(u) end
   local killer = src and (src.owner or src)
   if killer and not killer.hero then                                                -- добили вышка или стая: заслуга последнего обидчика
     local b, bt; for h, t in pairs(u.by) do if S.t - t < 8 and (not bt or t > bt) then b, bt = h, t end end
@@ -355,7 +358,7 @@ function S.strike(u, e, mult, o)
   if st.ambush then d = d * 3; o.crit = true; st.ambush = nil end
   if struct(e) and u.hero then d = d * .75 end
   S.hit(u, e, d, o)
-  F.burst("spark", e.x, e.y, e.z, o.crit and C(1, .5, .15) or C(1, .9, .7), o.crit and 1.4 or .8)
+  if struct(e) or not G.on then F.burst("spark", e.x, e.y, e.z, o.crit and C(1, .5, .15) or C(1, .9, .7), o.crit and 1.4 or .8) end   -- у живых вместо искр кровь
   if not struct(e) and rnd() < .6 then F.burst("feathers", e.x, e.y, e.z, e.def and e.def.color or C(.7, .6, .5), .45) end
   F.snd(o.crit and "crit" or (u.dmg > 60 and "hit_heavy" or "hit"), e.x, e.y, e.z, o.crit and .8 or .5)
 end
@@ -431,6 +434,7 @@ local function pose(u, dt)
     local t = S.t - u.died
     if t > 2.4 then if v.root.visible then v.root.visible = false end; return end
     u.vy = max(-24, (u.vy or 0) - 20 * dt); u.x, u.y, u.z = u.x + u.vx * dt * .6, max(W.floor(u.x, u.z) + .3, u.y + u.vy * dt), u.z + u.vz * dt * .6
+    if not u.landed and u.y <= W.floor(u.x, u.z) + .32 then u.landed = true; G.land(u) end
     if v.anim ~= "death" then v.anim = "death"; v.m.animation_loop = false; v.m.animation = "death"; v.m.animation_speed = 1 end
     v.root.position = V(u.x, u.y, u.z); v.root.rotation = V(u.pitch, u.yaw + t * 3, u.roll); return
   end

@@ -36,10 +36,46 @@
 
 Сапсан (`peregrine_falcon.blend`), филин и сипуха (`OWL.blend`), гарпия и кондор (`EAGLE_2.OBJ`) сделаны из файлов, которые прислал владелец игры; стриж — тоже из файла сапсана. Автор и лицензия этих трёх файлов в них не указаны: перед публикацией игры их нужно проверить.
 
+## Звери, лодки, постройки — Objaverse
+
+Исходники — тоже набор Objaverse (Sketchfab). Скрипт `tools/life/convert.py` поставил модели в оси движка, упростил скелеты, уменьшил картинки, у части зверей поправил цвет.
+
+| Модель | Автор | Лицензия | Где в игре |
+|---|---|---|---|
+| [Bighorn Sheep](https://sketchfab.com/3d-models/d02aca356cfb4d5b9836b7c4663bd447) | Nioma van der Steen | CC BY 4.0 | снежный баран |
+| [Bear](https://sketchfab.com/3d-models/ce0d5eb86cf5459bb6bd20244cb44b27) | Nyilonelycompany | CC BY 4.0 | медведь |
+| [Fox](https://sketchfab.com/3d-models/4e37c303f8a241aaa2511bd9f3019273) | Alexei Ostapenko | CC BY 4.0 | лиса |
+| [Low Poly: Moose - Anim Test](https://sketchfab.com/3d-models/5d274fcdbf2d4e59b6bdc5b9afa66839) | Ulrik Langvandsbråten | CC BY 4.0 | лось |
+| [Wild Boar](https://sketchfab.com/3d-models/92abe05c0496475c8a9c325fbd8e9c37) | jbnotjeebe | CC BY 4.0 | кабан |
+| [Rabbit Rigged](https://sketchfab.com/3d-models/e7213589744d436b9d96e2dbb31198a5) | FourthGreen | CC BY 4.0 | кролик |
+| [лошадь horse](https://sketchfab.com/3d-models/6b16309d6dfc4ed1978e1748ebcf4530) | Paleo Modelist | CC BY 4.0 | рыжая лошадь |
+| [Horse](https://sketchfab.com/3d-models/dbd3c65e8df94e6d80f5ca95ea0c6977) | Nicole Harris | CC BY 4.0 | буланая лошадь |
+| [jaguar](https://sketchfab.com/3d-models/91c61c329d2a4668816f81f08dfcd492) | Ear.Rodriguez | CC BY 4.0 | ягуар |
+| [capybara](https://sketchfab.com/3d-models/95f171f43a9149438988de80c30eaf35) | Ear.Rodriguez | CC BY 4.0 | капибара |
+| [Crocodile](https://sketchfab.com/3d-models/2b7c0624091a4e7793e7b4748a61795c) | rafaelrafi | CC BY 4.0 | крокодил |
+| [Game-Ready dolphin (Swimming)](https://sketchfab.com/3d-models/b621ec8894734bc79c04338edff3cd0d) | Allie2k | CC BY 4.0 | дельфин |
+| [Killer Whale](https://sketchfab.com/3d-models/63b680d7e58f463a9868ed7bf163094a) | Trouvaille | CC BY 4.0 | косатка |
+| [Humpback Whale (Idle)](https://sketchfab.com/3d-models/bd64878acb0844b2be796ee91855c69e) | Connlan_Immure | CC BY 4.0 | горбатый кит |
+| [Borboleta Azul - Butterfly](https://sketchfab.com/3d-models/ab9192b6bc8f49e3baed63e984c7073a) | Lancaster Modelagem 3D | CC BY 4.0 | бабочка морфо |
+| [Butterfly](https://sketchfab.com/3d-models/9e17d5737d564d2e92338c80c8324b78) | Erina eka syaharani | CC BY 4.0 | бабочка монарх |
+| [Windmill](https://sketchfab.com/3d-models/747c168a3adc47528e8cd6483f0dabba) | yanix | CC BY 4.0 | ветряк, перекати-поле |
+| [Log Cabin](https://sketchfab.com/3d-models/459f2d5fa81f44d1a006962072e59187) | Ciolan-T. Sebastian | CC BY 4.0 | бревенчатый дом |
+| [Campfire](https://sketchfab.com/3d-models/1f6834effb514d4c8a0fd34accb88251) | Mandrake | CC BY 4.0 | костёр |
+| [Fishing boat](https://sketchfab.com/3d-models/f4b38ccf5ffb46018aa7931c0e106654) | Pabooklas | CC BY 4.0 | лодка |
+| [Victorian Row Boat](https://sketchfab.com/3d-models/3e9093b6f0ce474da4d8cfea7e01f420) | Ashley Aslett | CC BY 4.0 | большая лодка |
+| [Saranac 146 - Red / OldTown Canoe](https://sketchfab.com/3d-models/45bd80f76b294b4985b76f055b7f8d72) | gozdemrl | CC BY 4.0 | каноэ |
+| [Gislinge Viking Boat](https://sketchfab.com/3d-models/01098ad7973647a9b558f41d2ebc5193) | Opus Poly | CC BY 4.0 | ладья |
+| [lighthouse](https://sketchfab.com/3d-models/dab98033118949728804bfc5f4076b8f) | Lora | CC BY 4.0 | маяк |
+| [Modern Camping Tent](https://sketchfab.com/3d-models/3f624d58d582430595179bdf9a156be3) | Guy in a Poncho | CC BY 4.0 | палатка |
+| [Hot Air Balloon](https://sketchfab.com/3d-models/7dc8c30e10cc46a1a052e7a30cab8a83) | protima | CC BY 4.0 | воздушный шар |
+
+Амазонский попугай на камнях (`parrot.glb`) сделан из файла `Amazon_Parrot.zip`, который прислал владелец игры. Автор и лицензия в файле не указаны: перед публикацией их тоже нужно проверить.
+
 ## Сделано для этой игры
 
 - Анимации птиц, окраска видов и отдельные детали (клюв пеликана, хохолки, шлейф павлина, хвост лирохвоста) — `tools/birds`.
 - Рельеф пяти локаций — `tools/maps`: шум, гидравлическая эрозия, тропы.
+- Кровь: пятна, капли, брызги на экране — `tools/build_blood.py`.
 - Гнёзда и яйца — `tools/build_props.py`.
 - Все звуки и музыка — синтез в `tools/build_audio.py`.
 - Портреты птиц и обложки локаций — снимки из движка.

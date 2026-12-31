@@ -33,7 +33,7 @@ volumetric_fog_density = 0.0011
 volumetric_fog_length = 200
 adjustment_enabled = true
 adjustment_saturation = 1
-adjustment_contrast = 1.12
+adjustment_contrast = 1.02
 wind_strength = 0.8
 
 [node name="Солнце" type="DirectionalLight3D" parent="."]
