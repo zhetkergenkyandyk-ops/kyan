@@ -1,7 +1,6 @@
-"""Генератор птиц: тело, перья поштучно, клюв, глаза, лапы, скелет, анимации → GLB.
+"""Детали птиц: перья поштучно, клюв, хохолок, шлейф, опорный скелет и анимации. Сами тела — настоящие модели (realbird.py).
 
-Оси: вперёд −Z, вверх +Y, правое крыло +X. Размеры видов — в сантиметрах (настоящие пропорции),
-при записи модель масштабируется так, чтобы размах был game_span метров.
+Оси: вперёд −Z, вверх +Y, правое крыло +X. Размеры видов — в сантиметрах (настоящие пропорции).
 Координата вдоль тела s: 0 — основание хвоста, 1 — основание шеи, 2 — затылок, 3 — основание клюва.
 Координата вокруг тела a: 0 — спина, 1 — брюхо.
 """
@@ -125,6 +124,8 @@ def feather_tile(w, h, colf, tip="round", rachis=0., pale=.35, seed=0, fray=.5, 
         wd = np.minimum(st(-.02, .16, t) * .92, 1) * (1 - st(.45, 1.0, t) ** 1.6 * .97)
     elif tip == "square":
         wd = st(-.02, .2, t) * .95 * np.sqrt(np.clip(1 - ((t - .9) / .1).clip(0, 1) ** 4, 0, 1))
+    elif tip == "plume":        # рассечённое нитевидное перо
+        wd = st(-.02, .10, t) * .92 * np.sqrt(np.clip(1 - ((t - .85) / .15).clip(0, 1) ** 2, 0, 1))
     elif tip == "strap":
         wd = st(-.02, .08, t) * .5 * np.sqrt(np.clip(1 - ((t - .92) / .08).clip(0, 1) ** 2, 0, 1))
     else:
@@ -143,6 +144,8 @@ def feather_tile(w, h, colf, tip="round", rachis=0., pale=.35, seed=0, fray=.5, 
     alpha = np.where(split & (vnoise(barb * 3.1, x * 0, seed) > .2), alpha * .0, alpha)
     alpha = np.maximum(alpha, (np.abs(x - xr) < .035) * (t < .93))
     fine = np.sin(barb * 2 * math.pi * .9) * .5 + .5
+    if tip == "plume":
+        thin = np.sin((t * 26 - np.abs(x - xr) * 9) * 2 * math.pi) * .5 + .5; alpha = np.maximum(np.where(side < 1, (thin > .52 + .30 * side) * 1., 0), (np.abs(x - xr) < .05) * (t < .97))
     h_ = .45 + .22 * fine * (1 - .3 * side) + .16 * (1 - side ** 2) + .55 * np.exp(-((x - xr) / .045) ** 2)
     col = colf(t, x)
     lum = .86 + .2 * fine * .6 + .07 * vnoise(barb * .7, x * 2, seed + 5) + .06 * (1 - side)
@@ -154,23 +157,7 @@ def feather_tile(w, h, colf, tip="round", rachis=0., pale=.35, seed=0, fray=.5, 
 
 # ---------------------------------------------------------------- птица
 class Bird:
-    def __init__(self, sp, lo=False):
-        self.s, self.lo = sp, lo
-        self.rng = np.random.default_rng(sum(map(ord, sp["id"])))
-        self.body, self.feat, self.hard = Mesh(), Mesh(), Mesh()
-        self.bones, self.bidx = [], {}
-        self.profile()
-        self.skeleton()
-        self.paint()
-        self.build_body()
-        self.build_contour()
-        self.build_beak()
-        self.build_eyes()
-        self.build_wings()
-        self.build_tail()
-        self.build_legs()
-        self.extras()
-
+    """Детали для прививки к настоящим моделям (клюв, хохолок, шлейф) и анимации; наследник — realbird.Part."""
     # ---- профиль тела ----
     def profile(self):
         s = self.s
@@ -363,25 +350,6 @@ class Bird:
         J[..., 1] = np.where(tb > 0, b["tail"], J[..., 1]); W[..., 1] = np.where(tb > 0, tb * .7, W[..., 1]); W[..., 0] -= np.where(tb > 0, tb * .7, 0)
         return J, W
 
-    def build_body(self):
-        rs, cs = (34, 20) if self.lo else (84, 40)
-        s = np.concatenate([np.linspace(0, 1, rs // 3, endpoint=False), np.linspace(1, 2, rs // 4, endpoint=False), np.linspace(2, 3, rs - rs // 3 - rs // 4)])
-        th = np.linspace(-math.pi, math.pi, cs)
-        S, Th = np.meshgrid(s, th, indexing="ij")
-        P, N, _ = self.surf(S, Th)
-        J, W = self.bodyweights(S)
-        a = np.abs(Th) / math.pi
-        U = uv(T_BODY, a, 1 - S / 3)
-        I = np.array(grid_idx(len(s), cs)).reshape(-1, 3)[:, ::-1]
-        self.body.add(P.reshape(-1, 3), N.reshape(-1, 3), U.reshape(-1, 2), 1., J.reshape(-1, 4), W.reshape(-1, 4), self.orient(P.reshape(-1, 3), N.reshape(-1, 3), I))
-        for e, nz in ((0, 1.), (-1, -1.)):       # заглушки
-            c = P[e].mean(0); ring = P[e]
-            PP = np.vstack([c, ring]); n = len(ring)
-            I = np.array([[0, i + 1, (i + 1) % n + 1] for i in range(n)])
-            NN = np.tile([0, 0, nz], (n + 1, 1)).astype(float)
-            UU = np.vstack([uv(T_BODY, .3, 1 - s[e] / 3)[None], U[e]])
-            self.body.add(PP, NN, UU, 1., J[e][0], W[e][0], self.orient(PP, NN, I))
-
     @staticmethod
     def orient(P, N, I):
         I = np.asarray(I).reshape(-1, 3)
@@ -406,32 +374,6 @@ class Bird:
         C = np.asarray(col, float)
         C = np.broadcast_to(C, T.shape + (3,))
         (m or self.feat).add(P.reshape(-1, 3), N.reshape(-1, 3), uv(tile, X * .5 + .5, T).reshape(-1, 2), C.reshape(-1, 3), J2.reshape(-1, 4), W2.reshape(-1, 4), grid_idx(seg + 1, len(xs)))
-
-    def build_contour(self):
-        if self.lo or self.s.get("contour") is False:   # у мелкой стаи хватает перьев на текстуре
-            return
-        rows = [(0.03, 1.0, 5 if self.lo else 15, 9 if self.lo else 21), (1.03, 1.98, self.s.get("neck_rows", 9) // (3 if self.lo else 1), 7 if self.lo else 15),
-                (2.02, 2.9 if self.s.get("face") != "owl" else 2.72, 3 if self.lo else 13, 7 if self.lo else 17)]
-        for s0, s1, nr, na in rows:
-            if s0 > 2 and self.s.get("bare_head"):
-                continue
-            for i in range(nr):
-                s = s0 + (s1 - s0) * (i + .5) / nr
-                z, y, w, hu, hd = [float(f(s)) for f in self.key]
-                circ = math.pi * (w + (hu + hd) / 2)
-                ds = (s1 - s0) / nr
-                step = abs(float(self.key[0](min(s + ds / 2, 3))) - float(self.key[0](max(s - ds / 2, 0))))
-                L = max(step * 2.3, circ / na * 1.5) * self.s.get("fluff", 1.)
-                for j in range(na):
-                    th = -math.pi + 2 * math.pi * (j + .5 * (i % 2) + self.rng.uniform(-.15, .15)) / na
-                    P, N, D = self.surf(s, th)
-                    a = abs((th + math.pi) % (2 * math.pi) - math.pi) / math.pi
-                    c = lin(self.bodycol(np.array(s), np.array(a))) * self.rng.uniform(.88, 1.1)
-                    d = norm(-D * 1.0 + N * self.s.get("ruffle", .13) + np.array([0, 0, 0]))
-                    side = norm(np.cross(N, d)); nn = norm(np.cross(d, side)); nn = nn if nn @ N > 0 else -nn
-                    J, W = self.bodyweights(s)
-                    self.card(P - N * L * .02, d, side, nn, L * self.rng.uniform(.9, 1.15), circ / na * 1.95, T_CONT if (i + j) % 2 else T_CONT2,
-                              np.stack([c * .93, c, c * 1.04])[..., None, :] if False else c, J, W, bend=-.10, seg=2, cup=.25)
 
     # ---- трубка по точкам ----
     def tube(self, m, pts, rad, tile, col, J, W, n=8, flat=1.):
@@ -491,208 +433,6 @@ class Bird:
     def owl_eye(self, sg):
         """Глаза совы смотрят вперёд: центр лицевого диска на плоской передней части головы."""
         return self.face + np.array([sg * self.HW * .235, self.HH * .13, -self.HL * .01]), norm(np.array([sg * .24, .03, -1.]))
-
-    def build_eyes(self):
-        e = self.s["eye"]
-        r = e["r"]
-        owl = self.s.get("face") == "owl"
-        J, W = [self.bidx["head"], 0, 0, 0], [1, 0, 0, 0]
-        n = 7 if self.lo else 14
-        for sg in (1, -1):
-            if owl:
-                P, N = self.owl_eye(sg)
-                c = P + N * r * .1
-            else:
-                P, N, _ = self.surf(e.get("s", 2.62), sg * e.get("th", 1.22))
-                N = norm(N + np.array([0, 0, -.25]))
-                c = P - N * r * .45
-            a = norm(np.cross([0, 1, 0], N)); b = np.cross(N, a)
-            ph, th = np.meshgrid(np.linspace(0, math.pi * .62, n), np.linspace(0, 2 * math.pi, n * 2), indexing="ij")
-            nn = np.cos(ph)[..., None] * N + np.sin(ph)[..., None] * (np.cos(th)[..., None] * a + np.sin(th)[..., None] * b)
-            PP = c + nn * r
-            q = np.sin(np.minimum(ph, math.pi / 2)) * .5
-            U = uv(T_EYE, .5 + q * np.cos(th), .5 + q * np.sin(th))
-            PP, nn = PP.reshape(-1, 3), nn.reshape(-1, 3)
-            self.hard.add(PP, nn, U.reshape(-1, 2), 1., J, W, self.orient(PP, nn, grid_idx(n, n * 2)))
-            if self.lo:
-                continue
-            # веко — кольцо вокруг глаза
-            col = lin(rgb(e.get("ring", "#1a1614")))
-            k = np.linspace(0, 2 * math.pi, 22)
-            pts = c + N * r * .32 + (np.cos(k)[:, None] * a + np.sin(k)[:, None] * b) * r * 1.0
-            self.tube(self.hard, pts, np.full(len(k), r * e.get("lid", .2)), T_WHITE, col, J, W, 7)
-
-    # ---- крылья ----
-    def build_wings(self):
-        s, w = self.s, self.wing
-        wg = s["wing"]
-        S, E, Wr, H, L = w["S"], w["E"], w["W"], w["H"], w["L"]
-        typ = wg["type"]
-        chord = wg["chord"]
-        ns = (wg.get("ns", 12) + 1) // (2 if self.lo else 1); npr = 6 if self.lo else 10
-        seg = 3 if self.lo else 8
-        up = np.array([0, 1., 0])
-        for n, sg in (("R", 1), ("L", -1)):
-            m = np.array([sg, 1, 1.]); b = self.bidx
-            jb, js, je, jw, jt = b["body"], b["sh" + n], b["el" + n], b["wr" + n], b["tip" + n]
-            fe = []   # маховые: корень, направление, длина, ширина, тайл, кости
-            for i in range(ns):         # второстепенные — от тела к кисти
-                q = (i + .3) / ns
-                arm = np.linalg.norm(E - S); fore = np.linalg.norm(Wr - E); tot = arm * .75 + fore
-                dd = q * tot
-                if dd < arm * .75:
-                    k = .25 + dd / arm; root = S + (E - S) * k; J, W = [js, je, jb, 0], [.75 - .25 * k, .25 * k, .25 * (1 - k), 0]
-                    W = [W[0], W[1], 1 - W[0] - W[1], 0]
-                else:
-                    k = (dd - arm * .75) / fore; root = E + (Wr - E) * k; J, W = [je, js, jw, 0], [1 - max(0, .5 - k * 2) - max(0, k - .8), max(0, .5 - k * 2), max(0, k - .8), 0]
-                ang = -.20 + .30 * q            # наклон наружу
-                d = norm(np.array([math.sin(ang), 0, math.cos(ang)]))
-                Ln = chord * (wg.get("sec_in", .92) + (1 - wg.get("sec_in", .92)) * q) * (.97 + .03 * math.sin(i * 2.4))
-                fe.append((root, d, Ln, max(tot / ns * 2.5, Ln * .2), T_SEC, J, W, 0, i))
-            pl = {"pointed": lambda q: .50 + .50 * q ** 1.15, "sickle": lambda q: .34 + .66 * q ** 1.25, "slotted": lambda q: .74 + .34 * math.sin(min(q * 1.32, 1.36) * math.pi / 2 * 1.02) - .22 * st(.72, 1, np.array(q)),
-                  "round": lambda q: .78 + .28 * math.sin(q * math.pi * .72) - .10 * q, "long": lambda q: .36 + .64 * q ** 1.4}[typ]
-            a0, a1 = {"pointed": (.16, 1.34), "sickle": (.2, 1.30), "slotted": (.10, 1.42), "round": (.1, 1.40), "long": (.14, 1.40)}[typ]
-            tipx = self.half
-            qs = [(i + .5) / npr for i in range(npr)]
-            reach = max((pl(q) * math.sin(a0 + (a1 - a0) * q ** 1.05), q) for q in qs)
-            root_r = Wr + (H - Wr) * reach[1]
-            Lm = (tipx - root_r[0]) / reach[0]
-            for i, q in enumerate(qs):       # первостепенные — веером от кисти
-                root = Wr + (H - Wr) * q
-                ang = a0 + (a1 - a0) * q ** 1.05
-                d = norm(np.array([math.sin(ang), 0, math.cos(ang)]))
-                Ln = float(Lm * pl(q))
-                bw = max(0, .45 - q * 1.6)
-                fe.append((root, d, Ln, Ln * wg.get("pw", .17) * (1.25 if typ in ("slotted", "round") else 1), T_PRIM, [jw, je, 0, 0], [1 - bw, bw, 0, 0], 1, ns + i))
-            N = len(fe)
-            colp = lambda key, dflt: lin(rgb(wg.get(key, dflt)))
-            tc, uc = wg.get("lesser", "#808080"), wg.get("under", None)
-            for root, d, Ln, wd, tile, J, W, pr, i in fe:
-                y = (N - i) * L * .0011
-                bend = .05 if typ == "slotted" and pr else -.04
-                self.card((root + [0, y, 0]) * m, d * m, np.array([d[2] * 1., 0, -d[0]]) * m * 1., up, Ln, wd, tile, 1., J, W, bend=bend, seg=seg, cup=.10, jt=jt if pr else None, wt=.8 if pr else 0)
-            # кроющие: сверху 3 ряда, снизу 2
-            rows = [(.52, 1.12, T_COVG, "covg_c", 1), (.34, 1.05, T_COVM, "covm_c", 1), (.21, 1.0, T_COVM, "covm_c", 1), (.46, 1.1, T_CONT, "under", -1), (.28, 1.05, T_CONT, "under", -1)]
-            for ri, (lk, wk, tile, ck, top) in enumerate(rows):
-                if self.lo and ri in (2, 4):
-                    continue
-                for root, d, Ln, wd, _, J, W, pr, i in fe:
-                    k = lk * (.72 if pr else 1) * (1 - .35 * pr * (i - ns) / npr)
-                    LL = max(Ln, chord * .6) * k if not pr else min(Ln, chord * 1.1) * k
-                    y = top * L * (.006 + .004 * (2 - ri if top > 0 else 4 - ri) + .0008 * (N - i) * 1) + top * L * .003 * ri * 1
-                    c = colp(ck, wg.get("under", "#ffffff") if top < 0 else "#ffffff") * self.rng.uniform(.92, 1.06)
-                    dd = norm(d + np.array([0, 0, .25 if pr else 0]))
-                    self.card((root + [0, y, -L * .012]) * m, dd * m, np.array([dd[2], 0, -dd[0]]) * m, up * top, LL, max(wd * wk, LL * .33), tile, c, J, W, bend=-.10, seg=2, cup=.22)
-            # мясистая передняя часть: плоский профиль по костям
-            ns_ = 10 if self.lo else 26
-            path = np.array([S * [0.35, 1, 1], S, S * .5 + E * .5, E * .75 + Wr * .25, E * .35 + Wr * .65, Wr, Wr * .5 + H * .5, H, H + (H - Wr) * .25])
-            lead = np.array([S[2] - chord * .10, S[2] - chord * .16, min(S[2], E[2]) - chord * .13, (E * .7 + Wr * .3)[2] - chord * .20, (E * .35 + Wr * .65)[2] - chord * .14, Wr[2] - chord * .08, (Wr * .5 + H * .5)[2] - chord * .055, H[2] - chord * .03, H[2] + chord * .02])
-            thick = np.array([.13, .15, .13, .11, .09, .075, .05, .03, .006]) * chord * wg.get("thick", 1.)
-            deep = np.array([.40, .42, .40, .36, .30, .24, .17, .10, .02]) * chord
-            q = np.linspace(0, 1, ns_); kq = np.linspace(0, 1, len(path))
-            px, py = PchipInterpolator(kq, path[:, 0])(q), PchipInterpolator(kq, path[:, 1])(q)
-            lz, tk, dp = PchipInterpolator(kq, lead)(q), PchipInterpolator(kq, thick)(q), PchipInterpolator(kq, deep)(q)
-            cc = 9 if self.lo else 15
-            th = np.linspace(0, 2 * math.pi, cc)
-            fx = (1 - np.cos(th)) / 2          # 0 — передняя кромка, 1 — задняя
-            prof = np.sin(th) * (1 - fx) ** .6 * 1.3 * (fx + .02) ** .15
-            P = np.stack([np.repeat(px[:, None], cc, 1), py[:, None] + tk[:, None] * .5 * prof * np.where(prof > 0, 1.15, .7), lz[:, None] + dp[:, None] * fx], -1)
-            dq, dt = np.gradient(P, axis=0), np.gradient(P, axis=1)
-            NN = norm(np.cross(dt, dq)); NN[:, 0] = NN[:, -1] = [0, 0, -1]
-            ce = P.mean(1, keepdims=True); NN = np.where((np.sum(NN * (P - ce), -1) < 0)[..., None], -NN, NN)
-            bx = np.array([S[0] * .35, S[0], E[0], Wr[0], H[0]])
-            J = np.tile([js, je, jw, jb], (ns_, 1)); W = np.zeros((ns_, 4))
-            for i, x in enumerate(px):
-                ws = [1 - st(bx[0], bx[1], x), 0, 0, 0]
-                k1 = float(st(bx[2] - L * .05, bx[2] + L * .05, x)); k2 = float(st(bx[3] - L * .04, bx[3] + L * .04, x))
-                W[i] = [(1 - ws[0]) * (1 - k1), (1 - ws[0]) * k1 * (1 - k2), (1 - ws[0]) * k1 * k2, ws[0]]
-            PP, NP = (P * m).reshape(-1, 3), (NN * m).reshape(-1, 3)
-            tcol, ucol = lin(rgb(tc)), lin(rgb(uc or tc))
-            cv = np.where((np.sin(th) >= 0)[None, :, None], tcol, ucol); cv = np.broadcast_to(cv, P.shape).reshape(-1, 3)
-            self.body.add(PP, NP, uv(T_WHITE, .5, .5), cv, np.repeat(J[:, None], cc, 1).reshape(-1, 4), np.repeat(W[:, None], cc, 1).reshape(-1, 4), self.orient(PP, NP, grid_idx(ns_, cc)))
-            # мелкие кроющие по передней части — чешуя перьев
-            rr, cn = (2, 8) if self.lo else (6, 24)
-            for tb, colr in ((1, tc), (-1, uc or tc)):
-                base = lin(rgb(colr))
-                for r in range(rr):
-                    f = .06 + .78 * r / max(rr - 1, 1)
-                    for c in range(cn):
-                        q0 = (c + .5 * (r % 2) + .3) / cn * .94
-                        x0, y0 = float(np.interp(q0, q, px)), float(np.interp(q0, q, py)); z0 = float(np.interp(q0, q, lz) + np.interp(q0, q, dp) * f)
-                        t0 = float(np.interp(q0, q, tk)); h0 = math.sin(math.acos(1 - 2 * f)) * (1 - f) ** .6 * 1.3 * (f + .02) ** .15
-                        i = int(np.clip(round(q0 * (ns_ - 1)), 0, ns_ - 1))
-                        LL = float(np.interp(q0, q, dp)) * .52 + chord * .03
-                        p = np.array([x0, y0 + tb * t0 * .5 * h0 * (1.15 if tb > 0 else .7), z0])
-                        an = .1 + q0 * .55; d = norm(np.array([math.sin(an), -tb * .16, math.cos(an)]))
-                        cl = base * self.rng.uniform(.86, 1.12)
-                        self.card(p * m, d * m, norm(np.array([d[2], 0, -d[0]])) * m, norm(np.array([0, tb, .12])), LL, L / cn * 2.1 * .75, T_CONT if c % 2 else T_CONT2, cl, J[i], W[i], bend=-.04, seg=2, cup=.2)
-
-    # ---- хвост ----
-    def build_tail(self):
-        t = self.s["tail"]
-        n = t.get("n", 12) // (2 if self.lo else 1)
-        l, w, fan = t["l"], t["w"], t.get("fan", .32)
-        o = self.tail0
-        J, W, jt = [self.bidx["tail"], 0, 0, 0], [1, 0, 0, 0], self.bidx["tail2"]
-        shape = t.get("shape", "round")
-        for i in range(n):
-            q = (i + .5) / n * 2 - 1
-            k = {"round": 1 - .10 * q * q, "square": 1, "fork": .55 + .45 * abs(q) ** 1.3, "wedge": 1 - .38 * abs(q) ** 1.1, "long": 1 - .72 * abs(q) ** .8, "short": 1 - .05 * q * q}[shape]
-            an = q * fan
-            d = norm(np.array([math.sin(an), t.get("droop", -.04), math.cos(an)]))
-            side = norm(np.array([math.cos(an), 0, -math.sin(an)])) * (1 if q > 0 else -1)
-            y = (1 - abs(q)) * l * .012
-            self.card(o + np.array([q * self.BW * .10, y, 0]), d, side, np.array([0, 1., 0]), l * k, w, T_TAIL if abs(q) < .6 else T_TAILO, 1., J, W, bend=t.get("bend", -.03), seg=4 if self.lo else 8, cup=.08, jt=jt, wt=.8)
-        if self.lo:
-            return
-        for top, key in ((1, "cov"), (-1, "ucov")):
-            c0 = lin(rgb(t.get(key, t.get("cov", "#808080"))))
-            for r, (kl, nn) in enumerate(((.42, 9), (.27, 8))):
-                for i in range(nn):
-                    q = (i + .5) / nn * 2 - 1; an = q * fan * .9
-                    d = norm(np.array([math.sin(an), 0, math.cos(an)]))
-                    Lc = min(l, self.BL * .9) * kl + self.BL * .08
-                    self.card(o + np.array([q * self.BW * .12, top * (self.BH * .07 + r * self.BH * .015), -self.BL * .06]), d, np.array([math.cos(an), 0, -math.sin(an)]), np.array([0, float(top), 0]),
-                              Lc, max(w * 1.1, self.BW * .16), T_CONT, c0 * self.rng.uniform(.9, 1.08), J, W, bend=-.08, seg=2, cup=.2)
-
-    # ---- лапы ----
-    def build_legs(self):
-        g = self.s["leg"]
-        l, r = g["l"], g["r"]
-        BL, BH, BW = self.BL, self.BH, self.BW
-        n = 5 if self.lo else 9
-        for nm, sg in (("R", 1), ("L", -1)):
-            jl, jf, jb = self.bidx["leg" + nm], self.bidx["foot" + nm], self.bidx["body"]
-            hip = self.bones[jl][2]; ank = hip + np.array([0, -BH * .12, BL * .12]); ft = self.bones[jf][2]
-            th = np.linspace(0, 1, 6)
-            pts = hip + (ank - hip) * th[:, None] + np.array([0, BH * .06, 0]) * (1 - th[:, None])
-            thick = g.get("thigh", .16) * BW
-            c = lin(self.bodycol(np.array(.35), np.array(.9)))
-            self.tube(self.body, pts, thick * (1.0 - .75 * th ** 1.5), T_WHITE, c, [jl, jb, 0, 0], [.8, .2, 0, 0], 9)
-            self.tube(self.hard, ank + (ft - ank) * th[:, None], r * (1.1 - .25 * np.sin(th * math.pi)), T_LEG, 1., [jl, 0, 0, 0], [1, 0, 0, 0], n)
-            tl = g["toe"]
-            spread = (-.34, 0., .34, 3.05) if not g.get("zygo") else (-.25, .25, 2.7, 3.5)
-            tips = []
-            for a in spread:
-                back = abs(a) > 1.5
-                q = np.linspace(0, 1, 6)
-                d = np.array([math.sin(a) * sg, 0, math.cos(a)])
-                k = tl * (.62 if back else 1)
-                curl = g.get("curl", .5)
-                pts = ft + d * (k * q)[:, None] * (1 - .25 * curl * q[:, None]) + np.array([0, -1, 0]) * (curl * k * .55 * q ** 2)[:, None]
-                tips.append(pts)
-                self.tube(self.hard, pts, r * .72 * (1.0 - .35 * q), T_LEG, 1., [jf, 0, 0, 0], [1, 0, 0, 0], n)
-                cl = g.get("claw", .25) * tl
-                e = norm(pts[-1] - pts[-2]); down = np.array([0, -1., 0]) - e * .3
-                cp = pts[-1] + e * (cl * .8 * q)[:, None] + down * (cl * .65 * q ** 2)[:, None]
-                self.tube(self.hard, cp, r * .55 * (1 - q) ** .8 + r * .02, T_WHITE, lin(rgb(g.get("claw_c", "#1c1815"))), [jf, 0, 0, 0], [1, 0, 0, 0], n)
-            if g.get("web"):           # плавательная перепонка
-                c = lin(rgb(g["c"])) * .9
-                for a, b in ((0, 1), (1, 2)):
-                    A, B = tips[a], tips[b]
-                    P = np.concatenate([A, B]); k = len(A)
-                    I = [x for i in range(k - 1) for x in (i, i + 1, i + k, i + k, i + 1, i + k + 1)]
-                    self.feat.add(P, [0, 1, 0], uv(T_WHITE, .5, .5), c, [jf, 0, 0, 0], [1, 0, 0, 0], I)
 
     # ---- особые приметы ----
     def extras(self):
@@ -896,89 +636,6 @@ class Bird:
             v = np.clip(np.sum((c - a) * (b - a), 1) / max(np.sum((b - a) ** 2), 1e-9), 0, 1)
             m.UV[i] = np.stack([np.full(len(c), x + 8.), y + 5 + v * 21], 1) / [2 * TEX, TEX]
         self.albedo, self.normal = A, N_
-
-    # ---------------------------------------------------------------- запись
-    def save(self, path, game_span):
-        k = game_span / self.s["span"]
-        off = np.array([0, float(self.s.get("lift", 0)), 0])
-        blob = bytearray(); views, accs = [], []
-
-        def buf(a, target=None):
-            while len(blob) % 4:
-                blob.append(0)
-            b = a.tobytes(); v = {"buffer": 0, "byteOffset": len(blob), "byteLength": len(b)}
-            if target:
-                v["target"] = target
-            blob.extend(b); views.append(v)
-            return len(views) - 1
-
-        def acc(a, ct, ty, target=None, mm=False, nrm=False):
-            r = {"bufferView": buf(a, target), "componentType": ct, "count": len(a), "type": ty}
-            if mm:
-                r["min"], r["max"] = np.atleast_1d(a.min(0)).tolist(), np.atleast_1d(a.max(0)).tolist()
-            if nrm:
-                r["normalized"] = True
-            accs.append(r)
-            return len(accs) - 1
-        self.bake_colors()
-        prims, tris = [], 0
-        for mi, m in enumerate((self.body, self.feat, self.hard)):
-            if not m.n:
-                continue
-            P, N, U, _, J, W, I = m.arrays()
-            W = W / np.maximum(W.sum(1, keepdims=True), 1e-6)
-            at = {"POSITION": acc(((P + off) * k).astype("<f4"), 5126, "VEC3", 34962, True), "NORMAL": acc(norm(N).astype("<f4"), 5126, "VEC3", 34962), "TEXCOORD_0": acc(U.astype("<f4"), 5126, "VEC2", 34962),
-                  "JOINTS_0": acc(J.astype("u1"), 5121, "VEC4", 34962), "WEIGHTS_0": acc(W.astype("<f4"), 5126, "VEC4", 34962)}
-            prims.append({"attributes": at, "indices": acc(I.astype("<u4"), 5125, "SCALAR", 34963), "material": mi}); tris += len(I) // 3
-        nb = len(self.bones)
-        pos = np.array([b[2] for b in self.bones]) + off
-        nodes = []
-        for i, (nm, pa, _) in enumerate(self.bones):
-            nd = {"name": nm, "translation": ((pos[i] - (pos[pa] if pa >= 0 else 0)) * k).tolist()}
-            ch = [j for j in range(nb) if self.bones[j][1] == i]
-            if ch:
-                nd["children"] = ch
-            nodes.append(nd)
-        nodes.append({"name": "bird", "mesh": 0, "skin": 0})
-        ibm = np.tile(np.eye(4, dtype="<f4"), (nb, 1, 1)); ibm[:, 3, :3] = -pos * k
-        skin = {"joints": list(range(nb)), "skeleton": 0, "inverseBindMatrices": acc(ibm.reshape(nb, 16).astype("<f4"), 5126, "MAT4")}
-        anims = []
-        for name, (ln, rot, tr) in self.anims().items():
-            chs, sm = [], []
-            cnt = len(next(iter(rot.values())))
-            ti = acc((np.linspace(0, ln, cnt)).astype("<f4"), 5126, "SCALAR", mm=True)
-            for bn, e in rot.items():
-                e = np.asarray(e, float); q = euler_quat(e)
-                sm.append({"input": ti, "output": acc(q.astype("<f4"), 5126, "VEC4"), "interpolation": "LINEAR"}); chs.append({"sampler": len(sm) - 1, "target": {"node": self.bidx[bn], "path": "rotation"}})
-            for bn, e in tr.items():
-                i = self.bidx[bn]; p = (np.asarray(e) + pos[i] - pos[self.bones[i][1]]) * k
-                sm.append({"input": ti, "output": acc(p.astype("<f4"), 5126, "VEC3"), "interpolation": "LINEAR"}); chs.append({"sampler": len(sm) - 1, "target": {"node": i, "path": "translation"}})
-            anims.append({"name": name, "channels": chs, "samplers": sm})
-        size = (TEX, TEX // 2) if self.lo else (TEX * 2, TEX)
-        im = Image.fromarray((self.albedo * 255 + .5).astype("u1"), "RGBA")
-        nm = Image.fromarray((self.normal * 255 + .5).astype("u1"), "RGB")
-        if size != im.size:
-            im, nm = im.resize(size, Image.LANCZOS), nm.resize(size, Image.LANCZOS)
-        b1, b2 = io.BytesIO(), io.BytesIO()
-        im.save(b1, "WEBP", quality=90, alpha_quality=90, method=5); nm.filter(ImageFilter.GaussianBlur(.6)).save(b2, "JPEG", quality=88)
-        imgs = [{"bufferView": buf(np.frombuffer(b1.getvalue(), "u1")), "mimeType": "image/webp"}, {"bufferView": buf(np.frombuffer(b2.getvalue(), "u1")), "mimeType": "image/jpeg"}]
-        gl = self.s.get("gloss", 0.)
-        pbr = lambda r, m=0.: {"baseColorTexture": {"index": 0}, "metallicFactor": m, "roughnessFactor": r}
-        nt = lambda sc: {"index": 1, "scale": sc}
-        mats = [{"name": "body", "pbrMetallicRoughness": pbr(.82 - .34 * gl, .35 * gl), "normalTexture": nt(.9)},
-                {"name": "plumage", "pbrMetallicRoughness": pbr(.78 - .32 * gl, .3 * gl), "normalTexture": nt(.7), "alphaMode": "MASK", "alphaCutoff": .42, "doubleSided": True},
-                {"name": "horn", "pbrMetallicRoughness": pbr(.28), "normalTexture": nt(.35)}]
-        g = {"asset": {"version": "2.0", "generator": "birdgen"}, "scene": 0, "scenes": [{"nodes": [0, nb]}], "nodes": nodes, "meshes": [{"primitives": prims}], "skins": [skin], "animations": anims, "materials": mats,
-             "textures": [{"source": 0, "sampler": 0}, {"source": 1, "sampler": 0}], "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}], "images": imgs, "accessors": accs, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
-        while len(blob) % 4:
-            blob.append(0)
-        g["buffers"][0]["byteLength"] = len(blob)
-        js = json.dumps(g, separators=(",", ":")).encode(); js += b" " * (-len(js) % 4)
-        with open(path, "wb") as fh:
-            fh.write(struct.pack("<4sII", b"glTF", 2, 28 + len(js) + len(blob))); fh.write(struct.pack("<I4s", len(js), b"JSON")); fh.write(js)
-            fh.write(struct.pack("<I4s", len(blob), b"BIN\0")); fh.write(blob)
-        return tris
-
 
 def euler_quat(e):
     """Повороты вокруг Y (рыскание), затем X, затем Z: q = qy·qx·qz."""

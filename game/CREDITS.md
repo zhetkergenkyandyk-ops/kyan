@@ -12,9 +12,33 @@
 
 Символы способностей, снаряжения и интерфейса — набор [game-icons.net](https://game-icons.net), авторы [перечислены здесь](https://github.com/game-icons/icons/blob/master/license.txt) (Lorc, Delapouite и другие). Перекрашены и помещены на фон из коры. **Эту строку нужно сохранить в игре при распространении** — таково условие CC BY 3.0.
 
+## Птицы — настоящие 3D-модели
+
+Модели собраны из набора [Objaverse](https://objaverse.allenai.org) (исходно — Sketchfab). Скрипты `tools/birds` их изменили: выровняли, разложили крылья, упростили сетку, поставили общий скелет с анимациями, перекрасили под вид.
+
+| Модель | Автор | Лицензия | Где в игре |
+|---|---|---|---|
+| [Eagle](https://sketchfab.com/3d-models/684b0add75d64726bcb7c5bc8e745d39) | Rainbow907 | CC BY 4.0 | беркут, скопа, аргентавис |
+| [Eagle](https://sketchfab.com/3d-models/562526b4442e4971affaec5c32c54a09) | cahyotris | CC BY 4.0 | белоголовый орлан |
+| [Day 20 - Snowy Owl](https://sketchfab.com/3d-models/745c105544784b9a80bbec49cccd1580) | Lilly! | CC BY 4.0 | белая сова |
+| [Crow](https://sketchfab.com/3d-models/d5a9b0df4da3493688b63ce42c8a83e2) | Alexei Ostapenko | CC BY 4.0 | ворон, сорока, павлин, лирохвост, крылья тукана |
+| [Seagull](https://sketchfab.com/3d-models/dc42ffc81c86480e9e7f7752fa134174) | Dayvable | CC BY 4.0 | альбатрос, крылья тупика |
+| [seagull v1](https://sketchfab.com/3d-models/f3fa166ff6bd4ffe8133f6f6eed74d64) | Julian Johnson-Mortimer | CC BY 4.0 | пеликан, крылья лебедя |
+| [Toucan Bird](https://sketchfab.com/3d-models/eb77223ebfd946e69fb58ffe9ad32adf) | sevketkabatas | CC BY 4.0 | тукан токо |
+| [Scarlet Macaw](https://sketchfab.com/3d-models/0bb61160866b4811bd79b6d11e3d8907) | Mateus Schwaab | CC BY 4.0 | красный ара |
+| [stork](https://sketchfab.com/3d-models/224ec84e92424611a1ba9178b663be0b) | chernyi.r | CC BY 4.0 | журавль, фламинго, лебедь |
+| [Swallow-tailed Hummingbird](https://sketchfab.com/3d-models/db761226ef2b41b5b6dbdae5a80e715b) | gelmi.com.br | CC BY 4.0 | колибри |
+| [bird fly](https://sketchfab.com/3d-models/a2a614daf8cd4b469859f231d5fd6514) | mr.film | CC BY 4.0 | дятел, воробей, скворец, сойка, крылья зимородка |
+| [北極海鸚](https://sketchfab.com/3d-models/65084cd519324260acccc6256c4d23aa) | irvinlin | CC BY 4.0 | тупик |
+| [Common Kingfisher](https://sketchfab.com/3d-models/9dcdf52fc1fc4d8dbbbabfff3b6ef887) | Alejandro Guzmán | CC BY-SA 4.0 | зимородок |
+
+Модель зимородка `kingfisher.glb` распространяется на условиях CC BY-SA 4.0, как и её исходник (фото-основа — Andreas Trepte, CC BY-SA 2.5).
+
+Сапсан (`peregrine_falcon.blend`), филин и сипуха (`OWL.blend`), гарпия и кондор (`EAGLE_2.OBJ`) сделаны из файлов, которые прислал владелец игры; стриж — тоже из файла сапсана. Автор и лицензия этих трёх файлов в них не указаны: перед публикацией игры их нужно проверить.
+
 ## Сделано для этой игры
 
-- 29 моделей птиц — `tools/birds`: тело, перья, раскраска и анимация строятся по описанию вида.
+- Анимации птиц, окраска видов и отдельные детали (клюв пеликана, хохолки, шлейф павлина, хвост лирохвоста) — `tools/birds`.
 - Рельеф пяти локаций — `tools/maps`: шум, гидравлическая эрозия, тропы.
 - Гнёзда и яйца — `tools/build_props.py`.
 - Все звуки и музыка — синтез в `tools/build_audio.py`.

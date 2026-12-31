@@ -23,7 +23,7 @@ COLS, CELL = int(os.environ.get("COLS", 5)), 512
 
 def one_wing(src, dst):
     """Копия модели без дальнего крыла и без кончика ближнего: на портрете они торчали бы из-за клюва и залезали к соседям."""
-    b = open(src, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); ks = [i for i, x in enumerate(j["nodes"]) if x.get("name") in ("shR", "elL")]
+    b = open(src, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); ks = [i for i, x in enumerate(j["nodes"]) if x.get("name") in ("shR", "shL")]
     for k in ks:
         j["nodes"][k]["scale"] = [.01] * 3
     for a in j["animations"]:

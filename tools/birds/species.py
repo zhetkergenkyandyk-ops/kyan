@@ -209,7 +209,7 @@ sp("lyrebird", span=76, body=(27, 13, 13), neck=(8, 6.8), head=(6.6, 5, 5), col=
    beak=dict(l=3.6, d=1.3, w=1.2, hook=.2, arch=.3, c=beak("#33302e", "#18171a", .5, .3)), eye=dict(r=.6, c="#24160d", ring="#3a4c60", lid=.35),
    wing=dict(type="round", chord=19, ns=12, prim=solid("#6b4630"), sec=solid("#774c30"), covg_c="#7f5434", covm_c="#6f4c35", lesser="#604636", under="#7d6a59", pw=.22),
    tail=dict(l=24, w=3.6, shape="round", c=solid("#4b3a2e"), cov="#5a4636", fan=.4, n=8), leg=dict(l=10, r=.55, toe=6, c="#4d4a48", curl=.5, claw=.4),
-   train=dict(n=14, l=52, w=6.5, fan=.44, rows=1, up=.18, bend=.10), spec=(solid("#dcd8cf"), dict(tip="strap", fray=2.4, vein=.5, seed=21, pale=.6)),
+   train=dict(n=14, l=52, w=6.5, fan=.44, rows=1, up=.18, bend=.10), spec=(lambda t, x: mix(fill(t.shape, "#8b7763"), st(.25, .8, t), rgb("#d3ccbf")), dict(tip="plume", seed=21, pale=.4)),
    lyre=dict(l=58, w=6.4), spec2=(lambda t, x: mix(mix(fill(t.shape, "#cfc8bb"), st(.1, .6, np.sin(t * 60)) * (x > 0), rgb("#9c4f27")), st(.86, .93, t), rgb("#1c1613")), dict(tip="strap", seed=22, fray=.6)),
    arm=(.16, .22, .17), flap=dict(amp=.75, bias=.14))
 
