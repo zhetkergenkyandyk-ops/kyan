@@ -2,7 +2,7 @@
 local W = require("res://scripts/world.lua")
 local F = require("res://scripts/fx.lua")
 local B = {on = true}
-local sin, cos, atan, sqrt, max, min, floor, pi, rnd = math.sin, math.cos, math.atan, math.sqrt, math.max, math.min, math.floor, math.pi, math.random
+local sin, cos, atan, sqrt, max, min, abs, floor, pi, rnd = math.sin, math.cos, math.atan, math.sqrt, math.max, math.min, math.abs, math.floor, math.pi, math.random
 local V, C = Vector3, Color
 local D = "res://assets/blood/splat"
 -- сколько пятен каждого вида держать: 1–2 обычные, 3 и 7 лужи, 4 и 6 мелкие, 5 косой мазок
@@ -15,10 +15,10 @@ function B.init(r)
   root = F.mk("Node3D", r, {name = "Кровь"}); pool, spray, mist, drip, queue, live = {}, {i = 0}, {i = 0}, {i = 0}, {}, {}
   if not B.on then return end
   for k, n in ipairs(COUNT) do pool[k] = {i = 0}; for i = 1, n do pool[k][i] = {n = decal(root, k, V(1, 3, 1))} end end
-  for i = 1, 12 do spray[i] = F.mk("GPUParticles3D", root, {emitting = false, one_shot = true, position = V(0, -200, 0), amount = 46, lifetime = 1.1, explosiveness = .96, emission_shape = 1, emission_radius = .16, spread = .55, initial_velocity_min = 2, initial_velocity_max = 9.5, gravity = V(0, -13, 0), damping = .5,
-    draw_mode = 1, texture = "res://ui/p_blood.png", scale_start = .20, scale_end = .10, size_randomness = .85, stretch = .035, spin = 0, color_start = C(.42, .36, .36, 1), color_end = C(.30, .26, .26, .95), emission_energy = .55, lit = true, collide_floor = true, bounce = 0, friction = 10}) end
+  for i = 1, 12 do spray[i] = F.mk("GPUParticles3D", root, {emitting = false, one_shot = true, position = V(0, -200, 0), amount = 60, lifetime = 1.1, explosiveness = .9, emission_shape = 1, emission_radius = .22, spread = .7, initial_velocity_min = 1.5, initial_velocity_max = 11, gravity = V(0, -13, 0), damping = .5,
+    draw_mode = 1, texture = "res://ui/p_blood.png", scale_start = .11, scale_end = .06, size_randomness = .9, stretch = .03, spin = 0, color_start = C(.42, .36, .36, 1), color_end = C(.30, .26, .26, .95), emission_energy = .55, lit = true, collide_floor = true, bounce = 0, friction = 10}) end
   for i = 1, 6 do mist[i] = F.mk("GPUParticles3D", root, {emitting = false, one_shot = true, position = V(0, -200, 0), amount = 14, lifetime = .7, explosiveness = 1, emission_shape = 1, emission_radius = .25, spread = 1.1, initial_velocity_min = .6, initial_velocity_max = 3.2, gravity = V(0, -1.6, 0), damping = 2.5, turbulence = 1.5,
-    draw_mode = 1, texture = "res://ui/p_bloodmist.png", scale_start = .5, scale_end = 1.5, spin = 1, color_start = C(.5, .42, .42, .5), color_end = C(.4, .34, .34, 0), emission_energy = .5, lit = true}) end
+    draw_mode = 1, texture = "res://ui/p_bloodmist.png", scale_start = .5, scale_end = 1.5, spin = 1, color_start = C(.42, .34, .34, .30), color_end = C(.34, .28, .28, 0), emission_energy = .5, lit = true}) end
   for i = 1, 8 do drip[i] = F.mk("GPUParticles3D", root, {emitting = false, one_shot = true, position = V(0, -200, 0), amount = 4, lifetime = 2.2, explosiveness = .3, emission_shape = 1, emission_radius = .12, spread = .3, direction = V(0, -1, 0), initial_velocity_min = .1, initial_velocity_max = .8, gravity = V(0, -13, 0),
     draw_mode = 1, texture = "res://ui/p_blood.png", scale_start = .11, scale_end = .09, stretch = .03, color_start = C(.42, .36, .36, 1), color_end = C(.40, .34, .34, 1), emission_energy = .55, lit = true, collide_floor = true, bounce = 0, friction = 10}) end
 end
@@ -32,7 +32,9 @@ local function splat(k, x, z, s, yaw)
   if h < .02 then F.wave(x, .06, z, s * .8, C(.55, .06, .05), 1.4, true); return end                  -- на воде — расходящийся красный круг
   local p = pool[k]; if not p or #p == 0 then return end
   local q = take(p); local n = q.n; q.t, q.s, q.grow = 0, s, (k == 3 or k == 7) and 1.6 or .12; q.x, q.y, q.z = x, h, z; live[q] = true
-  n.position = V(x, h, z); n.rotation = V(0, yaw or rnd() * 6.28, 0); n.opacity = 1; n.roughness = .6; n.modulate = C(.72, .43, .23, 1); n.size = V(s * .3, 3, s * .3); n.visible = true
+  -- проекция тонкая: пятно ложится на землю и не заливает птицу или зверя, что стоит на нём; на склоне толще
+  local sl = max(abs(W.height(x + s * .5, z) - W.height(x - s * .5, z)), abs(W.height(x, z + s * .5) - W.height(x, z - s * .5))); q.hh = .36 + sl * 1.3 + s * .08
+  n.position = V(x, h - .06, z); n.rotation = V(0, yaw or rnd() * 6.28, 0); n.opacity = 1; n.roughness = .6; n.modulate = C(.40, .13, .08, 1); n.size = V(s * .3, q.hh, s * .3); n.visible = true
 end
 
 -- капля летит от раны и падает: где и когда — считаем сразу
@@ -50,14 +52,14 @@ local function stain(u, n)                                                      
   for i = 1, 3 do
     local d = v.stains[i]
     if i <= n and not d then
-      d = decal(v.root, ({5, 2, 1})[i], V(w * ({.34, .30, .42})[i], w * .34, w * ({.34, .30, .42})[i])); d.position = V(w * ({.07, -.09, .02})[i], w * .05, w * ({-.10, .02, .10})[i]); d.rotation = V(0, i * 2.1, ({-.5, .6, .1})[i]); d.normal_fade = 0; d.edge_fade = .1; d.roughness = .6; d.modulate = C(.75, .65, .65, 1); v.stains[i] = d
+      d = decal(v.root, ({5, 2, 1})[i], V(w * ({.36, .30, .34})[i], w * .4, w * ({.36, .30, .34})[i])); d.position = V(w * ({.10, -.13, .22})[i], w * .05, w * ({-.06, .02, .05})[i]); d.rotation = V(0, i * 2.1, ({-.5, .6, .1})[i]); d.normal_fade = 0; d.edge_fade = .1; d.roughness = .6; d.modulate = C(.55, .2, .14, 1); v.stains[i] = d
     end
     if d and d.visible ~= (i <= n) then d.visible = i <= n end
   end
 end
 
 local function burst(u, dx, dy, dz, k)
-  local n = take(spray); n.position = V(u.x, u.y, u.z); n.direction = V(dx, dy + .25, dz); n.scale_start = .20 * (.6 + k * .5); n.scale_end = .10 * (.6 + k * .5); n.initial_velocity_max = 6 + 5 * k; n.floor_height = W.floor(u.x, u.z) + .04; n:restart(); n.emitting = true
+  local n = take(spray); n.position = V(u.x, u.y, u.z); n.direction = V(dx, dy + .25, dz); n.scale_start = .11 * (.6 + k * .5); n.scale_end = .06 * (.6 + k * .5); n.initial_velocity_max = 7 + 5 * k; n.floor_height = W.floor(u.x, u.z) + .04; n:restart(); n.emitting = true
   if k > .45 then n = take(mist); n.position = V(u.x, u.y, u.z); n.direction = V(dx, dy + .2, dz); n.scale_start = .45 * (.5 + k * .6); n.scale_end = 1.3 * (.5 + k * .6); n:restart(); n.emitting = true end
 end
 
@@ -91,9 +93,9 @@ function B.update(dt, S)
   end
   for q in pairs(live) do                                                                   -- растекается, сохнет, темнеет, исчезает
     q.t = q.t + dt; local n, t = q.n, q.t
-    if t < q.grow + .2 then local g = min(1, .3 + .7 * (t / q.grow) ^ .5); n.size = V(q.s * g, 3, q.s * g)
+    if t < q.grow + .2 then local g = min(1, .3 + .7 * (t / q.grow) ^ .5); n.size = V(q.s * g, q.hh, q.s * g)
     elseif t > 46 then n.visible = false; live[q] = nil
-    elseif t - (q.u or 0) > .5 or t < (q.u or 0) then q.u = t; local d = min(1, t / 22); n.roughness = .6 + .3 * d; local c = .72 - .36 * d; n.modulate = C(c, c * (.6 + .15 * d), c * (.32 + .18 * d), 1); n.opacity = t > 40 and max(0, 1 - (t - 40) / 6) or 1 end
+    elseif t - (q.u or 0) > .5 or t < (q.u or 0) then q.u = t; local d = min(1, t / 22); n.roughness = .6 + .3 * d; local c = .40 - .18 * d; n.modulate = C(c, c * (.33 + .25 * d), c * (.2 + .2 * d), 1); n.opacity = t > 40 and max(0, 1 - (t - 40) / 6) or 1 end
   end
 end
 

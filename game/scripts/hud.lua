@@ -214,7 +214,7 @@ function H.update(dt)
   for i = #H.feed, 1, -1 do H.feed[i].t = H.feed[i].t - dt; if H.feed[i].t <= 0 then table.remove(H.feed, i); H.fd = true end end
   if H.fd then H.fd = false; for i, r in ipairs(H.rows) do local q = H.feed[i]; r.c.visible = q ~= nil; if q then r.p1.texture = "res://ui/" .. pic(q.k); r.p2.texture = "res://ui/" .. pic(q.v); r.n1.text = name(q.k); r.n2.text = name(q.v); r.n1.font_color = q.c1; r.n2.font_color = q.c2; r.g.texture = "res://ui/glyph/" .. q.g .. ".png"; r.bg.texture = q.me and "res://ui/panel_hot.png" or "res://ui/slot.png" end end end
   -- раны
-  H.bs = me.dead and 0 or max(r < .3 and .55 or r < .5 and .25 or 0, (H.bs or 0) - dt * .22); H.bscr.modulate = C(1, 1, 1, BLOOD.on and H.bs * .92 or 0)
+  H.bs = me.dead and 0 or max(r < .3 and .7 or r < .5 and .25 or 0, (H.bs or 0) - dt * .22); H.bscr.modulate = C(.55, .42, .42, BLOOD.on and H.bs * .92 or 0)
   H.hurt_a = max(0, (H.hurt_a or 0) - dt * 1.1); H.hurt.modulate = C(.85, .05, .02, (BLOOD.on and .45 or 1) * max(H.hurt_a * .8, (not me.dead and r < .3) and (.35 + .2 * sin(H.t * 6)) or 0))
   set(H.dead, "visible", me.dead and not S.over); if me.dead then set(H.dt, "text", "Возрождение через " .. max(1, math.ceil(me.respawn))) end
   set(H.hint, "text", H.open and "" or me.points > 0 and "Есть очко умения: 1 — «" .. me.def.q.name .. "», 2 — «" .. me.def.e.name .. "»" or H.can_shop() and (prep or me.gold > 450) and "B — снаряжение" or "")

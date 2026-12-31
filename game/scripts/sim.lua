@@ -432,11 +432,13 @@ local function pose(u, dt)
   local st = u.st
   if u.dead then
     local t = S.t - u.died
-    if t > 2.4 then if v.root.visible then v.root.visible = false end; return end
-    u.vy = max(-24, (u.vy or 0) - 20 * dt); u.x, u.y, u.z = u.x + u.vx * dt * .6, max(W.floor(u.x, u.z) + .3, u.y + u.vy * dt), u.z + u.vz * dt * .6
-    if not u.landed and u.y <= W.floor(u.x, u.z) + .32 then u.landed = true; G.land(u) end
+    if t > (u.hero and 6 or 2.4) then if v.root.visible then v.root.visible = false end; return end
+    local low = .02 + (u.span or u.kind == "boss" and 6 or 1.2) * .075
+    if u.landed then u.vx, u.vy, u.vz = 0, 0, 0; u.y = W.floor(u.x, u.z) + low; local q = min(1, dt * 9); u.pitch, u.roll = u.pitch - u.pitch * q, u.roll - u.roll * q        -- лежит, где упала
+    else u.vy = max(-24, (u.vy or 0) - 20 * dt); u.x, u.y, u.z = u.x + u.vx * dt * .6, max(W.floor(u.x, u.z) + low, u.y + u.vy * dt), u.z + u.vz * dt * .6; u.yaw = u.yaw + dt * 3
+      if u.y <= W.floor(u.x, u.z) + low + .02 then u.landed = true; G.land(u) end end
     if v.anim ~= "death" then v.anim = "death"; v.m.animation_loop = false; v.m.animation = "death"; v.m.animation_speed = 1 end
-    v.root.position = V(u.x, u.y, u.z); v.root.rotation = V(u.pitch, u.yaw + t * 3, u.roll); return
+    v.root.position = V(u.x, u.y, u.z); v.root.rotation = V(u.pitch, u.yaw, u.roll); return
   end
   local hs = sqrt(u.vx * u.vx + u.vz * u.vz); local sp = sqrt(hs * hs + u.vy * u.vy)
   local ty = (u.player or sp < 3 or u.lock > 0) and atan(-u.ax, -u.az) or atan(-u.vx, -u.vz)

@@ -78,7 +78,7 @@ local function beasts(dt, cx, cz)
   st.cyc = st.cyc + 1; local heroes = L.fight and S.heroes or {}
   for i, b in ipairs(st.beasts) do
     local dx, dz = b.x - cx, b.z - cz; local d2 = dx * dx + dz * dz
-    if (i + st.cyc) % 20 == 0 or not b.set then local v = d2 < 190 * 190; if v ~= b.vis then b.vis = v; b.n.visible = v end; if not b.set then b.set = true; place(b) end end
+    if (i + st.cyc) % 5 == 0 or not b.set then local v = d2 < 190 * 190; if v ~= b.vis then b.vis = v; b.n.visible = v end; if not b.set then b.set = true; place(b) end end
     if d2 < 130 * 130 then
       local w = WALK[b.k]; b.t = b.t - dt
       if w and (i + st.cyc) % 6 == 0 then                                                  -- испуг: рядом низко пролетела птица
