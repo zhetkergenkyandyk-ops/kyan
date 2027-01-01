@@ -17,7 +17,7 @@ local V, C, K = Vector3, Color, U.col
 local sin, cos, max, min = math.sin, math.cos, math.max, math.min
 local ok, T = pcall(require, "res://autotest.lua"); if not ok or type(T) ~= "table" then T = nil end   -- только для проверок разработчика
 
-local cfg = {bird = "peregrine", map = "alps", mode = "war", team = 1, diff = 2, v = 2, quality = 2, scale = 1, dyn = true, assist = 1, full = true, vol = .6, music = .4, sens = 1, inv = false, blood = true, stat = {win = 0, games = 0, best = 0}}
+local cfg = {bird = "peregrine", map = "alps", mode = "war", team = 1, diff = 2, v = 3, quality = 2, scale = 1.5, dyn = true, fps = 60, assist = 1, full = true, vol = .6, music = .4, sens = 1, inv = false, blood = true, stat = {win = 0, games = 0, best = 0}}
 local state, map, map_id, cam, ui, arena, load_ui, show, music = "boot", nil, nil, nil, nil, nil, nil, nil, {}
 local TIPS = {"Сапсан бьёт тем сильнее, чем выше и дальше начал пике.", "Колибри в «Неуловимости» пролетает даже сквозь выстрелы вышек.", "Восходящие потоки возвращают силы и ускоряют — ищите столбы перьев.", "Вышка сперва бьёт стайных птиц. Не летите вперёд своей стаи.", "Монеты улучшают птицу в любой миг: V — всё понемногу, 1–7 — одно на выбор.", "Упала хоть одна вышка — главное гнездо открыто для удара.", "В воду можно нырнуть: там рыба, она лечит и даёт монеты. Но воздух кончается.", "Тупик и пеликан плавают лучше всех. Колибри под водой беспомощна.", "Удар сверху по нырнувшей птице вдвое слабее: вода гасит его.", "Держите левую кнопку мыши — птица сама догонит цель и ударит.", "Нажмите колесо мыши или R: камера сама будет следить за врагом.", "Боты не видят сквозь скалы и за спиной. Заходите сзади.", "Способности тратят выносливость — не сжигайте её всю на рывок.",
   "Дятел разбирает вышки быстрее всех.", "Удар о скалу на скорости ранит. Тормозите заранее.", "Аргентавис жил шесть миллионов лет назад, а размах его крыльев был около семи метров.", "Семена на клавише F лечат прямо в полёте.", "Филин из невидимости бьёт втрое сильнее.", "Лирохвост повторяет последнюю способность врага. Следите за чужими ходами."}
@@ -31,7 +31,8 @@ local function apply()
   G.on = cfg.blood ~= false; F.volume, F.music = cfg.vol, cfg.music; P.sens, P.invert, P.assist = cfg.sens, cfg.inv, (cfg.assist or 1) * (Y.on and 1.35 or 1)
   local low = cfg.dyn and cfg.low or 0; Q.set(max(0, cfg.quality - low), map and map:get_node_or_null("Окружение"))
   if not T then
-    ProjectSettings.set_setting("rendering/render_scale", cfg.scale); ProjectSettings.set_setting("rendering/dynamic_resolution", cfg.dyn); ProjectSettings.set_setting("display/window/fullscreen", cfg.full) end
+    local top = (cfg.fps or 60) == 0 and min(cfg.scale, 1) or cfg.scale                    -- без предела кадров запас видеокарты идёт в кадры, с пределом — в чёткость
+    ProjectSettings.set_setting("rendering/render_scale", cfg.dyn and top or min(cfg.scale, 1)); ProjectSettings.set_setting("rendering/target_fps", cfg.fps and cfg.fps > 0 and cfg.fps or 60); ProjectSettings.set_setting("display/window/frame_limit", cfg.fps or 60); ProjectSettings.set_setting("rendering/dynamic_resolution", cfg.dyn); ProjectSettings.set_setting("display/window/fullscreen", cfg.full) end
   if map then local e = map:get_node_or_null("Окружение"); if e then e.motion_blur = .12 end end
   if music.a then music.a.volume_db = F.db(cfg.music * (music.kind == "battle" and .55 or .8)); music.b.volume_db = F.db(cfg.vol * .55) end
 end
@@ -125,8 +126,8 @@ function _connection_failed(why) X.close(); N.net_err = why; if state == "menu" 
 function _disconnected(why) X.close(); N.net_err = why ~= "" and why or "Связь с хозяином потеряна"; if state == "match" or state == "end" then to_menu() elseif state == "menu" then N.show("net") end end
 
 function _ready()
-  math.randomseed(os and os.time and os.time() or 7); local s = load_data("bitva_stay", nil); if s and not T then if s.v ~= 2 then s.quality, s.scale, s.dyn, s.v = nil, nil, nil, nil end; for k, v in pairs(s) do cfg[k] = v end end;      -- старые настройки графики были слишком тяжёлыми: берём новые
-  if Y.on then if not (s and s.quality) then cfg.quality, cfg.scale, cfg.dyn = 0, .67, true end; P.touch, U.touch = true, true end
+  math.randomseed(os and os.time and os.time() or 7); local s = load_data("bitva_stay", nil); if s and not T then if s.v ~= 3 then if s.v ~= 2 then s.quality, s.dyn = nil, nil end; if s.scale == 1 then s.scale = nil end; s.low, s.v = 0, nil end; for k, v in pairs(s) do cfg[k] = v end end;      -- старые настройки графики были слишком тяжёлыми: берём новые
+  if Y.on then if not (s and s.quality) then cfg.quality, cfg.scale, cfg.dyn = 0, .67, true end; if cfg.scale > 1 then cfg.scale = .67 end; P.touch, U.touch = true, true end
   if T and T.cfg then for k, v in pairs(T.cfg) do cfg[k] = v end end
   cfg.name = cfg.name or M.NAMES[math.random(#M.NAMES)]; cam = F.mk("Camera3D", self, {current = true, fov = 60, near = .12, far = 5000}); ui = U.full(self); if T and T.begin then T.begin(cam) end; F.sound_init(self); loading(cfg.map, "Просыпается лес…"); state = "load"
   go(function() wait(.12); if T and T.direct then state = "boot"; start_match(); return end; use_map(cfg.map); wait(.05); build_menu(); if load_ui then load_ui:queue_free(); load_ui = nil end; if T and T.menu then T.menu(self, N, start_match) end end)
@@ -142,7 +143,7 @@ function _process(dt)
     if Input.is_action_just_pressed("shop") and (H.open == nil or H.open == "shop") then H.toggle("shop") end
     if Y.on then Y.step(dt) end; X.air = X.role == "host"; if T and T.step then T.step(dt) elseif not (me.bot) then P.control(me, dt, H.open) end; X.air = false
   end
-  if state == "match" and cfg.dyn and not T then Q.watch(Time.get_ticks_msec(), function() cfg.low = (cfg.low or 0) + 1; save(); apply() end) end
+  if state == "match" and cfg.dyn and not T then Q.watch(Time.get_ticks_msec(), cfg.fps or 60, function() cfg.low = (cfg.low or 0) + 1; save(); apply() end) end
   local n = dt > .034 and 2 or 1
   if X.on and X.role == "guest" then for _ = 1, n do X.step(dt / n) end
   elseif X.on then X.air = true; for _ = 1, n do X.drive(dt / n); M.step(dt / n) end; X.air = false; X.cast(dt)

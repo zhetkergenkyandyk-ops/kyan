@@ -25,7 +25,7 @@ function Y.build(H, root, me)
   local at = Y.b.attack; H.acd = U.rect(at.c, 40, 40, 136, 136, C(.02, .04, .02, .45)); H.acz, H.aco = 136, 40
   -- улучшить всё, семена и монеты — у полосы здоровья
   local g = U.box(T, -490, -24, 190, 118, 7); U.nine(g, "panel_green", 0, 0, 190, 118); H.gold = U.label(g, "600", 12, 10, 120, 44, 34, K.gold, 2); U.img(g, "glyph/seed.png", 138, 16, 34, 34, 0, K.gold); U.label(g, "УЛУЧШИТЬ", 0, 56, 190, 30, 22, K.text, 1); Y.pr = U.label(g, "", 0, 84, 190, 24, 17, K.gold, 1); Y.up = g
-  local s = U.box(T, 450, -24, 100, 118, 7); U.nine(s, "slot", 0, 0, 100, 118); Y.si = U.img(s, "icons/item_seeds.png", 16, 10, 68, 68); Y.sn = U.label(s, "", 0, 80, 100, 30, 20, K.text, 1); Y.seed = s
+  local s = U.box(T, -338, -24, 100, 118, 7); U.nine(s, "slot", 0, 0, 100, 118); Y.si = U.img(s, "icons/item_seeds.png", 16, 10, 68, 68); Y.sn = U.label(s, "", 0, 80, 100, 30, 20, K.text, 1); Y.seed = s
   -- верхний угол: пауза, таблица, улучшения по одному
   Y.top = {}; for i, q in ipairs({{"menu", "glyph/exit.png"}, {"board", "glyph/crown.png"}, {"shop", "glyph/star.png"}}) do local c = U.box(T, -24 - (i - 1) * 100, 16, 88, 88, 2); U.nine(c, "slot", 0, 0, 88, 88); U.img(c, q[2], 20, 20, 48, 48, 0, C(.95, .92, .8)); Y.top[q[1]] = c end
   -- рычаг
@@ -36,7 +36,7 @@ local function inside(x, y, X, Y0, w, h) return x >= X and x < X + w and y >= Y0
 -- что под пальцем
 local function what(x, y, W, HH)
   if y < 116 then for i, k in ipairs({"menu", "board", "shop"}) do if inside(x, y, W - 24 - 88 - (i - 1) * 100 - 6, 4, 100, 112) then return k end end end
-  if inside(x, y, W / 2 - 490 - 95, HH - 150, 190, 150) then return "buyall" end; if inside(x, y, W / 2 + 450 - 50, HH - 150, 100, 150) then return "seeds" end
+  if inside(x, y, W / 2 - 490 - 95, HH - 150, 190, 150) then return "buyall" end; if inside(x, y, W / 2 - 338 - 52, HH - 150, 104, 150) then return "seeds" end
   local best, bs; for k, q in pairs(SPOT) do local dx, dy = x - W - q[1], y - HH - q[2]; local d = sqrt(dx * dx + dy * dy) / q[3]; if d < 1.16 and (not bs or d < bs) then best, bs = k, d end end
   return best or (x < W * .42 and y > HH * .32 and "joy") or "look"
 end

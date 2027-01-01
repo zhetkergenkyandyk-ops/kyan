@@ -39,10 +39,12 @@ end
 -- если кадров не хватает даже при сниженной чёткости — на ступень проще; вернуть можно в настройках
 local acc, cnt, bad, last = 0, 0, 0, nil
 function Q.reset() acc, cnt, bad, last = 0, 0, 0, nil end
-function Q.watch(now, lower)                                                              -- now — мс настоящего времени
+function Q.watch(now, limit, lower)                                                              -- now — мс настоящего времени
   if last then local d = now - last; if d < 400 then acc = acc + d; cnt = cnt + 1 end end; last = now
   if acc < 3000 then return end
   local fps = cnt * 1000 / acc; acc, cnt = 0, 0; Q.fps = fps
-  if fps < 44 and Q.lvl > 0 then bad = bad + (fps < 28 and 2 or 1); if bad >= 2 then bad = -1; lower(Q.lvl - 1, fps) end else bad = math.max(0, bad - 1) end
+  local goal = limit > 0 and math.min(limit, 60) or 60; local cpu, gpu = Engine.get_frame_cost()                -- процессор не успевает, а видеокарта свободна: упрощать картинку бесполезно
+  if gpu > 0 and gpu < cpu * .7 and gpu < 700 / goal then bad = 0; return end
+  if fps < goal * .73 and Q.lvl > 0 then bad = bad + (fps < goal * .47 and 2 or 1); if bad >= 2 then bad = -1; lower(Q.lvl - 1, fps) end else bad = math.max(0, bad - 1) end
 end
 return Q

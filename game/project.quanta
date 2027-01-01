@@ -8,7 +8,7 @@ run/main_scene = "res://main.tscn"
 window/width = 1920
 window/height = 1080
 window/fullscreen = true
-window/frame_limit = -1
+window/frame_limit = 60
 debug/poly_counter = false
 
 [time]
