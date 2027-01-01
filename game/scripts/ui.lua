@@ -18,7 +18,8 @@ function U.nine(parent, tex, x, y, w, h, a, col) return mk("NinePatchRect", pare
 function U.img(parent, tex, x, y, w, h, a, mod, mode) return mk("TextureRect", parent, pos({texture = "res://ui/" .. tex, stretch_mode = mode or 1, modulate = mod or C(1, 1, 1, 1)}, x, y, w, h, a)) end
 -- выравнивание al: 0 слева, 1 центр, 2 справа
 function U.label(parent, text, x, y, w, h, size, col, al, a, o)
-  local p = pos({text = text, font_size = size or 22, font_color = col or K.text, horizontal_alignment = al or 0, vertical_alignment = 1, outline = true, outline_size = .045, outline_color = C(.02, .04, .02, .75)}, x, y, w, h, a)
+  size = size or 22; if U.touch and size < 21 then size = math.min(21, math.floor(size * 1.22 + .5)) end      -- на телефоне мелкий текст крупнее
+  local p = pos({text = text, font_size = size, font_color = col or K.text, horizontal_alignment = al or 0, vertical_alignment = 1, outline = true, outline_size = .045, outline_color = C(.02, .04, .02, .75)}, x, y, w, h, a)
   if o then for k, v in pairs(o) do p[k] = v end end
   return mk("Label", parent, p)
 end

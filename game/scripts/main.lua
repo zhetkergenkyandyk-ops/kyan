@@ -99,7 +99,7 @@ local function start_match(plan)
     P.init(arena, cam); local me = S.player or S.heroes[3]; S.player = me; me.player = true; P.sx = nil; P.pos = nil; P.face(S.bases[me.team].f); P.under = false; H.ping = X.role == "guest" and function() return multiplayer.get_ping(1) end or nil; H.build(ui, me); H.root.visible = false; H.leave = function() if X.role == "guest" then multiplayer.stop(); X.close() end; to_menu() end; S.on.finish = function(t)
       cfg.stat.games = cfg.stat.games + 1; if t == me.team then cfg.stat.win = cfg.stat.win + 1 end; cfg.stat.best = max(cfg.stat.best or 0, me.kills); save(); state = "end"; H.finish(t, to_menu, X.role and "ВЕРНУТЬСЯ В КОМНАТУ") end
     if X.role == "host" then X.begin() elseif X.role == "guest" and plan then X.join_match(); X.ready() end
-    play_music("battle", id); wait(.1); S.draw(.01); P.camera(me, .02); L.step(.02, cam, true); if not (T and T.auto) then for _ = 1, 30 do wait(.001) end end; load_ui:queue_free(); load_ui = nil; H.root.visible = true; state = "match"; Q.reset(); Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED); H.announce(M.mode.name, N.map[id].name .. (Y.on and ". Монеты улучшают птицу" or ". Монеты улучшают птицу: клавиша V"), K.gold); if T and T.ready then T.ready(self, S, M, P, H, F, X) end
+    play_music("battle", id); wait(.1); S.draw(.01); P.camera(me, .02); L.step(.02, cam, true); if not T then for _ = 1, 30 do wait(.001) end end; load_ui:queue_free(); load_ui = nil; H.root.visible = true; state = "match"; Q.reset(); Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED); H.announce(M.mode.name, N.map[id].name .. (Y.on and ". Монеты улучшают птицу" or ". Монеты улучшают птицу: клавиша V"), K.gold); if T and T.ready then T.ready(self, S, M, P, H, F, X) end
     if wait_plan then start_match(wait_plan) elseif plan and X.role ~= "host" and not X.on then to_menu() end
   end)
 end
@@ -126,7 +126,7 @@ function _disconnected(why) X.close(); N.net_err = why ~= "" and why or "Свя�
 
 function _ready()
   math.randomseed(os and os.time and os.time() or 7); local s = load_data("bitva_stay", nil); if s and not T then if s.v ~= 2 then s.quality, s.scale, s.dyn, s.v = nil, nil, nil, nil end; for k, v in pairs(s) do cfg[k] = v end end;      -- старые настройки графики были слишком тяжёлыми: берём новые
-  if Y.on then if not (s and s.quality) then cfg.quality, cfg.scale, cfg.dyn = 0, .67, true end; P.touch = true end
+  if Y.on then if not (s and s.quality) then cfg.quality, cfg.scale, cfg.dyn = 0, .67, true end; P.touch, U.touch = true, true end
   if T and T.cfg then for k, v in pairs(T.cfg) do cfg[k] = v end end
   cfg.name = cfg.name or M.NAMES[math.random(#M.NAMES)]; cam = F.mk("Camera3D", self, {current = true, fov = 60, near = .12, far = 5000}); ui = U.full(self); if T and T.begin then T.begin(cam) end; F.sound_init(self); loading(cfg.map, "Просыпается лес…"); state = "load"
   go(function() wait(.12); if T and T.direct then state = "boot"; start_match(); return end; use_map(cfg.map); wait(.05); build_menu(); if load_ui then load_ui:queue_free(); load_ui = nil end; if T and T.menu then T.menu(self, N, start_match) end end)

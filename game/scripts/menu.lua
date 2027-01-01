@@ -120,7 +120,7 @@ function N.p_net(B)
   local a = U.box(B, 60, 120, 560, 600); U.nine(a, "panel", 0, 0, 560, 600); U.label(a, "ВАШЕ ИМЯ", 30, 18, 400, 36, 22, K.gold); N.nf = field(a, 30, 62, 340, 60, N.cfg.name, "Имя", 26, function(t) N.cfg.name = t ~= "" and t or "Птица"; N.act.save() end, 16)
   U.btn(a, "ДРУГОЕ", 384, 62, 146, 60, function() N.cfg.name = M.NAMES[math.random(#M.NAMES)]; N.nf.text = N.cfg.name; N.act.save() end, "wood", 0, 20)
   U.btn(a, "СОЗДАТЬ ИГРУ", 30, 158, 500, 100, function() N.act.host() end, "leaf", 0, 38)
-  U.text(a, "Вы становитесь хозяином: бой считает ваш компьютер, сервер не нужен.\n\nДрузья рядом увидят игру в списке сами. Друзьям издалека пошлите код: он появится в комнате.\n\nДо десяти человек. На пустые места сядут боты, войти можно и посреди боя.", 30, 282, 500, 300, 20, K.dim)
+  U.text(a, "Вы становитесь хозяином: бой считает ваше устройство, сервер не нужен.\n\nДрузья рядом увидят игру в списке сами. Друзьям издалека пошлите код: он появится в комнате.\n\nДо десяти человек. На пустые места сядут боты, войти можно и посреди боя.", 30, 282, 500, 300, 20, K.dim)
   local b = U.box(B, 640, 120, 600, 600); U.nine(b, "panel", 0, 0, 600, 600); U.label(b, "ИГРЫ РЯДОМ", 30, 18, 400, 36, 22, K.gold); N.near = U.box(b, 20, 66, 560, 520); N.nt, N.nk = 0, nil
   local c = U.box(B, 1260, 120, 600, 600); U.nine(c, "panel", 0, 0, 600, 600); U.label(c, "ВОЙТИ ПО КОДУ", 30, 18, 400, 36, 22, K.gold); N.cin = N.cin or ""
   local f; local function put(t) N.cin = shown(t); f.text = N.cin end; f = field(c, 30, 62, 380, 60, N.cin, "XXXXX-XXXXX", 30, function(t) N.cin = t end, 40); U.btn(c, "ВСТАВИТЬ", 424, 62, 146, 60, function() put(Input.get_clipboard()) end, "wood", 0, 19)

@@ -113,7 +113,7 @@ def samples(P, UV, I, M, tex, n, rng):
     return p, C
 
 
-LEGS = dict(puffin=.95, raven=.75, magpie=.75, jay=.8, golden_eagle=.7, bald_eagle=.7, snowy_owl=.75, eagle_owl=.5, barn_owl=.35, sparrow=.8, starling=.8, woodpecker=.7, toco_toucan=.8, peacock=.7, lyrebird=.5, scarlet_macaw=.6, harpy=.55, condor=.6, argentavis=.65)
+LEGS = dict(osprey=.95, peregrine=.5, puffin=.95, raven=.75, magpie=.75, jay=.8, golden_eagle=.7, bald_eagle=.7, snowy_owl=.75, eagle_owl=.5, barn_owl=.35, sparrow=.8, starling=.8, woodpecker=.7, toco_toucan=.8, peacock=.7, lyrebird=.5, scarlet_macaw=.6, harpy=.55, condor=.6, argentavis=.65)
 
 
 def tuck(g, ang):
@@ -220,6 +220,7 @@ def build(name, src, dst, tiles):
 
 if __name__ == "__main__":
     src, dst = sys.argv[1:3]; ids = sys.argv[3:] or sorted(f[:-4] for f in os.listdir(src) if f.endswith(".glb")); T = atlas()
+    os.makedirs(dst, exist_ok=True)
     with mp.Pool(min(4, len(ids))) as pool:
         for r in pool.starmap(build, [(n, src, dst, T) for n in ids], 1):
             print(r, flush=True)

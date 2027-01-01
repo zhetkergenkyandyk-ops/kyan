@@ -10,7 +10,7 @@
 
 ## Значки — Game-icons.net, CC BY 3.0
 
-Символы способностей, снаряжения и интерфейса — набор [game-icons.net](https://game-icons.net), авторы [перечислены здесь](https://github.com/game-icons/icons/blob/master/license.txt) (Lorc, Delapouite и другие). Перекрашены и помещены на фон из коры. **Эту строку нужно сохранить в игре при распространении** — таково условие CC BY 3.0.
+Символы способностей, улучшений и интерфейса — набор [game-icons.net](https://game-icons.net), авторы [перечислены здесь](https://github.com/game-icons/icons/blob/master/license.txt) (Lorc, Delapouite и другие). Перекрашены и помещены на фон из коры. **Эту строку нужно сохранить в игре при распространении** — таково условие CC BY 3.0.
 
 ## Птицы — настоящие 3D-модели
 
