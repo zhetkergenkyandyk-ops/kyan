@@ -31,8 +31,7 @@ end
 -- за кадр проверяется двадцатая часть растений и деревьев
 function Q.step(cam)
   local c = cam.position; local x, y, z = c.x, c.y, c.z
-  local n = #trees
-  for _ = 1, math.ceil(n / 20) do ta = ta % n + 1; local q = trees[ta]; local a, b, d = q.x - x, q.y - y, q.z - z; local r = TS + q.k; local v = a * a + b * b + d * d < (q.v and r * r * 1.1 or r * r); if v ~= q.v then q.v = v; q.n.cast_shadow = v end end
+  local n
   n = #small
   for _ = 1, math.ceil(n / 20) do at = at % n + 1; local q = small[at]; local a, b, d = q.x - x, q.y - y, q.z - z; local r = R * q.k; local v = a * a + b * b + d * d < (q.v and r * r * 1.08 or r * r); if v ~= q.v then q.v = v; q.n.visible = v end end
 end
