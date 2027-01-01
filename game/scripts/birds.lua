@@ -26,7 +26,7 @@ bird{id="golden_eagle", name="Беркут", latin="Aquila chrysaetos", role="Б
 bird{id="bald_eagle", name="Белоголовый орлан", latin="Haliaeetus leucocephalus", role="Боец", hard=1, color=Color(.92,.90,.82),
   size=215, kg=5.0, kmh=160, life=28, hp=840, armor=5, dmg=62, atk=1.10, range=8, speed=18.5, turn=.9, stam=175, call="eagle",
   fact="Строит самые большие гнёзда: рекорд — почти три тонны.",
-  q={name="Перехват добычи", icon="snatch", cd=12, cost=30, desc="Мощный удар, который отнимает у врага зёрна и выносливость."},
+  q={name="Перехват добычи", icon="snatch", cd=12, cost=30, desc="Мощный удар, который отнимает у врага монеты и выносливость."},
   e={name="Клич свободы", icon="sonic-shout", cd=20, cost=35, desc="Клич заставляет врагов замолчать на 2,5 секунды, а союзников — ускориться."}}
 
 bird{id="eagle_owl", name="Филин", latin="Bubo bubo", role="Ассасин", hard=2, color=Color(.80,.52,.20),
@@ -56,7 +56,7 @@ bird{id="raven", name="Ворон", latin="Corvus corax", role="Хитрец", h
 bird{id="magpie", name="Сорока", latin="Pica pica", role="Хитрец", hard=2, color=Color(.25,.50,.95),
   size=60, kg=0.22, kmh=60, life=5, hp=540, armor=2, dmg=46, atk=.75, range=8, speed=20, turn=1.4, stam=185, call="magpie",
   fact="Узнаёт себя в зеркале — среди птиц такое умеют единицы.",
-  q={name="Воровка", icon="coins", cd=11, cost=25, desc="Крадёт у врага зёрна и все его усиления, забирая их себе."},
+  q={name="Воровка", icon="coins", cd=11, cost=25, desc="Крадёт у врага монеты и все его усиления, забирая их себе."},
   e={name="Слепящий блеск", icon="sun", cd=16, cost=30, desc="Зеркальная вспышка: враги перед вами оглушены и слепнут."}}
 
 bird{id="albatross", name="Странствующий альбатрос", latin="Diomedea exulans", role="Странник", hard=2, color=Color(.75,.88,.95),

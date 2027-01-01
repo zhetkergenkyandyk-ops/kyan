@@ -1,4 +1,4 @@
--- lua5.4 tools/balance.lua <папка игры> <карта> <зерно> <сколько матчей> [подробно] — бои ботов без движка: ошибки, длительность, баланс птиц.
+-- lua5.4 tools/balance.lua <папка игры> <карта> <зерно> <сколько матчей> [подробно]  (MODE=war|big|pairs|siege|ffa) — бои ботов без движка: ошибки, длительность, баланс птиц.
 local dir, map, seed, count, verbose = arg[1], arg[2], tonumber(arg[3]), tonumber(arg[4]), arg[5]
 local vm = {}; vm.__index = vm
 vm.__mul = function(a, b) return a end; vm.__add = function(a, b) return a end
@@ -16,7 +16,7 @@ local st = {}; local function rec(id) st[id] = st[id] or {g = 0, w = 0, k = 0, d
 local sum = 0
 for m = 1, count do
   local tw, casts, fails = {0, 0}, 0, {}
-  M.start(Node.new("Node3D"), {map = map, fast = true, auto = true, diff = 2, on = {cast = function(u, s) rec(u.def.id)[s] = rec(u.def.id)[s] + 1; casts = casts + 1 end, tower = function(u) tw[3 - u.team] = tw[3 - u.team] + 1; if verbose then print(string.format("  %5.0f с: пала %s команды %d (линия %d)", S.t, u.name, u.team, u.lane)) end end, boss = function(u, t) if verbose then print(string.format("  %5.0f с: аргентавис → %d", S.t, t)) end end}})
+  M.start(Node.new("Node3D"), {map = map, mode = os.getenv("MODE"), fast = true, auto = true, diff = 2, on = {cast = function(u, s) rec(u.def.id)[s] = rec(u.def.id)[s] + 1; casts = casts + 1 end, tower = function(u) tw[3 - u.team] = tw[3 - u.team] + 1; if verbose then print(string.format("  %5.0f с: пала %s команды %d (линия %d)", S.t, u.name, u.team, u.lane)) end end, boss = function(u, t) if verbose then print(string.format("  %5.0f с: аргентавис → %d", S.t, t)) end end}})
   local t0 = os.clock(); local peak = 0
   while M.phase ~= "end" and S.t < 2400 do M.step(1 / 30); if #S.units > peak then peak = #S.units end
     for _, u in ipairs(S.units) do if u.x ~= u.x or u.y ~= u.y then error("NaN у " .. tostring(u.name) .. " " .. (u.def and u.def.id or u.kind)) end end end

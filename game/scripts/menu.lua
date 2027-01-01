@@ -2,16 +2,17 @@
 local U = require("res://scripts/ui.lua")
 local F = require("res://scripts/fx.lua")
 local S = require("res://scripts/sim.lua")
+local M = require("res://scripts/match.lua")
 local BIRDS = require("res://scripts/birds.lua")
 local N = {}
 local V2, V, C, K = Vector2, Vector3, Color, U.col
 local floor, max, min, sin, cos = math.floor, math.max, math.min, math.sin, math.cos
 N.MAPS = {
-  {id = "alps", name = "Альпийская долина", sub = "Луга, ели и снежные вершины", desc = "Широкая долина среди скал. Открытое небо для пике и дальние дуги облёта у стен.", icon = "mountain", cam = {40, 34, 235, .35, -.06}},
-  {id = "amazon", name = "Амазония", sub = "Дождевой лес и притоки великой реки", desc = "Густые кроны прячут засады. Летите над пологом или между стволами вдоль воды.", icon = "leaf", cam = {30, 27, 200, .45, -.10}},
-  {id = "coast", name = "Скалистый берег", sub = "Утёсы, прибой и морской ветер", desc = "Обрывы над морем: ныряйте с кромки и поднимайтесь в потоках у скал.", icon = "wave", cam = {90, 52, 120, .75, -.12}},
-  {id = "canyon", name = "Красный каньон", sub = "Песчаник, колчанные деревья, жар", desc = "Узкие стены и крутые повороты. Царство тех, кто умеет маневрировать.", icon = "cactus", cam = {30, 30, 200, .5, -.06}},
-  {id = "taiga", name = "Осенняя тайга", sub = "Золото берёз, мох и лесная река", desc = "Северный лес в осенних красках: светлые прогалины и тёмный ельник.", icon = "pine", cam = {60, 28, 190, .6, -.06}}}
+  {id = "alps", name = "Альпийская долина", sub = "Луга, ели и снежные вершины", desc = "Широкая долина среди скал. Открытое небо для пике и дальние дуги облёта у стен.", icon = "mountain", cam = {56, 41, 329, .35, -.06}},
+  {id = "amazon", name = "Амазония", sub = "Дождевой лес и притоки великой реки", desc = "Густые кроны прячут засады. Летите над пологом или между стволами вдоль воды.", icon = "leaf", cam = {42, 33, 280, .45, -.10}},
+  {id = "coast", name = "Скалистый берег", sub = "Утёсы, прибой и морской ветер", desc = "Обрывы над морем: ныряйте с кромки и поднимайтесь в потоках у скал.", icon = "wave", cam = {126, 62, 168, .75, -.12}},
+  {id = "canyon", name = "Красный каньон", sub = "Песчаник, колчанные деревья, жар", desc = "Узкие стены и крутые повороты. Царство тех, кто умеет маневрировать.", icon = "cactus", cam = {42, 36, 280, .5, -.06}},
+  {id = "taiga", name = "Осенняя тайга", sub = "Золото берёз, мох и лесная река", desc = "Северный лес в осенних красках: светлые прогалины и тёмный ельник.", icon = "pine", cam = {84, 34, 266, .6, -.06}}}
 N.map = {}; for _, m in ipairs(N.MAPS) do N.map[m.id] = m end
 local ROLE = {["Охотник"] = "eye", ["Ассасин"] = "claw", ["Боец"] = "sword", ["Танк"] = "shield", ["Маг"] = "star", ["Поддержка"] = "heart", ["Хитрец"] = "leaf", ["Странник"] = "speed"}
 local DIFF = {"СПОКОЙНО", "НА РАВНЫХ", "ХИЩНИКИ"}
@@ -44,27 +45,36 @@ local function go_button(B, x, y, a) return U.btn(B, "В БОЙ", x, y, 400, 104
 
 function N.p_home(B)
   local c = U.box(B, 44, 130, 430, 560); U.nine(c, "panel", 0, 0, 430, 560); U.label(c, "КАК ПОБЕДИТЬ", 28, 18, 380, 40, 27, K.gold)
-  for i, t in ipairs({{"claw", "Ловите стайных птиц", "Последний удар приносит зёрна"}, {"tower", "Рушьте вышки", "Стая прикроет вас от выстрелов"}, {"star", "Собирайте руны и потоки", "Ветер даёт скорость и силы"}, {"skull", "Одолейте аргентависа", "Сила древнего великана — всей стае"}, {"nest", "Разорите главное гнездо", "Когда падёт ближняя вышка"}}) do
-    local y = 76 + (i - 1) * 94; U.nine(c, "slot", 24, y, 68, 68); U.img(c, "glyph/" .. t[1] .. ".png", 38, y + 14, 40, 40, 0, K.gold); U.label(c, t[2], 108, y + 4, 310, 30, 21); U.label(c, t[3], 108, y + 34, 310, 28, 16, K.dim) end
-  local m = N.map[N.cfg.map]; local d = U.box(B, -44, -40, 430, 440, 8); U.nine(d, "panel", 0, 0, 430, 440); U.img(d, "maps/" .. m.id .. ".jpg", 14, 14, 402, 226, 0, nil, 0); U.label(d, m.name, 26, 246, 380, 36, 26); U.label(d, m.sub, 26, 280, 390, 28, 17, K.dim); go_button(d, 15, 320)
+  for i, t in ipairs({{"claw", "Ловите стайных птиц", "Последний удар приносит монеты"}, {"star", "Улучшайте птицу", "Монеты растят все характеристики"}, {"tower", "Снесите одну из двух вышек", "Она открывает главное гнездо"}, {"nest", "Разорите главное гнездо", "Это победа стаи"}, {"wave", "Ныряйте за рыбой", "Она лечит, но берегите воздух"}, {"skull", "Одолейте аргентависа", "Сила древнего великана — всей стае"}}) do
+    local y = 72 + (i - 1) * 79; U.nine(c, "slot", 24, y, 64, 64); U.img(c, "glyph/" .. t[1] .. ".png", 37, y + 13, 38, 38, 0, K.gold); U.label(c, t[2], 104, y + 3, 316, 30, 20); U.label(c, t[3], 104, y + 32, 316, 28, 16, K.dim) end
+  local m = N.map[N.cfg.map]; local d = U.box(B, -44, -40, 430, 440, 8); U.nine(d, "panel", 0, 0, 430, 440); U.img(d, "maps/" .. m.id .. ".jpg", 14, 14, 402, 226, 0, nil, 0); U.label(d, m.name, 26, 246, 380, 36, 26); local md = M.mode_by[N.cfg.mode]; U.label(d, md.name .. "  ·  " .. md.size, 26, 280, 390, 28, 18, K.gold); go_button(d, 15, 320)
 end
 
 function N.p_play(B)
-  N.cards = {}
-  U.label(B, "ВЫБЕРИТЕ ЛОКАЦИЮ", 60, 126, 700, 50, 34); N.mapcards(B, 60, 184, 344, function() end)
-  local y = 640; U.label(B, "СТАЯ", 60, y, 300, 36, 24, K.gold); N.tb = {}
-  for t = 1, 2 do N.tb[t] = U.btn(B, S.TEAM[t].name:gsub("^%l", string.upper), 60 + (t - 1) * 216, y + 42, 206, 68, function() N.cfg.team = t; N.sync(); N.act.save() end, "wood") end
-  U.label(B, "СОПЕРНИКИ", 540, y, 400, 36, 24, K.gold); N.db = {}; for i = 1, 3 do N.db[i] = U.btn(B, DIFF[i], 540 + (i - 1) * 216, y + 42, 206, 68, function() N.cfg.diff = i; N.sync(); N.act.save() end, "wood", 0, 21) end
-  local c = U.box(B, 60, 790, 1126, 230); U.nine(c, "panel", 0, 0, 1126, 230); local d = BIRDS.by[N.cfg.bird]; U.img(c, "birds/" .. d.id .. ".png", 18, 16, 198, 198); U.label(c, "ВАША ПТИЦА", 236, 18, 300, 28, 17, K.faint); U.label(c, d.name, 236, 44, 460, 48, 36); U.label(c, d.role, 236, 92, 300, 30, 21, K.gold); U.btn(c, "СМЕНИТЬ", 236, 140, 200, 62, function() N.show("birds") end)
+  N.cards, N.mc = {}, {}
+  U.label(B, "РЕЖИМ", 60, 108, 400, 42, 28)
+  for i, m in ipairs(M.MODES) do local w = 344; local c = U.box(B, 60 + (i - 1) * 364, 152, w, 188); U.nine(c, "panel", 0, 0, w, 188); U.img(c, "glyph/" .. m.icon .. ".png", 20, 20, 52, 52, 0, K.gold); local nm = U.label(c, m.name, 86, 14, 250, 34, 23); U.label(c, m.size, 86, 46, 250, 28, 18, K.gold); U.text(c, m.desc, 20, 86, w - 36, 96, 15, K.dim); local fr = U.panel(c, 0, 0, w, 188, K.none, 20, K.none, 4)
+    U.hot(c, 0, 0, w, 188, function() N.cfg.mode = m.id; N.sync(); N.act.save() end); N.mc[m.id] = {fr = fr, nm = nm} end
+  U.label(B, "ЛОКАЦИЯ", 60, 352, 400, 42, 28); N.mapcards(B, 60, 396, 344, function() end, nil, 262)
+  local y = 676; N.tl = U.label(B, "СТАЯ", 60, y, 400, 36, 24, K.gold); N.tb = {}
+  for t = 1, 2 do N.tb[t] = U.btn(B, S.FLOCKS[t].name, 60 + (t - 1) * 216, y + 38, 206, 64, function() N.cfg.team = t; N.sync(); N.act.save() end, "wood") end; N.tn = U.text(B, "Своё гнездо в кольце вокруг поля достанется по жребию.", 60, y + 44, 420, 60, 18, K.dim)
+  U.label(B, "СОПЕРНИКИ", 540, y, 400, 36, 24, K.gold); N.db = {}; for i = 1, 3 do N.db[i] = U.btn(B, DIFF[i], 540 + (i - 1) * 216, y + 38, 206, 64, function() N.cfg.diff = i; N.sync(); N.act.save() end, "wood", 0, 21) end
+  local c = U.box(B, 60, 800, 1126, 230); U.nine(c, "panel", 0, 0, 1126, 230); local d = BIRDS.by[N.cfg.bird]; U.img(c, "birds/" .. d.id .. ".png", 18, 16, 198, 198); U.label(c, "ВАША ПТИЦА", 236, 18, 300, 28, 17, K.faint); U.label(c, d.name, 236, 44, 420, 48, d.name:len() > 34 and 27 or 36); U.label(c, d.role, 236, 92, 300, 30, 21, K.gold); U.btn(c, "СМЕНИТЬ", 236, 140, 200, 62, function() N.show("birds") end)
   for i, s in ipairs({"q", "e"}) do U.img(c, "icons/" .. d.id .. "_" .. s .. ".png", 660, 22 + (i - 1) * 98, 84, 84); U.label(c, d[s].name, 760, 22 + (i - 1) * 98, 350, 28, 21); U.text(c, d[s].desc, 760, 50 + (i - 1) * 98, 350, 60, 14, K.dim) end
-  go_button(B, -60, -60, 8); U.text(B, "Пять птиц против пяти. Вы — вожак средней линии, остальными управляют боты.", 1240, 690, 600, 80, 21, K.dim); N.sync()
+  go_button(B, -60, -60, 8); U.nine(B, "panel", 1216, 690, 644, 150); N.pd = U.text(B, "", 1246, 712, 590, 110, 21, K.text); N.sync()
 end
-function N.sync() if N.page == "play" then for t = 1, 2 do N.tb[t].select(N.cfg.team == t) end; for i = 1, 3 do N.db[i].select(N.cfg.diff == i) end end; if N.cards then for id, c in pairs(N.cards) do if is_instance_valid(c.fr) then c.fr.border_color = id == N.cfg.map and K.gold or K.none; c.nm.font_color = id == N.cfg.map and K.gold or K.text end end end end
+local HINT = {nest = "Вы — вожак средней линии. Остальными птицами управляют боты.", towers = "Гнёзда не трогают: считаются только вышки. Если время выйдет, победит стая, снёсшая больше.", kills = "Если время выйдет, победит тот, кто поймал больше. При равенстве бой продолжается."}
+function N.sync()
+  if N.page == "play" then local md = M.mode_by[N.cfg.mode] or M.MODES[1]; N.cfg.mode = md.id; local two = md.teams == 2
+    for t = 1, 2 do N.tb[t].select(N.cfg.team == t); N.tb[t].c.visible = two end; N.tn.visible = not two; N.tl.text = two and "СТАЯ" or "ГНЕЗДО"; for i = 1, 3 do N.db[i].select(N.cfg.diff == i) end; N.pd.text = HINT[md.goal]
+    for id, c in pairs(N.mc) do c.fr.border_color = id == md.id and K.gold or K.none; c.nm.font_color = id == md.id and K.gold or K.text end end
+  if N.cards then for id, c in pairs(N.cards) do if is_instance_valid(c.fr) then c.fr.border_color = id == N.cfg.map and K.gold or K.none; c.nm.font_color = id == N.cfg.map and K.gold or K.text end end end
+end
 
-function N.mapcards(B, x, y, w, after, desc)
-  N.cards = {}; local h = desc and 560 or 410
-  for i, m in ipairs(N.MAPS) do local c = U.box(B, x + (i - 1) * (w + 20), y, w, h); U.nine(c, "panel", 0, 0, w, h); U.img(c, "maps/" .. m.id .. "_card.jpg", 10, 10, w - 20, desc and 330 or 300, 0, nil, 0); local fr = U.panel(c, 0, 0, w, h, K.none, 20, K.none, 4)
-    U.img(c, "glyph/" .. m.icon .. ".png", 18, (desc and 330 or 300) - 36, 40, 40, 0, C(1, 1, .9, .95)); local nm = U.label(c, m.name, 20, desc and 350 or 318, w - 30, 38, 25); U.label(c, m.sub, 20, desc and 386 or 354, w - 30, 26, 15, K.dim); if desc then U.text(c, m.desc, 20, 422, w - 40, 120, 17, K.dim) end
+function N.mapcards(B, x, y, w, after, desc, hh)
+  N.cards = {}; local h = hh or 560; local ih = desc and 330 or h - 92
+  for i, m in ipairs(N.MAPS) do local c = U.box(B, x + (i - 1) * (w + 20), y, w, h); U.nine(c, "panel", 0, 0, w, h); U.img(c, "maps/" .. m.id .. "_card.jpg", 10, 10, w - 20, ih, 0, nil, 0); local fr = U.panel(c, 0, 0, w, h, K.none, 20, K.none, 4)
+    U.img(c, "glyph/" .. m.icon .. ".png", 18, ih - 36, 40, 40, 0, C(1, 1, .9, .95)); local nm = U.label(c, m.name, 20, ih + 14, w - 30, 38, 25); U.label(c, m.sub, 20, ih + 48, w - 30, 26, 15, K.dim); if desc then U.text(c, m.desc, 20, 422, w - 40, 120, 17, K.dim) end
     U.hot(c, 0, 0, w, h, function() if N.cfg.map ~= m.id then N.cfg.map = m.id; N.sync(); N.act.save(); after(m.id) end end); N.cards[m.id] = {fr = fr, nm = nm} end
 end
 

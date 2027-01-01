@@ -13,6 +13,8 @@ function P.init(root, cam)
     color_start = C(1, 1, 1, .32), color_end = C(1, 1, 1, 0), emission_energy = .8, emitting = false})
 end
 
+function P.buy(u, id) local ok, why = S.act.buy(u, id); if ok then F.ui("buy", .6) elseif why then S.ev("deny", why) end end
+
 function P.face(yaw, pitch) P.yaw, P.pitch = yaw, pitch or -.05 end
 function P.shake(v) P.trauma = min(1, P.trauma + v) end
 
@@ -44,7 +46,7 @@ end
 
 -- ui_open: мышь занята окном
 function P.control(u, dt, ui_open)
-  if ui_open ~= "menu" then for i, s in ipairs({"q", "e"}) do if Input.is_action_just_pressed("learn" .. i) then if S.learn(u, s) then F.ui("buy", .5) elseif u.points > 0 then S.ev("deny", "Сначала усильте другую способность") end end end end
+  if ui_open ~= "menu" then for i = 1, 8 do if Input.is_action_just_pressed("buy" .. i) then P.buy(u, i == 8 and "seeds" or S.UP[i].id) end end; if Input.is_action_just_pressed("buyall") then P.buy(u, "all") end end      -- монеты тратятся прямо в полёте
   if u.dead then P.focus, P.hard = nil, nil; return end
   P.pos = P.pos or V(u.x, u.y, u.z); local hands = 0
   if not ui_open then
@@ -74,12 +76,12 @@ function P.control(u, dt, ui_open)
   if ui_open == "menu" then f, r, v = 0, 0, 0 end
   u.wx, u.wy, u.wz = cx * f + cos(P.yaw) * r, cy * f + v, cz * f - sin(P.yaw) * r
   P.chase = atk and e and d > reach * .8 and f >= 0                                          -- держите удар — птица сама летит к цели
-  if P.chase then u.wx, u.wy, u.wz = u.wx * .5 + u.ax, u.wy * .5 + u.ay, u.wz * .5 + u.az; if u.y < W.floor(u.x + u.ax * 7, u.z + u.az * 7) + 2.5 then u.wy = max(u.wy, .55) end end
+  if P.chase then u.wx, u.wy, u.wz = u.wx * .5 + u.ax, u.wy * .5 + u.ay, u.wz * .5 + u.az; if u.y < ((e.wet or u.wet) and W.height or W.floor)(u.x + u.ax * 7, u.z + u.az * 7) + 2.5 then u.wy = max(u.wy, .55) end end
   local free = u.st.free; u.boosting = Input.is_action_pressed("boost") and (free or (not u.tired and u.stam > 1)) and (f > 0 or P.chase) or false
   if ui_open then return end
-  if atk and (d < reach or not e or d > P.LOCK * .6) then S.attack(u, d < reach and e or nil) end
-  for s, act in pairs({q = "ab1", e = "ab2"}) do if Input.is_action_just_pressed(act) then local ok, why = A.cast(u, s); if not ok and why then S.ev("deny", why, s) end end end
-  if Input.is_action_just_pressed("seeds") then if not S.seeds(u) then S.ev("deny", u.seeds <= 0 and "Семян нет — купите в гнезде" or "Ещё действуют") end end
+  if atk and (d < reach or not e or d > P.LOCK * .6) then S.act.attack(u, d < reach and e or nil) end
+  for s, act in pairs({q = "ab1", e = "ab2"}) do if Input.is_action_just_pressed(act) then local ok, why = S.act.cast(u, s); if not ok and why then S.ev("deny", why, s) end end end
+  if Input.is_action_just_pressed("seeds") then if not S.act.seeds(u) then S.ev("deny", u.seeds <= 0 and "Семян нет — купите: клавиша 8" or "Ещё действуют") end end
 end
 
 function P.camera(u, dt)
@@ -95,14 +97,16 @@ function P.camera(u, dt)
   P.sx, P.sy, P.sz = P.sx or ox, P.sy or oy, P.sz or oz
   local k = 1 - exp(-dt * 16); if (ox - P.sx) ^ 2 + (oz - P.sz) ^ 2 > 1600 then k = 1 end
   P.sx, P.sy, P.sz = P.sx + (ox - P.sx) * k, P.sy + (oy - P.sy) * k, P.sz + (oz - P.sz) * k
-  local d = P.d
-  for i = 1, 6 do local q = P.d * i / 6; local x, y, z = P.sx + bx * q, P.sy + by * q, P.sz + bz * q; if y < W.floor(x, z) + .55 then d = max(1.6, q - P.d / 6); break end end
+  -- под водой камера ныряет следом: либо вся над гладью, либо вся под ней, чтобы граница не резала кадр
+  if t.wet and (t.y < -1.6 or P.under and t.y < -.8) then P.under = true elseif P.under then P.under = false end
+  local fl = P.under and W.height or W.floor; local d = P.d
+  for i = 1, 6 do local q = P.d * i / 6; local x, y, z = P.sx + bx * q, P.sy + by * q, P.sz + bz * q; if y < fl(x, z) + .55 then d = max(1.6, q - P.d / 6); break end end
   P.cd = P.cd and P.cd + (d - P.cd) * (d < P.cd and 1 or 1 - exp(-dt * 4)) or d
-  local x, y, z = P.sx + bx * P.cd, P.sy + by * P.cd, P.sz + bz * P.cd; y = max(y, W.floor(x, z) + .5)
+  local x, y, z = P.sx + bx * P.cd, P.sy + by * P.cd, P.sz + bz * P.cd; y = max(y, fl(x, z) + .5); if P.under then y = min(y, -.5) elseif W.height(x, z) < 0 then y = max(y, .75) end
   P.trauma = max(0, P.trauma - dt * 1.5); local s = P.trauma ^ 2; local n = S.t * 34
-  P.pos = V(x, y, z); P.cam.position = V(x + sin(n * 1.3) * s * .35, y + sin(n * 1.7) * s * .35, z); P.cam.rotation = V(P.pitch + sin(n) * s * .035, P.yaw + sin(n * 1.13) * s * .035, sin(n * .9) * s * .04 - (u.roll or 0) * .045)
+  P.pos = V(x, y, z); P.cam.position = V(x + sin(n * 1.3) * s * .35, y + sin(n * 1.7) * s * .35, z); P.cam.rotation = V(P.pitch + sin(n) * s * .035, P.yaw + sin(n * 1.13) * s * .035, sin(n * .9) * s * .04 - (u.roll or 0) * .045 + (P.under and sin(S.t * 1.1) * .012 or 0))
   local ff = P.FOV + min(13, max(0, sp - u.speed * .95) * .6) + (dive and 12 or 0); P.fov = P.fov + (ff - P.fov) * (1 - exp(-dt * 4)); P.cam.fov = P.fov
-  local fast = sp > 24 and not dead; if fast ~= P.fast then P.fast = fast; P.wind.emitting = fast end
+  local fast = sp > 24 and not dead and not P.under; if fast ~= P.fast then P.fast = fast; P.wind.emitting = fast end
   if fast then P.wind.position = V(x + u.vx * .35, y + u.vy * .35, z + u.vz * .35); P.wind.direction = V(-u.vx / sp, -u.vy / sp, -u.vz / sp) end
 end
 return P

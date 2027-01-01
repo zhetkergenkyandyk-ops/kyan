@@ -11,11 +11,14 @@ from PIL import Image, ImageFilter
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import field  # noqa: E402
 from field import CELL, N, SIZE, erode, fbm, grid, noise, normal_y, ridged, st, write_terrain  # noqa: E402
 from shells import prune  # noqa: E402
 
 X, Z = grid()
 A = np.array
+# Рельеф описан в «чертёжных» метрах (поле 1280 м), а мир строится крупнее: вширь в K раз, горы выше в KH, вода глубже в KD — чтобы нырять.
+K, KH, KD = 1.4, 1.2, 1.9
 BASE_Z = 225.0
 # три пути от гнезда «Рассвета» (+Z) к гнезду «Заката» (−Z)
 LANES = [
@@ -61,8 +64,18 @@ TOWERS = [(t, l + 1, k, *on_path(PATHS[l], f if t == 1 else 1 - f)) for t, l, k,
 BOSS = (-76.0, 8.0)
 RUNES = [(-74.0, -66.0), (76.0, 60.0)]
 CAMPS = [(-72, 122), (72, 128), (-76, -128), (78, -118), (-196, 60), (196, -60)]
+HOMES = [(140 * math.sin(math.radians(18 + 36 * i)), 140 * math.cos(math.radians(18 + 36 * i))) for i in range(10)]      # гнёзда по кругу: режимы «Пары» и «Каждый сам за себя»
 THERMALS = [(-80, 176), (80, -176), (-74, 66), (74, -58), (205, 40), (-205, -40), (76, 0)]
 OUT = np.maximum(np.maximum(np.abs(X) - 215, (np.abs(Z) - 285) * .9), 0)      # насколько точка вне поля боя
+PLAN = {k: globals()[k] for k in ("X", "Z", "CELL", "SIZE", "BASE_Z", "PATHS", "DL", "DLANE", "OUT", "TOWERS", "BOSS", "RUNES", "CAMPS", "HOMES", "THERMALS")}
+
+
+def space(k):
+    """Перейти в метры чертежа (k = 1) или мира (k = K): всё, что измеряется в метрах, умножается."""
+    g = globals()
+    for n, v in PLAN.items():
+        g[n] = [q * k for q in v] if n in ("PATHS", "DL") else [(*q[:3], q[3] * k, q[4] * k) for q in v] if n == "TOWERS" else [(a * k, b * k) for a, b in v] if isinstance(v, list) else tuple(q * k for q in v) if isinstance(v, tuple) else v * k
+    field.CELL, field.SIZE = g["CELL"], g["SIZE"]
 
 
 def pad(h, x, z, r, y=None, soft=1.8):
@@ -133,6 +146,7 @@ def coast():
     isl = [(0, 228, 64, 25), (0, -228, 64, 25)]
     for t, l, k, x, z in TOWERS:
         isl.append((x, z, 25 if k == 1 else 28, 19 + 5 * ((l + k) % 3)))
+    isl += [(x, z, 20, 17 + 4 * (i % 3)) for i, (x, z) in enumerate(HOMES)]
     isl += [(-76, 8, 27, 30), (76, 0, 22, 24), (-72, 122, 21, 21), (72, 128, 21, 24), (-76, -128, 20, 26), (78, -118, 23, 20), (-196, 60, 22, 27), (196, -60, 22, 25), (0, 6, 15, 15), (-35, 60, 8, 28), (38, -62, 9, 31), (30, 78, 7, 20), (-40, -88, 8, 24)]
     rng = np.random.default_rng(11)
     for _ in range(46):
@@ -301,21 +315,25 @@ def relight(game):
 
 def build(a):
     mid, out, cache = a
-    t0 = time.time(); m = MAPS[mid]; rng = np.random.default_rng(sum(map(ord, mid)))
+    t0 = time.time(); space(1); m = MAPS[mid]; rng = np.random.default_rng(sum(map(ord, mid)))
     import hashlib, inspect
     key = hashlib.md5((inspect.getsource(m["fn"]) + inspect.getsource(crag) + inspect.getsource(erode)).encode()).hexdigest()[:10]
     cf = os.path.join(cache, f"height_{mid}_{key}.npy")          # рельеф считается дольше всего — хранится между запусками
     h = np.load(cf) if os.path.exists(cf) else m["fn"]()
     if not os.path.exists(cf):
         np.save(cf, h)
+    space(K); h = np.where(h > 0, h * KH, h * KD)
     # площадки: гнёзда, вышки, лагеря
-    by = {"alps": 13., "amazon": 11., "coast": 27., "canyon": 9., "taiga": 12.}[mid]
+    by = {"alps": 15., "amazon": 13., "coast": 32., "canyon": 11., "taiga": 14.}[mid]
     for sg in (1, -1):
-        h = pad(h, 0, sg * BASE_Z, 30, by, 1.6)
+        h = pad(h, 0, sg * BASE_Z, 34, by, 1.6)
     tw = []
     for t, l, k, x, z in TOWERS:
-        y = max(float(np.median(h[np.hypot(X - x, Z - z) < 9])), 3.2); y = min(y, 34.)
+        y = max(float(np.median(h[np.hypot(X - x, Z - z) < 9])), 3.2); y = min(y, 41.)
         h = pad(h, x, z, 6.5, y, 2.3); tw.append((t, l, k, x, z))
+    homes = []
+    for x, z in HOMES:
+        y = min(max(float(np.median(h[np.hypot(X - x, Z - z) < 9])), 3.2), 60.); h = pad(h, x, z, 6.5, y, 2.4); homes.append((x, z))
     camps = []
     for x, z in CAMPS:
         y = max(float(np.median(h[np.hypot(X - x, Z - z) < 8])), 2.6); h = pad(h, x, z, 7, y, 2.); camps.append((x, z))
@@ -327,7 +345,7 @@ def build(a):
     sand = st(shore0, shore1, h + 1.1 * nz) * (1 - rock * .85)
     w4 = np.zeros_like(h)
     if m["snow"]:
-        w4 = st(*m["snow"], h + 20 * nz2 + 10 * nz) * st(.34, .56, ny)
+        w4 = st(m["snow"][0] * KH, m["snow"][1] * KH, h + 20 * nz2 + 10 * nz) * st(.34, .56, ny)
     elif mid == "coast":
         w4 = st(1.6, .4, h + .8 * nz) * .9
     elif mid == "canyon":
@@ -335,7 +353,7 @@ def build(a):
     else:
         w4 = st(.18, .5, nz2 + .4 * nz) * .7
     pads = np.zeros_like(h)
-    for x, z, r in [(0, BASE_Z, 24), (0, -BASE_Z, 24)] + [(q[3], q[4], 6.5) for q in tw] + [(x, z, 6) for x, z in camps] + [(*BOSS, 14)]:
+    for x, z, r in [(0, BASE_Z, 24), (0, -BASE_Z, 24)] + [(q[3], q[4], 6.5) for q in tw] + [(x, z, 6) for x, z in camps] + [(x, z, 5) for x, z in homes] + [(*BOSS, 14)]:
         pads = np.maximum(pads, st(r * 1.25, r * .7, np.hypot(X - x, Z - z) + 2.5 * nz))
     trail = st(3.4, 1.2, np.minimum(DL[0], np.minimum(DL[1], DL[2])) + 2 * nz) * .75 * (1 - rock)      # тропа под каждым путём
     sand = np.maximum(sand, np.maximum(pads * .92, trail * (h > 1)))
@@ -355,23 +373,23 @@ def build(a):
         s.append(f'layer{i + 1}_texture = "{T}{t}.png"\nlayer{i + 1}_normal = "{T}{t}_n.jpg"\nlayer{i + 1}_tile = {tile}\nlayer{i + 1}_tint = {color([q / k for q in tint])}\nlayer{i + 1}_roughness = {.55 if t.startswith("snow") else .9}')
     L.append("\n".join(s) + "\n")
     w = m["water"]
-    L.append(f'[node name="Вода" type="MeshInstance3D" parent="."]\nmesh = 5\nplane_size = Vector2({9000 if mid == "coast" else SIZE}, {9000 if mid == "coast" else SIZE})\nalbedo_color = {color(w["c"], w["a"])}\nroughness = {w["r"]}\ntransparency = 2\nwater = true\nrefraction = 0.5\nnormal_scale = {w["n"]}\ncast_shadow = false\n')
+    L.append(f'[node name="Вода" type="MeshInstance3D" parent="."]\nmesh = 5\nplane_size = Vector2({12000 if mid == "coast" else SIZE:.0f}, {12000 if mid == "coast" else SIZE:.0f})\nalbedo_color = {color(w["c"], w["a"])}\nroughness = {w["r"]}\ntransparency = 2\nwater = true\ncull_mode = 1\nwave_detail = 96\nrefraction = 0.5\nnormal_scale = {w["n"]}\ncast_shadow = false\n')
     g = m["grass"]
-    L.append(f'[node name="Трава" type="Grass3D" parent="."]\nsize = Vector2(620, 700)\nlod_distance = 85.0\nseed = 7\n' + "\n".join(f"{k} = {val(v)}" for k, v in g.items()) + "\n")
+    L.append(f'[node name="Трава" type="Grass3D" parent="."]\nsize = Vector2(860, 980)\nlod_distance = 85.0\nseed = 7\n' + "\n".join(f"{k} = {val(v)}" for k, v in g.items()) + "\n")
     # леса
     obs = []; trees = []; ntree = 0
     base_d = np.minimum(np.hypot(X, Z - BASE_Z), np.hypot(X, Z + BASE_Z))
     dens = st(.32, .72, W[0]) * st(m["grass_ny"], m["grass_ny"] + .06, ny) * st(11, 24, DLANE) * st(34, 50, base_d) * (h > 1.5)
-    for x, z in camps + [BOSS] + RUNES:
+    for x, z in camps + homes + [BOSS] + RUNES:
         dens = dens * st(12, 20, np.hypot(X - x, Z - z))
     dens = dens * st(-.35, .1, fbm(X, Z, .012, 3, 55) + (.25 if mid in ("amazon", "taiga") else .05) + .3 * st(0, 60, OUT))
     placed = []
     if m["groves"]:
         wts = A([g["w"] for g in m["groves"]]); wts = wts / wts.sum(); tries = 0
-        while len(placed) < (330 if mid == "amazon" else 230 if mid == "taiga" else 150 if mid == "alps" else 34) and tries < 12000:
+        while len(placed) < (560 if mid == "amazon" else 400 if mid == "taiga" else 260 if mid == "alps" else 56) and tries < 20000:
             tries += 1
             far = rng.random() < .52
-            x, z = (rng.uniform(-560, 560), rng.uniform(-560, 560)) if far else (rng.uniform(-235, 235), rng.uniform(-300, 300))
+            x, z = (rng.uniform(-560 * K, 560 * K), rng.uniform(-560 * K, 560 * K)) if far else (rng.uniform(-235 * K, 235 * K), rng.uniform(-300 * K, 300 * K))
             o = float(sample(OUT, x, z)[0]); R = rng.uniform(9, 17) if o < 12 else rng.uniform(26, 52)
             if float(sample(dens, x, z)[0]) < .35 or any((x - q[0]) ** 2 + (z - q[1]) ** 2 < ((R + q[2]) * .72) ** 2 for q in placed):
                 continue
@@ -384,7 +402,7 @@ def build(a):
                 qx, qz = x + px, z + pz
                 if sample(W[0], qx, qz)[0] > .3 and sample(ny, qx, qz)[0] > .62:
                     trees.append((qx, qz))
-                if abs(qx) < 260 and abs(qz) < 330 and sample(W[0], qx, qz)[0] > .3 and sample(ny, qx, qz)[0] > .62:
+                if abs(qx) < 260 * K and abs(qz) < 330 * K and sample(W[0], qx, qz)[0] > .3 and sample(ny, qx, qz)[0] > .62:
                     y = H(qx, qz); obs.append((qx, qz, .42 + H0 * .012, y - 1, y + H0 * .72))
     # модели
     nn = 0
@@ -395,15 +413,15 @@ def build(a):
         nn += 1
         L.append(f'[node name="{name}_{nn}" type="MeshInstance3D" parent="Природа"]\nmesh = 9\nmesh_file = "res://assets/nature/{name}.glb"\nposition = {v3((x, y, z))}\nrotation = {v3((tilt[0], yaw, tilt[1]))}\nscale = {v3((sc, sc, sc))}' + ("" if shadow else "\ncast_shadow = false") + "\n")
     L.append('[node name="Природа" type="Node3D" parent="."]\n')
-    free = lambda x, z, r: float(sample(DLANE, x, z)[0]) > r and float(sample(base_d, x, z)[0]) > 34 and all(math.hypot(x - q[0], z - q[1]) > 13 for q in camps + [BOSS] + RUNES)
+    free = lambda x, z, r: float(sample(DLANE, x, z)[0]) > r and float(sample(base_d, x, z)[0]) > 34 and all(math.hypot(x - q[0], z - q[1]) > 13 for q in camps + homes + [BOSS] + RUNES)
     used = []
     for name, cnt, (s0, s1) in m["big"]:
-        k = tries = 0
+        k = tries = 0; cnt = round(cnt * 1.7)
         cliff = name in ("rock_face_01", "rock_face_02", "mountainside", "namaqualand_cliff_01", "namaqualand_cliff_02", "coastal_cliff_01", "coastal_cliff_02", "coastal_cliff_04")
         tree = "tree" in name and "stump" not in name and "dead" not in name; wet = name.startswith("coast_rocks")
         size = SOLID.get(name, (2, 1))[0]
         while k < cnt and tries < cnt * 220:
-            tries += 1; rngx = 330 if rng.random() < .3 else 235
+            tries += 1; rngx = (330 if rng.random() < .3 else 235) * K
             x, z = rng.uniform(-rngx, rngx), rng.uniform(-rngx * 1.25, rngx * 1.25); sc = s0 + (s1 - s0) * rng.random() ** 1.6; r = size * sc
             y = H(x, z); sl = float(sample(ny, x, z)[0])
             if not free(x, z, r + (9 if not tree else 8)) or any((x - q[0]) ** 2 + (z - q[1]) ** 2 < ((r + q[2]) * .85 + 1.5) ** 2 for q in used):
@@ -425,10 +443,10 @@ def build(a):
                 else:
                     obs.append((x, z, R_ * sc * .95, y - 3, y + cy * sc + R_ * sc * .8))
     for name, cnt, (s0, s1) in m["small"]:
-        k = tries = 0
+        k = tries = 0; cnt = round(cnt * 1.5)
         while k < cnt and tries < cnt * 60:
             # кучками: центр и несколько растений вокруг
-            tries += 1; cx, cz = rng.uniform(-215, 215), rng.uniform(-285, 285)
+            tries += 1; cx, cz = rng.uniform(-215 * K, 215 * K), rng.uniform(-285 * K, 285 * K)
             for _ in range(rng.integers(3, 8)):
                 x, z = cx + rng.normal(0, 4), cz + rng.normal(0, 4)
                 if k >= cnt or float(sample(W[0], x, z)[0]) + .7 * float(sample(W[3], x, z)[0]) < .55 or float(sample(ny, x, z)[0]) < .82 or H(x, z) < 1.2 or float(sample(base_d, x, z)[0]) < 24:
@@ -446,11 +464,11 @@ def build(a):
         y = A([max(float(sample(top, x + dx, z + dz)[0]) for dx in (-7, 0, 7) for dz in (-7, 0, 7)) for x, z in P]) + 11
         y = gaussian_filter(np.maximum(y, gaussian_filter(y, 2.)), 1.6, mode="nearest"); lanes.append([(x, float(v), z) for (x, z), v in zip(P, y)])
     f3 = lambda p: "{%.2f,%.2f,%.2f}" % tuple(p)
-    D = [f'return {{id="{mid}", name="{m["name"]}", size={SIZE}, hn={G.shape[0]}, h0={lo:.4f}, hk={(hi - lo) / (B * B - 1):.8f}, alph=[==[{ALPH}]==],',
+    D = [f'return {{id="{mid}", name="{m["name"]}", size={SIZE:.1f}, limit={292 * K:.1f}, view={290 * K:.1f}, hn={G.shape[0]}, h0={lo:.4f}, hk={(hi - lo) / (B * B - 1):.8f}, alph=[==[{ALPH}]==],',
          "lanes={" + ",".join("{" + ",".join(map(f3, l)) + "}" for l in lanes) + "},",
          "towers={" + ",".join("{team=%d,lane=%d,tier=%d,x=%.2f,y=%.2f,z=%.2f}" % (*q[:3], q[3], H(q[3], q[4]), q[4]) for q in tw) + "},",
          "bases={{x=0,y=%.2f,z=%.2f},{x=0,y=%.2f,z=%.2f}}," % (by, BASE_Z, by, -BASE_Z), "boss=" + f3((BOSS[0], H(*BOSS), BOSS[1])) + ",",
-         "camps={" + ",".join(f3((x, H(x, z), z)) for x, z in camps) + "},", "runes={" + ",".join(f3((x, max(H(x, z), 0) + 9, z)) for x, z in RUNES) + "},", "thermals={" + ",".join(f3((x, max(H(x, z), 0), z)) for x, z in THERMALS) + "},",
+         "camps={" + ",".join(f3((x, H(x, z), z)) for x, z in camps) + "},", "homes={" + ",".join(f3((x, H(x, z), z)) for x, z in homes) + "},", "runes={" + ",".join(f3((x, max(H(x, z), 0) + 9, z)) for x, z in RUNES) + "},", "thermals={" + ",".join(f3((x, max(H(x, z), 0), z)) for x, z in THERMALS) + "},",
          "obs={" + ",".join("{%.1f,%.1f,%.2f,%.1f,%.1f}" % o for o in obs) + "},", f"h=[=====[{enc}]=====]}}"]
     assert "]=====]" not in enc
     open(os.path.join(d, mid + "_data.lua"), "w").write("\n".join(D))
@@ -475,7 +493,7 @@ def minimap(m, mid, h, W, trees, out):
     w = st(.15, -.25, h)[..., None]; dp = np.clip(-h / 9, 0, 1)[..., None]
     C = C * (1 - w) + w * (A([.42, .68, .70]) * (1 - dp) + A([.14, .36, .46]) * dp)
     C = C + .10 * st(.5, .1, np.abs(h - .1))[..., None]
-    k = int(290 / CELL); c = (N - 1) // 2; C = C[c - k:c + k, c - k:c + k]
+    k = int(290 * K / CELL); c = (N - 1) // 2; C = C[c - k:c + k, c - k:c + k]
     im = Image.fromarray((np.clip(C, 0, 1) * 255).astype("u1")).resize((768, 768), Image.LANCZOS).filter(ImageFilter.UnsharpMask(2, 60))
     os.makedirs(os.path.join(out, "ui"), exist_ok=True); im.save(os.path.join(out, "ui", f"map_{mid}.png"))
 

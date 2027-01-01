@@ -3,14 +3,14 @@ local W = {}
 local floor, sqrt, max, min = math.floor, math.sqrt, math.max, math.min
 local H, N, h0, hk, half, cell = nil, 513, 0, 1, 640, 2.5
 local grid = {}
-W.LIMIT = 292       -- граница поля боя
+W.LIMIT, W.VIEW = 409, 406      -- граница поля боя и край миникарты (у каждой локации свои)
 W.CEIL = 78         -- потолок полёта над местностью базы
 
 function W.load(id)
   if W.id == id then return W.map end
   local d = require("res://maps/" .. id .. "_data.lua")
   W.id, W.map, N, h0, hk = id, d, d.hn, d.h0, d.hk
-  half = d.size / 2; cell = d.size / (N - 1)
+  W.LIMIT, W.VIEW = d.limit or 292, d.view or 290; half = d.size / 2; cell = d.size / (N - 1)
   local ix = {}
   for i = 1, #d.alph do ix[d.alph:byte(i)] = i - 1 end
   H = {}
@@ -50,7 +50,7 @@ function W.height(x, z)
   return (H[p] * (1 - u) + H[p + 1] * u) * (1 - v) + (H[p + N] * (1 - u) + H[p + N + 1] * u) * v
 end
 
--- земля или вода: ниже этого лететь нельзя
+-- земля или гладь воды: ниже этого летать нельзя, можно только нырять
 function W.floor(x, z) return max(W.height(x, z), 0) end
 
 function W.normal(x, z)
@@ -59,10 +59,10 @@ function W.normal(x, z)
   local l = sqrt(a * a + 4 * e * e + b * b); return a / l, 2 * e / l, b / l
 end
 
--- Столкновение птицы-шара радиуса r. Возвращает новое место и нормаль удара (или nil).
-function W.collide(x, y, z, r)
+-- Столкновение птицы-шара радиуса r. dive — птица умеет нырять: вода её не держит. Возвращает новое место и нормаль удара (или nil).
+function W.collide(x, y, z, r, dive)
   local nx, ny, nz
-  local f = max(W.height(x, z), 0) + r * .7 + .35
+  local f = W.height(x, z); if f < 0 and not dive then f = 0 end; f = f + r * .7 + .35
   if y < f then y = f; nx, ny, nz = W.normal(x, z) end
   local g = grid[floor(x / 8) * 4096 + floor(z / 8)]
   if g then

@@ -4,7 +4,7 @@ import zlib
 
 import numpy as np
 
-SIZE, N = 1280.0, 1025
+SIZE, N = 1280.0, 1025          # чертёж; мир крупнее — см. K в build.py
 CELL = SIZE / (N - 1)
 
 

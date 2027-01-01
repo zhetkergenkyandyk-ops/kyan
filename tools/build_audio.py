@@ -171,6 +171,12 @@ def ambient(kind):
         wind(130, 520, .42)
         for c in range(2): o[:, c] += bp(noise(D), 600, 2400) * .07 * (1 + .5 * lp(noise(D), 9) * 40)
         birds(["owl", "woodpecker", "raven", "sparrow", "crane"], 13, .17)
+    if kind == "under":                                                                  # под водой: глухой гул, дальние волны и пузыри
+        for c in range(2): o[:, c] += lp(noise(D), 170, 3) * 2.2 * slow(9.1, .5, 1) + bp(noise(D), 180, 420) * slow(5.3, 0, .30)
+        for _ in range(120):
+            f = rng.uniform(220, 780); k = rng.integers(2, 7); a = rng.uniform(0, D - 1); p = rng.uniform(.15, .85)
+            for j in range(k):
+                x = np.sin(2 * np.pi * np.cumsum(curve(.07, [(0, f), (1, f * 1.9)])) / SR) * env(.07, .008, .05) * .16; f *= rng.uniform(.9, 1.25); q = a + j * rng.uniform(.04, .11); put(o[:, 0], x, q, 1 - p); put(o[:, 1], x, q, p)
     return loopify(o)
 
 
@@ -234,7 +240,7 @@ def job(a):
 
 if __name__ == "__main__":
     out = os.path.join(sys.argv[1], "audio"); os.makedirs(out, exist_ok=True)
-    J = sys.argv[2:] or ["music_battle", "music_menu", "calls", "sfx"] + ["amb_" + m for m in ("alps", "amazon", "coast", "canyon", "taiga")]
+    J = sys.argv[2:] or ["music_battle", "music_menu", "calls", "sfx"] + ["amb_" + m for m in ("alps", "amazon", "coast", "canyon", "taiga", "under")]
     with mp.Pool(4) as p:
         r = sum(p.map(job, [(j, out) for j in J], 1), [])
     print(len(r), "звуков,", round(sum(os.path.getsize(f"{out}/{n}.ogg") for n, _ in r) / 1e6, 1), "МБ")

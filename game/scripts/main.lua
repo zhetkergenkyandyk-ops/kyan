@@ -15,9 +15,9 @@ local V, C, K = Vector3, Color, U.col
 local sin, cos, max, min = math.sin, math.cos, math.max, math.min
 local ok, T = pcall(require, "res://autotest.lua"); if not ok or type(T) ~= "table" then T = nil end   -- только для проверок разработчика
 
-local cfg = {bird = "peregrine", map = "alps", team = 1, diff = 2, v = 2, quality = 2, scale = 1, dyn = true, assist = 1, full = true, vol = .6, music = .4, sens = 1, inv = false, blood = true, stat = {win = 0, games = 0, best = 0}}
+local cfg = {bird = "peregrine", map = "alps", mode = "war", team = 1, diff = 2, v = 2, quality = 2, scale = 1, dyn = true, assist = 1, full = true, vol = .6, music = .4, sens = 1, inv = false, blood = true, stat = {win = 0, games = 0, best = 0}}
 local state, map, map_id, cam, ui, arena, load_ui, show, music = "boot", nil, nil, nil, nil, nil, nil, nil, {}
-local TIPS = {"Сапсан бьёт тем сильнее, чем выше и дальше начал пике.", "Колибри в «Неуловимости» пролетает даже сквозь выстрелы вышек.", "Восходящие потоки возвращают силы и ускоряют — ищите столбы перьев.", "Вышка сперва бьёт стайных птиц. Не летите вперёд своей стаи.", "Обе способности открыты сразу. С каждым уровнем их можно усилить: клавиши 1 и 2.", "Держите левую кнопку мыши — птица сама догонит цель и ударит.", "Нажмите колесо мыши или R: камера сама будет следить за врагом.", "Боты не видят сквозь скалы и за спиной. Заходите сзади.", "Способности тратят выносливость — не сжигайте её всю на рывок.",
+local TIPS = {"Сапсан бьёт тем сильнее, чем выше и дальше начал пике.", "Колибри в «Неуловимости» пролетает даже сквозь выстрелы вышек.", "Восходящие потоки возвращают силы и ускоряют — ищите столбы перьев.", "Вышка сперва бьёт стайных птиц. Не летите вперёд своей стаи.", "Монеты улучшают птицу в любой миг: V — всё понемногу, 1–7 — одно на выбор.", "Упала хоть одна вышка — главное гнездо открыто для удара.", "В воду можно нырнуть: там рыба, она лечит и даёт монеты. Но воздух кончается.", "Тупик и пеликан плавают лучше всех. Колибри под водой беспомощна.", "Удар сверху по нырнувшей птице вдвое слабее: вода гасит его.", "Держите левую кнопку мыши — птица сама догонит цель и ударит.", "Нажмите колесо мыши или R: камера сама будет следить за врагом.", "Боты не видят сквозь скалы и за спиной. Заходите сзади.", "Способности тратят выносливость — не сжигайте её всю на рывок.",
   "Дятел разбирает вышки быстрее всех.", "Удар о скалу на скорости ранит. Тормозите заранее.", "Аргентавис жил шесть миллионов лет назад, а размах его крыльев был около семи метров.", "Семена на клавише F лечат прямо в полёте.", "Филин из невидимости бьёт втрое сильнее.", "Лирохвост повторяет последнюю способность врага. Следите за чужими ходами."}
 
 local function save() save_data("bitva_stay", cfg) end
@@ -29,6 +29,17 @@ local function apply()
   if map then local e = map:get_node_or_null("Окружение"); if e then e.motion_blur = .12 end end
   if music.a then music.a.volume_db = F.db(cfg.music * (music.kind == "battle" and .55 or .8)); music.b.volume_db = F.db(cfg.vol * .55) end
 end
+-- под водой: свой туман, приглушённая музыка, гул глубины
+local SEA = {alps = {C(.10, .42, .48), .040}, amazon = {C(.22, .30, .10), .085}, coast = {C(.06, .36, .50), .036}, canyon = {C(.14, .40, .32), .055}, taiga = {C(.16, .27, .17), .070}}
+local FOG = {"fog_enabled", "fog_light_color", "fog_density", "fog_height_density", "volumetric_fog_enabled", "fog_underwater"}; local dry
+local function water_view(on)
+  local e = map and map:get_node_or_null("Окружение"); if not e or (dry ~= nil) == on then return end
+  if on then dry = {}; for _, k in ipairs(FOG) do dry[k] = e[k] end; local q = SEA[map_id] or SEA.alps; e.fog_enabled = true; e.fog_underwater = true; e.fog_light_color = q[1]; e.fog_density = q[2]; e.fog_height_density = 0; e.volumetric_fog_enabled = false
+  else for k, v in pairs(dry) do e[k] = v end; dry = nil end
+  if not music.u then music.u = F.mk("AudioStreamPlayer", self, {loop = true, stream = "res://audio/amb_under.ogg"}) end; music.u.volume_db = F.db(cfg.vol * .9); if on then music.u:play() else music.u:stop() end
+  music.a.volume_db = F.db(cfg.music * .55 * (on and .3 or 1)); music.b.volume_db = F.db(cfg.vol * (on and .06 or .55)); F.deaf = on
+end
+
 local function play_music(kind, amb)
   if not music.a then music.a = F.mk("AudioStreamPlayer", self, {loop = true}); music.b = F.mk("AudioStreamPlayer", self, {loop = true}) end
   if music.kind ~= kind then music.kind = kind; music.a:stop(); music.a.stream = "res://audio/music_" .. kind .. ".ogg"; music.a:play() end
@@ -71,11 +82,11 @@ local function start_match()
   go(function()
     N.free(); loading(id, "Птицы слетаются…"); wait(.12); if show then show.holder:queue_free(); show = nil end
     use_map(id); wait(.05); arena = F.mk("Node3D", self, {name = "Бой"}); F.reset(); F.init(arena, cam); G.init(arena); S.on = {}
-    M.start(arena, {map = id, bird = cfg.bird, team = cfg.team, diff = cfg.diff, name = "Вы", auto = T and T.auto, lineup = T and T.lineup}); wait(.05)
+    M.start(arena, {map = id, mode = cfg.mode, bird = cfg.bird, team = (M.mode_by[cfg.mode] or M.MODES[1]).teams == 2 and cfg.team or math.random(M.mode_by[cfg.mode].teams), diff = cfg.diff, name = "Вы", auto = T and T.auto, lineup = T and T.lineup}); wait(.05)
     for _, b in ipairs({{"sparrow", "c"}, {"starling", "c"}, {"jay", "j"}, {"argentavis", "b"}}) do S.unmodel(S.model(b[1], 1, b[2])) end; local warm = {}; for i = 1, 12 do warm[i] = S.model(i % 4 == 0 and "starling" or "sparrow", 1, "c") end; for _, v in ipairs(warm) do S.unmodel(v) end
-    P.init(arena, cam); local me = S.player or S.heroes[3]; S.player = me; me.player = true; P.sx = nil; P.pos = nil; P.face(me.team == 1 and 0 or math.pi); H.build(ui, me); H.root.visible = false; H.leave = to_menu; S.on.finish = function(t)
+    P.init(arena, cam); local me = S.player or S.heroes[3]; S.player = me; me.player = true; P.sx = nil; P.pos = nil; P.face(S.bases[me.team].f); P.under = false; H.build(ui, me); H.root.visible = false; H.leave = to_menu; S.on.finish = function(t)
       cfg.stat.games = cfg.stat.games + 1; if t == me.team then cfg.stat.win = cfg.stat.win + 1 end; cfg.stat.best = max(cfg.stat.best or 0, me.kills); save(); state = "end"; H.finish(t, to_menu) end
-    play_music("battle", id); wait(.1); S.draw(.01); P.camera(me, .02); L.step(.02, cam, true); load_ui:queue_free(); load_ui = nil; H.root.visible = true; state = "match"; Q.reset(); Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED); H.announce(N.map[id].name, "Купите снаряжение: клавиша B", K.gold); if T and T.ready then T.ready(self, S, M, P, H, F) end
+    play_music("battle", id); wait(.1); S.draw(.01); P.camera(me, .02); L.step(.02, cam, true); load_ui:queue_free(); load_ui = nil; H.root.visible = true; state = "match"; Q.reset(); Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED); H.announce(M.mode.name, N.map[id].name .. ". Монеты улучшают птицу: клавиша V", K.gold); if T and T.ready then T.ready(self, S, M, P, H, F) end
   end)
 end
 
@@ -84,7 +95,7 @@ local function build_menu()
   N.build(ui, cfg, {play = start_match, bird = showcase, page = function() end, save = save, apply = apply, quit = function() save(); get_tree():quit() end, map = function(id) if state == "load" then return end; state = "load"; go(function() loading(id, "Ветер меняется…"); wait(.12); use_map(id); play_music("menu", id); wait(.05); load_ui:queue_free(); load_ui = nil; state = "menu" end) end})
   Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE); play_music("menu", map_id); state = "menu"
 end
-to_menu = function() if state == "load" then return end; state = "load"; go(function() loading(map_id, "Возвращаемся в гнездо…"); wait(.12); H.free(); F.reset(); G.reset(); if arena then arena:queue_free(); arena = nil end; S.units, S.heroes, S.projs, S.zones = {}, {}, {}, {}; wait(.05); build_menu(); load_ui:queue_free(); load_ui = nil end) end
+to_menu = function() if state == "load" then return end; state = "load"; go(function() loading(map_id, "Возвращаемся в гнездо…"); water_view(false); wait(.12); H.free(); F.reset(); G.reset(); if arena then arena:queue_free(); arena = nil end; S.units, S.heroes, S.projs, S.zones = {}, {}, {}, {}; wait(.05); build_menu(); load_ui:queue_free(); load_ui = nil end) end
 
 function _ready()
   math.randomseed(os and os.time and os.time() or 7); local s = load_data("bitva_stay", nil); if s and not T then if s.v ~= 2 then s.quality, s.scale, s.dyn, s.v = nil, nil, nil, nil end; for k, v in pairs(s) do cfg[k] = v end end;      -- старые настройки графики были слишком тяжёлыми: берём новые
@@ -105,5 +116,5 @@ function _process(dt)
   end
   if state == "match" and cfg.dyn and not T then Q.watch(Time.get_ticks_msec(), function() cfg.low = (cfg.low or 0) + 1; save(); apply() end) end
   local n = dt > .034 and 2 or 1; for _ = 1, n do M.step(dt / n) end                 -- при низкой частоте кадров бой считается мельче
-  if state == "match" or state == "end" then S.draw(dt); F.update(dt); P.camera(me, dt); G.update(dt, S); L.step(dt, cam, true); if state == "match" then H.update(dt) end end
+  if state == "match" or state == "end" then S.draw(dt); F.update(dt); P.camera(me, dt); water_view(P.under or false); G.update(dt, S); L.step(dt, cam, true); if state == "match" then H.update(dt) end end
 end

@@ -14,7 +14,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinat
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "maps"))
-from build import MAPS, SOLID  # noqa: E402
+from build import BASE_Z, BOSS, K, MAPS, SOLID  # noqa: E402
 
 LEN = dict(bighorn=2.6, bear=3.3, fox=1.8, moose=4.3, boar=2.3, rabbit=1.05, horse=3.7, horse2=3.7, jaguar=3.0, capybara=2.0, croc=6.0, dolphin=4.4, orca=8.5, whale=19., morpho=.8, monarch=.7, windpump=7.4)
 # стада: вид, сколько стад, зверей в стаде, где (луг, лес, берег, кромка воды)
@@ -58,7 +58,7 @@ def main(out, mid, look):
 
     def dist(pts):
         F = np.ones_like(H, bool); q = np.round((np.asarray(pts)[:, :2] + half) / cell).astype(int).clip(0, n - 1); F[q[:, 1], q[:, 0]] = False; return distance_transform_edt(F) * cell
-    DL = dist(M["lanes"][:, [0, 2]]); DB = dist([(0, 225), (0, -225)]); DT = dist(M["towers"]); DC = dist(np.r_[M["camps"][:, [0, 2]], M["runes"][:, [0, 2]], [[-76., 8.]]])
+    DL = dist(M["lanes"][:, [0, 2]]); DB = dist([(0, BASE_Z * K), (0, -BASE_Z * K)]); DT = dist(M["towers"]); DC = dist(np.r_[M["camps"][:, [0, 2]], M["runes"][:, [0, 2]], [[BOSS[0] * K, BOSS[1] * K]]])
     O = [tuple(o) for o in M["obs"]]; grid = {}
 
     def add(x, z, r, y0=0., y1=0.):
@@ -78,8 +78,8 @@ def main(out, mid, look):
                 continue
             if free(x, z, r) and all((x - a) ** 2 + (z - b) ** 2 > c * c for a, b, c in sep):
                 return x, z
-    inside = (np.abs(X) < 232) & (np.abs(Z) < 285); land = H > 1.1; quiet = (DB > 42) & (DT > 13) & (DC > 15) & inside
-    meadow = quiet & land & (ny > .93) & (DL < 75) & (DL > 5); flat = quiet & land & (ny > .985) & (rough < 2.2) & (DL > 17) & (DL < 95)
+    inside = (np.abs(X) < 232 * K) & (np.abs(Z) < 285 * K); land = H > 1.1; quiet = (DB > 42) & (DT > 13) & (DC > 15) & inside
+    meadow = quiet & land & (ny > .93) & (DL < 95) & (DL > 5); flat = quiet & land & (ny > .985) & (rough < 2.2) & (DL > 17) & (DL < 95)
     shore = quiet & (H > .7) & (H < 4.5) & (wet < -.4) & (ny > .86); brink = quiet & (H > .05) & (H < .9) & (wet < -.4) & (ny > .84); water = (H < -1.6) & inside & (maximum_filter(H, 5) < -.8)
     where = {"луг": meadow, "берег": shore | (quiet & land & (wet < 0) & (ny > .9)), "кромка": brink}
     L = {"things": [], "herds": [], "perch": [], "obs": [], "loops": [], "still": []}; seps = []; note = []
@@ -90,7 +90,7 @@ def main(out, mid, look):
             L["obs"].append((x, z, r, y - 1, y + top)); add(x, z, r)
     base = lambda x, z, r: min(at(H, x + r * math.sin(a), z + r * math.cos(a)) for a in np.linspace(0, 6.283, 9))       # чтобы угол дома не висел
     for _ in range(C.get("light", 0)):       # маяк: высокий мыс у воды
-        p = pick((H > 6) & (ny > .9) & (wet < 99) & (minimum_filter(H, 21) < -1) & (DL > 20) & (DB > 40) & (np.abs(X) < 300) & (np.abs(Z) < 320), 12)
+        p = pick((H > 6) & (ny > .9) & (wet < 99) & (minimum_filter(H, 21) < -1) & (DL > 20) & (DB > 40) & (np.abs(X) < 300 * K) & (np.abs(Z) < 320 * K), 12)
         if p:
             thing("lighthouse", *p, rng.uniform(0, 6.28), 1., 0, 7.5, 34, base(*p, 9) - .3)
     for _ in range(C.get("cabins", 0)):
@@ -113,7 +113,7 @@ def main(out, mid, look):
             thing(b, *p, rng.uniform(0, 6.28), 1., 0, 0, 0, 0.)
     # звери
     for kind, cnt, k, wh in C["herds"]:
-        for _ in range(cnt):
+        for _ in range(round(cnt * 1.5)):
             c = pick(where[wh], 3, sep=[(x, z, 34 if len(a) > 1 else 24) for _k, a, x, z in L["herds"]])
             if not c:
                 continue
@@ -136,12 +136,12 @@ def main(out, mid, look):
     # дорожки в воде: кит, дельфины, корабли — овалы, под которыми везде глубоко
     deep = distance_transform_edt(H < -2.2) * cell; ND = np.pad(H, 0)
     def loop(kind, k, r0, r1, need, tries=6000):
-        lim = 420
+        lim = 420 * K
         for _ in range(tries):
             x, z = rng.uniform(-lim, lim), rng.uniform(-lim, lim); a, b, t = rng.uniform(r0, r1), rng.uniform(r0, r1) * .6, rng.uniform(0, 3.14); u = np.linspace(0, 6.283, 28); px, pz = x + a * np.cos(u) * math.cos(t) - b * np.sin(u) * math.sin(t), z + a * np.cos(u) * math.sin(t) + b * np.sin(u) * math.cos(t)
-            if max(np.abs(px).max(), np.abs(pz).max()) > 600:
+            if max(np.abs(px).max(), np.abs(pz).max()) > 600 * K:
                 continue
-            if min(at(deep, p, q) for p, q in zip(px, pz)) > need and at(DL, x, z) < 230 and all((x - l[2]) ** 2 + (z - l[3]) ** 2 > 55 ** 2 for l in L["loops"]):
+            if min(at(deep, p, q) for p, q in zip(px, pz)) > need and at(DL, x, z) < 230 * K and all((x - l[2]) ** 2 + (z - l[3]) ** 2 > 55 ** 2 for l in L["loops"]):
                 L["loops"].append((kind, k, x, z, a, b, t, int(rng.integers(0, 2)) * 2 - 1)); note.append((kind, x, z)); return
     for kind, cnt, k in C.get("sea", []):
         for _ in range(cnt):
@@ -149,7 +149,7 @@ def main(out, mid, look):
     for _ in range(C.get("ships", 0)):
         loop("longship", 1, 60, 130, 12)
     # добавочная природа: кучки у троп — камень или бревно и зелень вокруг
-    groups, plants = C["still"]; S_ = [q for q in MAPS[mid]["big"] if q[0] in ("rock_moss_set_01", "rock_moss_set_02", "dead_tree_trunk_02", "dead_tree_trunk", "tree_stump_01", "tree_stump_02", "root_cluster_01", "boulder_01", "coast_land_rocks_02", "coast_land_rocks_03", "coast_land_rocks_04",
+    groups, plants = (round(q * 1.4) for q in C["still"]); S_ = [q for q in MAPS[mid]["big"] if q[0] in ("rock_moss_set_01", "rock_moss_set_02", "dead_tree_trunk_02", "dead_tree_trunk", "tree_stump_01", "tree_stump_02", "root_cluster_01", "boulder_01", "coast_land_rocks_02", "coast_land_rocks_03", "coast_land_rocks_04",
                                                                                         "namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_05", "dead_quiver_trunk", "searsia_lucida")]
     G = [q for q in MAPS[mid]["small"]]; edge = quiet & land & (ny > .84) & (DL > 11) & (DL < 34)
     for _ in range(groups):

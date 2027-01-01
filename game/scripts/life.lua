@@ -41,7 +41,8 @@ for _, b in ipairs({"boat", "boat2", "canoe"}) do PROP[b] = function(_, x, y, z,
 
 function L.build(node, id)
   st = nil; local ok, d = pcall(require, "res://maps/" .. id .. "_life.lua"); if not ok or type(d) ~= "table" then return end
-  local p = F.mk("Node3D", node, {name = "Жизнь"}); st = {root = p, d = d, t = 0, cyc = 0, fires = {}, boats = {}, beasts = {}, fly = {}, perch = {}, sea = {}, flocks = {}, sky = {}, weeds = {}, devils = {}, skim = {}}
+  local p = F.mk("Node3D", node, {name = "Жизнь"}); st = {root = p, d = d, t = 0, cyc = 0, fires = {}, boats = {}, beasts = {}, fly = {}, perch = {}, sea = {}, flocks = {}, sky = {}, weeds = {}, devils = {}, skim = {}, bub = {}}
+  for i = 1, 3 do st.bub[i] = F.mk("GPUParticles3D", p, {amount = 46, lifetime = 1.5, emission_shape = 1, emission_radius = .5, direction = V(0, 1, 0), spread = .8, initial_velocity_min = .4, initial_velocity_max = 1.6, gravity = V(0, 3.2, 0), turbulence = 1.5, draw_mode = 0, scale_start = .035, scale_end = .09, size_randomness = .7, color_start = C(.85, .97, 1, .55), color_end = C(.9, 1, 1, .1), emission_energy = .9, emitting = false}) end
   if not d.wired then d.wired = true; for _, o in ipairs(d.obs) do W.add_obs(o[1], o[2], o[3], o[4], o[5]) end end
   local k = L.density; local some = function(n) return n > 0 and max(1, floor(n * k + .5)) or 0 end
   for i, q in ipairs(d.still) do if k >= 1 or i % 2 == 0 or q[7] == 1 then mesh(p, N .. q[1] .. ".glb", q[2], q[3], q[4], q[6], q[5], q[7] == 1) end end
@@ -54,12 +55,12 @@ function L.build(node, id)
   for _, q in ipairs(d.loops) do for i = 1, q[2] do local w = SWIM[q[1]]; local s = w[2] * (.88 + rnd() * .24)
     local n = q[1] == "longship" and mesh(p, A .. "longship.glb", 0, 0, 0, 1) or beast(p, q[1], s, "swim"); st.sea[#st.sea + 1] = {n = n, k = q[1], q = q, i = i, s = s, v = w[1], u = rnd() * .1 - i * s * 1.15 / q[5], off = (i % 2) * s * .55, ph = i * .9 + rnd() * .4, up = false} end end
   local by = max(W.map.bases[1].y, 10)
-  for j, q in ipairs(d.flocks) do local f = {k = q[1], b = {}, a = j * 2.3 + rnd() * 6, r = 130 + j * 45, cx = (rnd() - .5) * 90, cz = (rnd() - .5) * 120, h = q[3], v = 10 + rnd() * 4, dir = j % 2 == 0 and 1 or -1, v_shape = q[1] == "mute_swan" or q[1] == "red_crane" or q[1] == "flamingo" or q[1] == "albatross", y = by + q[3]}
+  for j, q in ipairs(d.flocks) do local f = {k = q[1], b = {}, a = j * 2.3 + rnd() * 6, r = 170 + j * 62, cx = (rnd() - .5) * 120, cz = (rnd() - .5) * 200, h = q[3], v = 10 + rnd() * 4, dir = j % 2 == 0 and 1 or -1, v_shape = q[1] == "mute_swan" or q[1] == "red_crane" or q[1] == "flamingo" or q[1] == "albatross", y = by + q[3]}
     local sp = S.WILD[q[1]] or 2; for i = 1, some(q[2]) do local s = sp * (.88 + rnd() * .2)
       local n = F.mk("MeshInstance3D", p, {mesh = 9, mesh_file = "res://assets/birds/" .. q[1] .. "_lo.glb", cast_shadow = false, scale = V(s, s, s), animation = "fly", animation_autoplay = true, animation_loop = true, animation_blend = .3, animation_speed = max(.8, min(2.4, (2.3 / sp) ^ 1.1)) * (.9 + rnd() * .2)})
       f.b[i] = {n = n, ph = rnd() * 6.28, ox = f.v_shape and (i // 2) * sp * 1.05 * (i % 2 == 0 and 1 or -1) or (rnd() - .5) * sp * 7, oy = f.v_shape and 0 or (rnd() - .5) * 6, oz = f.v_shape and (i // 2) * sp * 1.15 or (rnd() - .5) * sp * 7, px = 0, py = 0, pz = 0, yaw = 0, roll = 0} end
     st.flocks[j] = f end
-  for i = 1, d.balloons do local a = i / d.balloons * 6.283 + rnd() * .5; local r = i % 3 == 0 and 60 + rnd() * 60 or 320 + rnd() * 120
+  for i = 1, d.balloons do local a = i / d.balloons * 6.283 + rnd() * .5; local r = i % 3 == 0 and 80 + rnd() * 90 or 430 + rnd() * 160
     st.sky[i] = {n = mesh(p, A .. ({"balloon", "balloon2", "balloon3"})[i % 3 + 1] .. ".glb", 0, 0, 0, 1), a = a, r = r, h = r < 200 and by + 92 + rnd() * 25 or by + 45 + rnd() * 60, ph = rnd() * 6.28, yaw = rnd() * 6} end
   for i = 1, some(d.weeds) do st.weeds[i] = {n = mesh(p, A .. "tumbleweed.glb", 0, -90, 0, .8 + rnd() * .7), far = true, r = 0, ph = rnd() * 6.28, v = 4 + rnd() * 4} end
   for i = 1, d.devils do st.devils[i] = {x = 0, z = 0, far = true, ph = rnd() * 6, n = F.mk("GPUParticles3D", p, {amount = 150, lifetime = 3, emission_shape = 3, emission_radius = 1.2, direction = V(0, 1, 0), spread = .16, initial_velocity_min = 3, initial_velocity_max = 7, gravity = V(0, 1.2, 0), turbulence = 3.5,
@@ -68,6 +69,14 @@ function L.build(node, id)
     scale_start = a.size, scale_end = a.size, size_randomness = .6, spin = a.spin or 0, color_start = a.col, color_end = C(a.col.r, a.col.g, a.col.b, 0), emission_energy = a.e, lit = a.mode == 1}; if a.tex then t.texture = a.tex end; st.air = F.mk("GPUParticles3D", p, t) end
   for i = 1, 4 do st.skim[i] = F.mk("GPUParticles3D", p, {amount = 70, lifetime = .8, emission_shape = 2, emission_box = V(1.1, .1, 1.1), direction = V(0, 1, 0), spread = .5, initial_velocity_min = 1.5, initial_velocity_max = 4.6, gravity = V(0, -9, 0), draw_mode = 1, scale_start = .10, scale_end = .34,
     color_start = C(1, 1, 1, .7), color_end = C(1, 1, 1, 0), emission_energy = .9, lit = true, emitting = false}) end
+end
+
+-- пузыри за птицей под водой и рыбьи косяки
+local function under(dt)
+  local k = 0
+  for _, h in ipairs(S.heroes or {}) do if k < 3 and h.wet and not h.dead and h.y < -.6 then k = k + 1; local n = st.bub[k]; n.position = V(h.x, h.y, h.z); if not n.emitting then n.emitting = true end end end
+  for i = k + 1, 3 do local n = st.bub[i]; if n.emitting then n.emitting = false end end
+  for i, q in ipairs(S.fish or {}) do if q.n then local on = q.t <= S.t; if on ~= q.on then q.on = on; q.n.visible = on end; if on then q.a = (q.a or i) - dt * .42; q.n.rotation = V(0, q.a, 0); q.n.position = V(q.x + sin(st.t * .21 + i) * 2, q.y + sin(st.t * .5 + i * 2) * .35, q.z + cos(st.t * .17 + i) * 2) end end end
 end
 
 local function clear(x, z, r) local ax, _, az = W.collide(x, W.height(x, z) + 1.2, z, r); return abs(ax - x) + abs(az - z) < .05 end        -- нет камня или ствола
@@ -107,7 +116,7 @@ local function butterflies(dt, cx, cy, cz)
   for _, b in ipairs(st.fly) do
     b.t = b.t - dt; local dx, dz = b.x - cx, b.z - cz
     if b.far or dx * dx + dz * dz > 46 * 46 then                                             -- улетела далеко: новая рядом с камерой
-      if b.t <= 0 then b.t = .5 + rnd(); for _ = 1, 4 do local a, r = rnd() * 6.28, 9 + rnd() * 30; local x, z = cx + sin(a) * r, cz + cos(a) * r; if W.height(x, z) > .6 and abs(x) < 300 and abs(z) < 300 then b.x, b.z, b.hx, b.hz, b.far = x, z, x, z, false; b.y = W.height(x, z) + 1.5; b.n.visible = true; break end end
+      if b.t <= 0 then b.t = .5 + rnd(); for _ = 1, 4 do local a, r = rnd() * 6.28, 9 + rnd() * 30; local x, z = cx + sin(a) * r, cz + cos(a) * r; if W.height(x, z) > .6 and abs(x) < W.LIMIT and abs(z) < W.LIMIT then b.x, b.z, b.hx, b.hz, b.far = x, z, x, z, false; b.y = W.height(x, z) + 1.5; b.n.visible = true; break end end
         if b.far then b.n.visible = false end end
     else
       local t = st.t + b.ph * 7; local a = sin(t * .7 + b.ph) * 1.6 + sin(t * 1.9) * 1.1; local hx, hz = b.hx - b.x, b.hz - b.z; if hx * hx + hz * hz > 60 then a = 0; b.ty = atan(-hx, -hz) else b.ty = (b.ty or b.yaw) + a * dt end
@@ -159,7 +168,7 @@ function L.step(dt, cam, fight)
   for _, b in ipairs(st.sky) do b.a = b.a + dt * 1.6 / b.r; b.n.position = V(cos(b.a) * b.r, b.h + sin(t * .13 + b.ph) * 5, sin(b.a) * b.r); b.n.rotation = V(sin(t * .4 + b.ph) * .02, b.yaw + t * .03, sin(t * .33 + b.ph) * .025) end
   for _, b in ipairs(st.perch) do b.t = b.t - dt; if b.t <= 0 then b.t = 1.5 + rnd() * 5; b.to = b.yaw + (rnd() - .5) * 1.6 end; local r = b.n.rotation; b.n.rotation = V(sin(t * 1.4 + b.yaw) * .05, r.y + (b.to - r.y) * min(1, dt * 9), 0) end
   for _, b in ipairs(st.weeds) do
-    if b.far or (b.x - cx) ^ 2 + (b.z - cz) ^ 2 > 75 * 75 then local a = rnd() * 6.28; local r = 25 + rnd() * 45; local x, z = cx + sin(a) * r, cz + cos(a) * r; if abs(x) < 285 and abs(z) < 285 and W.height(x, z) > .5 then b.x, b.z, b.far, b.y, b.vy = x, z, false, W.height(x, z) + .5, 0 end
+    if b.far or (b.x - cx) ^ 2 + (b.z - cz) ^ 2 > 75 * 75 then local a = rnd() * 6.28; local r = 25 + rnd() * 45; local x, z = cx + sin(a) * r, cz + cos(a) * r; if abs(x) < W.LIMIT and abs(z) < W.LIMIT and W.height(x, z) > .5 then b.x, b.z, b.far, b.y, b.vy = x, z, false, W.height(x, z) + .5, 0 end
     else
       local g = .75 + .45 * sin(t * .37) + .25 * sin(t * 1.1 + b.ph); local v = b.v * g; local x, z = b.x + .82 * v * dt, b.z + (.57 + sin(t * .5 + b.ph) * .3) * v * dt; local h = W.height(x, z)
       if h > .3 and h - W.height(b.x, b.z) < v * dt * 1.4 and clear(x, z, .5) then b.x, b.z = x, z else b.x = b.x - .3 * v * dt; b.z = b.z + (b.ph > 3 and 1 or -1) * v * dt end
@@ -174,8 +183,8 @@ function L.step(dt, cam, fight)
   if st.air then st.air.position = V(cx, max(cy, W.floor(cx, cz) + 4), cz) end
   -- брызги за птицей, летящей над самой водой
   local k = 0
-  if fight then for _, h in ipairs(S.heroes or {}) do
-    if k < 4 and not h.dead and h.y < 3 and W.height(h.x, h.z) < -.3 and h.vx * h.vx + h.vz * h.vz > 70 then k = k + 1; local n = st.skim[k]; n.position = V(h.x - h.vx * .06, .1, h.z - h.vz * .06); if not n.emitting then n.emitting = true end; h.rip = (h.rip or 0) - dt; if h.rip <= 0 then h.rip = .3; F.wave(h.x, .08, h.z, 2.2 + h.span * .5, C(.9, .97, 1), .9, true) end end
+  if fight then under(dt); for _, h in ipairs(S.heroes or {}) do
+    if k < 4 and not h.dead and h.y < 3 and h.y > -.1 and W.height(h.x, h.z) < -.3 and h.vx * h.vx + h.vz * h.vz > 70 then k = k + 1; local n = st.skim[k]; n.position = V(h.x - h.vx * .06, .1, h.z - h.vz * .06); if not n.emitting then n.emitting = true end; h.rip = (h.rip or 0) - dt; if h.rip <= 0 then h.rip = .3; F.wave(h.x, .08, h.z, 2.2 + h.span * .5, C(.9, .97, 1), .9, true) end end
   end end
   for i = k + 1, 4 do local n = st.skim[i]; if n.emitting then n.emitting = false end end
 end

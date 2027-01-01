@@ -76,7 +76,7 @@ function F.snd(name, x, y, z, vol, pitch)
   local c = cam and cam.position
   if c then local dx, dy, dz = c.x - x, c.y - y, c.z - z; if dx * dx + dy * dy + dz * dz > 150 * 150 then return end end
   sounds.i = sounds.i % 26 + 1; local s = sounds[sounds.i]
-  s.stream = "res://audio/" .. name .. ".ogg"; s.position = V(x, y, z); s.volume_db = db((vol or .8) * F.volume); s.pitch_scale = (pitch or 1) * (.94 + rnd() * .12); s:play()
+  s.stream = "res://audio/" .. name .. ".ogg"; s.position = V(x, y, z); s.volume_db = db((vol or .8) * F.volume * (F.deaf and .45 or 1)); s.pitch_scale = (pitch or 1) * (.94 + rnd() * .12) * (F.deaf and .72 or 1); s:play()
 end
 
 local function far(x, y, z)

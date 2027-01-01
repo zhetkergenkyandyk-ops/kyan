@@ -14,7 +14,7 @@ local function go(u, x, y, z, near, boost)
   if d < (near or 2) then u.wx, u.wy, u.wz = 0, 0, 0; u.boosting = false; return d end
   local k = d < 8 and max(.3, d / 8) or 1; u.wx, u.wy, u.wz = dx / d * k, dy / d * k, dz / d * k
   local a = min(h, 13); if h > 1 then
-    local f = max(W.floor(u.x + dx / h * a, u.z + dz / h * a), W.floor(u.x + dx / h * a * .45, u.z + dz / h * a * .45)) + 2.6
+    local gr = u.dive and W.height or W.floor; local f = max(gr(u.x + dx / h * a, u.z + dz / h * a), gr(u.x + dx / h * a * .45, u.z + dz / h * a * .45)) + (u.dive and 1.4 or 2.6)
     if u.y < f then u.wy = max(u.wy, min(1, (f - u.y) / 5 + .35)) end
   end
   -- застрял за деревом: облететь сбоку и сверху
@@ -29,27 +29,22 @@ B.go = go
 local function face(u, x, y, z) local dx, dy, dz = x - u.x, y - u.y, z - u.z; local d = max(.1, sqrt(dx * dx + dy * dy + dz * dz)); u.ax, u.ay, u.az = dx / d, dy / d, dz / d end
 
 ---------------------------------------------------------------- герои
-local BUILD = {
-  ["Охотник"] = {"claws", "hawk", "talon", "wind", "rowan", "thorn"}, ["Ассасин"] = {"claws", "hawk", "rowan", "talon", "current", "thorn"}, ["Боец"] = {"claws", "down", "rowan", "amber", "hawk", "thorn"},
-  ["Танк"] = {"down", "oak", "moss", "amber", "wind", "thorn"}, ["Маг"] = {"fat", "dew", "pearl", "down", "current", "amber"}, ["Поддержка"] = {"moss", "fat", "dew", "pearl", "amber", "down"}, ["Хитрец"] = {"wind", "claws", "pearl", "hawk", "dew", "talon"}, ["Странник"] = {"down", "wind", "pearl", "claws", "amber", "current"}}
-
+-- на что бот тратит монеты: по кругу, у каждой роли свой порядок
+local BUILD = {["Охотник"] = {"dmg", "hp", "aspd", "speed", "armor", "dmg", "power", "stam"}, ["Ассасин"] = {"dmg", "power", "hp", "speed", "aspd", "armor", "stam"}, ["Боец"] = {"hp", "dmg", "armor", "aspd", "power", "stam", "speed"},
+  ["Танк"] = {"hp", "armor", "hp", "power", "dmg", "stam", "speed", "aspd"}, ["Маг"] = {"power", "hp", "stam", "power", "armor", "dmg", "speed", "aspd"}, ["Поддержка"] = {"hp", "power", "stam", "armor", "power", "speed", "dmg", "aspd"}, ["Хитрец"] = {"power", "hp", "speed", "dmg", "stam", "armor", "aspd"}, ["Странник"] = {"hp", "dmg", "power", "stam", "speed", "armor", "aspd"}}
 local function shop(u)
-  for _, id in ipairs(BUILD[u.def.role] or BUILD["Боец"]) do
-    local have = false; for _, h in ipairs(u.items) do if h == id then have = true end end
-    if not have then if u.gold >= S.ITEM[id].price then S.buy(u, id) else break end end
-  end
-  while u.seeds < 2 and u.gold > S.ITEM.seeds.price + 60 do if not S.buy(u, "seeds") then break end end
+  local L = BUILD[u.def.role] or BUILD["Боец"]
+  for _ = 1, 3 do local id; for k = 0, #L - 1 do local q = L[(u.ups + k) % #L + 1]; if u.up[q] < S.UP.MAX then id = q break end end; if not id or not S.buy(u, id) then break end end
+  if u.seeds < 2 and u.gold > S.UP.SEEDS + 40 and rnd() < .1 then S.buy(u, "seeds") end
 end
-local function learn(u) while u.points > 0 do local s = u.ab.q.lv <= u.ab.e.lv and "q" or "e"; if not S.learn(u, s) and not S.learn(u, s == "q" and "e" or "q") then break end end end
-B.learn = learn
 
-local function power(u) return (u.hp / 520 + u.hp / u.maxhp * .8) * (.6 + u.lvl * .11 + #u.items * .10) end
+local function power(u) return (u.hp / 520 + u.hp / u.maxhp * .8) * (.6 + u.lvl * .11 + u.ups * .03) end
 
 local function use(u, foe, d, n)
   local ai = AI[u.def.id]
   for _, s in ipairs(rnd() < .5 and {"q", "e"} or {"e", "q"}) do
     local a, m = u.ab[s], ai[s]
-    if a.lv > 0 and a.cd <= 0 and u.stam >= u.def[s].cost then
+    if a.cd <= 0 and u.stam >= u.def[s].cost then
       local k, r = m[1], m[2]; local ok = false; local low = u.hp < u.maxhp * .5
       if k == "hit" then ok = foe and d < r and d > (r > 60 and 14 or 0) and W.clear(u.x, u.y, u.z, foe.x, foe.y, foe.z)
       elseif k == "siege" then ok = (foe and d < r) or (u.focus and struct(u.focus) and dist(u, u.focus) - u.focus.r < r)
@@ -78,7 +73,7 @@ local function notice(u, h, d)
   local q = m[h]; if not q then q = {s = 0, t = -99}; m[h] = q end
   local now = S.t; local gap = min(.5, now - (q.at or now)); q.at = now
   local see = (u.st.sight or h.st.reveal) and d < 90
-  if not see and d < B.sight + (h.boosting and 6 or 0) then
+  if not see and d < (h.wet and not u.wet and 14 or B.sight + (h.boosting and 6 or 0)) then             -- ушедшего под воду сверху почти не видно
     local front = ((h.x - u.x) * u.ax + (h.y - u.y) * u.ay + (h.z - u.z) * u.az) / max(d, .1) > .25
     see = (front or d < 13) and W.clear(u.x, u.y, u.z, h.x, h.y, h.z)
   end
@@ -89,9 +84,22 @@ end
 -- сколько ботов уже охотится на эту птицу
 local function hunters(h, me) local n = 0; for _, b in ipairs(S.heroes) do if b ~= me and b.team ~= h.team and not b.dead and b.mode == "fight" and b.focus == h then n = n + 1 end end; return n end
 
+-- режимы без линий: искать соперника, руну, лагерь или рыбу — стоять на месте нельзя
+local function roam(u, hp, foe)
+  for _, r in ipairs(S.runes or {}) do if r.on and (r.x - u.x) ^ 2 + (r.z - u.z) ^ 2 < 90 ^ 2 then u.mode, u.px2, u.py2, u.pz2 = "goto", r.x, r.y, r.z; return end end
+  if hp < .65 and u.swim >= .7 then for _, q in ipairs(S.fish) do if q.t <= S.t and (q.x - u.x) ^ 2 + (q.z - u.z) ^ 2 < 120 ^ 2 then u.mode, u.px2, u.py2, u.pz2, u.dive = "goto", q.x, q.y, q.z, true; return end end end
+  for _, t in ipairs(S.units) do if t.kind == "jungle" and not t.dead and hp > .5 and dist(u, t) < 60 then u.mode, u.focus = "siege", t; return end end
+  if not u.rx or S.t > u.rt or (u.rx - u.x) ^ 2 + (u.rz - u.z) ^ 2 < 15 ^ 2 then
+    local p; if rnd() < .7 then local n = 0; for _, h in ipairs(S.heroes) do if h.team ~= u.team and not h.dead then n = n + 1; if rnd(n) == 1 then p = h end end end end
+    if not p then local c = W.map.camps[rnd(#W.map.camps)]; p = {x = c[1], z = c[3]} end
+    u.rx, u.rz, u.rt = p.x + (rnd() - .5) * 50, p.z + (rnd() - .5) * 50, S.t + 14 + rnd() * 8
+  end
+  u.mode, u.px2, u.py2, u.pz2 = "goto", u.rx, W.floor(u.rx, u.rz) + 12 + (u.id % 5) * 2.5, u.rz
+end
+
 local function brain(u)
-  learn(u)
-  local home = S.home(u); if home then shop(u) end
+  u.dive = nil; shop(u)
+  local home = S.home(u)
   local hp = u.hp / u.maxhp; local foe, fd, n, mine = nil, 99, 0, 0
   for _, h in ipairs(S.heroes) do if not h.dead then
     if h.team ~= u.team then local d = dist(u, h); if d < 96 and S.can_hit(u, h) and notice(u, h, d) then n = n + (d < 45 and power(h) or 0); local s = d + h.hp / h.maxhp * 14; if h.player and hunters(h, u) >= B.hunters then s = s + 60 end; if s < fd + 14 and (not foe or s < foe[2]) then foe = {h, s}; fd = d end end
@@ -101,16 +109,18 @@ local function brain(u)
   u.foe_h = foe and foe[1] or nil; u.fd = fd
   if hp < .55 and u.seeds > 0 and S.t - (u.hurt_t or -99) < 6 then S.seeds(u) end
   if u.mode == "flee" then if hp > .86 or (hp > .6 and not home and not foe) then u.mode = nil end
+  elseif S.mode.goal == "kills" then if hp < .17 and (u.deaths * 7 + u.id * 3) % 10 < 3 then u.mode = "flee" end                -- здесь чаще бьются до конца
   elseif hp < .20 or (foe and hp < .34 and n > (mine + power(u)) * 1.6) then u.mode = "flee" end
   if u.mode == "flee" then u.focus = nil; return end
   local plan = B.plan[u.team]; u.mode = nil; u.focus = nil
   local tw = tower_at(u.team, u.x, u.y, u.z, 3)
-  if foe and fd < 46 and (mine + power(u) * 1.12 > n * .95 or fd < 14) and not (tw and hp < .5) then
+  if foe and fd < 46 and (mine + power(u) * 1.12 > n * .95 or fd < 14 or S.mode.goal == "kills") and not (tw and hp < .5) then
     local t2 = tower_at(u.team, foe[1].x, foe[1].y, foe[1].z, -2)
     local crowd = foe[1].player and hunters(foe[1], u) >= B.hunters                        -- на игрока не наваливаются всей стаей
     if not crowd and (not t2 or foe[1].hp < u.dmg * 3.5 or mine > n * .7) then u.mode, u.focus = "fight", foe[1]; return end
   end
-  if plan.defend then local p = plan.defend; u.mode, u.px2, u.py2, u.pz2 = "goto", p.x, p.y + 2, p.z; if dist(u, p) < 34 then u.mode = "push" end; if u.mode == "goto" then return end end
+  if S.mode.goal == "kills" then if plan.defend then plan.defend = nil end; return roam(u, hp, foe) end
+  if plan.defend and (plan.defend.kind == "nest" or dist(u, plan.defend) < 190) then local p = plan.defend; u.mode, u.px2, u.py2, u.pz2 = "goto", p.x, p.y + 2, p.z; if dist(u, p) < 34 then u.mode = "push" end; if u.mode == "goto" then return end end
   if plan.boss and S.boss and not S.boss.dead then u.mode = dist(u, S.boss) < 26 and "siege" or "goto"; u.focus = S.boss; u.px2, u.py2, u.pz2 = S.boss.x, S.boss.y + 3, S.boss.z; return end
   -- руна рядом
   for _, r in ipairs(S.runes or {}) do if r.on and (r.x - u.x) ^ 2 + (r.z - u.z) ^ 2 < 48 ^ 2 and not foe then u.mode, u.px2, u.py2, u.pz2 = "goto", r.x, r.y, r.z; return end end
@@ -123,7 +133,7 @@ local function brain(u)
   u.mode = "push"; u.front = c; u.L = L; u.curlane = lane
   local best, bs
   for _, t in ipairs(S.units) do
-    if t.team ~= u.team and t.team ~= 3 and not t.dead and not t.hero and S.can_hit(u, t) then
+    if t.team ~= u.team and t.team ~= 0 and not t.dead and not t.hero and S.can_hit(u, t) then
       local d = dist(u, t) - t.r
       if d < 38 then
         local s = d + t.hp / 40
@@ -135,7 +145,7 @@ local function brain(u)
   u.focus = best
 end
 
-function B.hero(u, dt)
+local function act(u, dt)
   if S.stunned(u) then return end
   u.nt = (u.nt or rnd() * .3) - dt; if u.nt <= 0 then u.nt = .25 + rnd() * .15; brain(u) end
   local foe = u.foe_h; if foe and (foe.dead or not S.can_hit(u, foe)) then foe = nil end
@@ -143,14 +153,14 @@ function B.hero(u, dt)
   if u.mo then return end
   local m, f = u.mode, u.focus; if f and (f.dead or not S.can_hit(u, f)) then f = nil end
   local w = S.t * 1.3 + u.ph
-  if m == "flee" then local b = W.map.bases[u.team]; go(u, b.x + sin(u.ph) * 8, b.y + 9, b.z + cos(u.ph) * 8, 5, true); if abs(u.wx) + abs(u.wz) > .1 then face(u, u.x + u.wx * 9, u.y + u.wy * 9, u.z + u.wz * 9) end
+  if m == "flee" then local b = S.bases[u.team]; go(u, b.x + sin(u.ph) * 8, b.y + 9, b.z + cos(u.ph) * 8, 5, true); if abs(u.wx) + abs(u.wz) > .1 then face(u, u.x + u.wx * 9, u.y + u.wy * 9, u.z + u.wz * 9) end
   elseif f then
-    face(u, f.x, f.y, f.z); local d = dist(u, f) - f.r
+    face(u, f.x, f.y, f.z); local d = dist(u, f) - f.r; u.dive = f.wet and u.air > 2.2 and (u.swim > .5 or d > 7)
     local r = u.range < 15 and u.range * .55 or u.range * .72
     if struct(f) then r = u.range < 15 and 3 or 20 end
     if d > r then go(u, f.x + sin(w) * r * .4, f.y + 1.2 + cos(w * .7) * r * .2, f.z + cos(w) * r * .4, r * .5, d > r + 9 and m == "fight")
     else local s = sin(w * .6) > 0 and 1 or -1; u.wx, u.wy, u.wz = -u.az * s * .8 - u.ax * .25 * (d < r * .5 and 1 or 0), sin(w) * .45, u.ax * s * .8 - u.az * .25 * (d < r * .5 and 1 or 0); u.boosting = false
-      if u.y < W.floor(u.x, u.z) + 3 then u.wy = .7 end end
+      if u.y < (u.dive and W.height or W.floor)(u.x, u.z) + 3 then u.wy = .7 end end
     if d < S.reach(u) and u.acd <= 0 and rnd() < .5 * B.skill + .3 then
       local wild = false
       if f.hero then local v = sqrt(f.vx * f.vx + f.vy * f.vy + f.vz * f.vz); wild = rnd() < (f.player and B.miss or .12) + (v > f.speed * 1.2 and .2 or v > f.speed * .6 and .08 or 0) end       -- по быстрой цели мажут чаще
@@ -165,22 +175,27 @@ function B.hero(u, dt)
     end
     -- сначала выйти на линию, потом вдоль неё
     local near, nd = 1, 1e9; for q = 1, n do local p = L[q]; local d = (p[1] - u.x) ^ 2 + (p[3] - u.z) ^ 2; if d < nd then near, nd = q, d end end
+    if S.mode.goal ~= "nest" or S.nests[3 - u.team].locked then if (u.curlane or u.lane) == 2 or S.mode.goal ~= "nest" then i = u.team == 1 and min(i, n - 6) or max(i, 7) end end      -- под запертое гнездо не лезть
     i = max(1, min(n, i)); local step = near < i and 2 or near > i and -2 or 0; local q = max(1, min(n, near + step)); if abs(near - i) < 3 then q = i end
     local p = L[q]; go(u, p[1] + sin(u.ph) * 5, p[2] + 1.5 + cos(u.ph * 3) * 2, p[3] + cos(u.ph) * 5, 3, nd > 900 or abs(near - i) > 6); if abs(u.wx) + abs(u.wz) > .1 then face(u, u.x + u.wx * 9, u.y + u.wy * 9, u.z + u.wz * 9) end
   end
 end
+function B.hero(u, dt)
+  act(u, dt); if u.wet and (not u.dive or u.air < 2) then u.wy = 1; u.dive = nil end                  -- воздух кончается: наверх
+end
 
 -- общий замысел стаи: линии → общий натиск → аргентавис → защита
-function B.reset() B.plan = {{t = 0}, {t = 0}} end
+function B.reset() B.plan = {}; for i = 1, S.NT do B.plan[i] = {t = 0} end end
 B.skill = 1
 function B.team(team, dt)
   local p = B.plan[team]; p.t = p.t - dt; if p.t > 0 then return end
   p.t = 5; p.defend, p.boss, p.lane = nil, nil, nil
-  for _, s in ipairs(S.units) do if struct(s) and s.team == team and not s.dead and not s.locked and s.hurt_t and S.t - s.hurt_t < 5 and (s.kind == "nest" or s.tier == 2) then p.defend = s end end
+  for _, s in ipairs(S.units) do if struct(s) and s.team == team and not s.dead and not s.locked and s.hurt_t and S.t - s.hurt_t < 5 and (not p.defend or s.kind == "nest") then p.defend = s end end
   local a, b = 0, 0; for _, h in ipairs(S.heroes) do if not h.dead then if h.team == team then a = a + 1 else b = b + 1 end end end
   if S.t > 300 and S.boss and not S.boss.dead and not p.defend and a >= b and (p.bt or 0) < S.t then if (p.bs or 0) == 0 then p.bs = S.t end; if S.t - p.bs < 55 then p.boss = true else p.bs = 0; p.bt = S.t + 130 end end
   if S.t > 360 and not p.boss then p.g = p.g or 0; if S.t > p.g then p.g = S.t + 70; p.gl = rnd() < .3 and nil or rnd(1, 3); -- линия, где враг слабее всего
-      local best, bh; for l = 1, 3 do local h = 0; for _, t in ipairs(S.units) do if t.kind == "tower" and t.team ~= team and t.lane == l and not t.dead then h = h + t.hp end end; if not bh or h < bh then best, bh = l, h end end; if rnd() < .6 then p.gl = best end end
+      local N = S.nests[3 - team]; local open = S.mode.goal == "nest" and N and not N.locked
+      local best, bh; for l = 1, 3 do local h = 0; for _, t in ipairs(S.units) do if t.kind == "tower" and t.team ~= team and t.lane == l and not t.dead then h = h + t.hp end end; if (h > 0 or open) and (not bh or h < bh) then best, bh = l, h end end; if best and (rnd() < .6 or not open) then p.gl = best end end
     p.lane = p.gl end
 end
 
@@ -188,7 +203,7 @@ end
 local function target(u, r, prefer)
   local b, bs
   for _, t in ipairs(S.units) do
-    if S.can_hit(u, t) and t.team ~= 3 and (u.kind ~= "tower" or not struct(t)) then
+    if S.can_hit(u, t) and t.team ~= 0 and (u.kind ~= "tower" or not struct(t)) then
       local d = dist(u, t) - t.r
       if d < r then local s = d + (t.hero and prefer or 0) + (struct(t) and 10 or 0) + (t.kind == "decoy" and -4 or 0); if not bs or s < bs then b, bs = t, s end end
     end
@@ -216,7 +231,6 @@ end
 
 ---------------------------------------------------------------- вышки и гнёзда
 function B.tower(u, dt)
-  if u.locked then return end
   u.nt = (u.nt or 0) - dt
   if u.nt <= 0 then
     u.nt = .3

@@ -1,4 +1,4 @@
--- Пятьдесят суперспособностей. Каждая — функция (птица u, сила k, уровень lv); вернула false — цели нет, перезарядка не тратится.
+-- Пятьдесят суперспособностей. Каждая — функция (птица u, сила k, ступень lv — всегда 2); вернула false — цели нет, перезарядка не тратится.
 -- AI[птица] = {q={когда, дальность}, e={…}}: hit — есть вражеский герой, self — идёт схватка, heal — раненый союзник, move — погоня или бегство, aoe — рядом несколько врагов.
 local S = require("res://scripts/sim.lua")
 local W = require("res://scripts/world.lua")
@@ -301,7 +301,7 @@ A.puffin = {
 AI.lyrebird = {q = {"hit", 24}, e = {"aoe", 20}}
 A.lyrebird = {
   q = function(u, k, lv)
-    local l = S.last[3 - u.team]; cry(u, 1)
+    local l; for t, q in pairs(S.last) do if t ~= u.team and (not l or q.t > l.t) then l = q end end; cry(u, 1)
     if l and A[l[1]] and l[1] ~= "lyrebird" and rnd() < .999 then
       local ok, msg = A[l[1]][l[2]](u, k, lv); if ok == false then return false, msg end
       S.ev("say", u, "Пересмешник: «" .. S.BIRD[l[1]][l[2]].name .. "»"); F.burst("rise", u.x, u.y, u.z, S.BIRD[l[1]].color, 1.3); return ok
@@ -317,20 +317,19 @@ S.BIRD = require("res://scripts/birds.lua").by
 function A.cast(u, s)
   local a = u.ab[s]; local d = u.def[s]
   if u.dead then return false end
-  if a.lv <= 0 then return false, "Способность не изучена" end
   if a.cd > 0 then return false, "Перезарядка" end
   if u.stam < d.cost then return false, "Не хватает выносливости" end
   if u.mo and u.mo.name == "lunge" then u.mo = nil end                                    -- способность прерывает обычный бросок
   if S.stunned(u) or u.st.fear or u.mo then return false, "Сейчас нельзя" end
   if u.st.silence then return false, "Немота" end
   local inv = u.st.invis
-  local ok, msg = A[u.def.id][s](u, S.LV[a.lv] * (1 + u.power), a.lv)
+  local ok, msg = A[u.def.id][s](u, S.ABK * (1 + u.power), 2)
   if ok == false then return false, msg end
   if inv and not (u.def.id == "eagle_owl" and s == "q") and u.st.invis == inv then u.st.invis = nil end
-  u.stam = u.stam - d.cost; if a.cd == 0 then a.cd = d.cd * (1 - .05 * (a.lv - 1)) end
+  u.stam = u.stam - d.cost; if a.cd == 0 then a.cd = d.cd end
   if not u.mo and u.lock <= 0 then S.play(u, "cast", .45) end
-  u.fight_t = S.t; if u.def.id ~= "lyrebird" then S.last[u.team] = {u.def.id, s} end
+  u.fight_t = S.t; if u.def.id ~= "lyrebird" then S.last[u.team] = {u.def.id, s, t = S.t} end
   S.ev("cast", u, s); return true
 end
-A.AI = AI
+A.AI = AI; S.cast = A.cast
 return A
