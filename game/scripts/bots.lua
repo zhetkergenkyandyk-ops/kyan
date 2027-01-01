@@ -49,7 +49,7 @@ local function use(u, foe, d, n)
   local ai = AI[u.def.id]
   for _, s in ipairs(rnd() < .5 and {"q", "e"} or {"e", "q"}) do
     local a, m = u.ab[s], ai[s]
-    if a.lv > 0 and a.cd <= 0 and u.en >= u.def[s].cost then
+    if a.lv > 0 and a.cd <= 0 and u.stam >= u.def[s].cost then
       local k, r = m[1], m[2]; local ok = false; local low = u.hp < u.maxhp * .5
       if k == "hit" then ok = foe and d < r and d > (r > 60 and 14 or 0) and W.clear(u.x, u.y, u.z, foe.x, foe.y, foe.z)
       elseif k == "siege" then ok = (foe and d < r) or (u.focus and struct(u.focus) and dist(u, u.focus) - u.focus.r < r)
@@ -58,7 +58,7 @@ local function use(u, foe, d, n)
       elseif k == "dodge" then ok = foe and d < r and (low or S.t - (u.hurt_t or -9) < .5 and rnd() < .4)
       elseif k == "move" then ok = (foe and d < r and d > 9) or (u.mode == "flee" and foe)
       elseif k == "heal" then S.each_ally(u, r, function(h) if h.hp < h.maxhp * .62 then ok = true end end) end
-      if ok then if foe and k ~= "heal" then face(u, foe.x, foe.y, foe.z) end; if A.cast(u, s) then u.next_cast = S.t + 1 + rnd() * 2.2 / B.skill; return true end end
+      if ok then if foe and k ~= "heal" then local e = (foe.player and .16 or .06) / B.skill * d; face(u, foe.x + (rnd() - .5) * e * 2, foe.y + (rnd() - .5) * e, foe.z + (rnd() - .5) * e * 2) end; if A.cast(u, s) then u.next_cast = S.t + 1 + rnd() * 2.2 / B.skill; return true end end
     end
   end
 end
@@ -71,25 +71,44 @@ local function front(team, lane)
 end
 local function tower_at(team, x, y, z, m) for _, t in ipairs(S.units) do if struct(t) and t.team ~= team and not t.dead and not t.locked then local a, b, c = t.x - x, t.y - y, t.z - z; if a * a + b * b + c * c < (t.range + m) ^ 2 then return t end end end end
 
+-- Зрение: бот видит как птица, а не как радар — только перед собой, не сквозь скалы и не сразу. Вплотную и того, кто ударил, замечает и спиной.
+B.sight, B.react, B.miss, B.hunters = 40, .6, .28, 2
+local function notice(u, h, d)
+  local m = u.mem; if not m then m = {}; u.mem = m end
+  local q = m[h]; if not q then q = {s = 0, t = -99}; m[h] = q end
+  local now = S.t; local gap = min(.5, now - (q.at or now)); q.at = now
+  local see = (u.st.sight or h.st.reveal) and d < 90
+  if not see and d < B.sight + (h.boosting and 6 or 0) then
+    local front = ((h.x - u.x) * u.ax + (h.y - u.y) * u.ay + (h.z - u.z) * u.az) / max(d, .1) > .25
+    see = (front or d < 13) and W.clear(u.x, u.y, u.z, h.x, h.y, h.z)
+  end
+  if u.foe == h and now - (u.foe_t or -99) < 2 then see = true; q.s = max(q.s, B.react) end    -- больно — значит, враг здесь
+  if see then q.s = q.s + gap; q.t = now else q.s = max(0, q.s - gap * .5) end
+  return q.s >= B.react * (h.player and 1 or .5) and now - q.t < 1.6                              -- рассмотрел и ещё помнит, где видел
+end
+-- сколько ботов уже охотится на эту птицу
+local function hunters(h, me) local n = 0; for _, b in ipairs(S.heroes) do if b ~= me and b.team ~= h.team and not b.dead and b.mode == "fight" and b.focus == h then n = n + 1 end end; return n end
+
 local function brain(u)
   learn(u)
   local home = S.home(u); if home then shop(u) end
   local hp = u.hp / u.maxhp; local foe, fd, n, mine = nil, 99, 0, 0
   for _, h in ipairs(S.heroes) do if not h.dead then
-    if h.team ~= u.team then local d = dist(u, h); if d < 62 and S.can_hit(u, h) and (d < 42 or W.clear(u.x, u.y, u.z, h.x, h.y, h.z)) then n = n + (d < 45 and power(h) or 0); local s = d + h.hp / h.maxhp * 14; if s < fd + 14 and (not foe or s < foe[2]) then foe = {h, s}; fd = d end end
+    if h.team ~= u.team then local d = dist(u, h); if d < 96 and S.can_hit(u, h) and notice(u, h, d) then n = n + (d < 45 and power(h) or 0); local s = d + h.hp / h.maxhp * 14; if h.player and hunters(h, u) >= B.hunters then s = s + 60 end; if s < fd + 14 and (not foe or s < foe[2]) then foe = {h, s}; fd = d end end
     elseif h ~= u and dist(u, h) < 42 then mine = mine + power(h) end end end
   -- приманки ворона обманывают
   for _, t in ipairs(S.units) do if t.kind == "decoy" and t.team ~= u.team and not t.dead and dist(u, t) < 26 and rnd() < .7 then foe = {t, 1}; fd = dist(u, t) end end
   u.foe_h = foe and foe[1] or nil; u.fd = fd
   if hp < .55 and u.seeds > 0 and S.t - (u.hurt_t or -99) < 6 then S.seeds(u) end
   if u.mode == "flee" then if hp > .86 or (hp > .6 and not home and not foe) then u.mode = nil end
-  elseif hp < .26 or (foe and hp < .42 and n > (mine + power(u)) * 1.5) then u.mode = "flee" end
+  elseif hp < .20 or (foe and hp < .34 and n > (mine + power(u)) * 1.6) then u.mode = "flee" end
   if u.mode == "flee" then u.focus = nil; return end
   local plan = B.plan[u.team]; u.mode = nil; u.focus = nil
   local tw = tower_at(u.team, u.x, u.y, u.z, 3)
   if foe and fd < 46 and (mine + power(u) * 1.12 > n * .95 or fd < 14) and not (tw and hp < .5) then
     local t2 = tower_at(u.team, foe[1].x, foe[1].y, foe[1].z, -2)
-    if not t2 or foe[1].hp < u.dmg * 3.5 or mine > n * .7 then u.mode, u.focus = "fight", foe[1]; return end
+    local crowd = foe[1].player and hunters(foe[1], u) >= B.hunters                        -- на игрока не наваливаются всей стаей
+    if not crowd and (not t2 or foe[1].hp < u.dmg * 3.5 or mine > n * .7) then u.mode, u.focus = "fight", foe[1]; return end
   end
   if plan.defend then local p = plan.defend; u.mode, u.px2, u.py2, u.pz2 = "goto", p.x, p.y + 2, p.z; if dist(u, p) < 34 then u.mode = "push" end; if u.mode == "goto" then return end end
   if plan.boss and S.boss and not S.boss.dead then u.mode = dist(u, S.boss) < 26 and "siege" or "goto"; u.focus = S.boss; u.px2, u.py2, u.pz2 = S.boss.x, S.boss.y + 3, S.boss.z; return end
@@ -132,7 +151,11 @@ function B.hero(u, dt)
     if d > r then go(u, f.x + sin(w) * r * .4, f.y + 1.2 + cos(w * .7) * r * .2, f.z + cos(w) * r * .4, r * .5, d > r + 9 and m == "fight")
     else local s = sin(w * .6) > 0 and 1 or -1; u.wx, u.wy, u.wz = -u.az * s * .8 - u.ax * .25 * (d < r * .5 and 1 or 0), sin(w) * .45, u.ax * s * .8 - u.az * .25 * (d < r * .5 and 1 or 0); u.boosting = false
       if u.y < W.floor(u.x, u.z) + 3 then u.wy = .7 end end
-    if d < u.range + (u.range < 15 and 1.5 or 0) and u.acd <= 0 and rnd() < .5 * B.skill + .3 then S.attack(u, f); u.acd = u.acd + rnd() * .25 / B.skill end
+    if d < S.reach(u) and u.acd <= 0 and rnd() < .5 * B.skill + .3 then
+      local wild = false
+      if f.hero then local v = sqrt(f.vx * f.vx + f.vy * f.vy + f.vz * f.vz); wild = rnd() < (f.player and B.miss or .12) + (v > f.speed * 1.2 and .2 or v > f.speed * .6 and .08 or 0) end       -- по быстрой цели мажут чаще
+      S.attack(u, f, wild); u.acd = u.acd + rnd() * .3 / B.skill
+    end
   elseif m == "goto" then go(u, u.px2, u.py2, u.pz2, 2, false); if abs(u.wx) + abs(u.wz) > .1 then face(u, u.x + u.wx * 9, u.y + u.wy * 9, u.z + u.wz * 9) end
   else
     local L = W.map.lanes[u.curlane or u.lane]; local n = #L; local i

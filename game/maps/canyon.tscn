@@ -4,7 +4,9 @@
 
 [node name="Окружение" type="WorldEnvironment" parent="."]
 sky_type = 1
-tonemap_mode = 5
+tonemap_mode = 3
+local_exposure_highlights = 0.45
+local_exposure_shadows = 0.22
 ssao_enabled = true
 ssao_intensity = 1.6
 ssil_enabled = true
@@ -12,34 +14,34 @@ gi_method = 1
 gi_distance = 90
 ssr_enabled = true
 glow_enabled = true
-glow_intensity = 0.5
+glow_intensity = 0.45
 contact_shadows = true
-vignette = 0.16
-tonemap_exposure = 1.35
+vignette = 0.2
+adjustment_enabled = true
+adjustment_contrast = 1.03
 ambient_light_energy = 1
 chromatic_aberration = 0
-motion_blur = 0.25
+motion_blur = 0.12
 wind_direction = 35
 wind_speed = 1
-turbidity = 3.6
+turbidity = 2.4
 clouds_enabled = true
-clouds_coverage = 0.3
+clouds_coverage = 0.4
 fog_enabled = true
-fog_light_color = Color(0.950, 0.680, 0.480, 1.000)
-fog_density = 0.0006
-fog_sun_scatter = 0.5
+fog_light_color = Color(0.800, 0.620, 0.600, 1.000)
+fog_density = 0.00025
+fog_sun_scatter = 0.35
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.0011
+volumetric_fog_density = 0.0008
 volumetric_fog_length = 200
-adjustment_enabled = true
-adjustment_saturation = 1
-adjustment_contrast = 1.02
+tonemap_exposure = 0.82
+adjustment_saturation = 1.12
 wind_strength = 0.8
 
 [node name="Солнце" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.3316, 1.117, 0)
-light_color = Color(1.000, 0.740, 0.480, 1.000)
-light_energy = 3.8
+rotation = Vector3(-0.2618, 0.9076, 0)
+light_color = Color(1.000, 0.660, 0.380, 1.000)
+light_energy = 6.2
 directional_shadow_max_distance = 320.0
 
 [node name="Земля" type="Terrain3D" parent="."]

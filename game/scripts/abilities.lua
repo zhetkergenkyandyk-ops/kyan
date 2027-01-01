@@ -113,7 +113,7 @@ A.bald_eagle = {
     local t = S.aim(u, 28, .74, "hero") or S.aim(u, 28, .78); if not t then return false, NO end
     snd("dash", u); return chase(u, t, {sp = 48, r = 1.4, done = function(u, e) if not e or e.dead then return end
       hit(u, e, 100 * k, {}); snd("hit_heavy", e); F.burst("spark", e.x, e.y, e.z, C(1, .85, .3), 1.5)
-      if e.hero and not e.st.evade then local g = min(e.gold, 45 + 20 * lv); e.gold = e.gold - g; S.gold(u, g); local m = min(e.en, 50 + 15 * lv); e.en = e.en - m; u.en = min(u.maxen, u.en + m); snd("coin", u) else S.gold(u, 12 + 4 * lv) end end})
+      if e.hero and not e.st.evade then local g = min(e.gold, 45 + 20 * lv); e.gold = e.gold - g; S.gold(u, g); local m = min(e.stam, 30 + 10 * lv); e.stam = e.stam - m; u.stam = min(u.maxstam, u.stam + m); snd("coin", u) else S.gold(u, 12 + 4 * lv) end end})
   end,
   e = function(u, k, lv) cry(u, 1); snd("sonic", u); F.wave(u.x, u.y, u.z, 26, C(1, .95, .8), .7); S.each_enemy(u.team, u.x, u.y, u.z, 26, function(e) hit(u, e, 50 * k, {}); add(e, "silence", 2 + .25 * lv, 1, u); add(e, "slow", 1.5, .25, u) end); S.each_ally(u, 30, function(h) add(h, "haste", 4, .25 + .05 * lv) end) end}
 ---------------------------------------------------------------- Филин
@@ -149,7 +149,7 @@ A.raven = {
     F.burst("smoke", u.x, u.y, u.z, C(.05, .05, .09), 1.4); snd("invis", u); cry(u, .6)
     for s = -1, 1, 2 do local d = S.base("decoy", u.team, u.x + u.az * s * 2.4, u.y, u.z - u.ax * s * 2.4)
       d.owner, d.def, d.name = u, u.def, u.name; d.maxhp = u.maxhp * (.25 + .08 * lv); d.hp = d.maxhp; d.armor, d.speed, d.r, d.span, d.flap = u.armor, u.speed * .9, u.r, u.span, u.flap; d.ax, d.ay, d.az = u.ax, u.ay, u.az
-      d.vis = S.model(u.def.id, 1, "d" .. u.team); local a = rnd() * 6
+      d.vis = S.model(u.def.id, 1, "d" .. u.team, true); local a = rnd() * 6
       d.think = function(q) q.life = (q.life or 6 + lv * .5) - 1 / 60; a = a + .02; q.wx, q.wy, q.wz = u.ax * .6 + sin(a), sin(a * 2) * .2, u.az * .6 + cos(a); if q.life <= 0 then q.dead = true; q.died = S.t - 3; F.burst("smoke", q.x, q.y, q.z, C(.05, .05, .09), 1) end end end
     for _, e in ipairs(S.units) do if e.focus == u then e.focus = nil end end
     add(u, "invis", 1.2); add(u, "haste", 1.5, .4); u.kx, u.ky, u.kz = u.kx - u.ax * 36, u.ky + 8, u.kz - u.az * 36
@@ -313,20 +313,21 @@ A.lyrebird = {
 
 S.BIRD = require("res://scripts/birds.lua").by
 
--- применить способность: проверки, расход энергии, перезарядка, память для Пересмешника
+-- применить способность: проверки, расход выносливости, перезарядка, память для Пересмешника
 function A.cast(u, s)
   local a = u.ab[s]; local d = u.def[s]
   if u.dead then return false end
   if a.lv <= 0 then return false, "Способность не изучена" end
   if a.cd > 0 then return false, "Перезарядка" end
-  if u.en < d.cost then return false, "Не хватает энергии" end
+  if u.stam < d.cost then return false, "Не хватает выносливости" end
+  if u.mo and u.mo.name == "lunge" then u.mo = nil end                                    -- способность прерывает обычный бросок
   if S.stunned(u) or u.st.fear or u.mo then return false, "Сейчас нельзя" end
   if u.st.silence then return false, "Немота" end
   local inv = u.st.invis
   local ok, msg = A[u.def.id][s](u, S.LV[a.lv] * (1 + u.power), a.lv)
   if ok == false then return false, msg end
   if inv and not (u.def.id == "eagle_owl" and s == "q") and u.st.invis == inv then u.st.invis = nil end
-  u.en = u.en - d.cost; if a.cd == 0 then a.cd = d.cd * (1 - .05 * (a.lv - 1)) end
+  u.stam = u.stam - d.cost; if a.cd == 0 then a.cd = d.cd * (1 - .05 * (a.lv - 1)) end
   if not u.mo and u.lock <= 0 then S.play(u, "cast", .45) end
   u.fight_t = S.t; if u.def.id ~= "lyrebird" then S.last[u.team] = {u.def.id, s} end
   S.ev("cast", u, s); return true

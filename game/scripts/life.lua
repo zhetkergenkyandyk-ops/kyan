@@ -55,8 +55,8 @@ function L.build(node, id)
     local n = q[1] == "longship" and mesh(p, A .. "longship.glb", 0, 0, 0, 1) or beast(p, q[1], s, "swim"); st.sea[#st.sea + 1] = {n = n, k = q[1], q = q, i = i, s = s, v = w[1], u = rnd() * .1 - i * s * 1.15 / q[5], off = (i % 2) * s * .55, ph = i * .9 + rnd() * .4, up = false} end end
   local by = max(W.map.bases[1].y, 10)
   for j, q in ipairs(d.flocks) do local f = {k = q[1], b = {}, a = j * 2.3 + rnd() * 6, r = 130 + j * 45, cx = (rnd() - .5) * 90, cz = (rnd() - .5) * 120, h = q[3], v = 10 + rnd() * 4, dir = j % 2 == 0 and 1 or -1, v_shape = q[1] == "mute_swan" or q[1] == "red_crane" or q[1] == "flamingo" or q[1] == "albatross", y = by + q[3]}
-    local sp = S.SPAN[q[1]] or 2; for i = 1, some(q[2]) do local s = sp * (.88 + rnd() * .2)
-      local n = F.mk("MeshInstance3D", p, {mesh = 9, mesh_file = "res://assets/birds/" .. q[1] .. ".glb", scale = V(s, s, s), animation = "fly", animation_autoplay = true, animation_loop = true, animation_blend = .3, animation_speed = max(.8, min(2.4, (2.3 / sp) ^ 1.1)) * (.9 + rnd() * .2)})
+    local sp = S.WILD[q[1]] or 2; for i = 1, some(q[2]) do local s = sp * (.88 + rnd() * .2)
+      local n = F.mk("MeshInstance3D", p, {mesh = 9, mesh_file = "res://assets/birds/" .. q[1] .. "_lo.glb", cast_shadow = false, scale = V(s, s, s), animation = "fly", animation_autoplay = true, animation_loop = true, animation_blend = .3, animation_speed = max(.8, min(2.4, (2.3 / sp) ^ 1.1)) * (.9 + rnd() * .2)})
       f.b[i] = {n = n, ph = rnd() * 6.28, ox = f.v_shape and (i // 2) * sp * 1.05 * (i % 2 == 0 and 1 or -1) or (rnd() - .5) * sp * 7, oy = f.v_shape and 0 or (rnd() - .5) * 6, oz = f.v_shape and (i // 2) * sp * 1.15 or (rnd() - .5) * sp * 7, px = 0, py = 0, pz = 0, yaw = 0, roll = 0} end
     st.flocks[j] = f end
   for i = 1, d.balloons do local a = i / d.balloons * 6.283 + rnd() * .5; local r = i % 3 == 0 and 60 + rnd() * 60 or 320 + rnd() * 120

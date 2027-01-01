@@ -10,21 +10,23 @@ local N = require("res://scripts/menu.lua")
 local BIRDS = require("res://scripts/birds.lua")
 local L = require("res://scripts/life.lua")
 local G = require("res://scripts/blood.lua")
+local Q = require("res://scripts/perf.lua")
 local V, C, K = Vector3, Color, U.col
 local sin, cos, max, min = math.sin, math.cos, math.max, math.min
 local ok, T = pcall(require, "res://autotest.lua"); if not ok or type(T) ~= "table" then T = nil end   -- только для проверок разработчика
 
-local cfg = {bird = "peregrine", map = "alps", team = 1, diff = 2, quality = 4, scale = 1, dyn = true, rt = 0, full = true, vol = .6, music = .4, sens = 1, inv = false, blood = true, stat = {win = 0, games = 0, best = 0}}
+local cfg = {bird = "peregrine", map = "alps", team = 1, diff = 2, v = 2, quality = 2, scale = 1, dyn = true, assist = 1, full = true, vol = .6, music = .4, sens = 1, inv = false, blood = true, stat = {win = 0, games = 0, best = 0}}
 local state, map, map_id, cam, ui, arena, load_ui, show, music = "boot", nil, nil, nil, nil, nil, nil, nil, {}
-local TIPS = {"Сапсан бьёт тем сильнее, чем выше и дальше начал пике.", "Колибри в «Неуловимости» пролетает даже сквозь выстрелы вышек.", "Восходящие потоки возвращают силы и ускоряют — ищите столбы перьев.", "Вышка сперва бьёт стайных птиц. Не летите вперёд своей стаи.", "Очко умения — за каждый уровень. Клавиши 1 и 2.",
+local TIPS = {"Сапсан бьёт тем сильнее, чем выше и дальше начал пике.", "Колибри в «Неуловимости» пролетает даже сквозь выстрелы вышек.", "Восходящие потоки возвращают силы и ускоряют — ищите столбы перьев.", "Вышка сперва бьёт стайных птиц. Не летите вперёд своей стаи.", "Обе способности открыты сразу. С каждым уровнем их можно усилить: клавиши 1 и 2.", "Держите левую кнопку мыши — птица сама догонит цель и ударит.", "Нажмите колесо мыши или R: камера сама будет следить за врагом.", "Боты не видят сквозь скалы и за спиной. Заходите сзади.", "Способности тратят выносливость — не сжигайте её всю на рывок.",
   "Дятел разбирает вышки быстрее всех.", "Удар о скалу на скорости ранит. Тормозите заранее.", "Аргентавис жил шесть миллионов лет назад, а размах его крыльев был около семи метров.", "Семена на клавише F лечат прямо в полёте.", "Филин из невидимости бьёт втрое сильнее.", "Лирохвост повторяет последнюю способность врага. Следите за чужими ходами."}
 
 local function save() save_data("bitva_stay", cfg) end
 local function apply()
-  G.on = cfg.blood ~= false; F.volume, F.music = cfg.vol, cfg.music; P.sens, P.invert = cfg.sens, cfg.inv
+  G.on = cfg.blood ~= false; F.volume, F.music = cfg.vol, cfg.music; P.sens, P.invert, P.assist = cfg.sens, cfg.inv, cfg.assist or 1
+  local low = cfg.dyn and cfg.low or 0; Q.set(max(0, cfg.quality - low), map and map:get_node_or_null("Окружение"))
   if not T then
-    ProjectSettings.set_setting("rendering/quality", cfg.quality); ProjectSettings.set_setting("rendering/render_scale", cfg.scale); ProjectSettings.set_setting("rendering/dynamic_resolution", cfg.dyn); ProjectSettings.set_setting("display/window/fullscreen", cfg.full) end
-  if map then local e = map:get_node_or_null("Окружение"); if e then e.ray_tracing = cfg.rt; e.motion_blur = .25 end end
+    ProjectSettings.set_setting("rendering/render_scale", cfg.scale); ProjectSettings.set_setting("rendering/dynamic_resolution", cfg.dyn); ProjectSettings.set_setting("display/window/fullscreen", cfg.full) end
+  if map then local e = map:get_node_or_null("Окружение"); if e then e.motion_blur = .12 end end
   if music.a then music.a.volume_db = F.db(cfg.music * (music.kind == "battle" and .55 or .8)); music.b.volume_db = F.db(cfg.vol * .55) end
 end
 local function play_music(kind, amb)
@@ -43,13 +45,13 @@ end
 local function use_map(id)
   if map_id == id and map then return end
   if map then map:queue_free(); map = nil end
-  map = load("res://maps/" .. id .. ".tscn"):instantiate(); add_child(map); map_id = id; W.load(id).name = N.map[id].name; L.density = ({.4, .7, 1, 1, 1})[cfg.quality] or 1; L.build(map, id); apply()
+  map = load("res://maps/" .. id .. ".tscn"):instantiate(); add_child(map); map_id = id; W.load(id).name = N.map[id].name; L.density = ({.4, .7, 1, 1, 1})[cfg.quality + 1] or 1; L.build(map, id); Q.map(map); apply()
 end
 
 ---------------------------------------------------------------- меню
 local function showcase(id)
   if show then S.root = show.holder; show.holder:queue_free(); show = nil end
-  local h = F.mk("Node3D", self, {}); S.root = h; S.pool = {}; local v = S.model(id, 1, "show"); show = {holder = h, v = v, id = id, t = 0, span = v.span}; v.m.animation = "glide"; v.anim = "glide"; v.m.animation_speed = 1
+  local h = F.mk("Node3D", self, {}); S.root = h; S.pool = {}; local v = S.model(id, 1 / S.SPAN[id] * S.WILD[id] * 1.15, "show", true); show = {holder = h, v = v, id = id, t = 0, span = v.span}; v.m.animation = "glide"; v.anim = "glide"; v.m.animation_speed = 1
   -- мягкая подсветка на птице
   show.l = F.mk("OmniLight3D", h, {light_energy = 9, omni_range = 14, light_color = C(1, .93, .8), shadow_enabled = false}); show.l2 = F.mk("OmniLight3D", h, {light_energy = 6, omni_range = 13, light_color = C(.7, .88, 1), shadow_enabled = false})
 end
@@ -73,7 +75,7 @@ local function start_match()
     for _, b in ipairs({{"sparrow", "c"}, {"starling", "c"}, {"jay", "j"}, {"argentavis", "b"}}) do S.unmodel(S.model(b[1], 1, b[2])) end; local warm = {}; for i = 1, 12 do warm[i] = S.model(i % 4 == 0 and "starling" or "sparrow", 1, "c") end; for _, v in ipairs(warm) do S.unmodel(v) end
     P.init(arena, cam); local me = S.player or S.heroes[3]; S.player = me; me.player = true; P.sx = nil; P.pos = nil; P.face(me.team == 1 and 0 or math.pi); H.build(ui, me); H.root.visible = false; H.leave = to_menu; S.on.finish = function(t)
       cfg.stat.games = cfg.stat.games + 1; if t == me.team then cfg.stat.win = cfg.stat.win + 1 end; cfg.stat.best = max(cfg.stat.best or 0, me.kills); save(); state = "end"; H.finish(t, to_menu) end
-    play_music("battle", id); wait(.1); S.draw(.01); P.camera(me, .02); L.step(.02, cam, true); load_ui:queue_free(); load_ui = nil; H.root.visible = true; state = "match"; Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED); H.announce(N.map[id].name, "Купите снаряжение: клавиша B", K.gold); if T and T.ready then T.ready(self, S, M, P, H, F) end
+    play_music("battle", id); wait(.1); S.draw(.01); P.camera(me, .02); L.step(.02, cam, true); load_ui:queue_free(); load_ui = nil; H.root.visible = true; state = "match"; Q.reset(); Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED); H.announce(N.map[id].name, "Купите снаряжение: клавиша B", K.gold); if T and T.ready then T.ready(self, S, M, P, H, F) end
   end)
 end
 
@@ -85,13 +87,14 @@ end
 to_menu = function() if state == "load" then return end; state = "load"; go(function() loading(map_id, "Возвращаемся в гнездо…"); wait(.12); H.free(); F.reset(); G.reset(); if arena then arena:queue_free(); arena = nil end; S.units, S.heroes, S.projs, S.zones = {}, {}, {}, {}; wait(.05); build_menu(); load_ui:queue_free(); load_ui = nil end) end
 
 function _ready()
-  math.randomseed(os and os.time and os.time() or 7); local s = load_data("bitva_stay", nil); if s and not T then for k, v in pairs(s) do cfg[k] = v end end; if T and T.cfg then for k, v in pairs(T.cfg) do cfg[k] = v end end
+  math.randomseed(os and os.time and os.time() or 7); local s = load_data("bitva_stay", nil); if s and not T then if s.v ~= 2 then s.quality, s.scale, s.dyn, s.v = nil, nil, nil, nil end; for k, v in pairs(s) do cfg[k] = v end end;      -- старые настройки графики были слишком тяжёлыми: берём новые
+  if T and T.cfg then for k, v in pairs(T.cfg) do cfg[k] = v end end
   cam = F.mk("Camera3D", self, {current = true, fov = 60, near = .12, far = 5000}); ui = U.full(self); if T and T.begin then T.begin(cam) end; F.sound_init(self); loading(cfg.map, "Просыпается лес…"); state = "load"
   go(function() wait(.12); if T and T.direct then state = "boot"; start_match(); return end; use_map(cfg.map); wait(.05); build_menu(); if load_ui then load_ui:queue_free(); load_ui = nil end; if T and T.menu then T.menu(self, N, start_match) end end)
 end
 
 function _process(dt)
-  if dt > .1 then dt = .1 end
+  if dt > .1 then dt = .1 end; Q.step(cam)
   if state == "menu" or (state == "load" and show) then menu_cam(dt); L.step(dt, cam) end
   if state ~= "match" and state ~= "end" then return end
   local me = H.me
@@ -100,6 +103,7 @@ function _process(dt)
     if Input.is_action_just_pressed("shop") and (H.open == nil or H.open == "shop") then H.toggle("shop") end
     if T and T.step then T.step(dt) elseif not (me.bot) then P.control(me, dt, H.open) end
   end
+  if state == "match" and cfg.dyn and not T then Q.watch(Time.get_ticks_msec(), function() cfg.low = (cfg.low or 0) + 1; save(); apply() end) end
   local n = dt > .034 and 2 or 1; for _ = 1, n do M.step(dt / n) end                 -- при низкой частоте кадров бой считается мельче
   if state == "match" or state == "end" then S.draw(dt); F.update(dt); P.camera(me, dt); G.update(dt, S); L.step(dt, cam, true); if state == "match" then H.update(dt) end end
 end

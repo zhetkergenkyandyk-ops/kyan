@@ -63,7 +63,7 @@ function M.spawn_wave()
       local ranged = i == 4; local p = team == 1 and L[1] or L[#L]
       local u = S.base("creep", team, p[1] + (i - 2.5) * 2.4, p[2] + (i % 2) * 1.6, p[3] + (team == 1 and -1 or 1) * (12 + i))
       local g = 1 + (M.wave - 1) * .055; local big = i == 5
-      u.maxhp = (ranged and 165 or 235) * g * (big and 1.9 or 1); u.hp = u.maxhp; u.dmg = (ranged and 23 or 15) * g * (big and 1.6 or 1); u.atk = 1.15; u.range = ranged and 17 or 5; u.speed = 11.5; u.turn = 1.1; u.armor = ranged and 0 or 2; u.r = big and 1.1 or .75
+      u.maxhp = (ranged and 190 or 270) * g * (big and 1.9 or 1); u.hp = u.maxhp; u.dmg = (ranged and 23 or 15) * g * (big and 1.6 or 1); u.atk = 1.15; u.range = ranged and 17 or 5; u.speed = 11.5; u.turn = 1.1; u.armor = ranged and 0 or 2; u.r = big and 1.45 or 1.05
       u.lane, u.wp, u.ox, u.oy, u.oz, u.bounty, u.xpv = lane, team == 1 and 2 or #L - 1, (i - 2.5) * 2.2, (i % 2) * 1.5, ((i * 7) % 5 - 2) * 1.1, (ranged and 34 or 27) * (big and 2 or 1) + floor(M.wave * .6), (ranged and 48 or 38) * (big and 1.8 or 1); u.think = B.creep; u.flap = 2.2; u.name = ranged and "Скворец" or "Воробей"
       if not S.fast then u.vis = S.model(ranged and "starling" or "sparrow", big and 1.6 or 1, "c") end
     end
@@ -74,14 +74,14 @@ local function camp(c, i)
   c.n = 3; c.t = nil
   for k = 1, 3 do
     local u = S.base("jungle", 3, c.x + sin(k * 2.1) * 4, c.y + 5, c.z + cos(k * 2.1) * 4); local g = 1 + S.t / 420
-    u.maxhp = 290 * g; u.hp = u.maxhp; u.dmg = 25 * g; u.atk = 1; u.range = 6; u.speed = 13; u.r = .9; u.armor = 2; u.hx, u.hy, u.hz = c.x, c.y + 5, c.z; u.camp = c; u.bounty = 42 + floor(S.t / 40); u.xpv = 62; u.think = B.wild; u.sleep = true; u.flap = 1.7; u.name = "Голубая сойка"
+    u.maxhp = 350 * g; u.hp = u.maxhp; u.dmg = 25 * g; u.atk = 1; u.range = 6; u.speed = 13; u.r = 1.2; u.armor = 2; u.hx, u.hy, u.hz = c.x, c.y + 5, c.z; u.camp = c; u.bounty = 42 + floor(S.t / 40); u.xpv = 62; u.think = B.wild; u.sleep = true; u.flap = 1.7; u.name = "Голубая сойка"
     if not S.fast then u.vis = S.model("jay", 1, "j") end
   end
 end
 
 local function boss()
   local p = W.map.boss; local b = {x = p.x or p[1], y = p.y or p[2], z = p.z or p[3]}; local g = 1 + S.t / 700
-  local u = S.base("boss", 3, b.x, b.y + 16, b.z); u.maxhp = 4300 * g; u.hp = u.maxhp; u.dmg = 105 * g; u.atk = 1.7; u.range = 8; u.speed = 14; u.r = 3.6; u.armor = 9; u.hx, u.hy, u.hz = b.x, b.y + 15, b.z; u.think = B.wild; u.flap = .55; u.turn = .6; u.name = "Аргентавис"; u.bounty = 0
+  local u = S.base("boss", 3, b.x, b.y + 16, b.z); u.maxhp = 5600 * g; u.hp = u.maxhp; u.dmg = 105 * g; u.atk = 1.7; u.range = 8; u.speed = 14; u.r = 4.2; u.armor = 9; u.hx, u.hy, u.hz = b.x, b.y + 15, b.z; u.think = B.wild; u.flap = .55; u.turn = .6; u.name = "Аргентавис"; u.bounty = 0
   if not S.fast then u.vis = S.model("argentavis", 1, "b") end
   S.boss = u; S.ev("boss_up", u)
 end
@@ -98,7 +98,8 @@ local NAMES = {"Кречет", "Буран", "Алтай", "Зарница", "Т
 -- opt: map, bird, team, diff (1..3), fast (без моделей), auto (без игрока)
 function M.start(root, opt)
   W.load(opt.map); S.fast = opt.fast; F.mute = opt.fast; S.reset(root); S.on = opt.on or {}
-  B.reset(); B.skill = ({.45, .8, 1.25})[opt.diff or 2]; S.bots_k = ({.65, .88, 1.05})[opt.diff or 2]
+  B.reset(); B.skill = ({.45, .8, 1.25})[opt.diff or 2]; S.bots_k = ({.45, .6, .95})[opt.diff or 2]
+  local df = opt.diff or 2; B.sight, B.react, B.miss, B.hunters = ({32, 40, 48})[df], ({.95, .6, .3})[df], ({.42, .28, .12})[df], ({1, 2, 3})[df]
   M.wave, M.next, M.camps, M.phase, M.opt = 0, M.PREP, {}, "prep", opt; S.runes, S.thermals, S.boss, S.player = {}, {}, nil, nil
   S.ceil = max(W.map.bases[1].y, 10) + W.CEIL - 14; M.boss_t = 150
   M.nests = {nest(root, 1), nest(root, 2)}; S.nests = M.nests; for _, t in ipairs(W.map.towers) do tower(root, t, opt.map) end
@@ -146,7 +147,7 @@ function M.step(dt)
       if r.node then r.node.rotation = V(0, S.t * 1.4, 0) end
       for _, h in ipairs(S.heroes) do if not h.dead and r.on and (h.x - r.x) ^ 2 + (h.y - r.y) ^ 2 + (h.z - r.z) ^ 2 < 20 then
         r.on = false; r.t = S.t + 80; if r.node then r.node.visible = false; r.p.emitting = false end; local k = r.kind; local a = k[1]
-        if a == "haste" then S.add(h, a, 14, .45); S.add(h, "free", 14) elseif a == "amp" then S.add(h, a, 20, .5) elseif a == "regen" then S.add(h, a, 12, h.maxhp * .06); h.en = h.maxen elseif a == "shield" then S.add(h, a, 25, 220 + S.t * .3) else S.add(h, a, 16); S.add(h, "ambush", 16) end
+        if a == "haste" then S.add(h, a, 14, .45); S.add(h, "free", 14) elseif a == "amp" then S.add(h, a, 20, .5) elseif a == "regen" then S.add(h, a, 12, h.maxhp * .06 / S.HEALK); h.stam = h.maxstam elseif a == "shield" then S.add(h, a, 25, 220 + S.t * .3) else S.add(h, a, 16); S.add(h, "ambush", 16) end
         F.burst("burst", r.x, r.y, r.z, k[3], .8); F.snd("rune", r.x, r.y, r.z, .8); S.ev("rune", h, k); break end end
     end
   end

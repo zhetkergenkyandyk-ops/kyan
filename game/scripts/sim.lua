@@ -13,7 +13,9 @@ S.TEAM = {{name = "Рассвет", col = C(1.0, .70, .28)}, {name = "Закат
 S.SPAN = {peregrine = 2.02, hummingbird = .85, golden_eagle = 2.76, bald_eagle = 2.73, eagle_owl = 2.50, barn_owl = 1.91, snowy_owl = 2.37, raven = 2.23, magpie = 1.57, albatross = 3.30, harpy = 2.68, osprey = 2.47, kingfisher = 1.12,
   toco_toucan = 1.70, scarlet_macaw = 2.04, flamingo = 2.37, peacock = 2.30, mute_swan = 2.79, pelican = 3.17, swift = 1.39, woodpecker = 1.35, red_crane = 2.86, condor = 3.22, puffin = 1.59, lyrebird = 1.78,
   sparrow = 1.10, starling = 1.35, jay = 1.56, argentavis = 11}
-S.LV = {1, 1.35, 1.7, 2.1}
+S.WILD = {}; for k, v in pairs(S.SPAN) do S.WILD[k] = v; S.SPAN[k] = k == "argentavis" and 13.5 or 1.15 + v * .98 end      -- в бою птицы крупнее, чем просто летящие мимо: иначе в них не попасть
+S.HPK, S.HEALK = 1.65, 1.5                                                             -- запас здоровья героев и сила лечения
+S.LV = {1.3, 1.7, 2.15, 2.6}
 S.MAXLV = 15
 local ITEM = {}; for _, it in ipairs(ITEMS) do ITEM[it.id] = it end
 S.ITEM = ITEM
@@ -60,7 +62,7 @@ function S.aim(u, range, cone, only, structs)
         if d < 4 then c = max(c, cone) end                                          -- вплотную промахнуться взглядом нельзя
         if c >= cone then
           local s = (1 - c) * 70 + d * .35 - (t.kind == "hero" and 9 or 0)
-          if t == u.focus then s = s - 5 end
+          if t == u.focus then s = s - (u.player and 60 or 5) end
           if not best or s < bs then best, bs = t, s end
         end
       end
@@ -87,6 +89,7 @@ function S.add(u, name, t, v, src)
     if HARD[name] and (u.st.tough or u.kind == "boss") then if u.kind == "boss" and name ~= "held" then t = t * .35 else return end end
     if u.st.invis and HARD[name] then u.st.invis = nil end
   end
+  if (name == "shield" or name == "regen") and v then v = v * S.HEALK end
   local s = u.st[name]
   if s and s.t > t and (s.v or 0) >= (v or 0) then return end
   u.st[name] = {t = t, v = v, src = src, full = t}
@@ -97,8 +100,9 @@ local function stunned(u) local s = u.st; return s.stun or s.held end
 S.stunned = stunned
 
 -- ===== урон =====
-function S.heal(u, v, src)
+function S.heal(u, v, src, raw)
   if u.dead or v <= 0 or struct(u) then return end
+  if not raw then v = v * S.HEALK end
   local h = min(v, u.maxhp - u.hp); u.hp = u.hp + h
   if h > 4 then ev("heal", u, h, src) end
 end
@@ -118,7 +122,7 @@ function S.hit(src, u, dmg, o)
   if not o.basic then a = a * .5 end
   dmg = dmg * (a >= 0 and 1 / (1 + a * .06) or min(1.6, 1 - a * .06))
   if st.guard then dmg = dmg * (1 - st.guard.v) end
-  if src and src.bot and u.hero then dmg = dmg * S.bots_k end
+  if src and src.bot and u.hero then dmg = dmg * (u.player and S.bots_k or .88) end
   if src and src.hero and u.hero then dmg = dmg * .92 end
   local taken = dmg
   if st.shield then
@@ -129,7 +133,7 @@ function S.hit(src, u, dmg, o)
   if src then
     if src.hero or src.owner then local h = src.owner or src; u.by[h] = S.t; h.dealt = h.dealt + taken; if u.hero then h.herodmg = h.herodmg + taken end end
     if o.basic then
-      local ls = (src.steal or 0) + (ss.steal and ss.steal.v or 0); if ls > 0 and not s then S.heal(src, taken * ls) end
+      local ls = (src.steal or 0) + (ss.steal and ss.steal.v or 0); if ls > 0 and not s then S.heal(src, taken * ls, nil, true) end
     end
     if src.hero and u.hero then u.foe, u.foe_t = src, S.t; src.fight_t = S.t end
     if u.sleep then u.sleep = false; u.foe, u.foe_t = src, S.t end
@@ -165,7 +169,7 @@ function S.kill(u, src)
     if u.hero then killer = b or killer end
   end
   for _, h in ipairs(S.heroes) do
-    if not h.dead and h.st.scav and dist(h, u) < 45 then S.heal(h, h.maxhp * (u.hero and .22 or .07)) end
+    if not h.dead and h.st.scav and dist(h, u) < 45 then S.heal(h, h.maxhp * (u.hero and .22 or .07), nil, true) end
   end
   if u.hero then
     u.deaths = u.deaths + 1; u.respawn = 5 + u.lvl * 1.7; u.st = {}; u.mo = nil; u.carry = nil
@@ -208,12 +212,21 @@ local function base(kind, team, x, y, z)
 end
 S.base = base
 
-function S.model(id, scale, team)                                                    -- узел птицы: из запаса или новый
-  local key = id .. (team or 0); local p = S.pool[key]
+-- узел птицы: из запаса или новый. full: подробная модель вблизи и лёгкая вдали, иначе только лёгкая, без тени
+function S.model(id, scale, team, full)
+  local key = id .. (team or 0) .. (full and "f" or ""); local p = S.pool[key]
   if p and #p > 0 then local n = table.remove(p); n.root.visible = true; n.anim = ""; return n end
   local r = F.mk("Node3D", S.root, {}); local s = (S.SPAN[id] or 1.5) * (scale or 1)
-  local m = F.mk("MeshInstance3D", r, {mesh = 9, mesh_file = "res://assets/birds/" .. id .. ".glb", scale = V(s, s, s), animation = "fly", animation_autoplay = true, animation_loop = true, animation_blend = .18})
-  return {root = r, m = m, key = key, anim = "fly", span = s}
+  local function mesh(tail, shadow) return F.mk("MeshInstance3D", r, {mesh = 9, mesh_file = "res://assets/birds/" .. id .. tail .. ".glb", scale = V(s, s, s), animation = "fly", animation_autoplay = true, animation_loop = true, animation_blend = .18, cast_shadow = shadow}) end
+  local one = id == "argentavis"; local n = {root = r, m = mesh((full or one) and "" or "_lo", full or one), key = key, anim = "fly", span = s}
+  if full and not one then n.far = mesh("_lo", false); n.far.visible = false; n.near = n.m end
+  return n
+end
+-- вдали герой рисуется лёгкой моделью: разницы не видно, а кадр быстрее
+local function detail(u, v)
+  local c = F.cam and F.cam.position; if not c or not v.far then return end
+  local x, y, z = c.x - u.x, c.y - u.y, c.z - u.z; local d = x * x + y * y + z * z; local far = not u.player and d > (v.m == v.far and 30 * 30 or 36 * 36)
+  local want = far and v.far or v.near; if v.m ~= want then v.m.visible = false; v.m = want; want.visible = true; v.anim, v.as = "", nil end
 end
 function S.unmodel(n) if not n then return end; n.root.visible = false; n.root.position = V(0, -400, 0); S.pool[n.key] = S.pool[n.key] or {}; table.insert(S.pool[n.key], n) end
 
@@ -222,28 +235,29 @@ function S.hero(id, team, slot, name, bot)
   local a = (slot - 3) * .55 + (team == 1 and 0 or pi); local x, z = b.x + sin(a) * 15, b.z - cos(a) * 15 * (1)
   local u = base("hero", team, x, W.floor(x, z) + 9, z)
   u.hero, u.def, u.name, u.bot, u.slot = true, d, name, bot, slot
-  u.lvl, u.xp, u.gold, u.earned, u.points, u.items, u.seeds = 1, 0, 600, 600, 1, {}, 0
+  u.lvl, u.xp, u.gold, u.earned, u.points, u.items, u.seeds = 1, 0, 600, 600, 0, {}, 0
   u.kills, u.deaths, u.assists, u.cs, u.streak = 0, 0, 0, 0, 0
-  u.ab = {q = {lv = 0, cd = 0}, e = {lv = 0, cd = 0}}
-  u.span = S.SPAN[id]; u.r = .55 + u.span * .28; u.stam, u.en = 100, d.en
-  u.vis = S.model(id, 1, "h" .. S.uid); u.flap = max(.8, min(2.6, (2.3 / u.span) ^ 1.1)); if id == "hummingbird" then u.flap = 6 end
-  S.recalc(u); u.hp, u.en, u.stam = u.maxhp, u.maxen, u.maxstam
+  u.ab = {q = {lv = 1, cd = 0}, e = {lv = 1, cd = 0}}                                   -- обе способности открыты с первой секунды
+  u.span = S.SPAN[id]; u.r = .55 + u.span * .28; u.stam = d.stam
+  u.vis = S.model(id, 1, "h" .. S.uid, true); u.flap = max(.8, min(2.6, (2.3 / S.WILD[id]) ^ 1.1)); if id == "hummingbird" then u.flap = 6 end
+  S.recalc(u); u.hp, u.stam = u.maxhp, u.maxstam
   S.heroes[#S.heroes + 1] = u; return u
 end
 
 function S.recalc(u)
   local d, l = u.def, u.lvl - 1
-  local b = {hp = 0, armor = 0, dmg = 0, aspd = 0, crit = 0, steal = 0, regen = 0, speed = 0, stam = 0, enreg = 0, cdr = 0, en = 0, power = 0, pierce = 0}
+  local b = {hp = 0, armor = 0, dmg = 0, aspd = 0, crit = 0, steal = 0, regen = 0, speed = 0, stam = 0, sreg = 0, cdr = 0, power = 0, pierce = 0}
   for _, id in ipairs(u.items) do local it = ITEM[id]; for k in pairs(b) do if it[k] then b[k] = b[k] + it[k] end end end
-  u.maxhp = d.hp * (1 + .085 * l) + b.hp; u.armor = d.armor + l * .35 + b.armor; u.dmg = d.dmg * (1 + .055 * l) + b.dmg; u.atk = d.atk / (1 + b.aspd + l * .015)
-  u.range, u.turn, u.speed = d.range, d.turn, d.speed * (1 + min(b.speed, .3)); u.crit, u.steal, u.pierce = b.crit, b.steal, b.pierce; u.regen = 2 + l * .35 + b.regen
-  u.maxstam = 100 + b.stam; u.maxen = d.en + l * 14 + b.en; u.enreg = 5 + l * .35 + b.enreg; u.cdr = min(b.cdr, .35); u.power = b.power + l * .02
+  u.maxhp = floor(d.hp * S.HPK * (1 + .085 * l) + b.hp); u.armor = d.armor + l * .35 + b.armor; u.dmg = d.dmg * (1 + .055 * l) + b.dmg; u.atk = d.atk / (1 + b.aspd + l * .015)
+  u.range, u.turn, u.speed = d.range, d.turn, d.speed * (1 + min(b.speed, .3)); u.crit, u.steal, u.pierce = b.crit, b.steal, b.pierce; u.regen = 4 + l * .6 + b.regen
+  u.maxstam = d.stam + l * 4 + b.stam; u.sreg = 15 + l * .4 + b.sreg; u.cdr = min(b.cdr, .35); u.power = b.power + l * .02
   u.hp = min(u.hp or u.maxhp, u.maxhp)
 end
 
+function S.can_learn(u, s) local a = u.ab[s]; return u.points > 0 and a.lv < 4 and a.lv + 1 <= (u.lvl + 2) / 2 end     -- 2-й уровень способности со 2-го, 3-й — с 4-го, 4-й — с 6-го
 function S.learn(u, s)
   local a = u.ab[s]; if u.points <= 0 or a.lv >= 4 then return false end
-  if a.lv + 1 > (u.lvl + 1) / 2 + .01 and a.lv > 0 and u.lvl < 7 then return false end          -- 2-й уровень способности с 3-го, 3-й — с 5-го
+  if not S.can_learn(u, s) then return false end
   a.lv = a.lv + 1; u.points = u.points - 1; ev("learn", u, s); return true
 end
 
@@ -261,7 +275,7 @@ end
 function S.sell(u, i) local it = ITEM[u.items[i]]; if not it then return end; table.remove(u.items, i); u.gold = u.gold + floor(it.price * .6); S.recalc(u); ev("buy", u, it) end
 function S.seeds(u)
   if u.seeds <= 0 or u.dead or u.st.snack then return false end
-  u.seeds = u.seeds - 1; S.add(u, "regen", 6, 43); S.add(u, "snack", 6); F.snd("buff", u.x, u.y, u.z, .4); F.burst("rise", u.x, u.y, u.z, C(.5, 1, .45), 1); return true
+  u.seeds = u.seeds - 1; S.add(u, "regen", 6, 50); S.add(u, "snack", 6); F.snd("buff", u.x, u.y, u.z, .4); F.burst("rise", u.x, u.y, u.z, C(.5, 1, .45), 1); return true
 end
 function S.home(u) local b = W.map.bases[u.team]; local x, z = u.x - b.x, u.z - b.z; return x * x + z * z < 36 * 36 end
 
@@ -363,22 +377,35 @@ function S.strike(u, e, mult, o)
   F.snd(o.crit and "crit" or (u.dmg > 60 and "hit_heavy" or "hit"), e.x, e.y, e.z, o.crit and .8 or .5)
 end
 
-function S.attack(u, e)                                                                -- e может быть nil: удар в воздух
+-- Докуда достаёт удар. Когтистые птицы бросаются на цель сами: игрок — издалека, боты — только вблизи.
+function S.reach(u) if u.range < 15 then return u.player and 27 or u.range + (u.hero and 6 or 0) end; return u.range + (u.player and 9 or 0) end
+
+-- Удар. e — цель (nil — рывок с ударом вперёд), wild — промах: бросок мимо, выстрел в сторону.
+function S.attack(u, e, wild)
   local st = u.st
   if u.acd > 0 or stunned(u) or st.fear or u.mo or u.carry or u.dead or st.hidden then return false end
   local sp = 1; if st.aspd then sp = sp + st.aspd.v end
   u.acd = u.atk / sp; S.play(u, "attack", .38); st.invis = nil
-  local melee = u.range < 15
-  if melee then
+  if u.range < 15 then
     F.snd("flap", u.x, u.y, u.z, .35, 1.2)
     if e then
-      local dx, dy, dz = e.x - u.x, e.y - u.y, e.z - u.z; local d = max(.1, sqrt(dx * dx + dy * dy + dz * dz))
-      if not struct(e) and d > 2.5 and not st.root then local v = min(26, (d - 1.5) * 4.2); u.kx, u.ky, u.kz = u.kx + dx / d * v, u.ky + dy / d * v, u.kz + dz / d * v end
-      S.after(.12, function() if not u.dead and dist(u, e) - e.r < u.range * 1.7 + 3 then S.strike(u, e) end end)
+      local dx, dy, dz = e.x - u.x, e.y - u.y, e.z - u.z; local d = max(.1, sqrt(dx * dx + dy * dy + dz * dz)); local gap = d - e.r - u.r
+      if wild then S.knock(u, dx + (rnd() - .5) * d, dy + (rnd() - .5) * d, dz + (rnd() - .5) * d, min(24, 8 + gap * 2)); S.after(.15, function() ev("miss", e, u) end)
+      elseif not u.hero or struct(e) or gap < 2.2 or st.root then                          -- уже вплотную
+        if not struct(e) and gap > .3 and not st.root then local v = min(26, gap * 5); u.kx, u.ky, u.kz = u.kx + dx / d * v, u.ky + dy / d * v, u.kz + dz / d * v end
+        S.after(.1, function() if not u.dead and dist(u, e) - e.r < u.range * 1.7 + 3 then S.strike(u, e) end end)
+      else                                                                                 -- бросок: догоняет и бьёт
+        S.play(u, "attack", .3 + gap / 46)
+        S.dash(u, {to = e, sp = 46 + sqrt(e.vx * e.vx + e.vy * e.vy + e.vz * e.vz) * .6, t = .25 + gap / 30, r = u.r + .7, name = "lunge", pose = "attack", done = function(b, h) b.vx, b.vy, b.vz = b.vx * .22, b.vy * .22, b.vz * .22; if h then S.strike(b, h) end end})
+      end
+    elseif u.player then                                                                   -- цели нет: короткий рывок, бьёт первого встречного
+      S.dash(u, {dir = {u.ax, u.ay, u.az}, sp = 40, t = .24, r = 3, name = "lunge", pose = "attack", structs = true, hit = function(b, h) S.strike(b, h) end, done = function(b) b.vx, b.vy, b.vz = b.vx * .5, b.vy * .5, b.vz * .5 end})
     end
   else
-    F.snd("shot", u.x, u.y, u.z, .4)
-    S.proj{src = u, x = u.x + u.ax, y = u.y + u.ay, z = u.z + u.az, dx = u.ax, dy = u.ay, dz = u.az, sp = 46, to = e, r = .8, life = e and 1.6 or (u.range / 46), col = u.def and u.def.color or S.TEAM[u.team].col, size = u.hero and .8 or .5, structs = true,
+    F.snd("shot", u.x, u.y, u.z, .4); local dx, dy, dz, to = u.ax, u.ay, u.az, e
+    if wild and e then local l = max(.1, dist(u, e)); local a = .10 + rnd() * .12; dx, dy, dz, to = (e.x - u.x) / l + (rnd() < .5 and -a or a), (e.y - u.y) / l + (rnd() - .5) * a * 2, (e.z - u.z) / l + (rnd() < .5 and -a or a), nil
+    elseif e then dx, dy, dz = e.x - u.x, e.y - u.y, e.z - u.z end
+    S.proj{src = u, x = u.x + u.ax, y = u.y + u.ay, z = u.z + u.az, dx = dx, dy = dy, dz = dz, sp = u.hero and 62 or 46, to = to, r = wild and .3 or u.player and 1.5 or .8, life = to and 1.6 or (S.reach(u) / 50), col = u.def and u.def.color or S.TEAM[u.team].col, size = u.hero and .95 or .5, structs = true,
       hit = function(p, t) S.strike(u, t) end}
   end
   return true
@@ -479,10 +506,9 @@ function S.heal_quiet(u, v) if not u.dead then u.hp = min(u.maxhp, u.hp + v) end
 local function hero_tick(u, dt)
   local home = S.home(u); local quiet = S.t - (u.hurt_t or -99) > 5
   local rg = u.regen * (quiet and 2 or 1) + (home and u.maxhp * .13 or 0); S.heal_quiet(u, rg * dt)
-  local er = u.enreg + (home and u.maxen * .15 or 0); u.en = min(u.maxen, u.en + er * dt)
   local moving = abs(u.wx) + abs(u.wy) + abs(u.wz) > .2; local free = u.st.free
-  if u.boosting and moving and not free then u.stam = max(0, u.stam - 23 * dt); if u.stam <= 0 then u.tired = true end
-  else u.stam = min(u.maxstam, u.stam + (home and 40 or 13) * dt * (u.st.wind and 3 or 1)); if u.stam > 22 then u.tired = false end end
+  if u.boosting and moving and not free then u.stam = max(0, u.stam - 20 * dt); if u.stam <= 0 then u.tired = true end
+  else u.stam = min(u.maxstam, u.stam + (home and 60 or u.sreg) * dt * (u.st.wind and 3 or 1)); if u.stam > 22 then u.tired = false end end
   local rate = 1 / (1 - u.cdr); for _, a in pairs(u.ab) do if a.cd > 0 then a.cd = max(0, a.cd - dt * rate) end end
   u.gold = u.gold + 1.7 * dt; u.earned = u.earned + 1.7 * dt
 end
@@ -517,13 +543,13 @@ end
 function S.revive(u)
   local b = W.map.bases[u.team]; local a = (u.slot - 3) * .55 + (u.team == 1 and 0 or pi)
   u.x, u.z = b.x + sin(a) * 15, b.z - cos(a) * 15; u.y = W.floor(u.x, u.z) + 10; u.vx, u.vy, u.vz, u.kx, u.ky, u.kz = 0, 0, 0, 0, 0, 0
-  u.dead, u.st, u.by, u.mo, u.foe = false, {}, {}, nil, nil; S.recalc(u); u.hp, u.en, u.stam = u.maxhp, u.maxen, u.maxstam; u.ax, u.ay, u.az = 0, 0, u.team == 1 and -1 or 1
+  u.dead, u.st, u.by, u.mo, u.foe = false, {}, {}, nil, nil; S.recalc(u); u.hp, u.stam = u.maxhp, u.maxstam; u.ax, u.ay, u.az = 0, 0, u.team == 1 and -1 or 1
   if u.vis then u.vis.root.visible = true; u.vis.shown = true; u.vis.anim = "" end; S.add(u, "invuln", 2); F.burst("rise", u.x, u.y, u.z, S.TEAM[u.team].col, 1.6); ev("revive", u)
 end
 
 -- кадр: позы и снаряды
 function S.draw(dt)
-  for _, u in ipairs(S.units) do pose(u, dt) end
+  S.lod = (S.lod or 0) + 1; for i, u in ipairs(S.units) do if u.hero and u.vis and (i + S.lod) % 12 == 0 then detail(u, u.vis) end; pose(u, dt) end
   for _, p in ipairs(S.projs) do if p.vis then
     local n = p.vis.n; n.position = V(p.x, p.y, p.z); n.rotation = V(math.asin(max(-1, min(1, p.dy))), atan(-p.dx, -p.dz), p.model and S.t * 6 or 0) end end
 end

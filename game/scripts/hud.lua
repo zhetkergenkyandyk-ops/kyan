@@ -21,7 +21,7 @@ function H.build(parent, me)
   H.me = me; H.root = U.full(parent); local R = H.root; H.open, H.feed, H.nums, H.banner_q = nil, {}, {}, {}
   H.hurt = U.mk("TextureRect", R, {anchor = 9, texture = "res://ui/vignette.png", stretch_mode = 0, modulate = C(.9, .05, .02, 0)})
   H.bscr = U.mk("TextureRect", R, {anchor = 9, texture = "res://ui/blood_screen.png", stretch_mode = 0, modulate = C(1, 1, 1, 0)})
-  H.shade = U.mk("TextureRect", R, {anchor = 9, texture = "res://ui/vignette.png", stretch_mode = 0, modulate = C(0, .02, .01, .55)})
+  H.shade = U.mk("TextureRect", R, {anchor = 9, texture = "res://ui/vignette.png", stretch_mode = 0, modulate = C(0, .02, .01, .15)})
   -- таблички над птицами
   H.world = U.full(R); H.plates = {}
   for i = 1, 26 do local c = U.box(H.world, 0, 0, 120, 34); c.visible = false; H.plates[i] = {c = c, n = U.label(c, "", -40, 0, 200, 20, 16, K.text, 1), b = U.bar(c, 0, 22, 120, 8, K.green), s = U.bar(c, 0, 22, 120, 3, C(1, 1, 1, .85), 0, K.none)} end
@@ -41,7 +41,7 @@ function H.build(parent, me)
   local B = U.box(R, 24, -24, 640, 190, 6); U.nine(B, "panel", 0, 24, 560, 166); U.img(B, "birds/" .. me.def.id .. ".png", 6, 28, 158, 158); H.lv = U.label(B, "1", 118, 150, 44, 32, 28, K.gold, 1); H.xp = U.bar(B, 14, 182, 146, 5, K.gold)
   H.hp = U.label(B, "600", 172, 32, 120, 54, 46, K.text); H.hpm = U.label(B, "", 290, 48, 130, 30, 20, K.dim); H.hpb = U.bar(B, 172, 88, 374, 20, K.green); H.shb = U.bar(B, 172, 88, 374, 7, C(1, .93, .7, .9), 0, K.none)
   U.img(B, "glyph/shield.png", 430, 44, 28, 28, 0, K.dim); H.arm = U.label(B, "3", 462, 42, 80, 32, 24, K.text)
-  H.enb = U.bar(B, 172, 114, 374, 12, C(.35, .68, 1)); H.enl = U.label(B, "", 172, 128, 200, 20, 15, C(.62, .82, 1)); H.stb = U.bar(B, 172, 152, 374, 9, C(1, .82, .32)); H.stl = U.label(B, "СИЛЫ", 172, 163, 180, 20, 14, K.dim)
+  H.stb = U.bar(B, 172, 122, 374, 18, C(1, .82, .32)); H.stl = U.label(B, "", 172, 144, 374, 24, 17, C(1, .88, .55))
   H.stats = {}; for i = 1, 9 do local c = U.box(B, 4 + (i - 1) * 46, -24, 42, 42); c.visible = false; U.nine(c, "slot", 0, 0, 42, 42); H.stats[i] = {c = c, g = U.img(c, "glyph/star.png", 6, 4, 30, 30), t = U.label(c, "", 0, 24, 40, 18, 13, K.text, 2)} end
   -- снаряжение
   local I = U.box(R, 0, -24, 520, 74, 7); H.slots = {}
@@ -51,10 +51,12 @@ function H.build(parent, me)
   U.nine(Q, "slot", 262, -46, 178, 56); H.gold = U.label(Q, "600", 0, -42, 384, 48, 34, K.gold, 2); U.img(Q, "glyph/seed.png", 392, -36, 36, 36, 0, K.gold);
   for i, s in ipairs({"q", "e"}) do local x = 176 + (i - 1) * 134; local c = U.box(Q, x, 60, 128, 140); local d = me.def[s]; U.nine(c, "panel", 0, 0, 128, 128); local im = U.img(c, "icons/" .. me.def.id .. "_" .. s .. ".png", 10, 10, 108, 108); local cd = U.rect(c, 10, 10, 108, 108, C(.02, .04, .02, .72)); local t = U.label(c, "", 10, 34, 108, 60, 46, K.text, 1)
     U.panel(c, 4, 4, 34, 34, C(.05, .08, .05, .9), 8, K.line, 1); U.label(c, s == "q" and "Q" or "E", 4, 4, 34, 34, 22, K.text, 1); local pips = {}; for j = 1, 4 do pips[j] = U.panel(c, 22 + (j - 1) * 22, 117, 18, 6, C(.2, .22, .15, .9), 3) end
-    local up = U.box(c, 34, -40, 60, 40); U.nine(up, "panel_green", 0, 0, 60, 38); U.label(up, "+ [" .. i .. "]", 0, 0, 60, 36, 19, K.text, 1); up.visible = false; U.label(c, tostring(d.cost), 80, 92, 36, 22, 16, C(.62, .85, 1), 2)
+    local up = U.box(c, 34, -40, 60, 40); U.nine(up, "panel_green", 0, 0, 60, 38); U.label(up, "+ [" .. i .. "]", 0, 0, 60, 36, 19, K.text, 1); up.visible = false; U.label(c, tostring(d.cost), 80, 92, 36, 22, 17, C(1, .86, .42), 2)
     H.ab[s] = {im = im, cd = cd, t = t, pips = pips, up = up, c = c} end
   local at = U.box(Q, 66, 90, 98, 98); U.nine(at, "slot", 0, 0, 98, 98); U.img(at, "glyph/claw.png", 18, 14, 62, 62, 0, C(.95, .92, .8)); H.acd = U.rect(at, 6, 6, 86, 86, C(.02, .04, .02, .6)); U.label(at, "ЛКМ", 0, 74, 98, 20, 14, K.dim, 1)
   -- прицел и цель
+  H.mark = U.box(R, 0, 0, 100, 100); H.mark.visible = false; H.marki = U.img(H.mark, "target.png", 0, 0, 100, 100, 0, K.red, 0); H.markt = U.label(H.mark, "", -60, 100, 220, 26, 18, K.text, 1)
+  H.dirs = {}; for i = 1, 4 do local d = U.img(R, "arrows/0.png", 0, 0, 54, 54, 4, C(1, .2, .12, 0)); d.visible = false; H.dirs[i] = {n = d, t = 0} end
   H.cross = U.img(R, "cross.png", 0, 0, 58, 58, 4, C(1, 1, .9, .9)); H.hitm = U.img(R, "ring.png", 0, 0, 40, 40, 4, C(1, 1, 1, 0))
   local G = U.box(R, 0, 122, 380, 62, 1); H.tg = G; G.visible = false; U.nine(G, "panel", 0, 0, 380, 62); H.tgn = U.label(G, "", 14, 4, 352, 28, 20, K.text, 1); H.tgb = U.bar(G, 16, 36, 348, 14, K.red); H.tgh = U.label(G, "", 16, 32, 348, 20, 14, K.text, 1)
   H.msg = U.label(R, "", 0, 170, 900, 34, 24, K.text, 1, 4); H.big = U.label(R, "", 0, -210, 1200, 70, 54, K.gold, 1, 4); H.sub = U.label(R, "", 0, -156, 1200, 36, 24, K.text, 1, 4); H.hint = U.label(R, "", 0, -112, 1100, 30, 20, K.dim, 1, 7)
@@ -62,9 +64,9 @@ function H.build(parent, me)
   for i = 1, 6 do local c = U.box(H.feedbox, 0, (i - 1) * 52, 440, 48); c.visible = false; H.rows[i] = {c = c, bg = U.nine(c, "slot", 0, 0, 440, 48), p1 = U.img(c, "dot.png", 8, 4, 40, 40), n1 = U.label(c, "", 50, 8, 130, 32, 17), g = U.img(c, "glyph/claw.png", 204, 8, 32, 32, 0, K.text), n2 = U.label(c, "", 262, 8, 130, 32, 17, K.text, 2), p2 = U.img(c, "dot.png", 392, 4, 40, 40)}; H.rows[i].p2.flip_h = true end
   -- смерть
   H.dead = U.box(R, 0, 150, 620, 120, 4); H.dead.visible = false; U.nine(H.dead, "panel", 0, 0, 620, 120); H.dp = U.img(H.dead, "dot.png", 12, 10, 100, 100); H.dn = U.label(H.dead, "", 124, 14, 480, 34, 24, K.text); H.dt = U.label(H.dead, "", 124, 50, 480, 54, 32, K.gold)
-  H.help = U.box(R, 20, 396, 470, 440); U.nine(H.help, "panel", 0, 0, 470, 440); H.keylist(H.help, 24, 14)
+  H.help = U.box(R, 20, 380, 490, 474); U.nine(H.help, "panel", 0, 0, 490, 474); H.keylist(H.help, 24, 14)
   H.build_shop(R, me); H.build_board(R, me); H.build_menu(R)
-  H.t = 0; H.wire(me)
+  H.t, H.acct, H.tw = 0, 0, nil; H.wire(me)
 end
 
 ---------------------------------------------------------------- магазин
@@ -99,8 +101,8 @@ function H.build_menu(R)
   U.btn(c, "ПРОДОЛЖИТЬ", 50, 96, 360, 66, function() H.toggle(nil) end, "leaf"); U.btn(c, "УПРАВЛЕНИЕ", 50, 176, 360, 66, function() H.keys.visible = not H.keys.visible end); U.btn(c, "ПОКИНУТЬ БОЙ", 50, 256, 360, 66, function() H.leave() end); U.text(c, "Бой продолжается: стаи не ждут.", 50, 350, 360, 60, 18, K.dim)
   local k = U.box(c, 480, 0, 560, 460); H.keys = k; k.visible = false; U.nine(k, "panel", 0, 0, 560, 460); H.keylist(k, 30, 20)
 end
-H.KEYS = {{"Мышь", "взгляд и прицел"}, {"W A S D", "полёт"}, {"Пробел / Ctrl", "выше / ниже"}, {"Shift", "рывок, тратит силы"}, {"ЛКМ", "обычная атака"}, {"Q, E", "суперспособности"}, {"1, 2", "изучить способность"}, {"F", "съесть семена (лечение)"}, {"B", "снаряжение у гнезда"}, {"Tab", "таблица боя"}, {"Колесо", "камера ближе / дальше"}, {"Esc", "привал"}}
-function H.keylist(c, x, y) for i, k in ipairs(H.KEYS) do U.label(c, k[1], x, y + (i - 1) * 34, 190, 30, 19, K.gold); U.label(c, k[2], x + 200, y + (i - 1) * 34, 320, 30, 19, K.text) end end
+H.KEYS = {{"Мышь", "взгляд и прицел"}, {"W A S D", "полёт"}, {"Пробел / Ctrl", "выше / ниже"}, {"Shift", "быстрый полёт"}, {"ЛКМ (держать)", "птица сама бросается на цель"}, {"Колесо нажать, R", "захват цели камерой"}, {"Q, E", "суперспособности"}, {"1, 2", "усилить способность"}, {"F", "съесть семена (лечение)"}, {"B", "снаряжение у гнезда"}, {"Tab", "таблица боя"}, {"Колесо", "камера ближе / дальше"}, {"Esc", "привал"}}
+function H.keylist(c, x, y) for i, k in ipairs(H.KEYS) do U.label(c, k[1], x, y + (i - 1) * 34, 180, 30, 18, K.gold); U.label(c, k[2], x + 180, y + (i - 1) * 34, 320, 30, 19, K.text) end end
 
 function H.toggle(w)                                                                     -- открыть окно: shop, menu или закрыть
   if H.open == w then w = nil end
@@ -118,12 +120,12 @@ local function number(u, txt, col, size) local l = table.remove(H.numpool); if n
 
 function H.wire(me)
   local on = S.on; local et = 3 - me.team
-  on.hit = function(u, src, d, o) local h = src and (src.owner or src); if h == me then H.acc = H.acc or {}; local q = H.acc[u]; if o.crit or o.big or not q then if q then number(u, tostring(floor(q[1] + .5)), K.text, 24) end; H.acc[u] = {d, .12, o.crit, o.big} else q[1] = q[1] + d end; H.hitt = 1; if not o.burn then F.ui("hover", .25, 1.6) end
-    elseif u == me and d > 1 then H.hurt_a = min(1, (H.hurt_a or 0) + d / me.maxhp * 2.6 + .08); H.bs = min(1, (H.bs or 0) + d / me.maxhp * 2.2); if d > me.maxhp * .08 then P.shake(.35) end end end
+  on.hit = function(u, src, d, o) local h = src and (src.owner or src); if h == me then H.acct = H.acct + 1; H.acc = H.acc or {}; local q = H.acc[u]; if o.crit or o.big or not q then if q then number(u, tostring(floor(q[1] + .5)), K.text, 24) end; H.acc[u] = {d, .12, o.crit, o.big} else q[1] = q[1] + d end; H.hitt = 1; if not o.burn then F.ui("hover", .25, 1.6) end
+    elseif u == me and d > 1 then if src and src ~= me and not o.burn then local w = H.dirs[1]; for _, q in ipairs(H.dirs) do if q.src == src then w = q break end; if q.t < w.t then w = q end end; w.src, w.t = src, 1.3 end; H.hurt_a = min(1, (H.hurt_a or 0) + d / me.maxhp * 2.6 + .08); H.bs = min(1, (H.bs or 0) + d / me.maxhp * 2.2); if d > me.maxhp * .08 then P.shake(.35) end end end
   on.heal = function(u, v) if u == me and v > 12 then number(u, "+" .. floor(v), K.green, 22) end end
   on.miss = function(u, src) if src == me or u == me then number(u, "мимо", K.dim, 20) end end
   on.gold = function(h, n) if h == me and n >= 5 then H.gp = (H.gp or 0) + n; H.gpt = 1.4 end end
-  on.level = function(h) if h == me then H.announce("УРОВЕНЬ " .. h.lvl, h.points > 0 and "Нажмите 1 или 2, чтобы усилить способность" or "", K.gold) end end
+  on.level = function(h) if h == me then H.announce("УРОВЕНЬ " .. h.lvl, h.points > 0 and "Клавиши 1 и 2 усиливают способности" or "", K.gold) end end
   on.deny = function(why) H.say(why, K.red); F.ui("error", .4) end
   on.say = function(u, t) if u == me then H.say(t, K.gold) end end
   on.status = function(u, n, t) if u == me and STNAME[n] then H.say(STNAME[n], K.red); H.msg_t = t; F.ui("debuff", .4); P.shake(.3) end end
@@ -194,19 +196,30 @@ function H.update(dt)
   H.arrow.position = V2(9 + (me.x + 290) / 580 * 278 - 13, 9 + (me.z + 290) / 580 * 278 - 13); set(H.arrow, "texture", "res://ui/arrows/" .. floor((-P.yaw / (2 * pi) * 24) % 24 + .5) % 24 .. ".png")
   -- здоровье
   set(H.hp, "text", tostring(math.ceil(me.hp))); set(H.hpm, "text", "/ " .. floor(me.maxhp)); local r = me.hp / me.maxhp; set(H.hpb, "value", floor(r * 200) / 2); set(H.hpb, "fill_color", r > .5 and K.green or r > .25 and C(1, .75, .25) or K.red, r > .5 and 1 or r > .25 and 2 or 3); set(H.shb, "value", me.st.shield and min(100, floor(me.st.shield.v / me.maxhp * 100)) or 0)
-  set(H.arm, "text", tostring(floor(me.armor + (me.st.armor and me.st.armor.v or 0) - (me.st.weak and me.st.weak.v or 0)))); set(H.enb, "value", floor(me.en / me.maxen * 200) / 2); set(H.enl, "text", "ЭНЕРГИЯ  " .. floor(me.en) .. " / " .. floor(me.maxen)); set(H.stb, "value", floor(me.stam / me.maxstam * 100)); set(H.stb, "fill_color", me.tired and K.red or C(1, .82, .32), me.tired)
+  set(H.arm, "text", tostring(floor(me.armor + (me.st.armor and me.st.armor.v or 0) - (me.st.weak and me.st.weak.v or 0)))); set(H.stl, "text", (me.tired and "УСТАЛОСТЬ  " or "ВЫНОСЛИВОСТЬ  ") .. floor(me.stam) .. " / " .. floor(me.maxstam)); set(H.stb, "value", floor(me.stam / me.maxstam * 200) / 2); set(H.stb, "fill_color", me.tired and K.red or C(1, .82, .32), me.tired)
   set(H.lv, "text", tostring(me.lvl)); set(H.xp, "value", me.lvl >= S.MAXLV and 100 or floor(me.xp / S.need(me.lvl) * 100))
   local n = 0; for s, d in pairs(STAT) do local q = me.st[s]; if q and n < 9 then n = n + 1; local w = H.stats[n]; set(w.c, "visible", true); set(w.g, "texture", "res://ui/glyph/" .. d[1] .. ".png"); set(w.g, "modulate", d[2], s); set(w.t, "text", q.t > 60 and "" or tostring(math.ceil(q.t))) end end; for i = n + 1, 9 do set(H.stats[i].c, "visible", false) end
   -- предметы, зёрна, способности
   for i = 1, 6 do local id = me.items[i]; set(H.slots[i].im, "visible", id ~= nil); if id then set(H.slots[i].im, "texture", "res://ui/icons/item_" .. id .. ".png") end end; set(H.slots[7].t, "text", tostring(me.seeds)); set(H.slots[7].im, "modulate", me.seeds > 0 and C(1, 1, 1, 1) or C(.35, .35, .35, .8), me.seeds > 0)
   if H.gpt then H.gpt = H.gpt - dt; if H.gpt <= 0 then H.gpt, H.gp = nil, 0 end end; set(H.gold, "text", (H.gpt and "+" .. floor(H.gp) .. "   " or "") .. floor(me.gold))
   for s, q in pairs(H.ab) do local b = me.ab[s]; local d = me.def[s]; local rate = 1 - me.cdr; local fr = b.lv == 0 and 1 or b.cd / d.cd; set(q.cd, "visible", b.lv == 0 or b.cd > 0); if b.cd > 0 then q.cd.size = V2(108, 108 * min(1, fr)); q.cd.position = V2(10, 10 + 108 * (1 - min(1, fr))) elseif b.lv == 0 then set(q.cd, "size", V2(108, 108), "full"); q.cd.position = V2(10, 10) end
-    set(q.t, "text", b.cd > 0 and (b.cd * rate > 1 and tostring(math.ceil(b.cd * rate)) or string.format("%.1f", b.cd * rate)) or ""); set(q.im, "modulate", me.en < d.cost and C(.45, .55, .9, 1) or C(1, 1, 1, 1), me.en < d.cost)
-    for i = 1, 4 do set(q.pips[i], "color", i <= b.lv and K.gold or C(.2, .22, .15, .9), i <= b.lv) end; set(q.up, "visible", me.points > 0 and b.lv < 4 and (b.lv == 0 or me.lvl >= 7 or b.lv + 1 <= (me.lvl + 1) / 2 + .01)) end
+    set(q.t, "text", b.cd > 0 and (b.cd * rate > 1 and tostring(math.ceil(b.cd * rate)) or string.format("%.1f", b.cd * rate)) or ""); set(q.im, "modulate", me.stam < d.cost and C(.55, .45, .32, 1) or C(1, 1, 1, 1), me.stam < d.cost)
+    for i = 1, 4 do set(q.pips[i], "color", i <= b.lv and K.gold or C(.2, .22, .15, .9), i <= b.lv) end; set(q.up, "visible", S.can_learn(me, s)) end
   local ac = max(0, min(1, me.acd / max(me.atk, .01))); H.acd.size = V2(86, 86 * ac); H.acd.position = V2(6, 6 + 86 * (1 - ac))
   -- цель
   local e = P.focus; set(H.tg, "visible", e ~= nil); set(H.cross, "modulate", e and C(1, .45, .3, 1) or C(1, 1, .9, .85), e ~= nil); H.hitt = max(0, (H.hitt or 0) - dt * 5); H.hitm.modulate = C(1, .9, .6, H.hitt); H.hitm.size = V2(70 - H.hitt * 26, 70 - H.hitt * 26)
   if e then set(H.tgn, "text", e.hero and (e.name .. " — " .. e.def.name .. ", " .. e.lvl .. " ур.") or e.name or ""); set(H.tgb, "value", floor(e.hp / e.maxhp * 200) / 2); set(H.tgh, "text", min(math.ceil(e.hp), floor(e.maxhp)) .. " / " .. floor(e.maxhp)) end
+  -- метка на цели: красная — достаёте, жёлтая — далеко; золотая с «ЗАХВАТ» — камера следит сама
+  local on = false
+  if e and not me.dead and not H.open then local w = V(e.x, e.y, e.z)
+    if not cam:is_position_behind(w) then on = true; local s = cam:unproject_position(w); local c = cam.position; local d = max(1, math.sqrt((c.x - e.x) ^ 2 + (c.y - e.y) ^ 2 + (c.z - e.z) ^ 2)); local z = (S.struct(e) and 7 or (e.span or e.r * 2.2) * 1.15) / d * H.sh_ / (2 * math.tan(math.rad(P.fov) / 2)) / k
+      z = max(58, min(330, z)) * (1 + H.hitt * .18); H.mark.position = V2(s.x / k - z / 2, s.y / k - z / 2); H.marki.size = V2(z, z); H.markt.position = V2(z / 2 - 110, z + 2); local col = P.hard and K.gold or P.reach and C(1, .34, .22) or C(1, .86, .45); set(H.marki, "modulate", col, P.hard and 1 or P.reach and 2 or 3)
+      set(H.markt, "text", (P.hard and "ЗАХВАТ · " or "") .. floor(S.dist(e, me)) .. " м") end end
+  set(H.mark, "visible", on)
+  -- откуда бьют
+  for _, q in ipairs(H.dirs) do q.t = q.t - dt; local vis = q.t > 0 and q.src and not me.dead; if vis then local s = q.src; local rel = math.atan(-(s.x - me.x), -(s.z - me.z)) - P.yaw; q.n.modulate = C(1, .22, .12, min(.95, q.t)); q.n.position = V2(-sin(rel) * 250, -cos(rel) * 250); set(q.n, "texture", "res://ui/arrows/" .. floor((-rel / (2 * pi) * 24) % 24 + .5) % 24 .. ".png") end; set(q.n, "visible", vis and true or false) end
+  -- вышка взяла на прицел
+  H.tt = (H.tt or 0) - dt; if H.tt <= 0 then H.tt = .3; local t; for _, u in ipairs(S.units) do if S.struct(u) and not u.dead and u.team ~= me.team and u.focus == me then t = u break end end; if t and not H.tw and not me.dead then H.say("Вышка бьёт по вам — отлетайте!", K.red); H.msg_t = 2.5; F.ui("debuff", .5) end; H.tw = t end
   -- сообщения
   if H.msg_t then H.msg_t = H.msg_t - dt; H.msg.modulate = C(1, 1, 1, max(0, min(1, H.msg_t * 3))); if H.msg_t <= 0 then H.msg_t = nil end end
   if H.big_t and H.big_t > 0 then H.big_t = H.big_t - dt; local v = min(1, H.big_t * 2.5, (H.big_d - H.big_t) * 6); H.big.modulate = C(1, 1, 1, v); H.sub.modulate = C(1, 1, 1, v) elseif #H.banner_q > 0 then local b = table.remove(H.banner_q, 1); H.big.text, H.sub.text = b[1], b[2]; H.big.font_color = b[3]; H.big_d = #H.banner_q > 1 and 1.5 or 2.8; H.big_t = H.big_d; if b[4] then F.ui(b[4], .7) end end
@@ -217,7 +230,7 @@ function H.update(dt)
   H.bs = me.dead and 0 or max(r < .3 and .7 or r < .5 and .25 or 0, (H.bs or 0) - dt * .22); H.bscr.modulate = C(.55, .42, .42, BLOOD.on and H.bs * .92 or 0)
   H.hurt_a = max(0, (H.hurt_a or 0) - dt * 1.1); H.hurt.modulate = C(.85, .05, .02, (BLOOD.on and .45 or 1) * max(H.hurt_a * .8, (not me.dead and r < .3) and (.35 + .2 * sin(H.t * 6)) or 0))
   set(H.dead, "visible", me.dead and not S.over); if me.dead then set(H.dt, "text", "Возрождение через " .. max(1, math.ceil(me.respawn))) end
-  set(H.hint, "text", H.open and "" or me.points > 0 and "Есть очко умения: 1 — «" .. me.def.q.name .. "», 2 — «" .. me.def.e.name .. "»" or H.can_shop() and (prep or me.gold > 450) and "B — снаряжение" or "")
+  set(H.hint, "text", H.open and "" or me.points > 0 and (S.can_learn(me, "q") or S.can_learn(me, "e")) and "Усилить способность: 1 — «" .. me.def.q.name .. "», 2 — «" .. me.def.e.name .. "»" or P.focus and H.acct < 6 and "Держите левую кнопку мыши: птица сама догонит цель и ударит" or H.can_shop() and (prep or me.gold > 450) and "B — снаряжение" or "")
   set(H.help, "visible", prep and not H.open)
   -- окна
   if H.open == "shop" then H.st = (H.st or 0) - dt; if H.st <= 0 then H.st = .15; set(H.sg, "text", tostring(floor(me.gold))); local can = H.can_shop(); set(H.sw, "text", can and "Вы у гнезда — покупайте" or "Вернитесь к гнезду, чтобы покупать"); set(H.sw, "font_color", can and K.green or K.red, can)

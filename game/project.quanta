@@ -16,11 +16,11 @@ time_scale = 1.0
 max_frame_delta = 0.1
 
 [rendering]
-quality = 4
+quality = 2
 render_scale = 1.0
 dynamic_resolution = true
 target_fps = 60
-min_render_scale = 0.55
+min_render_scale = 0.5
 textures/anisotropy = 8
 
 [input]
@@ -32,6 +32,7 @@ up = ["Space"]
 down = ["Ctrl", "C"]
 boost = ["Shift"]
 attack = ["Mouse Left"]
+lock = ["Mouse Middle", "R"]
 ab1 = ["Q"]
 ab2 = ["E", "Mouse Right"]
 seeds = ["F"]

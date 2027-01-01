@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """python3 tools/maps/build.py <папка игры> <кэш fetch_assets> [карты…] — пять локаций: рельеф, леса, скалы, вода, свет, данные для игры."""
-import math
+import re, math
 import multiprocessing as mp
 import os
 import sys
@@ -191,17 +191,17 @@ MAPS = {
     "alps": dict(
         fn=alps, name="Альпийская долина", water=dict(c=(.05, .19, .22), a=.86, r=.03, n=.45), snow=(74, 112), shore=(2.8, .7), grass_ny=.74,
         layers=[("aerial_grass_rock", 14, (.74, .98, .62)), ("rock_face_03", 17, (.80, .86, .95)), ("sandy_gravel_02", 7, (.80, .84, .86)), ("snow_02", 6, (1, 1, 1))],
-        env=dict(turbidity=1.6, clouds_enabled=True, clouds_coverage=.36, fog_enabled=True, fog_light_color=(.62, .74, .88), fog_density=.00042, fog_sun_scatter=.25, volumetric_fog_enabled=True, volumetric_fog_density=.0007, volumetric_fog_length=220,
-                 adjustment_enabled=True, adjustment_saturation=1.0, adjustment_contrast=1.02, wind_strength=1.1), sun=((-40, 118), (1., .95, .86), 3.2),
+        env=dict(turbidity=1.0, clouds_enabled=True, clouds_coverage=.40, fog_enabled=True, fog_light_color=(.46, .60, .88), fog_density=.00016, fog_sun_scatter=.2, volumetric_fog_enabled=True, volumetric_fog_density=.0006, volumetric_fog_length=220,
+                 tonemap_exposure=.90, adjustment_saturation=1.14, wind_strength=1.1), sun=((-29, 54), (1., .84, .62), 5.4),
         grass=dict(density=46, blade_height=.42, color_base=(.17, .30, .09), color_tip=(.50, .68, .24), flowers=.03, flower_color=(.95, .92, .55), dry_amount=.08),
         groves=[dict(type=1, h=(11, 17), n=.017, tint=(.95, 1.02, .95), w=1.), dict(type=1, h=(7, 11), n=.022, tint=(1.1, 1.12, .9), w=.5), dict(type=0, h=(8, 11), n=.012, tint=(1.1, 1.08, .8), w=.25)],
         big=[("rock_face_01", 10, (1.8, 4.)), ("rock_face_02", 12, (2., 4.5)), ("mountainside", 8, (1.6, 3.)), ("boulder_01", 26, (1.4, 5.)), ("rock_moss_set_01", 22, (1.2, 2.6)), ("rock_moss_set_02", 24, (1.2, 2.8)), ("dead_tree_trunk_02", 12, (1., 2.)), ("tree_stump_01", 9, (1., 1.6)), ("root_cluster_01", 5, (1.2, 2.))],
         small=[("fern_02", 130, (1., 1.9)), ("shrub_02", 70, (.8, 1.4)), ("dandelion_01", 60, (1.6, 2.4)), ("weed_plant_02", 60, (1.6, 2.6)), ("grass_medium_01", 120, (1.6, 2.4)), ("periwinkle_plant", 60, (1.4, 2.))]),
     "amazon": dict(
         fn=amazon, name="Амазония", water=dict(c=(.10, .13, .06), a=.93, r=.05, n=.35), snow=None, shore=(2.2, .6), grass_ny=.72,
-        layers=[("leafy_grass", 7, (.60, .72, .46)), ("rock_pitted_mossy", 14, (.62, .70, .56)), ("brown_mud_leaves_01", 7, (.80, .76, .68)), ("forrest_ground_01", 9, (.78, .92, .66))],
-        env=dict(turbidity=3.4, clouds_enabled=True, clouds_coverage=.5, fog_enabled=True, fog_light_color=(.66, .78, .80), fog_density=.00055, fog_sun_scatter=.35, fog_height=4., fog_height_density=.10, volumetric_fog_enabled=True, volumetric_fog_density=.0012, volumetric_fog_length=180,
-                 adjustment_enabled=True, adjustment_saturation=1.0, adjustment_contrast=1.02, wind_strength=.7), sun=((-46, 150), (1., .93, .78), 3.2),
+        layers=[("leafy_grass", 7, (.60, .72, .46)), ("rock_pitted_mossy", 14, (.42, .54, .36)), ("brown_mud_leaves_01", 7, (.80, .76, .68)), ("forrest_ground_01", 9, (.78, .92, .66))],
+        env=dict(turbidity=1.3, clouds_enabled=True, clouds_coverage=.42, fog_enabled=True, fog_light_color=(.52, .68, .72), fog_density=.0002, fog_sun_scatter=.25, fog_height=4., fog_height_density=.02, volumetric_fog_enabled=True, volumetric_fog_density=.0012, volumetric_fog_length=180,
+                 tonemap_exposure=.82, adjustment_saturation=1.14, wind_strength=.7), sun=((-33, 50), (1., .86, .62), 5.4),
         grass=dict(density=40, blade_height=.6, color_base=(.10, .19, .06), color_tip=(.34, .47, .17), flowers=.012, flower_color=(.95, .45, .6), dry_amount=.03, blade_width=.06),
         groves=[dict(type=0, h=(15, 22), n=.0085, tint=(.80, .86, .62), w=1., crown=1.35), dict(type=0, h=(9, 13), n=.013, tint=(.95, .95, .62), w=.8, crown=1.3)],
         big=[("jacaranda_tree", 34, (.9, 1.35)), ("island_tree_01", 34, (2.4, 4.)), ("island_tree_02", 24, (2.4, 4.)), ("tree_small_02", 40, (2.2, 3.6)), ("root_cluster_01", 16, (1.5, 3.)), ("rock_moss_set_01", 18, (1.5, 3.4)), ("rock_moss_set_02", 18, (1.5, 3.)), ("rock_face_01", 8, (2., 4.)), ("rock_face_02", 8, (2., 4.)), ("tree_stump_01", 8, (1.4, 2.4)), ("dead_tree_trunk_02", 14, (1.4, 2.8))],
@@ -209,8 +209,8 @@ MAPS = {
     "coast": dict(
         fn=coast, name="Скалы Атлантики", water=dict(c=(.02, .15, .20), a=.90, r=.045, n=1.0), snow=None, shore=(3.4, 1.2), grass_ny=.78,
         layers=[("aerial_grass_rock", 13, (.74, .97, .58)), ("aerial_rocks_02", 19, (.80, .82, .84)), ("coast_sand_rocks_02", 8, (.9, .9, .9)), ("aerial_beach_01", 9, (1, 1, 1))],
-        env=dict(turbidity=2.2, clouds_enabled=True, clouds_coverage=.52, fog_enabled=True, fog_light_color=(.70, .79, .86), fog_density=.0005, fog_sun_scatter=.3, volumetric_fog_enabled=True, volumetric_fog_density=.0008, volumetric_fog_length=200,
-                 adjustment_enabled=True, adjustment_saturation=1.0, adjustment_contrast=1.02, wind_strength=1.8, wind_speed=1.6), sun=((-32, 62), (1., .94, .84), 3.2),
+        env=dict(turbidity=1.4, clouds_enabled=True, clouds_coverage=.46, fog_enabled=True, fog_light_color=(.54, .66, .84), fog_density=.0002, fog_sun_scatter=.2, volumetric_fog_enabled=True, volumetric_fog_density=.0006, volumetric_fog_length=200,
+                 tonemap_exposure=.86, adjustment_saturation=1.14, wind_strength=1.8, wind_speed=1.6), sun=((-25, 50), (1., .80, .55), 5.6),
         grass=dict(density=52, blade_height=.34, color_base=(.16, .27, .10), color_tip=(.55, .66, .30), flowers=.05, flower_color=(.95, .62, .86), dry_amount=.2),
         groves=[dict(type=0, h=(4, 6), n=.012, tint=(.95, 1., .8), w=.25)],
         big=[("coastal_cliff_01", 5, (.45, .7)), ("coastal_cliff_02", 9, (.6, 1.0)), ("coastal_cliff_04", 4, (.45, .7)), ("coast_rocks_01", 9, (.45, .8)), ("coast_rocks_02", 9, (.45, .8)), ("coast_rocks_03", 14, (.6, 1.1)), ("coast_rocks_05", 26, (1.2, 2.8)), ("coast_land_rocks_02", 12, (.8, 1.5)), ("coast_land_rocks_03", 12, (.8, 1.5)), ("coast_land_rocks_04", 12, (.8, 1.4)), ("boulder_01", 18, (1.5, 4.))],
@@ -218,18 +218,18 @@ MAPS = {
     "canyon": dict(
         fn=canyon, name="Каньон Намакваленд", water=dict(c=(.10, .20, .17), a=.88, r=.03, n=.3), snow=None, shore=(2.0, .6), grass_ny=.80,
         layers=[("withered_grass", 9, (1., .84, .62)), ("cliff_side", 19, (1., .86, .78)), ("red_sand", 9, (1., .86, .74)), ("red_laterite_soil_stones", 9, (1., .88, .78))],
-        env=dict(turbidity=3.6, clouds_enabled=True, clouds_coverage=.30, fog_enabled=True, fog_light_color=(.95, .68, .48), fog_density=.0006, fog_sun_scatter=.5, volumetric_fog_enabled=True, volumetric_fog_density=.0011, volumetric_fog_length=200,
-                 adjustment_enabled=True, adjustment_saturation=1.0, adjustment_contrast=1.02, wind_strength=.8), sun=((-19, 64), (1., .74, .48), 3.8),
+        env=dict(turbidity=2.4, clouds_enabled=True, clouds_coverage=.40, fog_enabled=True, fog_light_color=(.80, .62, .60), fog_density=.00025, fog_sun_scatter=.35, volumetric_fog_enabled=True, volumetric_fog_density=.0008, volumetric_fog_length=200,
+                 tonemap_exposure=.82, adjustment_saturation=1.12, wind_strength=.8), sun=((-15, 52), (1., .66, .38), 6.2),
         grass=dict(density=16, blade_height=.38, color_base=(.42, .33, .16), color_tip=(.82, .68, .36), flowers=.05, flower_color=(1., .55, .12), dry_amount=.55),
         groves=[],
         big=[("quiver_tree_01", 110, (2.3, 3.8)), ("quiver_tree_02", 80, (2.4, 4.4)), ("dead_quiver_trunk", 14, (1.5, 2.6)), ("namaqualand_cliff_01", 16, (1.2, 2.6)), ("namaqualand_cliff_02", 12, (.8, 1.6)), ("namaqualand_boulder_02", 24, (1.6, 3.6)), ("namaqualand_boulder_03", 24, (1.4, 3.6)), ("namaqualand_boulder_05", 26, (1.6, 4.)), ("namaqualand_boulder_06", 22, (1.6, 4.)), ("searsia_lucida", 24, (1.4, 2.4))],
         small=[("cheiridopsis_succulent", 80, (1.6, 3.)), ("flower_gazania", 130, (1.8, 3.2)), ("flower_ursinia", 130, (1.8, 3.)), ("wild_rooibos_bush", 130, (1.4, 2.8)), ("othonna_cerarioides", 60, (1., 1.6)), ("flower_empodium", 60, (2., 3.))]),
     "taiga": dict(
         fn=taiga, name="Осенняя тайга", water=dict(c=(.05, .10, .11), a=.92, r=.025, n=.25), snow=None, shore=(1.9, .5), grass_ny=.72,
-        layers=[("forest_leaves_02", 7, (.86, .80, .66)), ("mossy_rock", 12, (.86, .86, .78)), ("brown_mud_leaves_01", 7, (.95, .86, .74)), ("rocky_trail", 9, (.95, .88, .8))],
-        env=dict(turbidity=2.8, clouds_enabled=True, clouds_coverage=.34, fog_enabled=True, fog_light_color=(.92, .80, .64), fog_density=.00055, fog_sun_scatter=.5, fog_height=5., fog_height_density=.09, volumetric_fog_enabled=True, volumetric_fog_density=.0020, volumetric_fog_length=200,
-                 adjustment_enabled=True, adjustment_saturation=1.0, adjustment_contrast=1.02, wind_strength=.9), sun=((-17, 128), (1., .78, .54), 3.6),
-        grass=dict(density=30, blade_height=.36, color_base=(.27, .24, .11), color_tip=(.62, .53, .27), flowers=.004, flower_color=(.9, .3, .2), dry_amount=.45),
+        layers=[("forest_leaves_02", 7, (.58, .68, .42)), ("mossy_rock", 12, (.86, .86, .78)), ("brown_mud_leaves_01", 7, (.72, .72, .58)), ("rocky_trail", 9, (.95, .88, .8))],
+        env=dict(turbidity=1.8, clouds_enabled=True, clouds_coverage=.38, fog_enabled=True, fog_light_color=(.66, .68, .76), fog_density=.00022, fog_sun_scatter=.3, fog_height=5., fog_height_density=.03, volumetric_fog_enabled=True, volumetric_fog_density=.0012, volumetric_fog_length=200,
+                 tonemap_exposure=.86, adjustment_saturation=1.06, wind_strength=.9), sun=((-19, 50), (1., .80, .56), 5.8),
+        grass=dict(density=30, blade_height=.36, color_base=(.20, .24, .09), color_tip=(.58, .55, .25), flowers=.004, flower_color=(.9, .3, .2), dry_amount=.45),
         groves=[dict(type=2, h=(10, 14), n=.020, season=1, tint=(1.05, 1., .9), w=1.), dict(type=1, h=(11, 17), n=.015, tint=(.95, 1., .92), w=.8), dict(type=0, h=(8, 12), n=.013, season=1, tint=(1.1, .95, .8), w=.6)],
         big=[("rock_moss_set_01", 30, (1.4, 3.2)), ("rock_moss_set_02", 30, (1.4, 3.2)), ("boulder_01", 20, (1.4, 4.)), ("dead_tree_trunk_02", 26, (1.2, 2.4)), ("dead_tree_trunk", 16, (1.6, 2.6)), ("tree_stump_01", 16, (1., 1.8)), ("tree_stump_02", 16, (1., 1.8)), ("root_cluster_01", 9, (1.2, 2.2)), ("rock_face_01", 6, (1.6, 3.))],
         small=[("fern_02", 170, (1.4, 2.6)), ("shrub_02", 70, (.8, 1.5)), ("shrub_04", 90, (2., 4.)), ("nettle_plant", 60, (2.4, 4.)), ("grass_medium_02", 130, (1.6, 2.6)), ("weed_plant_02", 50, (1.8, 3.))]),
@@ -284,6 +284,21 @@ def val(v):
 ALPH = "".join(chr(c) for c in range(35, 127) if chr(c) not in "\\]")
 
 
+# ---- свет: окружение и солнце. Солнце сбоку-сзади от игрока: рельеф и птицы освещены, а сторона врага не тонет в дымке
+def light(m):
+    e = dict(sky_type=1, tonemap_mode=3, local_exposure_highlights=.45, local_exposure_shadows=.22, ssao_enabled=True, ssao_intensity=1.6, ssil_enabled=True, gi_method=1, gi_distance=90., ssr_enabled=True, glow_enabled=True, glow_intensity=.45, contact_shadows=True, vignette=.2,
+             adjustment_enabled=True, adjustment_contrast=1.03, ambient_light_energy=1.0, chromatic_aberration=0., motion_blur=.12, wind_direction=35., wind_speed=1.) | m["env"]
+    (el, yaw), c, en = m["sun"]
+    return '[node name="Окружение" type="WorldEnvironment" parent="."]\n' + "\n".join(f"{k} = {val(v)}" for k, v in e.items()) + "\n", \
+        f'[node name="Солнце" type="DirectionalLight3D" parent="."]\nrotation = {v3((math.radians(el), math.radians(yaw), 0))}\nlight_color = {color(c)}\nlight_energy = {en}\ndirectional_shadow_max_distance = 320.0\n'
+
+
+def relight(game):
+    """Только свет: переписать окружение и солнце в готовых картах, остальное не трогать."""
+    for mid, m in MAPS.items():
+        p = os.path.join(game, "maps", mid + ".tscn"); b = re.split(r"(?=^\[node )", open(p, encoding="utf-8").read(), flags=re.M); env, sun = light(m)
+        b = [env + "\n" if 'name="Окружение"' in q[:60] else sun + "\n" if 'name="Солнце"' in q[:60] else q for q in b]; open(p, "w", encoding="utf-8").write("".join(b)); print(mid, "свет обновлён")
+
 def build(a):
     mid, out, cache = a
     t0 = time.time(); m = MAPS[mid]; rng = np.random.default_rng(sum(map(ord, mid)))
@@ -333,10 +348,7 @@ def build(a):
 
     # ---- сцена
     L = ["[quanta_scene format=1]\n", f'[node name="{m["name"]}" type="Node3D"]\n']
-    e = dict(sky_type=1, tonemap_mode=5, ssao_enabled=True, ssao_intensity=1.6, ssil_enabled=True, gi_method=1, gi_distance=90., ssr_enabled=True, glow_enabled=True, glow_intensity=.5, contact_shadows=True, vignette=.16, tonemap_exposure=1.35, ambient_light_energy=1.0, chromatic_aberration=0., motion_blur=.25, wind_direction=35., wind_speed=1.) | m["env"]
-    L.append('[node name="Окружение" type="WorldEnvironment" parent="."]\n' + "\n".join(f"{k} = {val(v)}" for k, v in e.items()) + "\n")
-    (el, yaw), c, en = m["sun"]
-    L.append(f'[node name="Солнце" type="DirectionalLight3D" parent="."]\nrotation = {v3((math.radians(el), math.radians(yaw), 0))}\nlight_color = {color(c)}\nlight_energy = {en}\ndirectional_shadow_max_distance = 320.0\n')
+    L += light(m)
     s = [f'[node name="Земля" type="Terrain3D" parent="."]\nsize = {SIZE}\nresolution = 3\ndata_file = "res://maps/{mid}.terrain"\ndata_rev = 1\ndata_id = "map_{mid}"\nslope_layer = 2\nslope_angle = {math.acos(m["grass_ny"] - .12):.4f}\nlod_distance = 150.0\nnormal_strength = 1.15']
     for i, (t, tile, tint) in enumerate(m["layers"]):
         k = max(max(tint), 1.)
@@ -469,6 +481,8 @@ def minimap(m, mid, h, W, trees, out):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--light":      # python3 tools/maps/build.py --light game
+        relight(sys.argv[2]); sys.exit()
     out, cache = sys.argv[1:3]
     ids = sys.argv[3:] or list(MAPS)
     with mp.Pool(min(4, len(ids))) as p:
