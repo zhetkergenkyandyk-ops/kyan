@@ -5,6 +5,7 @@ local S = require("res://scripts/sim.lua")
 local M = require("res://scripts/match.lua")
 local BIRDS = require("res://scripts/birds.lua")
 local X = require("res://scripts/net.lua")
+local Y = require("res://scripts/touch.lua")
 local N = {}
 local V2, V, C, K = Vector2, Vector3, Color, U.col
 local floor, max, min, sin, cos = math.floor, math.max, math.min, math.sin, math.cos
@@ -39,7 +40,8 @@ local function plate() local d = BIRDS.by[N.cfg.bird]; N.pn.text = d.name; N.ps.
 function N.show(p)
   N.page = p; for k, t in pairs(N.tabs) do t.select(k == p) end
   for _, c in ipairs(N.body:get_children()) do c:queue_free() end
-  local B = U.full(N.body); plate(); N.plate.visible = p == "home" or p == "birds"; N["p_" .. p](B); N.act.page(p)
+  local B = p == "home" and U.full(N.body) or U.box(N.body, 0, 0, U.W, U.H, 4); plate();      -- на широких экранах раздел стоит по середине
+  N.plate.visible = p == "home" or p == "birds"; N["p_" .. p](B); N.act.page(p)
 end
 
 local function go_button(B, x, y, a) return U.btn(B, "В БОЙ", x, y, 400, 104, function() N.act.play() end, "leaf", a, 46) end
@@ -170,8 +172,8 @@ end
 function N.p_set(B)
   local g = N.cfg; local c = U.box(B, 0, 130, 1240, 850, 1); U.nine(c, "panel", 0, 0, 1240, 850); U.label(c, "НАСТРОЙКИ", 34, 16, 600, 50, 34); local y = 84
   local function row(name, opts, key, vals) local h = {}; U.label(c, name, 40, y, 330, 56, 22); local w = min(170, 800 / #opts - 8); for i, o in ipairs(opts) do h[i] = U.btn(c, o, 390 + (i - 1) * (w + 8), y, w, 54, function() g[key] = vals[i]; g.low = 0; for j, b in ipairs(h) do b.select(j == i) end; N.act.apply(); N.act.save() end, "wood", 0, 18); h[i].select(g[key] == vals[i]) end; y = y + 62 end
-  row("Качество графики", {"Низкое", "Среднее", "Высокое", "Ультра", "Лучи (RTX)"}, "quality", {0, 1, 2, 3, 4}); row("Чёткость картинки", {"50 %", "67 %", "80 %", "100 %"}, "scale", {.5, .67, .8, 1}); row("Подстраивать под 60 к/с", {"Нет", "Да"}, "dyn", {false, true}); row("Помощь в прицеливании", {"Нет", "Средняя", "Полная"}, "assist", {0, .5, 1}); row("Полный экран", {"Нет", "Да"}, "full", {false, true})
-  row("Громкость звуков", {"0", "30", "60", "100"}, "vol", {0, .3, .6, 1}); row("Громкость музыки", {"0", "20", "40", "70"}, "music", {0, .2, .4, .7}); row("Чувствительность мыши", {"0,5", "0,75", "1", "1,4", "2"}, "sens", {.5, .75, 1, 1.4, 2}); row("Вертикаль мыши", {"Обычная", "Обратная"}, "inv", {false, true}); row("Кровь", {"Нет", "Да"}, "blood", {false, true})
-  U.text(c, "«Подстраивать под 60 к/с» само снижает чёткость и качество, если видеокарта не успевает. «Лучи» — только для мощных карт RTX.", 40, y + 14, 1160, 60, 18, K.faint); U.label(c, "Природа: Poly Haven (CC0)  ·  Птицы и звери: авторы Sketchfab, набор Objaverse (CC BY), список в CREDITS.md  ·  Значки: Game-icons.net (CC BY 3.0)", 40, 800, 1160, 30, 16, K.faint)
+  local tc = Y.on; row("Качество графики", tc and {"Низкое", "Среднее", "Высокое"} or {"Низкое", "Среднее", "Высокое", "Ультра", "Лучи (RTX)"}, "quality", {0, 1, 2, 3, 4}); row("Чёткость картинки", {"50 %", "67 %", "80 %", "100 %"}, "scale", {.5, .67, .8, 1}); row("Подстраивать под 60 к/с", {"Нет", "Да"}, "dyn", {false, true}); row("Помощь в прицеливании", {"Нет", "Средняя", "Полная"}, "assist", {0, .5, 1}); if not tc then row("Полный экран", {"Нет", "Да"}, "full", {false, true}) end
+  row("Громкость звуков", {"0", "30", "60", "100"}, "vol", {0, .3, .6, 1}); row("Громкость музыки", {"0", "20", "40", "70"}, "music", {0, .2, .4, .7}); row(tc and "Чувствительность пальца" or "Чувствительность мыши", {"0,5", "0,75", "1", "1,4", "2"}, "sens", {.5, .75, 1, 1.4, 2}); row(tc and "Вертикаль взгляда" or "Вертикаль мыши", {"Обычная", "Обратная"}, "inv", {false, true}); row("Кровь", {"Нет", "Да"}, "blood", {false, true})
+  U.text(c, "«Подстраивать под 60 к/с» само снижает чёткость и качество, если видеокарта не успевает." .. (tc and " Телефон греется — поставьте «Низкое» и 50 %." or " «Лучи» — только для мощных карт RTX."), 40, y + 14, 1160, 60, 18, K.faint); U.label(c, "Природа: Poly Haven (CC0)  ·  Птицы и звери: авторы Sketchfab, набор Objaverse (CC BY), список в CREDITS.md  ·  Значки: Game-icons.net (CC BY 3.0)", 40, 800, 1160, 30, 16, K.faint)
 end
 return N

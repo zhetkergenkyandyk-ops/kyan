@@ -44,22 +44,27 @@ local function pull(u, e, k)
   P.yaw = P.yaw + dy_ * m; P.pitch = P.pitch + dp * m
 end
 
+-- P.pad — пальцы вместо клавиш (touch.lua); клавиши геймпада и внешней клавиатуры работают и тогда
+local function held(a) local p = P.pad; if p and (p.hold[a] or a == "attack") then return p.hold[a] or false end; return Input.is_action_pressed(a) end
+local function just(a) if P.pad and P.pad.just[a] then return true end; return Input.is_action_just_pressed(a) end
+local function motion() local p = P.pad; if p then return {x = p.dx, y = p.dy} end; return Input.get_mouse_motion() end
+
 -- ui_open: мышь занята окном
 function P.control(u, dt, ui_open)
-  if ui_open ~= "menu" then for i = 1, 8 do if Input.is_action_just_pressed("buy" .. i) then P.buy(u, i == 8 and "seeds" or S.UP[i].id) end end; if Input.is_action_just_pressed("buyall") then P.buy(u, "all") end end      -- монеты тратятся прямо в полёте
+  if ui_open ~= "menu" then for i = 1, 8 do if just("buy" .. i) then P.buy(u, i == 8 and "seeds" or S.UP[i].id) end end; if just("buyall") then P.buy(u, "all") end end      -- монеты тратятся прямо в полёте
   if u.dead then P.focus, P.hard = nil, nil; return end
   P.pos = P.pos or V(u.x, u.y, u.z); local hands = 0
   if not ui_open then
-    local m = Input.get_mouse_motion(); local k = .0021 * P.sens * (P.fov / 74); hands = math.abs(m.x) + math.abs(m.y)
+    local m = motion(); local k = .0021 * P.sens * (P.fov / 74); hands = math.abs(m.x) + math.abs(m.y)
     P.yaw = P.yaw - m.x * k; P.pitch = max(-1.35, min(1.25, P.pitch - m.y * k * (P.invert and -1 or 1)))
     local w = Input.get_mouse_wheel(); w = type(w) == "number" and w or (w and w.y) or 0; if w ~= 0 then P.zoom = max(.7, min(1.8, P.zoom - w * .1)) end
   end
-  local atk = not ui_open and Input.is_action_pressed("attack"); P.held = atk
+  local atk = not ui_open and held("attack"); P.held = atk
   -- цель: обновляется часто, но не дёргается
   P.ft = (P.ft or 0) - dt; if P.focus and not valid(u, P.focus) then P.focus = nil; P.hard = nil; P.ft = 0 end
   if P.hard and S.dist(u, P.hard) > P.LOCK + 25 then P.hard = nil end
   if P.hard then P.focus = P.hard elseif P.ft <= 0 then P.ft = .08; P.focus = pick(u) end
-  if not ui_open and Input.is_action_just_pressed("lock") then                             -- захват: камера сама следит за целью
+  if not ui_open and just("lock") then                             -- захват: камера сама следит за целью
     if P.hard then P.hard = nil; F.ui("hover", .4) elseif P.focus then P.hard = P.focus; F.ui("click", .5) else S.ev("deny", "Рядом нет цели") end end
   local e = P.focus; u.focus = e; local d = e and S.dist(u, e) - e.r or 999; local reach = S.reach(u); P.reach = d < reach
   -- помощь в прицеливании: пока бьёте или держите захват, взгляд ведёт за целью; резкое движение мыши её перебивает
@@ -70,25 +75,26 @@ function P.control(u, dt, ui_open)
   local c = P.pos; local tx, ty, tz = c.x + cx * 65, c.y + cy * 65, c.z + cz * 65
   if e and P.assist > 0 and view(e.x, e.y, e.z) > (P.hard and .5 or .88) then local lead = min(.5, d / 75); tx, ty, tz = e.x + e.vx * lead, e.y + e.vy * lead, e.z + e.vz * lead end
   local ax, ay, az = tx - u.x, ty - u.y, tz - u.z; local l = max(.1, sqrt(ax * ax + ay * ay + az * az)); u.ax, u.ay, u.az = ax / l, ay / l, az / l
-  local f = (Input.is_action_pressed("fwd") and 1 or 0) - (Input.is_action_pressed("back") and .65 or 0)
-  local r = (Input.is_action_pressed("right") and .8 or 0) - (Input.is_action_pressed("left") and .8 or 0)
-  local v = (Input.is_action_pressed("up") and .75 or 0) - (Input.is_action_pressed("down") and .75 or 0)
+  local f = (held("fwd") and 1 or 0) - (held("back") and .65 or 0)
+  local r = (held("right") and .8 or 0) - (held("left") and .8 or 0)
+  local v = (held("up") and .75 or 0) - (held("down") and .75 or 0)
+  if P.pad and (P.pad.x ~= 0 or P.pad.y ~= 0) then f, r = -P.pad.y * (P.pad.y > 0 and .65 or 1), P.pad.x * .9 end
   if ui_open == "menu" then f, r, v = 0, 0, 0 end
   u.wx, u.wy, u.wz = cx * f + cos(P.yaw) * r, cy * f + v, cz * f - sin(P.yaw) * r
   P.chase = atk and e and d > reach * .8 and f >= 0                                          -- держите удар — птица сама летит к цели
   if P.chase then u.wx, u.wy, u.wz = u.wx * .5 + u.ax, u.wy * .5 + u.ay, u.wz * .5 + u.az; if u.y < ((e.wet or u.wet) and W.height or W.floor)(u.x + u.ax * 7, u.z + u.az * 7) + 2.5 then u.wy = max(u.wy, .55) end end
-  local free = u.st.free; u.boosting = Input.is_action_pressed("boost") and (free or (not u.tired and u.stam > 1)) and (f > 0 or P.chase) or false
+  local free = u.st.free; u.boosting = held("boost") and (free or (not u.tired and u.stam > 1)) and (f > 0 or P.chase) or false
   if ui_open then return end
   if atk and (d < reach or not e or d > P.LOCK * .6) then S.act.attack(u, d < reach and e or nil) end
-  for s, act in pairs({q = "ab1", e = "ab2"}) do if Input.is_action_just_pressed(act) then local ok, why = S.act.cast(u, s); if not ok and why then S.ev("deny", why, s) end end end
-  if Input.is_action_just_pressed("seeds") then if not S.act.seeds(u) then S.ev("deny", u.seeds <= 0 and "Семян нет — купите: клавиша 8" or "Ещё действуют") end end
+  for s, act in pairs({q = "ab1", e = "ab2"}) do if just(act) then local ok, why = S.act.cast(u, s); if not ok and why then S.ev("deny", why, s) end end end
+  if just("seeds") then if not S.act.seeds(u) then S.ev("deny", u.seeds <= 0 and (P.pad and "Семян нет" or "Семян нет — купите: клавиша 8") or "Ещё действуют") end end
 end
 
 function P.camera(u, dt)
   local t = u; local dead = u.dead
   if dead then P.dead_t = (P.dead_t or 0) + dt
     if P.dead_t > 2.6 then local b; for _, h in ipairs(S.heroes) do if h.team == u.team and h ~= u and not h.dead then if h == P.spec then b = h; break end; b = b or h end end; P.spec = b; t = b or u end
-    local m = Input.get_mouse_motion(); P.yaw = P.yaw - m.x * .002 * P.sens; P.pitch = max(-1.2, min(.9, P.pitch - m.y * .002 * P.sens))
+    local m = motion(); P.yaw = P.yaw - m.x * .002 * P.sens; P.pitch = max(-1.2, min(.9, P.pitch - m.y * .002 * P.sens))
   else P.dead_t, P.spec = 0, nil end
   local sp = sqrt(u.vx * u.vx + u.vy * u.vy + u.vz * u.vz); local dive = u.mo and u.mo.name == "stoop"
   local span = (t.span or 2); local want = (2.6 + span * 1.0) * P.zoom + min(1.4, sp * .03) + (dead and 3 or 0)

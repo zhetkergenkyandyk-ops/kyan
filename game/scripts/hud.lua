@@ -7,6 +7,7 @@ local F = require("res://scripts/fx.lua")
 local A = require("res://scripts/abilities.lua")
 local P = require("res://scripts/player.lua")
 local M = require("res://scripts/match.lua")
+local Y = require("res://scripts/touch.lua")
 local UP = S.UP
 local H = {}
 local V2, V, C, K = Vector2, Vector3, Color, U.col
@@ -39,36 +40,37 @@ function H.build(parent, me)
   for i = 1, 150 do local d = U.img(r, "dot.png", 0, 0, 8, 8); d.visible = false; H.dots[i] = d end
   H.arrow = U.img(r, "arrows/0.png", 0, 0, 26, 26); H.info = U.label(R, "", 24, 322, 290, 24, 17, K.dim); H.info2 = U.label(R, "", 24, 346, 290, 24, 17, K.dim)
   -- птица и здоровье
-  local B = U.box(R, 24, -24, 640, 190, 6); U.nine(B, "panel", 0, 24, 560, 166); U.img(B, "birds/" .. me.def.id .. ".png", 6, 28, 158, 158); H.lv = U.label(B, "1", 118, 150, 44, 32, 28, K.gold, 1); H.xp = U.bar(B, 14, 182, 146, 5, K.gold)
+  local touch = Y.on; local B = touch and U.box(R, 40, -24, 640, 190, 7) or U.box(R, 24, -24, 640, 190, 6); U.nine(B, "panel", 0, 24, 560, 166); U.img(B, "birds/" .. me.def.id .. ".png", 6, 28, 158, 158); H.lv = U.label(B, "1", 118, 150, 44, 32, 28, K.gold, 1); H.xp = U.bar(B, 14, 182, 146, 5, K.gold)
   H.hp = U.label(B, "600", 172, 32, 120, 54, 46, K.text); H.hpm = U.label(B, "", 290, 48, 130, 30, 20, K.dim); H.hpb = U.bar(B, 172, 88, 374, 20, K.green); H.shb = U.bar(B, 172, 88, 374, 7, C(1, .93, .7, .9), 0, K.none)
   U.img(B, "glyph/shield.png", 430, 44, 28, 28, 0, K.dim); H.arm = U.label(B, "3", 462, 42, 80, 32, 24, K.text)
   H.stb = U.bar(B, 172, 122, 374, 18, C(1, .82, .32)); H.stl = U.label(B, "", 172, 144, 374, 24, 17, C(1, .88, .55))
   H.stats = {}; for i = 1, 9 do local c = U.box(B, 4 + (i - 1) * 46, -24, 42, 42); c.visible = false; U.nine(c, "slot", 0, 0, 42, 42); H.stats[i] = {c = c, g = U.img(c, "glyph/star.png", 6, 4, 30, 30), t = U.label(c, "", 0, 24, 40, 18, 13, K.text, 2)} end
   -- улучшения за монеты: семь характеристик, «всё сразу» и семена
-  local I = U.box(R, 0, -24, 690, 74, 7); H.slots = {}
+  local I = U.box(R, 0, -24, 690, 74, 7); H.slots = {}; I.visible = not touch
   for i = 0, 8 do local all, sd = i == 0, i == 8; local q = UP[i]; local x = all and 0 or 104 + (i - 1) * 72 + (sd and 10 or 0); local w = all and 96 or 68; local c = U.box(I, x, 0, w, 68); local bg = U.nine(c, "slot", 0, 0, w, 68)
     local im = all and U.label(c, "ВСЁ", 0, 18, w, 36, 28, K.text, 1) or U.img(c, sd and "icons/item_seeds.png" or "glyph/" .. q.icon .. ".png", sd and 8 or 16, sd and 8 or 14, sd and 52 or 38, sd and 52 or 38, 0, sd and C(1, 1, 1) or C(.95, .92, .8))
     U.label(c, all and "V" or tostring(i), 7, 2, 30, 20, 16, K.gold); H.slots[i] = {id = all and "all" or sd and "seeds" or q.id, im = im, bg = bg, lv = not all and U.label(c, "", 22, 45, 42, 22, 17, K.text, 2) or nil, pr = U.label(c, "", -10, -23, w + 20, 22, 15, K.faint, 1)} end
   -- способности и монеты
-  local Q = U.box(R, -24, -24, 440, 200, 8); H.ab = {}
+  local Q = U.box(R, -24, -24, 440, 200, 8); H.ab = {}; H.abz, H.acz, H.aco = 108, 86, 6
+  if touch then H.abz = 116; Q.visible = false; Y.build(H, R, me) else
   U.nine(Q, "slot", 262, -46, 178, 56); H.gold = U.label(Q, "600", 0, -42, 384, 48, 34, K.gold, 2); U.img(Q, "glyph/seed.png", 392, -36, 36, 36, 0, K.gold);
   for i, s in ipairs({"q", "e"}) do local x = 176 + (i - 1) * 134; local c = U.box(Q, x, 60, 128, 140); local d = me.def[s]; U.nine(c, "panel", 0, 0, 128, 128); local im = U.img(c, "icons/" .. me.def.id .. "_" .. s .. ".png", 10, 10, 108, 108); local cd = U.rect(c, 10, 10, 108, 108, C(.02, .04, .02, .72)); local t = U.label(c, "", 10, 34, 108, 60, 46, K.text, 1)
     U.panel(c, 4, 4, 34, 34, C(.05, .08, .05, .9), 8, K.line, 1); U.label(c, s == "q" and "Q" or "E", 4, 4, 34, 34, 22, K.text, 1);
     U.label(c, tostring(d.cost), 80, 92, 36, 22, 17, C(1, .86, .42), 2)
-    H.ab[s] = {im = im, cd = cd, t = t, c = c} end
-  local at = U.box(Q, 66, 90, 98, 98); U.nine(at, "slot", 0, 0, 98, 98); U.img(at, "glyph/claw.png", 18, 14, 62, 62, 0, C(.95, .92, .8)); H.acd = U.rect(at, 6, 6, 86, 86, C(.02, .04, .02, .6)); U.label(at, "ЛКМ", 0, 74, 98, 20, 14, K.dim, 1)
+    H.ab[s] = {im = im, cd = cd, t = t, c = c, o = 10} end
+  local at = U.box(Q, 66, 90, 98, 98); U.nine(at, "slot", 0, 0, 98, 98); U.img(at, "glyph/claw.png", 18, 14, 62, 62, 0, C(.95, .92, .8)); H.acd = U.rect(at, 6, 6, 86, 86, C(.02, .04, .02, .6)); U.label(at, "ЛКМ", 0, 74, 98, 20, 14, K.dim, 1) end
   -- прицел и цель
   H.mark = U.box(R, 0, 0, 100, 100); H.mark.visible = false; H.marki = U.img(H.mark, "target.png", 0, 0, 100, 100, 0, K.red, 0); H.markt = U.label(H.mark, "", -60, 100, 220, 26, 18, K.text, 1)
   H.dirs = {}; for i = 1, 4 do local d = U.img(R, "arrows/0.png", 0, 0, 54, 54, 4, C(1, .2, .12, 0)); d.visible = false; H.dirs[i] = {n = d, t = 0} end
   H.cross = U.img(R, "cross.png", 0, 0, 58, 58, 4, C(1, 1, .9, .9)); H.hitm = U.img(R, "ring.png", 0, 0, 40, 40, 4, C(1, 1, 1, 0))
   local G = U.box(R, 0, two and 122 or 166, 380, 62, 1); H.tg = G; G.visible = false; U.nine(G, "panel", 0, 0, 380, 62); H.tgn = U.label(G, "", 14, 4, 352, 28, 20, K.text, 1); H.tgb = U.bar(G, 16, 36, 348, 14, K.red); H.tgh = U.label(G, "", 16, 32, 348, 20, 14, K.text, 1)
-  H.msg = U.label(R, "", 0, 170, 900, 34, 24, K.text, 1, 4); H.big = U.label(R, "", 0, -210, 1200, 70, 54, K.gold, 1, 4); H.sub = U.label(R, "", 0, -156, 1200, 36, 24, K.text, 1, 4); H.hint = U.label(R, "", 0, -128, 900, 30, 20, K.dim, 1, 7)
-  H.air = U.box(R, 0, -164, 300, 30, 7); H.air.visible = false; H.airb = U.bar(H.air, 0, 18, 300, 10, K.blue); H.airt = U.label(H.air, "", 0, -8, 300, 24, 17, K.blue, 1)
+  H.msg = U.label(R, "", 0, 170, 900, 34, 24, K.text, 1, 4); H.big = U.label(R, "", 0, -210, 1200, 70, 54, K.gold, 1, 4); H.sub = U.label(R, "", 0, -156, 1200, 36, 24, K.text, 1, 4); H.hint = U.label(R, "", 0, touch and -226 or -128, 900, 30, 20, K.dim, 1, 7)
+  H.air = U.box(R, 0, touch and -262 or -164, 300, 30, 7); H.air.visible = false; H.airb = U.bar(H.air, 0, 18, 300, 10, K.blue); H.airt = U.label(H.air, "", 0, -8, 300, 24, 17, K.blue, 1)
   H.feedbox = U.box(R, -20, 112, 440, 330, 2); H.rows = {}
   for i = 1, 6 do local c = U.box(H.feedbox, 0, (i - 1) * 52, 440, 48); c.visible = false; H.rows[i] = {c = c, bg = U.nine(c, "slot", 0, 0, 440, 48), p1 = U.img(c, "dot.png", 8, 4, 40, 40), n1 = U.label(c, "", 50, 8, 130, 32, 17), g = U.img(c, "glyph/claw.png", 204, 8, 32, 32, 0, K.text), n2 = U.label(c, "", 262, 8, 130, 32, 17, K.text, 2), p2 = U.img(c, "dot.png", 392, 4, 40, 40)}; H.rows[i].p2.flip_h = true end
   -- смерть
   H.dead = U.box(R, 0, 150, 620, 120, 4); H.dead.visible = false; U.nine(H.dead, "panel", 0, 0, 620, 120); H.dp = U.img(H.dead, "dot.png", 12, 10, 100, 100); H.dn = U.label(H.dead, "", 124, 14, 480, 34, 24, K.text); H.dt = U.label(H.dead, "", 124, 50, 480, 54, 32, K.gold)
-  H.help = U.box(R, 20, 380, 490, 470); U.nine(H.help, "panel", 0, 0, 490, 470); H.keylist(H.help, 24, 14)
+  local hh = touch and 250 or 470; H.help = U.box(R, 20, 380, 490, hh); U.nine(H.help, "panel", 0, 0, 490, hh); H.keylist(H.help, 24, 14)
   H.build_shop(R, me); H.build_board(R, me); H.build_menu(R)
   H.t, H.acct, H.tw = 0, 0, nil; H.wire(me)
 end
@@ -84,7 +86,7 @@ function H.build_shop(R, me)
     U.label(b, q.name, 4, 118, 165, 30, q.name:len() > 26 and 16 or 20, K.text, 1); local now = U.label(b, "", 4, 150, 165, 30, 21, C(.86, .92, .72), 1); U.label(b, q.desc, 8, 182, 157, 62, 15, K.dim, 1, 0, {autowrap = true, vertical_alignment = 0, line_spacing = 1.2}); local pips = {}
     for j = 1, UP.MAX do pips[j] = U.panel(b, 15 + (j - 1) * 14.5, 262, 11, 22, C(.2, .22, .15, .9), 3) end
     local pr = U.label(b, "", 4, 306, 165, 44, 28, K.gold, 1); U.hot(b, 0, 0, 173, 384, function() P.buy(me, q.id); H.st = 0 end); H.si[i] = {q = q, b = b, now = now, pips = pips, pr = pr, bg = bg} end
-  U.btn(c, "УЛУЧШИТЬ ВСЁ  [V]", 30, 492, 560, 80, function() P.buy(me, "all"); H.st = 0 end, "leaf", 0, 32); U.btn(c, "СЕМЕНА · " .. UP.SEEDS .. "  [8]", 608, 492, 320, 80, function() P.buy(me, "seeds"); H.st = 0 end); U.btn(c, "ГОТОВО  [B]", 946, 492, 344, 80, function() H.toggle(nil) end)
+  U.btn(c, Y.on and "УЛУЧШИТЬ ВСЁ" or "УЛУЧШИТЬ ВСЁ  [V]", 30, 492, 560, 80, function() P.buy(me, "all"); H.st = 0 end, "leaf", 0, 32); U.btn(c, "СЕМЕНА · " .. UP.SEEDS .. (Y.on and "" or "  [8]"), 608, 492, 320, 80, function() P.buy(me, "seeds"); H.st = 0 end); U.btn(c, Y.on and "ГОТОВО" or "ГОТОВО  [B]", 946, 492, 344, 80, function() H.toggle(nil) end)
 end
 
 ---------------------------------------------------------------- таблица: стаи блоками; если их больше двух, сильнейшие поднимаются наверх
@@ -108,7 +110,7 @@ function H.build_menu(R)
   local k = U.box(c, 480, 0, 560, 460); H.keys = k; k.visible = false; U.nine(k, "panel", 0, 0, 560, 460); H.keylist(k, 30, 20)
 end
 H.KEYS = {{"Мышь", "взгляд и прицел"}, {"W A S D", "полёт"}, {"Пробел / Ctrl", "выше / ниже, над водой — нырнуть"}, {"Shift", "быстрый полёт"}, {"ЛКМ (держать)", "птица сама бросается на цель"}, {"Колесо нажать, R", "захват цели камерой"}, {"Q, E", "суперспособности"}, {"V", "улучшить всё за монеты"}, {"1 – 7", "улучшить одну характеристику"}, {"8 / F", "купить / съесть семена"}, {"B", "окно улучшений"}, {"Tab", "таблица боя"}, {"Колесо", "камера ближе / дальше"}, {"Esc", "привал"}}
-function H.keylist(c, x, y) for i, k in ipairs(H.KEYS) do U.label(c, k[1], x, y + (i - 1) * 32, 170, 30, 18, K.gold); U.label(c, k[2], x + 172, y + (i - 1) * 32, 320, 30, 18, K.text) end end
+function H.keylist(c, x, y) for i, k in ipairs(Y.on and Y.KEYS or H.KEYS) do U.label(c, k[1], x, y + (i - 1) * 32, 170, 30, 18, K.gold); U.label(c, k[2], x + 172, y + (i - 1) * 32, 320, 30, 18, K.text) end end
 
 function H.toggle(w)                                                                     -- открыть окно: shop, menu или закрыть
   if H.open == w then w = nil end
@@ -218,9 +220,9 @@ function H.update(dt)
   set(H.slots[8].im, "modulate", me.seeds > 0 and C(1, 1, 1, 1) or C(.35, .35, .35, .8), me.seeds > 0)
   local wet = me.air < me.maxair - .05 and not me.dead; set(H.air, "visible", wet); if wet then set(H.airb, "value", floor(me.air / me.maxair * 200) / 2); local low = me.air < 2.5; set(H.airb, "fill_color", low and K.red or K.blue, low); set(H.airt, "font_color", low and K.red or K.blue, low); set(H.airt, "text", me.air <= 0 and "ВСПЛЫВАЙТЕ!" or "ВОЗДУХ " .. math.ceil(me.air) .. " с") end
   if H.gpt then H.gpt = H.gpt - dt; if H.gpt <= 0 then H.gpt, H.gp = nil, 0 end end; set(H.gold, "text", (H.gpt and "+" .. floor(H.gp) .. "   " or "") .. floor(me.gold))
-  for s, q in pairs(H.ab) do local b = me.ab[s]; local d = me.def[s]; local rate = 1 - me.cdr; local fr = b.cd / d.cd; set(q.cd, "visible", b.cd > 0); if b.cd > 0 then q.cd.size = V2(108, 108 * min(1, fr)); q.cd.position = V2(10, 10 + 108 * (1 - min(1, fr))) end
+  for s, q in pairs(H.ab) do local b = me.ab[s]; local d = me.def[s]; local rate = 1 - me.cdr; local fr = b.cd / d.cd; set(q.cd, "visible", b.cd > 0); if b.cd > 0 then local z = H.abz; q.cd.size = V2(z, z * min(1, fr)); q.cd.position = V2(q.o, q.o + z * (1 - min(1, fr))) end
     set(q.t, "text", b.cd > 0 and (b.cd * rate > 1 and tostring(math.ceil(b.cd * rate)) or string.format("%.1f", b.cd * rate)) or ""); set(q.im, "modulate", me.stam < d.cost and C(.55, .45, .32, 1) or C(1, 1, 1, 1), me.stam < d.cost) end
-  local ac = max(0, min(1, me.acd / max(me.atk, .01))); H.acd.size = V2(86, 86 * ac); H.acd.position = V2(6, 6 + 86 * (1 - ac))
+  local ac = max(0, min(1, me.acd / max(me.atk, .01))); H.acd.size = V2(H.acz, H.acz * ac); H.acd.position = V2(H.aco, H.aco + H.acz * (1 - ac))
   -- цель
   local e = P.focus; set(H.tg, "visible", e ~= nil); set(H.cross, "modulate", e and C(1, .45, .3, 1) or C(1, 1, .9, .85), e ~= nil); H.hitt = max(0, (H.hitt or 0) - dt * 5); H.hitm.modulate = C(1, .9, .6, H.hitt); H.hitm.size = V2(70 - H.hitt * 26, 70 - H.hitt * 26)
   if e then set(H.tgn, "text", e.hero and (e.name .. " — " .. e.def.name .. ", " .. e.lvl .. " ур.") or e.name or ""); set(H.tgb, "value", floor(e.hp / e.maxhp * 200) / 2); set(H.tgh, "text", min(math.ceil(e.hp), floor(e.maxhp)) .. " / " .. floor(e.maxhp)) end
@@ -245,13 +247,13 @@ function H.update(dt)
   H.bs = me.dead and 0 or max(r < .3 and .7 or r < .5 and .25 or 0, (H.bs or 0) - dt * .22); H.bscr.modulate = C(.55, .42, .42, BLOOD.on and H.bs * .92 or 0)
   H.hurt_a = max(0, (H.hurt_a or 0) - dt * 1.1); H.hurt.modulate = C(.85, .05, .02, (BLOOD.on and .45 or 1) * max(H.hurt_a * .8, (not me.dead and r < .3) and (.35 + .2 * sin(H.t * 6)) or 0))
   set(H.dead, "visible", me.dead and not S.over); if me.dead then set(H.dt, "text", "Возрождение через " .. max(1, math.ceil(me.respawn))) end
-  set(H.hint, "text", H.open and "" or P.focus and H.acct < 6 and "Держите левую кнопку мыши: птица сама догонит цель и ударит" or me.gold >= S.price(me, "all") and me.ups < UP.MAX * #UP and (prep or me.gold > 500 or me.dead) and "V — потратить монеты и улучшить всё" or "")
+  set(H.hint, "text", H.open and "" or P.focus and H.acct < 6 and (Y.on and "Держите когти: птица сама догонит цель и ударит" or "Держите левую кнопку мыши: птица сама догонит цель и ударит") or me.gold >= S.price(me, "all") and me.ups < UP.MAX * #UP and (prep or me.gold > 500 or me.dead) and (Y.on and "«Улучшить» тратит монеты на все характеристики" or "V — потратить монеты и улучшить всё") or "")
   set(H.help, "visible", prep and not H.open)
   -- окна
   if H.open == "shop" then H.st = (H.st or 0) - dt; if H.st <= 0 then H.st = .15; set(H.sg, "text", tostring(floor(me.gold)))
     for _, q in ipairs(H.si) do local lv = me.up[q.q.id]; local full = lv >= UP.MAX; local p = UP.price(lv); local ok = not full and me.gold >= p; set(q.now, "text", tostring(NOW[q.q.id](me))); for j, n in ipairs(q.pips) do set(n, "color", j <= lv and K.gold or C(.2, .22, .15, .9), j <= lv) end
       set(q.pr, "text", full and "ПРЕДЕЛ" or tostring(p)); set(q.pr, "font_color", full and K.green or ok and K.gold or K.red, full and 2 or ok and 1 or 3); set(q.bg, "texture", ok and "res://ui/panel_green.png" or "res://ui/slot.png") end end end
-  local tab = Input.is_action_pressed("board") and not H.open ; set(H.board, "visible", tab and true or false)
+  local tab = (Input.is_action_pressed("board") or H.board_on) and not H.open ; set(H.board, "visible", tab and true or false)
   if tab then set(H.bt, "text", (two and M.points(1) .. " : " .. M.points(2) .. "     " or "") .. U.time(st - M.PREP)); H.fill_board() end
 end
 function H.order() local L = {}; for t = 1, S.NT do L[t] = t end; if S.NT > 2 then local d = {}; for t = 1, S.NT do d[t] = 0 end; for _, h in ipairs(S.heroes) do d[h.team] = d[h.team] + h.deaths end; table.sort(L, function(x, y) local p, q = M.points(x), M.points(y); if p ~= q then return p > q end; if d[x] ~= d[y] then return d[x] < d[y] end; return x < y end) end; return L end
@@ -272,5 +274,5 @@ function H.finish(win_team, done, label)
   H.board:reparent(E); H.board.anchor = 0; H.board.position = V2(500, 170); H.board.visible = true; H.fill_board()
   U.btn(E, label or "В ГЛАВНОЕ МЕНЮ", -60, -40, label and 470 or 380, 80, done, "leaf", 8, 28)
 end
-function H.free() if H.root and is_instance_valid(H.root) then H.root:queue_free() end; H.root = nil; H.open = nil; H.acc = nil; H.gp = 0 end
+function H.free() Y.free(); H.board_on = nil; if H.root and is_instance_valid(H.root) then H.root:queue_free() end; H.root = nil; H.open = nil; H.acc = nil; H.gp = 0 end
 return H
