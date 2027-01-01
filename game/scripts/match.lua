@@ -104,12 +104,13 @@ end
 
 local RUNE = {{"haste", "Руна ветра", C(.45, .95, 1)}, {"amp", "Руна когтей", C(1, .35, .2)}, {"regen", "Руна росы", C(.4, 1, .5)}, {"shield", "Руна скорлупы", C(1, .9, .6)}, {"invis", "Руна тумана", C(.8, .7, 1)}}
 M.RUNE = RUNE
-local function rune_on(r)
-  r.on = true; r.kind = RUNE[rnd(#RUNE)]
+function M.rune(r, i)                                                                  -- i — какая руна, nil — взята
+  if not i then r.on = false; if r.node then r.node.visible = false; r.p.emitting = false end; return end
+  r.on, r.k, r.kind = true, i, RUNE[i]
   if r.node then r.node.visible = true; r.p.color_start = C(r.kind[3].r, r.kind[3].g, r.kind[3].b, .9); r.p.color_end = C(r.kind[3].r, r.kind[3].g, r.kind[3].b, 0); r.l.light_color = r.kind[3]; r.p.emitting = true; r.m.emission = r.kind[3] end
 end
 
-local NAMES = {"Кречет", "Буран", "Алтай", "Зарница", "Туман", "Ирбис", "Гроза", "Самал", "Вихрь", "Ястреб", "Тайфун", "Искра", "Полынь", "Ветер", "Жулдыз", "Комета", "Стужа", "Рассвет", "Каспий", "Шторм", "Пепел", "Янтарь"}
+M.NAMES = {"Кречет", "Буран", "Алтай", "Зарница", "Туман", "Ирбис", "Гроза", "Самал", "Вихрь", "Ястреб", "Тайфун", "Искра", "Полынь", "Ветер", "Жулдыз", "Комета", "Стужа", "Рассвет", "Каспий", "Шторм", "Пепел", "Янтарь"}
 
 -- косяки рыбы в глубоких местах: нырнувшая птица ловит рыбу и лечится
 local function shoals(root)
@@ -122,7 +123,23 @@ end
 -- какие вышки стоят в этом режиме: в битве — по одной на боковых путях, в сносе — все шесть
 local function stands(t) return S.mode.goal == "towers" or S.mode.goal == "nest" and t.tier == 1 and t.lane ~= 2 end
 
--- opt: map, mode, bird, team, diff (1..3), players (сетевой бой: {team, bird, name, peer}), fast (без моделей), auto (без игрока)
+-- opt: map, mode, bird, team, diff (1..3), players (сетевой бой: {team, bird, name, peer}), roster (готовый состав), fast (без моделей), auto (без игрока)
+-- состав боя: люди на своих местах, остальные — боты, птицы без повторов. Возвращает R[стая][место] = {bird, name, human, peer, me}
+function M.plan(opt)
+  local md = M.mode_by[opt.mode or "war"]; local R = {}
+  local used = {}; if opt.bird then used[opt.bird] = true end; for _, p in ipairs(opt.players or {}) do used[p.bird] = true end
+  local pool = {}; for _, b in ipairs(BIRDS.list) do if not used[b.id] then pool[#pool + 1] = b.id end end
+  for i = #pool, 2, -1 do local j = rnd(i); pool[i], pool[j] = pool[j], pool[i] end
+  local names = {}; for i, v in ipairs(M.NAMES) do names[i] = v end; for i = #names, 2, -1 do local j = rnd(i); names[i], names[j] = names[j], names[i] end
+  local order = md.n == 10 and {3, 5, 8, 2, 6, 1, 7, 4, 9, 10} or md.n == 5 and {3, 2, 4, 1, 5} or md.n == 2 and {1, 2} or {1}; for t = 1, md.teams do R[t] = {} end
+  local function seat(t, p) for _, k in ipairs(order) do if not R[t][k] then R[t][k] = p; return true end end end
+  local function put(t, p) t = max(1, min(md.teams, t or 1)); if seat(t, p) then return end; local b, n; for q = 1, md.teams do local c = 0; for _, k in ipairs(order) do if R[q][k] then c = c + 1 end end; if c < md.n and (not n or c < n) then b, n = q, c end end; if b then seat(b, p) end end      -- стая полна: туда, где людей меньше
+  if opt.players then for _, p in ipairs(opt.players) do put(p.team, {bird = p.bird, name = p.name, human = true, peer = p.peer, me = p.me}) end
+  elseif not opt.auto then put(opt.team, {bird = opt.bird, name = opt.name or "Вы", human = true, me = true}) end
+  for t = 1, md.teams do for k = 1, md.n do if not R[t][k] then R[t][k] = {bird = opt.lineup and opt.lineup[t] and opt.lineup[t][k] or table.remove(pool) or BIRDS.list[rnd(#BIRDS.list)].id, name = table.remove(names) or "Птица"} end end end
+  return R
+end
+
 function M.start(root, opt)
   W.load(opt.map); S.fast = opt.fast; M.extra = nil; F.mute = opt.fast; local md = M.mode_by[opt.mode or "war"]; M.mode = md
   local two = md.teams == 2; local flocks, bases = {}, {}
@@ -147,25 +164,16 @@ function M.start(root, opt)
     if not S.fast then F.mk("GPUParticles3D", root, {position = V(q.x, q.y + 1, q.z), amount = 70, lifetime = 5.5, emission_shape = 3, emission_radius = 7, direction = V(0, 1, 0), spread = .08, initial_velocity_min = 5, initial_velocity_max = 9, gravity = V(0, 0, 0), turbulence = 1.4, draw_mode = 1,
       texture = "res://ui/p_feather.png", scale_start = .20, scale_end = .3, spin = 2, color_start = C(1, .97, .85, .6), color_end = C(1, .97, .85, 0), emission_energy = 1.1}) end
   end
-  -- составы: игрок + боты, без повторов
-  local used = {}; if opt.bird then used[opt.bird] = true end; for _, p in ipairs(opt.players or {}) do used[p.bird] = true end
-  local pool = {}; for _, b in ipairs(BIRDS.list) do if not used[b.id] then pool[#pool + 1] = b.id end end
-  for i = #pool, 2, -1 do local j = rnd(i); pool[i], pool[j] = pool[j], pool[i] end
-  local names = {}; for i, v in ipairs(NAMES) do names[i] = v end; for i = #names, 2, -1 do local j = rnd(i); names[i], names[j] = names[j], names[i] end
-  -- места людей: один игрок или все, кто вошёл по сети
-  local seats = {}; local function seat(t, p) seats[t] = seats[t] or {}; for _, k in ipairs(md.n == 10 and {3, 5, 8, 2, 6, 1, 7, 4, 9, 10} or md.n == 5 and {3, 2, 4, 1, 5} or {1, 2}) do if k <= md.n and not seats[t][k] then seats[t][k] = p; return true end end end
-  if opt.players then for _, p in ipairs(opt.players) do if not seat(max(1, min(md.teams, p.team or 1)), p) then for t = 1, md.teams do if seat(t, p) then break end end end end
-  elseif not opt.auto then seat(max(1, min(md.teams, opt.team or 1)), {bird = opt.bird, name = opt.name or "Вы", me = true}) end
-  local lanes = md.n == 10 and {1, 2, 3, 1, 3, 2, 1, 3, 2, 3} or {1, 2, 3, 2, 3}
+  local lanes = md.n == 10 and {1, 2, 3, 1, 3, 2, 1, 3, 2, 3} or {1, 2, 3, 2, 3}; local R = opt.roster or M.plan(opt); M.roster = R
   for team = 1, md.teams do for slot = 1, md.n do
-    local p = seats[team] and seats[team][slot]; local id = p and p.bird or (opt.lineup and opt.lineup[team] and opt.lineup[team][slot]) or table.remove(pool) or BIRDS.list[rnd(#BIRDS.list)].id
-    local h = S.hero(id, team, slot, p and p.name or table.remove(names) or "Птица", not p); h.lane = lanes[slot] or 2; h.jungler = two and slot == md.n
-    if p then h.human = true; h.think = nil; h.peer = p.peer; if p.me then S.player = h; h.player = true end else h.think = B.hero end
+    local p = R[team][slot]; local h = S.hero(p.bird, team, slot, p.name, not p.human); h.lane = lanes[slot] or 2; h.jungler = two and slot == md.n
+    if p.human then h.human = true; h.peer = p.peer; if p.me then S.player = h; h.player = true end else h.think = B.hero end
     if md.n == 1 then S.TEAM[team].name = h.name end
   end end
   S.t = 0; return S.player
 end
 
+function M.lift(h, dt) for _, q in ipairs(S.thermals) do local x, z = h.x - q.x, h.z - q.z; if x * x + z * z < q.r * q.r and not h.mo and h.wy > -.3 then h.vy = h.vy + 16 * dt end end end      -- гость сетевого боя: поток поднимает свою птицу
 local function thermals(dt)
   for _, q in ipairs(S.thermals) do for _, h in ipairs(S.heroes) do
     if not h.dead then local x, z = h.x - q.x, h.z - q.z; if x * x + z * z < q.r * q.r then S.add(h, "wind", 1.5, .22); if not h.mo and h.wy > -.3 then h.vy = h.vy + 16 * dt end; if h.human and not h.in_th then h.in_th = true; S.ev("thermal", h) end elseif h.in_th and x * x + z * z < 900 then h.in_th = false end end
@@ -189,11 +197,11 @@ function M.step(dt)
   for i, c in ipairs(M.camps) do if c.t and S.t >= c.t then camp(c, i) end end
   if (not S.boss or S.boss.dead) and S.t >= M.boss_t then boss() elseif S.boss and S.boss.dead and M.boss_t < S.t and S.boss.died + .1 > S.t then M.boss_t = S.t + 200 end
   for _, r in ipairs(S.runes) do
-    if not r.on then if S.t >= r.t then rune_on(r) end
+    if not r.on then if S.t >= r.t then M.rune(r, rnd(#RUNE)) end
     else
       if r.node then r.node.rotation = V(0, S.t * 1.4, 0) end
       for _, h in ipairs(S.heroes) do if not h.dead and r.on and (h.x - r.x) ^ 2 + (h.y - r.y) ^ 2 + (h.z - r.z) ^ 2 < 20 then
-        r.on = false; r.t = S.t + 80; if r.node then r.node.visible = false; r.p.emitting = false end; local k = r.kind; local a = k[1]
+        M.rune(r); r.t = S.t + 80; local k = r.kind; local a = k[1]
         if a == "haste" then S.add(h, a, 14, .45); S.add(h, "free", 14) elseif a == "amp" then S.add(h, a, 20, .5) elseif a == "regen" then S.add(h, a, 12, h.maxhp * .06 / S.HEALK); h.stam = h.maxstam elseif a == "shield" then S.add(h, a, 25, 220 + S.t * .3) else S.add(h, a, 16); S.add(h, "ambush", 16) end
         F.burst("burst", r.x, r.y, r.z, k[3], .8); F.snd("rune", r.x, r.y, r.z, .8); S.ev("rune", h, k); break end end
     end

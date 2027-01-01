@@ -314,14 +314,18 @@ A.lyrebird = {
 S.BIRD = require("res://scripts/birds.lua").by
 
 -- применить способность: проверки, расход выносливости, перезарядка, память для Пересмешника
-function A.cast(u, s)
+function A.can(u, s)
   local a = u.ab[s]; local d = u.def[s]
   if u.dead then return false end
   if a.cd > 0 then return false, "Перезарядка" end
   if u.stam < d.cost then return false, "Не хватает выносливости" end
-  if u.mo and u.mo.name == "lunge" then u.mo = nil end                                    -- способность прерывает обычный бросок
-  if S.stunned(u) or u.st.fear or u.mo then return false, "Сейчас нельзя" end
+  if S.stunned(u) or u.st.fear or u.mo and u.mo.name ~= "lunge" then return false, "Сейчас нельзя" end
   if u.st.silence then return false, "Немота" end
+  return true
+end
+function A.cast(u, s)
+  local good, why = A.can(u, s); if not good then return false, why end
+  local a = u.ab[s]; local d = u.def[s]; if u.mo then u.mo = nil end                       -- способность прерывает обычный бросок
   local inv = u.st.invis
   local ok, msg = A[u.def.id][s](u, S.ABK * (1 + u.power), 2)
   if ok == false then return false, msg end
@@ -331,5 +335,5 @@ function A.cast(u, s)
   u.fight_t = S.t; if u.def.id ~= "lyrebird" then S.last[u.team] = {u.def.id, s, t = S.t} end
   S.ev("cast", u, s); return true
 end
-A.AI = AI; S.cast = A.cast
+A.AI = AI; S.cast, S.can_cast = A.cast, A.can
 return A

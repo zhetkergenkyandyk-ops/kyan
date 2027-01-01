@@ -96,15 +96,15 @@ function H.build_board(R, me)
   if solo then head(c, 62, K.gold, "ПТИЦЫ") end
   for t = 1, S.NT do local g = U.box(c, 26, H.by + (t - 1) * H.bh, 1308, H.bh); H.bg[t] = g; if not solo then head(g, 0, S.TEAM[t].col, "СТАЯ «" .. S.TEAM[t].name .. "»") end; local k = 0
     for _, h in ipairs(S.heroes) do if h.team == t then k = k + 1; local r = U.box(g, 0, (solo and 0 or hh + 2) + (k - 1) * rh, 1308, rh - 3); U.rect(r, 0, 0, 1308, rh - 3, h == me and C(1, .85, .4, .16) or C(0, 0, 0, .22)); local z = rh - 7; U.img(r, "birds/" .. h.def.id .. ".png", 6, 2, z, z)
-      U.label(r, h.name, z + 18, big and 1 or 0, 250, big and 28 or rh - 3, big and 20 or 17, h == me and K.gold or solo and S.TEAM[t].col or K.text); U.label(r, h.def.name .. (big and " · " .. h.def.role or ""), big and z + 18 or 230, big and 27 or 0, 340, big and 24 or rh - 3, 15, K.dim)
+      local nm = U.label(r, h.name, z + 18, big and 1 or 0, 250, big and 28 or rh - 3, big and 20 or 17, h == me and K.gold or solo and S.TEAM[t].col or K.text); U.label(r, h.def.name .. (big and " · " .. h.def.role or ""), big and z + 18 or 230, big and 27 or 0, 340, big and 24 or rh - 3, 15, K.dim)
       local s = min(44, rh - 6); U.img(r, "icons/" .. h.def.id .. "_q.png", 430, (rh - 3 - s) / 2, s, s); U.img(r, "icons/" .. h.def.id .. "_e.png", 434 + s, (rh - 3 - s) / 2, s, s); local f = big and 23 or 18
-      local q = {h = h, lv = U.label(r, "1", 560, 0, 70, rh - 3, f + 2, K.gold, 1), up = {}}; for i = 1, 5 do q[i] = U.label(r, "0", X[i] - 50, 0, 100, rh - 3, f, K.text, 1) end; for i = 1, #UP do q.up[i] = U.label(r, "", 1016 + (i - 1) * 38, 0, 42, rh - 3, f - 3, K.dim, 1) end; H.br[#H.br + 1] = q end end
+      local q = {h = h, nm = nm, lv = U.label(r, "1", 560, 0, 70, rh - 3, f + 2, K.gold, 1), up = {}}; for i = 1, 5 do q[i] = U.label(r, "0", X[i] - 50, 0, 100, rh - 3, f, K.text, 1) end; for i = 1, #UP do q.up[i] = U.label(r, "", 1016 + (i - 1) * 38, 0, 42, rh - 3, f - 3, K.dim, 1) end; H.br[#H.br + 1] = q end end
   end
 end
 
 function H.build_menu(R)
   local c = U.box(R, 0, 0, 460, 460, 4); H.menu = c; c.visible = false; U.nine(c, "panel", 0, 0, 460, 460); U.label(c, "ПРИВАЛ", 0, 20, 460, 50, 36, K.text, 1)
-  U.btn(c, "ПРОДОЛЖИТЬ", 50, 96, 360, 66, function() H.toggle(nil) end, "leaf"); U.btn(c, "УПРАВЛЕНИЕ", 50, 176, 360, 66, function() H.keys.visible = not H.keys.visible end); U.btn(c, "ПОКИНУТЬ БОЙ", 50, 256, 360, 66, function() H.leave() end); U.text(c, "Бой продолжается: стаи не ждут.", 50, 350, 360, 60, 18, K.dim)
+  U.btn(c, "ПРОДОЛЖИТЬ", 50, 96, 360, 66, function() H.toggle(nil) end, "leaf"); U.btn(c, "УПРАВЛЕНИЕ", 50, 176, 360, 66, function() H.keys.visible = not H.keys.visible end); U.btn(c, "ПОКИНУТЬ БОЙ", 50, 256, 360, 66, function() H.leave() end); U.text(c, "Бой продолжается: стаи не ждут. Если играете по сети и вы хозяин, ваш уход закончит бой для всех.", 50, 350, 360, 60, 18, K.dim)
   local k = U.box(c, 480, 0, 560, 460); H.keys = k; k.visible = false; U.nine(k, "panel", 0, 0, 560, 460); H.keylist(k, 30, 20)
 end
 H.KEYS = {{"Мышь", "взгляд и прицел"}, {"W A S D", "полёт"}, {"Пробел / Ctrl", "выше / ниже, над водой — нырнуть"}, {"Shift", "быстрый полёт"}, {"ЛКМ (держать)", "птица сама бросается на цель"}, {"Колесо нажать, R", "захват цели камерой"}, {"Q, E", "суперспособности"}, {"V", "улучшить всё за монеты"}, {"1 – 7", "улучшить одну характеристику"}, {"8 / F", "купить / съесть семена"}, {"B", "окно улучшений"}, {"Tab", "таблица боя"}, {"Колесо", "камера ближе / дальше"}, {"Esc", "привал"}}
@@ -155,7 +155,9 @@ function H.wire(me)
     if u == me then H.killer = k; set(H.dp, "texture", "res://ui/" .. (k and pic(k) or "glyph/skull.png")); H.dn.text = k and ("Вас поймал " .. name(k) .. (k.def and " — " .. k.def.name or "")) or "Вы разбились" end end
   on.cast = function(u, s) if u == me then H.say(u.def[s].name, u.def.color); H.msg_t = 1 end end
   on.over = function(t) H.big_t = 0; H.banner_q = {}; H.announce(t == me.team and "ПОБЕДА!" or "ПОРАЖЕНИЕ", not two and "Небо забирает " .. flock(t) or goal == "nest" and (t == me.team and "Гнездо врага разорено" or "Наше гнездо пало") or (t == me.team and "Вышек врага снесено больше" or "Враг снёс больше вышек"), t == me.team and K.gold or K.red, t == me.team and "victory" or "defeat") end
-  on.thermal = function() H.say("Восходящий поток: скорость и силы", C(1, .97, .8)) end
+  on.note = function(t) H.say(t, K.gold); H.msg_t = 4 end
+  on.name = function(h, s) for _, q in ipairs(H.br) do if q.h == h then q.nm.text = s end end end
+  on.thermal = function(h) if h ~= me then return end; H.say("Восходящий поток: скорость и силы", C(1, .97, .8)) end
 end
 
 ---------------------------------------------------------------- каждый кадр
@@ -203,7 +205,7 @@ function H.update(dt)
       elseif u.hero then if seen_radar(u, me) then dot(u.x, u.z, 24, u.team == me.team and C(1, 1, 1, 1) or C(1, .62, .55, 1), tg .. "h", "birds/" .. u.def.id .. ".png"); dot(u.x, u.z + 9, 6, c, tg) end
       elseif u.kind == "creep" and (u.team == me.team or (u.id + floor(H.t)) % 1 == 0) then if u.team == me.team or S.dist(u, me) < 90 or u.focus then dot(u.x, u.z, 6, a(c, .9), tg .. "c") end end end end
     for i = n + 1, #H.dots do set(H.dots[i], "visible", false) end
-    set(H.info, "text", W.map.name); set(H.info2, "text", S.boss and not S.boss.dead and "Аргентавис в небе" or "Аргентавис через " .. U.time(M.boss_t - st)) end
+    set(H.info, "text", W.map.name .. (H.ping and "  ·  пинг " .. H.ping() .. " мс" or "")); set(H.info2, "text", S.boss and not S.boss.dead and "Аргентавис в небе" or "Аргентавис через " .. U.time(M.boss_t - st)) end
   H.arrow.position = V2(9 + (me.x + W.VIEW) / W.VIEW * 139 - 13, 9 + (me.z + W.VIEW) / W.VIEW * 139 - 13); set(H.arrow, "texture", "res://ui/arrows/" .. floor((-P.yaw / (2 * pi) * 24) % 24 + .5) % 24 .. ".png")
   -- здоровье
   set(H.hp, "text", tostring(math.ceil(me.hp))); set(H.hpm, "text", "/ " .. floor(me.maxhp)); local r = me.hp / me.maxhp; set(H.hpb, "value", floor(r * 200) / 2); set(H.hpb, "fill_color", r > .5 and K.green or r > .25 and C(1, .75, .25) or K.red, r > .5 and 1 or r > .25 and 2 or 3); set(H.shb, "value", me.st.shield and min(100, floor(me.st.shield.v / me.maxhp * 100)) or 0)
@@ -259,7 +261,7 @@ function H.fill_board()
 end
 
 ---------------------------------------------------------------- итог боя
-function H.finish(win_team, done)
+function H.finish(win_team, done, label)
   local me = H.me; H.toggle(nil); Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE); H.open = "end"; local win = win_team == me.team; local col = win and K.gold or K.red
   for _, n in ipairs(H.root:get_children()) do n.visible = false end
   local best, bs; for _, h in ipairs(S.heroes) do local s = h.kills * 3 + h.assists * 1.2 - h.deaths * 1.4 + h.herodmg / 2500 + (h.team == win_team and 4 or 0); if not bs or s > bs then best, bs = h, s end end
@@ -268,7 +270,7 @@ function H.finish(win_team, done)
   local c = U.box(E, 60, 190, 410, 700); U.nine(c, "panel_light", 0, 0, 410, 700); U.label(c, "ЛУЧШАЯ ПТИЦА", 0, 18, 410, 40, 26, K.gold, 1); U.img(c, "glow.png", 10, 60, 390, 390, 0, a(best.def.color, .5)); U.img(c, "birds/" .. best.def.id .. ".png", 25, 76, 360, 360); U.label(c, best.name, 0, 440, 410, 46, 34, S.TEAM[best.team].col, 1); U.label(c, best.def.name, 0, 484, 410, 30, 21, K.dim, 1)
   U.label(c, best.kills .. " / " .. best.deaths .. " / " .. best.assists, 0, 530, 410, 54, 42, K.text, 1); U.label(c, "урон птицам " .. floor(best.herodmg), 0, 590, 410, 30, 20, K.dim, 1); U.label(c, "монет собрано " .. floor(best.earned), 0, 620, 410, 30, 20, K.dim, 1)
   H.board:reparent(E); H.board.anchor = 0; H.board.position = V2(500, 170); H.board.visible = true; H.fill_board()
-  U.btn(E, "В ГЛАВНОЕ МЕНЮ", -60, -40, 380, 80, done, "leaf", 8, 28)
+  U.btn(E, label or "В ГЛАВНОЕ МЕНЮ", -60, -40, label and 470 or 380, 80, done, "leaf", 8, 28)
 end
 function H.free() if H.root and is_instance_valid(H.root) then H.root:queue_free() end; H.root = nil; H.open = nil; H.acc = nil; H.gp = 0 end
 return H

@@ -53,7 +53,7 @@ local function use(u, foe, d, n)
       elseif k == "dodge" then ok = foe and d < r and (low or S.t - (u.hurt_t or -9) < .5 and rnd() < .4)
       elseif k == "move" then ok = (foe and d < r and d > 9) or (u.mode == "flee" and foe)
       elseif k == "heal" then S.each_ally(u, r, function(h) if h.hp < h.maxhp * .62 then ok = true end end) end
-      if ok then if foe and k ~= "heal" then local e = (foe.player and .16 or .06) / B.skill * d; face(u, foe.x + (rnd() - .5) * e * 2, foe.y + (rnd() - .5) * e, foe.z + (rnd() - .5) * e * 2) end; if A.cast(u, s) then u.next_cast = S.t + 1 + rnd() * 2.2 / B.skill; return true end end
+      if ok then if foe and k ~= "heal" then local e = (foe.human and .16 or .06) / B.skill * d; face(u, foe.x + (rnd() - .5) * e * 2, foe.y + (rnd() - .5) * e, foe.z + (rnd() - .5) * e * 2) end; if A.cast(u, s) then u.next_cast = S.t + 1 + rnd() * 2.2 / B.skill; return true end end
     end
   end
 end
@@ -79,7 +79,7 @@ local function notice(u, h, d)
   end
   if u.foe == h and now - (u.foe_t or -99) < 2 then see = true; q.s = max(q.s, B.react) end    -- больно — значит, враг здесь
   if see then q.s = q.s + gap; q.t = now else q.s = max(0, q.s - gap * .5) end
-  return q.s >= B.react * (h.player and 1 or .5) and now - q.t < 1.6                              -- рассмотрел и ещё помнит, где видел
+  return q.s >= B.react * (h.human and 1 or .5) and now - q.t < 1.6                              -- рассмотрел и ещё помнит, где видел
 end
 -- сколько ботов уже охотится на эту птицу
 local function hunters(h, me) local n = 0; for _, b in ipairs(S.heroes) do if b ~= me and b.team ~= h.team and not b.dead and b.mode == "fight" and b.focus == h then n = n + 1 end end; return n end
@@ -102,7 +102,7 @@ local function brain(u)
   local home = S.home(u)
   local hp = u.hp / u.maxhp; local foe, fd, n, mine = nil, 99, 0, 0
   for _, h in ipairs(S.heroes) do if not h.dead then
-    if h.team ~= u.team then local d = dist(u, h); if d < 96 and S.can_hit(u, h) and notice(u, h, d) then n = n + (d < 45 and power(h) or 0); local s = d + h.hp / h.maxhp * 14; if h.player and hunters(h, u) >= B.hunters then s = s + 60 end; if s < fd + 14 and (not foe or s < foe[2]) then foe = {h, s}; fd = d end end
+    if h.team ~= u.team then local d = dist(u, h); if d < 96 and S.can_hit(u, h) and notice(u, h, d) then n = n + (d < 45 and power(h) or 0); local s = d + h.hp / h.maxhp * 14; if h.human and hunters(h, u) >= B.hunters then s = s + 60 end; if s < fd + 14 and (not foe or s < foe[2]) then foe = {h, s}; fd = d end end
     elseif h ~= u and dist(u, h) < 42 then mine = mine + power(h) end end end
   -- приманки ворона обманывают
   for _, t in ipairs(S.units) do if t.kind == "decoy" and t.team ~= u.team and not t.dead and dist(u, t) < 26 and rnd() < .7 then foe = {t, 1}; fd = dist(u, t) end end
@@ -116,7 +116,7 @@ local function brain(u)
   local tw = tower_at(u.team, u.x, u.y, u.z, 3)
   if foe and fd < 46 and (mine + power(u) * 1.12 > n * .95 or fd < 14 or S.mode.goal == "kills") and not (tw and hp < .5) then
     local t2 = tower_at(u.team, foe[1].x, foe[1].y, foe[1].z, -2)
-    local crowd = foe[1].player and hunters(foe[1], u) >= B.hunters                        -- на игрока не наваливаются всей стаей
+    local crowd = foe[1].human and hunters(foe[1], u) >= B.hunters                        -- на игрока не наваливаются всей стаей
     if not crowd and (not t2 or foe[1].hp < u.dmg * 3.5 or mine > n * .7) then u.mode, u.focus = "fight", foe[1]; return end
   end
   if S.mode.goal == "kills" then if plan.defend then plan.defend = nil end; return roam(u, hp, foe) end
@@ -163,7 +163,7 @@ local function act(u, dt)
       if u.y < (u.dive and W.height or W.floor)(u.x, u.z) + 3 then u.wy = .7 end end
     if d < S.reach(u) and u.acd <= 0 and rnd() < .5 * B.skill + .3 then
       local wild = false
-      if f.hero then local v = sqrt(f.vx * f.vx + f.vy * f.vy + f.vz * f.vz); wild = rnd() < (f.player and B.miss or .12) + (v > f.speed * 1.2 and .2 or v > f.speed * .6 and .08 or 0) end       -- по быстрой цели мажут чаще
+      if f.hero then local v = sqrt(f.vx * f.vx + f.vy * f.vy + f.vz * f.vz); wild = rnd() < (f.human and B.miss or .12) + (v > f.speed * 1.2 and .2 or v > f.speed * .6 and .08 or 0) end       -- по быстрой цели мажут чаще
       S.attack(u, f, wild); u.acd = u.acd + rnd() * .3 / B.skill
     end
   elseif m == "goto" then go(u, u.px2, u.py2, u.pz2, 2, false); if abs(u.wx) + abs(u.wz) > .1 then face(u, u.x + u.wx * 9, u.y + u.wy * 9, u.z + u.wz * 9) end

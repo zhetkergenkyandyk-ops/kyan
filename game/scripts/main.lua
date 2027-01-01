@@ -11,6 +11,7 @@ local BIRDS = require("res://scripts/birds.lua")
 local L = require("res://scripts/life.lua")
 local G = require("res://scripts/blood.lua")
 local Q = require("res://scripts/perf.lua")
+local X = require("res://scripts/net.lua")
 local V, C, K = Vector3, Color, U.col
 local sin, cos, max, min = math.sin, math.cos, math.max, math.min
 local ok, T = pcall(require, "res://autotest.lua"); if not ok or type(T) ~= "table" then T = nil end   -- только для проверок разработчика
@@ -21,6 +22,10 @@ local TIPS = {"Сапсан бьёт тем сильнее, чем выше и �
   "Дятел разбирает вышки быстрее всех.", "Удар о скалу на скорости ранит. Тормозите заранее.", "Аргентавис жил шесть миллионов лет назад, а размах его крыльев был около семи метров.", "Семена на клавише F лечат прямо в полёте.", "Филин из невидимости бьёт втрое сильнее.", "Лирохвост повторяет последнюю способность врага. Следите за чужими ходами."}
 
 local function save() save_data("bitva_stay", cfg) end
+-- всё общение по сети идёт через две функции: надёжную и быструю
+remote{net_msg = "any", net_fast = "any fast"}
+function net_msg(k, a) X.msg(multiplayer.get_remote_sender_id(), k, a) end
+function net_fast(s) X.fast(multiplayer.get_remote_sender_id(), s) end
 local function apply()
   G.on = cfg.blood ~= false; F.volume, F.music = cfg.vol, cfg.music; P.sens, P.invert, P.assist = cfg.sens, cfg.inv, cfg.assist or 1
   local low = cfg.dyn and cfg.low or 0; Q.set(max(0, cfg.quality - low), map and map:get_node_or_null("Окружение"))
@@ -77,44 +82,68 @@ local function menu_cam(dt)
 end
 
 local to_menu
-local function start_match()
-  if state == "load" then return end; state = "load"; local id = cfg.map
+local function clear_match() water_view(false); H.free(); F.reset(); G.reset(); if arena then arena:queue_free(); arena = nil end; S.units, S.heroes, S.projs, S.zones = {}, {}, {}, {} end
+-- plan — бой по сети: карта, режим и готовый состав; хозяин составляет его сам, гость получает
+local wait_plan
+local function start_match(plan)
+  if state == "load" then wait_plan = plan; return end; local was = state; state = "load"; wait_plan = nil
+  if X.role == "host" then plan = {map = X.room.map, mode = X.room.mode, diff = X.room.diff, roster = X.launch()}; for _, r in ipairs(plan.roster) do for _, p in ipairs(r) do p.me = p.peer == 1 or nil end end end
+  local id, md, diff = plan and plan.map or cfg.map, M.mode_by[plan and plan.mode or cfg.mode] or M.MODES[1], plan and plan.diff or cfg.diff
   go(function()
+    if was == "match" or was == "end" then clear_match() end
     N.free(); loading(id, "Птицы слетаются…"); wait(.12); if show then show.holder:queue_free(); show = nil end
     use_map(id); wait(.05); arena = F.mk("Node3D", self, {name = "Бой"}); F.reset(); F.init(arena, cam); G.init(arena); S.on = {}
-    M.start(arena, {map = id, mode = cfg.mode, bird = cfg.bird, team = (M.mode_by[cfg.mode] or M.MODES[1]).teams == 2 and cfg.team or math.random(M.mode_by[cfg.mode].teams), diff = cfg.diff, name = "Вы", auto = T and T.auto, lineup = T and T.lineup}); wait(.05)
+    M.start(arena, {map = id, mode = md.id, bird = cfg.bird, team = md.teams == 2 and cfg.team or math.random(md.teams), diff = diff, name = "Вы", roster = plan and plan.roster, auto = T and T.auto, lineup = T and T.lineup}); wait(.05)
     for _, b in ipairs({{"sparrow", "c"}, {"starling", "c"}, {"jay", "j"}, {"argentavis", "b"}}) do S.unmodel(S.model(b[1], 1, b[2])) end; local warm = {}; for i = 1, 12 do warm[i] = S.model(i % 4 == 0 and "starling" or "sparrow", 1, "c") end; for _, v in ipairs(warm) do S.unmodel(v) end
-    P.init(arena, cam); local me = S.player or S.heroes[3]; S.player = me; me.player = true; P.sx = nil; P.pos = nil; P.face(S.bases[me.team].f); P.under = false; H.build(ui, me); H.root.visible = false; H.leave = to_menu; S.on.finish = function(t)
-      cfg.stat.games = cfg.stat.games + 1; if t == me.team then cfg.stat.win = cfg.stat.win + 1 end; cfg.stat.best = max(cfg.stat.best or 0, me.kills); save(); state = "end"; H.finish(t, to_menu) end
-    play_music("battle", id); wait(.1); S.draw(.01); P.camera(me, .02); L.step(.02, cam, true); load_ui:queue_free(); load_ui = nil; H.root.visible = true; state = "match"; Q.reset(); Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED); H.announce(M.mode.name, N.map[id].name .. ". Монеты улучшают птицу: клавиша V", K.gold); if T and T.ready then T.ready(self, S, M, P, H, F) end
+    P.init(arena, cam); local me = S.player or S.heroes[3]; S.player = me; me.player = true; P.sx = nil; P.pos = nil; P.face(S.bases[me.team].f); P.under = false; H.ping = X.role == "guest" and function() return multiplayer.get_ping(1) end or nil; H.build(ui, me); H.root.visible = false; H.leave = function() if X.role == "guest" then multiplayer.stop(); X.close() end; to_menu() end; S.on.finish = function(t)
+      cfg.stat.games = cfg.stat.games + 1; if t == me.team then cfg.stat.win = cfg.stat.win + 1 end; cfg.stat.best = max(cfg.stat.best or 0, me.kills); save(); state = "end"; H.finish(t, to_menu, X.role and "ВЕРНУТЬСЯ В КОМНАТУ") end
+    if X.role == "host" then X.begin() elseif X.role == "guest" and plan then X.join_match(); X.ready() end
+    play_music("battle", id); wait(.1); S.draw(.01); P.camera(me, .02); L.step(.02, cam, true); load_ui:queue_free(); load_ui = nil; H.root.visible = true; state = "match"; Q.reset(); Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED); H.announce(M.mode.name, N.map[id].name .. ". Монеты улучшают птицу: клавиша V", K.gold); if T and T.ready then T.ready(self, S, M, P, H, F, X) end
+    if wait_plan then start_match(wait_plan) elseif plan and X.role ~= "host" and not X.on then to_menu() end
   end)
 end
 
 local function build_menu()
   F.sound_init(self); N.page = nil; showcase(cfg.bird)
-  N.build(ui, cfg, {play = start_match, bird = showcase, page = function() end, save = save, apply = apply, quit = function() save(); get_tree():quit() end, map = function(id) if state == "load" then return end; state = "load"; go(function() loading(id, "Ветер меняется…"); wait(.12); use_map(id); play_music("menu", id); wait(.05); load_ui:queue_free(); load_ui = nil; state = "menu" end) end})
-  Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE); play_music("menu", map_id); state = "menu"
+  X.cb = {go = function(a) start_match(a) end, stop = function() if state == "match" then N.net_err = "Хозяин закончил бой"; to_menu() elseif state == "load" then wait_plan = nil end end, changed = function() if state == "menu" then N.net_sync() end end}
+  X.bind(function(to, k, a) self:rpc_id(to, "net_msg", k, a) end, function(to, s) self:rpc_id(to, "net_fast", s) end, function(id) return multiplayer.get_ping(id) end)
+  local function about() return {name = cfg.name, bird = cfg.bird, team = 0} end
+  N.build(ui, cfg, {play = function() if X.role == "guest" then N.show("net") else start_match() end end,
+    host = function() local ok, why = multiplayer.host(X.PORT, X.MAX, about()); if not ok then ok, why = multiplayer.host(0, X.MAX, about()) end; if not ok then N.net_err = tostring(why); N.show("net"); return end; N.net_err = nil; X.open(about(), {map = cfg.map, mode = cfg.mode, diff = cfg.diff}); multiplayer.announce(cfg.name); multiplayer.discover(T and T.stun); N.show("net") end,
+    join = function(adr, port) N.net_err = nil; X.enter(about()); local ok, why = multiplayer.join(adr, port or X.PORT, about()); if not ok then X.close(); N.net_err = tostring(why) else multiplayer.discover(T and T.stun) end; N.show("net") end,
+    leave = function() multiplayer.stop(); X.close(); N.show("net") end, bird = showcase, page = function() end, save = save, apply = apply, quit = function() save(); get_tree():quit() end, map = function(id) if state == "load" then return end; state = "load"; go(function() loading(id, "Ветер меняется…"); wait(.12); use_map(id); play_music("menu", id); wait(.05); load_ui:queue_free(); load_ui = nil; state = "menu" end) end})
+  Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE); play_music("menu", map_id); state = "menu"; if X.role or N.net_err then N.show("net") end
 end
-to_menu = function() if state == "load" then return end; state = "load"; go(function() loading(map_id, "Возвращаемся в гнездо…"); water_view(false); wait(.12); H.free(); F.reset(); G.reset(); if arena then arena:queue_free(); arena = nil end; S.units, S.heroes, S.projs, S.zones = {}, {}, {}, {}; wait(.05); build_menu(); load_ui:queue_free(); load_ui = nil end) end
+to_menu = function() if state == "load" then return end; state = "load"; X.leave(); go(function() loading(map_id, "Возвращаемся в гнездо…"); wait(.12); clear_match(); wait(.05); build_menu(); load_ui:queue_free(); load_ui = nil; if wait_plan then start_match(wait_plan) end end) end
+
+---------------------------------------------------------------- сеть: что сообщает движок
+function _connected(id) X.id = id end
+function _player_joined(id, info) X.joined(id, info) end
+function _player_left(id) X.left(id) end
+function _connection_failed(why) X.close(); N.net_err = why; if state == "menu" then N.show("net") end end
+function _disconnected(why) X.close(); N.net_err = why ~= "" and why or "Связь с хозяином потеряна"; if state == "match" or state == "end" then to_menu() elseif state == "menu" then N.show("net") end end
 
 function _ready()
   math.randomseed(os and os.time and os.time() or 7); local s = load_data("bitva_stay", nil); if s and not T then if s.v ~= 2 then s.quality, s.scale, s.dyn, s.v = nil, nil, nil, nil end; for k, v in pairs(s) do cfg[k] = v end end;      -- старые настройки графики были слишком тяжёлыми: берём новые
   if T and T.cfg then for k, v in pairs(T.cfg) do cfg[k] = v end end
-  cam = F.mk("Camera3D", self, {current = true, fov = 60, near = .12, far = 5000}); ui = U.full(self); if T and T.begin then T.begin(cam) end; F.sound_init(self); loading(cfg.map, "Просыпается лес…"); state = "load"
+  cfg.name = cfg.name or M.NAMES[math.random(#M.NAMES)]; cam = F.mk("Camera3D", self, {current = true, fov = 60, near = .12, far = 5000}); ui = U.full(self); if T and T.begin then T.begin(cam) end; F.sound_init(self); loading(cfg.map, "Просыпается лес…"); state = "load"
   go(function() wait(.12); if T and T.direct then state = "boot"; start_match(); return end; use_map(cfg.map); wait(.05); build_menu(); if load_ui then load_ui:queue_free(); load_ui = nil end; if T and T.menu then T.menu(self, N, start_match) end end)
 end
 
 function _process(dt)
-  if dt > .1 then dt = .1 end; Q.step(cam)
+  if state == "menu" then N.step(dt) end; if dt > .1 then dt = .1 end; Q.step(cam)
   if state == "menu" or (state == "load" and show) then menu_cam(dt); L.step(dt, cam) end
   if state ~= "match" and state ~= "end" then return end
   local me = H.me
   if state == "match" then
     if Input.is_action_just_pressed("menu") then H.toggle(H.open and H.open or "menu") end
     if Input.is_action_just_pressed("shop") and (H.open == nil or H.open == "shop") then H.toggle("shop") end
-    if T and T.step then T.step(dt) elseif not (me.bot) then P.control(me, dt, H.open) end
+    X.air = X.role == "host"; if T and T.step then T.step(dt) elseif not (me.bot) then P.control(me, dt, H.open) end; X.air = false
   end
   if state == "match" and cfg.dyn and not T then Q.watch(Time.get_ticks_msec(), function() cfg.low = (cfg.low or 0) + 1; save(); apply() end) end
-  local n = dt > .034 and 2 or 1; for _ = 1, n do M.step(dt / n) end                 -- при низкой частоте кадров бой считается мельче
+  local n = dt > .034 and 2 or 1
+  if X.on and X.role == "guest" then for _ = 1, n do X.step(dt / n) end
+  elseif X.on then X.air = true; for _ = 1, n do X.drive(dt / n); M.step(dt / n) end; X.air = false; X.cast(dt)
+  else for _ = 1, n do M.step(dt / n) end end                 -- при низкой частоте кадров бой считается мельче
   if state == "match" or state == "end" then S.draw(dt); F.update(dt); P.camera(me, dt); water_view(P.under or false); G.update(dt, S); L.step(dt, cam, true); if state == "match" then H.update(dt) end end
 end

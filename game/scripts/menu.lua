@@ -4,6 +4,7 @@ local F = require("res://scripts/fx.lua")
 local S = require("res://scripts/sim.lua")
 local M = require("res://scripts/match.lua")
 local BIRDS = require("res://scripts/birds.lua")
+local X = require("res://scripts/net.lua")
 local N = {}
 local V2, V, C, K = Vector2, Vector3, Color, U.col
 local floor, max, min, sin, cos = math.floor, math.max, math.min, math.sin, math.cos
@@ -24,7 +25,7 @@ function N.build(parent, cfg, act)
   N.body = U.full(R)
   local T = U.box(R, 0, 0, 1880, 92, 1); U.nine(T, "panel", 0, 10, 1880, 78)
   U.img(T, "glyph/nest.png", 24, 20, 56, 56, 0, K.gold); U.label(T, "БИТВА СТАЙ", 92, 14, 300, 44, 32, K.text); U.label(T, "Quanta Engine", 94, 52, 280, 24, 14, K.faint)
-  for i, t in ipairs({{"home", "ГНЕЗДО"}, {"play", "ИГРАТЬ"}, {"birds", "ПТИЦЫ"}, {"maps", "ЛОКАЦИИ"}, {"set", "НАСТРОЙКИ"}}) do N.tabs[t[1]] = U.btn(T, t[2], 470 + (i - 1) * 190, 14, 186, 70, function() N.show(t[1]) end, "tab", 0, t[1] == "play" and 28 or 22) end
+  for i, t in ipairs({{"home", "ГНЕЗДО"}, {"play", "ИГРАТЬ"}, {"net", "ПО СЕТИ"}, {"birds", "ПТИЦЫ"}, {"maps", "ЛОКАЦИИ"}, {"set", "НАСТРОЙКИ"}}) do N.tabs[t[1]] = U.btn(T, t[2], 440 + (i - 1) * 176, 14, 172, 70, function() N.show(t[1]) end, "tab", 0, t[1] == "play" and 28 or 22) end
   local st = cfg.stat; U.label(T, "побед " .. st.win .. " из " .. st.games, 1500, 14, 260, 40, 19, K.dim, 2); U.label(T, "лучший счёт " .. (st.best or 0), 1500, 48, 260, 26, 15, K.faint, 2); local q = U.btn(T, "", 1800, 18, 62, 62, act.quit, "flat"); U.img(q.c, "glyph/exit.png", 14, 14, 34, 34)
   -- подпись под птицей: видна на главной и в выборе
   N.plate = U.box(R, 0, -34, 760, 118, 7); U.img(N.plate, "glow.png", 80, -20, 600, 150, 0, C(0, .02, .01, .8), 0); N.pn = U.label(N.plate, "", 0, 0, 760, 60, 48, K.text, 1); N.ps = U.label(N.plate, "", 0, 58, 760, 30, 21, K.gold, 1)
@@ -32,7 +33,7 @@ function N.build(parent, cfg, act)
 end
 function N.free() if N.root and is_instance_valid(N.root) then N.root:queue_free() end; N.root = nil end
 
-function N.pick(id) N.cfg.bird = id; local d = BIRDS.by[id]; N.pn.text = d.name; N.ps.text = d.latin .. "  ·  " .. d.role; N.act.bird(id); F.ui("call_" .. d.call, .35); N.act.save() end
+function N.pick(id) N.cfg.bird = id; if X.role then X.me({bird = id}) end; local d = BIRDS.by[id]; N.pn.text = d.name; N.ps.text = d.latin .. "  ·  " .. d.role; N.act.bird(id); F.ui("call_" .. d.call, .35); N.act.save() end
 local function plate() local d = BIRDS.by[N.cfg.bird]; N.pn.text = d.name; N.ps.text = d.latin .. "  ·  " .. d.role end
 
 function N.show(p)
@@ -100,6 +101,70 @@ function N.detail()
   U.text(c, d.fact, 28, 420, 474, 72, 17, C(.86, .88, .74))
   for i, s in ipairs({"q", "e"}) do local y = 500 + (i - 1) * 150; U.nine(c, "slot", 20, y, 490, 142); U.img(c, "icons/" .. d.id .. "_" .. s .. ".png", 32, y + 14, 92, 92); U.label(c, s:upper(), 32, y + 108, 92, 26, 19, K.gold, 1); U.label(c, d[s].name, 140, y + 8, 360, 30, 23); U.text(c, d[s].desc, 140, y + 40, 358, 74, 16, K.dim); U.label(c, d[s].cd .. " с", 140, y + 112, 90, 24, 16, K.text); U.label(c, d[s].cost .. " выносливости", 220, y + 112, 220, 24, 16, K.gold) end
   U.btn(c, "В БОЙ С ЭТОЙ ПТИЦЕЙ", 20, 812, 490, 72, function() N.show("play") end, "leaf", 0, 25)
+end
+
+---------------------------------------------------------------- игра по сети: создать, войти, комната
+local KEYS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+local function field(B, x, y, w, h, text, hint, size, fn, mx) local e = U.mk("LineEdit", B, {position = V2(x, y), size = V2(w, h), text = text or "", placeholder_text = hint or "", font_size = size or 26, max_length = mx or 24}); e:connect("text_changed", function(t) fn(t) end); return e end
+-- наборник кода: мышью или пальцем, на телефоне клавиатуры нет
+local function keypad(B, x, y, get, put) for i = 1, #KEYS do local k = KEYS:sub(i, i); U.btn(B, k, x + ((i - 1) % 8) * 66, y + ((i - 1) // 8) * 58, 62, 54, function() put(get() .. k) end, "flat", 0, 24) end end
+local function shown(c) c = c:upper():gsub("[^%w%.:]", ""); if c:find("[%.:]") or #c <= 5 then return c end; return c:sub(1, 5) .. "-" .. c:sub(6, 10) end
+function N.p_net(B)
+  N.nb = B; N.ns = nil; N.rows, N.code = nil, nil; local err = N.net_err
+  if err then local e = U.box(B, 0, -30, 1100, 64, 7); U.nine(e, "panel", 0, 0, 1100, 64); U.label(e, err, 20, 6, 1060, 52, 22, K.red, 1) end
+  if multiplayer.is_joining() or X.role == "guest" and not X.room then N.ns = "knock"; return N.n_knock(B) end
+  if X.role then N.ns = "room"; return N.n_room(B) end
+  N.ns = "door"
+  local a = U.box(B, 60, 120, 560, 600); U.nine(a, "panel", 0, 0, 560, 600); U.label(a, "ВАШЕ ИМЯ", 30, 18, 400, 36, 22, K.gold); N.nf = field(a, 30, 62, 340, 60, N.cfg.name, "Имя", 26, function(t) N.cfg.name = t ~= "" and t or "Птица"; N.act.save() end, 16)
+  U.btn(a, "ДРУГОЕ", 384, 62, 146, 60, function() N.cfg.name = M.NAMES[math.random(#M.NAMES)]; N.nf.text = N.cfg.name; N.act.save() end, "wood", 0, 20)
+  U.btn(a, "СОЗДАТЬ ИГРУ", 30, 158, 500, 100, function() N.act.host() end, "leaf", 0, 38)
+  U.text(a, "Вы становитесь хозяином: бой считает ваш компьютер, сервер не нужен.\n\nДрузья рядом увидят игру в списке сами. Друзьям издалека пошлите код: он появится в комнате.\n\nДо десяти человек. На пустые места сядут боты, войти можно и посреди боя.", 30, 282, 500, 300, 20, K.dim)
+  local b = U.box(B, 640, 120, 600, 600); U.nine(b, "panel", 0, 0, 600, 600); U.label(b, "ИГРЫ РЯДОМ", 30, 18, 400, 36, 22, K.gold); N.near = U.box(b, 20, 66, 560, 520); N.nt, N.nk = 0, nil
+  local c = U.box(B, 1260, 120, 600, 600); U.nine(c, "panel", 0, 0, 600, 600); U.label(c, "ВОЙТИ ПО КОДУ", 30, 18, 400, 36, 22, K.gold); N.cin = N.cin or ""
+  local f; local function put(t) N.cin = shown(t); f.text = N.cin end; f = field(c, 30, 62, 380, 60, N.cin, "XXXXX-XXXXX", 30, function(t) N.cin = t end, 40); U.btn(c, "ВСТАВИТЬ", 424, 62, 146, 60, function() put(Input.get_clipboard()) end, "wood", 0, 19)
+  keypad(c, 36, 146, function() return N.cin end, put); U.btn(c, "СТЕРЕТЬ", 36, 390, 200, 66, function() put(N.cin:gsub("-", ""):sub(1, -2)) end, "wood", 0, 22); U.btn(c, "ВОЙТИ", 250, 390, 312, 66, function() if #N.cin < 4 then N.net_err = "Введите код, который прислал хозяин игры"; N.show("net") else N.act.join(N.cin) end end, "leaf", 0, 28)
+  U.text(c, "Код присылает хозяин. Сюда же можно вписать адрес, например 192.168.1.5.", 36, 478, 530, 80, 18, K.dim)
+end
+function N.n_knock(B)
+  local c = U.box(B, 0, 200, 900, 520, 1); U.nine(c, "panel", 0, 0, 900, 520); U.label(c, "СТУЧИМСЯ К ХОЗЯИНУ…", 0, 30, 900, 60, 40, K.gold, 1); U.text(c, "Обычно это пара секунд. Если не пускает дольше десяти — роутеру нужна помощь: пошлите хозяину свой код, пусть впишет его в комнате и нажмёт «Впустить».", 60, 110, 780, 100, 21, K.text)
+  U.label(c, "ВАШ КОД", 0, 222, 900, 30, 19, K.dim, 1); N.code = U.label(c, "узнаём…", 0, 254, 900, 74, 56, K.text, 1); U.btn(c, "СКОПИРОВАТЬ КОД", 130, 400, 310, 76, function() Input.set_clipboard(multiplayer.get_public().code) end, "wood", 0, 23); U.btn(c, "ОТМЕНА", 460, 400, 310, 76, function() N.act.leave() end, "wood", 0, 23); N.nt = 0
+end
+local function cycle(list, cur, d, key) local i = 1; for j, v in ipairs(list) do if (key and v[key] or v) == cur then i = j end end; local v = list[(i - 1 + d) % #list + 1]; return key and v[key] or v end
+function N.n_room(B)
+  local host = X.role == "host"
+  local a = U.box(B, 60, 116, 780, 910); U.nine(a, "panel", 0, 0, 780, 910); N.rt = U.label(a, "", 30, 16, 700, 40, 26, K.gold); N.rows = {}
+  for i = 1, X.MAX do local c = U.box(a, 24, 66 + (i - 1) * 82, 732, 76); U.nine(c, "slot", 0, 0, 732, 76); N.rows[i] = {c = c, im = U.img(c, "dot.png", 8, 5, 66, 66), nm = U.label(c, "", 92, 6, 400, 36, 25), sb = U.label(c, "", 92, 40, 420, 28, 17, K.dim), tm = U.label(c, "", 480, 6, 236, 64, 19, K.dim, 2)} end
+  local b = U.box(B, 860, 116, 1000, 330); U.nine(b, "panel", 0, 0, 1000, 330)
+  if host then
+    U.label(b, "КОД ИГРЫ", 30, 14, 300, 34, 20, K.dim); N.code = U.label(b, "узнаём…", 30, 46, 480, 70, 52, K.text); U.btn(b, "СКОПИРОВАТЬ", 30, 126, 260, 58, function() Input.set_clipboard(multiplayer.get_public().code) end, "wood", 0, 20); N.ct = U.text(b, "", 30, 198, 460, 120, 17, K.dim)
+    U.rect(b, 508, 22, 2, 286, K.line); U.label(b, "ГОСТЬ НЕ МОЖЕТ ВОЙТИ? ЕГО КОД:", 534, 14, 440, 34, 19, K.dim); N.gin = N.gin or ""; local f; local function put(t) N.gin = shown(t); f.text = N.gin end; f = field(b, 534, 54, 300, 56, N.gin, "XXXXX-XXXXX", 26, function(t) N.gin = t end, 24); U.btn(b, "ВСТАВИТЬ", 844, 54, 130, 56, function() put(Input.get_clipboard()) end, "wood", 0, 17)
+    U.btn(b, "ВПУСТИТЬ", 534, 124, 440, 60, function() local ok = multiplayer.punch(N.gin); N.gt.text = ok and "Пробиваем дорогу: гость войдёт в течение полутора минут." or "Это не код. Десять знаков, как у вашего."; N.gt.font_color = ok and K.green or K.red end, "leaf", 0, 24); N.gt = U.text(b, "Нужно редко: когда роутер гостя или ваш никого не пускает снаружи.", 534, 198, 440, 110, 17, K.dim)
+  else U.label(b, "ВЫ В ГОСТЯХ", 30, 20, 600, 50, 34, K.gold); U.text(b, "Режим и локацию выбирает хозяин. Он же начнёт бой, вас перенесёт туда само. Пока можно сменить птицу и стаю.", 30, 84, 920, 120, 22, K.text); N.pg = U.label(b, "", 30, 260, 400, 40, 20, K.dim) end
+  local c = U.box(B, 860, 462, 1000, 564); U.nine(c, "panel", 0, 0, 1000, 564); N.sel = {}
+  local function row(y, name, key, prev, nxt) U.label(c, name, 30, y, 200, 62, 20, K.dim); local l = U.label(c, "", host and 300 or 220, y, 480, 62, 26, K.text, host and 1 or 0); N.sel[key] = l; if host then U.btn(c, "‹", 220, y, 70, 62, prev, "wood", 0, 34); U.btn(c, "›", 790, y, 70, 62, nxt, "wood", 0, 34) end end
+  local function set(k, list, d, key) return function() local v = cycle(list, X.room[k], d, key); N.cfg[k] = v; X.set({[k] = v}); N.act.save() end end
+  row(20, "РЕЖИМ", "mode", set("mode", M.MODES, -1, "id"), set("mode", M.MODES, 1, "id")); row(92, "ЛОКАЦИЯ", "map", set("map", N.MAPS, -1, "id"), set("map", N.MAPS, 1, "id")); row(164, "БОТЫ", "diff", set("diff", {1, 2, 3}, -1), set("diff", {1, 2, 3}, 1)); U.rect(c, 30, 242, 940, 2, K.line)
+  N.myim = U.img(c, "birds/" .. N.cfg.bird .. ".png", 24, 256, 150, 150); N.myn = U.label(c, "", 190, 262, 420, 44, 30); U.btn(c, "СМЕНИТЬ ПТИЦУ", 190, 320, 260, 62, function() N.show("birds") end, "wood", 0, 20)
+  U.label(c, "МОЯ СТАЯ", 620, 256, 340, 30, 18, K.dim); N.tmb = U.btn(c, "", 620, 290, 350, 92, function() local md = M.mode_by[X.room.mode]; local p = X.seat(X.id); X.me({team = ((p and p.team or 0) + 1) % (md.teams + 1)}) end, "wood", 0, 23)
+  U.btn(c, host and "ЗАКРЫТЬ КОМНАТУ" or "УЙТИ", 30, 432, 300, 100, function() N.act.leave() end, "wood", 0, 22); if host then U.btn(c, "В БОЙ", 350, 432, 620, 100, function() N.act.play() end, "leaf", 0, 44) else N.wt = U.label(c, "Ждём, пока хозяин начнёт бой…", 350, 432, 620, 100, 25, K.gold, 1) end
+  N.nt = 0; N.room_sync()
+end
+local function flock(t, md) if t == 0 or t > md.teams then return "Любая", K.dim end; local q = (md.teams == 2 and S.FLOCKS or S.RING)[t]; return q.name, q.col end
+function N.room_sync()
+  local r = X.room; if not r or not N.rows then return end; local md = M.mode_by[r.mode] or M.MODES[1]; N.rt.text = "В КОМНАТЕ " .. #r.list .. " ИЗ " .. X.MAX .. (r.play and "  ·  ИДЁТ БОЙ" or ""); N.sel.mode.text = md.name .. "  ·  " .. md.size; N.sel.map.text = N.map[r.map] and N.map[r.map].name or r.map; N.sel.diff.text = DIFF[r.diff] or ""
+  for i, q in ipairs(N.rows) do local p = r.list[i]; q.im.visible = p ~= nil; q.nm.text = p and p.name .. (p.id == X.id and "  (вы)" or "") or "Свободно"; q.nm.font_color = p and (p.id == X.id and K.gold or K.text) or K.faint; q.sb.text = p and BIRDS.by[p.bird].name .. (p.id == 1 and "  ·  хозяин" or "") or "сядет бот"; if p then q.im.texture = "res://ui/birds/" .. p.bird .. ".png"; local n, col = flock(p.team, md); q.tm.text, q.tm.font_color = "стая: " .. n, col else q.tm.text = "" end end
+  local me = X.seat(X.id); if me then N.myim.texture = "res://ui/birds/" .. me.bird .. ".png"; N.myn.text = BIRDS.by[me.bird].name; local n = flock(me.team, md); N.tmb.text(n) end
+  if N.wt then N.wt.text = r.play and "Идёт бой: для вас ищут место…" or "Ждём, пока хозяин начнёт бой…" end
+end
+function N.net_sync() if N.page ~= "net" then return end; local want = X.role and (X.room and "room" or "knock") or "door"; if N.ns ~= want then N.show("net") elseif want == "room" then N.room_sync() end end
+function N.step(dt)                                                                       -- раз в полсекунды: список игр рядом, свой код, пинг
+  if N.page ~= "net" or not N.root then return end; N.nt = (N.nt or 0) - dt; if N.nt > 0 then return end; N.nt = .5
+  if N.ns == "door" then local L = multiplayer.find_games(X.PORT); local k = ""; for _, g in ipairs(L) do k = k .. g.name .. g.address .. g.port .. g.players end; if k ~= N.nk then N.nk = k; for _, x in ipairs(N.near:get_children()) do x:queue_free() end
+      if #L == 0 then U.text(N.near, "Пока никого. Игры в той же сети Wi-Fi или кабельной появляются здесь сами.", 10, 10, 530, 90, 20, K.dim) end
+      for i, g in ipairs(L) do if i > 6 then break end; local c = U.box(N.near, 0, (i - 1) * 84, 560, 78); U.nine(c, "slot", 0, 0, 560, 78); U.label(c, g.name, 18, 6, 300, 38, 25); U.label(c, g.players .. " из " .. g.max_players .. "  ·  " .. g.address, 18, 42, 340, 28, 16, K.dim); U.btn(c, "ВОЙТИ", 380, 9, 164, 60, function() N.act.join(g.address, g.port) end, "leaf", 0, 22) end end end
+  if N.code then local q = multiplayer.get_public(); local ip, port = multiplayer.get_address(); N.code.text = q.state == "ok" and q.code or q.state == "fail" and "—" or "узнаём…"
+    if N.ns == "room" and N.ct then N.ct.text = (q.state == "fail" and "Внешний адрес узнать не удалось: играть можно только в своей сети. " or q.open and "Роутер открыл порт: друзья войдут по коду сразу. " or q.state == "ok" and (q.strict and "Роутер строгий: по коду могут войти не все, тогда поможет общая сеть вроде Radmin VPN. " or "Пошлите код друзьям. Не входят — впишите справа код гостя. ") or "Спрашиваем у интернета свой адрес… ") .. "В своей сети: " .. ip .. (port ~= X.PORT and ":" .. port or "") end end
+  if N.pg and N.ns == "room" and X.role == "guest" then N.pg.text = "пинг " .. multiplayer.get_ping(1) .. " мс" end
 end
 
 function N.p_set(B)
