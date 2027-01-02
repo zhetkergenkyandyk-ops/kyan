@@ -1,4 +1,4 @@
--- lua5.4 tools/nettest.lua <папка игры> <карта> <режим> <зерно> [пинг мс] [потери %] [гостей] [минут] — сетевой бой без движка: хозяин и гости в отдельных мирах,
+-- lua5.4 tools/nettest.lua <папка игры> <карта> <режим> <зерно> [пинг мс] [потери %] [гостей] [минут] [хозяин грузит, с] — сетевой бой без движка: хозяин и гости в отдельных мирах,
 -- между ними выдуманная сеть с задержкой, разбросом и потерями. Меряет, насколько гость видит то же, что хозяин, и сколько это стоит по сети.
 local dir, map, mode, seed, ping, loss, guests, mins = arg[1], arg[2], arg[3], tonumber(arg[4]), tonumber(arg[5] or 60) / 1000, tonumber(arg[6] or 2) / 100, tonumber(arg[7] or 2), tonumber(arg[8] or 3)
 math.randomseed(seed); local rnd, sqrt, max, min, abs = math.random, math.sqrt, math.max, math.min, math.abs
@@ -43,10 +43,11 @@ local function mind(w, dt)
 end
 local st = {own = 0, ownn = 0, rem = 0, remn = 0, remt = 0, far = 0, farn = 0, jump = 0, jumps = 0, hp = 0, hpn = 0}; local started, late, gone; local T = mins * 60; local dt = 1 / 60; local trail = {}
 local function pump() local L = wire; wire = {}; table.sort(L, function(a, b) return a.t < b.t end); for _, q in ipairs(L) do if q.t > now then wire[#wire + 1] = q elseif worlds[q.to] and worlds[q.from] then local w = worlds[q.to]; if q.fn == "msg" then w.T.msg(q.from, q.k, q.a) else w.T.fast(q.from, q.k) end end end end
-local t0, over_at = os.clock(), nil
+local t0, over_at = os.clock(), nil; local hold, plan = tonumber(arg[9] or 0), nil
 while now < T do
   now = now + dt; pump()
-  if not started and now > .5 then started = now; local r = H.T.launch(); for t, a in ipairs(r) do for _, p in ipairs(a) do p.me = p.peer == 1 or nil end end; begin(H, r, H.T.room); H.T.begin() end
+  if not plan and now > .5 then plan = H.T.launch(); for t, a in ipairs(plan) do for _, p in ipairs(a) do p.me = p.peer == 1 or nil end end end
+  if plan and not started and now >= .5 + hold then started = now; begin(H, plan, H.T.room); H.T.begin() end     -- у медленного хозяина гости успевают загрузиться раньше него
   if started and H.M.phase ~= "end" then mind(H, dt); H.T.air = true; H.P.control(H.me, dt, nil); H.T.drive(dt); H.M.step(dt); H.T.air = false; H.T.cast(dt); H.S.draw(dt); H.P.camera(H.me, dt); local sn = {}; for _, h in ipairs(H.S.heroes) do sn[h.id] = {h.x, h.y, h.z, h.dead} end; trail[#trail + 1] = {t = now, s = sn} end
   for id, w in pairs(worlds) do if id ~= 1 then
     if w.load and now > w.load then w.load = nil; begin(w, w.plan.roster, w.plan); w.T.join_match(); w.T.ready() end

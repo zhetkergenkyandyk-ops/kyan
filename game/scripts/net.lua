@@ -197,7 +197,7 @@ end
 
 ---------------------------------------------------------------- гость
 local HIST = 90
-function T.join_match()                                                                   -- M.start у гостя прошёл: дальше бой ведёт хозяин
+function T.join_match() T.gen, T.ask = (T.gen or 0) + 1, 0                                                                   -- M.start у гостя прошёл: дальше бой ведёт хозяин
   T.on, T.now, T.sent, T.h, T.hi, T.ax, T.ay, T.az, T.rx, T.ry, T.rz = true, 0, {}, {}, 0, 0, 0, 0, 0, 0, 0; T.seq, T.out, T.pt, T.hitat, T.castat, T.last = 0, 0, -1, -9, -9, 0; S.mirror = true; T.base = S.uid; S.tap = nil; T.fix = {n = 0, sum = 0, top = 0}
   for _, u in ipairs(S.units) do u.think = nil end
   T.act = T.act or S.act; local A = T.act
@@ -322,7 +322,7 @@ function T.msg(from, k, a)
     local g = T.peers[from]; if not g then return end
     if k == "me" then local p, i = T.seat(from); if i then T.room.list[i] = seat(from, a); tell_room() end
     elseif not T.on then return
-    elseif k == "ready" then if g.h then sync(g) elseif not g.ready then T.settle(from) end
+    elseif k == "ready" then if g.h and (not g.ready or g.gen ~= a) then g.gen = a; sync(g) elseif not g.ready then T.settle(from) end
     elseif g.h and g.ready and not S.over then local h = g.h; T.air = true
       if k == "cast" and type(a) == "table" and (a[1] == "q" or a[1] == "e") then local x, y, z = num(a[2]), num(a[3]), num(a[4]); local l = sqrt(x * x + y * y + z * z); if l > .5 then h.ax, h.ay, h.az = x / l, y / l, z / l; g.inp[4], g.inp[5], g.inp[6] = h.ax, h.ay, h.az end; local e = S.ids[num(a[5])]; h.focus = e and S.can_hit(h, e) and e or nil
         local ok, why = S.cast(h, a[1]); if not ok then say(h, "deny", why or "", a[1]) end
@@ -339,7 +339,7 @@ function T.msg(from, k, a)
     elseif k == "ev" then for _, e in ipairs(a) do local n = e[1]; if EV[n] then EV[n](e[2], e[3], e[4], e[5]) elseif PLAIN[n] then local u = S.ids[e[2]]; if u then S.ev(n, u, e[3], e[4], e[5]) end end end end
   end
 end
-function T.ready() T.send(1, "ready", 0) end                                              -- гость загрузил локацию
+function T.ready() T.send(1, "ready", T.gen) end                                          -- гость загрузил локацию; gen — номер загрузки: повтор того же «готов» второй раз мир не шлёт
 
 ---------------------------------------------------------------- гость: кадр
 local function shots(dt)
@@ -355,7 +355,7 @@ local function follow(u, dt, far)                                               
 end
 function T.step(dt)
   T.now = T.now + dt; S.t = S.t + dt; local me = S.player
-  if not T.live then return end
+  if not T.live then T.ask = (T.ask or 0) + dt; if T.ask > 1 then T.ask = 0; T.ready() end; return end        -- хозяин ещё грузит локацию и первое «готов» не принял: повторяем, пока не ответит
   for i = #S.jobs, 1, -1 do local j = S.jobs[i]; j.t = j.t - dt; if j.t <= 0 then table.remove(S.jobs, i); j.fn() end end
   for i = #S.units, 1, -1 do local u = S.units[i]
     if u.dead then if u.hero then u.respawn = (u.respawn or 0) - dt elseif S.t - u.died > 2.5 then if u.vis then S.unmodel(u.vis); u.vis = nil end; table.remove(S.units, i) end

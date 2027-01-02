@@ -38,6 +38,7 @@ function N.pick(id) N.cfg.bird = id; if X.role then X.me({bird = id}) end; local
 local function plate() local d = BIRDS.by[N.cfg.bird]; N.pn.text = d.name; N.ps.text = d.latin .. "  ·  " .. d.role end
 
 function N.show(p)
+  if not N.root or not is_instance_valid(N.root) then return end                              -- меню уже закрыто: идёт бой или загрузка
   N.page = p; for k, t in pairs(N.tabs) do t.select(k == p) end
   for _, c in ipairs(N.body:get_children()) do c:queue_free() end
   local B = p == "home" and U.full(N.body) or U.box(N.body, 0, 0, U.W, U.H, 4); plate();      -- на широких экранах раздел стоит по середине

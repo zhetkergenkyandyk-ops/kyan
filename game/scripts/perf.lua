@@ -2,13 +2,13 @@
 local Q = {lvl = 2, auto = true}
 local small, at, R, seas = {}, 1, 95, {}
 -- rs — докуда видны мелкие растения (м); l1, l2 — размер дерева на экране (пикс), с которого оно упрощается; far — какой доли дальнего леса не рисовать;
--- wave — сколько узлов сетки волн вокруг камеры; остальное — настройки движка
+-- sres — точек в карте тени по стороне (0 — по качеству); wave — сколько узлов сетки волн вокруг камеры; остальное — настройки движка
 local PRO = {
-  [0] = {rs = 36, sh = .34, vsm = false, vox = 32, err = 4, thin = .45, part = .45, px = 5, tx = 8, gi = false, l1 = 200, l2 = 130, far = .45, wave = 0},
-  {rs = 58, sh = .45, vsm = false, vox = 32, err = 2.6, thin = .65, part = .7, px = 2.5, tx = 5, gi = false, l1 = 150, l2 = 80, far = .2, wave = .5},
-  {rs = 95, sh = .65, vsm = false, vox = 32, err = 1.5, thin = .9, part = 1, px = 1.5, tx = 3, gi = true, l1 = 110, l2 = 44, far = 0, wave = 1},
-  {rs = 160, sh = .9, vsm = true, vox = 64, err = 1, thin = 1, part = 1, px = 1, tx = 1, gi = true, l1 = 90, l2 = 28, far = 0, wave = 1},
-  {rs = 230, sh = 1, vsm = true, vox = 64, err = 1, thin = 1.2, part = 1, px = 0, tx = 0, gi = true, l1 = 90, l2 = 24, far = 0, wave = 1.5}}
+  [0] = {rs = 36, sh = .34, sres = 1024, vsm = false, vox = 32, err = 4, thin = .45, part = .45, px = 5, tx = 8, gi = false, l1 = 200, l2 = 130, far = .45, wave = 0},
+  {rs = 58, sh = .45, sres = 1024, vsm = false, vox = 32, err = 2.6, thin = .65, part = .7, px = 2.5, tx = 5, gi = false, l1 = 150, l2 = 80, far = .2, wave = .5},
+  {rs = 95, sh = .65, sres = 2048, vsm = false, vox = 32, err = 1.5, thin = .9, part = 1, px = 1.5, tx = 3, gi = true, l1 = 110, l2 = 44, far = 0, wave = 1},
+  {rs = 160, sh = .9, sres = 0, vsm = true, vox = 64, err = 1, thin = 1, part = 1, px = 1, tx = 1, gi = true, l1 = 90, l2 = 28, far = 0, wave = 1},
+  {rs = 230, sh = 1, sres = 0, vsm = true, vox = 64, err = 1, thin = 1.2, part = 1, px = 0, tx = 0, gi = true, l1 = 90, l2 = 24, far = 0, wave = 1.5}}
 -- крупное видно всегда, мелочь — только рядом: её тысячи, и вдали она меньше нескольких точек
 local BIG = {"rock", "cliff", "boulder", "tree", "trunk", "quiver", "namaqualand", "coast", "root_cluster"}
 local function big(f) for _, k in ipairs(BIG) do if f:find(k, 1, true) then return true end end return false end
@@ -21,7 +21,7 @@ end
 function Q.set(level, env)
   Q.lvl = level; local p = PRO[level] or PRO[2]; R = p.rs
   local s = function(k, v) ProjectSettings.set_setting("rendering/" .. k, v) end
-  s("quality", level); s("shadows/distance_scale", p.sh); s("shadows/virtual", p.vsm); s("indirect/voxel_resolution", p.vox); s("geometry/max_error_px", p.err)
+  s("quality", level); s("shadows/distance_scale", p.sh); s("shadows/sun_resolution", p.sres); s("shadows/virtual", p.vsm); s("indirect/voxel_resolution", p.vox); s("geometry/max_error_px", p.err)
   s("lod/thinning_distance_scale", p.thin); s("particles/amount_scale", p.part); s("culling/min_pixels", p.px); s("shadows/min_texels", p.tx)
   s("lod/lod1_pixels", p.l1); s("lod/lod2_pixels", p.l2); s("lod/tree_thinning", p.far)
   if env then env.ssil_enabled = p.gi end

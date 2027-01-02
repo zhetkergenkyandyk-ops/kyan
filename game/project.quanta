@@ -1,4 +1,4 @@
-; Битва стай — проект Quanta Engine 3.1
+; Битва стай — проект Quanta Engine 3.3
 
 [application]
 config/name = "Битва стай"
@@ -15,6 +15,9 @@ debug/poly_counter = false
 time_scale = 1.0
 max_frame_delta = 0.1
 
+[performance]
+max_load = 100
+
 [rendering]
 quality = 2
 render_scale = 1.0
@@ -22,6 +25,7 @@ dynamic_resolution = true
 target_fps = 60
 min_render_scale = 0.5
 textures/anisotropy = 8
+lod/tree_shapes = 10
 
 [input]
 fwd = ["W", "Up"]
